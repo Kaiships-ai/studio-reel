@@ -9,17 +9,18 @@
 // figure and the cache's counts: it lets go of the old shapes and disposes the old objects. Any failure before it disposes
 // what was built, lets go of what was taken from the cache, and returns ok false with the figure and its Look as they were.
 // The same patch again plans nothing. The next pose places the change (S.pose2), as it would a fresh build; a new fig.S takes
-// over what the old one was doing (CARRY: its place, the set's solids, its held props, its last face). The body's costume
-// list is put on as play.js puts a cast's on (HOOKS.costume: a costume module loaded). The catalog's check (cat.check)
+// over what the old one was doing (CARRY: its place, the set's solids, its held props, its last face). The outfit slots are
+// put on by the catalog's dressers in their fixed order (figure/outfit.js), on the new build before any pose: an outfit
+// change builds the figure again, as nothing worn can be taken off a figure. The catalog's check (cat.check)
 // refuses a Look as person() refuses its spec (kit/film.js) for the pairs the fits table measures, on create and on apply.
 // onStage(name), when given, is called as each stage starts: parse, check, shape, dress, costume, commit.
 import * as THREE from 'three';
 import { disposeTree, makeStick } from './cast.js';
-import { HOOKS } from './play.js';
 import { LookError, mergeLook, parseLook } from './figure/look.js';
 import { plan } from './figure/plan.js';
 import { CACHE } from './figure/cache.js';
 import { stickSpec } from './figure/derived.js';
+import { dressOutfit, outfitOf } from './figure/outfit.js';
 
 const OPAQUE = 'this Look came from closures no part describes: it can be read, not built';
 
@@ -30,12 +31,12 @@ export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
   cat.check?.(look);
   const root = new THREE.Group(); root.name = 'figure';
   let worn = hairOf(look, cat, cache), S, group;
-  try { ({ S, group } = build(look, worn.fns, stage)); } catch (e) { release(cache, worn.keys); throw e; }
+  try { ({ S, group } = build(look, worn.fns, cat, stage)); } catch (e) { release(cache, worn.keys); throw e; }
   root.add(S.root, group);
 
   function buildNext(p, look2, hair) {
     if (p.cost === 'dress') { stage('dress'); return { hair: S.stageHair(hair.fns) }; }
-    return build(look2, hair.fns, stage);
+    return build(look2, hair.fns, cat, stage);
   }
   const drop = b => { if (b?.hair) S.dropHair(b.hair); else if (b) dropBuilt(b); };
   function commit(look2, hair, b) {
@@ -79,8 +80,8 @@ function hairOf(look, cat, cache) {
   const fns = [], keys = [];
   try {
     for (const slot of cat.slots) {
-      const ref = look.parts[slot]; if (!ref) continue;
-      const P = cat.parts[ref.part], p = ref.params;
+      const ref = look.parts[slot], P = ref && cat.parts[ref.part]; if (!P || P.wear) continue;
+      const p = ref.params;
       let make = () => P.build(p);
       if (P.shape) { const { key, shape } = cache.acquire(P, p); keys.push(key); make = () => P.dress(shape, p); }
       fns.push(Object.assign(make, { part: P.name, params: p, ...P.tag?.(p) }));
@@ -91,15 +92,11 @@ function hairOf(look, cat, cache) {
 
 // a figure and the group of its loose pieces (a costume hat's flying twin, costume.js flyOff), in the figure's own frame; a
 // costume that throws takes both down with it, so a failed build leaves nothing behind
-function build(look, hair, stage) {
+function build(look, hair, cat, stage) {
   stage('dress');
-  const S = makeStick(stickSpec(look, hair)), group = new THREE.Group(), costume = look.body.costume;
+  const S = makeStick(stickSpec(look, hair)), group = new THREE.Group(), worn = outfitOf(look, cat);
   try {
-    if (costume?.length) {
-      stage('costume');
-      if (!HOOKS.costume) throw new LookError('body.costume', 'a costume needs kit/cast/costume.js loaded');
-      HOOKS.costume(S, costume, { group });
-    }
+    if (worn.length) { stage('costume'); dressOutfit(S, worn, cat, { group }); }
   } catch (e) { dropBuilt({ S, group }); throw e; }
   return { S, group };
 }

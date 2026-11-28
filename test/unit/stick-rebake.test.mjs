@@ -14,11 +14,11 @@ globalThis.document ??= recordingDocument();
 const { rigStick } = await import('../../styles/stick-man/tools/gates/motionlib.mjs');
 const makeFigure = await stickBuilder();
 const { toonHair } = await import('../../styles/stick-man/kit/cast/hair.js');
-await import('../../styles/stick-man/kit/cast/wardrobe.js');
-const { HOOKS } = await import('../../styles/stick-man/engine/play.js');
+(await import('../../styles/stick-man/tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
+const { putOn } = await import('../../styles/stick-man/kit/cast/catalog.js');
 const POSE = { spine: { bend: 14, side: 6, twist: 10 }, neck: { nod: 8, turn: 20 }, armR: { raise: 40 } };
 const look = (S, group) => { S.pose2(POSE); return { hash: hashFigure(S, group).hash, shell: shellHash(S.wornShell), vols: JSON.stringify(S.vols) }; };
-const dressed = (spec, wear) => { const S = makeFigure(spec), group = new THREE.Group(); if (wear.length) HOOKS.costume(S, wear, { group }); return { S, group }; };
+const dressed = (spec, wear) => { const S = makeFigure(spec), group = new THREE.Group(); if (wear.length) putOn(S, wear, { group }); return { S, group }; };
 const swapped = (spec, from, to, wear = []) => { const { S, group } = dressed({ ...spec, hair: [toonHair(from)] }, wear); S.pose2(POSE); S.bakeHair([toonHair(to)]); return look(S, group); };
 const fresh = (spec, to, wear = []) => { const { S, group } = dressed({ ...spec, hair: [toonHair(to)] }, wear); return look(S, group); };
 const adult = (await rigStick('adult')).S.spec;

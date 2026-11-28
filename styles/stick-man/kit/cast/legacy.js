@@ -1,11 +1,14 @@
 // Between today's makeStick specs (objects with hair closures) and Looks (plain JSON, engine/figure/look.js).
-//   lookOf(spec, cat)   a spec's Look: its hair closures by their tags ({ part, params }, cast.js Object.assign), the rest
-//                       of the spec as body. What no part describes (an untagged closure, a param no part takes, hair in
-//                       an order the slots cannot keep) makes the Look opaque: readable, never built.
+//   lookOf(spec, cat)   a spec's Look: its hair closures by their tags ({ part, params }, cast.js Object.assign), each layer
+//                       of its costume in its outfit slot, the rest of the spec as body. What no part describes (an untagged
+//                       closure, a param no part takes, hair in an order the slots cannot keep, two layers in one slot) makes
+//                       the Look opaque: readable, never built. A costume layer no part is throws.
 //   specOf(look, cat)   the spec makeStick builds that Look from, through the same factories
 //   fromFactory(...)    a part from one of today's hair or hat factories: its defaults are the factory's own
+//   fromItem(...)       an outfit layer from a costume string ('key:arg:arg'): each arg a param of cost figure
 import { definePart } from '#engine/figure/part.js';
 import { LEGACY_CLOSURE, LookError, parseLook } from '#engine/figure/look.js';
+import { outfitOf, readOutfit } from '#engine/figure/outfit.js';
 
 export function fromFactory({ name, slot, label, factory, params }) {
   const defaults = factory().params, args = Object.keys(defaults);
@@ -17,11 +20,29 @@ export function fromFactory({ name, slot, label, factory, params }) {
   });
 }
 
+// args: [{ name, label, values, also, form, default }] in the string's order; an arg with a form is a colour of that form, any
+// other an enum (also: the colour names it takes besides its values, and any rrggbb). strict: the part owns only the strings
+// whose first arg is one of its values (two parts share the key 'hat')
+export function fromItem({ name, slot, label, wear, key = name, args = [], strict = false }) {
+  const params = Object.fromEntries(args.map(a => [a.name, a.form
+    ? { kind: 'colour', form: a.form, label: a.label, default: null, cost: 'figure' }
+    : { kind: 'enum', label: a.label, values: a.values, ...(a.also && { also: a.also, hex: true, swatches: a.also.slice(0, 2) }), default: a.default ?? null, cost: 'figure' }]));
+  return definePart({
+    name, slot, label, wear, params, cost: 'figure',
+    read: item => {
+      const [k, ...given] = String(item).split(':');
+      if (k !== key || given.length > args.length || (strict && !args[0].values.includes(given[0]))) return null;
+      return Object.fromEntries(args.map((a, i) => [a.name, given[i] || undefined]).filter(([, v]) => v !== undefined));
+    },
+    item: p => [key, ...args.map(a => p[a.name] ?? '')].join(':').replace(/:+$/, ''),
+  });
+}
+
 const opaque = (cat, spec, body, why) => ({ v: 1, ...(typeof spec.name === 'string' && { name: spec.name }), body, parts: { [cat.slots[0]]: { part: LEGACY_CLOSURE, params: { why } } }, opaque: true });
 const isJson = v => v === null || ['boolean', 'string'].includes(typeof v) || Number.isFinite(v) || (Array.isArray(v) ? v.every(isJson) : Object.getPrototypeOf(v ?? 0) === Object.prototype && Object.values(v).every(x => x === undefined || isJson(x)));
 
 export function lookOf(spec, cat) {
-  const { name, hair: given, ...rest } = spec, hair = given ?? [], body = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && isJson(v))), parts = {};
+  const { name, hair: given, costume, ...rest } = spec, hair = given ?? [], body = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && isJson(v))), parts = {};
   const raw = { v: 1, ...(name !== undefined && { name }), body, parts };
   const bad = Object.keys(rest).filter(k => rest[k] !== undefined && !(k in body));
   if (bad.length) return parseLook(opaque(cat, spec, body, `not JSON: ${bad.join(', ')}`), cat);
@@ -34,11 +55,16 @@ export function lookOf(spec, cat) {
     parts[P.slot] = { part: P.name, params: Object.fromEntries(Object.entries(fn.params || {}).filter(([, v]) => v !== undefined)) };
     at = slot;
   }
+  for (const { P, item } of costume?.length ? readOutfit(costume, cat) : []) {
+    if (parts[P.slot]) return parseLook(opaque(cat, spec, body, `costume "${item}": its slot ${P.slot} already wears ${parts[P.slot].part}`), cat);
+    parts[P.slot] = { part: P.name, params: P.read(item) };
+  }
   try { return parseLook(raw, cat); } catch (e) { if (e instanceof LookError) return parseLook(opaque(cat, spec, body, e.message), cat); throw e; }
 }
 
 export function specOf(look, cat) {
   if (look.opaque) throw new LookError('opaque', 'this Look came from closures no part describes: it can be read, not built');
-  const hair = cat.slots.filter(s => look.parts[s]).map(s => cat.parts[look.parts[s].part].legacy(look.parts[s].params));
-  return { ...(look.name !== undefined && { name: look.name }), ...look.body, hair };
+  const worn = cat.slots.filter(s => look.parts[s]).map(s => [cat.parts[look.parts[s].part], look.parts[s].params]);
+  const hair = worn.filter(([P]) => !P.wear).map(([P, p]) => P.legacy(p)), costume = outfitOf(look, cat).map(w => w.item);
+  return { ...(look.name !== undefined && { name: look.name }), ...look.body, hair, ...(costume.length && { costume }) };
 }

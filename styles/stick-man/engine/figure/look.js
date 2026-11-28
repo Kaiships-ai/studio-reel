@@ -1,8 +1,8 @@
 // A Look: one stick-man figure as plain JSON, what createFigure (engine/figure.js) builds and fig.apply changes.
 //   { v: 1, name: 'June', body: { shirt: [0.74, 0.94, 0.82], glasses: true, clothes: [...] },
 //     parts: { hair: { part: 'bun', params: { col: [0.16, 0.09, 0.05], tilt: 16 } } } }
-// body holds the makeStick spec fields no part owns yet (the outfits among them). parts maps a catalog slot to the
-// part worn there and its params. A Look that came from closures no part describes is opaque: it can be read, not built.
+// body holds the makeStick spec fields no part owns yet. parts maps a catalog slot to the part worn there and its params
+// (the hair, the hats, and each outfit layer in its own slot). A Look that came from closures no part describes is opaque: it can be read, not built.
 // parseLook is the one boundary: everything past it trusts the Look it returns (deep frozen, params complete and ordered).
 
 /** @typedef {null | boolean | number | string | Json[] | { [k: string]: Json }} Json */
@@ -32,12 +32,17 @@ function json(x, field) {
   throw new LookError(field, `${typeof x === 'function' ? 'a function' : String(x)} is not JSON`);
 }
 
-const HEX = /^#[0-9a-f]{6}$/i;
+const HEX = /^#[0-9a-f]{6}$/i, HEX6 = /^[0-9a-f]{6}$/i;
 const isRgb = v => Array.isArray(v) && v.length === 3 && v.every(c => typeof c === 'number' && c >= 0 && c <= 1);
-// a colour param's one form, the form its factory takes: [r, g, b] (rgb) or '#rrggbb' (hex)
-export const COLOUR = { rgb: [isRgb, '[r, g, b] from 0 to 1'], hex: [v => typeof v === 'string' && HEX.test(v), "'#rrggbb'"] };
+// a colour param's one form, the form its factory takes: [r, g, b] (rgb), '#rrggbb' (hex) or 'rrggbb' (costume.js's)
+export const COLOUR = { rgb: [isRgb, '[r, g, b] from 0 to 1'], hex: [v => typeof v === 'string' && HEX.test(v), "'#rrggbb'"], rrggbb: [v => typeof v === 'string' && HEX6.test(v), "'rrggbb'"] };
+// an enum takes its values, then what it also names (an outfit layer's colour names), then any 'rrggbb' when it says hex
+const inEnum = (def, v) => def.values.includes(v) || def.also?.includes(v) || (def.hex && typeof v === 'string' && HEX6.test(v)) || (v === null && def.default === null);
 export function checkParam(def, v, field) {
-  if (def.kind === 'enum') { if (!def.values.includes(v)) throw new LookError(field, `${JSON.stringify(v)} is not one of ${list(def.values)}`, def.values); return v; }
+  if (def.kind === 'enum') {
+    if (!inEnum(def, v)) { const ok = [...def.values, ...(def.also || [])]; throw new LookError(field, `${JSON.stringify(v)} is not one of ${list(ok)}${def.hex ? ", or 'rrggbb'" : ''}`, ok); }
+    return v;
+  }
   if (def.kind === 'number') {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < def.min || v > def.max) throw new LookError(field, `${JSON.stringify(v)} is not a number from ${def.min} to ${def.max}`, [def.min, def.max]);
     return v;
@@ -78,6 +83,7 @@ export function parseLook(raw, cat) {
   if (!isPlain(body)) throw new LookError('body', 'body is an object');
   if ('hair' in body) throw new LookError('body.hair', `hair is worn in parts: ${list(cat.slots)}`, cat.slots);
   if ('name' in body) throw new LookError('body.name', 'the name is the Look\'s own field');
+  if ('costume' in body) throw new LookError('body.costume', `outfits are worn in parts: ${list(cat.slots)}`, cat.slots);
   const given = raw.parts ?? {};
   if (!isPlain(given)) throw new LookError('parts', 'parts is an object');
   for (const k of Object.keys(given)) if (!cat.slots.includes(k)) throw new LookError(`parts.${k}`, `no slot ${k}: ${list(cat.slots)}`, cat.slots);

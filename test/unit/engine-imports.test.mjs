@@ -1,4 +1,4 @@
-// The stick-man engine reaches into the kit at exactly these places, the 14 measured on 28/11: every import, re-export
+// The stick-man engine reaches into the kit at exactly these places, the 14 measured on 28/11 less what has gone since (C4: extras.js): every import, re-export
 // and dynamic import whose source names a kit module (#kit/…, a relative path that lands in kit/, the page's root path to
 // it, or a computed source whose static start is one of those; tools/run/codescore.mjs kitTarget). The list may only
 // shrink: a new import fails, so does one removed without striking it from the list, and the list may never be longer
@@ -16,7 +16,6 @@ const ALLOWED = [
   'grip.js #kit/props/drawn.js',
   'look.js #kit/look/highlights.js',
   'play.js #kit/acting/director.js',
-  'play.js #kit/cast/extras.js',
   'play.js #kit/fx/physfx.js',
   'play.js #kit/look/ablate.js',
   'play.js #kit/look/exposure.js',

@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Order cases</title>
+<style>html, body { margin: 0; background: #5c6168; overflow: hidden; }</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
+</head><body>
+<script type="module">
+// One adult in a costume list, its costume modules loaded in one of the golden's three import orders (test/unit/look-fingerprint.mjs
+// ORDERS), on whatever checkout serves the page: a checkout with HOOKS.costume dresses through the hook those imports
+// left (trunk: the order decides what is drawn), one with the catalog through putOn (the fixed order). lookbench.mjs
+// order-cases serves it from this checkout over the trunk's files and its own, for the before|after of each moved case.
+//   ordercases.html?order=h-w&wear=hoodie:grey,scarf:mustard
+const Q = new URLSearchParams(location.search), ORDER = Q.get('order') || 'wh', WEAR = (Q.get('wear') || '').split(',').filter(Boolean);
+const MODULES = { wh: ['wardrobe', 'hoodie'], hw: ['costume', 'hoodie', 'wardrobe'], 'h-w': ['hoodie', 'wardrobe'] }[ORDER];
+try {
+  for (const m of MODULES) await import(`#kit/cast/${m}.js`);
+  const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { CATALOG } = await import('#kit/cast/catalog.js'), { lookOf } = await import('#kit/cast/legacy.js'), { createStage, lin } = await import('#engine/look.js');
+  const { useFaceStyle } = await import('#engine/facestyles/index.js'), { bodySpec } = await import('#motion-lib/bodies.js'), play = await import('#engine/play.js');
+  const { putOn } = await import('#kit/cast/catalog.js'), dress = play.HOOKS ? (S, list, o) => play.HOOKS.costume(S, list, o) : putOn;
+  await useFaceStyle();
+  const W = innerWidth, H = innerHeight, toB = v => [v.x, -v.z, v.y];
+  const stage = createStage({ width: W, height: H, faceInk: true, ao: 0.5, aoRadius: 0.4, shadowRadius: 2, sat: 1.0, con: 1.05, vig: 0, bloom: 0.04, hot: 0.1, ink: 2.4, shafts: 0 });
+  stage.scene.background = lin(0.36, 0.38, 0.41); stage.hemi.intensity = 0.5; stage.fill.intensity = 0.4; stage.sun.intensity = 3.0;
+  document.body.append(stage.renderer.domElement);
+  const group = new THREE.Group(); stage.scene.add(group);
+  const { S } = createFigure(lookOf(bodySpec({ name: 'order', shirt: [0.62, 0.62, 0.66], hair: [] }, 'adult'), CATALOG), CATALOG); group.add(S.root);
+  dress(S, WEAR, { group });
+  S.pose2({ neck: { nod: 6, turn: 30 }, spine: { bend: 6, twist: 10 }, armR: { raise: 30 } }); S.root.updateMatrixWorld(true);
+  const head = S.parts.head.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(0.6, 0.1, 1).normalize(), aim = head.clone().setY(head.y * 0.62), cam = aim.clone().addScaledVector(dir, 2.6);
+  stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(dir.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
+  S.face({ t: 0, expr: 'neutral', cam: toB(cam) });
+  stage.scene.updateMatrixWorld(true); stage.render({ grade: { exp: 1, lift: 0, sat: 1, haze: 0, sky: false, air: false } });
+  window.__worn = { order: ORDER, wear: WEAR, via: play.HOOKS ? 'HOOKS.costume' : 'putOn', hoodie: !!S.hoodie, items: S.wardrobe?.items ?? [] };
+  window.__ready = true;
+} catch (e) { console.error(e); document.body.textContent = String(e?.stack || e); window.__ready = 'error'; }
+</script>
+</body></html>

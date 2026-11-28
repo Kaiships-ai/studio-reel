@@ -11,10 +11,9 @@ import { POSE } from './hair-swap.mjs';
 
 globalThis.document = recordingDocument();
 const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
-await S_('kit/cast/wardrobe.js');
+(await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
 const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { PartCache } = await S_('engine/figure/cache.js');
 const { definePart, defineCatalog } = await S_('engine/figure/part.js'), { SHARED } = await S_('engine/cast.js');
-export const { HOOKS } = await S_('engine/play.js');
 
 // a part that throws where it is told to: in its shape, in its dress, or in the tuck under a hat (a see-through mesh with
 // no vertices: the worn shell skips it, tuckHair reads its positions)
@@ -29,8 +28,13 @@ const BOOM = definePart({
     return g;
   },
 });
-const CAT = defineCatalog({ slots: CATALOG.slots, parts: [...Object.values(CATALOG.parts), BOOM], check: CATALOG.check });
-const LOOK = { name: 'tx', body: { ...CATALOG.cast.GUARD.body, costume: ['cap:police'] }, parts: { hair: { part: 'toonHair', params: { style: 'side' } }, eyes: { part: 'boom' } } };
+// an outfit layer whose dresser throws after the wardrobe put the cap on the new figure
+const CAPE = definePart({ name: 'cape', slot: 'cape', label: 'Cape', wear: 'boom', cost: 'figure', read: it => (it === 'boom' ? {} : null), item: () => 'boom' });
+const BOOMS = { name: 'boom', put: () => { throw new Error('boom: costume'); } };
+const CAT = defineCatalog({ ...CATALOG, slots: [...CATALOG.slots, 'cape'], parts: [...Object.values(CATALOG.parts), BOOM, CAPE], dressers: [...CATALOG.dressers, BOOMS] });
+// the outfit slots a costume list fills
+export const outfit = list => CATALOG.lookOf({ costume: list }).parts;
+const LOOK = { name: 'tx', body: CATALOG.cast.GUARD.body, parts: { hair: { part: 'toonHair', params: { style: 'side' } }, eyes: { part: 'boom' }, ...outfit(['cap:police']) } };
 
 export const cache = new PartCache();   // shared, as the dashboard's is: the counts must come back to what they were
 const seen = S => (S.pose2(POSE), hashFigure(S).hash);

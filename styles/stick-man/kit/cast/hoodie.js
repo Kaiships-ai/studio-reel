@@ -3,7 +3,7 @@
 // the cords' centrelines), two light cords. Ink on the silhouettes, the face opening (one smooth loop), the hem band, the
 // hem's edge (two clean notches: the "ragged" read) and the pocket; nothing else. Two flat toon tones plus the hood's
 // inside tone, neutral grey. Arms leave from under the garment as the cops' arms do.
-//   import '/styles/stick-man/kit/cast/costume.js'; import '/styles/stick-man/kit/cast/hoodie.js'
+//   hoodie(S, { down })   what the catalog's hoodie dresser runs (kit/cast/parts/outer.js), after the wardrobe
 //   cast: { kid: { spec: 'ENGINEER', costume: ['hoodie:grey'] } }        hood up (give the spec hair: [], a hair cap is bigger than the hood)
 //         { spec: 'ENGINEER', costume: ['hoodie:grey:down'] }    hood down, folded on the upper back (a cap can go on the head:
 //                                                                  hair: [hairCap(..), flatCap(red, red)] from engine/cast.js)
@@ -26,7 +26,6 @@ import { PHYS } from '#engine/body.js';
 import { Cloth, lerpRigid, bodyJump } from './cloth.js';
 import { toon } from '#engine/look.js';
 import { DEG } from '#engine/mathx.js';
-import { HOOKS } from '#engine/play.js';
 
 const W = W_M, HEAD_Y = HEAD_C[1] * W, PIV_Y = (HIP_V + SPINE_L) * W, HA_M = 0.5 * W, HB_M = 0.5 * HEAD_H * W;
 const SRC = await new GLTFLoader().loadAsync('/styles/stick-man/assets/costume/hoodie_grey.glb').then(g => g.scene);
@@ -703,11 +702,3 @@ export function hoodie(S, { down = false } = {}) {
       lag: +(lagA / DEG).toFixed(2), sw: +(2 * Math.acos(Math.min(1, Math.abs(ST.F.Sw.w))) / DEG).toFixed(1), tw: +(2 * Math.acos(Math.min(1, Math.abs(ST.F.Tw.w))) / DEG).toFixed(1), d: +ST.F.d.length().toFixed(4), corr: +(ST.corr || 0).toFixed(4), move: +move.toFixed(4), cord: +Math.max(...cs).toFixed(4), cordPen: +cordPen.toFixed(4), cordFly: +cordFly.toFixed(4), cordBody: +cordBody.toFixed(4), cordPenAt: cordPenD.slice(1), cordV: +cordV.toFixed(4) };
   }
 }
-
-// the costume item 'hoodie:<colour>[:down]' (grey is the only colour today)
-const prev = HOOKS.costume;
-HOOKS.costume = (S, list, o) => {
-  const mine = list.filter(x => String(x).startsWith('hoodie')), rest = list.filter(x => !String(x).startsWith('hoodie'));
-  if (rest.length && prev) prev(S, rest, o);
-  for (const it of mine) hoodie(S, { down: String(it).split(':')[2] === 'down' });
-};

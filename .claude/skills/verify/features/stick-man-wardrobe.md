@@ -8,7 +8,7 @@ from `S.face` with the frame number); hats are children of the head. A cast entr
 
 ## How to get to it (user POV)
 
-In a film's `reel.js`: `import '/styles/stick-man/kit/cast/wardrobe.js'`, then `cast: { doc: { spec: 'X', costume: ['job:doctor'] } }`.
+In a film's `reel.js` (no import: each layer is an outfit part of `kit/cast/catalog.js`), `cast: { doc: { spec: 'X', costume: ['job:doctor'] } }`.
 A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
 
 ## Driving it

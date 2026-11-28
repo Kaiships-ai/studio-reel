@@ -3,9 +3,10 @@
 // Places are Blender metres [x, y, z] (z up); three.js is [x, z, -y]. Driven by camtry.mjs through window.__ct.
 import * as THREE from 'three';
 import { boot } from '/styles/stick-man/engine/play.js';
+import { CATALOG } from '/styles/stick-man/kit/cast/catalog.js';
 
 const Q = new URLSearchParams(location.search), W = Number(Q.get('w') || 540), H = Number(Q.get('h') || 960);
-const reel = await boot({ film: Q.get('film'), width: W, height: H });
+const reel = await boot({ film: Q.get('film'), width: W, height: H, catalog: CATALOG });
 const { stage } = reel, cam = stage.camera, scene = stage.scene, gl = stage.renderer.domElement;
 document.getElementById('view').append(gl);
 const T3 = p => new THREE.Vector3(p[0], p[2] ?? 0, -p[1]);

@@ -113,14 +113,17 @@ async function pixelDiff(a, b) {
 async function figureView() {
   const { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js'), { inspect } = await import('#engine/figure/inspect.js');
   const { CATALOG } = await import('#kit/cast/catalog.js'), { lookOf } = await import('#kit/cast/legacy.js'), { makeStick, KAI } = await import('#engine/cast.js');
-  await import('#kit/cast/wardrobe.js');
+  const { LOOKS } = await import('#kit/cast/sheetcells.js');
   const POSE = { neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, armR: { raise: 30 } };
   const B = await bench3d(540, 960), { THREE, stage } = B;
+  // an outfit tile's patch: every outfit slot emptied, then the outfit's layers in their slots
+  const OUTFIT_SLOTS = [...new Set(Object.values(CATALOG.parts).filter(P => P.wear).map(P => P.slot))];
+  const outfitPatch = list => ({ parts: { ...Object.fromEntries(OUTFIT_SLOTS.map(s => [s, null])), ...CATALOG.lookOf({ costume: list }).parts } });
   const base = { name: 'bench', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: Q.get('hair') || 'side' } } } };
   const opaque = Q.get('opaque') === '1', log = [];
   let look0 = base; try { if (Q.get('look')) look0 = JSON.parse(Q.get('look')); } catch (e) { console.error('look: not JSON', e); }
   const main = document.createElement('main'); document.body.append(main);
-  main.innerHTML = `<h1>Look bench · figure</h1><div class="fig"><div id="cv"></div><div class="side"><div id="ro"></div><h2>Tóc</h2><div class="tiles" id="hair"></div><h2>Mũ</h2><div class="tiles" id="head"></div>
+  main.innerHTML = `<h1>Look bench · figure</h1><div class="fig"><div id="cv"></div><div class="side"><div id="ro"></div><h2>Tóc</h2><div class="tiles" id="hair"></div><h2>Mũ</h2><div class="tiles" id="head"></div><h2>Đồ</h2><div class="tiles" id="outfit"></div>
     <h2>Lần đổi</h2><table id="log"><tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr></table><h2>Look JSON</h2><pre class="look" id="json"></pre></div></div>`;
   main.querySelector('#cv').append(stage.renderer.domElement);
   let fig = null, other = null, S0 = null, coldCache = null, onCold = false;
@@ -141,7 +144,10 @@ async function figureView() {
     main.querySelector('#hair').innerHTML = CATALOG.parts.toonHair.params.style.values.map(v => `<button data-patch='${esc(JSON.stringify({ parts: { hair: { part: 'toonHair', params: { style: v } } } }))}' class="${on('hair', 'toonHair', v) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(v)}</button>`).join('')
       + ['curls', 'hairCap', 'bun'].map(p => `<button data-patch='${esc(JSON.stringify({ parts: { hair: { part: p } } }))}' class="${on('hair', p) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(CATALOG.parts[p].label)}</button>`).join('')
       + `<button data-patch='${esc(JSON.stringify({ parts: { hair: null } }))}' ${I.readOnly ? 'disabled' : ''}>bỏ tóc</button>`;
-    main.querySelector('#head').innerHTML = Object.values(CATALOG.parts).filter(P => P.slot !== 'hair').map(P => `<button data-patch='${esc(JSON.stringify({ parts: { [P.slot]: { part: P.name } } }))}' class="${on(P.slot, P.name) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(P.label)}</button>`).join('')
+    const worn = JSON.stringify(Object.fromEntries(OUTFIT_SLOTS.filter(s => L.parts[s]).map(s => [s, L.parts[s]])));
+    main.querySelector('#outfit').innerHTML = LOOKS.map(([n, list]) => { const p = outfitPatch(list), on = JSON.stringify(Object.fromEntries(Object.entries(p.parts).filter(([, v]) => v))) === worn;
+      return `<button data-patch='${esc(JSON.stringify(p))}' class="${on ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(n)}</button>`; }).join('');
+    main.querySelector('#head').innerHTML = Object.values(CATALOG.parts).filter(P => P.slot !== 'hair' && !P.wear).map(P => `<button data-patch='${esc(JSON.stringify({ parts: { [P.slot]: { part: P.name } } }))}' class="${on(P.slot, P.name) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(P.label)}</button>`).join('')
       + `<button data-patch='${esc(JSON.stringify({ parts: { head: null, eyes: null } }))}' ${I.readOnly ? 'disabled' : ''}>bỏ mũ</button>`;
     main.querySelector('#log').innerHTML = '<tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr>' + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('');
     main.querySelector('#json').textContent = JSON.stringify(L, null, 1);
@@ -154,6 +160,7 @@ async function figureView() {
     log.push(row); draw(); return row;
   };
   window.__look = () => JSON.stringify(look());
+  window.__outfit = list => outfitPatch(list);
   window.__grab = () => { render(); return B.grab(); };
   window.__other = () => { if (!other) return null; fig.root.visible = false; B.show(other.S); const g = B.grab(); fig.root.visible = true; render(); return g; };
   window.__diff = pixelDiff;
@@ -165,7 +172,7 @@ async function figureView() {
 async function swap() {
   const THREE = await import('three'), { makeStick } = await import('#engine/cast.js'), { createStage, lin } = await import('#engine/look.js');
   const { useFaceStyle } = await import('#engine/facestyles/index.js'), { bodySpec } = await import('#motion-lib/bodies.js'), { toonHair } = await import('#kit/cast/hair.js');
-  await import('#kit/cast/wardrobe.js'); const { HOOKS } = await import('#engine/play.js');
+  const { putOn } = await import('#kit/cast/catalog.js');
   await useFaceStyle();
   const W = innerWidth, H = innerHeight, toB = v => [v.x, -v.z, v.y];
   const BODY = Q.get('body') || 'adult', WEAR = (Q.get('wear') ?? 'sweater:coral').split(',').filter(Boolean), CLOSE = Q.get('frame') !== 'body';
@@ -188,7 +195,7 @@ async function swap() {
     const group = new THREE.Group(); stage.scene.add(group);
     const spec = bodySpec({ name: 'swap', shirt: [0.62, 0.62, 0.66], hair: style ? [toonHair(style)] : [] }, BODY);
     const S = makeStick(girth == null ? spec : { ...spec, girth }); group.add(S.root);
-    if (WEAR.length) HOOKS.costume(S, WEAR, { group });
+    if (WEAR.length) putOn(S, WEAR, { group });
     S.pose2(POSE); now = { group, S }; show();
   };
   window.__swap = style => { const t0 = performance.now(); now.S.bakeHair(style ? [toonHair(style)] : []); now.S.pose2(POSE); const ms = performance.now() - t0; show(); return Math.round(ms); };

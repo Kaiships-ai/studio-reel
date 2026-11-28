@@ -12,11 +12,11 @@
 // test's control); --write: add cases missing from test/golden/looks.json (never rewrites a recorded hash: a changed look
 // needs Kai's row in approvals.json)
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ShaderLib } from 'three';
+import { Group, ShaderLib } from 'three';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const GOLDEN = join(ROOT, 'test/golden/looks.json'), APPROVALS = join(ROOT, 'test/golden/approvals.json');
@@ -119,7 +119,14 @@ export function hashFigure(S, group) {
 export async function stickBuilder(root = ROOT) {
   globalThis.document ??= recordingDocument();
   const { makeStick } = await import(pathToFileURL(join(root, 'styles/stick-man/engine/cast.js')).href);
-  return spec => makeStick(spec);
+  // a checkout whose catalog has putOn dresses a spec's costume through it, as play.js does; an older one through makeStick's hook
+  const catalog = join(root, 'styles/stick-man/kit/cast/catalog.js');
+  (await import(pathToFileURL(join(root, 'styles/stick-man/tools/gates/cordjump.mjs')).href)).serveRoot();   // the hoodie's .glb
+  const dress = existsSync(catalog) ? (await import(pathToFileURL(catalog).href)).putOn ?? null : null;
+  return spec => {
+    if (!dress || !spec.costume?.length) return makeStick(spec);
+    const { costume, ...bare } = spec, S = makeStick(bare); dress(S, costume, { group: new Group() }); return S;
+  };
 }
 
 // every case on this checkout under one import order, in this process (the import order is module state: one per process)
@@ -137,20 +144,20 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
   else { await S_('kit/cast/hoodie.js'); await S_('kit/cast/wardrobe.js'); }
   await S_('kit/cast/rail.js');
   const THREE = await import('three');
-  const { makeStick } = await S_('engine/cast.js'), { HOOKS, SPECS } = await S_('engine/play.js');
+  const { makeStick } = await S_('engine/cast.js'), { SPECS } = await S_('engine/play.js');
   const { toonHair, HAIR_STYLES } = await S_('kit/cast/hair.js'), { LOOKS } = await S_('kit/cast/sheetcells.js');
   const { EXPRESSION_NAMES } = await S_('engine/expressions.js'), { useFaceStyle } = await S_('engine/facestyles/index.js');
   const { play } = await import(pathToFileURL(join(ROOT, 'test/unit/wardrobe-measure.mjs')).href);
   const face = await useFaceStyle();
   if (mutate === 'coral') { const { PALETTES } = await S_('kit/cast/palette.js'); PALETTES.coral.main[0] += 0.01; }
   else if (mutate) throw new Error(`--mutate: only coral`);
-  const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { lookOf } = await S_('kit/cast/legacy.js');
+  const { CATALOG, putOn } = await S_('kit/cast/catalog.js'), EXTRAS = await S_('kit/cast/extras.js'), { createFigure } = await S_('engine/figure.js'), { lookOf } = await S_('kit/cast/legacy.js');
   const make = via === 'stick' ? null : (spec, list) => {
     let fig = createFigure(lookOf(list?.length ? { ...spec, costume: list } : spec, CATALOG), CATALOG);
     if (via === 'json') { const look = JSON.parse(JSON.stringify(fig.look)); fig.dispose(); fig = createFigure(look, CATALOG); }
     return { S: fig.S, group: fig.group };
   };
-  const dressed = make || ((spec, list) => { const S = makeStick(spec), group = new THREE.Group(); if (list?.length) HOOKS.costume(S, list, { group }); return { S, group }; });
+  const dressed = make || ((spec, list) => { const S = makeStick(spec), group = new THREE.Group(); if (list?.length) putOn(S, list, { group }); return { S, group }; });
   const rigged = async b => { const { S } = await rigStick(b); return make ? make(S.spec).S : S; };
   const todo = order !== 'wh' ? [] : [
     ...BODIES.map(b => [`body:${b}`, () => rigged(b)]),
@@ -162,7 +169,7 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
     ...HAIR_STYLES.map(st => [`hair:${st}`, async () => { const { S } = await rigStick('adult'); return dressed({ ...S.spec, hair: [toonHair(st)] }).S; }]),
     ...LOOKS.map(([n, list]) => [`look:${n}`, () => play(list, 'adult', 'stand', { to: 4, make })]),
     ...LOOKS.slice(0, 3).map(([n, list]) => [`look:${n}@walk`, () => play(list, 'adult', 'walk', { to: 12, make })]),
-    ...Object.entries(SPECS).map(([n, spec]) => [`spec:${n}`, () => dressed(spec, spec.costume)]),
+    ...Object.keys(CATALOG.cast).map(n => [`spec:${n}`, () => { const spec = SPECS[n] ?? EXTRAS[n]; return dressed(spec, spec.costume); }]),
   ];
   todo.push(...HOODIES.map(([n, list]) => [`${n}@${order}`, () => play(list, 'adult', 'stand', { to: 4, make })]));
   const cases = {}, ms = {};

@@ -1,10 +1,11 @@
 // The work that turns one Look into another, from the cost of what changed (pure: two parsed Looks and the catalog in,
-// a plan out). A body field changes the whole figure, so does a part's param of cost figure; a slot whose part, or a
-// param of cost dress, changed is dressed again. The strongest cost wins: a figure
+// a plan out). A body field changes the whole figure, so does a part's param of cost figure; a slot whose part changed
+// costs what putting either part on or off costs (an outfit layer: the figure), one whose param of cost dress changed is
+// dressed again. The strongest cost wins: a figure
 // step is the only step. Two equal Looks give no steps.
 //   { cost: 'none' | 'dress' | 'figure' | 'stage', steps: [{ slot, cost, keys }] }    keys: the params (or 'part') that moved
 const RANK = { none: 0, dress: 1, figure: 2, stage: 3 };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), max = (c, d) => (RANK[d] > RANK[c] ? d : c);
 
 export function plan(prev, next, cat) {
   if (!same(prev.body, next.body) || prev.name !== next.name) return { cost: 'figure', steps: [{ slot: 'body', cost: 'figure', keys: [...(prev.name !== next.name ? ['name'] : []), ...diffKeys(prev.body, next.body)] }] };
@@ -12,11 +13,11 @@ export function plan(prev, next, cat) {
   for (const slot of cat.slots) {
     const a = prev.parts[slot], b = next.parts[slot];
     if (same(a, b)) continue;
-    if (!a || !b || a.part !== b.part) { steps.push({ slot, cost: 'dress', keys: ['part'] }); continue; }
+    if (!a || !b || a.part !== b.part) { steps.push({ slot, cost: [a, b].filter(Boolean).map(r => cat.parts[r.part].cost ?? 'dress').reduce(max, 'dress'), keys: ['part'] }); continue; }
     const keys = Object.keys(b.params).filter(k => !same(a.params[k], b.params[k])), defs = cat.parts[b.part].params;
-    steps.push({ slot, cost: keys.reduce((c, k) => (RANK[defs[k].cost] > RANK[c] ? defs[k].cost : c), 'dress'), keys });
+    steps.push({ slot, cost: keys.map(k => defs[k].cost).reduce(max, 'dress'), keys });
   }
-  const cost = steps.reduce((c, s) => (RANK[s.cost] > RANK[c] ? s.cost : c), 'none');
+  const cost = steps.map(s => s.cost).reduce(max, 'none');
   return { cost, steps: RANK[cost] >= RANK.figure ? steps.filter(s => s.cost === cost) : steps };
 }
 

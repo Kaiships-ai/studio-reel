@@ -16,6 +16,7 @@ body.capture #view { margin: 0; }
 // ?film=films/<name> picks the reel. &capture=1 (set by tools/render/shot.mjs): frame-exact, page size = frame size.
 // Otherwise it plays in real time with the voice: space = play/pause, left/right = one frame, the bar scrubs.
 import { boot } from './engine/play.js';
+import { CATALOG } from './kit/cast/catalog.js';
 import { setQuality } from './engine/look.js';
 import * as THREE from 'three';
 // &xray=1 (dev, not in capture): the solved skeleton over a faded body, every frame. Left side blue, right orange;
@@ -68,7 +69,7 @@ fit(); addEventListener('resize', fit);
 const film = Q.get('film');
 if (Q.get('q')) setQuality(Q.get('q'));   // &q=proof (tools/render/shot.mjs --tier proof): the cheap 480p look, engine/look.js QUALITY
 if (!film) { document.body.textContent = 'usage: reel.html?film=films/<slug>'; throw new Error('reel.html needs ?film=films/<slug>'); }
-const reel = await boot({ film, width, height });
+const reel = await boot({ film, width, height, catalog: CATALOG });
 view.appendChild(reel.stage.renderer.domElement); view.appendChild(reel.captions.canvas);
 if (!capture) {
   const audio = new Audio(reel.audio), bar = document.getElementById('scrub');

@@ -22,6 +22,7 @@ import { ROOT, run } from '../../../../kit/env.mjs';
 import { personKey, pair, table as tableOf, measured, shapeOf, FACE_BODIES, USABLE, VERDICTS } from '#kit/cast/compat.js';
 import { UNSAFE, unsafePair, HANGS, hangs, clipId } from '#kit/cast/clothsafe.js';
 import { expand } from '#kit/cast/jobs.js';
+import { readOutfit } from '#engine/figure/outfit.js';
 
 const SELF = fileURLToPath(import.meta.url), KIT = path.join(ROOT, 'styles/stick-man/kit'), LIMITS_FILE = path.join(KIT, 'compat-limits.json');
 export const TABLE = path.join(KIT, 'compat.json'), LIMITS = JSON.parse(fs.readFileSync(LIMITS_FILE, 'utf8'));
@@ -33,20 +34,19 @@ export const limitsSha = () => crypto.createHash('sha256').update(fs.readFileSyn
 const L = LIMITS.clip, TRIM = 'mm of a trim in an arm', BAKED_F = 15, MARK = '@@fits@@';
 
 // ------------------------------------------------------------------ what a film lists
+// a costume layer the catalog cannot put on (a preset expands to its own) is not a garment the table measured: it is listed
+// as the film's own (film:<layer>)
+export const probeCatalog = cat => it => { try { readOutfit([it], cat); return true; } catch { return false; } };
 // one reel as its own page, in this process: { people: [{ who, spec, person, faceAge, clips, baked }] }
 async function readReel(dir, reel) {
   const page = path.join(path.relative(ROOT, dir), path.dirname(reel)); globalThis.location = new URL(`http://localhost/?film=${encodeURIComponent(page).replaceAll('%2F', '/')}`);
-  const { loadReel } = await import('#tools/render/reel_load.mjs'), { HOOKS, SPECS } = await import('#engine/play.js'); await import('#kit/cast/wardrobe.js');
+  const { loadReel } = await import('#tools/render/reel_load.mjs'), { SPECS } = await import('#engine/play.js'), { CATALOG } = await import('#kit/cast/catalog.js');
   const { EXPRESSIONS, marksOf } = await import('#engine/expressions.js'), { getClip } = await import('#motion-lib/index.js');
-  // a costume layer the film draws with a hook of its own never reaches the kit's hook: it is not the garment the table measured
-  let kit = HOOKS.costume, own = null, probing = false, passed = []; const gate = (S, list, o) => { if (probing) passed.push(...list); else kit(S, list, o); };
-  Object.defineProperty(HOOKS, 'costume', { get: () => own || gate, set(fn) { if (own || !new Error().stack.split('\n')[2].includes('/styles/stick-man/')) own = fn; else kit = fn; } });
-  const any = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any, construct: () => any });
-  const drawnByKit = it => { if (!own) return true; probing = true; passed = []; try { own(any, [it], any); } catch { /* (it reached for a real figure: its own layer) */ } probing = false; return passed.length > 0; };
+  const drawnByKit = probeCatalog(CATALOG);
   const R = await loadReel(dir, reel), acts = R?.acts || [R]; if (!acts.every(a => a && typeof a === 'object' && a.cast)) throw new Error('no cast in this reel');
   const people = [];
   for (const a of acts) for (const [who, c] of Object.entries(a.cast)) {
-    const s = SPECS[c.spec]; if (!s) throw new Error(`${who}: unknown cast spec ${c.spec}`);
+    const s = SPECS[c.spec] ?? (CATALOG.cast[c.spec] && CATALOG.specOf(CATALOG.cast[c.spec])); if (!s) throw new Error(`${who}: unknown cast spec ${c.spec}`);
     const outfit = [].concat(c.costume ?? s.costume ?? []).flatMap(it => (drawnByKit(it) ? [it] : [`film:${it}`]));
     const keys = a.anim?.[who] || [], clips = [...keys.filter(k => k.clip).map(k => ({ clip: k.clip, body: k.body || 'adult', at: `f${k.f}` })), ...(c.clips || []).map(x => ({ body: s.motionBody || 'adult', ...(typeof x === 'string' ? { clip: x } : x), at: 'clips' }))];
     const bare = keys.filter(k => !k.clip).map(k => k.f).sort((x, y) => x - y); let baked = 0; for (let i = 1, n = 1; i < bare.length; i++) { n = bare[i] - bare[i - 1] <= 2 ? n + 1 : 1; baked = Math.max(baked, n); }

@@ -13,6 +13,13 @@
 //     cold (median, p95 ms; swapseries.mjs) -> perf-swap.json with every step's plan; exit 1 when the warm p95 is 100 ms or more, or a step is a no-op or on the wrong cache
 //   node styles/stick-man/tools/run/lookbench.mjs perf-rebuild --out <dir> [--root <checkout>] [--reps 3]   GPU: the swap view's full rebuild with each toon hair
 //     plus the frame read back, on any checkout's page (trunk has no in-place apply: this is its end-to-end swap) -> perf-rebuild-<sha>.json
+//   node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>   GPU, 540x960: the golden cases a fixed dressing
+//     order moves (ORDER_CASES), each drawn by the trunk's import order (before) and by this checkout's catalog (after) -> before-<case>.png,
+//     after-<case>.png, pair-<case>.png, order-cases.json (what each side wore, and whether it drew the hoodie)
+//   node styles/stick-man/tools/run/lookbench.mjs perf-outfit --out <dir> [--reps 3] [--base <perf-rebuild-outfit json>]   GPU: fig.apply of each of the 15
+//     outfits (kit/cast/sheetcells.js LOOKS) plus the frame read back, warm -> perf-outfit.json; with --base, exit 1 when a look is over 10 % slower than it
+//   node styles/stick-man/tools/run/lookbench.mjs perf-rebuild-outfit --out <dir> [--root <checkout>] [--reps 3]   GPU: the swap view's full rebuild in each
+//     of the 15 outfits plus the frame read back, on any checkout's page -> perf-rebuild-outfit-<sha>.json
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
 import { execFileSync } from 'node:child_process';
@@ -152,7 +159,7 @@ async function figureLanes() {
     await shot(p, 'hair-null'); lane('hair-null', off.ok && off.diff === 0 && on.ok && on.diff === 0, { off: off.diff, on: on.diff });
   });
   await page('hair=side', async p => {
-    const parts = await p.evaluate(async () => { const { CATALOG } = await import('#kit/cast/catalog.js'); return Object.values(CATALOG.parts).filter(P => P.name !== 'toonHair').map(P => [P.slot, P.name]); });
+    const parts = await p.evaluate(async () => { const { CATALOG } = await import('#kit/cast/catalog.js'); return Object.values(CATALOG.parts).filter(P => P.name !== 'toonHair' && !P.wear).map(P => [P.slot, P.name]); });
     const got = []; for (const [slot, part] of parts) got.push(await p.evaluate(x => window.__apply(x), { parts: { [slot]: { part } } }));
     await shot(p, 'head-parts'); lane('head-parts', got.every(r => r.ok && r.diff === 0), { parts: got.map(r => `${r.patch} ${r.diff === 0 ? 'khớp' : 'lệch ' + r.diff}`) });
   });
@@ -194,6 +201,66 @@ async function perfRebuild() {
   fs.writeFileSync(path.join(dir, `perf-rebuild-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
 }
 
+// the golden cases the fixed dressing order moves (C4): @hw put the hoodie on before the scarf, @h-w never drew the hoodie
+export const ORDER_CASES = [['hoodie + scarf', 'hw', ['hoodie:grey', 'scarf:mustard']], ['hoodie', 'h-w', ['hoodie:grey']], ['hoodie down', 'h-w', ['hoodie:grey:down']], ['hoodie + scarf', 'h-w', ['hoodie:grey', 'scarf:mustard']]];
+async function orderCases() {
+  const dir = out(); if (typeof A.base !== 'string') { console.error('give --base <trunk checkout>'); process.exit(2); }
+  const sides = { before: path.resolve(A.base), after: ROOT }, rows = [], browser = await launchGpu(), slug = (n, o) => `${n}@${o}`.replace(/[^a-z0-9@-]+/gi, '-');
+  try {
+    for (const [name, order, wear] of ORDER_CASES) {
+      const row = { case: `${name}@${order}`, wear };
+      for (const [side, root] of Object.entries(sides)) {
+        const server = await serveFiles(root, { mounts: { '/__page/': path.dirname(fileURLToPath(import.meta.url)) } });
+        try {
+          const p = await (await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 1 })).newPage();
+          await p.goto(`http://127.0.0.1:${server.address().port}/__page/ordercases.html?order=${order}&wear=${encodeURIComponent(wear.join(','))}`);
+          await p.waitForFunction(() => window.__ready === true || window.__ready === 'error', null, { timeout: 180000 });
+          if ((await p.evaluate(() => window.__ready)) !== true) throw new Error(`${side} ${row.case}: ${await p.evaluate(() => document.body.textContent)}`);
+          row[side] = { sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), ...(await p.evaluate(() => window.__worn)), png: `${side}-${slug(name, order)}.png` };
+          await p.screenshot({ path: path.join(dir, row[side].png) });
+        } finally { server.close(); }
+      }
+      const page = await (await browser.newContext({ viewport: { width: 1080, height: 1000 }, deviceScaleFactor: 1 })).newPage(), img = f => `data:image/png;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
+      await page.setContent(`<body style="margin:0;background:#1c1d20;color:#eee;font:16px ui-monospace,Menlo,monospace"><div style="display:flex">${['before', 'after'].map(s => `<figure style="margin:0"><img src="${img(row[s].png)}" width="540"><figcaption style="padding:8px">${s} ${row[s].sha} · ${row[s].via} · hoodie ${row[s].hoodie ? 'drawn' : 'NOT drawn'}</figcaption></figure>`).join('')}</div><div style="padding:0 8px">${row.case}: ${wear.join(', ')}</div></body>`);
+      row.pair = `pair-${slug(name, order)}.png`; await page.screenshot({ path: path.join(dir, row.pair) });
+      rows.push(row); console.log(`${row.case}: before ${row.before.via} hoodie ${row.before.hoodie} · after ${row.after.via} hoodie ${row.after.hoodie}`);
+    }
+  } finally { await browser.close(); }
+  fs.writeFileSync(path.join(dir, 'order-cases.json'), JSON.stringify({ machine: os.hostname(), rows }, null, 1) + '\n');
+}
+
+async function perfOutfit() {
+  const dir = out(), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), ms = {};
+  await withPage(dir, 'view=figure&hair=side', { width: 1200, height: 1000 }, async p => {
+    await p.evaluate(async L => window.__apply(await window.__outfit(L), { compare: false }), LOOKS[LOOKS.length - 1][1]);   // warm: the last look on, so the first step is a real change
+    for (let r = 0; r < reps; r++) for (const [name, list] of LOOKS) (ms[name] ||= []).push(await p.evaluate(async L => {
+      const patch = await window.__outfit(L), t0 = performance.now(), row = await window.__apply(patch, { compare: false }); window.__grab();
+      if (!row.ok || row.plan.cost !== 'figure') throw new Error(`${row.patch}: ${row.error || row.plan.cost}`);
+      return performance.now() - t0;
+    }, list));
+  });
+  const base = typeof A.base === 'string' ? JSON.parse(fs.readFileSync(A.base, 'utf8')) : null, looks = Object.fromEntries(Object.entries(ms).map(([n, xs]) => [n, stats(xs)]));
+  const slower = base ? Object.entries(looks).filter(([n, s]) => s.median > 1.1 * base.looks[n].median).map(([n, s]) => `${n} ${s.median} ms > 1.1 x ${base.looks[n].median}`) : [];
+  const report = { sha: sha(), machine: os.hostname(), reps, looks, ...(base && { base: base.sha, slower }), rule: 'no look over 10 % slower than the trunk rebuild (perf-rebuild-outfit)' };
+  fs.writeFileSync(path.join(dir, 'perf-outfit.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+  process.exitCode = slower.length ? 1 : 0;
+}
+async function perfRebuildOutfit() {
+  const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), ms = {};
+  const server = await serveFiles(root, { mounts: { '/__bench/': dir } }), browser = await launchGpu();
+  try {
+    const p = await (await browser.newContext({ viewport: { width: 720, height: 1280 }, deviceScaleFactor: 1 })).newPage();
+    for (const [name, list] of LOOKS) {
+      await p.goto(`http://127.0.0.1:${server.address().port}/${PAGE}?view=swap&frame=body&wear=${encodeURIComponent(list.join(','))}`);
+      await p.waitForFunction(() => window.__ready === true || window.__ready === 'error', null, { timeout: 180000 });
+      await p.evaluate(() => window.__fresh('side'));   // warm: the modules and shaders this outfit needs
+      for (let r = 0; r < reps; r++) (ms[name] ||= []).push(await p.evaluate(() => { const t0 = performance.now(); window.__fresh('side'); window.__grab(); return performance.now() - t0; }));
+    }
+  } finally { await browser.close(); server.close(); }
+  const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), reps, looks: Object.fromEntries(Object.entries(ms).map(([n, xs]) => [n, stats(xs)])) };
+  fs.writeFileSync(path.join(dir, `perf-rebuild-outfit-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+}
+
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });
 async function doctor() {
   if (A.base === true) { console.error('doctor --base needs the baseline dir: --base <dir>'); process.exit(2); }
@@ -222,6 +289,6 @@ async function serve() {
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));
 }
 
-const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild };
+const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit };
 if (RUN[cmd]) await RUN[cmd]();
 else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }

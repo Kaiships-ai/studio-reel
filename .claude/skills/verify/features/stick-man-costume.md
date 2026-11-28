@@ -21,12 +21,15 @@ costume renders exactly as before.
 
 ## How to get to it (user POV)
 
-In a film's `reel.js`: `import '/styles/stick-man/kit/cast/costume.js'; import '/styles/stick-man/kit/cast/hoodie.js'`, then a
+In a film's `reel.js` (no import: the page's catalog dresses the cast, costume then wardrobe then hoodie), a
 cast entry `{ spec: 'ENGINEER', costume: ['hoodie:grey'] }`. Give the spec `hair: []` for the hood up (a hair cap is bigger
 than the hood's clearance).
 
 ## Driving it
 
+- Dressing order: `node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>` renders the four
+  hoodie cases whose import order used to change the picture (`hoodie + scarf@hw`, `hoodie@h-w`, `hoodie down@h-w`,
+  `hoodie + scarf@h-w`), before (the trunk, order as imported) beside after (the catalog: costume, wardrobe, hoodie), 540x960.
 - A sheet: a film with six static figures (hood up at yaw 0/45/90/180, hood down with a red `flatCap`), one direct shot per
   frame, then `node styles/stick-man/tools/render/shot.mjs --film films/<name> --frames 0-5 --w 540 --h 960 --out f_%d.png`.
 - Numbers: add `--query hoodstats=1` on a moving shot and read the `HOODIE` lines: `pen` 0 (m into the body), `p99`

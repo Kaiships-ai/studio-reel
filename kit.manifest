@@ -192,6 +192,8 @@ styles/stick-man/kit/util.js
 styles/stick-man/kit/acting/keys.js
 styles/stick-man/kit/cast/costume.js
 styles/stick-man/kit/cast/extras.js
+styles/stick-man/kit/cast/legacy.js
+styles/stick-man/kit/cast/parts/costume.js
 styles/stick-man/kit/cast/handprops.js
 styles/stick-man/kit/fx/burst.js
 styles/stick-man/kit/fx/explain.js

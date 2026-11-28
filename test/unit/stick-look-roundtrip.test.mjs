@@ -11,8 +11,11 @@ import { APPROVALS, GOLDEN, ROOT, fingerprintAll, judge, readJSON, recordingDocu
 
 globalThis.document = recordingDocument();
 const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
+(await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
 const { CATALOG } = await S_('kit/cast/catalog.js'), { lookOf, specOf } = await S_('kit/cast/legacy.js'), { createFigure } = await S_('engine/figure.js');
-const { parseLook, mergeLook } = await S_('engine/figure/look.js'), { SPECS } = await S_('engine/play.js'), { KAI } = await S_('engine/cast.js');
+const { parseLook, mergeLook } = await S_('engine/figure/look.js'), { SPECS: ENGINE } = await S_('engine/play.js'), EXTRAS = await S_('kit/cast/extras.js'), { KAI } = await S_('engine/cast.js');
+// every cast spec of the repo: the engine's, the rail's (registered into it) and the extras' (the catalog's cast)
+const SPECS = { ...ENGINE, ...Object.fromEntries(Object.entries(EXTRAS).filter(([, v]) => v?.name && v.shirt)) };
 const roundtrip = await fingerprintAll({ via: 'json' });
 
 test('every golden case built again from its Look sent through JSON keeps its fingerprint', () => {
