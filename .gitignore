@@ -77,7 +77,7 @@ styles/*/demo/stills/*
 !styles/*/demo/stills/engine*.jpg
 
 # 用户自己的片子（agent 输出）
-/films/
+/films
 
 
 # Production logs are internal: they stay local

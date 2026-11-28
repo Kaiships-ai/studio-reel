@@ -12,6 +12,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFi
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { noGitEnv } from '../tools/run/git-env.mjs';
 
 export const FAST = { fileSecs: 15, wallSecs: 120 };
 export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4 };   // a leg's test wall stays well under the job's 10 min cap (Linux 28/11: 166-310 s)
@@ -102,7 +103,7 @@ export function budget(results, { fileSecs, wallSecs }, wall, tier) {
 export function runFiles(files, { jobs, root = ROOT, trace = null, onDone = () => {} }) {
   const results = [], queue = [...files]; let n = 0;
   const one = f => new Promise(done => {
-    const t = Date.now(), env = { ...process.env };
+    const t = Date.now(), env = noGitEnv();
     if (trace) Object.assign(env, { TIER_TRACE: join(trace, `${n++}-${f.replace(/\W/g, '_')}.trace`), NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --import=${TRACE}`.trim() });
     const p = spawn(process.execPath, ['--test', f], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';

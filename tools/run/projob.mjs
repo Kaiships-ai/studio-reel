@@ -1,0 +1,200 @@
+// Mac Pro jobs on pueue (docs/pro-queue.md):
+//   node tools/run/projob.mjs add --id <id> --kind gpu|cpu|light --sha <sha> --film <film> [--timeout <min>] [--by <who>] -- <cmd> [args, {out} = the job's out folder]
+//   node tools/run/projob.mjs status | setup
+//   exec <id> (the task) and done <task id> (the daemon's callback): pueued runs these
+import { spawn, spawnSync } from 'node:child_process';
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { constants, homedir, userInfo } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { noGitEnv } from './git-env.mjs';
+import { proCheckout, proWorktrees } from './preflight.mjs';
+
+export const GROUPS = { gpu: { parallel: 2, timeout: 30 }, cpu: { parallel: 3, timeout: 60 }, light: { parallel: 2, timeout: 5 } };
+export const SLOTS = Object.entries(GROUPS).flatMap(([g, { parallel }]) => Array.from({ length: parallel }, (_, w) => `${g}-${w}`));
+const LINKS = ['films', 'node_modules', '.pixi'], SELF = fileURLToPath(import.meta.url), GRACE_MS = 15000;
+const index = repo => join(repo, 'films/_jobs'), jobDir = (repo, id) => join(index(repo), id);
+const load = (repo, id) => JSON.parse(readFileSync(join(jobDir(repo, id), 'job.json'), 'utf8'));
+const save = (dir, job) => { writeFileSync(join(dir, 'job.json.tmp'), JSON.stringify(job, null, 2) + '\n'); renameSync(join(dir, 'job.json.tmp'), join(dir, 'job.json')); };
+const fmt = s => s >= 3600 ? `${Math.floor(s / 3600)}h${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
+export function call(bin, a, { timeout = 30000, cwd, env = noGitEnv() } = {}) {
+  const r = spawnSync(bin, a, { cwd, env: { ...env, GIT_TERMINAL_PROMPT: '0' }, encoding: 'utf8', timeout, maxBuffer: 1 << 28 }), what = `${bin} ${a.join(' ')}`;
+  if (r.error?.code === 'ETIMEDOUT') throw new Error(`${what}: timed out after ${timeout / 1000} s`);
+  return Object.assign(r, { what });
+}
+const callAsync = (bin, a, { timeout, cwd, env }) => new Promise((ok, no) => {
+  const what = `${bin} ${a.join(' ')}`, p = spawn(bin, a, { cwd, env: { ...env, GIT_TERMINAL_PROMPT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] }), out = { stdout: '', stderr: '' };
+  p.stdout.on('data', d => out.stdout += d); p.stderr.on('data', d => out.stderr += d);
+  const t = setTimeout(() => { p.kill('SIGKILL'); no(new Error(`${what}: timed out after ${timeout / 1000} s`)); }, timeout);
+  p.on('error', e => { clearTimeout(t); no(new Error(`${what}: ${e.message}`)); });
+  p.on('close', (code, sig) => { clearTimeout(t); ok({ ...out, status: code ?? 128 + constants.signals[sig], what }); });
+});
+const must = r => { if (r.status !== 0) throw new Error(`${r.what}: ${(r.stderr || r.error?.message || '').trim()}`); return r.stdout; };
+const pueue = (...a) => must(call('pueue', a)), daemon = (run = pueue) => JSON.parse(run('status', '--json'));
+const config = () => process.env.PUEUE_CONFIG_PATH || join(homedir(), 'Library/Application Support/pueue/pueue.yml');
+const unhooked = () => existsSync(config()) && /projob\.mjs\S* done/.test(readFileSync(config(), 'utf8')) ? '' : `WARNING: ${config()} has no projob callback, so no job ends with DONE or FAILED (docs/pro-queue.md)\n`;
+export const stateOf = t => typeof t.status === 'string' ? t.status : Object.keys(t.status)[0];
+export const withOut = (args, out) => args.map(a => a.replaceAll('{out}', out));
+
+export function parse(argv) {
+  const at = argv.indexOf('--'), cmd = at < 0 ? [] : argv.slice(at + 1);
+  const { values: v } = parseArgs({ args: at < 0 ? argv : argv.slice(0, at), strict: true,
+    options: Object.fromEntries(['id', 'kind', 'sha', 'film', 'timeout', 'by'].map(k => [k, { type: 'string' }])) });
+  const timeout = v.timeout === undefined ? GROUPS[v.kind]?.timeout : Number(v.timeout);
+  const bad = [
+    !/^[a-z0-9][a-z0-9-]{0,39}$/.test(v.id ?? '') && '--id: [a-z0-9-], at most 40 characters, e.g. c3-hairswap-1405',
+    !Object.hasOwn(GROUPS, v.kind ?? '') && `--kind: one of ${Object.keys(GROUPS).join(', ')}`,
+    !/^[0-9a-f]{40}$/.test(v.sha ?? '') && '--sha: the full commit (git rev-parse HEAD), pushed to origin',
+    !/^(_pr\d+|_kit|[a-z0-9][a-z0-9-]*)$/.test(v.film ?? '') && '--film: a film folder name, _pr<n> or _kit',
+    !(timeout > 0 && timeout <= 600) && '--timeout: minutes, over 0 and at most 600',
+    !cmd.length && 'give the command after --',
+  ].filter(Boolean);
+  if (bad.length) throw new Error(bad.join('\n'));
+  return { id: v.id, kind: v.kind, sha: v.sha, film: v.film, timeout, by: v.by || userInfo().username, cmd };
+}
+
+export function claim(repo, job) {
+  const dir = join(repo, 'films', job.film, 'jobs', job.id);
+  mkdirSync(index(repo), { recursive: true });
+  try { symlinkSync(relative(index(repo), dir), jobDir(repo, job.id)); } catch (e) { throw e.code === 'EEXIST' ? new Error(`id ${job.id} is taken: ids are never reused`) : e; }
+  try { mkdirSync(join(dir, 'out'), { recursive: true }); save(dir, { ...job, out: join(dir, 'out'), added: new Date().toISOString() }); } catch (e) { unlinkSync(jobDir(repo, job.id)); throw e; }
+  return dir;
+}
+
+export function add(repo, job, run = pueue) {
+  const dir = claim(repo, job);
+  try { run('add', '-g', job.kind, '-l', job.id, '-w', repo, '-e', '--', process.execPath, SELF, 'exec', job.id); } catch (e) {
+    if (/timed out/.test(e.message)) throw new Error(`${e.message}; ${job.id} keeps its claim: check pueue status before you file it again`);
+    unlinkSync(jobDir(repo, job.id)); rmSync(dir, { recursive: true, force: true }); throw e;
+  }
+  return dir;
+}
+
+// async, so a stop can reach a git call of the reset like any process of the job
+export async function resetSlot(slot, sha, env = noGitEnv(), ms = { git: 60000, fetch: 300000 }) {
+  const git = (a, timeout = ms.git) => callAsync('git', a, { cwd: slot, env, timeout });
+  rmSync(join(must(await git(['rev-parse', '--absolute-git-dir'])).trim(), 'index.lock'), { force: true });
+  if ((await git(['cat-file', '-e', `${sha}^{commit}`])).status !== 0) must(await git(['fetch', '-q', 'origin', sha], ms.fetch));
+  for (const a of [['reset', '-q', '--hard'], ['clean', '-ffdxq'], ['checkout', '-q', '--detach', sha]]) must(await git(a));
+}
+
+export function linkSlot(repo, slot) {
+  for (const k of LINKS) { rmSync(join(slot, k), { recursive: true, force: true }); if (existsSync(join(repo, k))) symlinkSync(join(repo, k), join(slot, k)); }
+}
+
+export function outcome(t) {
+  const r = t.status.Done.result;
+  if (r === 'Success') return { file: 'DONE', text: 'exit 0' };
+  const [k, v] = typeof r === 'string' ? [r] : Object.entries(r)[0];
+  return { file: 'FAILED', text: k === 'Failed' ? `exit ${v}` : [k, v].filter(x => x !== undefined).join(' ') };
+}
+export const tookOf = d => d.start && d.end ? fmt((Date.parse(d.end) - Date.parse(d.start)) / 1000) : '-';
+
+export function tail(f, n, bytes = 16384) {
+  if (!existsSync(f)) return '';
+  const fd = openSync(f, 'r');
+  try {
+    const size = fstatSync(fd).size, buf = Buffer.alloc(Math.min(size, bytes));
+    readSync(fd, buf, 0, buf.length, size - buf.length);
+    return buf.toString('utf8').trimEnd().split('\n').slice(-n).join('\n');
+  } finally { closeSync(fd); }
+}
+
+// pueued spawns each task in a process group of its own
+export const pgidOf = pid => { const r = spawnSync('ps', ['-o', 'pgid=', '-p', String(pid)], { encoding: 'utf8', timeout: 10000 }), g = Number(r.stdout?.trim()); return r.status === 0 && g > 0 ? g : null; };
+export function group(pg) {
+  const r = spawnSync('ps', ['-A', '-o', 'pid=,pgid=,stat='], { encoding: 'utf8', timeout: 10000 });
+  if (r.error || r.status !== 0) return null;
+  const rows = (r.stdout || '').split('\n').map(l => l.trim().split(/\s+/)).filter(row => row.length === 3);
+  return rows.filter(([p, g, s]) => Number(g) === pg && !s.startsWith('Z') && ![process.pid, process.ppid, r.pid].includes(Number(p))).map(([p]) => Number(p));
+}
+const signal = (pids, sig) => { for (const p of pids) try { process.kill(p, sig); } catch (e) { if (e.code !== 'ESRCH') throw e; } };
+
+async function exec(repo, id) {
+  const dir = jobDir(repo, id), job = load(repo, id), slotName = `${process.env.PUEUE_GROUP}-${process.env.PUEUE_WORKER_ID}`, slot = join(proWorktrees(), slotName);
+  const log = openSync(join(dir, 'run.log'), 'a'), say = s => writeSync(log, `[projob ${new Date().toISOString()}] ${s}\n`), pgid = pgidOf(process.pid);
+  say(`${id} · ${job.kind} · ${slotName} · ${job.sha} · ${JSON.stringify(job.cmd)}`);
+  if (!SLOTS.includes(slotName)) { say(`worker ${slotName} has no slot (GROUPS gives ${SLOTS.join(' ')}): pueue's limits differ from projob.mjs, run node tools/run/projob.mjs setup`); process.exit(1); }
+  if (!pgid) { say('ps gave no answer: the job\'s process group is unknown, so it could not be stopped; the job did not start'); process.exit(1); }
+  let child, deadline = 0, ended = false, stopped = false, ownTerms = 0;
+  // ps with no answer: the whole group gets the signal, this runner with it (a SIGKILL then ends the job FAILED Killed)
+  const send = (pids, sig) => { if (pids) return signal(pids, sig); if (sig === 'SIGTERM') ownTerms++; process.kill(-pgid, sig); };
+  const term = () => { deadline ||= Date.now() + GRACE_MS; send(group(pgid), 'SIGTERM'); };
+  const kill = (left = group(pgid)) => { if (left?.length !== 0) say(left ? `SIGKILL to ${left.length} processes` : 'ps gave no answer: SIGKILL to the whole process group, this runner with it'); send(left, 'SIGKILL'); };
+  const stop = why => { stopped = true; if (deadline || ended) return; say(`${why}: SIGTERM to the job's process group, SIGKILL in 15 s`); term(); setTimeout(kill, GRACE_MS); };
+  const finish = (code, what) => {
+    if (ended) return;
+    ended = true;
+    const left = group(pgid);
+    say(left?.length === 0 ? what : `${what}; ${left ? `${left.length} processes left` : 'ps gave no answer'}: SIGTERM to the job's process group, SIGKILL in 15 s`);
+    if (left?.length !== 0) term();
+    setInterval(() => { if (Date.now() < deadline && group(pgid)?.length !== 0) return; kill(); process.exit(stopped ? 143 : code); }, 200);
+  };
+  process.on('SIGTERM', () => { if (ownTerms) ownTerms--; else stop('SIGTERM'); });
+  setTimeout(() => stop(`timeout after ${job.timeout} min`), job.timeout * 60000).unref();
+  try { await resetSlot(slot, job.sha); linkSlot(repo, slot); } catch (e) {
+    return finish(1, stopped ? `stopped during the slot reset: ${e.message}` : existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`);
+  }
+  if (stopped) return finish(1, 'stopped during the slot reset, the job did not start');
+  save(dir, { ...job, slot: slotName });
+  child = spawn(job.cmd[0], withOut(job.cmd.slice(1), job.out), { cwd: slot, env: { ...noGitEnv(), JOB_ID: id, JOB_OUT: job.out }, stdio: ['ignore', log, log] });
+  child.on('error', e => finish(127, `could not start: ${e.message}`));
+  child.on('close', (code, sig) => finish(code ?? 128 + constants.signals[sig], `exit ${code ?? sig}`));
+}
+
+export function done(taskId, run = pueue) {
+  const t = daemon(run).tasks[taskId], checkout = t?.path;
+  if (!t?.label || !Object.hasOwn(GROUPS, t.group) || !existsSync(jobDir(checkout, t.label))) return;
+  const o = outcome(t), d = jobDir(checkout, t.label);
+  rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
+  writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
+}
+
+export const drift = st => Object.entries(GROUPS).filter(([g, { parallel }]) => st.groups[g]?.parallel_tasks !== parallel)
+  .map(([g, { parallel }]) => `WARNING: pueue ${st.groups[g] ? `runs ${g} ${st.groups[g].parallel_tasks} at a time` : `has no group ${g}`}, GROUPS in projob.mjs says ${parallel}: run node tools/run/projob.mjs setup\n`).join('');
+
+export function board(st, infoByLabel, now = Date.now()) {
+  const ts = Object.values(st.tasks).filter(t => Object.hasOwn(GROUPS, t.group)).sort((a, b) => a.id - b.id), j = t => infoByLabel[t.label] || {};
+  const name = t => t.label ?? `#${t.id}`, ago = iso => iso ? fmt((now - Date.parse(iso)) / 1000) : '-';
+  const running = ts.filter(t => ['Running', 'Paused'].includes(stateOf(t))), queued = ts.filter(t => stateOf(t) === 'Queued');
+  const other = {};
+  for (const t of ts) if (!['Running', 'Paused', 'Queued', 'Done'].includes(stateOf(t))) (other[stateOf(t)] ||= []).push(t);
+  const finished = ts.filter(t => stateOf(t) === 'Done').sort((a, b) => Date.parse(b.status.Done.end) - Date.parse(a.status.Done.end)).slice(0, 10);
+  return [
+    `groups  ${Object.keys(GROUPS).map(g => `${g} ${running.filter(t => t.group === g).length}/${st.groups[g]?.parallel_tasks ?? '?'}${st.groups[g]?.status === 'Paused' ? ' paused' : ''}`).join(' · ')}`,
+    '', `RUNNING ${running.length}`, ...running.map(t => `  ${name(t)}  ${t.group}  ${j(t).slot ?? '-'}  ${ago(Object.values(t.status)[0]?.start)}${stateOf(t) === 'Paused' ? '  PAUSED' : ''}  log ${j(t).logAge ?? '-'} ago  ${j(t).last ?? ''}`),
+    '', `QUEUED ${queued.length}`, ...queued.map(t => `  ${queued.filter(q => q.group === t.group).indexOf(t) + 1}. ${name(t)}  ${t.group}`),
+    ...Object.entries(other).flatMap(([s, list]) => ['', `${s.toUpperCase()} ${list.length}`, ...list.map(t => `  ${name(t)}  ${t.group}`)]),
+    '', 'FINISHED (last 10)', ...finished.map(t => { const o = outcome(t); return `  ${name(t)}  ${t.group}  ${o.file} ${o.text}  ${ago(t.status.Done.end)} ago`; }),
+  ].join('\n');
+}
+
+const jobInfo = (repo, id, log = join(jobDir(repo, id), 'run.log')) => { try { return { slot: load(repo, id).slot, last: tail(log, 1).slice(0, 100), logAge: existsSync(log) ? fmt((Date.now() - statSync(log).mtimeMs) / 1000) : null }; } catch { return {}; } };
+
+function setup(repo) {
+  const have = JSON.parse(pueue('group', '--json'));
+  for (const [g, { parallel }] of Object.entries(GROUPS)) { have[g] ? pueue('parallel', String(parallel), '-g', g) : pueue('group', 'add', g, '-p', String(parallel)); pueue('start', '-g', g); }
+  mkdirSync(join(repo, 'films'), { recursive: true });
+  for (const name of SLOTS) if (!existsSync(join(proWorktrees(), name))) must(call('git', ['worktree', 'add', '-q', '--detach', join(proWorktrees(), name), 'HEAD'], { cwd: repo, timeout: 120000 }));
+  console.log(`${unhooked()}projob: groups ${Object.entries(GROUPS).map(([g, v]) => `${g} ${v.parallel}`).join(', ')}; slots ${SLOTS.join(' ')} in ${proWorktrees()}`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  const [sub, ...rest] = process.argv.slice(2), repo = proCheckout();
+  const run = {
+    add() {
+      const real = p => { try { return realpathSync(p); } catch { return p; } };
+      if (real(dirname(SELF)) !== real(join(repo, 'tools/run'))) throw new Error(`run ${join(repo, 'tools/run/projob.mjs')} add, not ${SELF}: the task runs the projob.mjs that filed it, and only the checkout's copy stays put`);
+      const job = parse(rest);
+      console.log(`${job.id} queued in ${job.kind}: ${add(repo, job)}`);
+    },
+    exec: () => exec(repo, rest[0]), done: () => done(rest[0]), setup: () => setup(repo),
+    status() {
+      const st = daemon(), live = Object.values(st.tasks).filter(t => t.label && ['Running', 'Paused'].includes(stateOf(t)));
+      console.log(unhooked() + drift(st) + board(st, Object.fromEntries(live.map(t => [t.label, jobInfo(repo, t.label)]))));
+    },
+  }[sub];
+  if (!run) { console.error('usage: node tools/run/projob.mjs add|status|setup (see the top of the file)'); process.exitCode = 2; }
+  else Promise.resolve().then(run).catch(e => { console.error(`projob: ${e.message}`); process.exitCode = 1; });
+}
