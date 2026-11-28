@@ -1,4 +1,4 @@
-// One heavy run per machine at a time (journeys.mjs, every tools/run/pro.mjs job): a pid file in the OS temp folder.
+// One heavy run per machine at a time (journeys.mjs): a pid file in the OS temp folder.
 import { linkSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

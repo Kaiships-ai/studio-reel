@@ -1,4 +1,4 @@
-// tools/run/preflight.mjs, run first by .githooks/pre-push and by every tools/run/pro.mjs job (C1/C2 faults F9 an absolute
+// tools/run/preflight.mjs, run first by .githooks/pre-push and by journeys.mjs (C1/C2 faults F9 an absolute
 // core.hooksPath ran a 6-day-old hook for 8 minutes, F5 the Pro lost its Playwright browser, F16 Pro jobs read Kai's main checkout).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

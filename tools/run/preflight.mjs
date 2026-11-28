@@ -1,5 +1,5 @@
 // tools/run/preflight.mjs: what must hold on this machine before a push or a Mac Pro job. .githooks/pre-push runs it first,
-// tools/run/pro.mjs job runs it with --pro before it takes the machine.
+// --pro is for a job worktree on the Mac Pro (a Pro job runner is a later PR).
 // .claude/skills/verify/journeys.mjs runs it before it takes the machine.
 //   node tools/run/preflight.mjs [--pro [--ffmpeg]]      exit 1 with one ✗ and one fix line per problem
 // Every run: core.hooksPath is the relative .githooks (a Pro job worktree may leave it unset, with or without --pro) (an absolute one runs another checkout's old hook), this is not Kai's
@@ -59,11 +59,11 @@ export function problems(f, { pro = false, ffmpeg = false } = {}) {
   if (inMain(f.root)) out.push({ id: 'main', what: `this is Kai's main checkout (${f.main}): never build or run here`, fix: 'git worktree add <new folder> origin/main, and work there' });
   for (const l of f.links) {
     if (l.kind === 'link' && !l.to) out.push({ id: l.name, what: `${l.name} is a link to a folder that is gone`, fix: `rm ${l.name} and link it from a live worktree` });
-    else if (pro && l.name === 'node_modules') { if (l.to !== f.pro.modules) out.push({ id: l.name, what: `node_modules is ${l.to || 'missing'}, not the stable checkout's ${f.pro.modules || `${f.pro.checkout}/node_modules (missing)`}`, fix: `ln -sfn ${f.pro.checkout}/node_modules node_modules (pro.mjs start does this)` }); }   // on the Pro the old main checkout path is a link to the stable checkout
+    else if (pro && l.name === 'node_modules') { if (l.to !== f.pro.modules) out.push({ id: l.name, what: `node_modules is ${l.to || 'missing'}, not the stable checkout's ${f.pro.modules || `${f.pro.checkout}/node_modules (missing)`}`, fix: `ln -sfn ${f.pro.checkout}/node_modules node_modules (a job worktree links it)` }); }   // on the Pro the old main checkout path is a link to the stable checkout
     else if (pro && inMain(l.to)) out.push({ id: l.name, what: `${l.name} comes from the main checkout (${l.to}): ssh on the Pro cannot read ~/Desktop`, fix: 'no .pixi for a node-only job' });
   }
   if (pro && !f.pro.ok) out.push({ id: 'checkout', what: `the Pro's stable checkout ${f.pro.checkout} is not a git checkout`, fix: 'it is the one clone every Pro job is a worktree of: restore it, never a fresh clone' });
-  if (pro && !under(f.pro.worktrees)(f.root)) out.push({ id: 'worktree', what: `${f.root} is not a job worktree under ${f.pro.worktrees}`, fix: 'start the job with tools/run/pro.mjs start --id <id> --sha <sha>: never ~/Desktop or ~/stick-sync' });
+  if (pro && !under(f.pro.worktrees)(f.root)) out.push({ id: 'worktree', what: `${f.root} is not a job worktree under ${f.pro.worktrees}`, fix: 'make a worktree of the head under ~/studio-reel-pro-jobs from ~/studio-reel-pro: never ~/Desktop or ~/stick-sync' });
   if (pro && f.pro.depsOff.length) out.push({ id: 'deps', what: `node_modules does not hold what package-lock.json pins: ${f.pro.depsOff.slice(0, 4).join(', ')}${f.pro.depsOff.length > 4 ? ` (+${f.pro.depsOff.length - 4})` : ''}`, fix: `cd ${f.pro.checkout} && git checkout --detach <sha> && npm ci` });
   if (pro && ffmpeg && !f.ffmpeg) out.push({ id: 'ffmpeg', what: 'this job runs ffmpeg, which comes only from .pixi (kit/env.mjs), and there is no .pixi here: pixi is not installed on the Pro', fix: 'waits on Kai\'s call to install pixi on the Pro; run ffmpeg jobs on another machine until then' });
   if (pro && !f.browser.ok) out.push({ id: 'browser', what: f.browser.rev ? `the Chromium build ${f.browser.rev} is not in ${f.browser.dir}` : 'playwright-core is not installed', fix: 'node node_modules/playwright-core/cli.js install chromium-headless-shell' });

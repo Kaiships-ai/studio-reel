@@ -18,18 +18,17 @@ Run every command from the repo root (the checkout under test).
 
 ## Launch
 
-Every Pro job goes out through `tools/run/pro.mjs`: one non-interactive `ssh pro` per job, the script under `nohup` with no stdin, its own folder `/tmp/pro-jobs/<id>/` (`out.log`, `run.log` with a queued line, a heartbeat every 30 s and a last `exit N` line). Never type a job into an interactive Pro terminal and never share a helper script between agents: a job in a shared zsh read the tty and sat stopped for 26 min (C1). The job runs `tools/run/preflight.mjs --pro` first and takes the machine lock that `journeys.mjs` takes, so a second heavy job is refused (`exit 4 locked`).
-
-The Pro has one stable checkout, `~/studio-reel-pro`, and its `node_modules` and Playwright cache (Chromium build 1243) serve every job. `start` runs `git -C ~/studio-reel-pro fetch` and `git worktree add --detach ~/studio-reel-pro-jobs/<id> <sha>` there and links that `node_modules` in: never a fresh clone, never `~/Desktop` or `~/stick-sync`. Push the head first, then:
+On the Mac Pro, in an Orca terminal on the paired env `mac-pro`. The Pro has one repo, `~/studio-reel-pro`: make a worktree of the head under test beside it and link its setup, never touching the checkout itself:
 
 ```sh
-node tools/run/pro.mjs start --id <pr>-doctor --sha <head sha> -- styles/stick-man/tools/run/lookbench.mjs doctor --base ~/stick-sync/c1-baseline-f8c1411d
-node tools/run/pro.mjs watch --id <pr>-doctor --host pro
+orca terminal create --environment mac-pro --worktree path:/Users/kienbeovl/studio-reel-pro --title "verify <pr>" --command zsh --json
+# then send, in that terminal (orca terminal send --environment mac-pro --terminal <h> --text '...' --enter):
+cd ~/studio-reel-pro && git fetch origin <branch> && git worktree add --detach ~/stick-sync/verify-<pr> <head sha>
+cd ~/stick-sync/verify-<pr> && ln -s ~/studio-reel-pro/node_modules node_modules && { [ -e ~/studio-reel-pro/.pixi ] && ln -s ~/studio-reel-pro/.pixi .pixi; true; }
+node styles/stick-man/tools/run/lookbench.mjs serve --out /tmp/swarm-<pr>/bench
 ```
 
-A job id is used once (`exit 5 taken`): pick a new one per run. A job that runs ffmpeg or ffprobe (a `compare`, a rig sheet) adds `--ffmpeg` to `start`; ffmpeg comes only from `.pixi`, pixi is not on the Pro yet (Kai's call), so preflight stops such a job with `preflight ✗ ffmpeg`. Preflight also stops a job outside `~/studio-reel-pro-jobs` (`worktree`), a missing stable checkout (`checkout`), and a `node_modules` that is not the stable checkout's or misses a version `package-lock.json` pins (`deps`: `npm ci` in `~/studio-reel-pro` at that head).
-
-`watch` exits 0 while the job is queued or runs, or after `exit 0`, and 1 when it failed, its output sat quiet over 5 min (`--idle 300`), a process of it is stopped (state `T`), or the runner died. Poll it from a background loop of your own; read `out.log` with `ssh -n pro cat /tmp/pro-jobs/<id>/out.log`. Give `--base` and `--out` as absolute paths or `~/` ones your local shell turns into `/Users/kienbeovl/...`, the same on the Pro.
+Ready when it prints `lookbench ready` (it prints its `pid` first: Cleanup stops that pid). The bench page is then at the printed `bench` URL; the scenarios below start their own short-lived server and browser, so `serve` is for looking, not required for driving. Run one heavy job at a time (the machine lock `journeys.mjs` takes). Give `--base` and `--out` as absolute paths. A job runner for the Pro is a later PR.
 
 ## Doctor
 
@@ -37,7 +36,7 @@ A job id is used once (`exit 5 taken`): pick a new one per run. A job that runs 
 node styles/stick-man/tools/run/lookbench.mjs doctor
 ```
 
-Read-only. With `--base <dir>` it also fails when that dir is not the committed baseline (`test/golden/sheets.json`: its head and a sha256 per image). Prints the checked-out SHA and branch, the machine (pixel sheets only when it names the Mac Pro, `hermes-mac`), whether port 8765 is free, the Chromium build, and the WebGL renderer (must say ANGLE ... Metal). `doctor: ready` or it names what is not. `browser missing` (or `preflight browser` in a job's `run.log`) means the Playwright browser cache was cleared: run `node node_modules/playwright-core/cli.js install chromium-headless-shell` in the worktree (it downloads the build the repo's `playwright-core` pins, 1243 for Chromium 153), then doctor again. Pixel sheets hold for one Chromium build only: a capture's `SHA` file names it, and a compare against a baseline of another build is not proof. Compare the SHA with the head you meant to test before trusting any picture.
+Read-only. With `--base <dir>` it also fails when that dir is not the committed baseline (`test/golden/sheets.json`: its head and a sha256 per image). Prints the checked-out SHA and branch, the machine (pixel sheets only when it names the Mac Pro, `hermes-mac`), whether port 8765 is free, the Chromium build, and the WebGL renderer (must say ANGLE ... Metal). `doctor: ready` or it names what is not. `browser missing` means the Playwright browser cache was cleared: run `node node_modules/playwright-core/cli.js install chromium-headless-shell` in the worktree (it downloads the build the repo's `playwright-core` pins, 1243 for Chromium 153), then doctor again. Pixel sheets hold for one Chromium build only: a capture's `SHA` file names it, and a compare against a baseline of another build is not proof. Compare the SHA with the head you meant to test before trusting any picture.
 
 ## Drive
 
@@ -59,7 +58,7 @@ Every journey writes to `--out`; use `/tmp/swarm-<pr>/<journey>/`.
 | Hair rows after a hair or rig change | `node styles/stick-man/tools/gates/fits.mjs --hair --shard k/n` (one run per part, merged into `kit/compat.json`) or `--restamp` when only code moved | prints `hair <done>/<rows>` per clip; `--restamp` re-measures each stale style's four deepest rows (44 of 550, ~3 min) and refuses when one reads otherwise |
 | Scorecard | `node styles/stick-man/tools/run/codescore.mjs` | no `WORSE` line against `test/golden/codescore.json` |
 
-A sheet capture without `--only` renders all four (202 images, about 10 min, rig 421 s of it): start it with `pro.mjs start` and watch it. `--console` on `lookbench.mjs` prints the page console. A changed look is never fixed by editing `looks.json`: show Kai the `compare` page, and only his row in `test/golden/approvals.json` (`by: "Kai"`, `page` = that page's link) lets the new hash through.
+A sheet capture without `--only` renders all four (202 images, about 10 min, rig 421 s of it): run it with a timeout in the background and post a line when it ends. `--console` on `lookbench.mjs` prints the page console. A changed look is never fixed by editing `looks.json`: show Kai the `compare` page, and only his row in `test/golden/approvals.json` (`by: "Kai"`, `page` = that page's link) lets the new hash through.
 
 ## Evidence
 
@@ -69,7 +68,7 @@ The baseline is what `test/golden/sheets.json` names: head f8c1411d, Chromium 15
 
 ## Cleanup
 
-Stop only what this run started: `kill <pid printed by serve>`, or `ssh -n pro 'kill $(cat /tmp/pro-jobs/<id>/pid)'` for a job you abandon. Stop your own watch loop. Then `node tools/run/pro.mjs clean --id <id>` removes the job's worktree from `~/studio-reel-pro` (its logs stay). Never delete `/tmp/swarm-<pr>/`, `/tmp/pro-jobs/<id>/` or `~/stick-sync/c1-baseline-f8c1411d/`: they are the evidence.
+Stop only what this run started: `kill <pid printed by serve>`. The scenarios close their own browser and server. Then `git -C ~/studio-reel-pro worktree remove --force ~/stick-sync/verify-<pr>` (remove the links first: `rm -f node_modules .pixi`). Never delete `/tmp/swarm-<pr>/` or `~/stick-sync/c1-baseline-f8c1411d/`: they are the evidence.
 
 ## Feature map
 
