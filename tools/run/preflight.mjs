@@ -43,7 +43,9 @@ export function browserDir() {
 
 /** What the checks look at, read from this checkout. */
 export function facts(root = ROOT) {
-  const hooks = spawnSync('git', ['config', '--get', 'core.hooksPath'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+  // root's own config: a git hook runs with GIT_DIR (and GIT_WORK_TREE) set to the pushing repo, which would win over cwd
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_PREFIX'].includes(k)));
+  const hooks = spawnSync('git', ['config', '--get', 'core.hooksPath'], { cwd: root, encoding: 'utf8', env }).stdout.trim();
   const link = name => { const p = join(root, name); let st; try { st = lstatSync(p); } catch { return { name, kind: 'missing' }; }
     return st.isSymbolicLink() ? { name, kind: 'link', to: real(p) } : { name, kind: 'dir', to: real(p) }; };
   let rev = null; try { rev = JSON.parse(readFileSync(join(root, 'node_modules/playwright-core/browsers.json'), 'utf8')).browsers.find(b => b.name === 'chromium-headless-shell')?.revision ?? null; } catch {}
