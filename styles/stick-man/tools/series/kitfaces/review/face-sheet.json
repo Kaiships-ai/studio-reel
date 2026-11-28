@@ -1,0 +1,1452 @@
+{
+ "rows": "review/shot-rows.jsonl",
+ "query": null,
+ "hash": "3a46a73d",
+ "designs": [
+  {
+   "who": "face",
+   "expr": "neutral",
+   "design": "nq3dr0",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 3,
+    "h": 0.212,
+    "head": [
+     217.8,
+     518.8,
+     505.9,
+     789.6
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "calm",
+   "design": "mpemd0",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 30,
+    "h": 0.212,
+    "head": [
+     216.4,
+     518.3,
+     504.6,
+     789.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "happy",
+   "design": "181arfl",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 60,
+    "h": 0.211,
+    "head": [
+     210.7,
+     518.5,
+     498,
+     788.6
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "grin",
+   "design": "6h7w7t",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 117,
+    "h": 0.211,
+    "head": [
+     217.7,
+     518.7,
+     504.3,
+     788.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "laugh",
+   "design": "icnhtg",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 141,
+    "h": 0.213,
+    "head": [
+     207.6,
+     517.8,
+     497,
+     789.9
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "closed",
+   "design": "1guc1b4",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 150,
+    "h": 0.213,
+    "head": [
+     205.2,
+     517.9,
+     494.9,
+     790.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "blush",
+   "design": "1bfflke",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 180,
+    "h": 0.21,
+    "head": [
+     213.1,
+     519.2,
+     499,
+     788
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "proud",
+   "design": "13il9sb",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 227,
+    "h": 0.211,
+    "head": [
+     223,
+     519,
+     509.7,
+     788.5
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "excited",
+   "design": "19arp7n",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 269,
+    "h": 0.212,
+    "head": [
+     208.4,
+     517.1,
+     496.5,
+     787.9
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "manic",
+   "design": "7ix8f9",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 284,
+    "h": 0.212,
+    "head": [
+     210.4,
+     517.7,
+     499.2,
+     789.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "sad",
+   "design": "1wv2hzn",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 300,
+    "h": 0.211,
+    "head": [
+     211.6,
+     518.4,
+     498.7,
+     788.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "cry",
+   "design": "1g7x179",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 357,
+    "h": 0.212,
+    "head": [
+     211.8,
+     518.1,
+     499.9,
+     789
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "sleep",
+   "design": "1fcwh8l",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 379,
+    "h": 0.212,
+    "head": [
+     217.4,
+     516.4,
+     506.5,
+     788.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "yawn",
+   "design": "pmkp0b",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 391,
+    "h": 0.211,
+    "head": [
+     217,
+     518.7,
+     504.3,
+     788.8
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "dizzy",
+   "design": "11qc0b0",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 431,
+    "h": 0.21,
+    "head": [
+     217.7,
+     519.5,
+     503.7,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "disgust",
+   "design": "k0y1if",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 470,
+    "h": 0.211,
+    "head": [
+     212.2,
+     518.9,
+     498.8,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "love",
+   "design": "15zmg6v",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 499,
+    "h": 0.213,
+    "head": [
+     206.4,
+     516.5,
+     495.9,
+     788.6
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "kiss",
+   "design": "l2vn25",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 510,
+    "h": 0.212,
+    "head": [
+     207.4,
+     517.8,
+     496.2,
+     789.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "wink",
+   "design": "14pzrea",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 569,
+    "h": 0.21,
+    "head": [
+     228.6,
+     518.8,
+     514.7,
+     787.8
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "embarrassed",
+   "design": "1f2rtl9",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 592,
+    "h": 0.212,
+    "head": [
+     212.3,
+     518.5,
+     500.4,
+     789.3
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "shy",
+   "design": "1aisylf",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 618,
+    "h": 0.212,
+    "head": [
+     210.1,
+     516.6,
+     499,
+     788.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "guilty",
+   "design": "lzbusw",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 637,
+    "h": 0.211,
+    "head": [
+     215.3,
+     518.3,
+     502.6,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "disappointed",
+   "design": "1d7jehh",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 660,
+    "h": 0.21,
+    "head": [
+     215.2,
+     519.3,
+     500.9,
+     787.9
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "thinking",
+   "design": "1jvpoy8",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 719,
+    "h": 0.212,
+    "head": [
+     211.8,
+     517.8,
+     501.1,
+     789.7
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "mischievous",
+   "design": "1q16dkn",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 723,
+    "h": 0.213,
+    "head": [
+     214.1,
+     517.8,
+     503.5,
+     789.9
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "smug",
+   "design": "1lfet5p",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 750,
+    "h": 0.211,
+    "head": [
+     222.8,
+     517.9,
+     510.1,
+     788.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "scream",
+   "design": "1jvuat4",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 808,
+    "h": 0.21,
+    "head": [
+     214.4,
+     517.3,
+     500.7,
+     786.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "sick",
+   "design": "1kw13dh",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 836,
+    "h": 0.212,
+    "head": [
+     206.7,
+     518.7,
+     494.8,
+     789.5
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "cold",
+   "design": "r7b6fg",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 865,
+    "h": 0.212,
+    "head": [
+     220,
+     518.2,
+     508.7,
+     789.6
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "hot",
+   "design": "15yfszo",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 870,
+    "h": 0.212,
+    "head": [
+     221,
+     517.9,
+     509.1,
+     788.7
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "angry",
+   "design": "sy5ihg",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 929,
+    "h": 0.211,
+    "head": [
+     215.7,
+     518.9,
+     503.1,
+     789.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "furious",
+   "design": "gcm5kx",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 957,
+    "h": 0.212,
+    "head": [
+     214.8,
+     516.4,
+     503.7,
+     788
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "deadpan",
+   "design": "1bvvbjq",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 960,
+    "h": 0.212,
+    "head": [
+     217.8,
+     517.3,
+     506.1,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "confused",
+   "design": "14t5xsc",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 990,
+    "h": 0.212,
+    "head": [
+     210.6,
+     518.2,
+     498.7,
+     789
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "bored",
+   "design": "hskkm8",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1049,
+    "h": 0.21,
+    "head": [
+     216.5,
+     519,
+     503.1,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "worried",
+   "design": "1j6wnui",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1079,
+    "h": 0.212,
+    "head": [
+     218.8,
+     518.3,
+     508.1,
+     790.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "nervous",
+   "design": "10hzrai",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1093,
+    "h": 0.212,
+    "head": [
+     221.6,
+     518.7,
+     510.2,
+     790.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "shock",
+   "design": "bg3uim",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1120,
+    "h": 0.21,
+    "head": [
+     218.9,
+     518.9,
+     504.9,
+     787.7
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "panic",
+   "design": "d01heq",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1165,
+    "h": 0.211,
+    "head": [
+     207.5,
+     518.7,
+     494.2,
+     788.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "pain",
+   "design": "bmqd5p",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1191,
+    "h": 0.212,
+    "head": [
+     214.9,
+     516.6,
+     503.9,
+     788.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "stern",
+   "design": "he2wfi",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1200,
+    "h": 0.212,
+    "head": [
+     217.8,
+     518.1,
+     506,
+     789
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "suspicious",
+   "design": "17h1sz4",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1241,
+    "h": 0.21,
+    "head": [
+     214.7,
+     518.3,
+     500.7,
+     787.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "skeptic",
+   "design": "12t6k0h",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1274,
+    "h": 0.211,
+    "head": [
+     211.6,
+     518.7,
+     498.3,
+     788.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "sly",
+   "design": "lss15h",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1319,
+    "h": 0.212,
+    "head": [
+     208.5,
+     516.9,
+     497.3,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "determined",
+   "design": "q98n2k",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1325,
+    "h": 0.212,
+    "head": [
+     208.6,
+     517.6,
+     497.2,
+     789
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "relieved",
+   "design": "1s2fhqe",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1350,
+    "h": 0.211,
+    "head": [
+     210.5,
+     518.4,
+     497.3,
+     788
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "sweat",
+   "design": "9mmpfb",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1409,
+    "h": 0.212,
+    "head": [
+     217,
+     518.3,
+     505.1,
+     789.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "fret",
+   "design": "125bfwt",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1410,
+    "h": 0.212,
+    "head": [
+     217.3,
+     518.2,
+     505.5,
+     789.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_alert",
+   "design": "88pnmk",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1444,
+    "h": 0.212,
+    "head": [
+     216.6,
+     516.9,
+     505,
+     788
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_focus",
+   "design": "15o28dm",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1470,
+    "h": 0.211,
+    "head": [
+     210.9,
+     518.4,
+     497.7,
+     788
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_strain",
+   "design": "1psjfmq",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1529,
+    "h": 0.211,
+    "head": [
+     215.2,
+     518.3,
+     503,
+     788.8
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_fear",
+   "design": "1ftm3v9",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1553,
+    "h": 0.212,
+    "head": [
+     223.9,
+     517.6,
+     512.6,
+     789
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_bite",
+   "design": "eq5ijd",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1560,
+    "h": 0.212,
+    "head": [
+     219.3,
+     518.2,
+     507.5,
+     789.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_scared",
+   "design": "1hpyebj",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1594,
+    "h": 0.21,
+    "head": [
+     215.6,
+     519.3,
+     501.5,
+     788.1
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_hide",
+   "design": "1v4njp7",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1643,
+    "h": 0.212,
+    "head": [
+     210.8,
+     516.8,
+     498.9,
+     787.7
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_spend",
+   "design": "or59q9",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1671,
+    "h": 0.212,
+    "head": [
+     215.2,
+     516.4,
+     504,
+     788
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_tense",
+   "design": "ai14ja",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1687,
+    "h": 0.211,
+    "head": [
+     212.1,
+     518.4,
+     499.5,
+     788.5
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "c_suspicious",
+   "design": "uh2t39",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1715,
+    "h": 0.21,
+    "head": [
+     212.8,
+     518.9,
+     498.8,
+     787.7
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "c_stern",
+   "design": "anwlv3",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1765,
+    "h": 0.212,
+    "head": [
+     223.2,
+     517.8,
+     511.4,
+     788.6
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_worried",
+   "design": "1j6wnui",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1778,
+    "h": 0.213,
+    "head": [
+     214.3,
+     516.3,
+     503.7,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_set",
+   "design": "q98n2k",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1800,
+    "h": 0.212,
+    "head": [
+     214.1,
+     518.2,
+     502.5,
+     789.3
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_squint",
+   "design": "12t6k0h",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1830,
+    "h": 0.21,
+    "head": [
+     211.5,
+     519.6,
+     497.3,
+     788.3
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_tired",
+   "design": "suaw4d",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1883,
+    "h": 0.212,
+    "head": [
+     219.8,
+     518.8,
+     507.9,
+     789.6
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_pain",
+   "design": "bmqd5p",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1907,
+    "h": 0.212,
+    "head": [
+     219,
+     516.6,
+     507.9,
+     788.2
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_lens",
+   "design": "nq3dr0",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1924,
+    "h": 0.211,
+    "head": [
+     217.6,
+     518.8,
+     505,
+     788.9
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_dare",
+   "design": "lss15h",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 1979,
+    "h": 0.21,
+    "head": [
+     215.9,
+     519.3,
+     502.2,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_nervous",
+   "design": "10hzrai",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2009,
+    "h": 0.212,
+    "head": [
+     209,
+     517.8,
+     497.8,
+     789.3
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_sweat",
+   "design": "9mmpfb",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2025,
+    "h": 0.212,
+    "head": [
+     211.1,
+     516.6,
+     499.9,
+     788
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_stern",
+   "design": "he2wfi",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2044,
+    "h": 0.211,
+    "head": [
+     215,
+     518.7,
+     502.4,
+     788.9
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_panic",
+   "design": "d01heq",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2097,
+    "h": 0.211,
+    "head": [
+     219,
+     519.3,
+     505.6,
+     788.8
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_shock",
+   "design": "bg3uim",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2108,
+    "h": 0.212,
+    "head": [
+     215.7,
+     518.5,
+     503.8,
+     789.3
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_relief",
+   "design": "1s2fhqe",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2130,
+    "h": 0.212,
+    "head": [
+     213.9,
+     518.4,
+     502.4,
+     789.5
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_fret",
+   "design": "125bfwt",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2167,
+    "h": 0.211,
+    "head": [
+     212.3,
+     518.3,
+     499.6,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_suspicious",
+   "design": "17h1sz4",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2219,
+    "h": 0.21,
+    "head": [
+     219.2,
+     519.1,
+     505.6,
+     788.3
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "c_shout",
+   "design": "gcm5kx",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2249,
+    "h": 0.212,
+    "head": [
+     215.9,
+     517.8,
+     505.2,
+     789.8
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "y_calm",
+   "design": "u1s1uw",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2253,
+    "h": 0.213,
+    "head": [
+     213.9,
+     517.7,
+     503.3,
+     789.8
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_angry",
+   "design": "onp9vn",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2285,
+    "h": 0.21,
+    "head": [
+     223.4,
+     518.9,
+     509.4,
+     787.8
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_bored",
+   "design": "1aeaorm",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2339,
+    "h": 0.211,
+    "head": [
+     205.4,
+     518.3,
+     492.8,
+     788.4
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_confused",
+   "design": "k6lfn0",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2348,
+    "h": 0.212,
+    "head": [
+     205.4,
+     517.5,
+     493.5,
+     788.3
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_embarrassed",
+   "design": "rf7udq",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2370,
+    "h": 0.212,
+    "head": [
+     215.7,
+     518,
+     503.7,
+     788.8
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_proud",
+   "design": "gl02gt",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2400,
+    "h": 0.211,
+    "head": [
+     218.7,
+     518.6,
+     505.9,
+     788.6
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_shock",
+   "design": "1jqicbq",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2457,
+    "h": 0.211,
+    "head": [
+     217.5,
+     518.5,
+     504.2,
+     788
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_shy",
+   "design": "124j5nf",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2483,
+    "h": 0.213,
+    "head": [
+     206.4,
+     517.4,
+     495.8,
+     789.5
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_sleepy",
+   "design": "1gz7d9t",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2495,
+    "h": 0.212,
+    "head": [
+     206.4,
+     517.6,
+     495.2,
+     789
+    ]
+   }
+  },
+  {
+   "who": "face",
+   "expr": "e_smug",
+   "design": "1ghwvdb",
+   "frames": 30,
+   "held": 30,
+   "best": {
+    "f": 2520,
+    "h": 0.21,
+    "head": [
+     225.3,
+     518.2,
+     511.3,
+     787
+    ]
+   }
+  }
+ ]
+}
