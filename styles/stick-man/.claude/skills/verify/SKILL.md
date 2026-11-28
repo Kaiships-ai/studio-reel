@@ -18,17 +18,18 @@ Run every command from the repo root (the checkout under test).
 
 ## Launch
 
-On the Mac Pro, in an Orca terminal on the paired env `mac-pro`. The Pro has one repo, `~/studio-reel-pro`: make a worktree of the head under test beside it and link its setup, never touching the checkout itself:
+On the Mac Pro, in an Orca terminal on the paired env `mac-pro`. The Pro has one repo, `~/studio-reel-pro`, always on `main`, where no job runs. Jobs run through `tools/run/route.mjs`, which borrows a free slot worktree (`~/studio-reel-pro-slots/s1..sN`, each with `films`, `node_modules` and `.pixi` linked to the repo), checks out the head under test there and gives the job `$JOB_OUT`. Never make a per-PR worktree.
 
 ```sh
 orca terminal create --environment mac-pro --worktree path:/Users/kienbeovl/studio-reel-pro --title "verify <pr>" --command zsh --json
 # then send, in that terminal (orca terminal send --environment mac-pro --terminal <h> --text '...' --enter):
-cd ~/studio-reel-pro && git fetch origin <branch> && git worktree add --detach ~/studio-reel-pro-jobs/<pr> <head sha>
-cd ~/studio-reel-pro-jobs/<pr> && ln -s ~/studio-reel-pro/node_modules node_modules && ln -s ~/studio-reel-pro/.pixi .pixi && node tools/run/preflight.mjs --pro --ffmpeg
-node styles/stick-man/tools/run/lookbench.mjs serve --out /tmp/swarm-<pr>/bench
+cd ~/studio-reel-pro && git fetch origin <branch>
+node tools/run/route.mjs --id v<pr>-preflight-<HHMM> --kind light --sha <head sha> --film _pr<pr> -- node tools/run/preflight.mjs --pro --ffmpeg
+node tools/run/route.mjs --id v<pr>-golden-<HHMM> --kind gpu --sha <head sha> --film _pr<pr> -- sh -c 'node styles/stick-man/tools/run/lookbench.mjs golden --out "$JOB_OUT/golden"'
+node tools/run/route.mjs status
 ```
 
-Ready when it prints `lookbench ready` (it prints its `pid` first: Cleanup stops that pid). The bench page is then at the printed `bench` URL; the scenarios below start their own short-lived server and browser, so `serve` is for looking, not required for driving. Run one heavy job at a time, by hand: nothing locks the Pro yet (a real lock comes in its own PR). Give `--base` and `--out` as absolute paths. A job runner for the Pro is a later PR.
+Kinds: `exclusive` (baseline capture, timing bench, pixel-compare sheets) runs alone; `gpu` (renders, lookbench, hairswap) `GPU_N` at a time; `cpu` (`fits --hair`, heavy tests, ffmpeg, TTS) `CPU_N` at a time; `light` (doctor, git, fast tests) unlimited. Each job's folder is `~/studio-reel-pro/films/<film>/jobs/<id>/` (`job.json` is its state, `run.log`, `out/`, `DONE` or `FAILED`); give `--out` under `$JOB_OUT`. Set `PRO_NOTIFY` to a command with `{subject}` (for example `orca orchestration send ... --subject {subject}`) to get the `[job]` messages. `route.mjs status` shows running, queue, the last 10 and free slots.
 
 ## Doctor
 
@@ -40,7 +41,7 @@ Read-only. With `--base <dir>` it also fails when that dir is not the committed 
 
 ## Drive
 
-Every journey writes to `--out`; use `/tmp/swarm-<pr>/<journey>/`.
+Every journey writes to `--out`. On the Pro run each one through `route.mjs` (Launch) and read `/tmp/swarm-<pr>/` below as `$JOB_OUT`, so outputs land under `~/studio-reel-pro/films/_pr<pr>/jobs/<id>/out/`.
 
 | Journey | Command | Passes when |
 |---|---|---|
