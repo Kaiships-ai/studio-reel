@@ -1,7 +1,8 @@
+// tier: heavy
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +16,9 @@ fs.writeFileSync(out + '/ppid', String(process.ppid));
 fs.writeFileSync('junk.txt', 'left by the last job');
 setTimeout(() => { fs.writeFileSync(out + '/t.json', JSON.stringify({ t0, t1: Date.now(), junk, cwd: process.cwd() })); process.exit(Number(process.argv[2] || 0)); }, Number(process.argv[3] || 600));`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// a child the job leaves behind that ignores SIGTERM: only a SIGKILL ends it
+const STRAY = `(trap '' TERM; exec sleep 60) & echo $! > "$JOB_OUT/stray"`;
+const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 // a copy of projob.mjs with one line broken: the scenario must catch it
 function mutant(dir, from, to) {
@@ -45,6 +49,7 @@ async function scenario(self) {
     assert.deepEqual(['light-2', 'exclusive-0'].filter(s => existsSync(join(slots, s))), [], 'and no more than seven');
     assert.deepEqual(['s1', 's2', 's3'].filter(s => existsSync(join(old, s))), [], 'setup removed the old slots');
     assert.doesNotMatch(git('worktree', 'list'), /old-slots/);
+    assert.equal(readlinkSync(join(slots, 'gpu-0', 'films')), join(repo, 'films'), 'setup links films before any job made it');
     const add = (id, kind, args, ...more) => { const r = cli('add', '--id', id, '--kind', kind, '--sha', sha, '--film', '_kit', ...more, '--', process.execPath, '-e', STAMP, '{out}', ...args); assert.equal(r.status, 0, r.stderr); };
     add('g1', 'gpu', ['0', '1500']);
     await sleep(300);
@@ -53,16 +58,24 @@ async function scenario(self) {
     add('f1', 'cpu', ['3', '100']);
     add('t1', 'light', ['0', '60000'], '--timeout', '0.02');
     add('k1', 'light', ['0', '60000']);
+    for (const [id, more, script] of [['s1', [], STRAY], ['s2', ['--timeout', '0.02'], `${STRAY}; wait`]]) {
+      const r = cli('add', '--id', id, '--kind', 'cpu', '--sha', sha, '--film', '_kit', ...more, '--', 'sh', '-c', script);
+      assert.equal(r.status, 0, r.stderr);
+    }
     assert.match(cli('add', '--id', 'g1', '--kind', 'gpu', '--sha', sha, '--film', '_kit', '--', 'true').stderr, /id g1 is taken/);
-    const dir = id => join(repo, 'films/_kit/jobs', id), ids = ['g1', 'x1', 'g2', 'f1', 't1', 'k1'];
+    const dir = id => join(repo, 'films/_kit/jobs', id), ids = ['g1', 'x1', 'g2', 'f1', 't1', 'k1', 's1', 's2'];
     for (let i = 0; i < 100 && !existsSync(join(dir('k1'), 'out/ppid')); i++) await sleep(100);
     const signalled = Date.now();
     process.kill(Number(readFileSync(join(dir('k1'), 'out/ppid'), 'utf8')), 'SIGTERM');
-    for (let i = 0; i < 200 && !ids.every(id => ['DONE', 'FAILED'].some(f => existsSync(join(dir(id), f)))); i++) await sleep(100);
+    for (let i = 0; i < 450 && !ids.every(id => ['DONE', 'FAILED'].some(f => existsSync(join(dir(id), f)))); i++) await sleep(100);
     const end = id => ['DONE', 'FAILED'].filter(f => existsSync(join(dir(id), f))).map(f => `${f} ${readFileSync(join(dir(id), f), 'utf8').split(' · ')[0]}`)[0];
-    assert.deepEqual(ids.map(end), ['DONE exit 0', 'DONE exit 0', 'DONE exit 0', 'FAILED exit 3', 'FAILED exit 143', 'FAILED exit 143']);
+    assert.deepEqual(ids.map(end), ['DONE exit 0', 'DONE exit 0', 'DONE exit 0', 'FAILED exit 3', 'FAILED exit 143', 'FAILED exit 143', 'DONE exit 0', 'FAILED exit 143']);
+    for (const id of ['s1', 's2']) {
+      assert.ok(!alive(Number(readFileSync(join(dir(id), 'out/stray'), 'utf8'))), `${id}: the job ended with its SIGTERM-proof child still running`);
+      assert.match(readFileSync(join(dir(id), 'run.log'), 'utf8'), /SIGKILL to 1 processes/);
+    }
     assert.match(readFileSync(join(dir('t1'), 'run.log'), 'utf8'), /timeout after 0\.02 min: SIGTERM/);
-    assert.ok(Date.now() - signalled < 10000, 'a SIGTERM to the runner reaches its job at once, not with the SIGKILL 15 s later');
+    assert.ok(statSync(join(dir('k1'), 'FAILED')).mtimeMs - signalled < 10000, 'a SIGTERM to the runner reaches its job at once, not with the SIGKILL 15 s later');
     const t = Object.fromEntries(['g1', 'x1', 'g2', 'f1'].map(id => [id, JSON.parse(readFileSync(join(dir(id), 'out/t.json'), 'utf8'))]));
     for (const id of ['g1', 'g2', 'f1']) assert.ok(t[id].t1 <= t.x1.t0 || t[id].t0 >= t.x1.t1, `${id} ran beside the exclusive job`);
     assert.ok(t.g2.t0 >= t.x1.t1, 'a gpu job added after the exclusive one waits for it');
@@ -85,7 +98,7 @@ async function scenario(self) {
   }
 }
 
-test('jobs run through pueued: an exclusive job runs alone, every job ends DONE or FAILED, {out} and slots hold; the controls fail', { skip: !bin && 'pueued is not on PATH (brew install pueue): this runs on the Mac Pro', timeout: 60000 }, async () => {
+test('jobs run through pueued: an exclusive job runs alone, every job ends DONE or FAILED, {out} and slots hold; the controls fail', { skip: !bin && 'pueued is not on PATH (brew install pueue): this runs on the Mac Pro', timeout: 120000 }, async () => {
   const box = mkdtempSync(join(tmpdir(), 'projob-mutants-'));
   try {
     const noWait = mutant(join(box, 'a'), "!cmds.length && !busy('exclusive') && !OTHERS.some(busy)", "!busy('exclusive')");

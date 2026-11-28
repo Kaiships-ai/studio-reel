@@ -3,7 +3,7 @@
 //   node tools/run/projob.mjs status | setup
 //   exec <id> (a task), done <task id> (the daemon's callback), settle (a ctl task): pueued runs these
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { constants, homedir, userInfo } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -21,8 +21,14 @@ const index = repo => join(repo, 'films/_jobs'), jobDir = (repo, id) => join(ind
 const load = (repo, id) => JSON.parse(readFileSync(join(jobDir(repo, id), 'job.json'), 'utf8'));
 const save = (dir, job) => { writeFileSync(join(dir, 'job.json.tmp'), JSON.stringify(job, null, 2) + '\n'); renameSync(join(dir, 'job.json.tmp'), join(dir, 'job.json')); };
 const fmt = s => s >= 3600 ? `${Math.floor(s / 3600)}h${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
-const pueue = (...a) => { const r = spawnSync('pueue', a, { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`pueue ${a.join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`); return r.stdout; };
-const daemon = () => JSON.parse(pueue('status', '--json'));
+export function pueueRun(a, timeout = 30000) {
+  const r = spawnSync('pueue', a, { encoding: 'utf8', timeout });
+  if (r.error?.code === 'ETIMEDOUT') throw new Error(`pueue ${a.join(' ')}: timed out after ${timeout / 1000} s, is pueued up? (brew services start pueue)`);
+  if (r.status !== 0) throw new Error(`pueue ${a.join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`);
+  return r.stdout;
+}
+const pueue = (...a) => pueueRun(a);
+const daemon = (run = pueue) => JSON.parse(run('status', '--json'));
 const settleLater = (run = pueue) => run('add', '-g', 'ctl', '-e', '--', process.execPath, SELF, 'settle');
 const config = () => process.env.PUEUE_CONFIG_PATH || join(homedir(), 'Library/Application Support/pueue/pueue.yml');
 const unhooked = () => existsSync(config()) && /projob\.mjs\S* done/.test(readFileSync(config(), 'utf8')) ? '' : `WARNING: ${config()} has no projob callback, so no job ends with DONE or FAILED and no exclusive job starts (docs/pro-queue.md)\n`;
@@ -82,9 +88,12 @@ export function exclusivePlan(st) {
   return cmds;
 }
 
-function settle() {
-  pueue('clean', '-g', 'ctl');
-  for (const pass of [1, 2]) { const cmds = exclusivePlan(daemon()); for (const c of cmds) pueue(...c); if (pass === 1 && !cmds.some(c => c[0] === 'pause')) return; }
+// a settle that fails queues the next one, so the exclusive pauses never stay for good
+export function settle(run = pueue, wait = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)) {
+  try {
+    run('clean', '-g', 'ctl');
+    for (const pass of [1, 2]) { const cmds = exclusivePlan(daemon(run)); for (const c of cmds) run(...c); if (pass === 1 && !cmds.some(c => c[0] === 'pause')) return; }
+  } catch (e) { wait(2000); settleLater(run); throw e; }
 }
 
 export function outcome(t) {
@@ -94,9 +103,14 @@ export function outcome(t) {
   return { file: 'FAILED', text: k === 'Failed' ? `exit ${v}` : [k, v].filter(x => x !== undefined).join(' ') };
 }
 
-function notify(repo, text) {
+function notify(repo, text, log = console.error) {
   const f = join(index(repo), 'notify.json');
-  if (existsSync(f)) { const argv = JSON.parse(readFileSync(f, 'utf8')).map(a => a.replaceAll('{text}', text)); spawnSync(argv[0], argv.slice(1), { timeout: 20000, stdio: 'ignore' }); }
+  if (!existsSync(f)) return;
+  try {
+    const argv = JSON.parse(readFileSync(f, 'utf8'));
+    if (!Array.isArray(argv) || !argv.length || !argv.every(a => typeof a === 'string')) throw new Error('not an argv array of strings');
+    spawnSync(argv[0], argv.slice(1).map(a => a.replaceAll('{text}', text)), { timeout: 20000, stdio: 'ignore' });
+  } catch (e) { log(`${f} ignored: ${e.message}`); }
 }
 export function tail(f, n, bytes = 16384) {
   if (!existsSync(f)) return '';
@@ -108,43 +122,75 @@ export function tail(f, n, bytes = 16384) {
   } finally { closeSync(fd); }
 }
 
+// the slot's films, node_modules and .pixi are links to the checkout's; anything else in their place goes (a slot holds nothing to keep)
+export function linkSlot(repo, slot) {
+  for (const k of KEEP) {
+    const at = join(slot, k), to = join(repo, k);
+    let st = null;
+    try { st = lstatSync(at); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (st?.isSymbolicLink() && readlinkSync(at) === to) continue;
+    if (st) rmSync(at, { recursive: true, force: true });
+    if (existsSync(to)) symlinkSync(to, at);
+  }
+}
+
+// pueued gives each task a process group of its own: this lists it, less this runner, the shell that runs it and ps
+function group() {
+  const r = spawnSync('ps', ['-A', '-o', 'pid=,pgid=,stat='], { encoding: 'utf8', timeout: 10000 });
+  const rows = (r.stdout || '').trim().split('\n').map(l => l.trim().split(/\s+/)), pg = rows.find(([p]) => Number(p) === process.pid)?.[1];
+  return rows.filter(([p, g, s]) => g === pg && !s.startsWith('Z') && ![process.pid, process.ppid, r.pid].includes(Number(p))).map(([p]) => Number(p));
+}
+const signal = (pids, sig) => { for (const p of pids) try { process.kill(p, sig); } catch (e) { if (e.code !== 'ESRCH') throw e; } };
+
 function exec(repo, id) {
   const dir = jobDir(repo, id), job = load(repo, id), slotName = slotOf(process.env.PUEUE_GROUP, process.env.PUEUE_WORKER_ID), slot = join(proWorktrees(), slotName);
   const logFile = join(dir, 'run.log'), log = openSync(logFile, 'a'), say = s => writeSync(log, `[projob ${new Date().toISOString()}] ${s}\n`);
   say(`${id} · ${job.kind} · ${slotName} · ${job.sha} · ${JSON.stringify(job.cmd)}`);
-  try { resetSlot(slot, job.sha); } catch (e) { say(existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`); process.exit(1); }
+  try { resetSlot(slot, job.sha); linkSlot(repo, slot); } catch (e) { say(existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`); process.exit(1); }
   save(dir, { ...job, slot: slotName });
-  notify(repo, `[job] ${id} · ${job.kind} · ${slotName} · BẮT ĐẦU`);
-  // pueued gives each task a process group of its own: group 0 is this job and everything it started
-  let stopping = false;
+  notify(repo, `[job] ${id} · ${job.kind} · ${slotName} · BẮT ĐẦU`, say);
+  // the runner exits only once the job's process group is empty: SIGTERM, then SIGKILL to what is left after 15 s
+  let deadline = 0;
+  const term = () => { deadline ||= Date.now() + GRACE_MS; signal(group(), 'SIGTERM'); };
+  const kill = () => { const left = group(); if (left.length) { say(`SIGKILL to ${left.length} processes`); signal(left, 'SIGKILL'); } };
   const stop = why => {
-    if (stopping) return;
-    stopping = true;
+    if (deadline) return;
     say(`${why}: SIGTERM to the job's process group, SIGKILL in 15 s`);
-    process.kill(0, 'SIGTERM');
-    setTimeout(() => process.kill(0, 'SIGKILL'), GRACE_MS).unref();
+    term();
+    setTimeout(kill, GRACE_MS);
+  };
+  const finish = (code, what) => {
+    say(what);
+    const left = group();
+    if (left.length) { say(`${left.length} processes left in the job's process group: SIGTERM, SIGKILL in 15 s`); term(); }
+    setInterval(() => {
+      if (Date.now() < deadline && group().length) return;
+      kill();
+      process.exit(code);
+    }, 200);
   };
   process.on('SIGTERM', () => stop('SIGTERM'));
   setTimeout(() => stop(`timeout after ${job.timeout} min`), job.timeout * 60000).unref();
   let quiet = false;
-  setInterval(() => { const min = (Date.now() - statSync(logFile).mtimeMs) / 60000; if (min >= 10 && !quiet) notify(repo, `[job] ${id} · ${job.kind} · ${slotName} · KẸT ${Math.floor(min)}m`); quiet = min >= 10; }, 60000).unref();
+  setInterval(() => { const min = (Date.now() - statSync(logFile).mtimeMs) / 60000; if (min >= 10 && !quiet) notify(repo, `[job] ${id} · ${job.kind} · ${slotName} · KẸT ${Math.floor(min)}m`, say); quiet = min >= 10; }, 60000).unref();
   const child = spawn(job.cmd[0], withOut(job.cmd.slice(1), job.out), { cwd: slot, env: { ...cleanEnv(), JOB_ID: id, JOB_OUT: job.out }, stdio: ['ignore', log, log] });
-  child.on('error', e => { say(`could not start: ${e.message}`); process.exit(127); });
-  child.on('close', (code, sig) => { say(`exit ${code ?? sig}`); process.exit(code ?? 128 + constants.signals[sig]); });
+  child.on('error', e => finish(127, `could not start: ${e.message}`));
+  child.on('close', (code, sig) => finish(code ?? 128 + constants.signals[sig], `exit ${code ?? sig}`));
 }
 
 export const tookOf = d => d.start && d.end ? fmt((Date.parse(d.end) - Date.parse(d.start)) / 1000) : '-';
 
-function done(repo, taskId) {
-  const t = daemon().tasks[taskId];
-  if (!t || t.group === 'ctl') return;
-  if (t.label && existsSync(jobDir(repo, t.label))) {
+// a ctl task ends without a settle: settle queues its own retry
+export function done(repo, taskId, run = pueue) {
+  let t;
+  try {
+    t = daemon(run).tasks[taskId];
+    if (!t?.label || t.group === 'ctl' || !existsSync(jobDir(repo, t.label))) return;
     const dir = jobDir(repo, t.label), job = load(repo, t.label), o = outcome(t), d = t.status.Done;
     const took = tookOf(d), head = `[job] ${job.id} · ${job.kind} · ${job.slot ?? '-'}`;
     writeFileSync(join(dir, o.file), `${o.text} · ${took}\n`);
     notify(repo, o.file === 'DONE' ? `${head} · XONG ${took} · ${job.out}` : `${head} · LỖI ${o.text}\n${tail(join(dir, 'run.log'), 10)}`);
-  }
-  settleLater();
+  } finally { if (t?.group !== 'ctl') settleLater(run); }
 }
 
 export function board(st, infoByLabel, now = Date.now()) {
@@ -180,11 +226,12 @@ function setup(repo) {
   const have = JSON.parse(pueue('group', '--json'));
   for (const [g, n] of [...Object.entries(GROUPS).map(([g, v]) => [g, v.parallel]), ['ctl', 1]]) have[g] ? pueue('parallel', String(n), '-g', g) : pueue('group', 'add', g, '-p', String(n));
   settle();
+  mkdirSync(join(repo, 'films'), { recursive: true });
   const git = (...a) => { const r = spawnSync('git', a, { cwd: repo, env: cleanEnv(), encoding: 'utf8', timeout: 120000 }); if (r.status !== 0) throw new Error(`git ${a.join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`); return r.stdout; };
   for (const name of SLOTS) {
     const slot = join(proWorktrees(), name);
     if (!existsSync(slot)) git('worktree', 'add', '-q', '--detach', slot, 'HEAD');
-    for (const k of KEEP) if (existsSync(join(repo, k))) try { symlinkSync(join(repo, k), join(slot, k)); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    linkSlot(repo, slot);
   }
   const old = existsSync(oldSlots()) ? realpathSync(oldSlots()) : oldSlots(), left = [];
   for (const wt of git('worktree', 'list', '--porcelain').split('\n').filter(l => l.startsWith('worktree ')).map(l => l.slice(9))) {
@@ -203,7 +250,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
       const job = parse(rest), dir = add(repo, job);
       console.log(`${job.id} queued in ${job.kind}: ${dir}`);
     },
-    exec: () => exec(repo, rest[0]), done: () => done(repo, rest[0]), settle, setup: () => setup(repo),
+    exec: () => exec(repo, rest[0]), done: () => done(repo, rest[0]), settle: () => settle(), setup: () => setup(repo),
     status() {
       const st = daemon(), live = Object.values(st.tasks).filter(t => t.label && ['Running', 'Paused'].includes(stateOf(t)));
       console.log(unhooked() + board(st, Object.fromEntries(live.map(t => [t.label, jobInfo(repo, t.label)]))));

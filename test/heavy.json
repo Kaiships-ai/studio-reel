@@ -1,4 +1,8 @@
 {
+ "test/unit/projob-pueue.test.mjs": {
+  "secs": 22,
+  "guards": "always"
+ },
  "test/unit/refbench.test.mjs": {
   "secs": 65.1,
   "guards": "always"

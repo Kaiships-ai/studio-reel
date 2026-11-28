@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, appendFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, truncateSync, appendFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { add, board, claim, cleanEnv, exclusivePlan, outcome, parse, resetSlot, SLOTS, slotOf, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
+import { add, board, claim, cleanEnv, done, exclusivePlan, linkSlot, outcome, parse, pueueRun, resetSlot, settle, SLOTS, slotOf, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
 
 const SHA = 'a'.repeat(40);
 const ok = ['--id', 'c3-hairswap-1405', '--kind', 'gpu', '--sha', SHA, '--film', 'hm-ep01', '--', 'node', 'x.mjs', '--out', '{out}'];
@@ -154,4 +154,57 @@ test('a git call that hangs fails the reset with a timeout, and git never prompt
     assert.ok(Date.now() - t0 < 4500, 'it did not wait for git');
     assert.equal(readFileSync(seen, 'utf8').trim(), '0');
   } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+test('a slot gets its films, node_modules and .pixi links back, whatever stood in their place', () => {
+  const box = tmp(), repo = join(box, 'repo'), slot = join(box, 'gpu-0');
+  try {
+    for (const k of ['films', 'node_modules', '.pixi']) mkdirSync(join(repo, k), { recursive: true });
+    mkdirSync(join(slot, '.pixi/envs'), { recursive: true }); symlinkSync(join(box, 'elsewhere'), join(slot, 'node_modules'));
+    linkSlot(repo, slot);
+    for (const k of ['films', 'node_modules', '.pixi']) assert.equal(readlinkSync(join(slot, k)), join(repo, k), k);
+    linkSlot(repo, slot);
+    assert.equal(readlinkSync(join(slot, 'films')), join(repo, 'films'), 'a second run changes nothing');
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+const ended = (id, group, label) => JSON.stringify({ tasks: { [id]: { id, group, label, status: { Done: { result: 'Success', start: '2026-11-29T10:00:00Z', end: '2026-11-29T10:00:05Z' } } } } });
+const fake = (status, calls) => (...a) => { calls.push(a.slice(0, 3).join(' ')); return a[0] === 'status' ? status : ''; };
+
+test('done always queues a settle: a broken job.json or notify.json never leaves the exclusive pauses for good', () => {
+  const repo = tmp();
+  try {
+    const job = parse(ok), dir = claim(repo, job);
+    writeFileSync(join(repo, 'films/_jobs/notify.json'), '{not json');
+    const calls = [];
+    done(repo, '4', fake(ended(4, 'gpu', job.id), calls));
+    assert.equal(readFileSync(join(dir, 'DONE'), 'utf8'), 'exit 0 · 5s\n', 'a bad notify.json is ignored');
+    assert.deepEqual(calls, ['status --json', 'add -g ctl']);
+    writeFileSync(join(dir, 'job.json'), '{');
+    const after = [];
+    assert.throws(() => done(repo, '4', fake(ended(4, 'gpu', job.id), after)), /JSON/);
+    assert.deepEqual(after, ['status --json', 'add -g ctl'], 'done threw, the settle still went in');
+    const ctl = [];
+    done(repo, '5', fake(ended(5, 'ctl'), ctl));
+    assert.deepEqual(ctl, ['status --json'], 'a ctl task queues no settle, or settles would chain for ever');
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('a settle that fails queues the next one after a short wait', () => {
+  const calls = [], waits = [];
+  const run = (...a) => { calls.push(a.slice(0, 3).join(' ')); if (a[0] === 'status') return JSON.stringify(st([])); if (a[0] === 'pause') throw new Error('pueue pause: daemon busy'); return ''; };
+  assert.throws(() => settle(run, ms => waits.push(ms)), /daemon busy/);
+  assert.deepEqual(calls, ['clean -g ctl', 'status --json', 'pause -w -g', 'add -g ctl']);
+  assert.deepEqual(waits, [2000]);
+});
+
+test('a pueue call that hangs fails after its timeout, naming the call', () => {
+  const box = tmp(), path = process.env.PATH;
+  try {
+    writeFileSync(join(box, 'pueue'), '#!/bin/sh\nexec sleep 5\n'); chmodSync(join(box, 'pueue'), 0o755);
+    process.env.PATH = `${box}${delimiter}${path}`;
+    const t0 = Date.now();
+    assert.throws(() => pueueRun(['status', '--json'], 1000), /pueue status --json: timed out after 1 s/);
+    assert.ok(Date.now() - t0 < 4000, 'it did not wait for pueue');
+  } finally { process.env.PATH = path; rmSync(box, { recursive: true, force: true }); }
 });
