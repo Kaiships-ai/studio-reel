@@ -4,11 +4,12 @@
 // summary.json, sheet.jpg, draft.mp4, designer.mp4 and flow.mp4, the video a person watches. Needs internet (edge-tts).
 // In a worktree the evidence is also copied to ~/.claude/orchestrate/proof/evidence/<branch>/<run-id>/.
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { homedir, hostname, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { run, start } from '../../../kit/env.mjs';
 import { EXE, ARGS } from '../../../core/render/browser.mjs';
+import { facts, journeyChecks, problems } from '../../../tools/run/preflight.mjs';
 import { serve } from '../../../core/render/serve.mjs';
 
 const argv = process.argv.slice(2), pos = argv.filter(a => !a.startsWith('--'));
@@ -16,6 +17,10 @@ const flag = k => argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
 const RUN = pos[0] || new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 const FILMS = resolve('films'), EV = join(FILMS, 'verify-evidence', RUN), MAKE = 'styles/kai-hand-draw/tools/make.mjs', DRAFT = '.claude/skills/verify/draft.mjs';
 const FILM = 'films/verify-run', TEST = 'films/verify-run-test', COPY = 'films/verify-run-copy';
+// The push checks first (an absolute core.hooksPath runs another checkout's old hook, which has no preflight).
+const pre = problems(facts(), journeyChecks(hostname()));   // on the Pro, the Pro job checks too
+for (const p of pre) console.error(`✗ preflight ${p.id}: ${p.what}\n  fix: ${p.fix}`);
+if (pre.length) process.exit(2);
 // One run on this machine at a time: it uses every core.
 const LOCK = join(tmpdir(), 'studio-reel-journeys.lock');
 if (existsSync(LOCK)) {

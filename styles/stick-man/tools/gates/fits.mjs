@@ -8,14 +8,16 @@
 //                                                       the body without --clips) and writes the rows
 //   node …/fits.mjs --kinds                             the kinds that are not clips (faces, marks, outfits, hand props; lights stay untested)
 //   node …/fits.mjs --hair [side,crop] [--clips A,B]    the toon hair styles through every adult clip (fits_kinds.mjs hairs(): hair|<style>|<clip>, each row stamped `inputs` with test/unit/hair-stamp.mjs hairStamps(): what the measure read for it)
+//   node …/fits.mjs --hair --shard k/n                   one of n parts of the adult clips (every n-th from the k-th): run the parts in one checkout one after another, each merging its rows into that kit/compat.json (no merge across machines); prints rows done of 550;
+//                                                       a second --hair while one runs in this checkout exits 2 (a pid file in the OS temp dir, hairLock(); a dead pid's file is taken over)
 //   node …/fits.mjs --restamp                           only the hair rows' stamps, recomputed from what the measure reads today (~30 s), after each stale
-//                                                       style's two deepest rows are measured again (~1-2 min) and read as stored; refuses (exit 1) when one does not; never a verdict or a number
+//                                                       style's four deepest rows are measured again (~3 min) and read as stored; refuses (exit 1) when one does not; never a verdict or a number
 //   node …/fits.mjs --hands [baby,tin]                  the hand props only (fits_kinds.mjs hands(): each pose a film holds them in)
 //   --table <file>  another table   --no-controls  (only with --table) skip the known-bad and known-good pairs a writing run starts with
 // What a film lists: each clip key in an act's `anim`, and a `clips` list on a cast entry (['Idle_Stand_Loop', …]): a film that bakes its
 // clips into keys with no name has to declare them there. Whose body, girth and costume: the film's own reels, each loaded as its own page.
 // A run only adds rows or makes one stricter (merge). `fail` is never written: a red pair is `blocked`, with its number.
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { pathToFileURL, fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { pathToFileURL, fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process'; import os from 'node:os';
 import { ROOT, run } from '../../../../kit/env.mjs';
 import { personKey, pair, table as tableOf, measured, shapeOf, FACE_BODIES, USABLE, VERDICTS } from '#kit/cast/compat.js';
 import { UNSAFE, unsafePair, HANGS, hangs, clipId } from '#kit/cast/clothsafe.js';
@@ -163,6 +165,23 @@ const git = (...a) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8'
 // the kit as committed; a '+' says the parts that are measured are not
 const commitOf = () => git('rev-parse', '--short=8', 'HEAD') + (git('status', '--porcelain', '--', 'styles/stick-man/engine', 'styles/stick-man/motion-lib', 'styles/stick-man/kit/cast', 'test/unit/wardrobe-measure.mjs') ? '+' : '');
 
+/** The pid file of the --hair run in this checkout (its shards write one table one after another, never two at once): in the OS temp dir, named by the checkout. */
+export const hairLock = (root = ROOT) => path.join(os.tmpdir(), `fits-hair-${crypto.createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 12)}.pid`);
+/** Take the --hair lock, or the pid of the live run that holds it. A pid file whose process is gone is taken over. */
+export function takeHairLock(file = hairLock()) {
+  const other = Number(fs.existsSync(file) && fs.readFileSync(file, 'utf8'));
+  if (other && other !== process.pid) { try { process.kill(other, 0); return other; } catch {} }
+  fs.writeFileSync(file, String(process.pid)); process.on('exit', () => { if (Number(fs.existsSync(file) && fs.readFileSync(file, 'utf8')) === process.pid) fs.rmSync(file, { force: true }); });
+  return null;
+}
+
+/** The k-th of n parts of a list (k from 1), every n-th item: the parts are disjoint and cover it. */
+export function shard(list, spec) {
+  const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(spec || ''), k = m && +m[1], n = m && +m[2];
+  if (!m || k > n || n > list.length) throw new Error(`--shard takes k/n with 1 <= k <= n <= ${list.length} and no leading zero, got ${spec}`);
+  return list.filter((_, i) => i % n === k - 1);
+}
+
 async function main(argv) {
   const opt = n => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; }, has = n => argv.includes(n);
   if (has('--read')) { const [dir, reel] = argv.slice(argv.indexOf('--read') + 1); let r; try { r = await readReel(dir, reel); } catch (e) { r = { error: String(e.message || e).slice(0, 300) }; } process.stdout.write(`\n${MARK}${JSON.stringify(r)}`); return 0; }
@@ -177,12 +196,19 @@ async function main(argv) {
   if (has('--hands')) { if (!await ready()) return 1; const { hands } = await import('./fits_kinds.mjs'), R = await hands(opt('--hands') && !opt('--hands').startsWith('-') ? opt('--hands').split(',') : undefined);
     const ok = c => c.touchCm <= GAP_CM && c.offCm > GAP_CM, wrong = R.controls.filter(c => !ok(c)); for (const c of R.controls) console.log(`control ${ok(c) ? 'ok' : 'WRONG'}: ${c.pair} on ${c.pose} (${c.fist} fist): touching ${c.touchCm} cm (must pass), 3 cm off ${c.offCm} cm (must fail), limit ${GAP_CM}`); if (wrong.length) return 1;
     const rows = R.rows.map(({ frames, ...r }) => ({ ...r, commit })); write(rows); for (const r of rows) console.log(`${r.verdict} ${r.pair} ${r.number} ${r.why || ''}`); console.log(`${rows.length} rows, ${secs(started)} s`); return 0; }
-  if (has('--hair')) { const { hairs } = await import('./fits_kinds.mjs'), clips = opt('--clips') ? opt('--clips').split(',') : undefined, styles = opt('--hair') && !opt('--hair').startsWith('-') ? opt('--hair').split(',') : undefined;
-    const { hairStamps } = await import('../../../../test/unit/hair-stamp.mjs'), rows0 = await hairs(styles, clips), st = await hairStamps({ styles, clips }), rows = rows0.map(r => ({ ...r, commit, inputs: st[r.pair] })), T = read(), now = new Map(rows.map(r => [r.pair, r]));   // a hair row is what the measure says now, either way: it replaces, never merges
+  if (has('--hair')) { const { hairs } = await import('./fits_kinds.mjs'), styles = opt('--hair') && !opt('--hair').startsWith('-') ? opt('--hair').split(',') : undefined;
+    if (has('--shard') && has('--clips')) { console.error('--hair: give --shard or --clips, not both'); return 2; }
+    const holder = takeHairLock(); if (holder) { console.error(`--hair: another fits --hair (pid ${holder}) is running in this checkout: run the shards one after another (${hairLock()})`); return 2; }
+    const { ADULT_CLIPS } = await import('../../../../test/unit/hair-measure.mjs'), { HAIR_STYLES } = await import('#kit/cast/hair.js');
+    let part; if (has('--shard')) try { part = shard(ADULT_CLIPS, opt('--shard')); } catch (e) { console.error(e.message); return 2; }
+    const clips = opt('--clips') ? opt('--clips').split(',') : part, nS = (styles || HAIR_STYLES).length, all = HAIR_STYLES.length * ADULT_CLIPS.length;
+    const list = clips || ADULT_CLIPS, rows0 = [];   // one clip a call: sweepAll measures each clip on its own, so the rows are the same as one call's
+    for (const [i, clip] of list.entries()) { rows0.push(...await hairs(styles, [clip])); console.log(`hair ${(i + 1) * nS}/${list.length * nS} rows${list.length * nS < all ? ` (of the ${all})` : ''}: ${clip}, ${secs(started)} s`); }
+    const { hairStamps } = await import('../../../../test/unit/hair-stamp.mjs'), st = await hairStamps({ styles, clips }), rows = rows0.map(r => ({ ...r, commit, inputs: st[r.pair] })), T = read(), now = new Map(rows.map(r => [r.pair, r]));   // a hair row is what the measure says now, either way: it replaces, never merges
     fs.writeFileSync(file, text({ ...T, rows: merge(T.rows.filter(r => !now.has(r.pair)), rows) })); for (const r of rows) if (r.verdict === 'blocked') console.log(`blocked ${r.pair} ${r.number} ${r.unit} ${r.why || ''}`); console.log(`${rows.length} rows, ${secs(started)} s`); return 0; }
   if (has('--restamp')) { const { hairStamps, staleRows, restampCheck } = await import('../../../../test/unit/hair-stamp.mjs'), st = await hairStamps(), T = read(), stale = staleRows(T, st);
     if (stale.some(p => !st[p])) { console.error('--restamp: a hair row the measure has no stamp for (run --hair)'); return 1; }
-    if (stale.length) { const { sample, wrong } = await restampCheck(T, stale); console.log(`re-measured ${sample.length} of the ${stale.length} rows (each style's two deepest): ${sample.join(', ')}`);
+    if (stale.length) { const { sample, wrong } = await restampCheck(T, stale); console.log(`re-measured ${sample.length} of the ${stale.length} rows (each style's four deepest): ${sample.join(', ')}`);
       if (wrong.length) { for (const w of wrong) console.error(w); console.error('--restamp: refused, these rows no longer measure as stored: run fits.mjs --hair'); return 1; } }
     const rows = T.rows.map(r => (stale.includes(r.pair) ? { ...r, inputs: st[r.pair] } : r));
     fs.writeFileSync(file, text({ ...T, rows })); console.log(`${stale.length} hair stamps rewritten (verdicts and numbers untouched), ${secs(started)} s`); return 0; }

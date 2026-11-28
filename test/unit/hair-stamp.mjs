@@ -45,7 +45,7 @@ export const staleRows = (T, stamps) => T.rows.filter(r => r.kind === 'hair' && 
 
 // before a restamp: of the rows it would rewrite, each style's `per` deepest stored ones (the nearest the limit) measured again,
 // each clip played once for the styles that need it; { sample, wrong }: wrong names every row that measures otherwise than stored
-export async function restampCheck(T, pairs, { per = 2 } = {}) {
+export async function restampCheck(T, pairs, { per = 4 } = {}) {   // 4 a style: 44 of 550 rows, ~4 s each measured alone (28/11), ~3 min
   const { rigStick } = await import('../../styles/stick-man/tools/gates/motionlib.mjs'); await rigStick();
   const M = await import('./hair-measure.mjs'), { hairRows } = await import(KINDS), { pair } = await import('../../styles/stick-man/kit/cast/compat.js');
   const { HAIR_STYLES } = await import('../../styles/stick-man/kit/cast/hair.js'), at = new Map(HAIR_STYLES.flatMap(s => M.ADULT_CLIPS.map(c => [pair('hair', s, c), [s, c]])));

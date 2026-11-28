@@ -1,7 +1,7 @@
 // The look bench, headless: the golden fingerprint of every look at this checkout shown as tiles (tools/run/lookbench.html),
 // and the hair-swap journey on the GPU. Every scenario writes a JSON report and its screenshots into --out.
 //   node styles/stick-man/tools/run/lookbench.mjs serve [--port 8765]      a server on the repo; prints the bench URL, then "lookbench ready"
-//   node styles/stick-man/tools/run/lookbench.mjs doctor                   read-only: the checkout's SHA, the machine, the browser, the GPU (ANGLE Metal), the port
+//   node styles/stick-man/tools/run/lookbench.mjs doctor [--base <dir>]    read-only: the checkout's SHA, the machine, the browser, the GPU (ANGLE Metal), the port; with --base, that the dir is test/golden/sheets.json's baseline
 //   node styles/stick-man/tools/run/lookbench.mjs golden --out <dir> [--mutate coral]   fingerprint + judge + the in-place hair swaps -> golden.json, bench.png; exit 1 on a lệch tile
 //   node styles/stick-man/tools/run/lookbench.mjs hair-swap --out <dir>    the 110 in-place hair swaps against fresh builds (headless) -> swaps.json, hair-swap-110.png; exit 1 on a lệch pair
 //   node styles/stick-man/tools/run/lookbench.mjs hairswap --out <dir> [--styles side,afro] [--loops 50]   one figure on the GPU, its toon hair swapped in place to each style in turn -> hair-<style>.png, hairswap.json (with --loops: the live geometry count after each loop)
@@ -18,7 +18,8 @@ import { swapAll } from '../../../../test/unit/hair-swap.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PAGE = 'styles/stick-man/tools/run/lookbench.html';
-export const PRO_HOST = 'hermes-mac';   // the Mac Pro (paired Orca env mac-pro): the one machine pixel baselines are captured on
+import { PRO_HOST } from '../../../../tools/run/preflight.mjs';
+export { PRO_HOST };
 const [cmd, ...rest] = process.argv.slice(2), A = {};
 for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) A[rest[i].slice(2)] = rest[i + 1]?.startsWith('--') || rest[i + 1] == null ? true : rest[++i];
 const sha = () => execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -111,17 +112,21 @@ async function lanes() {
 
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });
 async function doctor() {
+  if (A.base === true) { console.error('doctor --base needs the baseline dir: --base <dir>'); process.exit(2); }
   const port = Number(A.port || 8765), lines = [], fail = [];
   lines.push(`checkout ${sha()} (${execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()})`);
   const pro = os.hostname().startsWith(PRO_HOST); lines.push(`machine ${os.hostname()}: ${pro ? 'the Mac Pro, sheets may run' : 'not the Mac Pro: no pixel sheets here'}`);
   const free = await portFree(port), ours = !free && (await fetch(`http://127.0.0.1:${port}/${PAGE}`).catch(() => null))?.ok;
   lines.push(`port ${port} ${free ? 'free' : ours ? 'serving the bench (lookbench serve)' : 'in use by something else (serve --port <other>)'}`); if (!free && !ours) fail.push('port');
   const browser = await launchGpu().catch(e => { lines.push(`browser missing (${e.message.split('\n')[0]}): node node_modules/playwright-core/cli.js install chromium-headless-shell`); fail.push('browser'); });
-  if (browser) try {
-    lines.push(`browser chromium ${browser.version()}`);
+  let built = null; if (browser) try {
+    built = `chromium ${browser.version()}`; lines.push(`browser ${built}`);
     const gl = await (await browser.newPage()).evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); const e = c?.getExtension('WEBGL_debug_renderer_info'); return c ? c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER) : null; });
     const metal = /ANGLE.*Metal/i.test(gl || ''); lines.push(`gpu ${gl || 'no WebGL2'}${metal ? '' : ' (not ANGLE Metal)'}`); if (!metal) fail.push('gpu');
   } finally { await browser.close(); }
+  if (A.base) { const { baselineFaults, GOLDEN_SHEETS } = await import('./sheetbase.mjs'), bad = baselineFaults(path.resolve(A.base));
+    lines.push(bad.length ? `baseline ${A.base} is not test/golden/sheets.json's: ${bad.slice(0, 3).join('; ')}${bad.length > 3 ? ` (+${bad.length - 3})` : ''}` : `baseline ${A.base} matches test/golden/sheets.json`); if (bad.length) fail.push('baseline');
+    const want = JSON.parse(fs.readFileSync(GOLDEN_SHEETS, 'utf8')).browser; if (built && built !== want) { lines.push(`browser ${built} is not the baseline's ${want}: a capture here cannot be compared`); fail.push('browser build'); } }
   console.log(lines.join('\n')); console.log(fail.length ? `doctor: ${fail.join(', ')} not ready` : `doctor: ready${pro ? '' : ' (bench and golden only)'}`);
   process.exitCode = fail.length ? 1 : 0;
 }

@@ -42,6 +42,7 @@ const diff = spawnSync('git', ['diff', '--name-only', `${BASE}...HEAD`], { encod
 const changed = diff.status === 0 ? diff.stdout.split('\n').filter(Boolean) : null;
 
 const steps = [
+  ['preflight', 'node tools/run/preflight.mjs'],
   ['unit tests', CI.unit],
   ['release dry-run', CI.release],
   ['typecheck', CI.typecheck],
