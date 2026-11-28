@@ -100,7 +100,12 @@ export async function specsJsonSafe(root) {
   const S_ = p => import(pathToFileURL(join(root, 'styles/stick-man', p)).href);
   await (await S_('tools/gates/motionlib.mjs')).rigStick('adult');   // the headless canvas
   await S_('kit/cast/rail.js'); const { SPECS } = await S_('engine/play.js');
-  const all = Object.entries(SPECS), safe = all.filter(([, s]) => JSON.stringify(JSON.parse(JSON.stringify(s.hair ?? null))) === JSON.stringify(s.hair ?? null) && !(s.hair || []).some(h => typeof h === 'function'));
+  // a checkout with Looks (kit/cast/legacy.js) saves a spec as its Look: safe when no part is missing from it and it
+  // comes back from JSON the same; before that, only a spec whose hair is plain data was
+  const legacy = existsSync(join(root, 'styles/stick-man/kit/cast/legacy.js')) && { ...(await S_('kit/cast/legacy.js')), ...(await S_('kit/cast/catalog.js')) };
+  const keeps = s => { if (!legacy) return JSON.stringify(JSON.parse(JSON.stringify(s.hair ?? null))) === JSON.stringify(s.hair ?? null) && !(s.hair || []).some(h => typeof h === 'function');
+    const look = legacy.lookOf(s, legacy.CATALOG); return !look.opaque && JSON.stringify(JSON.parse(JSON.stringify(look))) === JSON.stringify(look); };
+  const all = Object.entries(SPECS), safe = all.filter(([, s]) => keeps(s));
   return { safe: safe.length, of: all.length, unsafe: all.filter(x => !safe.includes(x)).map(([n]) => n) };
 }
 export async function importOrderMatters(root) {

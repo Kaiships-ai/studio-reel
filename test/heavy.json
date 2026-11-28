@@ -94,7 +94,7 @@
   ]
  },
  "test/unit/stick-codescore.test.mjs": {
-  "secs": 6.9,
+  "secs": 4.7,
   "guards": "always"
  },
  "test/unit/stick-colourgate.test.mjs": {
@@ -203,7 +203,7 @@
   ]
  },
  "test/unit/stick-look-golden.test.mjs": {
-  "secs": 15.3,
+  "secs": 11,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -215,6 +215,22 @@
    "test/golden/looks.json",
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-look-golden.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
+  ]
+ },
+ "test/unit/stick-look-roundtrip.test.mjs": {
+  "secs": 8.2,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/golden/approvals.json",
+   "test/golden/looks.json",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-look-roundtrip.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ]
  },
@@ -231,6 +247,17 @@
    "styles/stick-man/tools/gates",
    "styles/stick-man/tools/run",
    "test/unit/stick-motionlib.test.mjs"
+  ]
+ },
+ "test/unit/stick-parts-contract.test.mjs": {
+  "secs": 29.2,
+  "guards": [
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "test/unit/hair-swap.mjs",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-parts-contract.test.mjs"
   ]
  },
  "test/unit/stick-props-kit.test.mjs": {

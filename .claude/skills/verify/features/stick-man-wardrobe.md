@@ -55,6 +55,18 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   prints the live geometry count after each loop. Every head factory tags its builder `{ part, params }`
   (`test/unit/stick-head-parts.test.mjs`); the engine's kit imports are an allowlist that only shrinks
   (`test/unit/engine-imports.test.mjs`).
+- A figure as data (C3): a Look (`engine/figure/look.js`) is plain JSON, `{ v, name, body, parts: { hair, head, eyes } }`;
+  `createFigure(look, CATALOG)` (`engine/figure.js`, the catalog in `kit/cast/catalog.js`) builds it and `fig.apply(patch)`
+  changes it in place (a JSON merge patch; `{ ok, look, plan, ms }`, atomic, the same patch twice plans nothing). A toon
+  hair's shape is built once and shared through the part cache (`engine/figure/cache.js`); each figure dresses it in its
+  own materials, and a figure under a wardrobe hat gets its own copy. `lookOf(spec)` / `specOf(look)`
+  (`kit/cast/legacy.js`) go between today's specs and Looks; all 17 repo specs give a Look with no `opaque` flag. Proof,
+  headless: the golden runs every case through makeStick and through createFigure; `test/unit/stick-parts-contract.test.mjs`
+  (about 20 s: every part, every param value, apply equals a fresh build after a pose; the two-figure cache),
+  `stick-look-roundtrip.test.mjs` (every golden case rebuilt from its Look sent through JSON),
+  `stick-catalog-order.test.mjs` (5 import orders, the same catalog and fingerprints). On the GPU:
+  `lookbench.mjs figure-lanes --out <dir>` (the bench's figure view `?view=figure`: hair tiles, khớp against a fresh build)
+  and `perf-swap` (warm p95 under 100 ms) / `perf-rebuild --root <trunk>`.
 
 ## Gotchas
 

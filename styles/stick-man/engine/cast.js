@@ -41,13 +41,14 @@ hullMat.onBeforeCompile = sh => {
 // what every figure shares: the ink and outline materials and the scene's light uniforms. A figure never writes or disposes
 // them (Object.freeze would not stop a colour write: test/unit/stick-shared-materials.test.mjs checks their values)
 export const SHARED = { inkMat, hullMat, PLACE, INK_SUN };
+// (a geometry the part cache holds, engine/figure/cache.js, is shared with other figures: the cache disposes it)
 const disposeTree = top => top.traverse(o => {
-  o.geometry?.dispose();
+  if (!o.geometry?.userData.cached) o.geometry?.dispose();
   for (const m of [o.material].flat()) if (m && m !== inkMat && m !== hullMat) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
 });
 
 // ------------------------------------------------------------------ outline
-function hullGeo(geo, t) {
+export function hullGeo(geo, t) {
   let g = geo.clone();
   for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
   g = mergeVertices(g, 1e-5); g.computeVertexNormals();          // shared normals so the shell never cracks at seams

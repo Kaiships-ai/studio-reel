@@ -7,7 +7,7 @@
 // hairCap / curls / bun are untouched: old films look the same.
 import * as THREE from 'three';
 import { toon } from '#engine/look.js';
-import { W_M, HEAD_H, HAT_LIFT, solid } from '#engine/cast.js';
+import { W_M, HEAD_H, HAT_LIFT, SHARED, hullGeo } from '#engine/cast.js';
 import { SCALP_LINE, bareAt } from './scalpline.js';
 
 const W = W_M, HA = 0.5 * W, HB = 0.5 * HEAD_H * W, DEG = Math.PI / 180;
@@ -166,8 +166,11 @@ function bunField(b) {
 }
 
 // one closed mesh from a field d -> { r, shade }: the sphere's uv kept for the painted map, the normals taken from the
-// welded surface so the uv seam never shows in the shading
-function fieldMesh(f, rgb) {
+// welded surface so the uv seam never shows in the shading. Its shape (geometry, ink hull, the shade of every map pixel)
+// holds no colour; dressMesh paints the map in a colour and puts the materials on. The shade is sampled the first time a
+// map is painted (a headless measure with no canvas never pays for it)
+const FIELD_MAP = [1024, 512];
+function fieldShape(f) {
   const g = new THREE.SphereGeometry(1, 288, 192), P = g.attributes.position, d = new THREE.Vector3();
   for (let i = 0; i < P.count; i++) { d.fromBufferAttribute(P, i).normalize(); const q = f(d); P.setXYZ(i, d.x * q.r, d.y * q.r, d.z * q.r); }
   const key = i => `${P.getX(i).toFixed(5)},${P.getY(i).toFixed(5)},${P.getZ(i).toFixed(5)}`, K = Array.from({ length: P.count }, (_, i) => key(i)), N = new Map(), I = g.index;
@@ -178,26 +181,42 @@ function fieldMesh(f, rgb) {
     for (const j of ix) { const s0 = N.get(K[j]); if (s0) s0.add(n); else N.set(K[j], n.clone()); }
   }
   const GN = g.attributes.normal; for (let i = 0; i < P.count; i++) { const s0 = N.get(K[i]).clone().normalize(); GN.setXYZ(i, s0.x, s0.y, s0.z); }
-  let map = null;
-  const cw = 1024, ch = 512, cv = typeof document !== 'undefined' ? document.createElement('canvas') : null, x = cv?.getContext?.('2d');
-  if (cv) { cv.width = cw; cv.height = ch; }
-  const im = x?.createImageData?.(cw, ch);
-  if (im?.data) {                                                 // (headless tests stub the canvas: no map there)
+  const [cw, ch] = FIELD_MAP, shade = once(() => {
+    const px = new Float64Array(cw * ch), u = new THREE.Vector3();
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-      const th = (j + 0.5) / ch * Math.PI, phi = (i + 0.5) / cw * 2 * Math.PI, s = Math.max(-1, Math.min(1, f(d.set(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th))).shade));
-      const k = s < 0 ? 1 + 0.45 * s : 1 + 0.30 * s, o = 4 * (j * cw + i);
-      for (let n = 0; n < 3; n++) im.data[o + n] = Math.min(255, 255 * (rgb[n] * k + (s > 0 ? 0.06 * s : 0)));
-      im.data[o + 3] = 255;
+      const th = (j + 0.5) / ch * Math.PI, phi = (i + 0.5) / cw * 2 * Math.PI;
+      px[j * cw + i] = Math.max(-1, Math.min(1, f(u.set(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th))).shade));
     }
-    x.putImageData(im, 0, 0); map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  }
-  const m = solid(g, toon(map ? [1, 1, 1] : rgb, { shade: [0.82, 0.79, 0.93], sheen: 0, rough: 1, rim: 0.12, map }));
+    return px;
+  });
   // the ink hull goes out only where hair grows: on the hairline wall (k < 1) it stays on the wall, inside the head
-  const h = m.children[0], A = h.geometry.attributes.position, HN = h.geometry.attributes.normal, T = h.geometry.attributes.inkT;
+  const hull = hullGeo(g, INK_T), A = hull.attributes.position, HN = hull.attributes.normal, T = hull.attributes.inkT;
   for (let i = 0; i < A.count; i++) { d.fromBufferAttribute(A, i).normalize(); const q = f(d), k = (q.k ?? 1) * (q.ink ?? 1), back = T.getX(i) * (1 - k);
     A.setXYZ(i, A.getX(i) - HN.getX(i) * back, A.getY(i) - HN.getY(i) * back, A.getZ(i) - HN.getZ(i) * back); T.setX(i, T.getX(i) * k); }
-  m.receiveShadow = false; m.userData.hairStyle = true;
-  return m;
+  return { geo: g, hull, shade, map: FIELD_MAP, flipY: true };
+}
+const INK_T = 0.046 * W, once = f => { let v; return () => (v ??= f()); };
+// a mesh of a hair shape in one colour: its painted map (none headless, where tests stub the canvas), its toon material, its
+// ink hull on the outline material every figure shares
+function dressMesh(sh, rgb, own) {
+  const map = paintMap(sh, rgb), m = new THREE.Mesh(own ? ownCopy(sh.geo) : sh.geo, toon(map ? [1, 1, 1] : rgb, { shade: [0.82, 0.79, 0.93], sheen: 0, rough: 1, rim: 0.12, map }));
+  m.castShadow = true; m.receiveShadow = false;
+  const h = new THREE.Mesh(own ? ownCopy(sh.hull) : sh.hull, SHARED.hullMat); h.castShadow = false; h.receiveShadow = false; m.add(h);
+  m.userData.hairStyle = true; return m;
+}
+// a figure's own copy of a cached geometry, for one that writes its vertices (a hat tucks the hair under it, cast.js
+// skinToNeck binds lengths to the neck): its userData its own too, so the rest positions it keeps are its own
+const ownCopy = g => { const c = g.clone(); c.userData = { ...g.userData }; delete c.userData.cached; delete c.userData.rest; return c; };
+function paintMap(sh, rgb) {
+  const [cw, ch] = sh.map, cv = typeof document !== 'undefined' ? document.createElement('canvas') : null, x = cv?.getContext?.('2d');
+  if (cv) { cv.width = cw; cv.height = ch; }
+  const im = x?.createImageData?.(cw, ch); if (!im?.data) return null;
+  const px = sh.shade();
+  for (let q = 0; q < cw * ch; q++) { const s = px[q], k = s < 0 ? 1 + 0.45 * s : 1 + 0.30 * s, o = 4 * q;
+    for (let n = 0; n < 3; n++) im.data[o + n] = Math.min(255, 255 * (rgb[n] * k + (s > 0 ? 0.06 * s : 0))); im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  if (!sh.flipY) map.flipY = false;
+  return map;
 }
 
 // ------------------------------------------------------------------ locks that leave the head: a fall, a tail, a braid
@@ -206,7 +225,7 @@ function fieldMesh(f, rgb) {
 // (ridges round it, a groove between two), the light band near its top, and for a braid the over-under chevrons of three strands
 // (braid: crossings along it). The root starts inside the scalp's mass, so the lock grows out of it; nothing in it moves.
 const lerpA = (A, t) => { const x = t * (A.length - 1), i = Math.min(A.length - 2, Math.floor(x)); return A[i] + (A[i + 1] - A[i]) * (x - i); };
-function lockMesh(L, rgb) {
+function lockShape(L) {
   const curve = new THREE.CatmullRomCurve3(L.path.map(p => new THREE.Vector3(...p).multiplyScalar(W)), false, 'centripetal');
   const M = L.seg ?? 56, N = L.sides ?? 18, flat = L.flat ?? 1, rid = L.ridges ?? 0, br = L.braid ?? 0, pos = [], uvs = [], idx = [];
   // the width runs round the head (the circle's tangent at the lock's end), carried along the lock: a root that leaves the head
@@ -236,16 +255,8 @@ function lockMesh(L, rgb) {
     let s = -0.8 * Math.pow(1 - cr, 3) + 0.45 * Math.exp(-(((t - (L.band ?? 0.22)) / 0.07) ** 2)) * cr * cr * face + (L.tipLight || 0) * sm(0.75, 1, t) - 0.25 * sm(0.3, -0.6, Math.sin(a));
     if (br) { const q = 2 * br * t + 0.5 * Math.abs(Math.cos(a)) * Math.sign(Math.sin(phase(t))), f = q - Math.floor(q); s = Math.min(s, -0.9 * sm(0.18, 0.0, Math.min(f, 1 - f))) + 0.3 * sm(0.5, 0.2, Math.abs(f - 0.5)) * face; }
     return s; }, phase = t => 2 * Math.PI * br * t;
-  const m = solid(g, toon(paint(256, 512, shade, rgb) ? [1, 1, 1] : rgb, { shade: [0.82, 0.79, 0.93], sheen: 0, rough: 1, rim: 0.12, map: paint.last }), 0.046 * W * (L.ink ?? 1));
-  m.receiveShadow = false; m.userData.hairStyle = true; return m;
-}
-// a lock's painted map (as fieldMesh's: grooves dark, the band light), u round it and v along it; null headless (paint.last)
-function paint(cw, ch, shade, rgb) {
-  paint.last = null; const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null, x = cv?.getContext?.('2d'); if (cv) { cv.width = cw; cv.height = ch; }
-  const im = x?.createImageData?.(cw, ch); if (!im?.data) return null;
-  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const s = Math.max(-1, Math.min(1, shade((i + 0.5) / cw, (j + 0.5) / ch))), k = s < 0 ? 1 + 0.45 * s : 1 + 0.30 * s, o = 4 * (j * cw + i);
-    for (let q = 0; q < 3; q++) im.data[o + q] = Math.min(255, 255 * (rgb[q] * k + (s > 0 ? 0.06 * s : 0))); im.data[o + 3] = 255; }
-  x.putImageData(im, 0, 0); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.flipY = false; return (paint.last = map);
+  const cw = 256, ch = 512, px = once(() => { const a = new Float64Array(cw * ch); for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) a[j * cw + i] = Math.max(-1, Math.min(1, shade((i + 0.5) / cw, (j + 0.5) / ch))); return a; });
+  return { geo: g, hull: hullGeo(g, INK_T * (L.ink ?? 1)), shade: px, map: [cw, ch], flipY: false };
 }
 // a fall: n locks side by side round the head between two longitudes (deg, both sides of the face when `both`), each from under the
 // scalp's hem at `from` (W) straight down to `to`, `rho` W out from the head's widest ring, flaring, waving and its tip turning out
@@ -265,27 +276,34 @@ function fall(F, cut) {
   return out;
 }
 
+// a style's shape, colour-free and the costly part of a toon hair (the mass, the buns, the locks; 126-394 ms): what
+// kit/cast/parts/hair.js keeps in the PartCache
+export function hairShape(style, patch) {
+  const st = { ...STYLES[style], ...patch };
+  const tails = (st.tails || []).map(L => { const y0 = L.path[0][1], lo = Math.min(...L.path.map(p => p[1])); if (st.cut == null || lo >= st.cut) return L; const q = (y0 - st.cut) / (y0 - lo); return { ...L, path: L.path.map(p => [p[0], y0 + (p[1] - y0) * q, p[2]]) }; });
+  const buns = (st.buns || []).map(b => {
+    const d = new THREE.Vector3(...b.dir).normalize();
+    return { ...fieldShape(bunField(b)), at: d.clone().multiplyScalar(headR(d) + b.out * W), turn: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d) };
+  });
+  // the blend (cast.js skinToNeck): all head down to where the crown's mass ends (the bell's hem, or the hairline at the nape),
+  // so nothing the crown covers ever leaves it, then all neck 0.45 W lower (a lock's top fixed to the neck opened 11-49 mm)
+  const neck = st.neck ? { neckTop: ((st.hang ? Math.min(...st.hang.hem.map(h => h[1])) : table(st.lo, 180)) - 0.08) * W, neckRamp: 0.45 * W } : null;
+  return { style, col: st.col, scalp: fieldShape(scalp(st)), buns, locks: [...tails, ...(st.falls || []).flatMap(F => fall(F, st.cut))].map(lockShape), neck };
+}
+// a toon hair from its shape in one colour (the style's own when col is left out); own: the figure's own geometries
+export function hairDress(sh, col, own = !!sh.neck) {
+  const rgb = col || sh.col, g = new THREE.Group(); g.name = 'toonHair:' + sh.style; g.position.y = -HAT_LIFT;   // built on the head's own centre
+  g.add(dressMesh(sh.scalp, rgb, own));
+  for (const b of sh.buns) { const m = dressMesh(b, rgb, own); m.position.copy(b.at); m.quaternion.copy(b.turn); g.add(m); }
+  // sh.neck: the lengths are bound to the neck and the upper back, not the head (cast.js moves this group each pose: the
+  // crown turns with the head, the lengths stay on the shoulders). Rigid both: no physics, no swing (Studio 26/11, option A)
+  const lg = sh.neck ? Object.assign(new THREE.Group(), { name: 'toonHair:lengths' }) : g;
+  if (sh.neck) { Object.assign(lg.userData, { neckBound: true, ...sh.neck }); g.add(lg); }
+  for (const L of sh.locks) lg.add(dressMesh(L, rgb, own));
+  return g;
+}
 export function toonHair(style = 'side', col, patch) {   // patch: fields over the style's own (measures try a length with it); a draft style needs patch.draft: true
   if (!STYLES[style]) throw new Error(`toonHair: no style '${style}' (${HAIR_STYLES.join(', ')})`);
   if (HAIR_DRAFTS.includes(style) && !patch?.draft) throw new Error(`toonHair: '${style}' is a draft, not offered yet (pass { draft: true } to work on it)`);
-  const st = { ...STYLES[style], ...patch };
-  const rgb = col || st.col;
-  return Object.assign(() => {
-    const g = new THREE.Group(); g.name = 'toonHair:' + style; g.position.y = -HAT_LIFT;   // built on the head's own centre
-    g.add(fieldMesh(scalp(st), rgb));
-    for (const b of st.buns || []) {
-      const d = new THREE.Vector3(...b.dir).normalize(), m = fieldMesh(bunField(b), rgb);
-      m.position.copy(d).multiplyScalar(headR(d) + b.out * W); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); g.add(m);
-    }
-    const tails = (st.tails || []).map(L => { const y0 = L.path[0][1], lo = Math.min(...L.path.map(p => p[1])); if (st.cut == null || lo >= st.cut) return L; const q = (y0 - st.cut) / (y0 - lo); return { ...L, path: L.path.map(p => [p[0], y0 + (p[1] - y0) * q, p[2]]) }; });
-    // st.neck: the lengths are bound to the neck and the upper back, not the head (cast.js moves this group each pose: the
-    // crown turns with the head, the lengths stay on the shoulders). Rigid both: no physics, no swing (Studio 26/11, option A)
-    const lg = st.neck ? Object.assign(new THREE.Group(), { name: 'toonHair:lengths' }) : g; if (st.neck) { lg.userData.neckBound = true; g.add(lg); }
-    const locks = [...tails, ...(st.falls || []).flatMap(F => fall(F, st.cut))];
-    for (const L of locks) lg.add(lockMesh(L, rgb));
-    // the blend (cast.js skinToNeck): all head down to where the crown's mass ends (the bell's hem, or the hairline at the nape),
-    // so nothing the crown covers ever leaves it, then all neck 0.45 W lower (a lock's top fixed to the neck opened 11-49 mm)
-    if (st.neck) Object.assign(lg.userData, { neckTop: ((st.hang ? Math.min(...st.hang.hem.map(h => h[1])) : table(st.lo, 180)) - 0.08) * W, neckRamp: 0.45 * W });
-    return g;
-  }, { hairStyle: style, part: 'toonHair', params: { style, col, patch } });
+  return Object.assign(() => hairDress(hairShape(style, patch), col, false), { hairStyle: style, part: 'toonHair', params: { style, col, patch } });
 }

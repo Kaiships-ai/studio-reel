@@ -66,7 +66,7 @@ export function monocle(c = L([0.95, 0.74, 0.25])) {
 }
 
 // ---------------------------------------------------------------- cast specs (registered into engine/play.js SPECS)
-Object.assign(SPECS, {
+export const RAIL_SPECS = {
   // the young engineer: striped railroad cap over brown hair, teal waistcoat on a cream shirt, a red neckerchief
   ENGINEER: { name: 'Engineer', shirt: [1, 1, 1], hair: [hairCap(L([0.40, 0.24, 0.12])), railCap()],
     clothes: [{ vest: L([0.12, 0.58, 0.52]) }, { kerchief: L([0.80, 0.12, 0.12]) }] },
@@ -82,7 +82,8 @@ Object.assign(SPECS, {
   CREW1: { name: 'Crew 1', shirt: L([0.62, 0.46, 0.30]), hair: [hairCap(L([0.20, 0.14, 0.10])), bowler(L([0.42, 0.30, 0.18]), L([0.25, 0.16, 0.08]))], clothes: [{ vest: L([0.36, 0.42, 0.30]) }] },
   CREW2: { name: 'Crew 2', shirt: L([0.70, 0.70, 0.66]), hair: [hairCap(L([0.08, 0.06, 0.05])), railCap('#d9d1c3', '#7a5a3a')], clothes: [{ vest: L([0.55, 0.30, 0.18]) }] },
   CREW3: { name: 'Crew 3', shirt: L([0.60, 0.68, 0.80]), hair: [hairCap(L([0.62, 0.36, 0.16])), bowler(L([0.30, 0.26, 0.22]))], clothes: [{ vest: L([0.24, 0.30, 0.46]) }] },
-});
+};
+Object.assign(SPECS, RAIL_SPECS);
 
 // ---------------------------------------------------------------- hand props (origin = the grip; allout look: no ink)
 const std = (c, rough, o = {}) => { const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...c, THREE.SRGBColorSpace), roughness: rough, metalness: o.metal ?? 0, side: o.side ?? THREE.FrontSide }); m.userData.noToon = true; return m; };

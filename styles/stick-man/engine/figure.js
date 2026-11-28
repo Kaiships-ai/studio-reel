@@ -1,0 +1,85 @@
+// A stick-man figure built from a Look (engine/figure/look.js) and a catalog (kit/cast/catalog.js), and changed in place.
+//   const fig = createFigure(look, CATALOG)          fig.root goes in the scene; fig.S is the makeStick figure inside it
+//   fig.apply({ parts: { hair: { params: { style: 'afro' } } } })   -> { ok, look, plan, ms } (ok false: error, field, allowed)
+//   fig.dispose()
+// apply takes a JSON merge patch. It is atomic (a patch that does not parse, or a part that throws, leaves the figure and
+// its Look as they were) and idempotent (the same patch again plans nothing). A dress plan wears the hair slots again
+// (shapes from the part cache), a figure plan builds fig.S again; the next pose places the change (S.pose2), as it would
+// a fresh build. The body's costume list is put on as play.js puts a cast's on (HOOKS.costume: a costume module loaded).
+import * as THREE from 'three';
+import { makeStick, SHARED } from './cast.js';
+import { HOOKS } from './play.js';
+import { LookError, mergeLook, parseLook } from './figure/look.js';
+import { plan } from './figure/plan.js';
+import { CACHE } from './figure/cache.js';
+import { stickSpec, writesHair } from './figure/derived.js';
+
+export function createFigure(raw, cat, { cache = CACHE } = {}) {
+  let look = parseLook(raw, cat);
+  if (look.opaque) throw new LookError('opaque', 'this Look came from closures no part describes: it can be read, not built');
+  const root = new THREE.Group(), group = new THREE.Group(); root.name = 'figure';
+  let worn = hairOf(look, cat, cache), S;
+  try { S = build(look, worn.fns, group); } catch (e) { release(cache, worn.keys); throw e; }
+  root.add(S.root);
+  const fig = {
+    root, group, cat,
+    get S() { return S; },
+    get look() { return look; },
+    apply(patch) {
+      const t0 = performance.now(), ms = () => Math.round((performance.now() - t0) * 10) / 10;
+      let next;
+      try { next = parseLook(mergeLook(look, patch), cat); } catch (e) { if (!(e instanceof LookError)) throw e; return { ok: false, error: e.message, field: e.field, allowed: e.allowed, look, plan: null, ms: ms() }; }
+      const p = plan(look, next, cat);
+      if (!p.steps.length) return { ok: true, look, plan: p, ms: ms() };
+      let hair;
+      try {
+        hair = hairOf(next, cat, cache);
+        if (p.cost === 'figure' || p.cost === 'stage') {
+          const S1 = build(next, hair.fns, group);
+          root.remove(S.root); disposeFigure(S.root); root.add(S1.root); S = S1;
+        } else S.bakeHair(hair.fns);
+      } catch (e) {
+        if (hair) release(cache, hair.keys);
+        return { ok: false, error: e.message, look, plan: p, ms: ms() };
+      }
+      release(cache, worn.keys); worn = hair; look = next;
+      return { ok: true, look, plan: p, ms: ms() };
+    },
+    dispose() { root.removeFromParent(); disposeFigure(S.root); release(cache, worn.keys); worn = { fns: [], keys: [] }; },
+  };
+  return fig;
+}
+
+// the head's builders for a Look's slots, in slot order (cast.js bakeHair calls each once), tagged as today's factories are;
+// a part with a shape takes it from the cache and holds it until the figure lets it go
+function hairOf(look, cat, cache) {
+  const fns = [], keys = [];
+  try {
+    for (const slot of cat.slots) {
+      const ref = look.parts[slot]; if (!ref) continue;
+      const P = cat.parts[ref.part], p = ref.params;
+      let make = () => P.build(p);
+      if (P.shape) { const { key, shape } = cache.acquire(P, p); keys.push(key); const own = writesHair(look, P, p); make = () => P.dress(shape, p, { own }); }
+      fns.push(Object.assign(make, { part: P.name, params: p, ...P.tag?.(p) }));
+    }
+  } catch (e) { release(cache, keys); throw e; }
+  return { fns, keys };
+}
+
+function build(look, hair, group) {
+  const S = makeStick(stickSpec(look, hair)), costume = look.body.costume;
+  if (costume?.length) {
+    if (!HOOKS.costume) throw new LookError('body.costume', 'a costume needs a costume module loaded (kit/cast/wardrobe.js, hoodie.js or costume.js)');
+    HOOKS.costume(S, costume, { group });
+  }
+  return S;
+}
+
+const release = (cache, keys) => { for (const k of keys) cache.release(k); };
+const KEEP = new Set(Object.values(SHARED).filter(v => v.isMaterial));
+function disposeFigure(top) {
+  top.traverse(o => {
+    if (!o.geometry?.userData.cached) o.geometry?.dispose();
+    for (const m of [o.material].flat()) if (m && !KEEP.has(m)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
+  });
+}
