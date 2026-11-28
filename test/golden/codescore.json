@@ -1,5 +1,5 @@
 {
- "sha": "301d85ce",
+ "sha": "9f790f64",
  "card": {
   "garmentLists": 4,
   "costumeHookWriters": 3,
@@ -7,7 +7,7 @@
   "makeStickFiles": 12,
   "longestCastFn": 569,
   "longestCastFnName": "makeStick",
-  "specsJsonSafe": 0,
+  "specsJsonSafe": 17,
   "specs": 17,
   "importOrderMatters": 3
  },
@@ -53,8 +53,8 @@
    "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "longestCastFn": "makeStick at engine/cast.js:607",
-  "specsJsonSafe": "lose their hair: KAI TELLER GUARD BRAM JUNE MABEL OFFICER OTIS WARREN WREN ENGINEER BOSS MAGNATE CONDUCTOR CREW1 CREW2 CREW3",
+  "longestCastFn": "makeStick at engine/cast.js:615",
+  "specsJsonSafe": "all",
   "importOrderMatters": [
    "hoodie",
    "hoodie + scarf",
