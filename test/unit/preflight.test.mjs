@@ -28,9 +28,11 @@ test('the relative .githooks passes the CLI; control: the absolute path of F9 fa
 
 test('a clean checkout passes; an unset hooksPath or another relative folder fails', () => {
   assert.deepEqual(ids({}), []);
-  assert.deepEqual(ids({ hooks: '' }), ['hooks']);
+  assert.deepEqual(ids({ hooks: '', root: '/u/wt' }), ['hooks']);
   assert.deepEqual(ids({ hooks: '../other/.githooks' }), ['hooks']);
   assert.deepEqual(ids({ hooks: '' }, { pro: true }), [], 'a Pro clone that never pushes');
+  assert.deepEqual(ids({ hooks: '' }), [], 'journeys (no --pro) in a Pro job worktree, which never pushes');
+  assert.deepEqual(ids({ hooks: '', root: '/u/elsewhere/wt' }), ['hooks']);
   assert.deepEqual(ids({ hooks: '/abs/.githooks' }, { pro: true }), ['hooks']);
 });
 

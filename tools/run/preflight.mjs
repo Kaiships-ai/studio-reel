@@ -2,7 +2,7 @@
 // tools/run/pro.mjs job runs it with --pro before it takes the machine.
 // .claude/skills/verify/journeys.mjs runs it before it takes the machine.
 //   node tools/run/preflight.mjs [--pro [--ffmpeg]]      exit 1 with one ✗ and one fix line per problem
-// Every run: core.hooksPath is the relative .githooks (a Pro job may leave it unset) (an absolute one runs another checkout's old hook), this is not Kai's
+// Every run: core.hooksPath is the relative .githooks (a Pro job worktree may leave it unset, with or without --pro) (an absolute one runs another checkout's old hook), this is not Kai's
 // main checkout, and node_modules / .pixi do not dangle. --pro adds: the Pro's one stable checkout ~/studio-reel-pro is there (PRO_CHECKOUT
 // moves it), this is a job worktree of it under ~/studio-reel-pro-jobs (PRO_WORKTREES), its node_modules is the stable checkout's and holds
 // every package at the version package-lock.json pins, .pixi does not come from the main checkout (ssh cannot read ~/Desktop on the Pro), and
@@ -54,7 +54,7 @@ export function facts(root = ROOT) {
 /** Pure: the problems in these facts, as { id, what, fix }. */
 export function problems(f, { pro = false, ffmpeg = false } = {}) {
   const under = base => p => !!p && (p === base || p.startsWith(base + sep)), inMain = under(f.main), out = [];
-  if (f.hooks ? isAbsolute(f.hooks) || f.hooks.replace(/\/$/, '') !== '.githooks' : !pro)   // a Pro job's clone never pushes: unset is fine there
+  if (f.hooks ? isAbsolute(f.hooks) || f.hooks.replace(/\/$/, '') !== '.githooks' : !(pro || under(f.pro.worktrees)(f.root)))   // a Pro job worktree never pushes: unset is fine there
     out.push({ id: 'hooks', what: f.hooks ? `core.hooksPath is ${f.hooks}: every worktree would run that folder's hook, not its own` : 'core.hooksPath is not set: the pre-push checks never run', fix: 'git config core.hooksPath .githooks (and git config --global --unset core.hooksPath if it is set there)' });
   if (inMain(f.root)) out.push({ id: 'main', what: `this is Kai's main checkout (${f.main}): never build or run here`, fix: 'git worktree add <new folder> origin/main, and work there' });
   for (const l of f.links) {

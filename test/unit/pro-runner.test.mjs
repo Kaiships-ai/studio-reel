@@ -52,6 +52,41 @@ test('start makes a worktree of the commit from the stable checkout under $HOME 
   assert.equal(w.status, 0); assert.match(w.stdout, /hello done/);
 });
 
+test('control: clean keeps a finished job reading as done, runs twice without an error, and refuses a running job', async () => {
+  const wt = join(box, 'home/studio-reel-pro-jobs/hello');
+  const c = pro(['clean', '--id', 'hello', '--host', 'pro'], onPro);
+  assert.equal(c.status, 0, c.stderr); assert.equal(existsSync(wt), false);
+  const w = pro(['watch', '--id', 'hello', '--host', 'pro'], onPro);
+  assert.equal(w.status, 0, w.stderr); assert.match(w.stdout, /hello done/);
+  const again = pro(['clean', '--id', 'hello', '--host', 'pro'], onPro);
+  assert.equal(again.status, 0, again.stderr); assert.match(again.stdout, /already clean/);
+  const s = script('long', 'await new Promise(r => setTimeout(r, 6000));');   // 6 s: longer than start may take
+  const t0 = Date.now(), st = pro(['start', '--id', 'long', '--sha', HEAD, '--host', 'pro', '--', s], onPro);
+  assert.equal(st.status, 0, st.stderr); assert.ok(Date.now() - t0 < 3000, 'start returns while the job runs: nothing holds ssh open');
+  try {
+    const r = pro(['clean', '--id', 'long', '--host', 'pro'], onPro);
+    assert.equal(r.status, 1); assert.match(r.stderr, /long still runs/); assert.ok(existsSync(join(box, 'home/studio-reel-pro-jobs/long')));
+  } finally { const f = join(box, 'jobs/long/pid'); if (existsSync(f)) try { process.kill(+readFileSync(f, 'utf8'), 'SIGKILL'); } catch {} }
+});
+
+test('control: a start whose commit is missing frees its id, so the retry with a good commit runs', () => {
+  const s = script('retry', '');
+  const bad = pro(['start', '--id', 'retry', '--sha', 'deadbee', '--host', 'pro', '--', s], onPro);
+  assert.equal(bad.status, 1); assert.match(bad.stderr, /job id retry is free again/); assert.equal(existsSync(join(box, 'jobs/retry')), false);
+  const good = pro(['start', '--id', 'retry', '--sha', HEAD, '--host', 'pro', '--', s], onPro);
+  assert.equal(good.status, 0, good.stderr);
+});
+
+test('control: a start that loses the machine lock fails (exit 4) and leaves no worktree behind', () => {
+  writeFileSync(join(box, 'machine.lock'), `${process.pid}\nanother heavy run\n`);
+  try {
+    const r = pro(['start', '--id', 'loser', '--sha', HEAD, '--host', 'pro', '--', script('loser', '')], onPro);
+    assert.equal(r.status, 4, r.stderr); assert.match(r.stderr, /exit 4 locked/);
+    assert.equal(existsSync(join(box, 'home/studio-reel-pro-jobs/loser')), false);
+    assert.doesNotMatch(git(stable, 'worktree', 'list').stdout, /loser/);
+  } finally { rmSync(join(box, 'machine.lock'), { force: true }); }
+});
+
 test('control: a job id that was used is refused, and its logs are left as they were', async () => {
   const before = runLog('hello');
   const r = pro(['start', '--id', 'hello', '--sha', HEAD, '--host', 'pro', '--', script('again', '')], onPro);
@@ -102,6 +137,13 @@ test('control: a job quiet past --idle is flagged; within it, it reads as runnin
     const w = pro(['watch', '--id', 'quiet', '--idle', '1']);
     assert.equal(w.status, 1); assert.match(w.stdout, /quiet idle: no output for \d+ s \(limit 1\)/);
   } finally { j.kill('SIGKILL'); const f = join(box, 'jobs/quiet/pid'); if (existsSync(f)) try { process.kill(+readFileSync(f, 'utf8'), 'SIGKILL'); } catch {} }
+});
+
+test('control: a job still queued (a slow fetch or worktree add) is not lost after 3 beats, only past its own limit', async () => {
+  const { QUEUED_S } = await import('../../tools/run/pro.mjs');
+  const at = s => `${new Date(Date.now() - s * 1e3).toISOString()} queued abc1234 in /h/studio-reel-pro-jobs/q\n`;
+  assert.deepEqual([verdict({ runLog: at(200), quietS: null, procs: [], beatS: 30 }).state, verdict({ runLog: at(200), quietS: null, procs: [], beatS: 30 }).bad], ['queued', false]);
+  assert.equal(verdict({ runLog: at(QUEUED_S + 60), quietS: null, procs: [], beatS: 30 }).state, 'lost');
 });
 
 test('a runner that died without its exit line reads as lost', () => {

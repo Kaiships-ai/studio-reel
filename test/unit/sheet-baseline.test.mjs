@@ -61,6 +61,12 @@ test('control: --repeat the same folder as --out (one capture read twice) writes
   assert.equal(r.status, 1); assert.match(r.stderr, /--repeat is --out/); assert.equal(existsSync(golden), false);
 });
 
+test('control: --repeat the same folder as --out is refused before any capture, even when the folder is not there yet', () => {
+  const golden = join(box, 'absent.json'), d = join(box, 'not-yet');
+  const r = sb('baseline', '--out', d, '--repeat', `${d}/`, '--golden', golden);
+  assert.equal(r.status, 1); assert.match(r.stderr, /--repeat is --out/); assert.equal(existsSync(d), false); assert.equal(existsSync(golden), false);
+});
+
 test('control: a manifest older than its images is re-hashed and refused, not trusted', () => {
   const golden = join(box, 'stale.json'), a = capture('m1', cells), b = capture('m2', cells);
   writeFileSync(join(a, 'hair/h_1.png'), 'repainted after the manifest');

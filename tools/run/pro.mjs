@@ -1,7 +1,7 @@
 // tools/run/pro.mjs: a heavy job on the Mac Pro, started by ONE non-interactive ssh, never typed into a terminal.
 //   node tools/run/pro.mjs start --id <job> --sha <commit> [--host pro] [--ffmpeg] -- <script.mjs> [args]
 //   node tools/run/pro.mjs watch --id <job> [--host pro] [--idle 300]
-//   node tools/run/pro.mjs clean --id <job> [--host pro]      removes the job's worktree, keeps its logs
+//   node tools/run/pro.mjs clean --id <job> [--host pro]      removes the job's worktree, keeps its logs; refuses a running job
 //   node tools/run/pro.mjs job --id <job> [--ffmpeg] -- <script.mjs> [args]          what start runs there, under nohup
 // The Pro has one stable checkout, ~/studio-reel-pro, with the node_modules every job shares. start fetches into it and adds a
 // detached worktree of <commit> at ~/studio-reel-pro-jobs/<job> with that node_modules linked in: never a fresh clone, never
@@ -20,6 +20,7 @@ import { takeLock } from './machinelock.mjs';
 import { facts, problems } from './preflight.mjs';
 
 export const BEAT_S = +(process.env.PRO_BEAT_S || 30);
+export const QUEUED_S = 600;   // a fetch and a worktree add on the Pro, not the 3 missed beats of a running job
 const SELF = 'tools/run/pro.mjs';
 const jobs = () => process.env.PRO_JOBS || '/tmp/pro-jobs';
 const jobDir = id => { if (!/^[\w.-]+$/.test(id || '')) throw new Error(`a job id is letters, digits, . _ -: got ${id}`); return join(jobs(), id); };
@@ -34,17 +35,22 @@ export function remoteCommand({ id, sha, args, ffmpeg = false }) {
   const inner = [PLACES(id),
     `mkdir -p "\${J%/*}" && mkdir "$J" || { echo "job id ${id} is taken: $J (pick another id)" >&2; exit 5; }`,
     `log() { echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) $1" >> "$J/run.log"; }; log "queued ${sha} in $W"`,
-    `{ git -C "$C" fetch -q origin && mkdir -p "\${W%/*}" && git -C "$C" worktree add -q --detach "$W" ${sha} && ln -s "$C/node_modules" "$W/node_modules"; } >>"$J/nohup.log" 2>&1 || { log "exit 1 worktree: no worktree of ${sha} from $C (see nohup.log)"; tail -5 "$J/nohup.log" >&2; exit 1; }`,
-    `cd "$W" && nohup node ${SELF} job --id ${id}${ffmpeg ? ' --ffmpeg' : ''} -- ${args.map(q).join(' ')} </dev/null >>"$J/nohup.log" 2>&1 &`].join('\n');
+    `{ git -C "$C" fetch -q origin && mkdir -p "\${W%/*}" && git -C "$C" worktree add -q --detach "$W" ${sha} && ln -s "$C/node_modules" "$W/node_modules"; } >>"$J/nohup.log" 2>&1 || { tail -5 "$J/nohup.log" >&2; ${DROP}; rm -rf "$J"; echo "no worktree of ${sha} from $C: job id ${id} is free again" >&2; exit 1; }`,
+    `cd "$W" || exit 1`,
+    `nohup node ${SELF} job --id ${id}${ffmpeg ? ' --ffmpeg' : ''} -- ${args.map(q).join(' ')} </dev/null >>"$J/nohup.log" 2>&1 &`,
+    // Wait until the script starts (its pid file) or the runner stops at preflight or the lock: then the worktree is dropped and start fails.
+    `n=0; while [ ! -e "$J/pid" ] && ! grep -q ' exit ' "$J/run.log" && [ $n -lt 1200 ]; do n=$((n+1)); sleep 0.1; done`,
+    `if [ ! -e "$J/pid" ] && grep -q ' exit ' "$J/run.log"; then grep -E ' exit | preflight ' "$J/run.log" >&2; ${DROP}; exit "$(sed -n 's/^[^ ]* exit \\([0-9]*\\).*/\\1/p' "$J/run.log" | tail -1)"; fi`].join('\n');
   return `exec $SHELL -lc ${q(inner)}`;
 }
+const DROP = 'rm -f "$W/node_modules"; git -C "$C" worktree remove --force "$W" 2>/dev/null; rm -rf "$W"; git -C "$C" worktree prune';
 const PLACES = id => `C="\${PRO_CHECKOUT:-$HOME/studio-reel-pro}"; W="\${PRO_WORKTREES:-$HOME/studio-reel-pro-jobs}/${id}"; export PRO_JOBS="\${PRO_JOBS:-/tmp/pro-jobs}"; J="$PRO_JOBS/${id}"`;
 const ssh = (host, cmd) => spawnSync(process.env.PRO_SSH || 'ssh', ['-n', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
 
 function startJob({ id, sha, host = 'pro', ffmpeg }, args) {
   if (!sha || !args.length) { console.error('start needs --id, --sha and -- <script> [args]'); return 2; }
   const r = ssh(host, remoteCommand({ id, sha, args, ffmpeg: !!ffmpeg }));
-  if (r.status !== 0) { console.error(`ssh ${host} failed (${r.status ?? r.error?.code}): ${r.stderr}`); return r.status === 5 ? 5 : 1; }
+  if (r.status !== 0) { console.error(`${id} did not start on ${host} (${r.status ?? r.error?.code}): ${r.stderr}`); return r.status || 1; }
   console.log(`started ${id} on ${host}: /tmp/pro-jobs/${id}/run.log, worktree ~/studio-reel-pro-jobs/${id}\nwatch: node ${SELF} watch --id ${id} --host ${host}`);
   return 0;
 }
@@ -85,6 +91,7 @@ export function verdict({ runLog, quietS, procs, idleS = 300, beatS = BEAT_S, no
   const stopped = procs.filter(p => p.stat.startsWith('T'));
   if (stopped.length) return { state: 'stopped', bad: true, line: `${stopped.map(p => `${p.comm} pid ${p.pid} state ${p.stat}`).join(', ')} (a process waiting on a terminal: run it with no stdin)` };
   const beatAge = (now - Date.parse(last.split(' ')[0])) / 1000;
+  if (/^\S+ queued /.test(last)) return beatAge > QUEUED_S ? { state: 'lost', bad: true, line: `queued ${Math.round(beatAge)} s ago and never started (limit ${QUEUED_S} s): ${last}` } : { state: 'queued', bad: false, line: last };
   if (!procs.length && beatAge > 3 * beatS) return { state: 'lost', bad: true, line: `the runner died: no exit line, last word ${Math.round(beatAge)} s ago: ${last}` };
   if (quietS != null && quietS > idleS) return { state: 'idle', bad: true, line: `no output for ${quietS} s (limit ${idleS})` };
   return { state: 'running', bad: false, line: last };
@@ -92,7 +99,7 @@ export function verdict({ runLog, quietS, procs, idleS = 300, beatS = BEAT_S, no
 
 const onPro = (host, line) => { const r = ssh(host, `exec $SHELL -lc ${q(line)}`); process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || ''); return r.status ?? 1; };
 function watch({ id, host, idle = 300 }) {
-  if (host) { jobDir(id); return onPro(host, `${PLACES(id)}\ncd "$W" 2>/dev/null || { echo "${id}: no worktree $W" >&2; tail -3 "$J/run.log" >&2; exit 1; }\nnode ${SELF} watch --id ${id} --idle ${+idle}`); }
+  if (host) { jobDir(id); return onPro(host, `${PLACES(id)}\ncd "$W" 2>/dev/null || cd "$C"\nnode ${SELF} watch --id ${id} --idle ${+idle}`); }
   const dir = jobDir(id), runLog = existsSync(join(dir, 'run.log')) ? readFileSync(join(dir, 'run.log'), 'utf8') : '';
   if (!runLog) { console.error(`no job ${id} in ${dir}`); return 1; }
   const pid = existsSync(join(dir, 'pid')) ? +readFileSync(join(dir, 'pid'), 'utf8') : 0;
@@ -103,7 +110,10 @@ function watch({ id, host, idle = 300 }) {
 
 function clean({ id, host = 'pro' }) {
   jobDir(id);
-  return onPro(host, `${PLACES(id)}\nrm -f "$W/node_modules" && git -C "$C" worktree remove --force "$W" && echo "removed $W (logs kept in $J)"`);
+  return onPro(host, `${PLACES(id)}
+case "$(tail -1 "$J/run.log" 2>/dev/null)" in *" exit "*) ;; *) for p in $(cat "$J/pid" 2>/dev/null) $(sed -n 's/.* runner \\([0-9]*\\)$/\\1/p' "$J/run.log" 2>/dev/null); do kill -0 "$p" 2>/dev/null && { echo "${id} still runs (pid $p): not cleaned" >&2; exit 1; }; done;; esac
+[ -e "$W" ] || { echo "no worktree $W (already clean, logs in $J)"; exit 0; }
+${DROP} && echo "removed $W (logs kept in $J)"`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
