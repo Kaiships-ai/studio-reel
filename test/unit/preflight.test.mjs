@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { depsOff, facts, journeyChecks, problems } from '../../tools/run/preflight.mjs';
+import { noGitEnv } from '../../tools/run/git-env.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -24,6 +25,13 @@ test('the relative .githooks passes the CLI; control: the absolute path of F9 fa
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /✗ preflight hooks: core.hooksPath is \/Users\/kienbeovl\/Desktop\/kaiships\/studio-reel\/.githooks/);
   assert.match(bad.stderr, /fix: git config core.hooksPath .githooks/);
+});
+
+test('control: a push run as git -c core.hooksPath=/abs push still fails preflight through the hook\'s noGitEnv', () => {
+  const env = noGitEnv({ ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_CONFIG_PARAMETERS: "'core.hooksPath'='/Users/kienbeovl/Desktop/kaiships/studio-reel/.githooks'" });
+  const r = spawnSync(process.execPath, ['tools/run/preflight.mjs'], { cwd: ROOT, encoding: 'utf8', env });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /✗ preflight hooks: core.hooksPath is \/Users\/kienbeovl\/Desktop/);
 });
 
 test('a clean checkout passes; an unset hooksPath or another relative folder fails', () => {

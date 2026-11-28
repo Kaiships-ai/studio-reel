@@ -51,8 +51,7 @@ export function claim(repo, job) {
   const dir = join(repo, 'films', job.film, 'jobs', job.id);
   mkdirSync(index(repo), { recursive: true });
   try { symlinkSync(relative(index(repo), dir), jobDir(repo, job.id)); } catch (e) { throw e.code === 'EEXIST' ? new Error(`id ${job.id} is taken: ids are never reused`) : e; }
-  mkdirSync(join(dir, 'out'), { recursive: true });
-  save(dir, { ...job, out: join(dir, 'out'), added: new Date().toISOString() });
+  try { mkdirSync(join(dir, 'out'), { recursive: true }); save(dir, { ...job, out: join(dir, 'out'), added: new Date().toISOString() }); } catch (e) { unlinkSync(jobDir(repo, job.id)); throw e; }
   return dir;
 }
 
@@ -97,6 +96,7 @@ export function tail(f, n, bytes = 16384) {
 // pueued spawns each task in a process group of its own
 export function group() {
   const r = spawnSync('ps', ['-A', '-o', 'pid=,pgid=,stat='], { encoding: 'utf8', timeout: 10000 });
+  if (r.error || r.status !== 0) return null;
   const rows = (r.stdout || '').split('\n').map(l => l.trim().split(/\s+/)).filter(row => row.length === 3), pg = rows.find(([p]) => Number(p) === process.pid)?.[1];
   return pg ? rows.filter(([p, g, s]) => g === pg && !s.startsWith('Z') && ![process.pid, process.ppid, r.pid].includes(Number(p))).map(([p]) => Number(p)) : null;
 }
@@ -111,14 +111,14 @@ function exec(repo, id) {
   let child, deadline = 0, ended = false, stopped = false;
   const term = () => { deadline ||= Date.now() + GRACE_MS; signal(group() ?? (ended ? [] : [child.pid]), 'SIGTERM'); };
   const kill = (left = group()) => { if (left?.length !== 0) say(left ? `SIGKILL to ${left.length} processes` : 'ps gave no answer: nothing got SIGKILL'); signal(left ?? [], 'SIGKILL'); };
-  const stop = why => { if (deadline || ended) return; stopped = true; say(`${why}: SIGTERM to the job's process group, SIGKILL in 15 s`); term(); setTimeout(kill, GRACE_MS); };
+  const stop = why => { stopped = true; if (deadline || ended) return; say(`${why}: SIGTERM to the job's process group, SIGKILL in 15 s`); term(); setTimeout(kill, GRACE_MS); };
   const finish = (code, what) => {
     if (ended) return;
     ended = true;
     const left = group();
     say(left?.length === 0 ? what : `${what}; ${left ? `${left.length} processes left` : 'ps gave no answer'}: SIGTERM to the job's process group, SIGKILL in 15 s`);
     if (left?.length !== 0) term();
-    setInterval(() => { if (Date.now() < deadline && group()?.length !== 0) return; kill(); process.exit(stopped && !code ? 143 : code); }, 200);
+    setInterval(() => { if (Date.now() < deadline && group()?.length !== 0) return; kill(); process.exit(stopped ? 143 : code); }, 200);
   };
   process.on('SIGTERM', () => stop('SIGTERM'));
   setTimeout(() => stop(`timeout after ${job.timeout} min`), job.timeout * 60000).unref();
@@ -130,19 +130,23 @@ function exec(repo, id) {
 export function done(taskId, run = pueue) {
   const t = daemon(run).tasks[taskId], checkout = t?.path;
   if (!t?.label || !Object.hasOwn(GROUPS, t.group) || !existsSync(jobDir(checkout, t.label))) return;
-  const o = outcome(t);
-  writeFileSync(join(jobDir(checkout, t.label), o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
+  const o = outcome(t), d = jobDir(checkout, t.label);
+  rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
+  writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
 }
 
 export function board(st, infoByLabel, now = Date.now()) {
   const ts = Object.values(st.tasks).filter(t => Object.hasOwn(GROUPS, t.group)).sort((a, b) => a.id - b.id), j = t => infoByLabel[t.label] || {};
   const name = t => t.label ?? `#${t.id}`, ago = iso => iso ? fmt((now - Date.parse(iso)) / 1000) : '-';
   const running = ts.filter(t => ['Running', 'Paused'].includes(stateOf(t))), queued = ts.filter(t => stateOf(t) === 'Queued');
+  const other = {};
+  for (const t of ts) if (!['Running', 'Paused', 'Queued', 'Done'].includes(stateOf(t))) (other[stateOf(t)] ||= []).push(t);
   const finished = ts.filter(t => stateOf(t) === 'Done').sort((a, b) => Date.parse(b.status.Done.end) - Date.parse(a.status.Done.end)).slice(0, 10);
   return [
     `groups  ${Object.keys(GROUPS).map(g => `${g} ${running.filter(t => t.group === g).length}/${st.groups[g]?.parallel_tasks ?? '?'}${st.groups[g]?.status === 'Paused' ? ' paused' : ''}`).join(' · ')}`,
     '', `RUNNING ${running.length}`, ...running.map(t => `  ${name(t)}  ${t.group}  ${j(t).slot ?? '-'}  ${ago(Object.values(t.status)[0]?.start)}${stateOf(t) === 'Paused' ? '  PAUSED' : ''}  log ${j(t).logAge ?? '-'} ago  ${j(t).last ?? ''}`),
     '', `QUEUED ${queued.length}`, ...queued.map(t => `  ${queued.filter(q => q.group === t.group).indexOf(t) + 1}. ${name(t)}  ${t.group}`),
+    ...Object.entries(other).flatMap(([s, list]) => ['', `${s.toUpperCase()} ${list.length}`, ...list.map(t => `  ${name(t)}  ${t.group}`)]),
     '', 'FINISHED (last 10)', ...finished.map(t => { const o = outcome(t); return `  ${name(t)}  ${t.group}  ${o.file} ${o.text}  ${ago(t.status.Done.end)} ago`; }),
   ].join('\n');
 }

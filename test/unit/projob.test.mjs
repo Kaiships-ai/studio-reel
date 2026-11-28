@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { ROOT } from '../../kit/env.mjs';
 import { add, board, call, claim, done, group, linkSlot, outcome, parse, resetSlot, SLOTS, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
 
@@ -39,6 +40,18 @@ test('an id is claimed once: films/<film>/jobs/<id> with job.json and out/, neve
     assert.equal(saved.out, join(dir, 'out'));
     assert.ok(existsSync(saved.out));
     assert.throws(() => claim(repo, { ...job, film: '_kit' }), /id c3-hairswap-1405 is taken/, 'another film cannot take it either');
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('a claim whose folder cannot be made gives the id back', () => {
+  const repo = tmp();
+  try {
+    const job = parse(ok);
+    mkdirSync(join(repo, 'films/hm-ep01'), { recursive: true }); writeFileSync(join(repo, 'films/hm-ep01/jobs'), 'a file where the folder goes');
+    assert.throws(() => claim(repo, job), /ENOTDIR|EEXIST/);
+    assert.deepEqual(readdirSync(join(repo, 'films/_jobs')), [], 'the link is undone');
+    rmSync(join(repo, 'films/hm-ep01/jobs'));
+    assert.equal(claim(repo, job), join(repo, 'films/hm-ep01/jobs', job.id), 'the same id claims once the folder can be made');
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
 
@@ -104,6 +117,11 @@ test('the board is the daemon\'s state: running, queue, finished; other groups l
   assert.ok(!lines.some(l => l.includes('j7')), 'a task outside gpu, cpu and light is not a job');
 });
 
+test('a stashed or locked task, or one in any other state, shows under a heading of its own', () => {
+  const lines = board(st([task(1, 'gpu', 'Stashed'), task(2, 'cpu', 'Locked'), task(3, 'light', 'Stashed'), task(4, 'gpu', 'Weird')]), {}).split('\n');
+  for (const want of ['STASHED 2', '  j1  gpu', '  j3  light', 'LOCKED 1', '  j2  cpu', 'WEIRD 1', '  j4  gpu']) assert.ok(lines.includes(want), `${want}\n${lines.join('\n')}`);
+});
+
 test('a slot reset leaves the sha and the three links again, nothing from the last job', () => {
   const box = tmp(), repo = join(box, 'repo'), slot = join(box, 'gpu-0'), env = noGitEnv();
   const git = (cwd, ...a) => { const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
@@ -151,7 +169,7 @@ test('a slot gets its films, node_modules and .pixi links back, whatever stood i
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
-const ended = (id, group, label, path) => JSON.stringify({ tasks: { [id]: { id, group, label, path, status: { Done: { result: 'Success', start: '2026-11-29T10:00:00Z', end: '2026-11-29T10:00:05Z' } } } } });
+const ended = (id, group, label, path, result = 'Success') => JSON.stringify({ tasks: { [id]: { id, group, label, path, status: { Done: { result, start: '2026-11-29T10:00:00Z', end: '2026-11-29T10:00:05Z' } } } } });
 
 test('done writes DONE or FAILED from the daemon\'s result, and only for a job of ours', () => {
   const repo = tmp();
@@ -160,6 +178,10 @@ test('done writes DONE or FAILED from the daemon\'s result, and only for a job o
     done('4', () => ended(4, 'gpu', job.id, repo));
     assert.equal(readFileSync(join(dir, 'DONE'), 'utf8'), 'exit 0 · 5s\n');
     for (const [id, g, label] of [[5, 'ctl', job.id], [6, 'gpu', undefined], [7, 'gpu', 'not-a-job']]) done(String(id), () => ended(id, g, label, repo));
+    assert.deepEqual(readdirSync(dir).sort(), ['DONE', 'job.json', 'out']);
+    done('8', () => ended(8, 'gpu', job.id, repo, { Failed: 2 }));
+    assert.deepEqual(readdirSync(dir).sort(), ['FAILED', 'job.json', 'out'], 'a restarted job keeps one end file, the last');
+    done('9', () => ended(9, 'gpu', job.id, repo));
     assert.deepEqual(readdirSync(dir).sort(), ['DONE', 'job.json', 'out']);
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
@@ -179,8 +201,28 @@ test('ps that gives no answer leaves the job\'s process group unknown, never emp
   const box = tmp(), path = process.env.PATH;
   try {
     assert.ok(Array.isArray(group()) && !group().includes(process.pid), 'the real ps lists the group, less this process');
-    writeFileSync(join(box, 'ps'), '#!/bin/sh\nexit 1\n'); chmodSync(join(box, 'ps'), 0o755);
+    writeFileSync(join(box, 'ps'), '#!/bin/sh\n/bin/ps "$@"\nexit 1\n'); chmodSync(join(box, 'ps'), 0o755);
     process.env.PATH = `${box}${delimiter}${path}`;
     assert.equal(group(), null);
   } finally { process.env.PATH = path; rmSync(box, { recursive: true, force: true }); }
+});
+
+test('a job stopped by a SIGTERM exits 143, also when the SIGTERM comes after the command ended 0; control: unstopped, 0', async () => {
+  const box = tmp(), repo = join(box, 'repo'), slots = join(box, 'slots'), env = noGitEnv();
+  const git = (...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: repo, env, encoding: 'utf8' }).stdout.trim();
+  try {
+    mkdirSync(repo); git('init', '-q'); writeFileSync(join(repo, 'README'), 'x'); git('add', '.'); git('commit', '-qm', 'x');
+    const sha = git('rev-parse', 'HEAD');
+    const run = (worker, script) => {
+      git('worktree', 'add', '-q', '--detach', join(slots, `light-${worker}`), sha);
+      const job = parse(['--id', `late-${worker}`, '--kind', 'light', '--sha', sha, '--film', '_kit', '--', 'sh', '-c', script]);
+      claim(repo, job);
+      const p = spawn(process.execPath, [join(ROOT, 'tools/run/projob.mjs'), 'exec', job.id], { detached: true, stdio: 'ignore',
+        env: { ...env, PRO_CHECKOUT: repo, PRO_WORKTREES: slots, PUEUE_GROUP: 'light', PUEUE_WORKER_ID: String(worker) } });
+      return new Promise(r => p.on('exit', code => r(code)));
+    };
+    const [late, plain] = await Promise.all([run(0, "trap '' TERM; R=$PPID; (sleep 1; kill -TERM $R; sleep 1) & exit 0"), run(1, "trap '' TERM; (sleep 1) & exit 0")]);
+    assert.equal(late, 143, 'the SIGTERM came while the runner waited on what the command left behind');
+    assert.equal(plain, 0);
+  } finally { rmSync(box, { recursive: true, force: true }); }
 });

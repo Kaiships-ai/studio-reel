@@ -42,7 +42,8 @@ test('the pre-push hook runs its checks without git\'s GIT_* variables', () => {
   assert.match(readFileSync(join(ROOT, '.githooks/pre-push'), 'utf8'), /import \{ noGitEnv \} from '\.\.\/tools\/run\/git-env\.mjs'[\s\S]*spawnSync\([^\n]*env: noGitEnv\(\)/);
 });
 
-test('noGitEnv drops what locates a repository and keeps how git reaches origin', () => {
-  const env = noGitEnv({ GIT_DIR: '/x/.git', GIT_INDEX_FILE: 'i', GIT_WORK_TREE: '/x', GIT_SSH_COMMAND: 'ssh -i k', GIT_ASKPASS: '/a', HOME: '/h' });
-  assert.deepEqual(env, { GIT_SSH_COMMAND: 'ssh -i k', GIT_ASKPASS: '/a', HOME: '/h' });
+test('noGitEnv drops what locates a repository and keeps how git reaches origin and the push\'s git -c config', () => {
+  const gone = Object.fromEntries(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE', 'GIT_QUARANTINE_PATH'].map(k => [k, '/x']));
+  const kept = { GIT_SSH_COMMAND: 'ssh -i k', GIT_ASKPASS: '/a', GIT_CONFIG_PARAMETERS: "'core.hooksPath'='/abs'", GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/abs', HOME: '/h' };
+  assert.deepEqual(noGitEnv({ ...gone, ...kept }), kept);
 });
