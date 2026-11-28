@@ -9,7 +9,6 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { run, start } from '../../../kit/env.mjs';
 import { EXE, ARGS } from '../../../core/render/browser.mjs';
-import { takeLock } from '../../../tools/run/machinelock.mjs';
 import { facts, problems } from '../../../tools/run/preflight.mjs';
 import { serve } from '../../../core/render/serve.mjs';
 
@@ -18,13 +17,19 @@ const flag = k => argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
 const RUN = pos[0] || new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 const FILMS = resolve('films'), EV = join(FILMS, 'verify-evidence', RUN), MAKE = 'styles/kai-hand-draw/tools/make.mjs', DRAFT = '.claude/skills/verify/draft.mjs';
 const FILM = 'films/verify-run', TEST = 'films/verify-run-test', COPY = 'films/verify-run-copy';
-// The push checks first (an absolute core.hooksPath runs another checkout's old hook, which has no preflight), then one run on
-// this machine at a time: it uses every core.
+// The push checks first (an absolute core.hooksPath runs another checkout's old hook, which has no preflight).
 const pre = problems(facts());
 for (const p of pre) console.error(`✗ preflight ${p.id}: ${p.what}\n  fix: ${p.fix}`);
 if (pre.length) process.exit(2);
-const lock = takeLock(`journeys ${RUN}`);
-if (lock.held) { console.error(`✗ another heavy run (pid ${lock.held}: ${lock.what}) is using this machine. Wait for it.`); process.exit(2); }
+// One run on this machine at a time: it uses every core.
+const LOCK = join(tmpdir(), 'studio-reel-journeys.lock');
+if (existsSync(LOCK)) {
+  const other = +readFileSync(LOCK, 'utf8');
+  let alive = true; try { process.kill(other, 0); } catch { alive = false; }
+  if (alive) { console.error(`✗ another journeys run (pid ${other}) is using this machine. Wait for it.`); process.exit(2); }
+}
+writeFileSync(LOCK, String(process.pid));
+process.on('exit', () => rmSync(LOCK, { force: true }));
 mkdirSync(EV, { recursive: true });
 const TRANSCRIPT = join(EV, 'transcript.txt'), results = [];
 const log = s => appendFileSync(TRANSCRIPT, s + '\n');

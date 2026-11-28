@@ -8,7 +8,7 @@
 //                                                       the body without --clips) and writes the rows
 //   node …/fits.mjs --kinds                             the kinds that are not clips (faces, marks, outfits, hand props; lights stay untested)
 //   node …/fits.mjs --hair [side,crop] [--clips A,B]    the toon hair styles through every adult clip (fits_kinds.mjs hairs(): hair|<style>|<clip>, each row stamped `inputs` with test/unit/hair-stamp.mjs hairStamps(): what the measure read for it)
-//   node …/fits.mjs --hair --shard k/n                   one of n parts of the adult clips (every n-th from the k-th): n machines or runs, each merging its own rows; prints rows done of 550
+//   node …/fits.mjs --hair --shard k/n                   one of n parts of the adult clips (every n-th from the k-th): run the parts in one checkout one after another, each merging its rows into that kit/compat.json (no merge across machines); prints rows done of 550
 //   node …/fits.mjs --restamp                           only the hair rows' stamps, recomputed from what the measure reads today (~30 s), after each stale
 //                                                       style's four deepest rows are measured again (~3 min) and read as stored; refuses (exit 1) when one does not; never a verdict or a number
 //   node …/fits.mjs --hands [baby,tin]                  the hand props only (fits_kinds.mjs hands(): each pose a film holds them in)

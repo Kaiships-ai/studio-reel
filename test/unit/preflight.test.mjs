@@ -34,6 +34,8 @@ test('a clean checkout passes; an unset hooksPath or another relative folder fai
   assert.deepEqual(ids({ hooks: '' }), [], 'journeys (no --pro) in a Pro job worktree, which never pushes');
   assert.deepEqual(ids({ hooks: '', root: '/u/elsewhere/wt' }), ['hooks']);
   assert.deepEqual(ids({ hooks: '/abs/.githooks' }, { pro: true }), ['hooks']);
+  assert.deepEqual(ids({ hooks: './.githooks' }), [], 'the same folder, spelled ./');
+  assert.deepEqual(ids({ hooks: `${ok.root}/.githooks` }), [], "an absolute path to this checkout's own .githooks");
 });
 
 test('control: running in the main checkout fails, on push and on the Pro', () => {
@@ -52,10 +54,12 @@ test('control: node_modules and .pixi from the main checkout fail a Pro job (F16
 test('control: a Pro job runs only in a worktree of the stable checkout, on its node_modules at the pinned versions', () => {
   assert.deepEqual(ids({}, { pro: true }), []);
   assert.deepEqual(ids({ root: '/u/stick-sync/verify-219', links: [{ name: 'node_modules', kind: 'link', to: '/u/stick-sync/c2/node_modules' }, ok.links[1]] }, { pro: true }), ['node_modules', 'worktree']);
-  assert.deepEqual(ids({ links: [{ name: 'node_modules', kind: 'dir', to: '/u/studio-reel-pro-jobs/c3/node_modules' }, ok.links[1]] }, { pro: true }), ['node_modules'], 'a fresh npm install per job');
+  assert.deepEqual(ids({ links: [{ name: 'node_modules', kind: 'dir', to: '/u/studio-reel-pro-jobs/c3/node_modules' }, ok.links[1]] }, { pro: true }), [], 'a fresh npm install per job');
   assert.deepEqual(ids({ main: ok.pro.checkout }, { pro: true }), [], 'on the Pro ~/Desktop/kaiships/studio-reel links to the stable checkout');
   assert.deepEqual(ids({ pro: { ...ok.pro, ok: false } }, { pro: true }), ['checkout']);
-  assert.deepEqual(ids({ pro: { ...ok.pro, depsOff: ['three 0.170.0 (missing)'] } }, { pro: true }), ['deps']);
+  const deps = problems({ ...ok, pro: { ...ok.pro, depsOff: ['three 0.170.0 (missing)'] } }, { pro: true });
+  assert.deepEqual(deps.map(p => p.id), ['deps']);
+  assert.match(deps[0].fix, /npm ci/); assert.doesNotMatch(deps[0].fix, /cd \/u\/studio-reel-pro |git checkout/, 'the fix never touches the stable checkout');
   assert.deepEqual(ids({ root: '/w/retro', pro: { ...ok.pro, ok: false } }), [], 'a push does not need the Pro');
 });
 
@@ -67,7 +71,7 @@ test('control: a job that runs ffmpeg names the missing pixi; a node-only job do
 
 test('control: journeys.mjs stops on an absolute core.hooksPath before it takes the machine (an old hook has no preflight)', () => {
   const r = spawnSync(process.execPath, ['.claude/skills/verify/journeys.mjs', 'preflight-control', '--only=none'], { cwd: ROOT, encoding: 'utf8', timeout: 20000,
-    env: { ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', STUDIO_MACHINE_LOCK: '/nonexistent/lock', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/Users/kienbeovl/Desktop/kaiships/studio-reel/.githooks' } });
+    env: { ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/Users/kienbeovl/Desktop/kaiships/studio-reel/.githooks' } });
   assert.equal(r.status, 2, r.stderr); assert.match(r.stderr, /✗ preflight hooks: core.hooksPath is \/Users/);
 });
 

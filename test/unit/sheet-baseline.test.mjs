@@ -84,3 +84,11 @@ test('control: lookbench doctor --base with no dir is an error, not a skipped ch
   const r = spawnSync(process.execPath, ['styles/stick-man/tools/run/lookbench.mjs', 'doctor', '--base'], { cwd: ROOT, encoding: 'utf8', timeout: 20000 });
   assert.equal(r.status, 2); assert.match(r.stderr, /doctor --base needs the baseline dir/);
 });
+
+test('control: a capture whose SHA names no head or no browser writes no baseline', () => {
+  for (const [name, sha] of [['nohead', 'browser chromium 153\n'], ['nobrowser', `head ${'a'.repeat(40)}\n`]]) {
+    const golden = join(box, `${name}.json`), d = capture(`${name}1`, cells); writeFileSync(join(d, 'SHA'), sha);
+    const r = sb('baseline', '--out', d, '--repeat', capture(`${name}2`, cells), '--golden', golden);
+    assert.equal(r.status, 1, name); assert.match(r.stderr, /SHA names no (head|browser), no baseline written/); assert.equal(existsSync(golden), false);
+  }
+});

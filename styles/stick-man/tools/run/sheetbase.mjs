@@ -82,6 +82,7 @@ async function baseline(out, repeat, file = GOLDEN_SHEETS) {
   const bad = repeatFaults(manifest(out), manifest(repeat));
   if (bad.length) { console.error(`sheetbase: repeat differs: ${bad.length} of ${Object.keys(manifest(out)).length} images, no baseline written\n${bad.slice(0, 20).join('\n')}`); process.exitCode = 1; return; }
   const S = readSha(out), R = readSha(repeat);
+  for (const [d, X] of [[out, S], [repeat, R]]) for (const k of ['head', 'browser']) if (!X[k]) { console.error(`sheetbase: ${d}/SHA names no ${k}, no baseline written`); process.exitCode = 1; return; }
   fs.writeFileSync(file, JSON.stringify({ head: S.head, main: S.main, machine: S.machine, browser: S.browser, captured: S.captured, repeat: { head: R.head, captured: R.captured, same: true }, files: manifest(out) }, null, 1) + '\n');
   console.log(`baseline: ${Object.keys(manifest(out)).length} images the same in both captures, ${path.relative(ROOT, file)} written`);
 }
