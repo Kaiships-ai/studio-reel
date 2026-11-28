@@ -18,17 +18,18 @@ Run every command from the repo root (the checkout under test).
 
 ## Launch
 
-Every Pro job goes out through `tools/run/pro.mjs`: one non-interactive `ssh pro` per job, the script under `nohup` with no stdin, its own folder `/tmp/pro-jobs/<id>/` (`out.log`, `run.log` with a heartbeat every 30 s and a last `exit N` line). Never type a job into an interactive Pro terminal and never share a helper script between agents: a job in a shared zsh read the tty and sat stopped for 26 min (C1). The job runs `tools/run/preflight.mjs --pro` first and takes the machine lock that `journeys.mjs` takes, so a second heavy job is refused (`exit 4 locked`).
+Every Pro job goes out through `tools/run/pro.mjs`: one non-interactive `ssh pro` per job, the script under `nohup` with no stdin, its own folder `/tmp/pro-jobs/<id>/` (`out.log`, `run.log` with a queued line, a heartbeat every 30 s and a last `exit N` line). Never type a job into an interactive Pro terminal and never share a helper script between agents: a job in a shared zsh read the tty and sat stopped for 26 min (C1). The job runs `tools/run/preflight.mjs --pro` first and takes the machine lock that `journeys.mjs` takes, so a second heavy job is refused (`exit 4 locked`).
 
-ssh on the Pro cannot read `~/Desktop`. Make the worktree from the Pro's own clone `~/stick-sync/c2`, with its real `node_modules`; leave `.pixi` out unless the job needs ffmpeg (preflight refuses a `.pixi` or `node_modules` from the main checkout):
+The Pro has one stable checkout, `~/studio-reel-pro`, and its `node_modules` and Playwright cache (Chromium build 1243) serve every job. `start` runs `git -C ~/studio-reel-pro fetch` and `git worktree add --detach ~/studio-reel-pro-jobs/<id> <sha>` there and links that `node_modules` in: never a fresh clone, never `~/Desktop` or `~/stick-sync`. Push the head first, then:
 
 ```sh
-ssh -n pro 'cd ~/stick-sync/c2 && git fetch -q origin <branch> && git worktree add --detach ~/stick-sync/verify-<pr> <head sha> && ln -s ~/stick-sync/c2/node_modules ~/stick-sync/verify-<pr>/node_modules'
-node tools/run/pro.mjs start --id <pr>-doctor --cwd ~/stick-sync/verify-<pr> -- styles/stick-man/tools/run/lookbench.mjs doctor --base ~/stick-sync/c1-baseline-f8c1411d
-node tools/run/pro.mjs watch --id <pr>-doctor --host pro --cwd ~/stick-sync/verify-<pr>
+node tools/run/pro.mjs start --id <pr>-doctor --sha <head sha> -- styles/stick-man/tools/run/lookbench.mjs doctor --base ~/stick-sync/c1-baseline-f8c1411d
+node tools/run/pro.mjs watch --id <pr>-doctor --host pro
 ```
 
-`watch` exits 0 while the job runs or after `exit 0`, and 1 when it failed, its output sat quiet over 5 min (`--idle 300`), a process of it is stopped (state `T`), or the runner died. Poll it from a background loop of your own; read `out.log` with `ssh -n pro cat /tmp/pro-jobs/<id>/out.log`.
+A job id is used once (`exit 5 taken`): pick a new one per run. A job that runs ffmpeg or ffprobe (a `compare`, a rig sheet) adds `--ffmpeg` to `start`; ffmpeg comes only from `.pixi`, pixi is not on the Pro yet (Kai's call), so preflight stops such a job with `preflight ✗ ffmpeg`. Preflight also stops a job outside `~/studio-reel-pro-jobs` (`worktree`), a missing stable checkout (`checkout`), and a `node_modules` that is not the stable checkout's or misses a version `package-lock.json` pins (`deps`: `npm ci` in `~/studio-reel-pro` at that head).
+
+`watch` exits 0 while the job is queued or runs, or after `exit 0`, and 1 when it failed, its output sat quiet over 5 min (`--idle 300`), a process of it is stopped (state `T`), or the runner died. Poll it from a background loop of your own; read `out.log` with `ssh -n pro cat /tmp/pro-jobs/<id>/out.log`. Give `--base` and `--out` as absolute paths or `~/` ones your local shell turns into `/Users/kienbeovl/...`, the same on the Pro.
 
 ## Doctor
 
@@ -54,7 +55,7 @@ Every journey writes to `--out`; use `/tmp/swarm-<pr>/<journey>/`.
 | Faces sheet | `... capture --out /tmp/swarm-<pr>/sheets --only faces` | `faces/faces.png`, the s2 expressions |
 | Rig sheet | `... capture --out /tmp/swarm-<pr>/sheets --only rig` | `rig/rig-sheet.jpg`, one row per Mixamo clip, front / 3-4 / side / back |
 | Against the baseline | `node styles/stick-man/tools/run/sheetbase.mjs compare --base ~/stick-sync/c1-baseline-f8c1411d --head /tmp/swarm-<pr>/sheets --out /tmp/swarm-<pr>/compare` | exit 0 and `index.html` says all images match; else it lists each differing cell with before, after and a red diff. Exit 2 `is not the baseline` when `--base` is not `test/golden/sheets.json`'s |
-| New baseline (after Kai approves a look change) | `node styles/stick-man/tools/run/sheetbase.mjs baseline --out ~/stick-sync/base-<sha> [--repeat <dir>]` | captures twice (`STICK_SEED=1` seeds every page's `Math.random`) and writes `test/golden/sheets.json` only when both are the same to the byte; `repeat differs` writes nothing. Commit the file |
+| New baseline (after Kai approves a look change) | `node styles/stick-man/tools/run/sheetbase.mjs baseline --out ~/stick-sync/base-<sha> [--repeat <dir>]` | captures twice (`STICK_SEED=1` seeds every page's `Math.random`) and writes `test/golden/sheets.json` only when both are the same to the byte, each re-hashed from its images (a stale `manifest.json` or `--repeat` equal to `--out` is refused); `repeat differs` writes nothing. Commit the file |
 | Hair rows after a hair or rig change | `node styles/stick-man/tools/gates/fits.mjs --hair --shard k/n` (one run per part, merged into `kit/compat.json`) or `--restamp` when only code moved | prints `hair <done>/<rows>` per clip; `--restamp` re-measures each stale style's four deepest rows (44 of 550, ~3 min) and refuses when one reads otherwise |
 | Scorecard | `node styles/stick-man/tools/run/codescore.mjs` | no `WORSE` line against `test/golden/codescore.json` |
 
@@ -68,7 +69,7 @@ The baseline is what `test/golden/sheets.json` names: head f8c1411d, Chromium 15
 
 ## Cleanup
 
-Stop only what this run started: `kill <pid printed by serve>`, or `ssh -n pro kill $(cat /tmp/pro-jobs/<id>/pid)` for a job you abandon. Stop your own watch loop. Then `ssh -n pro 'rm -f ~/stick-sync/verify-<pr>/node_modules && git -C ~/stick-sync/c2 worktree remove --force ~/stick-sync/verify-<pr>'`. Never delete `/tmp/swarm-<pr>/`, `/tmp/pro-jobs/<id>/` or `~/stick-sync/c1-baseline-f8c1411d/`: they are the evidence.
+Stop only what this run started: `kill <pid printed by serve>`, or `ssh -n pro 'kill $(cat /tmp/pro-jobs/<id>/pid)'` for a job you abandon. Stop your own watch loop. Then `node tools/run/pro.mjs clean --id <id>` removes the job's worktree from `~/studio-reel-pro` (its logs stay). Never delete `/tmp/swarm-<pr>/`, `/tmp/pro-jobs/<id>/` or `~/stick-sync/c1-baseline-f8c1411d/`: they are the evidence.
 
 ## Feature map
 

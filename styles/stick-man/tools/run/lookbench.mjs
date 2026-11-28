@@ -111,6 +111,7 @@ async function lanes() {
 
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });
 async function doctor() {
+  if (A.base === true) { console.error('doctor --base needs the baseline dir: --base <dir>'); process.exit(2); }
   const port = Number(A.port || 8765), lines = [], fail = [];
   lines.push(`checkout ${sha()} (${execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()})`);
   const pro = os.hostname().startsWith(PRO_HOST); lines.push(`machine ${os.hostname()}: ${pro ? 'the Mac Pro, sheets may run' : 'not the Mac Pro: no pixel sheets here'}`);
@@ -122,7 +123,7 @@ async function doctor() {
     const gl = await (await browser.newPage()).evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); const e = c?.getExtension('WEBGL_debug_renderer_info'); return c ? c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER) : null; });
     const metal = /ANGLE.*Metal/i.test(gl || ''); lines.push(`gpu ${gl || 'no WebGL2'}${metal ? '' : ' (not ANGLE Metal)'}`); if (!metal) fail.push('gpu');
   } finally { await browser.close(); }
-  if (typeof A.base === 'string') { const { baselineFaults } = await import('./sheetbase.mjs'), bad = baselineFaults(path.resolve(A.base));
+  if (A.base) { const { baselineFaults } = await import('./sheetbase.mjs'), bad = baselineFaults(path.resolve(A.base));
     lines.push(bad.length ? `baseline ${A.base} is not test/golden/sheets.json's: ${bad.slice(0, 3).join('; ')}${bad.length > 3 ? ` (+${bad.length - 3})` : ''}` : `baseline ${A.base} matches test/golden/sheets.json`); if (bad.length) fail.push('baseline'); }
   console.log(lines.join('\n')); console.log(fail.length ? `doctor: ${fail.join(', ')} not ready` : `doctor: ready${pro ? '' : ' (bench and golden only)'}`);
   process.exitCode = fail.length ? 1 : 0;

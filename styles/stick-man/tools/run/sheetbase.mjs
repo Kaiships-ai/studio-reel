@@ -68,7 +68,12 @@ export function baselineFaults(dir, golden = JSON.parse(fs.readFileSync(GOLDEN_S
   return out;
 }
 async function baseline(out, repeat, file = GOLDEN_SHEETS) {
+  if (fs.existsSync(out) && fs.existsSync(repeat) && fs.realpathSync(out) === fs.realpathSync(repeat)) { console.error(`sheetbase: --repeat is --out (${out}): a baseline needs two captures, no baseline written`); process.exitCode = 1; return; }
   for (const d of [out, repeat]) if (!fs.existsSync(path.join(d, 'manifest.json'))) await capture(d);
+  for (const d of [out, repeat]) {   // the images as they are now, not as a manifest once said
+    const stale = repeatFaults(manifest(d), Object.fromEntries(images(d).map(f => [f, sha256(path.join(d, f))])));
+    if (stale.length) { console.error(`sheetbase: ${d}/manifest.json does not match its images (${stale.length}), no baseline written\n${stale.slice(0, 20).join('\n')}`); process.exitCode = 1; return; }
+  }
   const bad = repeatFaults(manifest(out), manifest(repeat));
   if (bad.length) { console.error(`sheetbase: repeat differs: ${bad.length} of ${Object.keys(manifest(out)).length} images, no baseline written\n${bad.slice(0, 20).join('\n')}`); process.exitCode = 1; return; }
   const S = readSha(out), R = readSha(repeat);

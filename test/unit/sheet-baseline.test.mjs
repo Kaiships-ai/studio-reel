@@ -54,3 +54,21 @@ test('control: compare and check refuse a baseline dir that is not test/golden/s
   const c = sb('check', '--base', wrong); assert.equal(c.status, 1); assert.match(c.stdout, /is not the baseline/);
   const k = sb('compare', '--base', wrong, '--head', wrong, '--out', join(box, 'page')); assert.equal(k.status, 2); assert.match(k.stderr, /is not the baseline in test\/golden\/sheets.json/);
 });
+
+test('control: --repeat the same folder as --out (one capture read twice) writes no baseline', () => {
+  const golden = join(box, 'same.json'), d = capture('s1', cells);
+  const r = sb('baseline', '--out', d, '--repeat', d, '--golden', golden);
+  assert.equal(r.status, 1); assert.match(r.stderr, /--repeat is --out/); assert.equal(existsSync(golden), false);
+});
+
+test('control: a manifest older than its images is re-hashed and refused, not trusted', () => {
+  const golden = join(box, 'stale.json'), a = capture('m1', cells), b = capture('m2', cells);
+  writeFileSync(join(a, 'hair/h_1.png'), 'repainted after the manifest');
+  const r = sb('baseline', '--out', a, '--repeat', b, '--golden', golden);
+  assert.equal(r.status, 1); assert.match(r.stderr, /manifest.json does not match its images \(1\)/); assert.equal(existsSync(golden), false);
+});
+
+test('control: lookbench doctor --base with no dir is an error, not a skipped check', () => {
+  const r = spawnSync(process.execPath, ['styles/stick-man/tools/run/lookbench.mjs', 'doctor', '--base'], { cwd: ROOT, encoding: 'utf8', timeout: 20000 });
+  assert.equal(r.status, 2); assert.match(r.stderr, /doctor --base needs the baseline dir/);
+});

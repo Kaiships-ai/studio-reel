@@ -4,14 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, realpathSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verdict } from '../../tools/run/pro.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..'), PRO = join(ROOT, 'tools/run/pro.mjs');
-const box = mkdtempSync(join(tmpdir(), 'pro-runner-')), browsers = join(box, 'browsers');
+const box = realpathSync(mkdtempSync(join(tmpdir(), 'pro-runner-'))), browsers = join(box, 'browsers');
 const rev = JSON.parse(readFileSync(join(ROOT, 'node_modules/playwright-core/browsers.json'), 'utf8')).browsers.find(b => b.name === 'chromium-headless-shell').revision;
 mkdirSync(join(browsers, `chromium_headless_shell-${rev}`), { recursive: true });
 const fakeShell = join(box, 'shell'), fakeSsh = join(box, 'ssh');
@@ -19,23 +19,50 @@ writeFileSync(fakeShell, '#!/bin/sh\nexec /bin/sh -c "$2"\n'); chmodSync(fakeShe
 writeFileSync(fakeSsh, '#!/bin/sh\nfor a; do last="$a"; done\nexec /bin/sh -c "$last"\n'); chmodSync(fakeSsh, 0o755);
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const env = (over = {}) => ({ ...clean, PATH: `${dirname(process.execPath)}:${process.env.PATH}`, SHELL: fakeShell, PRO_SSH: fakeSsh, PRO_JOBS: join(box, 'jobs'), PRO_BEAT_S: '1',
+  PRO_CHECKOUT: ROOT, PRO_WORKTREES: dirname(ROOT),
   STUDIO_MACHINE_LOCK: join(box, 'machine.lock'), PLAYWRIGHT_BROWSERS_PATH: browsers, STUDIO_MAIN_CHECKOUT: join(box, 'no-main-checkout'),
   GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '.githooks', ...over });
 const script = (name, body) => { const f = join(box, `${name}.mjs`); writeFileSync(f, body); return f; };
 const pro = (args, over) => spawnSync(process.execPath, [PRO, ...args], { cwd: ROOT, env: env(over), encoding: 'utf8', timeout: 20000 });
+const git = (cwd, ...a) => spawnSync('git', a, { cwd, env: clean, encoding: 'utf8' });
+// The Pro's stable checkout, in small: the runner's own files, committed, with node_modules shared from this checkout.
+const stable = join(box, 'home/studio-reel-pro');
+for (const f of ['tools/run/pro.mjs', 'tools/run/machinelock.mjs', 'tools/run/preflight.mjs', 'kit/env.mjs']) { mkdirSync(dirname(join(stable, f)), { recursive: true }); writeFileSync(join(stable, f), readFileSync(join(ROOT, f))); }
+writeFileSync(join(stable, 'package-lock.json'), '{"packages":{}}'); writeFileSync(join(stable, '.gitignore'), 'node_modules\n');
+symlinkSync(join(ROOT, 'node_modules'), join(stable, 'node_modules'));
+for (const a of [['init', '-q'], ['add', '.'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'stable'], ['remote', 'add', 'origin', stable]]) git(stable, ...a);
+const HEAD = git(stable, 'rev-parse', 'HEAD').stdout.trim();
+// As over ssh: only HOME says where the Pro's folders are.
+const onPro = { HOME: join(box, 'home'), PRO_CHECKOUT: '', PRO_WORKTREES: '' };
 const runLog = id => { const f = join(box, 'jobs', id, 'run.log'); return existsSync(f) ? readFileSync(f, 'utf8') : ''; };
 const until = async (ok, ms = 10000) => { for (const t = Date.now(); Date.now() - t < ms; await new Promise(r => setTimeout(r, 100))) if (ok()) return true; return false; };
 test.after(() => rmSync(box, { recursive: true, force: true }));
 
-test('start returns at once and the job runs detached in its own folder, ending in exit 0', async () => {
-  const s = script('hello', 'console.log("hello from the pro"); await new Promise(r => setTimeout(r, 1500));');
-  const t0 = Date.now(), r = pro(['start', '--id', 'hello', '--cwd', ROOT, '--host', 'pro', '--', s]);
+test('start makes a worktree of the commit from the stable checkout under $HOME and runs the job there, ending in exit 0', async () => {
+  const s = script('hello', 'console.log("hello from", process.cwd()); await new Promise(r => setTimeout(r, 1500));');
+  const r = pro(['start', '--id', 'hello', '--sha', HEAD, '--host', 'pro', '--', s], onPro);
   assert.equal(r.status, 0, r.stderr);
-  assert.ok(Date.now() - t0 < 1400 || !/ exit /.test(runLog('hello')), 'start did not wait for the job');
+  assert.match(runLog('hello'), /queued [0-9a-f]+ in .*home\/studio-reel-pro-jobs\/hello\n/, 'queued before start returns: watch never says no job');
+  assert.equal(pro(['watch', '--id', 'hello']).status, 0);
   assert.ok(await until(() => / exit 0$/m.test(runLog('hello'))), runLog('hello'));
-  assert.match(readFileSync(join(box, 'jobs/hello/out.log'), 'utf8'), /hello from the pro/);
+  const wt = join(box, 'home/studio-reel-pro-jobs/hello');
+  assert.match(readFileSync(join(box, 'jobs/hello/out.log'), 'utf8'), new RegExp(`hello from ${wt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  assert.match(git(stable, 'worktree', 'list').stdout, /studio-reel-pro-jobs\/hello/);
   const w = pro(['watch', '--id', 'hello']);
   assert.equal(w.status, 0); assert.match(w.stdout, /hello done/);
+});
+
+test('control: a job id that was used is refused, and its logs are left as they were', async () => {
+  const before = runLog('hello');
+  const r = pro(['start', '--id', 'hello', '--sha', HEAD, '--host', 'pro', '--', script('again', '')], onPro);
+  assert.equal(r.status, 5); assert.match(r.stderr, /job id hello is taken/);
+  const j = pro(['job', '--id', 'hello', '--', script('again2', '')]);
+  assert.equal(j.status, 5); assert.equal(runLog('hello'), before);
+});
+
+test('control: a job outside the stable checkout\'s worktrees stops at preflight (exit 3)', () => {
+  const r = pro(['job', '--id', 'elsewhere', '--', script('noop0', '')], { PRO_WORKTREES: join(box, 'home/studio-reel-pro-jobs') });
+  assert.equal(r.status, 3); assert.match(runLog('elsewhere'), /preflight ✗ worktree: .* is not a job worktree under/);
 });
 
 test('control: a second job while another run holds the machine is refused (exit 4), the script never runs', () => {
@@ -84,7 +111,10 @@ test('a runner that died without its exit line reads as lost', () => {
 
 test('the remote line is one detached login-shell command with no stdin, in the job\'s own folder', async () => {
   const { remoteCommand } = await import('../../tools/run/pro.mjs');
-  const line = remoteCommand({ id: 'c3-sheets', cwd: '/Users/x/stick-sync/verify-1', args: ['styles/stick-man/tools/run/sheetbase.mjs', 'capture', '--out', "/tmp/it's"] });
-  assert.match(line, /nohup node tools\/run\/pro\.mjs job --id/); assert.match(line, /<\/dev\/null/); assert.match(line, /pro-jobs\/c3-sheets/);
-  assert.throws(() => remoteCommand({ id: '../x', cwd: '/', args: [] }), /a job id/);
+  const line = remoteCommand({ id: 'c3-sheets', sha: 'abc1234', args: ['styles/stick-man/tools/run/sheetbase.mjs', 'capture', '--out', "/tmp/it's"] });
+  assert.match(line, /nohup node tools\/run\/pro\.mjs job --id c3-sheets --/); assert.match(line, /<\/dev\/null/); assert.match(line, /\$HOME\/studio-reel-pro-jobs}\/c3-sheets/);
+  assert.doesNotMatch(line, /~|Desktop|stick-sync|git clone/);
+  assert.match(remoteCommand({ id: 'x', sha: 'abc1234', args: ['a.mjs'], ffmpeg: true }), /job --id x --ffmpeg --/);
+  assert.throws(() => remoteCommand({ id: '../x', sha: 'abc1234', args: [] }), /a job id/);
+  assert.throws(() => remoteCommand({ id: 'x', sha: 'HEAD; rm -rf ~', args: [] }), /--sha is a commit id/);
 });

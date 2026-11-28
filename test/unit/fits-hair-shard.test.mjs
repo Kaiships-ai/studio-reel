@@ -14,5 +14,5 @@ test('the parts of every split are disjoint and cover every adult clip', () => {
 });
 
 test('control: a shard outside 1..n is refused, not run as an empty part', () => {
-  for (const bad of ['0/4', '5/4', '4', 'a/b', '1/0']) assert.throws(() => shard(ADULT_CLIPS, bad), /--shard takes k\/n/);
+  for (const bad of ['0/4', '5/4', '4', 'a/b', '1/0', '01/3', '1/03', `1/${ADULT_CLIPS.length + 1}`]) assert.throws(() => shard(ADULT_CLIPS, bad), /--shard takes k\/n/, bad);
 });

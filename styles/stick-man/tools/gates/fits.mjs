@@ -166,8 +166,8 @@ const commitOf = () => git('rev-parse', '--short=8', 'HEAD') + (git('status', '-
 
 /** The k-th of n parts of a list (k from 1), every n-th item: the parts are disjoint and cover it. */
 export function shard(list, spec) {
-  const m = /^(\d+)\/(\d+)$/.exec(spec || ''), k = m && +m[1], n = m && +m[2];
-  if (!m || n < 1 || k < 1 || k > n) throw new Error(`--shard takes k/n with 1 <= k <= n, got ${spec}`);
+  const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(spec || ''), k = m && +m[1], n = m && +m[2];
+  if (!m || k > n || n > list.length) throw new Error(`--shard takes k/n with 1 <= k <= n <= ${list.length} and no leading zero, got ${spec}`);
   return list.filter((_, i) => i % n === k - 1);
 }
 
