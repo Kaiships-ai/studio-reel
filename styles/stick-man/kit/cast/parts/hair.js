@@ -2,12 +2,12 @@
 // dressed in each figure's colour; the older closures (curls, hairCap, bun) are built whole each time.
 import { definePart } from '#engine/figure/part.js';
 import { curls, hairCap } from '#engine/cast.js';
-import { HAIR_STYLES, hairDress, hairShape, styleOf, toonHair } from '../hair.js';
+import { HAIR_STYLES, hairDress, hairShape, toonHair } from '../hair.js';
 import { bun } from '../extras.js';
 import { fromFactory } from '../legacy.js';
 
 export const HAIR_SWATCHES = [[0.08, 0.06, 0.05], [0.62, 0.44, 0.26]];
-const colour = { kind: 'colour', label: 'Màu', swatches: HAIR_SWATCHES };
+const colour = { kind: 'colour', form: 'rgb', label: 'Màu', swatches: HAIR_SWATCHES };
 const tilt = { kind: 'number', label: 'Nghiêng', min: 0, max: 30 };
 
 export const TOON_HAIR = definePart({
@@ -17,8 +17,7 @@ export const TOON_HAIR = definePart({
     col: { ...colour, default: null, cost: 'dress' },
   },
   shape: p => hairShape(p.style),
-  dress: (sh, p, o) => hairDress(sh, p.col, o.own),
-  neckBound: p => !!styleOf(p.style).neck,
+  dress: (sh, p) => hairDress(sh, p.col),
   tag: p => ({ hairStyle: p.style }),
   legacy: p => toonHair(p.style, p.col ?? undefined),
 });

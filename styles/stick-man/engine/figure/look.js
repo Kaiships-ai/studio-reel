@@ -34,6 +34,8 @@ function json(x, field) {
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const isRgb = v => Array.isArray(v) && v.length === 3 && v.every(c => typeof c === 'number' && c >= 0 && c <= 1);
+// a colour param's one form, the form its factory takes: [r, g, b] (rgb) or '#rrggbb' (hex)
+export const COLOUR = { rgb: [isRgb, '[r, g, b] from 0 to 1'], hex: [v => typeof v === 'string' && HEX.test(v), "'#rrggbb'"] };
 export function checkParam(def, v, field) {
   if (def.kind === 'enum') { if (!def.values.includes(v)) throw new LookError(field, `${JSON.stringify(v)} is not one of ${list(def.values)}`, def.values); return v; }
   if (def.kind === 'number') {
@@ -41,8 +43,9 @@ export function checkParam(def, v, field) {
     return v;
   }
   if (def.kind === 'bool') { if (typeof v !== 'boolean') throw new LookError(field, `${JSON.stringify(v)} is not true or false`, [true, false]); return v; }
-  if ((v === null && def.default === null) || isRgb(v) || (typeof v === 'string' && HEX.test(v))) return Array.isArray(v) ? [...v] : v;
-  throw new LookError(field, `${JSON.stringify(v)} is not a colour: [r, g, b] from 0 to 1 or '#rrggbb'${def.default === null ? ', or null for the part\'s own' : ''}`);
+  const [is, form] = COLOUR[def.form];
+  if ((v === null && def.default === null) || is(v)) return Array.isArray(v) ? [...v] : v;
+  throw new LookError(field, `${JSON.stringify(v)} is not a colour: ${form}${def.default === null ? ', or null for the part\'s own' : ''}`);
 }
 
 function parsePart(slot, ref, cat, opaque) {

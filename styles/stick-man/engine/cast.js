@@ -42,6 +42,13 @@ hullMat.onBeforeCompile = sh => {
 // them (Object.freeze would not stop a colour write: test/unit/stick-shared-materials.test.mjs checks their values)
 export const SHARED = { inkMat, hullMat, PLACE, INK_SUN };
 // (a geometry the part cache holds, engine/figure/cache.js, is shared with other figures: the cache disposes it)
+// a mesh's own copy of a geometry the part cache holds, made before the first write to its vertices (a hat tucks the hair
+// under it, skinToNeck binds lengths to the neck), so every other figure wearing the shape keeps it as built
+export function ownGeometry(o) {
+  const g = o.geometry; if (!g.userData.cached) return g;
+  const c = g.clone(); c.userData = { ...g.userData }; delete c.userData.cached; delete c.userData.rest;
+  return (o.geometry = c);
+}
 const disposeTree = top => top.traverse(o => {
   if (!o.geometry?.userData.cached) o.geometry?.dispose();
   for (const m of [o.material].flat()) if (m && m !== inkMat && m !== hullMat) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
@@ -230,7 +237,7 @@ const _nm = new THREE.Matrix4(), _hm2 = new THREE.Matrix4();
 const _sv = new THREE.Vector3(), _sw = new THREE.Vector3();
 function skinToNeck(G, M) {
   const top = G.userData.neckTop, ramp = G.userData.neckRamp;
-  G.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, R = (o.geometry.userData.rest ||= P.array.slice());
+  G.traverse(o => { if (!o.isMesh) return; const P = ownGeometry(o).attributes.position, R = (o.geometry.userData.rest ||= P.array.slice());
     for (let i = 0; i < P.count; i++) { _sv.set(R[3 * i], R[3 * i + 1], R[3 * i + 2]); let t = Math.max(0, Math.min(1, (top - _sv.y) / ramp)); t = t * t * (3 - 2 * t);
       if (t > 0) { _sw.copy(_sv).applyMatrix4(M); _sv.lerp(_sw, t); } P.setXYZ(i, _sv.x, _sv.y, _sv.z); }
     P.needsUpdate = true; o.geometry.computeBoundingSphere(); });

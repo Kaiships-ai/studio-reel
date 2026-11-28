@@ -5,7 +5,7 @@ export function inspect(look, cat) {
     const ref = look.parts[slot], P = ref && cat.parts[ref.part];
     return { slot, part: ref?.part ?? null, label: P?.label ?? null, choices: Object.values(cat.parts).filter(q => q.slot === slot).map(q => ({ part: q.name, label: q.label })),
       params: P ? Object.entries(P.params).map(([name, d]) => ({ name, label: d.label, kind: d.kind, cost: d.cost, value: ref.params[name], default: d.default,
-        ...(d.values && { values: d.values }), ...(d.kind === 'number' && { min: d.min, max: d.max }), ...(d.swatches && { swatches: d.swatches }) })) : [] };
+        ...(d.values && { values: d.values }), ...(d.kind === 'number' && { min: d.min, max: d.max }), ...(d.form && { form: d.form }), ...(d.swatches && { swatches: d.swatches }) })) : [] };
   });
   const tiles = slots.flatMap(s => s.params.filter(q => cat.parts[s.part].params[q.name].tile).flatMap(q => q.values.map(value => ({ slot: s.slot, part: s.part, param: q.name, value, on: value === q.value }))));
   return { readOnly: !!look.opaque, slots, tiles };

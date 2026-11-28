@@ -1,6 +1,6 @@
 // The wardrobe's hats (kit/cast/wardrobe.js): rigid on the head, no sim (Kai hates wobble). hatOf(kind) -> a group for the head.
 import * as THREE from 'three';
-import { lathe, W_M, HEAD_H, HAT_LIFT } from '#engine/cast.js';
+import { lathe, ownGeometry, W_M, HEAD_H, HAT_LIFT } from '#engine/cast.js';
 import { DEG } from '#engine/mathx.js';
 import { inked, wearMat } from './wear.js';
 import { UNIFORM, mul } from './palette.js';
@@ -53,5 +53,5 @@ export function hatOf(kind) {
 // of a cap's crown; a spec's own hat stood inside it)
 export function tuckHair(S, kind) {
   const hair = S.parts.hair, head = S.parts.head.parent; if (!hair?.children.length) return; const band = Y0H + { police: -0.05, pilot: -0.05, scrub: -0.04, hard: -0.02, toque: 0 }[kind], A = 0.5 * W_M * 0.96, v = new THREE.Vector3(); head.updateWorldMatrix(true, true); const Hi = head.matrixWorld.clone().invert(), c = Math.cos(8 * DEG), s = Math.sin(8 * DEG);
-  hair.traverse(o => { if (!o.isMesh) return; const M = Hi.clone().multiply(o.matrixWorld), Mi = M.clone().invert(), P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.y * c + v.z * s < band) continue; const e = Math.hypot(v.x / A, v.y / (A * HEAD_H), v.z / A); if (e > 1) v.multiplyScalar(1 / e); v.applyMatrix4(Mi); P.setXYZ(i, v.x, v.y, v.z); } P.needsUpdate = true; o.geometry.computeVertexNormals(); });
+  hair.traverse(o => { if (!o.isMesh) return; const M = Hi.clone().multiply(o.matrixWorld), Mi = M.clone().invert(), P = ownGeometry(o).attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.y * c + v.z * s < band) continue; const e = Math.hypot(v.x / A, v.y / (A * HEAD_H), v.z / A); if (e > 1) v.multiplyScalar(1 / e); v.applyMatrix4(Mi); P.setXYZ(i, v.x, v.y, v.z); } P.needsUpdate = true; o.geometry.computeVertexNormals(); });
 }

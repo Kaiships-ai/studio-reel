@@ -26,6 +26,15 @@ export class PartCache {
 
   refs(key) { return this.entries.get(key)?.refs ?? 0; }
 
+  // every entry dropped and its geometries disposed: for a cache made for one figure (a bench's cold build), once that
+  // figure is disposed; an entry a figure still wears is refused
+  clear() {
+    const worn = [...this.entries].filter(([, e]) => e.refs > 0).map(([k]) => k);
+    if (worn.length) throw new Error(`PartCache.clear: still worn: ${worn.join(', ')}`);
+    for (const e of this.entries.values()) for (const g of geometriesOf(e.shape)) g.dispose();
+    this.entries.clear();
+  }
+
   trim() {
     for (const [key, e] of this.entries) {
       if (this.entries.size <= this.keep) return;

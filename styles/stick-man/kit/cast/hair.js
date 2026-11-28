@@ -198,15 +198,12 @@ function fieldShape(f) {
 const INK_T = 0.046 * W, once = f => { let v; return () => (v ??= f()); };
 // a mesh of a hair shape in one colour: its painted map (none headless, where tests stub the canvas), its toon material, its
 // ink hull on the outline material every figure shares
-function dressMesh(sh, rgb, own) {
-  const map = paintMap(sh, rgb), m = new THREE.Mesh(own ? ownCopy(sh.geo) : sh.geo, toon(map ? [1, 1, 1] : rgb, { shade: [0.82, 0.79, 0.93], sheen: 0, rough: 1, rim: 0.12, map }));
+function dressMesh(sh, rgb) {
+  const map = paintMap(sh, rgb), m = new THREE.Mesh(sh.geo, toon(map ? [1, 1, 1] : rgb, { shade: [0.82, 0.79, 0.93], sheen: 0, rough: 1, rim: 0.12, map }));
   m.castShadow = true; m.receiveShadow = false;
-  const h = new THREE.Mesh(own ? ownCopy(sh.hull) : sh.hull, SHARED.hullMat); h.castShadow = false; h.receiveShadow = false; m.add(h);
+  const h = new THREE.Mesh(sh.hull, SHARED.hullMat); h.castShadow = false; h.receiveShadow = false; m.add(h);
   m.userData.hairStyle = true; return m;
 }
-// a figure's own copy of a cached geometry, for one that writes its vertices (a hat tucks the hair under it, cast.js
-// skinToNeck binds lengths to the neck): its userData its own too, so the rest positions it keeps are its own
-const ownCopy = g => { const c = g.clone(); c.userData = { ...g.userData }; delete c.userData.cached; delete c.userData.rest; return c; };
 function paintMap(sh, rgb) {
   const [cw, ch] = sh.map, cv = typeof document !== 'undefined' ? document.createElement('canvas') : null, x = cv?.getContext?.('2d');
   if (cv) { cv.width = cw; cv.height = ch; }
@@ -290,20 +287,21 @@ export function hairShape(style, patch) {
   const neck = st.neck ? { neckTop: ((st.hang ? Math.min(...st.hang.hem.map(h => h[1])) : table(st.lo, 180)) - 0.08) * W, neckRamp: 0.45 * W } : null;
   return { style, col: st.col, scalp: fieldShape(scalp(st)), buns, locks: [...tails, ...(st.falls || []).flatMap(F => fall(F, st.cut))].map(lockShape), neck };
 }
-// a toon hair from its shape in one colour (the style's own when col is left out); own: the figure's own geometries
-export function hairDress(sh, col, own = !!sh.neck) {
+// a toon hair from its shape in one colour (the style's own when col is left out); a figure that writes the vertices
+// takes its own copy first (cast.js ownGeometry)
+export function hairDress(sh, col) {
   const rgb = col || sh.col, g = new THREE.Group(); g.name = 'toonHair:' + sh.style; g.position.y = -HAT_LIFT;   // built on the head's own centre
-  g.add(dressMesh(sh.scalp, rgb, own));
-  for (const b of sh.buns) { const m = dressMesh(b, rgb, own); m.position.copy(b.at); m.quaternion.copy(b.turn); g.add(m); }
+  g.add(dressMesh(sh.scalp, rgb));
+  for (const b of sh.buns) { const m = dressMesh(b, rgb); m.position.copy(b.at); m.quaternion.copy(b.turn); g.add(m); }
   // sh.neck: the lengths are bound to the neck and the upper back, not the head (cast.js moves this group each pose: the
   // crown turns with the head, the lengths stay on the shoulders). Rigid both: no physics, no swing (Studio 26/11, option A)
   const lg = sh.neck ? Object.assign(new THREE.Group(), { name: 'toonHair:lengths' }) : g;
   if (sh.neck) { Object.assign(lg.userData, { neckBound: true, ...sh.neck }); g.add(lg); }
-  for (const L of sh.locks) lg.add(dressMesh(L, rgb, own));
+  for (const L of sh.locks) lg.add(dressMesh(L, rgb));
   return g;
 }
 export function toonHair(style = 'side', col, patch) {   // patch: fields over the style's own (measures try a length with it); a draft style needs patch.draft: true
   if (!STYLES[style]) throw new Error(`toonHair: no style '${style}' (${HAIR_STYLES.join(', ')})`);
   if (HAIR_DRAFTS.includes(style) && !patch?.draft) throw new Error(`toonHair: '${style}' is a draft, not offered yet (pass { draft: true } to work on it)`);
-  return Object.assign(() => hairDress(hairShape(style, patch), col, false), { hairStyle: style, part: 'toonHair', params: { style, col, patch } });
+  return Object.assign(() => hairDress(hairShape(style, patch), col), { hairStyle: style, part: 'toonHair', params: { style, col, patch } });
 }

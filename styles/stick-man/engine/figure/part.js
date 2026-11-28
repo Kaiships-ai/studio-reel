@@ -1,12 +1,12 @@
 // A part describes itself: its slot, its params (label, kind, default, cost) and how it is made. A catalog gathers parts
 // into one value the engine is handed; nothing registers on import, so the order modules load in changes nothing.
 //   definePart({ name, slot, label, params, build(p) })                       a part rebuilt whole on every change
-//   definePart({ name, slot, label, params, shape(p), dress(shape, p, o) })   shape: the costly colour-free geometry, kept in
-//     the PartCache by its `shape: true` params; dress: fresh materials on it for one figure (o.own: that figure writes its
-//     vertices, so it gets its own copy)
+//   definePart({ name, slot, label, params, shape(p), dress(shape, p) })   shape: the costly colour-free geometry, kept in
+//     the PartCache by its `shape: true` params; dress: fresh materials on it for one figure (a figure that writes its
+//     vertices takes its own copy first, cast.js ownGeometry)
 // cost names the work a change of the param needs (figure/plan.js): live (in place, with update()), dress (the part again), figure
 // (the whole figure again), stage (every figure on the stage).
-import { checkParam, deepFreeze, parseLook } from './look.js';
+import { COLOUR, checkParam, deepFreeze, parseLook } from './look.js';
 
 export const COSTS = ['live', 'dress', 'figure', 'stage'];
 const KINDS = ['enum', 'number', 'colour', 'bool'];
@@ -18,6 +18,7 @@ function param(part, k, d) {
   if (typeof d.label !== 'string' || !d.label) throw new Error(`${at}: a label`);
   if (d.kind === 'enum' && !(Array.isArray(d.values) && d.values.length)) throw new Error(`${at}: an enum lists its values`);
   if (d.kind === 'number' && !(d.min <= d.max)) throw new Error(`${at}: a number has min <= max`);
+  if (d.kind === 'colour' && !(d.form in COLOUR)) throw new Error(`${at}: a colour names its form, one of ${Object.keys(COLOUR).join(', ')}`);
   checkParam(d, d.default, `${at}.default`);
   for (const s of d.swatches || []) checkParam(d, s, `${at}.swatches`);
   return d;

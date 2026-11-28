@@ -123,16 +123,16 @@ async function figureView() {
   main.innerHTML = `<h1>Look bench · figure</h1><div class="fig"><div id="cv"></div><div class="side"><div id="ro"></div><h2>Tóc</h2><div class="tiles" id="hair"></div><h2>Mũ</h2><div class="tiles" id="head"></div>
     <h2>Lần đổi</h2><table id="log"><tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr></table><h2>Look JSON</h2><pre class="look" id="json"></pre></div></div>`;
   main.querySelector('#cv').append(stage.renderer.domElement);
-  let fig = null, other = null, S0 = null;
+  let fig = null, other = null, S0 = null, coldCache = null;
   if (opaque) { S0 = makeStick({ ...KAI, hair: [...KAI.hair, Object.assign(() => new THREE.Group())] }); stage.scene.add(S0.root); S0.pose2(POSE); }
   else { fig = createFigure(look0, CATALOG); stage.scene.add(fig.root); fig.S.pose2(POSE); }
   if (Q.get('two') === '1' && fig) { other = createFigure(fig.look, CATALOG); other.root.position.x = 0.9; stage.scene.add(other.root); other.S.pose2(POSE); }
   const S = () => (fig ? fig.S : S0), look = () => (fig ? fig.look : lookOf(S0.spec, CATALOG));
   const render = () => B.show(S(), true, other ? [other.S] : []);
   const check = async () => {
-    render(); const a = B.grab(), f = createFigure(fig.look, CATALOG, { cache: new PartCache() });
+    render(); const a = B.grab(), cache = new PartCache(), f = createFigure(fig.look, CATALOG, { cache });
     fig.root.visible = false; stage.scene.add(f.root); f.S.pose2(POSE); B.show(f.S, true, other ? [other.S] : []); const b = B.grab();
-    stage.scene.remove(f.root); f.dispose(); fig.root.visible = true; render();
+    stage.scene.remove(f.root); f.dispose(); cache.clear(); fig.root.visible = true; render();
     return pixelDiff(a, b);
   };
   const draw = () => {
@@ -148,7 +148,7 @@ async function figureView() {
   };
   window.__apply = async (patch, { cold = false, compare = true } = {}) => {
     if (!fig) return { ok: false, error: 'read-only' };
-    if (cold) { const keep = fig.look; fig.dispose(); fig = createFigure(keep, CATALOG, { cache: new PartCache() }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); }
+    if (cold) { const keep = fig.look; fig.dispose(); coldCache?.clear(); coldCache = new PartCache(); fig = createFigure(keep, CATALOG, { cache: coldCache }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); }
     const t0 = performance.now(), r = fig.apply(patch); fig.S.pose2(POSE); render(); B.sync(); const frameMs = Math.round((performance.now() - t0) * 10) / 10;
     const row = { patch: JSON.stringify(patch), ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, diff: compare && r.ok && r.plan.steps.length ? await check() : null };
     log.push(row); draw(); return row;

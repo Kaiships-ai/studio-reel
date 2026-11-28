@@ -179,15 +179,18 @@ async function perfSwap() {
 }
 
 async function perfRebuild() {
-  const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { HAIR_STYLES } = await import('#kit/cast/hair.js'), ms = [];
+  const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), ms = [];
+  let styles = [];
   const server = await serveFiles(root, { mounts: { '/__bench/': dir } }), browser = await launchGpu();
   try {
     const p = await (await browser.newContext({ viewport: { width: 720, height: 1280 }, deviceScaleFactor: 1 })).newPage();
     await p.goto(`http://127.0.0.1:${server.address().port}/${PAGE}?view=swap&wear=`);
     await p.waitForFunction(() => window.__ready === true || window.__ready === 'error', null, { timeout: 180000 });
-    for (let r = 0; r < reps; r++) for (const st of HAIR_STYLES) ms.push(await p.evaluate(s => { const t0 = performance.now(); window.__fresh(s); window.__grab(); return performance.now() - t0; }, st));
+    // the styles of the checkout the page is served from, not this one's (trunk may list fewer)
+    styles = await p.evaluate(async () => (await import('#kit/cast/hair.js')).HAIR_STYLES);
+    for (let r = 0; r < reps; r++) for (const st of styles) ms.push(await p.evaluate(s => { const t0 = performance.now(); window.__fresh(s); window.__grab(); return performance.now() - t0; }, st));
   } finally { await browser.close(); server.close(); }
-  const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), rebuild: stats(ms) };
+  const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), styles, rebuild: stats(ms) };
   fs.writeFileSync(path.join(dir, `perf-rebuild-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
 }
 

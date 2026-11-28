@@ -12,18 +12,19 @@ import { HOOKS } from './play.js';
 import { LookError, mergeLook, parseLook } from './figure/look.js';
 import { plan } from './figure/plan.js';
 import { CACHE } from './figure/cache.js';
-import { stickSpec, writesHair } from './figure/derived.js';
+import { stickSpec } from './figure/derived.js';
 
 export function createFigure(raw, cat, { cache = CACHE } = {}) {
   let look = parseLook(raw, cat);
   if (look.opaque) throw new LookError('opaque', 'this Look came from closures no part describes: it can be read, not built');
-  const root = new THREE.Group(), group = new THREE.Group(); root.name = 'figure';
-  let worn = hairOf(look, cat, cache), S;
-  try { S = build(look, worn.fns, group); } catch (e) { release(cache, worn.keys); throw e; }
-  root.add(S.root);
+  const root = new THREE.Group(); root.name = 'figure';
+  let worn = hairOf(look, cat, cache), S, group;
+  try { ({ S, group } = build(look, worn.fns)); } catch (e) { release(cache, worn.keys); throw e; }
+  root.add(S.root, group);
   const fig = {
-    root, group, cat,
+    root, cat,
     get S() { return S; },
+    get group() { return group; },
     get look() { return look; },
     apply(patch) {
       const t0 = performance.now(), ms = () => Math.round((performance.now() - t0) * 10) / 10;
@@ -35,8 +36,8 @@ export function createFigure(raw, cat, { cache = CACHE } = {}) {
       try {
         hair = hairOf(next, cat, cache);
         if (p.cost === 'figure' || p.cost === 'stage') {
-          const S1 = build(next, hair.fns, group);
-          root.remove(S.root); disposeFigure(S.root); root.add(S1.root); S = S1;
+          const b = build(next, hair.fns);
+          root.remove(S.root, group); disposeFigure(S.root); disposeFigure(group); root.add(b.S.root, b.group); ({ S, group } = b);
         } else S.bakeHair(hair.fns);
       } catch (e) {
         if (hair) release(cache, hair.keys);
@@ -45,7 +46,7 @@ export function createFigure(raw, cat, { cache = CACHE } = {}) {
       release(cache, worn.keys); worn = hair; look = next;
       return { ok: true, look, plan: p, ms: ms() };
     },
-    dispose() { root.removeFromParent(); disposeFigure(S.root); release(cache, worn.keys); worn = { fns: [], keys: [] }; },
+    dispose() { root.removeFromParent(); disposeFigure(S.root); disposeFigure(group); group.clear(); release(cache, worn.keys); worn = { fns: [], keys: [] }; },
   };
   return fig;
 }
@@ -59,20 +60,24 @@ function hairOf(look, cat, cache) {
       const ref = look.parts[slot]; if (!ref) continue;
       const P = cat.parts[ref.part], p = ref.params;
       let make = () => P.build(p);
-      if (P.shape) { const { key, shape } = cache.acquire(P, p); keys.push(key); const own = writesHair(look, P, p); make = () => P.dress(shape, p, { own }); }
+      if (P.shape) { const { key, shape } = cache.acquire(P, p); keys.push(key); make = () => P.dress(shape, p); }
       fns.push(Object.assign(make, { part: P.name, params: p, ...P.tag?.(p) }));
     }
   } catch (e) { release(cache, keys); throw e; }
   return { fns, keys };
 }
 
-function build(look, hair, group) {
-  const S = makeStick(stickSpec(look, hair)), costume = look.body.costume;
-  if (costume?.length) {
-    if (!HOOKS.costume) throw new LookError('body.costume', 'a costume needs a costume module loaded (kit/cast/wardrobe.js, hoodie.js or costume.js)');
-    HOOKS.costume(S, costume, { group });
-  }
-  return S;
+// a figure and the group of its loose pieces (a costume hat's flying twin, costume.js flyOff), in the figure's own frame; a
+// costume that throws takes both down with it, so a failed build leaves nothing behind
+function build(look, hair) {
+  const S = makeStick(stickSpec(look, hair)), group = new THREE.Group(), costume = look.body.costume;
+  try {
+    if (costume?.length) {
+      if (!HOOKS.costume) throw new LookError('body.costume', 'a costume needs a costume module loaded (kit/cast/wardrobe.js, hoodie.js or costume.js)');
+      HOOKS.costume(S, costume, { group });
+    }
+  } catch (e) { disposeFigure(S.root); disposeFigure(group); group.clear(); throw e; }
+  return { S, group };
 }
 
 const release = (cache, keys) => { for (const k of keys) cache.release(k); };
