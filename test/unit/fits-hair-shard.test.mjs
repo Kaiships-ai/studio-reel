@@ -1,0 +1,18 @@
+// fits.mjs --hair --shard k/n (C2 fault F10: the 550-row hair measure ran 51 min in one serial run with no progress line):
+// the n parts of the adult clips are disjoint and cover them all, so n runs merge into the whole table.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { shard } from '../../styles/stick-man/tools/gates/fits.mjs';
+import { ADULT_CLIPS } from './hair-measure.mjs';
+
+test('the parts of every split are disjoint and cover every adult clip', () => {
+  for (const n of [1, 2, 3, 4, 7, ADULT_CLIPS.length]) {
+    const parts = Array.from({ length: n }, (_, k) => shard(ADULT_CLIPS, `${k + 1}/${n}`)), seen = parts.flat();
+    assert.equal(seen.length, ADULT_CLIPS.length, `${n} parts`); assert.deepEqual([...seen].sort(), [...ADULT_CLIPS].sort());
+    assert.ok(Math.max(...parts.map(p => p.length)) - Math.min(...parts.map(p => p.length)) <= 1, `${n} parts within one clip of each other`);
+  }
+});
+
+test('control: a shard outside 1..n is refused, not run as an empty part', () => {
+  for (const bad of ['0/4', '5/4', '4', 'a/b', '1/0']) assert.throws(() => shard(ADULT_CLIPS, bad), /--shard takes k\/n/);
+});

@@ -1,0 +1,61 @@
+// tools/run/preflight.mjs, run first by .githooks/pre-push and by every tools/run/pro.mjs job (C1/C2 faults F9 an absolute
+// core.hooksPath ran a 6-day-old hook for 8 minutes, F5 the Pro lost its Playwright browser, F16 Pro jobs read Kai's main checkout).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { facts, problems } from '../../tools/run/preflight.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+const cli = (hooks, args = []) => spawnSync(process.execPath, ['tools/run/preflight.mjs', ...args], { cwd: ROOT, encoding: 'utf8',
+  env: { ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: hooks } });
+const ok = { root: '/w/retro', hooks: '.githooks', main: '/u/Desktop/kaiships/studio-reel', links: [{ name: 'node_modules', kind: 'dir', to: '/w/retro/node_modules' }, { name: '.pixi', kind: 'missing' }], browser: { rev: '1243', dir: '/c/chromium_headless_shell-1243', ok: true } };
+const ids = (f, o) => problems({ ...ok, ...f }, o).map(p => p.id);
+
+test('the relative .githooks passes the CLI; control: the absolute path of F9 fails it', () => {
+  const good = cli('.githooks');
+  assert.equal(good.status, 0, good.stderr);
+  const bad = cli('/Users/kienbeovl/Desktop/kaiships/studio-reel/.githooks');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /✗ preflight hooks: core.hooksPath is \/Users\/kienbeovl\/Desktop\/kaiships\/studio-reel\/.githooks/);
+  assert.match(bad.stderr, /fix: git config core.hooksPath .githooks/);
+});
+
+test('a clean checkout passes; an unset hooksPath or another relative folder fails', () => {
+  assert.deepEqual(ids({}), []);
+  assert.deepEqual(ids({ hooks: '' }), ['hooks']);
+  assert.deepEqual(ids({ hooks: '../other/.githooks' }), ['hooks']);
+});
+
+test('control: running in the main checkout fails, on push and on the Pro', () => {
+  assert.deepEqual(ids({ root: ok.main }), ['main']);
+  assert.deepEqual(ids({ root: `${ok.main}/films` }, { pro: true }), ['main']);
+  assert.deepEqual(ids({ root: `${ok.main}-wt` }), [], 'a sibling folder with the same prefix is not the checkout');
+});
+
+test('control: node_modules and .pixi from the main checkout fail a Pro job (F16); a push only refuses a dangling link', () => {
+  const fromMain = { links: [{ name: 'node_modules', kind: 'link', to: `${ok.main}/node_modules` }, { name: '.pixi', kind: 'link', to: `${ok.main}/.pixi` }] };
+  assert.deepEqual(ids(fromMain, { pro: true }), ['node_modules', '.pixi']);
+  assert.deepEqual(ids(fromMain), []);
+  assert.deepEqual(ids({ links: [{ name: 'node_modules', kind: 'link', to: null }] }), ['node_modules']);
+});
+
+test('control: a Pro job without the pinned Chromium build fails (F5); a push does not need it', () => {
+  assert.deepEqual(ids({ browser: { ...ok.browser, ok: false } }, { pro: true }), ['browser']);
+  assert.deepEqual(ids({ browser: { ...ok.browser, ok: false } }), []);
+});
+
+test('facts read a real link and the browser folder PLAYWRIGHT_BROWSERS_PATH names', () => {
+  const box = mkdtempSync(join(tmpdir(), 'preflight-'));
+  try {
+    mkdirSync(join(box, 'repo')); mkdirSync(join(box, 'elsewhere')); symlinkSync(join(box, 'elsewhere'), join(box, 'repo/node_modules')); symlinkSync(join(box, 'gone'), join(box, 'repo/.pixi'));
+    const f = facts(join(box, 'repo'));
+    assert.equal(f.links[0].kind, 'link'); assert.ok(f.links[0].to.endsWith('elsewhere'));
+    assert.equal(f.links[1].to, null);
+    assert.deepEqual(problems(f).map(p => p.id).filter(i => i !== 'hooks'), ['.pixi']);
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});

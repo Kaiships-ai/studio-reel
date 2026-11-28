@@ -27,3 +27,7 @@ test('the hook runs the same commands as checks.yml', () => {
   for (const cmd of hookCommands)
     assert.ok(ciRuns.some(r => r.includes(cmd)), `checks.yml has no step running "${cmd}"`);
 });
+
+test('the hook runs tools/run/preflight.mjs before anything else (an absolute core.hooksPath, the main checkout)', () => {
+  assert.match(hook, /const steps = \[\n  \['preflight', 'node tools\/run\/preflight\.mjs'\],/);
+});

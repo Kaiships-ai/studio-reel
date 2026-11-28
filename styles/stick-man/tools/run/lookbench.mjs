@@ -1,7 +1,7 @@
 // The look bench, headless: the golden fingerprint of every look at this checkout shown as tiles (tools/run/lookbench.html),
 // and the hair-swap journey on the GPU. Every scenario writes a JSON report and its screenshots into --out.
 //   node styles/stick-man/tools/run/lookbench.mjs serve [--port 8765]      a server on the repo; prints the bench URL, then "lookbench ready"
-//   node styles/stick-man/tools/run/lookbench.mjs doctor                   read-only: the checkout's SHA, the machine, the browser, the GPU (ANGLE Metal), the port
+//   node styles/stick-man/tools/run/lookbench.mjs doctor [--base <dir>]    read-only: the checkout's SHA, the machine, the browser, the GPU (ANGLE Metal), the port; with --base, that the dir is test/golden/sheets.json's baseline
 //   node styles/stick-man/tools/run/lookbench.mjs golden --out <dir> [--mutate coral]   fingerprint + judge + the in-place hair swaps -> golden.json, bench.png; exit 1 on a lệch tile
 //   node styles/stick-man/tools/run/lookbench.mjs hair-swap --out <dir>    the 110 in-place hair swaps against fresh builds (headless) -> swaps.json, hair-swap-110.png; exit 1 on a lệch pair
 //   node styles/stick-man/tools/run/lookbench.mjs hairswap --out <dir> [--styles side,afro] [--loops 50]   one figure on the GPU, its toon hair swapped in place to each style in turn -> hair-<style>.png, hairswap.json (with --loops: the live geometry count after each loop)
@@ -122,6 +122,8 @@ async function doctor() {
     const gl = await (await browser.newPage()).evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); const e = c?.getExtension('WEBGL_debug_renderer_info'); return c ? c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER) : null; });
     const metal = /ANGLE.*Metal/i.test(gl || ''); lines.push(`gpu ${gl || 'no WebGL2'}${metal ? '' : ' (not ANGLE Metal)'}`); if (!metal) fail.push('gpu');
   } finally { await browser.close(); }
+  if (typeof A.base === 'string') { const { baselineFaults } = await import('./sheetbase.mjs'), bad = baselineFaults(path.resolve(A.base));
+    lines.push(bad.length ? `baseline ${A.base} is not test/golden/sheets.json's: ${bad.slice(0, 3).join('; ')}${bad.length > 3 ? ` (+${bad.length - 3})` : ''}` : `baseline ${A.base} matches test/golden/sheets.json`); if (bad.length) fail.push('baseline'); }
   console.log(lines.join('\n')); console.log(fail.length ? `doctor: ${fail.join(', ')} not ready` : `doctor: ready${pro ? '' : ' (bench and golden only)'}`);
   process.exitCode = fail.length ? 1 : 0;
 }
