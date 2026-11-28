@@ -83,7 +83,7 @@ async function bench() {
   window.__ready = true;
 }
 
-// one stage and a camera on a figure's head (or its whole body), shared by the swap and figure views
+// the figure view's stage and a camera on a figure's head (or its whole body)
 async function bench3d(W, H) {
   const THREE = await import('three'), { createStage, lin } = await import('#engine/look.js'), { useFaceStyle } = await import('#engine/facestyles/index.js');
   await useFaceStyle();

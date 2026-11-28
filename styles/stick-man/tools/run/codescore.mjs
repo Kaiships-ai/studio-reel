@@ -103,11 +103,15 @@ export function longestCastFn(root) {
 export async function specsJsonSafe(root, { control = false } = {}) {
   const S_ = p => import(pathToFileURL(join(root, 'styles/stick-man', p)).href);
   const legacy = existsSync(join(root, 'styles/stick-man/kit/cast/legacy.js')), fp = legacy && await import(pathToFileURL(join(root, 'test/unit/look-fingerprint.mjs')).href);
-  if (fp) globalThis.document ??= fp.recordingDocument();
+  const ours = !!fp && globalThis.document === undefined;   // the recording canvas, taken down again: the caller's own globals as they were
+  if (ours) globalThis.document = fp.recordingDocument();
+  try { return await jsonSafe(S_, fp, root, control); } finally { if (ours) delete globalThis.document; }
+}
+async function jsonSafe(S_, fp, root, control) {
   await (await S_('tools/gates/motionlib.mjs')).rigStick('adult');   // the headless canvas, when no document is set
   await S_('kit/cast/rail.js'); const { SPECS } = await S_('engine/play.js');
   let keeps = s => JSON.stringify(JSON.parse(JSON.stringify(s.hair ?? null))) === JSON.stringify(s.hair ?? null) && !(s.hair || []).some(h => typeof h === 'function');
-  if (legacy) {
+  if (fp) {
     const { lookOf, specOf } = await S_('kit/cast/legacy.js'), { CATALOG } = await S_('kit/cast/catalog.js'), stick = await fp.stickBuilder(root);
     const hash = spec => fp.hashFigure(stick(spec)).hash;
     keeps = s => {

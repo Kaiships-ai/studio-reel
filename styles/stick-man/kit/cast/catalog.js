@@ -13,6 +13,7 @@ import { HEAD_PARTS } from './parts/head.js';
 import { lookOf } from './legacy.js';
 import { LookError } from '#engine/figure/look.js';
 import { measured, pair, refused, shapeOf } from './compat.js';
+import { expand } from './jobs.js';
 
 export const SLOTS = ['hair', 'head', 'eyes'];
 const PARTS = [...HAIR_PARTS, ...HEAD_PARTS];
@@ -20,11 +21,13 @@ const SPEC_CAST = { KAI, TELLER, GUARD, BRAM, JUNE, MABEL, OFFICER, OTIS, WARREN
 const parts = defineCatalog({ slots: SLOTS, parts: PARTS });
 
 export function check(look) {
-  const b = look.body, kind = b.motionBody ?? 'adult', worn = measured(b.costume || []).map(shapeOf), ws = b.waivers || [];
+  const b = look.body, kind = b.motionBody ?? 'adult', ws = b.waivers ?? [];
+  if (!Array.isArray(ws) || !ws.every(w => w?.pair && w.why && w.by)) throw new LookError('body.waivers', 'waivers is a list of { pair, why, by }');
+  let worn, hat; try { worn = measured(b.costume || []).map(shapeOf); hat = expand([].concat(b.costume || [])).map(shapeOf).some(g => /^(cap|hat):/.test(g)); } catch (e) { throw new LookError('body.costume', e.message); }
   const bad = refused([...(b.faceAge ? [pair('face', b.faceAge, kind)] : []), ...worn.map(g => pair('outfit', g, kind))], ws);
   if (bad.length) throw new LookError('body', bad.join('; '));
   return [...(b.faceAge ? [] : refused([pair('face', 'adult', kind)], ws)),
-    ...(look.parts.hair || look.parts.head || b.bald || worn.some(g => /^(cap|hat):/.test(g)) ? [] : ['noHair: no hair, no cap or hat and no bald: true'])];
+    ...(look.parts.hair || look.parts.head || b.bald || hat ? [] : ['noHair: no hair, no cap or hat and no bald: true'])];
 }
 
 export const CATALOG = defineCatalog({ slots: SLOTS, parts: PARTS, check, cast: Object.fromEntries(Object.entries(SPEC_CAST).map(([k, spec]) => [k, lookOf(spec, parts)])) });

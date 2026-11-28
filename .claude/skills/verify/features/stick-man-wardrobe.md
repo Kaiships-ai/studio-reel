@@ -47,7 +47,8 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   `styles/stick-man/.claude/skills/verify/SKILL.md` (the stick-man verify skill), `node styles/stick-man/tools/run/codescore.mjs`.
 - Changed in place (C2): `S.bakeHair(fns)` swaps a figure's hair and hats, disposes the old meshes (never the shared ink and
   outline materials, `SHARED` in `engine/cast.js`) and recomputes the worn shell and the neck-bound lengths; under a wardrobe
-  cap or hat the new hair is tucked again. `S.setGirth(g)` puts the torso back to rest so the next pose bends it at the new
+  cap or hat the new hair is tucked again. It is `S.wearHair(S.stageHair(fns))`: `stageHair` builds the hair off the figure
+  (the wardrobe tucks it there), `wearHair` puts it on, `dropHair` lets a staged one go. `S.setGirth(g)` puts the torso back to rest so the next pose bends it at the new
   girth. Each equals a fresh build after a pose: `node --test test/unit/stick-shared-materials.test.mjs` (about 30 s: all
   110 ordered toon-hair pairs, the shared values before and after a colour loop, the P3 slider loop as the control) and
   `test/unit/stick-rebake.test.mjs` (girth, a police cap, the child and elder bodies). Bench row `đổi tóc tại chỗ`:
@@ -57,7 +58,10 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   (`test/unit/engine-imports.test.mjs`).
 - A figure as data (C3): a Look (`engine/figure/look.js`) is plain JSON, `{ v, name, body, parts: { hair, head, eyes } }`;
   `createFigure(look, CATALOG)` (`engine/figure.js`, the catalog in `kit/cast/catalog.js`) builds it and `fig.apply(patch)`
-  changes it in place (a JSON merge patch; `{ ok, look, plan, ms }`, atomic, the same patch twice plans nothing). A toon
+  changes it in place (a JSON merge patch; `{ ok, look, plan, ms }`, the same patch twice plans nothing). `apply` never
+  throws: it plans, builds the next state off the figure, then commits it in one swap; a failure before the commit returns
+  `ok: false` with the figure, its fingerprint and the cache counts as they were and nothing left undisposed
+  (`test/unit/stick-figure-apply.test.mjs`, about 7 s: a throw at every stage, from `onStage` and from real faults). A toon
   hair's shape is built once and shared through the part cache (`engine/figure/cache.js`); each figure dresses it in its
   own materials, and a figure under a wardrobe hat gets its own copy. `lookOf(spec)` / `specOf(look)`
   (`kit/cast/legacy.js`) go between today's specs and Looks; all 17 repo specs give a Look with no `opaque` flag. Proof,

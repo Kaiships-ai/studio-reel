@@ -3,59 +3,77 @@
 //                                                     figure-cost apply builds a new one: read fig.S again after apply, never keep it)
 //   fig.apply({ parts: { hair: { params: { style: 'afro' } } } })   -> { ok, look, plan, ms } (ok false: error, field, allowed)
 //   fig.dispose()
-// apply takes a JSON merge patch. It is atomic (a patch that does not parse, or a part that throws, leaves the figure and
-// its Look as they were) and idempotent (the same patch again plans nothing). A dress plan wears the hair slots again
-// (shapes from the part cache), a figure plan builds fig.S again; the next pose places the change (S.pose2), as it would
-// a fresh build, and carries over what the old one was doing (CARRY: its place, the set's solids, its held props, its last
-// face). The body's costume list is put on as play.js puts a cast's on (HOOKS.costume: a costume module loaded). The
-// catalog's check (cat.check) refuses a Look as person() refuses its spec (kit/film.js), on create and on apply.
+// apply takes a JSON merge patch and never throws. It is a transaction: it plans (the patch parsed and checked, the work from
+// what changed), builds the next state off the figure (a dress plan stages the hair slots again on shapes from the part
+// cache, a figure plan builds a new fig.S with its costume), then commits it in one swap. Only the commit touches the live
+// figure and the cache's counts: it lets go of the old shapes and disposes the old objects. Any failure before it disposes
+// what was built, lets go of what was taken from the cache, and returns ok false with the figure and its Look as they were.
+// The same patch again plans nothing. The next pose places the change (S.pose2), as it would a fresh build; a new fig.S takes
+// over what the old one was doing (CARRY: its place, the set's solids, its held props, its last face). The body's costume
+// list is put on as play.js puts a cast's on (HOOKS.costume: a costume module loaded). The catalog's check (cat.check)
+// refuses a Look as person() refuses its spec (kit/film.js) for the pairs the fits table measures, on create and on apply.
+// onStage(name), when given, is called as each stage starts: parse, check, shape, dress, costume, commit.
 import * as THREE from 'three';
-import { makeStick, SHARED } from './cast.js';
+import { disposeTree, makeStick } from './cast.js';
 import { HOOKS } from './play.js';
 import { LookError, mergeLook, parseLook } from './figure/look.js';
 import { plan } from './figure/plan.js';
 import { CACHE } from './figure/cache.js';
 import { stickSpec } from './figure/derived.js';
 
-export function createFigure(raw, cat, { cache = CACHE } = {}) {
+const OPAQUE = 'this Look came from closures no part describes: it can be read, not built';
+
+export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
+  const stage = name => onStage?.(name);
   let look = parseLook(raw, cat);
-  if (look.opaque) throw new LookError('opaque', 'this Look came from closures no part describes: it can be read, not built');
+  if (look.opaque) throw new LookError('opaque', OPAQUE);
   cat.check?.(look);
   const root = new THREE.Group(); root.name = 'figure';
   let worn = hairOf(look, cat, cache), S, group;
-  try { ({ S, group } = build(look, worn.fns)); } catch (e) { release(cache, worn.keys); throw e; }
+  try { ({ S, group } = build(look, worn.fns, stage)); } catch (e) { release(cache, worn.keys); throw e; }
   root.add(S.root, group);
-  const fig = {
+
+  function buildNext(p, look2, hair) {
+    if (p.cost === 'dress') { stage('dress'); return { hair: S.stageHair(hair.fns) }; }
+    return build(look2, hair.fns, stage);
+  }
+  const drop = b => { if (b?.hair) S.dropHair(b.hair); else if (b) dropBuilt(b); };
+  function commit(look2, hair, b) {
+    if (b.hair) S.wearHair(b.hair);
+    else { carry(S, b.S); root.remove(S.root, group); dropBuilt({ S, group }); root.add(b.S.root, b.group); ({ S, group } = b); }
+    release(cache, worn.keys); worn = hair; look = look2;
+  }
+
+  return {
     root, cat,
     get S() { return S; },
     get group() { return group; },
     get look() { return look; },
     apply(patch) {
       const t0 = performance.now(), ms = () => Math.round((performance.now() - t0) * 10) / 10;
-      let next;
-      try { next = parseLook(mergeLook(look, patch), cat); cat.check?.(next); } catch (e) { if (!(e instanceof LookError)) throw e; return { ok: false, error: e.message, field: e.field, allowed: e.allowed, look, plan: null, ms: ms() }; }
-      const p = plan(look, next, cat);
-      if (!p.steps.length) return { ok: true, look, plan: p, ms: ms() };
-      let hair;
+      let p = null, hair = null, built = null, look2;
       try {
-        hair = hairOf(next, cat, cache);
-        if (p.cost === 'figure' || p.cost === 'stage') {
-          const b = build(next, hair.fns);
-          carry(S, b.S); root.remove(S.root, group); disposeFigure(S.root); disposeFigure(group); root.add(b.S.root, b.group); ({ S, group } = b);
-        } else S.bakeHair(hair.fns);
+        stage('parse'); look2 = parseLook(mergeLook(look, patch), cat);
+        if (look2.opaque) throw new LookError('opaque', OPAQUE);
+        stage('check'); cat.check?.(look2);
+        p = plan(look, look2, cat);
+        if (p.cost === 'stage') throw new LookError(p.steps.map(s => `parts.${s.slot}`).join(', '), 'a stage change rebuilds every figure on the stage: apply changes one figure');
+        if (!p.steps.length) return { ok: true, look, plan: p, ms: ms() };
+        stage('shape'); hair = hairOf(look2, cat, cache);
+        built = buildNext(p, look2, hair);
+        stage('commit');
       } catch (e) {
-        if (hair) release(cache, hair.keys);
-        return { ok: false, error: e.message, look, plan: p, ms: ms() };
+        drop(built); if (hair) release(cache, hair.keys);
+        return { ok: false, error: e?.message ?? String(e), ...(e instanceof LookError && { field: e.field, allowed: e.allowed }), look, plan: p, ms: ms() };
       }
-      release(cache, worn.keys); worn = hair; look = next;
+      commit(look2, hair, built);
       return { ok: true, look, plan: p, ms: ms() };
     },
-    dispose() { root.removeFromParent(); disposeFigure(S.root); disposeFigure(group); group.clear(); release(cache, worn.keys); worn = { fns: [], keys: [] }; },
+    dispose() { root.removeFromParent(); dropBuilt({ S, group }); release(cache, worn.keys); worn = { fns: [], keys: [] }; },
   };
-  return fig;
 }
 
-// the head's builders for a Look's slots, in slot order (cast.js bakeHair calls each once), tagged as today's factories are;
+// the head's builders for a Look's slots, in slot order (cast.js stageHair calls each once), tagged as today's factories are;
 // a part with a shape takes it from the cache and holds it until the figure lets it go
 function hairOf(look, cat, cache) {
   const fns = [], keys = [];
@@ -73,16 +91,19 @@ function hairOf(look, cat, cache) {
 
 // a figure and the group of its loose pieces (a costume hat's flying twin, costume.js flyOff), in the figure's own frame; a
 // costume that throws takes both down with it, so a failed build leaves nothing behind
-function build(look, hair) {
+function build(look, hair, stage) {
+  stage('dress');
   const S = makeStick(stickSpec(look, hair)), group = new THREE.Group(), costume = look.body.costume;
   try {
     if (costume?.length) {
+      stage('costume');
       if (!HOOKS.costume) throw new LookError('body.costume', 'a costume needs kit/cast/costume.js loaded');
       HOOKS.costume(S, costume, { group });
     }
-  } catch (e) { disposeFigure(S.root); disposeFigure(group); group.clear(); throw e; }
+  } catch (e) { dropBuilt({ S, group }); throw e; }
   return { S, group };
 }
+function dropBuilt({ S, group }) { disposeTree(S.root); disposeTree(group); group.clear(); }
 
 // what a figure is doing that its Look does not say, handed to the figure built in its place: where it stands and faces, the
 // set's solids its hands and props stop on (play.js), its marks and hands, its held props (moved over, never rebuilt) and
@@ -90,17 +111,10 @@ function build(look, hair) {
 const CARRY = ['yaw', 'obstacles', 'rest', 'xmarks', 'hand', 'carryKg', 'propState', 'faceRoll', 'faceStats', 'faceVis', 'faceSlide', 'facePlate'];
 function carry(from, to) {
   const a = from.root, b = to.root;
-  b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); b.visible = a.visible;
+  b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.visible = a.visible;   // its scale is the new spec's own
   for (const k of CARRY) if (k in from) to[k] = from[k];
   for (const [id, o] of Object.entries(from.props)) { b.add(o); to.props[id] = o; }
   b.updateMatrixWorld(true);
 }
 
 const release = (cache, keys) => { for (const k of keys) cache.release(k); };
-const KEEP = new Set(Object.values(SHARED).filter(v => v.isMaterial));
-function disposeFigure(top) {
-  top.traverse(o => {
-    if (!o.geometry?.userData.cached) o.geometry?.dispose();
-    for (const m of [o.material].flat()) if (m && !KEEP.has(m)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
-  });
-}

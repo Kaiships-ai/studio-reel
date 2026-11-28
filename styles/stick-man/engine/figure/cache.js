@@ -48,20 +48,21 @@ export class PartCache {
   }
 }
 
+// each geometry and lazy field (a function) in a shape once, however deep it sits or often it is named
 function walkShape(shape, visit) {
-  const walk = (x, depth) => {
-    if (typeof x === 'function') { visit(x); return; }
-    if (!x || typeof x !== 'object' || ArrayBuffer.isView(x) || depth > 4) return;
-    if (x.isBufferGeometry) { visit(x); return; }
-    for (const v of Array.isArray(x) ? x : Object.values(x)) walk(v, depth + 1);
+  const seen = new Set();
+  const walk = x => {
+    if (!x || (typeof x !== 'object' && typeof x !== 'function') || ArrayBuffer.isView(x) || seen.has(x)) return;
+    seen.add(x);
+    if (typeof x === 'function' || x.isBufferGeometry) { visit(x); return; }
+    for (const v of Array.isArray(x) ? x : Object.values(x)) walk(v);
   };
-  walk(shape, 0);
+  walk(shape);
 }
-function geometriesOf(shape) { const out = new Set(); walkShape(shape, x => x.isBufferGeometry && out.add(x)); return [...out]; }
+function geometriesOf(shape) { const out = []; walkShape(shape, x => x.isBufferGeometry && out.push(x)); return out; }
 function bytesOf(shape) {
-  const seen = new Set(); let n = 0;
+  let n = 0;
   walkShape(shape, x => {
-    if (seen.has(x)) return; seen.add(x);
     if (x.isBufferGeometry) { for (const a of Object.values(x.attributes)) n += a.array.byteLength; if (x.index) n += x.index.array.byteLength; }
     else if (typeof x.bytes === 'function') n += x.bytes();
   });

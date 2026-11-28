@@ -7,7 +7,7 @@
 // hairCap / curls / bun are untouched: old films look the same.
 import * as THREE from 'three';
 import { toon } from '#engine/look.js';
-import { W_M, HEAD_H, HAT_LIFT, SHARED, hullGeo } from '#engine/cast.js';
+import { W_M, HEAD_H, HAT_LIFT, INK_T, SHARED, hullGeo } from '#engine/cast.js';
 import { SCALP_LINE, bareAt } from './scalpline.js';
 
 const W = W_M, HA = 0.5 * W, HB = 0.5 * HEAD_H * W, DEG = Math.PI / 180;
@@ -195,7 +195,7 @@ function fieldShape(f) {
     A.setXYZ(i, A.getX(i) - HN.getX(i) * back, A.getY(i) - HN.getY(i) * back, A.getZ(i) - HN.getZ(i) * back); T.setX(i, T.getX(i) * k); }
   return { geo: g, hull, shade, map: FIELD_MAP, flipY: true };
 }
-const INK_T = 0.046 * W, once = f => { let v; return Object.assign(() => (v ??= f()), { bytes: () => v?.byteLength ?? 0 }); };   // bytes: what it holds (PartCache)
+const once = f => { let v; return Object.assign(() => (v ??= f()), { bytes: () => v?.byteLength ?? 0 }); };   // bytes: what it holds (PartCache)
 // a mesh of a hair shape in one colour: its painted map (none headless, where tests stub the canvas), its toon material, its
 // ink hull on the outline material every figure shares
 function dressMesh(sh, rgb) {

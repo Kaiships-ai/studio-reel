@@ -93,9 +93,12 @@ export function wardrobe(S, items, { group = null } = {}) {
   for (const it of parsed) if (ITEMS[it.k]) { X.arg = it.a; ITEMS[it.k](X, it.a, it.b); }
   const worn = parsed.filter(it => it.k === 'cap' || it.k === 'hat');
   for (const it of worn) { const h = hatOf(it.a); head.add(h); hats.push(h); tuckHair(S, it.a); if (group) { const f = hatOf(it.a); f.visible = false; group.add(f); flyOff(S, h, f); } }
-  // hair swapped in place goes in under the hats as a fresh build's does (a second wardrobe on one figure adds its own
-  // hats, which stay on the head, so its wrapper tucks under them too)
-  if (worn.length && S.bakeHair) { const bake = S.bakeHair; S.bakeHair = fns => { bake(fns); for (const it of worn) tuckHair(S, it.a); }; }
+  // hair swapped in place goes in under the hats as a fresh build's does, tucked while it is still off the figure (a second
+  // wardrobe on one figure adds its own hats, which stay on the head, so its wrapper tucks under them too)
+  if (worn.length && S.stageHair) {
+    const stage = S.stageHair;
+    S.stageHair = fns => { const st = stage(fns); try { for (const it of worn) tuckHair(S, it.a, st.group); } catch (e) { S.dropHair(st); throw e; } return st; };
+  }
   // the sleeves on the drawn arm lines: the sleeve, its cuff (or the shirt's, showing past a jacket's), a uniform's rings
   if (arm) for (const k of ['armL', 'armR']) {
     const line = S.parts.limbs[k], put = o => { const s = sleeve(line, o); root.add(s.m); sleeves.push({ ...s, arm: k }); }, end = arm.to ?? (arm.shirt ? 12 : 13);

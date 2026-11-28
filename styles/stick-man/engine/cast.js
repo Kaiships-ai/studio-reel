@@ -13,7 +13,7 @@ import { SOFT, footDown, legReach, limitArm, limitBody, ROM, torsoSlices, ellips
 const SPIN_Q = new THREE.Quaternion(), SPIN_AX = new THREE.Vector3(0, 1, 0), _camL = new THREE.Vector3();
 export const W_M = 0.60;                     // head width in metres
 const W = W_M;
-const INK_T = 0.046 * W;                     // outline base width; the hull shader scales it 0.35-1.6x by the light (below):
+export const INK_T = 0.046 * W;              // outline base width; the hull shader scales it 0.35-1.6x by the light (below):
                                              // reference rim 3.8-5.6 % of head width, thick/thin side ratio 1.65-2.47
 const CREAM = [0.90, 0.87, 0.78];             // reference bodies: flat cream
 const HEAD_FLAT = [0.92, 0.905, 0.89];         // the unlit head sits a little under white so the grade's exposure keeps its soft wash (else it clips flat)      // reference heads are lighter than the body: lit sRGB (251, 246, 243), shade (230, 219, 231)
@@ -41,17 +41,18 @@ hullMat.onBeforeCompile = sh => {
 // what every figure shares: the ink and outline materials and the scene's light uniforms. A figure never writes or disposes
 // them (Object.freeze would not stop a colour write: test/unit/stick-shared-materials.test.mjs checks their values)
 export const SHARED = { inkMat, hullMat, PLACE, INK_SUN };
-// (a geometry the part cache holds, engine/figure/cache.js, is shared with other figures: the cache disposes it)
-// a mesh's own copy of a geometry the part cache holds, made before the first write to its vertices (a hat tucks the hair
-// under it, skinToNeck binds lengths to the neck), so every other figure wearing the shape keeps it as built
+// a mesh's own copy of a geometry the part cache holds (engine/figure/cache.js: shared with other figures, the cache
+// disposes it), made before the first write to its vertices (a hat tucks the hair under it, skinToNeck binds lengths to the
+// neck), so every other figure wearing the shape keeps it as built
 export function ownGeometry(o) {
   const g = o.geometry; if (!g.userData.cached) return g;
   const c = g.clone(); c.userData = { ...g.userData }; delete c.userData.cached; delete c.userData.rest;
   return (o.geometry = c);
 }
-const disposeTree = top => top.traverse(o => {
-  if (!o.geometry?.userData.cached) o.geometry?.dispose();
-  for (const m of [o.material].flat()) if (m && m !== inkMat && m !== hullMat) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
+export const disposeTree = top => top.traverse(o => {
+  const own = !o.userData.sharedMap;   // a face mark's card: its plane and its mark texture are every figure's (faces.js card)
+  if (own && !o.geometry?.userData.cached) o.geometry?.dispose();
+  for (const m of [o.material].flat()) if (m && m !== inkMat && m !== hullMat) { if (own) for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
 });
 
 // ------------------------------------------------------------------ outline
@@ -595,21 +596,29 @@ function armDirs(a, sg) {
 }
 
 // ------------------------------------------------------------------ the figure
-// the head's hair and hats from their builders, the old ones disposed, and what follows from them: the solid the head wears
-// (held props stop on it, body.js headWear) and the hair lengths bound to the neck. Points are taken in the head's own frame,
-// so a figure already posed gets the same shell as a fresh build
-function bakeHair(head, hairG, fns) {
-  const next = fns.map(f => f());   // built first: a builder that throws leaves the old hair in place
-  for (const o of [...hairG.children]) { hairG.remove(o); disposeTree(o); }
-  for (const o of next) hairG.add(o);
-  hairG.updateMatrixWorld(true);
-  const inHead = o => { const m = o.matrix.clone(); for (let q = o.parent; q !== head; q = q.parent) m.premultiply(q.matrix); return m; };
-  const crown = [], sheets = [], neckBound = []; hairG.traverse(o => { if (o.userData.neckBound) neckBound.push(o);
+// the head's hair and hats from their builders, staged off the figure in a group placed as its hair group (hairG), with
+// what follows from them: the solid the head wears (held props stop on it, body.js headWear) and the hair lengths bound to
+// the neck. Points are taken in the head's own frame, so a figure already posed gets the same shell as a fresh build. A
+// builder that throws takes the staged group down with it; wearHair puts a staged group on, the old hair disposed. On a
+// figure (makeStick), the hair and hats swapped as a fresh build with spec.hair = fns would have them, the next pose placing
+// them: S.stageHair(fns) builds them off the figure (a wardrobe tucks them there), S.wearHair(staged) puts them on and cannot
+// fail, S.dropHair(staged) lets them go, S.bakeHair(fns) is the two in one
+function stageHair(hairG, fns) {
+  const group = new THREE.Group(); group.matrix.copy(hairG.matrix); group.matrixAutoUpdate = false;
+  try { for (const f of fns) group.add(f()); } catch (e) { disposeTree(group); throw e; }
+  group.updateMatrixWorld(true);
+  const inHead = o => { const m = o.matrix.clone(); for (let q = o.parent; q; q = q.parent) m.premultiply(q.matrix); return m; };
+  const crown = [], sheets = [], neckBound = []; group.traverse(o => { if (o.userData.neckBound) neckBound.push(o);
     if (!o.isMesh || o.material?.transparent || o.material?.blending === THREE.AdditiveBlending) return;
     const P = o.geometry.attributes.position, m = inHead(o), at = i => new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(m);
     if (!o.geometry.userData.sheet) { for (let i = 0; i < P.count; i++) crown.push(at(i)); return; }
     const I = o.geometry.index; for (let i = 0; i < (I ? I.count : P.count); i += 3) sheets.push([0, 1, 2].map(j => at(I ? I.getX(i + j) : i + j))); });
-  return { wornShell: headWear(crown, sheets, HA, HB), neckBound };
+  return { group, fns, wornShell: headWear(crown, sheets, HA, HB), neckBound };
+}
+function wearHair(hairG, staged) {
+  for (const o of [...hairG.children]) { hairG.remove(o); disposeTree(o); }
+  for (const o of [...staged.group.children]) hairG.add(o);
+  hairG.updateMatrixWorld(true);
 }
 // from the end of a build on: a repainted torso, or anything on the figure but a hand prop, is a costume put on it. A costume
 // keeps the girth it was put on at and is never taken off, so setGirth refuses a dressed figure (build it again instead)
@@ -665,7 +674,7 @@ export function makeStick(spec) {
   // hair and hats: one group fixed to the head (Kai 20/11: a cap that swung after the head's nods read as a wobble)
   const hairG = new THREE.Group(); head.add(hairG);
   hairG.position.y = HAT_LIFT; hairG.updateMatrix(); hairG.matrixAutoUpdate = false;
-  const first = bakeHair(head, hairG, spec.hair || []); let neckBound = first.neckBound;
+  let first; try { first = stageHair(hairG, spec.hair || []); } catch (e) { disposeTree(root); throw e; } wearHair(hairG, first); let neckBound = first.neckBound;
 
   const limbs = { armL: new Tube(16, LIMB_R), armR: new Tube(16, LIMB_R), legL: new Tube(18, LIMB_R), legR: new Tube(18, LIMB_R) };
   // hand mitt: reference hands are ~0.10 W across, about twice the arm line
@@ -687,8 +696,8 @@ export function makeStick(spec) {
 
   // (spec: the build a costume layer sizes itself from, kit/cast/wardrobe.js; parts.limbs: the drawn limb lines, root metres)
   const S = { root, spec, yaw: 0, hand: {}, parts: { head: headSolid, torso, toes, ankles, hands, face, marks: FR.group, hair: hairG, limbs: Object.fromEntries(Object.entries(limbs).map(([k, t]) => [k, t.mesh])) }, xmarks: [], props: {}, wornShell: first.wornShell };
-  // the hair and hats swapped on this figure, as a fresh build with spec.hair = fns would have them (the next pose places them)
-  S.bakeHair = fns => { ({ wornShell: S.wornShell, neckBound } = bakeHair(head, hairG, fns)); S.spec = { ...S.spec, hair: fns }; delete S.neckLm; };
+  S.stageHair = fns => stageHair(hairG, fns); S.dropHair = st => disposeTree(st.group); S.bakeHair = fns => S.wearHair(S.stageHair(fns));
+  S.wearHair = st => { wearHair(hairG, st); S.wornShell = st.wornShell; neckBound = st.neckBound; S.spec = { ...S.spec, hair: st.fns }; delete S.neckLm; };
   const inv = new THREE.Matrix4();
 
   // pos (Blender metres), and either yaw (deg, 0 = facing Blender -Y) or face (a Blender point to turn toward)

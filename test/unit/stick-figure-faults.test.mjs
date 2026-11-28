@@ -3,11 +3,12 @@
 // takes; a costume hat's flying twin lives under fig.root and never piles up; a costume that throws leaves nothing built
 // behind; a throwaway part cache can be cleared. Round 2: a figure-cost apply keeps where the figure stands and what it holds;
 // the cache drops idle shapes past its byte budget; createFigure refuses what person() refuses; the perf probe's steps are
-// all real changes on the cache they claim.
+// all real changes on the cache they claim. Round 3: lookOf and a name that is not a string; the cache walks any shape once.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import * as THREE from 'three';
 import { ROOT, hashFigure, recordingDocument } from './look-fingerprint.mjs';
 import { POSE } from './hair-swap.mjs';
 
@@ -15,7 +16,7 @@ globalThis.document = recordingDocument();
 const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
 const { wardrobe } = await S_('kit/cast/wardrobe.js');
 const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { PartCache } = await S_('engine/figure/cache.js');
-const { parseLook, LookError } = await S_('engine/figure/look.js'), { definePart } = await S_('engine/figure/part.js'), { HOOKS } = await S_('engine/play.js');
+const { parseLook, LookError } = await S_('engine/figure/look.js'), { definePart, defineCatalog } = await S_('engine/figure/part.js'), { HOOKS } = await S_('engine/play.js');
 const { TOON_HAIR } = await S_('kit/cast/parts/hair.js'), { hairShape } = await S_('kit/cast/hair.js'), { lookOf } = await S_('kit/cast/legacy.js');
 const { inspect } = await S_('engine/figure/inspect.js'), { swapSeries, seriesFaults } = await S_('tools/run/swapseries.mjs');
 
@@ -169,4 +170,47 @@ test('the perf-swap schedule: every step a real change, warm on the warm cache, 
   for (const st of STYLES) await q.go(st, {});
   for (const st of [...STYLES.slice(1), STYLES[0]]) { old.warm.push(await q.go(st, {})); old.cold.push(await q.go(STYLES[(STYLES.indexOf(st) + 1) % 3], { cold: true })); }
   assert.ok(seriesFaults(old).some(f => /warm \d: (empty plan|on the cold cache)/.test(f)), 'the round 1 schedule is caught');
+});
+
+test('lookOf reads a name that is not a string as opaque, with no name', () => {
+  const look = lookOf({ name: 42, shirt: [0.2, 0.3, 0.4] }, CATALOG);
+  assert.equal(look.opaque, true); assert.equal(look.name, undefined);
+});
+
+test('the part cache counts and disposes a geometry once, however deep it sits or often it is named, in a shape with a cycle', () => {
+  const g = new THREE.BoxGeometry(), sh = { a: { b: { c: { d: { e: { f: g } } } } }, again: g }; sh.self = sh;
+  const P = definePart({ name: 'deep', slot: 'head', label: 'Deep', params: { k: { kind: 'enum', label: 'K', values: ['x'], default: 'x', cost: 'dress', shape: true } }, shape: () => sh, dress: () => new THREE.Group() });
+  const cache = new PartCache(), { key } = cache.acquire(P, { k: 'x' }), own = Object.values(g.attributes).reduce((n, a) => n + a.array.byteLength, g.index.array.byteLength);
+  assert.equal(cache.bytes(), own);
+  const gone = watchDispose([g]); cache.release(key); cache.clear();
+  assert.equal(gone.size, 1);
+});
+
+test('a figure rebuild takes the new body\'s scale, as a fresh build does', () => {
+  const fig = createFigure(side(), CATALOG);
+  assert.ok(fig.apply({ body: { scale: 0.62 } }).ok);
+  const fresh = createFigure(fig.look, CATALOG);
+  assert.equal(fig.S.root.scale.x, 0.62); assert.equal(seen(fig.S), seen(fresh.S));
+  fig.dispose(); fresh.dispose();
+});
+
+test('a rebuild and dispose() never dispose the face mark plane and texture every figure shares', () => {
+  const A = createFigure(side(), CATALOG), B = createFigure(side(), CATALOG), cam = [0, -4, 1.6];
+  for (const f of [A, B]) f.S.face({ t: 0, expr: 'sleep', cam });
+  const cards = []; B.root.traverse(o => o.userData.sharedMap && cards.push(o));
+  assert.ok(cards.length, 'the sleep face shows a zzz card');
+  const gone = watchDispose(cards.flatMap(o => [o.geometry, o.material.map]));
+  assert.ok(A.apply({ body: { shirt: [0.2, 0.3, 0.4] } }).ok); A.dispose();
+  assert.equal(gone.size, 0);
+  B.dispose();
+});
+
+test('apply refuses a stage-cost change, and inspect lists a refused pair instead of throwing', () => {
+  const P = definePart({ name: 'lamp', slot: 'head', label: 'Lamp', params: { on: { kind: 'bool', label: 'On', default: false, cost: 'stage' } }, build: () => new THREE.Group() });
+  const cat = defineCatalog({ slots: CATALOG.slots, parts: [...Object.values(CATALOG.parts), P], check: CATALOG.check });
+  const fig = createFigure({ ...side(), parts: { ...side().parts, head: { part: 'lamp' } } }, cat), r = fig.apply({ parts: { head: { params: { on: true } } } });
+  assert.deepEqual([r.ok, r.field], [false, 'parts.head']); assert.equal(fig.look.parts.head.params.on, false);
+  fig.dispose();
+  const bad = { ...parseLook(side(), CATALOG), body: { motionBody: 'heavy', faceAge: 'child' } };
+  assert.match(inspect(bad, CATALOG).problems.join(), /face\|child\|heavy: untested/);
 });

@@ -17,7 +17,7 @@ export function fromFactory({ name, slot, label, factory, params }) {
   });
 }
 
-const opaque = (cat, spec, body, why) => ({ v: 1, ...(spec.name !== undefined && { name: spec.name }), body, parts: { [cat.slots[0]]: { part: LEGACY_CLOSURE, params: { why } } }, opaque: true });
+const opaque = (cat, spec, body, why) => ({ v: 1, ...(typeof spec.name === 'string' && { name: spec.name }), body, parts: { [cat.slots[0]]: { part: LEGACY_CLOSURE, params: { why } } }, opaque: true });
 const isJson = v => v === null || ['boolean', 'string'].includes(typeof v) || Number.isFinite(v) || (Array.isArray(v) ? v.every(isJson) : Object.getPrototypeOf(v ?? 0) === Object.prototype && Object.values(v).every(x => x === undefined || isJson(x)));
 
 export function lookOf(spec, cat) {
