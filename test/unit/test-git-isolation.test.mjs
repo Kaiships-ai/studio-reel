@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROOT } from '../../kit/env.mjs';
 import { runFiles } from '../tier.mjs';
-import { noGitEnv } from '../../tools/run/git-env.mjs';
+import { noGitEnv, preflightEnv } from '../../tools/run/git-env.mjs';
 
 const clean = noGitEnv();
 const CARELESS = `import test from 'node:test'; import { execFileSync } from 'node:child_process'; import { mkdtempSync } from 'node:fs';
@@ -38,12 +37,36 @@ test('the test runner hides the hook\'s GIT_DIR, so a careless test commits only
   }
 });
 
-test('the pre-push hook runs its checks without git\'s GIT_* variables', () => {
-  assert.match(readFileSync(join(ROOT, '.githooks/pre-push'), 'utf8'), /import \{ noGitEnv \} from '\.\.\/tools\/run\/git-env\.mjs'[\s\S]*spawnSync\([^\n]*env: noGitEnv\(\)/);
+const CONFIGURED = `import test from 'node:test'; import assert from 'node:assert/strict'; import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+test('git in a temp repo has no core.worktree', () => {
+  const d = mkdtempSync(join(tmpdir(), 'configured-'));
+  execFileSync('git', ['init', '-q'], { cwd: d });
+  assert.equal(spawnSync('git', ['config', '--get-all', 'core.worktree'], { cwd: d, encoding: 'utf8' }).stdout, '');
+});`;
+
+test('a push\'s git -c core.worktree=... never reaches a test\'s git; control: it does without the runner', async () => {
+  const box = mkdtempSync(join(tmpdir(), 'git-cfg-')), fixture = join(box, 'configured.test.mjs');
+  writeFileSync(fixture, CONFIGURED);
+  const pushed = { GIT_CONFIG_PARAMETERS: "'core.worktree'='/elsewhere'", GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.worktree', GIT_CONFIG_VALUE_0: '/elsewhere2' };
+  const saved = Object.fromEntries([...Object.keys(pushed), 'NODE_TEST_CONTEXT'].map(k => [k, process.env[k]]));
+  Object.assign(process.env, pushed);
+  delete process.env.NODE_TEST_CONTEXT;
+  try {
+    const [r] = await runFiles([fixture], { jobs: 1, root: box });
+    assert.match(r.out, /pass 1\b/, r.out);
+    const control = spawnSync(process.execPath, ['--test', fixture], { cwd: box, env: process.env, encoding: 'utf8' });
+    assert.match(control.stdout, /fail 1\b/, 'control: the same test with the push\'s config left set sees core.worktree');
+  } finally {
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    rmSync(box, { recursive: true, force: true });
+  }
 });
 
-test('noGitEnv drops what locates a repository and keeps how git reaches origin and the push\'s git -c config', () => {
-  const gone = Object.fromEntries(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE', 'GIT_QUARANTINE_PATH'].map(k => [k, '/x']));
-  const kept = { GIT_SSH_COMMAND: 'ssh -i k', GIT_ASKPASS: '/a', GIT_CONFIG_PARAMETERS: "'core.hooksPath'='/abs'", GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/abs', HOME: '/h' };
-  assert.deepEqual(noGitEnv({ ...gone, ...kept }), kept);
+test('noGitEnv keeps only how git reaches origin; preflightEnv also keeps the push\'s git -c config', () => {
+  const locate = Object.fromEntries(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_QUARANTINE_PATH', 'GIT_CONFIG_GLOBAL', 'GIT_EXEC_PATH'].map(k => [k, '/x']));
+  const transport = { GIT_SSH: '/s', GIT_SSH_COMMAND: 'ssh -i k', GIT_ASKPASS: '/a', HOME: '/h' };
+  const config = { GIT_CONFIG_PARAMETERS: "'core.hooksPath'='/abs'", GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/abs' };
+  assert.deepEqual(noGitEnv({ ...locate, ...transport, ...config }), transport);
+  assert.deepEqual(preflightEnv({ ...locate, ...transport, ...config }), { ...transport, ...config });
 });

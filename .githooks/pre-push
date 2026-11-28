@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { noGitEnv } from '../tools/run/git-env.mjs';
+import { noGitEnv, preflightEnv } from '../tools/run/git-env.mjs';
 
 const CI = {
   unit: 'node test/tier.mjs fast',
@@ -33,9 +33,9 @@ process.chdir(root);
 const pushes = readFileSync(0, 'utf8').split('\n').filter(Boolean);
 if (pushes.length && pushes.every(l => /^\S+ 0{40,} /.test(l))) process.exit(0);
 
-const exec = (cmd, input) => {
+const exec = (cmd, input, env) => {
   const [bin, ...args] = cmd.split(' ');
-  const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { encoding: 'utf8', input, env: noGitEnv() });
+  const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { encoding: 'utf8', input, env });
   return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}` };
 };
 
@@ -56,7 +56,7 @@ if (!changed) console.log(`pre-push: ${BASE} not found locally, skipping the cov
 
 const t0 = Date.now();
 for (const [name, cmd, input, fn] of steps) {
-  const t = Date.now(), r = fn ? await fn() : exec(cmd, input);
+  const t = Date.now(), r = fn ? await fn() : exec(cmd, input, name === 'preflight' ? preflightEnv() : noGitEnv());   // only preflight sees the push's git -c config
   console.log(`${r.ok ? '✓' : '✗'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
   if (!r.ok) { console.error(`\n${cmd ?? name}\n${r.out}\npre-push: blocked. Fix it, or push anyway with: git push --no-verify`); process.exit(1); }
 }

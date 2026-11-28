@@ -19,20 +19,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STRAY = `(trap '' TERM; exec sleep 60) & echo $! > "$JOB_OUT/stray"`;
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-function mutant(dir, from, to) {
+function mutant(from, to) {
   const src = readFileSync(SELF, 'utf8');
   assert.ok(src.includes(from), `the control's line is gone from projob.mjs: ${from}`);
-  mkdirSync(dir);
-  writeFileSync(join(dir, 'projob.mjs'), src.replace(from, to).replace(/from '\.\/([a-z-]+\.mjs)'/g, (_, f) => `from '${pathToFileURL(join(ROOT, 'tools/run', f)).href}'`));
-  return join(dir, 'projob.mjs');
+  return src.replace(from, to);
 }
 
-async function scenario(self) {
-  const box = mkdtempSync(join(tmpdir(), 'projob-')), repo = join(box, 'repo'), slots = join(box, 'slots');
+// add runs only from the checkout's own tools/run, so each scenario's checkout gets its copy of projob.mjs there
+async function scenario(src) {
+  const box = mkdtempSync(join(tmpdir(), 'projob-')), repo = join(box, 'repo'), slots = join(box, 'slots'), self = join(repo, 'tools/run/projob.mjs');
   const env = { ...noGitEnv(), PATH: `${dirname(bin)}${delimiter}${process.env.PATH}`, PUEUE_CONFIG_PATH: join(box, 'pueue.yml'), PRO_CHECKOUT: repo, PRO_WORKTREES: slots };
-  mkdirSync(repo); mkdirSync(join(box, 'run'));
+  mkdirSync(join(repo, 'tools/run'), { recursive: true }); mkdirSync(join(box, 'run'));
   const git = (...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: repo, env, encoding: 'utf8' }).stdout.trim();
-  git('init', '-q'); writeFileSync(join(repo, 'README'), 'x'); git('add', '.'); git('commit', '-qm', 'x');
+  git('init', '-q'); writeFileSync(join(repo, 'README'), 'x'); git('add', 'README'); git('commit', '-qm', 'x');
+  writeFileSync(self, src.replace(/from '\.\/([a-z-]+\.mjs)'/g, (_, f) => `from '${pathToFileURL(join(ROOT, 'tools/run', f)).href}'`));
   const sha = git('rev-parse', 'HEAD');
   writeFileSync(env.PUEUE_CONFIG_PATH, `shared:\n  pueue_directory: ${box}/state\n  runtime_directory: ${box}/run\n  unix_socket_path: ${box}/run/pueue.sock\ndaemon:\n  callback: "'${process.execPath}' '${self}' done {{ id }}"\n`);
   const daemon = spawn(bin, [], { env, stdio: 'ignore' });
@@ -91,11 +91,7 @@ async function scenario(self) {
 }
 
 test('jobs run through pueued: a group runs its limit at once, every job ends DONE or FAILED, {out} and slots hold; the control fails', { skip: !bin && 'pueued is not on PATH (brew install pueue): this runs on the Mac Pro', timeout: 120000 }, async () => {
-  const box = mkdtempSync(join(tmpdir(), 'projob-mutants-'));
-  try {
-    const noClean = mutant(join(box, 'b'), "['clean', '-ffdxq'], ", '');
-    const [real, b] = await Promise.allSettled([scenario(SELF), scenario(noClean)]);
-    assert.equal(real.status, 'fulfilled', real.reason?.stack);
-    assert.match(String(b.reason?.message), /the slot was reset between jobs/, 'control: a reset without git clean must fail');
-  } finally { rmSync(box, { recursive: true, force: true }); }
+  const [real, b] = await Promise.allSettled([scenario(readFileSync(SELF, 'utf8')), scenario(mutant("['clean', '-ffdxq'], ", ''))]);
+  assert.equal(real.status, 'fulfilled', real.reason?.stack);
+  assert.match(String(b.reason?.message), /the slot was reset between jobs/, 'control: a reset without git clean must fail');
 });

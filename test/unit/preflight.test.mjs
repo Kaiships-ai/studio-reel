@@ -3,12 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { depsOff, facts, journeyChecks, problems } from '../../tools/run/preflight.mjs';
-import { noGitEnv } from '../../tools/run/git-env.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -27,11 +26,25 @@ test('the relative .githooks passes the CLI; control: the absolute path of F9 fa
   assert.match(bad.stderr, /fix: git config core.hooksPath .githooks/);
 });
 
-test('control: a push run as git -c core.hooksPath=/abs push still fails preflight through the hook\'s noGitEnv', () => {
-  const env = noGitEnv({ ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_CONFIG_PARAMETERS: "'core.hooksPath'='/Users/kienbeovl/Desktop/kaiships/studio-reel/.githooks'" });
-  const r = spawnSync(process.execPath, ['tools/run/preflight.mjs'], { cwd: ROOT, encoding: 'utf8', env });
-  assert.equal(r.status, 1, r.stderr);
-  assert.match(r.stderr, /✗ preflight hooks: core.hooksPath is \/Users\/kienbeovl\/Desktop/);
+// The hook itself, in a temp repo holding the hook, preflight and a stub test tier that records the GIT_* it got
+test('the pre-push hook under git -c core.hooksPath=/abs fails preflight; control: without it the tests run with no GIT_*', () => {
+  const box = mkdtempSync(join(tmpdir(), 'hook-')), seen = join(box, 'seen.json');
+  try {
+    for (const f of ['.githooks/pre-push', 'tools/run/preflight.mjs', 'tools/run/git-env.mjs', 'kit/env.mjs']) { mkdirSync(dirname(join(box, f)), { recursive: true }); copyFileSync(join(ROOT, f), join(box, f)); }
+    mkdirSync(join(box, 'test'));
+    writeFileSync(join(box, 'test/tier.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(seen)}, JSON.stringify(Object.keys(process.env).filter(k => k.startsWith('GIT_'))));`);
+    spawnSync('git', ['init', '-q'], { cwd: box, env: clean }); spawnSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: box, env: clean });
+    const push = cfg => spawnSync(process.execPath, ['.githooks/pre-push'], { cwd: box, encoding: 'utf8', input: `refs/heads/x ${'1'.repeat(40)} refs/heads/x ${'0'.repeat(40)}\n`,
+      env: { ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_DIR: join(box, '.git'), GIT_CONFIG_PARAMETERS: cfg } });
+    const bad = push("'core.hooksPath'='/Users/kienbeovl/Desktop/kaiships/studio-reel/.githooks'");
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+    assert.match(bad.stdout, /✗ preflight/);
+    assert.match(bad.stderr, /✗ preflight hooks: core.hooksPath is \/Users\/kienbeovl\/Desktop/);
+    assert.ok(!existsSync(seen), 'the push stopped before the tests');
+    const ok = push("'user.name'='t'");
+    assert.match(ok.stdout, /✓ preflight[\s\S]*✓ unit tests/, ok.stdout + ok.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(seen, 'utf8')), [], 'the test step got neither GIT_DIR nor the push\'s git -c config');
+  } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
 test('a clean checkout passes; an unset hooksPath or another relative folder fails', () => {

@@ -5,7 +5,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { constants, homedir, userInfo } from 'node:os';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { noGitEnv } from './git-env.mjs';
@@ -23,6 +23,13 @@ export function call(bin, a, { timeout = 30000, cwd, env = noGitEnv() } = {}) {
   if (r.error?.code === 'ETIMEDOUT') throw new Error(`${what}: timed out after ${timeout / 1000} s`);
   return Object.assign(r, { what });
 }
+const callAsync = (bin, a, { timeout, cwd, env }) => new Promise((ok, no) => {
+  const what = `${bin} ${a.join(' ')}`, p = spawn(bin, a, { cwd, env: { ...env, GIT_TERMINAL_PROMPT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] }), out = { stdout: '', stderr: '' };
+  p.stdout.on('data', d => out.stdout += d); p.stderr.on('data', d => out.stderr += d);
+  const t = setTimeout(() => { p.kill('SIGKILL'); no(new Error(`${what}: timed out after ${timeout / 1000} s`)); }, timeout);
+  p.on('error', e => { clearTimeout(t); no(new Error(`${what}: ${e.message}`)); });
+  p.on('close', (code, sig) => { clearTimeout(t); ok({ ...out, status: code ?? 128 + constants.signals[sig], what }); });
+});
 const must = r => { if (r.status !== 0) throw new Error(`${r.what}: ${(r.stderr || r.error?.message || '').trim()}`); return r.stdout; };
 const pueue = (...a) => must(call('pueue', a)), daemon = (run = pueue) => JSON.parse(run('status', '--json'));
 const config = () => process.env.PUEUE_CONFIG_PATH || join(homedir(), 'Library/Application Support/pueue/pueue.yml');
@@ -64,11 +71,12 @@ export function add(repo, job, run = pueue) {
   return dir;
 }
 
-export function resetSlot(slot, sha, env = noGitEnv(), ms = { git: 60000, fetch: 300000 }) {
-  const git = (a, timeout = ms.git) => call('git', a, { cwd: slot, env, timeout });
-  rmSync(join(must(git(['rev-parse', '--absolute-git-dir'])).trim(), 'index.lock'), { force: true });
-  if (git(['cat-file', '-e', `${sha}^{commit}`]).status !== 0) must(git(['fetch', '-q', 'origin', sha], ms.fetch));
-  for (const a of [['reset', '-q', '--hard'], ['clean', '-ffdxq'], ['checkout', '-q', '--detach', sha]]) must(git(a));
+// async, so a stop can reach a git call of the reset like any process of the job
+export async function resetSlot(slot, sha, env = noGitEnv(), ms = { git: 60000, fetch: 300000 }) {
+  const git = (a, timeout = ms.git) => callAsync('git', a, { cwd: slot, env, timeout });
+  rmSync(join(must(await git(['rev-parse', '--absolute-git-dir'])).trim(), 'index.lock'), { force: true });
+  if ((await git(['cat-file', '-e', `${sha}^{commit}`])).status !== 0) must(await git(['fetch', '-q', 'origin', sha], ms.fetch));
+  for (const a of [['reset', '-q', '--hard'], ['clean', '-ffdxq'], ['checkout', '-q', '--detach', sha]]) must(await git(a));
 }
 
 export function linkSlot(repo, slot) {
@@ -94,34 +102,42 @@ export function tail(f, n, bytes = 16384) {
 }
 
 // pueued spawns each task in a process group of its own
-export function group() {
+export const pgidOf = pid => { const r = spawnSync('ps', ['-o', 'pgid=', '-p', String(pid)], { encoding: 'utf8', timeout: 10000 }), g = Number(r.stdout?.trim()); return r.status === 0 && g > 0 ? g : null; };
+export function group(pg) {
   const r = spawnSync('ps', ['-A', '-o', 'pid=,pgid=,stat='], { encoding: 'utf8', timeout: 10000 });
   if (r.error || r.status !== 0) return null;
-  const rows = (r.stdout || '').split('\n').map(l => l.trim().split(/\s+/)).filter(row => row.length === 3), pg = rows.find(([p]) => Number(p) === process.pid)?.[1];
-  return pg ? rows.filter(([p, g, s]) => g === pg && !s.startsWith('Z') && ![process.pid, process.ppid, r.pid].includes(Number(p))).map(([p]) => Number(p)) : null;
+  const rows = (r.stdout || '').split('\n').map(l => l.trim().split(/\s+/)).filter(row => row.length === 3);
+  return rows.filter(([p, g, s]) => Number(g) === pg && !s.startsWith('Z') && ![process.pid, process.ppid, r.pid].includes(Number(p))).map(([p]) => Number(p));
 }
 const signal = (pids, sig) => { for (const p of pids) try { process.kill(p, sig); } catch (e) { if (e.code !== 'ESRCH') throw e; } };
 
-function exec(repo, id) {
+async function exec(repo, id) {
   const dir = jobDir(repo, id), job = load(repo, id), slotName = `${process.env.PUEUE_GROUP}-${process.env.PUEUE_WORKER_ID}`, slot = join(proWorktrees(), slotName);
-  const log = openSync(join(dir, 'run.log'), 'a'), say = s => writeSync(log, `[projob ${new Date().toISOString()}] ${s}\n`);
+  const log = openSync(join(dir, 'run.log'), 'a'), say = s => writeSync(log, `[projob ${new Date().toISOString()}] ${s}\n`), pgid = pgidOf(process.pid);
   say(`${id} · ${job.kind} · ${slotName} · ${job.sha} · ${JSON.stringify(job.cmd)}`);
-  try { resetSlot(slot, job.sha); linkSlot(repo, slot); } catch (e) { say(existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`); process.exit(1); }
-  save(dir, { ...job, slot: slotName });
-  let child, deadline = 0, ended = false, stopped = false;
-  const term = () => { deadline ||= Date.now() + GRACE_MS; signal(group() ?? (ended ? [] : [child.pid]), 'SIGTERM'); };
-  const kill = (left = group()) => { if (left?.length !== 0) say(left ? `SIGKILL to ${left.length} processes` : 'ps gave no answer: nothing got SIGKILL'); signal(left ?? [], 'SIGKILL'); };
+  if (!SLOTS.includes(slotName)) { say(`worker ${slotName} has no slot (GROUPS gives ${SLOTS.join(' ')}): pueue's limits differ from projob.mjs, run node tools/run/projob.mjs setup`); process.exit(1); }
+  if (!pgid) { say('ps gave no answer: the job\'s process group is unknown, so it could not be stopped; the job did not start'); process.exit(1); }
+  let child, deadline = 0, ended = false, stopped = false, ownTerms = 0;
+  // ps with no answer: the whole group gets the signal, this runner with it (a SIGKILL then ends the job FAILED Killed)
+  const send = (pids, sig) => { if (pids) return signal(pids, sig); if (sig === 'SIGTERM') ownTerms++; process.kill(-pgid, sig); };
+  const term = () => { deadline ||= Date.now() + GRACE_MS; send(group(pgid), 'SIGTERM'); };
+  const kill = (left = group(pgid)) => { if (left?.length !== 0) say(left ? `SIGKILL to ${left.length} processes` : 'ps gave no answer: SIGKILL to the whole process group, this runner with it'); send(left, 'SIGKILL'); };
   const stop = why => { stopped = true; if (deadline || ended) return; say(`${why}: SIGTERM to the job's process group, SIGKILL in 15 s`); term(); setTimeout(kill, GRACE_MS); };
   const finish = (code, what) => {
     if (ended) return;
     ended = true;
-    const left = group();
+    const left = group(pgid);
     say(left?.length === 0 ? what : `${what}; ${left ? `${left.length} processes left` : 'ps gave no answer'}: SIGTERM to the job's process group, SIGKILL in 15 s`);
     if (left?.length !== 0) term();
-    setInterval(() => { if (Date.now() < deadline && group()?.length !== 0) return; kill(); process.exit(stopped ? 143 : code); }, 200);
+    setInterval(() => { if (Date.now() < deadline && group(pgid)?.length !== 0) return; kill(); process.exit(stopped ? 143 : code); }, 200);
   };
-  process.on('SIGTERM', () => stop('SIGTERM'));
+  process.on('SIGTERM', () => { if (ownTerms) ownTerms--; else stop('SIGTERM'); });
   setTimeout(() => stop(`timeout after ${job.timeout} min`), job.timeout * 60000).unref();
+  try { await resetSlot(slot, job.sha); linkSlot(repo, slot); } catch (e) {
+    return finish(1, stopped ? `stopped during the slot reset: ${e.message}` : existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`);
+  }
+  if (stopped) return finish(1, 'stopped during the slot reset, the job did not start');
+  save(dir, { ...job, slot: slotName });
   child = spawn(job.cmd[0], withOut(job.cmd.slice(1), job.out), { cwd: slot, env: { ...noGitEnv(), JOB_ID: id, JOB_OUT: job.out }, stdio: ['ignore', log, log] });
   child.on('error', e => finish(127, `could not start: ${e.message}`));
   child.on('close', (code, sig) => finish(code ?? 128 + constants.signals[sig], `exit ${code ?? sig}`));
@@ -134,6 +150,9 @@ export function done(taskId, run = pueue) {
   rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
   writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
 }
+
+export const drift = st => Object.entries(GROUPS).filter(([g, { parallel }]) => st.groups[g]?.parallel_tasks !== parallel)
+  .map(([g, { parallel }]) => `WARNING: pueue ${st.groups[g] ? `runs ${g} ${st.groups[g].parallel_tasks} at a time` : `has no group ${g}`}, GROUPS in projob.mjs says ${parallel}: run node tools/run/projob.mjs setup\n`).join('');
 
 export function board(st, infoByLabel, now = Date.now()) {
   const ts = Object.values(st.tasks).filter(t => Object.hasOwn(GROUPS, t.group)).sort((a, b) => a.id - b.id), j = t => infoByLabel[t.label] || {};
@@ -165,16 +184,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const [sub, ...rest] = process.argv.slice(2), repo = proCheckout();
   const run = {
     add() {
-      if (SELF.startsWith(proWorktrees() + sep)) throw new Error(`run add from ${repo}: a slot is reset under its job`);
+      const real = p => { try { return realpathSync(p); } catch { return p; } };
+      if (real(dirname(SELF)) !== real(join(repo, 'tools/run'))) throw new Error(`run ${join(repo, 'tools/run/projob.mjs')} add, not ${SELF}: the task runs the projob.mjs that filed it, and only the checkout's copy stays put`);
       const job = parse(rest);
       console.log(`${job.id} queued in ${job.kind}: ${add(repo, job)}`);
     },
     exec: () => exec(repo, rest[0]), done: () => done(rest[0]), setup: () => setup(repo),
     status() {
       const st = daemon(), live = Object.values(st.tasks).filter(t => t.label && ['Running', 'Paused'].includes(stateOf(t)));
-      console.log(unhooked() + board(st, Object.fromEntries(live.map(t => [t.label, jobInfo(repo, t.label)]))));
+      console.log(unhooked() + drift(st) + board(st, Object.fromEntries(live.map(t => [t.label, jobInfo(repo, t.label)]))));
     },
   }[sub];
   if (!run) { console.error('usage: node tools/run/projob.mjs add|status|setup (see the top of the file)'); process.exitCode = 2; }
-  else try { run(); } catch (e) { console.error(`projob: ${e.message}`); process.exitCode = 1; }
+  else Promise.resolve().then(run).catch(e => { console.error(`projob: ${e.message}`); process.exitCode = 1; });
 }

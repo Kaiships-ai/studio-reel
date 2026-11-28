@@ -1,5 +1,8 @@
-// git hands a hook GIT_DIR and friends: a child that runs git of its own (a test in a temp repo, a slot reset) must not inherit
-// what locates a repository. Everything else stays: how git reaches origin (GIT_SSH_COMMAND, GIT_ASKPASS) and the push's
-// `git -c` config (GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT), which preflight must see.
-const LOCATE = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE', 'GIT_QUARANTINE_PATH'];
-export const noGitEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !LOCATE.includes(k)));
+// git hands a hook GIT_DIR, and a push run as `git -c k=v push` hands it GIT_CONFIG_PARAMETERS: a child that runs git of its own
+// (a test in a temp repo, a slot reset, a job) must see neither, or its git works on the pushed repository or with its config.
+// Only how git reaches origin stays. preflight is the one step that must see the push's `git -c` config (core.hooksPath).
+const TRANSPORT = ['GIT_SSH', 'GIT_SSH_COMMAND', 'GIT_ASKPASS'];
+const CONFIG = /^GIT_CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)$/;
+const keep = (env, ok) => Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('GIT_') || TRANSPORT.includes(k) || ok(k)));
+export const noGitEnv = (env = process.env) => keep(env, () => false);
+export const preflightEnv = (env = process.env) => keep(env, k => CONFIG.test(k));

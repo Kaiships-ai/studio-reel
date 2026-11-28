@@ -5,7 +5,7 @@ import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSyn
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { add, board, call, claim, done, group, linkSlot, outcome, parse, resetSlot, SLOTS, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
+import { add, board, call, claim, done, drift, group, linkSlot, outcome, parse, pgidOf, resetSlot, SLOTS, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -97,6 +97,22 @@ test('{out} becomes the out folder in every argument, nothing else changes', () 
 const task = (id, group, state) => ({ id, group, label: `j${id}`, status: { [state]: { enqueued_at: '2026-11-29T10:00:00+07:00', start: '2026-11-29T10:00:01+07:00' } } });
 const st = (tasks, paused = []) => ({ tasks: Object.fromEntries(tasks.map(t => [t.id, t])), groups: Object.fromEntries(['gpu', 'cpu', 'light', 'ctl'].map(g => [g, { status: paused.includes(g) ? 'Paused' : 'Running', parallel_tasks: 2 }])) });
 
+test('status warns when pueue runs a group at another limit than GROUPS, or lacks it', () => {
+  assert.equal(drift(st([])), 'WARNING: pueue runs cpu 2 at a time, GROUPS in projob.mjs says 3: run node tools/run/projob.mjs setup\n');
+  assert.equal(drift({ groups: { gpu: { parallel_tasks: 2 }, cpu: { parallel_tasks: 3 } } }), 'WARNING: pueue has no group light, GROUPS in projob.mjs says 2: run node tools/run/projob.mjs setup\n');
+  assert.equal(drift({ groups: { gpu: { parallel_tasks: 2 }, cpu: { parallel_tasks: 3 }, light: { parallel_tasks: 2 } } }), '');
+});
+
+test('add runs only from the checkout\'s own tools/run, never from a slot or another copy', () => {
+  const box = tmp();
+  try {
+    const r = spawnSync(process.execPath, [join(ROOT, 'tools/run/projob.mjs'), 'add', ...ok], { encoding: 'utf8', env: { ...noGitEnv(), PRO_CHECKOUT: box } });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /projob: run .*tools\/run\/projob\.mjs add, not .*: the task runs the projob\.mjs that filed it/);
+    assert.ok(!existsSync(join(box, 'films')), 'nothing was claimed');
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
 test('a finished task leaves DONE or FAILED with its exit or how it ended', () => {
   const done = r => ({ status: { Done: { result: r } } });
   assert.deepEqual(outcome(done('Success')), { file: 'DONE', text: 'exit 0' });
@@ -122,7 +138,7 @@ test('a stashed or locked task, or one in any other state, shows under a heading
   for (const want of ['STASHED 2', '  j1  gpu', '  j3  light', 'LOCKED 1', '  j2  cpu', 'WEIRD 1', '  j4  gpu']) assert.ok(lines.includes(want), `${want}\n${lines.join('\n')}`);
 });
 
-test('a slot reset leaves the sha and the three links again, nothing from the last job', () => {
+test('a slot reset leaves the sha and the three links again, nothing from the last job', async () => {
   const box = tmp(), repo = join(box, 'repo'), slot = join(box, 'gpu-0'), env = noGitEnv();
   const git = (cwd, ...a) => { const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   try {
@@ -135,7 +151,7 @@ test('a slot reset leaves the sha and the three links again, nothing from the la
     for (const k of ['films', 'node_modules', '.pixi']) { mkdirSync(join(repo, k)); writeFileSync(join(repo, k, 'keep'), k); symlinkSync(join(repo, k), join(slot, k)); }
     writeFileSync(join(slot, 'a.txt'), 'edited'); writeFileSync(join(slot, 'junk.txt'), 'x'); writeFileSync(join(slot, 'render.log'), 'ignored');
     mkdirSync(join(slot, 'out/deep'), { recursive: true }); writeFileSync(join(git(slot, 'rev-parse', '--absolute-git-dir'), 'index.lock'), '');
-    resetSlot(slot, second);
+    await resetSlot(slot, second);
     linkSlot(repo, slot);
     assert.equal(git(slot, 'rev-parse', 'HEAD'), second);
     assert.equal(readFileSync(join(slot, 'a.txt'), 'utf8'), 'two');
@@ -145,13 +161,13 @@ test('a slot reset leaves the sha and the three links again, nothing from the la
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
-test('a git call that hangs fails the reset with a timeout, and git never prompts', () => {
+test('a git call that hangs fails the reset with a timeout, and git never prompts', async () => {
   const box = tmp(), bin = join(box, 'bin'), seen = join(box, 'prompt');
   try {
     mkdirSync(bin); mkdirSync(join(box, 'slot'));
     writeFileSync(join(bin, 'git'), `#!/bin/sh\necho "$GIT_TERMINAL_PROMPT" > '${seen}'\nexec sleep 5\n`); chmodSync(join(bin, 'git'), 0o755);
     const t0 = Date.now();
-    assert.throws(() => resetSlot(join(box, 'slot'), SHA, { ...noGitEnv(), PATH: `${bin}${delimiter}${process.env.PATH}` }, { git: 1500, fetch: 1500 }), /git rev-parse --absolute-git-dir: timed out after 1.5 s/);
+    await assert.rejects(resetSlot(join(box, 'slot'), SHA, { ...noGitEnv(), PATH: `${bin}${delimiter}${process.env.PATH}` }, { git: 1500, fetch: 1500 }), /git rev-parse --absolute-git-dir: timed out after 1.5 s/);
     assert.ok(Date.now() - t0 < 4500, 'it did not wait for git');
     assert.equal(readFileSync(seen, 'utf8').trim(), '0');
   } finally { rmSync(box, { recursive: true, force: true }); }
@@ -200,10 +216,11 @@ test('a pueue call that hangs fails after its timeout, naming the call', () => {
 test('ps that gives no answer leaves the job\'s process group unknown, never empty', () => {
   const box = tmp(), path = process.env.PATH;
   try {
-    assert.ok(Array.isArray(group()) && !group().includes(process.pid), 'the real ps lists the group, less this process');
+    const pg = pgidOf(process.pid);
+    assert.ok(pg > 0 && Array.isArray(group(pg)) && !group(pg).includes(process.pid), 'the real ps lists the group, less this process');
     writeFileSync(join(box, 'ps'), '#!/bin/sh\n/bin/ps "$@"\nexit 1\n'); chmodSync(join(box, 'ps'), 0o755);
     process.env.PATH = `${box}${delimiter}${path}`;
-    assert.equal(group(), null);
+    assert.equal(group(pg), null);
   } finally { process.env.PATH = path; rmSync(box, { recursive: true, force: true }); }
 });
 
@@ -224,5 +241,37 @@ test('a job stopped by a SIGTERM exits 143, also when the SIGTERM comes after th
     const [late, plain] = await Promise.all([run(0, "trap '' TERM; R=$PPID; (sleep 1; kill -TERM $R; sleep 1) & exit 0"), run(1, "trap '' TERM; (sleep 1) & exit 0")]);
     assert.equal(late, 143, 'the SIGTERM came while the runner waited on what the command left behind');
     assert.equal(plain, 0);
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+test('a SIGTERM during the slot reset kills its git and ends the job 143; a worker with no slot is refused', async () => {
+  const box = tmp(), repo = join(box, 'repo'), slots = join(box, 'slots'), bin = join(box, 'bin'), pidFile = join(box, 'git.pid'), env = noGitEnv();
+  const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  const git = (...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: repo, env, encoding: 'utf8' }).stdout.trim();
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  try {
+    mkdirSync(repo); mkdirSync(bin); git('init', '-q'); writeFileSync(join(repo, 'README'), 'x'); git('add', '.'); git('commit', '-qm', 'x');
+    git('worktree', 'add', '-q', '--detach', join(slots, 'light-0'), 'HEAD');
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\nif [ "$1" = fetch ]; then echo $$ > '${pidFile}'; exec sleep 30; fi\nexec '${realGit}' "$@"\n`); chmodSync(join(bin, 'git'), 0o755);
+    const run = (id, worker) => {
+      claim(repo, parse(['--id', id, '--kind', 'light', '--sha', 'b'.repeat(40), '--film', '_kit', '--', 'true']));
+      const p = spawn(process.execPath, [join(ROOT, 'tools/run/projob.mjs'), 'exec', id], { detached: true, stdio: 'ignore',
+        env: { ...env, PATH: `${bin}${delimiter}${process.env.PATH}`, PRO_CHECKOUT: repo, PRO_WORKTREES: slots, PUEUE_GROUP: 'light', PUEUE_WORKER_ID: String(worker) } });
+      return { p, code: new Promise(r => p.on('exit', code => r(code))) };
+    };
+    const log = id => readFileSync(join(repo, 'films/_kit/jobs', id, 'run.log'), 'utf8');
+    const stray = run('no-slot', 7);
+    assert.equal(await stray.code, 1);
+    assert.match(log('no-slot'), /worker light-7 has no slot \(GROUPS gives gpu-0 .* light-1\): pueue's limits differ/);
+    const job = run('mid-fetch', 0);
+    for (let i = 0; i < 100 && !existsSync(pidFile); i++) await new Promise(r => setTimeout(r, 50));
+    const fetchPid = Number(readFileSync(pidFile, 'utf8'));
+    assert.ok(alive(fetchPid), 'the fake fetch is running');
+    const t0 = Date.now();
+    job.p.kill('SIGTERM');
+    assert.equal(await job.code, 143, log('mid-fetch'));
+    assert.ok(Date.now() - t0 < 10000, 'the stop did not wait for the SIGKILL 15 s later');
+    assert.ok(!alive(fetchPid), 'the git fetch is dead');
+    assert.match(log('mid-fetch'), /SIGTERM: SIGTERM to the job's process group[\s\S]*stopped during the slot reset: git fetch -q origin b{40}/);
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
