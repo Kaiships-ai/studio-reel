@@ -1,0 +1,62 @@
+# Mac Pro jobs on pueue
+
+The Mac Pro runs jobs in parallel where the machine allows it. [pueue](https://github.com/Nukesor/pueue) is the queue: its daemon `pueued` keeps the queue, the parallel limit of each group, a process group per task and the state of every task. `tools/run/projob.mjs` files a job, readies a slot for it and reads the daemon's state. It does not supervise processes.
+
+## Groups
+
+| Group | Parallel | Default timeout | For |
+|---|---|---|---|
+| `gpu` | 2 | 30 min | 720p render, lookbench, hairswap |
+| `cpu` | 3 | 60 min | `fits.mjs --hair`, heavy tests, ffmpeg, TTS |
+| `light` | 2 | 5 min | doctor, git, fast tests |
+
+The limits come from `GROUPS` in `projob.mjs`, measured on 29/11: two hairswaps at once take 10.55 s against 10.13 s alone, and three `stick-hair-body` runs take 210 s against 196 s alone.
+
+No job needs the machine to itself. Sheet captures, baselines and compares run as `gpu`: on 29/11 the PSNR between two captures run in parallel equaled the PSNR between two captures run alone, so a parallel run does not change the pixels. A timing bench compares trunk and head interleaved inside one job, so the load of the other jobs falls on both sides alike. Every `pueue` call has a 30 s timeout.
+
+## Jobs
+
+```sh
+node tools/run/projob.mjs add --id c3-hairswap-1405 --kind gpu --sha <40-hex sha on origin> --film hm-ep01 [--timeout 20] [--by c3-lead] \
+  -- node styles/stick-man/tools/run/lookbench.mjs hairswap --out {out}
+```
+
+- The id is `<stage>-<task>-<HHMM>`: lowercase `[a-z0-9-]`, at most 40 characters. The link `films/_jobs/<id>` claims it, so an id is never used twice.
+- The job's folder is `~/studio-reel-pro/films/<film>/jobs/<id>/`. It holds `job.json` (what was asked, and the slot), `run.log`, `out/` and, at the end, `DONE` or `FAILED` with the exit and the time taken. The callback writes the end file from the daemon's result, so a killed job gets one too.
+- `{out}` in any argument becomes the out folder. The job also gets `JOB_OUT` and `JOB_ID`.
+- A job runs in the slot `~/studio-reel-pro-jobs/<group>-<n>`, where `n` is the worker number pueue gives the task, so two running jobs never share a slot. There are seven slots: `gpu-0` `gpu-1`, `cpu-0` to `cpu-2`, `light-0` `light-1`. Before it starts, the slot is reset: a fetch if the sha is missing, `git reset --hard`, `git clean -ffdx` (it removes the `films`, `node_modules` and `.pixi` links too, never what they point at), `git checkout --detach <sha>`, and then the three links to the checkout's folders are made again. Each git call has a timeout (5 min for the fetch, 1 min for the rest), runs without `GIT_*` from the caller and never prompts; a reset that fails or times out ends the job `FAILED exit 1`, and `run.log` names the git call.
+- A timeout, or a SIGTERM to the runner, sends SIGTERM to the task's process group at once, then SIGKILL 15 s later. The runner exits only once the group is empty: when the command ends and leaves processes behind (a background child, one that ignores SIGTERM), they get SIGTERM, and SIGKILL if any is left 15 s later. `run.log` says how many got SIGKILL. If `ps` gives no answer, the runner waits the 15 s and says so in `run.log`. A job that a timeout or a SIGTERM stopped ends `FAILED exit 143`, even when the command exits 0 on the SIGTERM. `pueue kill -s SIGTERM <task>` stops a job the same way. A bare `pueue kill` sends SIGKILL, which gives the job no time to close its browser.
+- Run `add` from `~/studio-reel-pro`, never from a slot: the task runs the `projob.mjs` that filed it. If `pueue add` times out, the task may be queued anyway, so the id stays claimed: check `status` before you file the job again under a new id.
+- Every slot links the checkout's `node_modules` and `.pixi`. An install (`npm i`, `pixi install`, a Playwright browser) changes them under every running job, so run it in `~/studio-reel-pro` by hand while `status` shows `RUNNING 0`, never as a job.
+- Finished tasks stay in the daemon's state, with their environment. `pueue clean` drops them once their end files are written.
+
+`node tools/run/projob.mjs status` prints the groups, the running jobs (slot, age, log age, last log line), the queue of each group in order and the last 10 finished jobs. It is read from `pueue status --json`.
+
+## Set up the Pro (once)
+
+```sh
+brew install pueue
+mkdir -p ~/Library/Application\ Support/pueue
+cat > ~/Library/Application\ Support/pueue/pueue.yml <<EOF
+daemon:
+  callback: "PATH=$(dirname "$(command -v pueue)"):\$PATH $(command -v node) $HOME/studio-reel-pro/tools/run/projob.mjs done {{ id }}"
+EOF
+brew services start pueue            # pueued starts now and at every login
+cd ~/studio-reel-pro && git pull --ff-only
+node tools/run/projob.mjs setup      # the groups and the 7 slots (about 400 MB each)
+node tools/run/projob.mjs status
+```
+
+`setup` is safe to run again. It sets the limits again, adds a missing group or slot, starts each group (a group left paused would never run a job) and prints a `WARNING` when the callback is missing. A failed `git worktree add` stops `setup` with git's message. It does not touch other worktrees: `git worktree list` shows any old ones, such as `~/studio-reel-pro-slots/s1` to `s3`, to remove by hand. Smoke test:
+
+```sh
+node tools/run/projob.mjs add --id pro-smoke-$(date +%H%M) --kind light --sha $(git rev-parse HEAD) --film _kit -- node tools/run/preflight.mjs --pro
+node tools/run/projob.mjs status     # FINISHED shows the job DONE; its run.log is in films/_kit/jobs/<id>/
+```
+
+## Not covered
+
+- A process that leaves the task's process group (its own session, as a detached Chromium is) outlives `pueue kill`. SIGTERM gives the job's own cleanup a chance to stop it first.
+- If `pueued` itself is killed with SIGKILL, its tasks keep running, and after a restart the daemon lists them as `Killed`. launchd restarts the daemon. Check `ps` before you trust the board after a daemon crash.
+- pueue stores each task's environment in its state file (`~/Library/Application Support/pueue/state.json`), as the client had it when the task was added.
+- No message goes out when a job starts, ends or stalls, and there is no claude.ai status page yet. `status` is the board, and the end file is the signal.

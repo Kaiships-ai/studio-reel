@@ -4,6 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { noGitEnv } from '../tools/run/git-env.mjs';
 
 const CI = {
   unit: 'node test/tier.mjs fast',
@@ -34,7 +35,7 @@ if (pushes.length && pushes.every(l => /^\S+ 0{40,} /.test(l))) process.exit(0);
 
 const exec = (cmd, input) => {
   const [bin, ...args] = cmd.split(' ');
-  const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { encoding: 'utf8', input });
+  const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { encoding: 'utf8', input, env: noGitEnv() });
   return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}` };
 };
 
