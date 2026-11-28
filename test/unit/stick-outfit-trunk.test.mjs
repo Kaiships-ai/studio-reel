@@ -16,8 +16,8 @@ const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
 const play = await S_('engine/play.js'), engineHook = play.HOOKS?.costume;
 const { CATALOG, putOn } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { LookError, parseLook } = await S_('engine/figure/look.js');
 await S_('kit/cast/wardrobe.js');
-const { play: posed } = await import('./wardrobe-measure.mjs'), { makeStick } = await S_('engine/cast.js'), { plan } = await S_('engine/figure/plan.js');
-const F = await S_('kit/film.js');
+const { play: posed } = await import('./wardrobe-measure.mjs'), { plan } = await S_('engine/figure/plan.js');
+const F = await S_('kit/film.js'), { CAST_SPECS } = await S_('kit/cast/castspecs.js');
 
 const TRUNK = {
   'pens,badge:police,apron:slate,skirt:navy': '66bc69cb4151362e',
@@ -80,7 +80,7 @@ test("'holster:R' is the right holster trunk drew; a bare cap, jacket or badge i
   const want = TRUNK['holster:R'];
   assert.deepEqual(await hashes(['holster:R']), { putOn: want, figure: want, json: want });
   for (const it of ['cap', 'jacket', 'badge']) {
-    assert.throws(() => putOn(makeStick({ name: 'bare', shirt: [1, 1, 1] }), [it]), LookError, it);
+    assert.throws(() => putOn(createFigure(CATALOG.lookOf({ name: 'bare', shirt: [1, 1, 1] }), CATALOG).S, [it]), LookError, it);
     assert.throws(() => CATALOG.lookOf({ costume: [it] }), LookError, it);
   }
 });
@@ -89,4 +89,5 @@ test("person() refuses a name of the catalog's cast, not every export of extras.
   // (the fits table is checked after the name: what person() says past the name is not this test's)
   const taken = name => { try { F.person({ name, outfit: ['shirt:work'], clips: ['Idle_Stand_Loop'], bald: true }); return false; } catch (e) { return /the name is taken/.test(e.message); } };
   assert.deepEqual(['JUNE', 'PASSERS', 'newspaper'].map(taken), [true, false, false], 'JUNE is a cast spec; PASSERS and newspaper are an extras list and a prop');
+  assert.deepEqual(Object.keys(CAST_SPECS).sort(), Object.keys(CATALOG.cast).sort(), 'the names film.js refuses are the catalog\'s cast');
 });

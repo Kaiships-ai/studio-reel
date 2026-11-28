@@ -7,9 +7,7 @@
 // hair, no cap or hat and no bald: true, and a body wearing the adult face because it names no face age (the kit's own
 // body samples, motion-lib/bodies.js, do: person() refuses that, a Look is read and built)
 import { defineCatalog } from '#engine/figure/part.js';
-import { KAI, TELLER, GUARD } from '#engine/cast.js';
-import { BRAM, JUNE, MABEL, OFFICER, OTIS, WARREN, WREN } from './extras.js';
-import { RAIL_SPECS } from './rail.js';
+import { CAST_SPECS } from './castspecs.js';
 import { HAIR_PARTS } from './parts/hair.js';
 import { HEAD_PARTS } from './parts/head.js';
 import { COSTUME, COSTUME_PARTS } from './parts/costume.js';
@@ -23,7 +21,6 @@ import { expand } from './jobs.js';
 
 const PARTS = [...HAIR_PARTS, ...HEAD_PARTS, ...COSTUME_PARTS, ...WEAR_PARTS, ...OUTER_PARTS];
 export const SLOTS = [...new Set(PARTS.map(P => P.slot))];
-const SPEC_CAST = { KAI, TELLER, GUARD, BRAM, JUNE, MABEL, OFFICER, OTIS, WARREN, WREN, ...RAIL_SPECS };
 const BASE = { slots: SLOTS, parts: PARTS, dressers: [COSTUME, WARDROBE, HOODIE], expand };
 const parts = defineCatalog(BASE);
 
@@ -37,5 +34,5 @@ export function check(look) {
     ...(look.parts.hair || look.parts.head || b.bald || hat ? [] : ['noHair: no hair, no cap or hat and no bald: true'])];
 }
 
-export const CATALOG = defineCatalog({ ...BASE, check, lookOf: spec => lookOf(spec, parts), specOf: look => specOf(look, parts), cast: Object.fromEntries(Object.entries(SPEC_CAST).map(([k, spec]) => [k, lookOf(spec, parts)])) });
+export const CATALOG = defineCatalog({ ...BASE, check, lookOf: spec => lookOf(spec, parts), specOf: look => specOf(look, parts), cast: Object.fromEntries(Object.entries(CAST_SPECS).map(([k, spec]) => [k, lookOf(spec, parts)])) });
 export const putOn = (S, list, o = {}) => wear(S, list, CATALOG, o);
