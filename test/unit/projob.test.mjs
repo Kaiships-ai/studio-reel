@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, appendFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { board, claim, cleanEnv, exclusivePlan, outcome, parse, resetSlot, withOut } from '../../tools/run/projob.mjs';
+import { add, board, claim, cleanEnv, exclusivePlan, outcome, parse, resetSlot, SLOTS, slotOf, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
 
 const SHA = 'a'.repeat(40);
 const ok = ['--id', 'c3-hairswap-1405', '--kind', 'gpu', '--sha', SHA, '--film', 'hm-ep01', '--', 'node', 'x.mjs', '--out', '{out}'];
 const fixture = JSON.parse(readFileSync(join(ROOT, 'test/fixtures/projob-status.json'), 'utf8'));
 const tmp = () => mkdtempSync(join(tmpdir(), 'projob-unit-'));
 
-test('a job is the convention of pro-jobs.md, its command kept as argv', () => {
+test('a job is the convention of pro-queue.md, its command kept as argv', () => {
   const job = parse(ok);
   assert.deepEqual({ ...job, by: 'x' }, { id: 'c3-hairswap-1405', kind: 'gpu', sha: SHA, film: 'hm-ep01', timeout: 30, by: 'x', cmd: ['node', 'x.mjs', '--out', '{out}'] });
   assert.equal(parse(ok.map(a => a === 'gpu' ? 'cpu' : a)).timeout, 60, 'each kind has its default timeout');
@@ -41,6 +41,42 @@ test('an id is claimed once: films/<film>/jobs/<id> with job.json and out/, neve
     assert.ok(existsSync(saved.out));
     assert.throws(() => claim(repo, { ...job, film: '_kit' }), /id c3-hairswap-1405 is taken/, 'another film cannot take it either');
   } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('a failed pueue add leaves no group paused and gives the id back; an exclusive job is queued before the pauses', () => {
+  const repo = tmp();
+  try {
+    const job = parse(ok.map(a => a === 'gpu' ? 'exclusive' : a)), calls = [];
+    const refuse = (...a) => { calls.push(a.slice(0, 2).join(' ')); if (a[0] === 'add') throw new Error('pueue add: daemon down'); };
+    assert.throws(() => add(repo, job, refuse), /daemon down/);
+    assert.deepEqual(calls, ['add -g'], 'nothing was paused');
+    assert.ok(!existsSync(join(repo, 'films/_jobs', job.id)) && !existsSync(join(repo, 'films/hm-ep01/jobs', job.id)), 'the claim is undone');
+    const order = [];
+    add(repo, job, (...a) => order.push(a.slice(0, 3).join(' ')));
+    assert.deepEqual(order, ['add -g exclusive', 'pause -w -g', 'pause -w -g', 'pause -w -g', 'add -g ctl'], 'the same id goes in once pueue answers');
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('seven slots: gpu 2, cpu 3, light 2, and an exclusive job borrows gpu-1', () => {
+  assert.deepEqual(SLOTS, ['gpu-0', 'gpu-1', 'cpu-0', 'cpu-1', 'cpu-2', 'light-0', 'light-1']);
+  assert.equal(slotOf('exclusive', '0'), 'gpu-1');
+  assert.equal(slotOf('cpu', '2'), 'cpu-2');
+});
+
+test('took is the run time, or - for a task killed before it started', () => {
+  assert.equal(tookOf({ enqueued_at: '2026-11-29T10:00:00Z', start: '2026-11-29T10:00:05Z', end: '2026-11-29T10:01:10Z' }), '1m5s');
+  assert.equal(tookOf({ enqueued_at: '2026-11-29T10:00:00Z', start: null, end: '2026-11-29T10:01:10Z' }), '-');
+});
+
+test('tail reads only the end of a log, so a 3 GB run.log costs nothing', () => {
+  const box = tmp(), f = join(box, 'run.log');
+  try {
+    truncateSync((writeFileSync(f, ''), f), 3e9);
+    appendFileSync(f, 'one\ntwo\nlast line\n');
+    assert.equal(tail(f, 1), 'last line');
+    assert.equal(tail(f, 2), 'two\nlast line');
+    assert.equal(tail(join(box, 'none.log'), 1), '');
+  } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
 test('{out} becomes the out folder in every argument, nothing else changes', () => {
@@ -74,7 +110,7 @@ test('a finished task leaves DONE or FAILED with its exit or how it ended', () =
 test('the board is the daemon\'s state: running, queue with what each waits for, finished, ctl left out', () => {
   const now = Date.parse('2026-11-29T02:30:38.555465+07:00');
   const lines = board(fixture, { 'c4-hairswap-1405': { slot: 'gpu-0', last: 'hair 4/11', logAge: '3s' } }, now).split('\n');
-  assert.equal(lines[0], 'groups  gpu 2/2 · cpu 0/3 · light 0/8 · exclusive 0/1 paused');
+  assert.equal(lines[0], 'groups  gpu 2/2 · cpu 0/3 · light 0/2 · exclusive 0/1 paused');
   assert.ok(lines.includes('  c4-hairswap-1405  gpu  gpu-0  5m0s  log 3s ago  hair 4/11'), lines.join('\n'));
   assert.ok(lines.includes('  1. c5-render-1407  gpu  waits for a free gpu slot'));
   assert.ok(lines.includes('  1. c5-baseline-1410  exclusive  waits for the others to finish (2 running)'));
@@ -105,5 +141,17 @@ test('a slot reset leaves the sha and the three links, nothing from the last job
     assert.deepEqual(['junk.txt', 'render.log', 'out'].filter(f => existsSync(join(slot, f))), [], 'untracked and ignored files are gone');
     assert.ok(['films', 'node_modules', '.pixi'].every(k => lstatSync(join(slot, k)).isSymbolicLink()), 'the links stay');
     assert.equal(git(slot, 'status', '--porcelain', '--ignored'), '?? .pixi\n?? films\n?? node_modules', 'nothing else is in the slot');
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+test('a git call that hangs fails the reset with a timeout, and git never prompts', () => {
+  const box = tmp(), bin = join(box, 'bin'), seen = join(box, 'prompt');
+  try {
+    mkdirSync(bin); mkdirSync(join(box, 'slot'));
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\necho "$GIT_TERMINAL_PROMPT" > '${seen}'\nexec sleep 5\n`); chmodSync(join(bin, 'git'), 0o755);
+    const t0 = Date.now();
+    assert.throws(() => resetSlot(join(box, 'slot'), SHA, { ...cleanEnv(), PATH: `${bin}${delimiter}${process.env.PATH}` }, { git: 1500, fetch: 1500 }), /git rev-parse --absolute-git-dir: timed out after 1.5 s/);
+    assert.ok(Date.now() - t0 < 4500, 'it did not wait for git');
+    assert.equal(readFileSync(seen, 'utf8').trim(), '0');
   } finally { rmSync(box, { recursive: true, force: true }); }
 });

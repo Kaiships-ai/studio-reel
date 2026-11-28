@@ -176,7 +176,7 @@
   },
   "light": {
    "status": "Running",
-   "parallel_tasks": 8
+   "parallel_tasks": 2
   }
  }
 }

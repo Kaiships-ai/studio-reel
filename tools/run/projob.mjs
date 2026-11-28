@@ -3,15 +3,19 @@
 //   node tools/run/projob.mjs status | setup
 //   exec <id> (a task), done <task id> (the daemon's callback), settle (a ctl task): pueued runs these
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { constants, homedir, userInfo } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { proCheckout, proWorktrees } from './preflight.mjs';
 
-export const GROUPS = { gpu: { parallel: 2, timeout: 30 }, cpu: { parallel: 3, timeout: 60 }, light: { parallel: 8, timeout: 5 }, exclusive: { parallel: 1, timeout: 45 } };
+export const GROUPS = { gpu: { parallel: 2, timeout: 30 }, cpu: { parallel: 3, timeout: 60 }, light: { parallel: 2, timeout: 5 }, exclusive: { parallel: 1, timeout: 45 } };
 const OTHERS = ['gpu', 'cpu', 'light'], KEEP = ['films', 'node_modules', '.pixi'], SELF = fileURLToPath(import.meta.url), GRACE_MS = 15000;
+// an exclusive job runs only while gpu, cpu and light are idle, so it borrows a gpu slot instead of keeping its own
+export const slotOf = (group, worker) => group === 'exclusive' ? 'gpu-1' : `${group}-${worker}`;
+export const SLOTS = OTHERS.flatMap(g => Array.from({ length: GROUPS[g].parallel }, (_, w) => slotOf(g, w)));
+const oldSlots = () => process.env.PRO_OLD_SLOTS || join(homedir(), 'studio-reel-pro-slots');
 export const cleanEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('GIT_')));
 const index = repo => join(repo, 'films/_jobs'), jobDir = (repo, id) => join(index(repo), id);
 const load = (repo, id) => JSON.parse(readFileSync(join(jobDir(repo, id), 'job.json'), 'utf8'));
@@ -19,7 +23,7 @@ const save = (dir, job) => { writeFileSync(join(dir, 'job.json.tmp'), JSON.strin
 const fmt = s => s >= 3600 ? `${Math.floor(s / 3600)}h${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
 const pueue = (...a) => { const r = spawnSync('pueue', a, { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`pueue ${a.join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`); return r.stdout; };
 const daemon = () => JSON.parse(pueue('status', '--json'));
-const settleLater = () => pueue('add', '-g', 'ctl', '-e', '--', process.execPath, SELF, 'settle');
+const settleLater = (run = pueue) => run('add', '-g', 'ctl', '-e', '--', process.execPath, SELF, 'settle');
 const config = () => process.env.PUEUE_CONFIG_PATH || join(homedir(), 'Library/Application Support/pueue/pueue.yml');
 const unhooked = () => existsSync(config()) && /projob\.mjs\S* done/.test(readFileSync(config(), 'utf8')) ? '' : `WARNING: ${config()} has no projob callback, so no job ends with DONE or FAILED and no exclusive job starts (docs/pro-queue.md)\n`;
 export const stateOf = t => typeof t.status === 'string' ? t.status : Object.keys(t.status)[0];
@@ -51,10 +55,16 @@ export function claim(repo, job) {
   return dir;
 }
 
-export function resetSlot(slot, sha, env = cleanEnv()) {
-  const git = (...a) => { const r = spawnSync('git', a, { cwd: slot, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`git ${a.join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`); return r.stdout.trim(); };
+export function resetSlot(slot, sha, env = cleanEnv(), ms = { git: 60000, fetch: 300000 }) {
+  const quiet = { ...env, GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' };
+  const run = (a, timeout) => {
+    const r = spawnSync('git', a, { cwd: slot, env: quiet, encoding: 'utf8', timeout });
+    if (r.error?.code === 'ETIMEDOUT') throw new Error(`git ${a.join(' ')}: timed out after ${timeout / 1000} s`);
+    return r;
+  };
+  const git = (...a) => { const r = run(a, a[0] === 'fetch' ? ms.fetch : ms.git); if (r.status !== 0) throw new Error(`git ${a.join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`); return r.stdout.trim(); };
   rmSync(join(git('rev-parse', '--absolute-git-dir'), 'index.lock'), { force: true });
-  if (spawnSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: slot, env }).status !== 0) git('fetch', '-q', 'origin', sha);
+  if (run(['cat-file', '-e', `${sha}^{commit}`], ms.git).status !== 0) git('fetch', '-q', 'origin', sha);
   git('reset', '-q', '--hard');
   git('clean', '-fdxq', ...KEEP.flatMap(k => ['-e', `/${k}`]));
   git('checkout', '-q', '--detach', sha);
@@ -88,18 +98,34 @@ function notify(repo, text) {
   const f = join(index(repo), 'notify.json');
   if (existsSync(f)) { const argv = JSON.parse(readFileSync(f, 'utf8')).map(a => a.replaceAll('{text}', text)); spawnSync(argv[0], argv.slice(1), { timeout: 20000, stdio: 'ignore' }); }
 }
-const tail = (f, n) => existsSync(f) ? readFileSync(f, 'utf8').trimEnd().split('\n').slice(-n).join('\n') : '';
+export function tail(f, n, bytes = 16384) {
+  if (!existsSync(f)) return '';
+  const fd = openSync(f, 'r');
+  try {
+    const size = fstatSync(fd).size, buf = Buffer.alloc(Math.min(size, bytes));
+    readSync(fd, buf, 0, buf.length, size - buf.length);
+    return buf.toString('utf8').trimEnd().split('\n').slice(-n).join('\n');
+  } finally { closeSync(fd); }
+}
 
 function exec(repo, id) {
-  const dir = jobDir(repo, id), job = load(repo, id), slotName = `${process.env.PUEUE_GROUP}-${process.env.PUEUE_WORKER_ID}`, slot = join(proWorktrees(), slotName);
+  const dir = jobDir(repo, id), job = load(repo, id), slotName = slotOf(process.env.PUEUE_GROUP, process.env.PUEUE_WORKER_ID), slot = join(proWorktrees(), slotName);
   const logFile = join(dir, 'run.log'), log = openSync(logFile, 'a'), say = s => writeSync(log, `[projob ${new Date().toISOString()}] ${s}\n`);
   say(`${id} · ${job.kind} · ${slotName} · ${job.sha} · ${JSON.stringify(job.cmd)}`);
-  try { resetSlot(slot, job.sha); } catch (e) { say(`slot ${slot} not ready (node tools/run/projob.mjs setup makes it): ${e.message}`); process.exit(1); }
+  try { resetSlot(slot, job.sha); } catch (e) { say(existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`); process.exit(1); }
   save(dir, { ...job, slot: slotName });
   notify(repo, `[job] ${id} · ${job.kind} · ${slotName} · BẮT ĐẦU`);
   // pueued gives each task a process group of its own: group 0 is this job and everything it started
-  process.on('SIGTERM', () => { say('SIGTERM: the job has 15 s to stop'); setTimeout(() => process.kill(0, 'SIGKILL'), GRACE_MS).unref(); });
-  setTimeout(() => { say(`timeout after ${job.timeout} min`); process.kill(0, 'SIGTERM'); }, job.timeout * 60000).unref();
+  let stopping = false;
+  const stop = why => {
+    if (stopping) return;
+    stopping = true;
+    say(`${why}: SIGTERM to the job's process group, SIGKILL in 15 s`);
+    process.kill(0, 'SIGTERM');
+    setTimeout(() => process.kill(0, 'SIGKILL'), GRACE_MS).unref();
+  };
+  process.on('SIGTERM', () => stop('SIGTERM'));
+  setTimeout(() => stop(`timeout after ${job.timeout} min`), job.timeout * 60000).unref();
   let quiet = false;
   setInterval(() => { const min = (Date.now() - statSync(logFile).mtimeMs) / 60000; if (min >= 10 && !quiet) notify(repo, `[job] ${id} · ${job.kind} · ${slotName} · KẸT ${Math.floor(min)}m`); quiet = min >= 10; }, 60000).unref();
   const child = spawn(job.cmd[0], withOut(job.cmd.slice(1), job.out), { cwd: slot, env: { ...cleanEnv(), JOB_ID: id, JOB_OUT: job.out }, stdio: ['ignore', log, log] });
@@ -107,12 +133,14 @@ function exec(repo, id) {
   child.on('close', (code, sig) => { say(`exit ${code ?? sig}`); process.exit(code ?? 128 + constants.signals[sig]); });
 }
 
+export const tookOf = d => d.start && d.end ? fmt((Date.parse(d.end) - Date.parse(d.start)) / 1000) : '-';
+
 function done(repo, taskId) {
   const t = daemon().tasks[taskId];
   if (!t || t.group === 'ctl') return;
   if (t.label && existsSync(jobDir(repo, t.label))) {
     const dir = jobDir(repo, t.label), job = load(repo, t.label), o = outcome(t), d = t.status.Done;
-    const took = fmt((Date.parse(d.end) - Date.parse(d.start)) / 1000), head = `[job] ${job.id} · ${job.kind} · ${job.slot ?? '-'}`;
+    const took = tookOf(d), head = `[job] ${job.id} · ${job.kind} · ${job.slot ?? '-'}`;
     writeFileSync(join(dir, o.file), `${o.text} · ${took}\n`);
     notify(repo, o.file === 'DONE' ? `${head} · XONG ${took} · ${job.out}` : `${head} · LỖI ${o.text}\n${tail(join(dir, 'run.log'), 10)}`);
   }
@@ -134,6 +162,16 @@ export function board(st, infoByLabel, now = Date.now()) {
   return out.join('\n');
 }
 
+// the task goes in first: a failed add leaves no group paused, and gives the id back
+export function add(repo, job, run = pueue) {
+  const dir = claim(repo, job);
+  try { run('add', '-g', job.kind, '-l', job.id, '-w', repo, '-e', '--', process.execPath, SELF, 'exec', job.id); }
+  catch (e) { unlinkSync(jobDir(repo, job.id)); rmSync(dir, { recursive: true, force: true }); throw e; }
+  if (job.kind === 'exclusive') for (const g of OTHERS) run('pause', '-w', '-g', g);
+  settleLater(run);
+  return dir;
+}
+
 function jobInfo(repo, id) {
   try { const log = join(jobDir(repo, id), 'run.log'); return { slot: load(repo, id).slot, last: tail(log, 1).slice(0, 100), logAge: existsSync(log) ? fmt((Date.now() - statSync(log).mtimeMs) / 1000) : null }; } catch { return {}; }
 }
@@ -142,12 +180,19 @@ function setup(repo) {
   const have = JSON.parse(pueue('group', '--json'));
   for (const [g, n] of [...Object.entries(GROUPS).map(([g, v]) => [g, v.parallel]), ['ctl', 1]]) have[g] ? pueue('parallel', String(n), '-g', g) : pueue('group', 'add', g, '-p', String(n));
   settle();
-  for (const [g, { parallel }] of Object.entries(GROUPS)) for (let w = 0; w < parallel; w++) {
-    const slot = join(proWorktrees(), `${g}-${w}`);
-    if (!existsSync(slot)) spawnSync('git', ['worktree', 'add', '-q', '--detach', slot, 'HEAD'], { cwd: repo, env: cleanEnv(), stdio: 'inherit' });
+  const git = (...a) => { const r = spawnSync('git', a, { cwd: repo, env: cleanEnv(), encoding: 'utf8', timeout: 120000 }); if (r.status !== 0) throw new Error(`git ${a.join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`); return r.stdout; };
+  for (const name of SLOTS) {
+    const slot = join(proWorktrees(), name);
+    if (!existsSync(slot)) git('worktree', 'add', '-q', '--detach', slot, 'HEAD');
     for (const k of KEEP) if (existsSync(join(repo, k))) try { symlinkSync(join(repo, k), join(slot, k)); } catch (e) { if (e.code !== 'EEXIST') throw e; }
   }
-  console.log(`${unhooked()}projob: groups ${Object.entries(GROUPS).map(([g, v]) => `${g} ${v.parallel}`).join(', ')}, ctl 1; slots in ${proWorktrees()}`);
+  const old = existsSync(oldSlots()) ? realpathSync(oldSlots()) : oldSlots(), left = [];
+  for (const wt of git('worktree', 'list', '--porcelain').split('\n').filter(l => l.startsWith('worktree ')).map(l => l.slice(9))) {
+    if (!wt.startsWith(old + sep)) continue;
+    for (const k of KEEP) try { if (lstatSync(join(wt, k)).isSymbolicLink()) unlinkSync(join(wt, k)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    try { git('worktree', 'remove', wt); } catch (e) { left.push(`WARNING: old slot ${wt} not removed: ${e.message}`); }
+  }
+  console.log(`${unhooked()}${left.map(l => l + '\n').join('')}projob: groups ${Object.entries(GROUPS).map(([g, v]) => `${g} ${v.parallel}`).join(', ')}, ctl 1; slots ${SLOTS.join(' ')} in ${proWorktrees()}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
@@ -155,16 +200,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const run = {
     add() {
       if (SELF.startsWith(proWorktrees() + sep)) throw new Error(`run add from ${repo}: a slot is reset under its job`);
-      const job = parse(rest), dir = claim(repo, job);
-      if (job.kind === 'exclusive') for (const g of OTHERS) pueue('pause', '-w', '-g', g);
-      pueue('add', '-g', job.kind, '-l', job.id, '-w', repo, '-e', '--', process.execPath, SELF, 'exec', job.id);
-      settleLater();
+      const job = parse(rest), dir = add(repo, job);
       console.log(`${job.id} queued in ${job.kind}: ${dir}`);
     },
     exec: () => exec(repo, rest[0]), done: () => done(repo, rest[0]), settle, setup: () => setup(repo),
     status() {
-      const st = daemon();
-      console.log(unhooked() + board(st, Object.fromEntries(Object.values(st.tasks).filter(t => t.label).map(t => [t.label, jobInfo(repo, t.label)]))));
+      const st = daemon(), live = Object.values(st.tasks).filter(t => t.label && ['Running', 'Paused'].includes(stateOf(t)));
+      console.log(unhooked() + board(st, Object.fromEntries(live.map(t => [t.label, jobInfo(repo, t.label)]))));
     },
   }[sub];
   if (!run) { console.error('usage: node tools/run/projob.mjs add|status|setup (see the top of the file)'); process.exitCode = 2; }

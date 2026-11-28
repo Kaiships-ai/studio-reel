@@ -8,7 +8,7 @@ The Mac Pro runs jobs in parallel where the machine allows it. [pueue](https://g
 |---|---|---|---|
 | `gpu` | 2 | 30 min | 720p render, lookbench, hairswap |
 | `cpu` | 3 | 60 min | `fits.mjs --hair`, heavy tests, ffmpeg, TTS |
-| `light` | 8 | 5 min | doctor, git, fast tests |
+| `light` | 2 | 5 min | doctor, git, fast tests |
 | `exclusive` | 1 | 45 min | baseline capture, timing bench, pixel-compare sheets |
 | `ctl` | 1 | | `projob.mjs settle` only, never a job |
 
@@ -26,8 +26,8 @@ node tools/run/projob.mjs add --id c3-hairswap-1405 --kind gpu --sha <40-hex sha
 - The id is `<stage>-<task>-<HHMM>`: lowercase `[a-z0-9-]`, at most 40 characters. The link `films/_jobs/<id>` claims it, so an id is never used twice.
 - The job's folder is `~/studio-reel-pro/films/<film>/jobs/<id>/`. It holds `job.json` (what was asked, and the slot), `run.log`, `out/` and, at the end, `DONE` or `FAILED` with the exit and the time taken. The callback writes the end file from the daemon's result, so a killed job gets one too.
 - `{out}` in any argument becomes the out folder. The job also gets `JOB_OUT` and `JOB_ID`.
-- A job runs in the slot `~/studio-reel-pro-jobs/<group>-<n>`, where `n` is the worker number pueue gives the task. Before it starts, the slot is reset: `git reset --hard`, `git clean -fdx` except the `films`, `node_modules` and `.pixi` links, a fetch if the sha is missing, then `git checkout --detach <sha>`.
-- A timeout sends SIGTERM to the task's process group, then SIGKILL 15 s later. `pueue kill -s SIGTERM <task>` stops a job the same way. A bare `pueue kill` sends SIGKILL, which gives the job no time to close its browser.
+- A job runs in the slot `~/studio-reel-pro-jobs/<group>-<n>`, where `n` is the worker number pueue gives the task. There are seven slots: `gpu-0` `gpu-1`, `cpu-0` to `cpu-2`, `light-0` `light-1`. An exclusive job runs only while the other groups are idle, so it borrows `gpu-1` instead of having its own slot. Before it starts, the slot is reset: `git reset --hard`, `git clean -fdx` except the `films`, `node_modules` and `.pixi` links, a fetch if the sha is missing, then `git checkout --detach <sha>`. Each git call has a timeout (5 min for the fetch, 1 min for the rest) and never prompts; a reset that fails or times out ends the job `FAILED exit 1`, and `run.log` names the git call.
+- A timeout, or a SIGTERM to the runner, sends SIGTERM to the task's process group at once, then SIGKILL 15 s later. `pueue kill -s SIGTERM <task>` stops a job the same way. A bare `pueue kill` sends SIGKILL, which gives the job no time to close its browser.
 - Run `add` from `~/studio-reel-pro`, never from a slot: the task runs the `projob.mjs` that filed it.
 
 `node tools/run/projob.mjs status` prints the groups, the running jobs (slot, age, log age, last log line), the queue (what each job waits for) and the last 10 finished jobs. It is read from `pueue status --json`. It shows `CONFLICT` if an exclusive job ever runs beside another one.
@@ -54,11 +54,11 @@ daemon:
 EOF
 brew services start pueue            # pueued starts now and at every login
 cd ~/studio-reel-pro && git pull --ff-only
-node tools/run/projob.mjs setup      # the groups, the exclusive pause and the 14 slots (about 400 MB each)
+node tools/run/projob.mjs setup      # the groups, the exclusive pause and the 7 slots (about 400 MB each)
 node tools/run/projob.mjs status
 ```
 
-`setup` is safe to run again. It sets the limits again, adds a missing group or slot and prints a `WARNING` when the callback is missing. Smoke test:
+`setup` is safe to run again. It sets the limits again, adds a missing group or slot and prints a `WARNING` when the callback is missing. Once the new slots exist, it removes the old slots `~/studio-reel-pro-slots/s1` to `s3` with `git worktree remove` (after unlinking their `films`, `node_modules` and `.pixi` links). A slot with other changes is kept and named in a `WARNING`. A failed `git worktree add` stops `setup` with git's message. Smoke test:
 
 ```sh
 node tools/run/projob.mjs add --id pro-smoke-$(date +%H%M) --kind light --sha $(git rev-parse HEAD) --film _kit -- node tools/run/preflight.mjs --pro
