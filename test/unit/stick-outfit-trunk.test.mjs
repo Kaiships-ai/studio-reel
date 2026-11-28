@@ -1,3 +1,4 @@
+// tier: heavy
 // Outfits in catalog slots dress as trunk dressed them (PR #227 review 1): a film's own layer still goes on through
 // HOOKS.costume, after the kit's, with the cast entry's name; a Look keeps its costume list's order; the hoodie takes any
 // colour and its :down; 'holster:R' is a right holster; a bare cap, jacket or badge is refused. TRUNK holds the fingerprints
