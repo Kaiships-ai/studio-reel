@@ -1,0 +1,53 @@
+// A part describes itself: its slot, its params (label, kind, default, cost) and how it is made. A catalog gathers parts
+// into one value the engine is handed; nothing registers on import, so the order modules load in changes nothing.
+//   definePart({ name, slot, label, params, build(p) })                       a part rebuilt whole on every change
+//   definePart({ name, slot, label, params, shape(p), dress(shape, p) })   shape: the costly colour-free geometry, kept in
+//     the PartCache by its `shape: true` params; dress: fresh materials on it for one figure (a figure that writes its
+//     vertices takes its own copy first, cast.js ownGeometry)
+// cost names the work a change of the param needs (figure/plan.js): dress (the part again), figure
+// (the whole figure again), stage (every figure on the stage).
+import { COLOUR, checkParam, deepFreeze, parseLook } from './look.js';
+
+export const COSTS = ['dress', 'figure', 'stage'];
+const KINDS = ['enum', 'number', 'colour', 'bool'];
+
+function param(part, k, d) {
+  const at = `${part}.params.${k}`;
+  if (!KINDS.includes(d.kind)) throw new Error(`${at}: kind is one of ${KINDS.join(', ')}`);
+  if (!COSTS.includes(d.cost)) throw new Error(`${at}: cost is one of ${COSTS.join(', ')}`);
+  if (typeof d.label !== 'string' || !d.label) throw new Error(`${at}: a label`);
+  if (d.kind === 'enum' && !(Array.isArray(d.values) && d.values.length)) throw new Error(`${at}: an enum lists its values`);
+  if (d.kind === 'number' && !(d.min <= d.max)) throw new Error(`${at}: a number has min <= max`);
+  if (d.kind === 'colour' && !(d.form in COLOUR)) throw new Error(`${at}: a colour names its form, one of ${Object.keys(COLOUR).join(', ')}`);
+  checkParam(d, d.default, `${at}.default`);
+  for (const s of d.swatches || []) checkParam(d, s, `${at}.swatches`);
+  return d;
+}
+
+export function definePart(def) {
+  const { name, slot, label, params = {} } = def;
+  if (typeof name !== 'string' || !name) throw new Error('definePart: a name');
+  if (typeof slot !== 'string' || !slot) throw new Error(`${name}: a slot`);
+  if (typeof label !== 'string' || !label) throw new Error(`${name}: a label`);
+  const shaped = typeof def.shape === 'function';
+  if (shaped ? typeof def.dress !== 'function' || def.build : typeof def.build !== 'function') throw new Error(`${name}: either build(p), or shape(p) and dress(shape, p)`);
+  for (const [k, d] of Object.entries(params)) {
+    param(name, k, d);
+    if (d.shape && !shaped) throw new Error(`${name}.params.${k}: shape params need shape()`);
+  }
+  return deepFreeze({ ...def, params: { ...params } });
+}
+
+// the shape params of a part's params: what its PartCache entry is keyed by
+export const shapeKey = (P, p) => P.name + JSON.stringify(Object.keys(P.params).filter(k => P.params[k].shape).map(k => p[k]));
+
+export function defineCatalog({ slots, parts, cast = {}, check }) {
+  const byName = {};
+  for (const P of [...parts].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    if (byName[P.name]) throw new Error(`defineCatalog: two parts named ${P.name}`);
+    if (!slots.includes(P.slot)) throw new Error(`defineCatalog: ${P.name} wears slot ${P.slot}, not one of ${slots.join(', ')}`);
+    byName[P.name] = P;
+  }
+  const cat = { slots: Object.freeze([...slots]), parts: Object.freeze(byName) };
+  return Object.freeze({ ...cat, ...(check && { check }), cast: Object.freeze(Object.fromEntries(Object.entries(cast).map(([k, look]) => [k, parseLook(look, cat)]))) });
+}

@@ -4,10 +4,11 @@
 // colour, intensity and shadow, and every 2D canvas
 // as a log of the draw calls made on it, with the bytes of each putImageData (the hair maps are pixels written straight in).
 // A look that changes by one colour step changes its hash; one that is rebuilt the same way keeps it.
-//   node test/unit/look-fingerprint.mjs [--all | --order wh|hw|h-w [--part k/n] [--only <regex>]] [--mutate coral] [--out file.json] [--write]
+//   node test/unit/look-fingerprint.mjs [--all | --order wh|hw|h-w [--part k/n] [--only <regex>]] [--via figure|json] [--mutate coral] [--out file.json] [--write]
 // --all: every case, the three orders and the reference order's parts each in its own process; --order: the import order of
 // costume.js / hoodie.js / wardrobe.js (only the hoodie cases differ by it, so the other two orders build only those);
-// --part k/n: every n-th case from k; --only <regex>: the cases it names; --mutate coral: PALETTES.coral.main[0] += 0.01 (the
+// --via figure: every case built by createFigure (engine/figure.js) from its spec's Look, its costume in the Look, instead of
+// makeStick; --via json: the same, then built again from that figure's Look sent through JSON; --part k/n: every n-th case from k; --only <regex>: the cases it names; --mutate coral: PALETTES.coral.main[0] += 0.01 (the
 // test's control); --write: add cases missing from test/golden/looks.json (never rewrites a recorded hash: a changed look
 // needs Kai's row in approvals.json)
 import { createHash } from 'node:crypto';
@@ -122,7 +123,9 @@ export async function stickBuilder(root = ROOT) {
 }
 
 // every case on this checkout under one import order, in this process (the import order is module state: one per process)
-export async function fingerprintCases({ order = 'wh', part = [0, 1], only = null, mutate = null } = {}) {
+export const VIAS = ['stick', 'figure', 'json'];
+export async function fingerprintCases({ order = 'wh', part = [0, 1], only = null, mutate = null, via = 'stick' } = {}) {
+  if (!VIAS.includes(via)) throw new Error(`--via: one of ${VIAS.join(', ')}`);
   if (!ORDERS.includes(order)) throw new Error(`--order: one of ${ORDERS.join(', ')}`);
   globalThis.document = recordingDocument();   // before rigStick (tools/gates/motionlib.mjs) would install its no-op canvas
   const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
@@ -141,20 +144,27 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
   const face = await useFaceStyle();
   if (mutate === 'coral') { const { PALETTES } = await S_('kit/cast/palette.js'); PALETTES.coral.main[0] += 0.01; }
   else if (mutate) throw new Error(`--mutate: only coral`);
-  const dressed = (spec, list) => { const S = makeStick(spec), group = new THREE.Group(); if (list?.length) HOOKS.costume(S, list, { group }); return { S, group }; };
+  const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { lookOf } = await S_('kit/cast/legacy.js');
+  const make = via === 'stick' ? null : (spec, list) => {
+    let fig = createFigure(lookOf(list?.length ? { ...spec, costume: list } : spec, CATALOG), CATALOG);
+    if (via === 'json') { const look = JSON.parse(JSON.stringify(fig.look)); fig.dispose(); fig = createFigure(look, CATALOG); }
+    return { S: fig.S, group: fig.group };
+  };
+  const dressed = make || ((spec, list) => { const S = makeStick(spec), group = new THREE.Group(); if (list?.length) HOOKS.costume(S, list, { group }); return { S, group }; });
+  const rigged = async b => { const { S } = await rigStick(b); return make ? make(S.spec).S : S; };
   const todo = order !== 'wh' ? [] : [
-    ...BODIES.map(b => [`body:${b}`, async () => (await rigStick(b)).S]),
+    ...BODIES.map(b => [`body:${b}`, () => rigged(b)]),
     ...BODIES.map(b => [`face:${b}`, async () => {
-      const { S } = await rigStick(b);
+      const S = await rigged(b);
       EXPRESSION_NAMES.forEach((expr, t) => S.face({ t, expr, age: 6, cam: [0, -4, 1.6] }));
       return S;
     }]),
-    ...HAIR_STYLES.map(st => [`hair:${st}`, async () => { const { S } = await rigStick('adult'); return makeStick({ ...S.spec, hair: [toonHair(st)] }); }]),
-    ...LOOKS.map(([n, list]) => [`look:${n}`, () => play(list, 'adult', 'stand', { to: 4 })]),
-    ...LOOKS.slice(0, 3).map(([n, list]) => [`look:${n}@walk`, () => play(list, 'adult', 'walk', { to: 12 })]),
+    ...HAIR_STYLES.map(st => [`hair:${st}`, async () => { const { S } = await rigStick('adult'); return dressed({ ...S.spec, hair: [toonHair(st)] }).S; }]),
+    ...LOOKS.map(([n, list]) => [`look:${n}`, () => play(list, 'adult', 'stand', { to: 4, make })]),
+    ...LOOKS.slice(0, 3).map(([n, list]) => [`look:${n}@walk`, () => play(list, 'adult', 'walk', { to: 12, make })]),
     ...Object.entries(SPECS).map(([n, spec]) => [`spec:${n}`, () => dressed(spec, spec.costume)]),
   ];
-  todo.push(...HOODIES.map(([n, list]) => [`${n}@${order}`, () => play(list, 'adult', 'stand', { to: 4 })]));
+  todo.push(...HOODIES.map(([n, list]) => [`${n}@${order}`, () => play(list, 'adult', 'stand', { to: 4, make })]));
   const cases = {}, ms = {};
   for (const [i, [name, build]] of todo.entries()) {
     if (i % part[1] !== part[0] || (only && !only.test(name))) continue;
@@ -162,13 +172,13 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
     cases[name] = hashFigure(out.S || out, out.group);
     ms[name] = [Math.round(t1 - t0), Math.round(performance.now() - t1)];
   }
-  return { order, face, cases, ms };
+  return { order, via, face, cases, ms };
 }
 
-export async function fingerprintAll({ mutate = null, orders = ORDERS, processes = WH_PROCESSES } = {}) {
+export async function fingerprintAll({ mutate = null, orders = ORDERS, processes = WH_PROCESSES, via = 'stick' } = {}) {
   const jobs = [...(orders.includes('wh') ? Array.from({ length: processes }, (_, k) => ['wh', k, processes]) : []), ...orders.filter(o => o !== 'wh').map(o => [o, 0, 1])];
   const runs = await Promise.all(jobs.map(([order, k, n]) => new Promise((ok, fail) => {
-    const args = [fileURLToPath(import.meta.url), '--order', order, '--part', `${k}/${n}`, ...(mutate ? ['--mutate', mutate] : [])];
+    const args = [fileURLToPath(import.meta.url), '--order', order, '--part', `${k}/${n}`, ...(mutate ? ['--mutate', mutate] : []), '--via', via];
     const p = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     p.stdout.on('data', d => (out += d)); p.stderr.on('data', d => (err += d));
@@ -200,7 +210,7 @@ export const readJSON = f => JSON.parse(readFileSync(f, 'utf8'));
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
   if (process.argv.includes('--write') || process.argv.includes('--all')) {
-    const t0 = performance.now(), { face, cases } = await fingerprintAll({ mutate: arg('--mutate') });
+    const t0 = performance.now(), { face, cases } = await fingerprintAll({ mutate: arg('--mutate'), via: arg('--via') || 'stick' });
     if (process.argv.includes('--write')) {
       let golden; try { golden = readJSON(GOLDEN); } catch { golden = { note: 'never rewrite a hash: a changed look needs a row by Kai in approvals.json', face, cases: {} }; }
       let added = 0;
@@ -214,7 +224,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const out = JSON.stringify({ face, cases }, null, 1);
     if (arg('--out')) writeFileSync(arg('--out'), out); else if (!process.argv.includes('--write')) console.log(out);
   } else {
-    const res = await fingerprintCases({ order: arg('--order') || 'wh', part: (arg('--part') || '0/1').split('/').map(Number), only: arg('--only') && new RegExp(arg('--only')), mutate: arg('--mutate') });
+    const res = await fingerprintCases({ order: arg('--order') || 'wh', part: (arg('--part') || '0/1').split('/').map(Number), only: arg('--only') && new RegExp(arg('--only')), mutate: arg('--mutate'), via: arg('--via') || 'stick' });
     if (arg('--out')) writeFileSync(arg('--out'), JSON.stringify(res, null, 1)); else process.stdout.write(MARK + JSON.stringify(res));
   }
 }

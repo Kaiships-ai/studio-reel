@@ -7,11 +7,17 @@
 //   node styles/stick-man/tools/run/lookbench.mjs hairswap --out <dir> [--styles side,afro] [--loops 50]   one figure on the GPU, its toon hair swapped in place to each style in turn -> hair-<style>.png, hairswap.json (with --loops: the live geometry count after each loop)
 //   node styles/stick-man/tools/run/lookbench.mjs lanes --out <dir>      GPU: an in-place change beside a fresh build, pixel by pixel -> hat-afro.png, child-hair.png, elder-hair.png, girth-bent.png, and swap-50.png (live geometries over 50 loops), lanes.json; exit 1 on a lệch lane
 //   node styles/stick-man/tools/run/lookbench.mjs perf-build [--root <checkout>] [--reps 3]   headless: makeStick ms for each toon hair (median, p95), and an in-place swap's when the checkout has S.bakeHair; JSON on the last line
+//   node styles/stick-man/tools/run/lookbench.mjs figure-lanes --out <dir>   GPU: the figure view (createFigure, fig.apply) lanes ->
+//     hair-tiles.png, idempotent.png, bad-patch.png, roundtrip.png, two-figures.png, hair-null.png, head-parts.png, opaque.png, figure-lanes.json; exit 1 on a failed lane
+//   node styles/stick-man/tools/run/lookbench.mjs perf-swap --out <dir> [--reps 3]   GPU: fig.apply of each toon hair plus the next frame, the part cache warm and
+//     cold (median, p95 ms; swapseries.mjs) -> perf-swap.json with every step's plan; exit 1 when the warm p95 is 100 ms or more, or a step is a no-op or on the wrong cache
+//   node styles/stick-man/tools/run/lookbench.mjs perf-rebuild --out <dir> [--root <checkout>] [--reps 3]   GPU: the swap view's full rebuild with each toon hair
+//     plus the frame read back, on any checkout's page (trunk has no in-place apply: this is its end-to-end swap) -> perf-rebuild-<sha>.json
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { serveFiles, launchGpu } from '../render/pageserver.mjs';
+import { serveFiles, launchGpu, seedRandom } from '../render/pageserver.mjs';
 import { APPROVALS, GOLDEN, fingerprintAll, judge, readJSON, stickBuilder } from '../../../../test/unit/look-fingerprint.mjs';
 import { SCORES } from './codescore.mjs';
 import { swapAll } from '../../../../test/unit/hair-swap.mjs';
@@ -25,10 +31,12 @@ for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) A[rest[i].sl
 const sha = () => execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
 const out = () => { if (!A.out || A.out === true) { console.error('give --out <dir>'); process.exit(2); } const d = path.resolve(A.out); fs.mkdirSync(d, { recursive: true }); return d; };
 
+// every page seeded the same: a lane may compare two loads (figure-lanes roundtrip), and the stage's ao noise is random
 async function withPage(dir, query, size, fn) {
   const server = await serveFiles(ROOT, { mounts: { '/__bench/': dir } }), browser = await launchGpu();
   try {
     const p = await (await browser.newContext({ viewport: size, deviceScaleFactor: 1 })).newPage(), errors = [];
+    await p.addInitScript(seedRandom, 1);
     p.on('pageerror', e => errors.push(e.message));
     p.on('console', m => { if (A.console || m.type() === 'error') console.error(`console ${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
     await p.goto(`http://127.0.0.1:${server.address().port}/${PAGE}?${query}`);
@@ -110,6 +118,82 @@ async function lanes() {
   process.exitCode = rows.every(r => r.ok) ? 0 : 1;
 }
 
+async function figureLanes() {
+  const dir = out(), rows = [], { HAIR_STYLES } = await import('#kit/cast/hair.js');
+  const lane = (name, ok, more = {}) => { rows.push({ lane: name, ok, ...more }); console.log(`${name}: ${ok ? 'pass' : 'FAIL'} ${JSON.stringify(more)}`); };
+  const page = (query, fn) => withPage(dir, `view=figure&${query}`, { width: 1200, height: 1000 }, fn);
+  const shot = (p, name) => p.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
+  await page('hair=side', async p => {
+    const got = []; for (const st of [...HAIR_STYLES.slice(1), HAIR_STYLES[0]]) got.push(await p.evaluate(s => window.__apply({ parts: { hair: { params: { style: s } } } }), st));
+    await shot(p, 'hair-tiles'); lane('hair-tiles', got.length === HAIR_STYLES.length && got.every(r => r.ok && r.diff === 0), { swaps: got.map(r => `${JSON.parse(r.patch).parts.hair.params.style} ${r.diff === 0 ? 'khớp' : 'lệch ' + r.diff}`) });
+  });
+  await page('hair=side', async p => {
+    const patch = { parts: { hair: { params: { style: 'afro' } } } }, a = await p.evaluate(x => window.__apply(x), patch), b = await p.evaluate(x => window.__apply(x), patch);
+    await shot(p, 'idempotent'); lane('idempotent', a.ok && a.plan.steps.length > 0 && b.ok && b.plan.steps.length === 0, { first: a.plan.cost, second: b.plan.cost });
+  });
+  await page('hair=side', async p => {
+    const before = await p.evaluate(() => window.__grab()), r = await p.evaluate(() => window.__apply({ parts: { hair: { params: { style: 'mohawk' } } } }));
+    const diff = await p.evaluate(([a, b]) => window.__diff(a, b), [before, await p.evaluate(() => window.__grab())]);
+    await shot(p, 'bad-patch'); lane('bad-patch', !r.ok && diff === 0 && r.field === 'parts.hair.params.style' && r.allowed?.includes('afro'), { error: r.error, diff });
+  });
+  let look, grabbed;
+  await page('hair=pompadour', async p => { await p.evaluate(() => window.__apply({ parts: { head: { part: 'bowler' } } })); look = await p.evaluate(() => window.__look()); grabbed = await p.evaluate(() => window.__grab()); });
+  await page(`look=${encodeURIComponent(look)}`, async p => {
+    const diff = await p.evaluate(([a, b]) => window.__diff(a, b), [grabbed, await p.evaluate(() => window.__grab())]), same = (await p.evaluate(() => window.__look())) === look;
+    await shot(p, 'roundtrip'); lane('roundtrip', diff === 0 && same, { diff, sameLook: same });
+  });
+  await page('hair=pompadour&two=1', async p => {
+    const a = await p.evaluate(() => window.__other()); await p.evaluate(() => window.__apply({ parts: { hair: { params: { style: 'afro' } } } }));
+    const diff = await p.evaluate(([x, y]) => window.__diff(x, y), [a, await p.evaluate(() => window.__other())]);
+    await shot(p, 'two-figures'); lane('two-figures', diff === 0, { otherDiff: diff });
+  });
+  await page('hair=pompadour', async p => {
+    const off = await p.evaluate(() => window.__apply({ parts: { hair: null } })), on = await p.evaluate(() => window.__apply({ parts: { hair: { part: 'toonHair', params: { style: 'pompadour' } } } }));
+    await shot(p, 'hair-null'); lane('hair-null', off.ok && off.diff === 0 && on.ok && on.diff === 0, { off: off.diff, on: on.diff });
+  });
+  await page('hair=side', async p => {
+    const parts = await p.evaluate(async () => { const { CATALOG } = await import('#kit/cast/catalog.js'); return Object.values(CATALOG.parts).filter(P => P.name !== 'toonHair').map(P => [P.slot, P.name]); });
+    const got = []; for (const [slot, part] of parts) got.push(await p.evaluate(x => window.__apply(x), { parts: { [slot]: { part } } }));
+    await shot(p, 'head-parts'); lane('head-parts', got.every(r => r.ok && r.diff === 0), { parts: got.map(r => `${r.patch} ${r.diff === 0 ? 'khớp' : 'lệch ' + r.diff}`) });
+  });
+  await page('opaque=1', async p => {
+    const ro = await p.evaluate(() => !!document.querySelector('.ro') && [...document.querySelectorAll('.tiles button')].every(b => b.disabled));
+    await shot(p, 'opaque'); lane('opaque', ro, { readOnly: ro });
+  });
+  fs.writeFileSync(path.join(dir, 'figure-lanes.json'), JSON.stringify({ sha: sha(), machine: os.hostname(), rows }, null, 1) + '\n');
+  process.exitCode = rows.every(r => r.ok) ? 0 : 1;
+}
+
+const stats = xs => { const a = [...xs].sort((x, y) => x - y), q = p => Math.round(a[Math.min(a.length - 1, Math.floor(p * a.length))] * 10) / 10; return { n: a.length, median: q(0.5), p95: q(0.95), max: q(1) }; };
+async function perfSwap() {
+  const dir = out(), reps = Number(A.reps || 3), { HAIR_STYLES } = await import('#kit/cast/hair.js'), { swapSeries, seriesFaults } = await import('./swapseries.mjs');
+  let series;
+  await withPage(dir, `view=figure&hair=${HAIR_STYLES[0]}`, { width: 1200, height: 1000 }, async p => {
+    series = await swapSeries((st, o) => p.evaluate(([s, x]) => window.__apply({ parts: { hair: { params: { style: s } } } }, x), [st, o]), HAIR_STYLES, reps);
+  });
+  const faults = seriesFaults(series), steps = rows => rows.map(r => ({ to: JSON.parse(r.patch).parts.hair.params.style, plan: r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · '), cache: r.cache, frameMs: r.frameMs }));
+  const report = { sha: sha(), machine: os.hostname(), warm: stats(series.warm.map(r => r.frameMs)), cold: stats(series.cold.map(r => r.frameMs)), faults, rule: 'warm p95 < 100 ms; every step a real change, warm on the warm cache, cold on a new one',
+    steps: { warm: steps(series.warm), cold: steps(series.cold) } };
+  fs.writeFileSync(path.join(dir, 'perf-swap.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify({ ...report, steps: undefined }));
+  process.exitCode = report.warm.p95 < 100 && !faults.length ? 0 : 1;
+}
+
+async function perfRebuild() {
+  const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), ms = [];
+  let styles = [];
+  const server = await serveFiles(root, { mounts: { '/__bench/': dir } }), browser = await launchGpu();
+  try {
+    const p = await (await browser.newContext({ viewport: { width: 720, height: 1280 }, deviceScaleFactor: 1 })).newPage();
+    await p.goto(`http://127.0.0.1:${server.address().port}/${PAGE}?view=swap&wear=`);
+    await p.waitForFunction(() => window.__ready === true || window.__ready === 'error', null, { timeout: 180000 });
+    // the styles of the checkout the page is served from, not this one's (trunk may list fewer)
+    styles = await p.evaluate(async () => (await import('#kit/cast/hair.js')).HAIR_STYLES);
+    for (let r = 0; r < reps; r++) for (const st of styles) ms.push(await p.evaluate(s => { const t0 = performance.now(); window.__fresh(s); window.__grab(); return performance.now() - t0; }, st));
+  } finally { await browser.close(); server.close(); }
+  const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), styles, rebuild: stats(ms) };
+  fs.writeFileSync(path.join(dir, `perf-rebuild-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+}
+
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });
 async function doctor() {
   if (A.base === true) { console.error('doctor --base needs the baseline dir: --base <dir>'); process.exit(2); }
@@ -138,6 +222,6 @@ async function serve() {
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));
 }
 
-const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes };
+const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild };
 if (RUN[cmd]) await RUN[cmd]();
 else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }

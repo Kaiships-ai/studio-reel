@@ -8,6 +8,7 @@
 //                                        A bold mark is 'bold:<mark>'
 //   lookup(pair)                         { pair, verdict, number, unit, why? }; a pair with no row is 'untested'
 //   usable(pair, waivers)                { ok, row }: ok for a verdict in USABLE, or a waiver { pair, why, by } of exactly this pair
+//   refused(pairs, waivers)              each pair not usable, as one line: 'pair: verdict, number unit (why)'
 //   table(data)                          the same lookup and usable over another table's data ({ rows })
 import T from '../compat.json' with { type: 'json' };
 import { BODIES } from '#motion-lib/bodies.js';
@@ -50,3 +51,5 @@ export function table({ rows }) {
   return { lookup, usable(p, waivers = []) { const row = lookup(p); return { ok: USABLE.includes(row.verdict) || waivers.some(w => w.pair === p && !!w.why && !!w.by), row }; } };
 }
 export const { lookup, usable } = table(T);
+export const refused = (pairs, ws = []) => [...new Set(pairs)].map(p => [p, usable(p, ws)]).filter(([, u]) => !u.ok)
+  .map(([p, { row }]) => `${p}: ${row.verdict}${row.number != null ? `, ${row.number} ${row.unit ?? ''}`.trimEnd() : ''}${row.why ? ` (${row.why})` : ''}`);

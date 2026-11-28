@@ -20,6 +20,13 @@ table { border-collapse: collapse; width: 100%; background: var(--card); border:
 td, th { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; } th { font-weight: 600; color: var(--mute); font-size: 12px; }
 td.v { font-weight: 700; white-space: nowrap; }
 canvas { display: block; }
+.fig { display: grid; grid-template-columns: 540px 1fr; gap: 16px; align-items: start; } .fig .side { min-width: 0; }
+.tiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; } .tiles button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.tiles button.on { border-color: var(--ok); color: var(--ok); font-weight: 700; } .tiles button:disabled { opacity: 0.45; cursor: not-allowed; }
+pre.look { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.4 ui-monospace, Menlo, monospace; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+.ro { background: var(--newbg); color: var(--new); border: 1px solid var(--new); border-radius: 8px; padding: 8px 12px; font-weight: 700; margin: 8px 0; }
+.err { color: var(--bad); font-weight: 700; }
+@media (max-width: 900px) { .fig { grid-template-columns: 1fr; } }
 </style>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
 </head><body>
@@ -35,6 +42,12 @@ canvas { display: block; }
 //                              its toon hair in place (S.bakeHair) and returns the ms, window.__girth(g) changes its girth in
 //                              place (undressed only: pass &wear=, a dressed figure refuses it), window.__fresh(style, girth) builds it again from scratch to compare against;
 //                              window.__geometries() is the renderer's live geometry count
+//   ?view=figure[&look=<json>][&two=1][&opaque=1]   a figure built by createFigure (engine/figure.js) beside its Look JSON: a
+//                              tile per toon-hair style and per head part; a click applies it and logs the plan, the ms and
+//                              khớp / lệch against a fresh build of the new Look (pixel by pixel). window.__apply(patch, { cold })
+//                              applies a patch the same way (cold: a new part cache, every shape built again, and the figure stays on it; compare: false
+//                              skips the fresh build) and returns the row (cache: the one the figure is on); window.__look() is the Look JSON; &two=1 puts a second figure with the same hair beside
+//                              it (window.__other() grabs it alone); &opaque=1 shows a spec with an untagged closure: read-only
 const Q = new URLSearchParams(location.search), VIEW = Q.get('view') || 'bench';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const swapRow = pairs => { const bad = pairs.filter(p => !p.ok).length;
@@ -67,6 +80,85 @@ async function bench() {
     ${drill ? `<h2>Add-a-part drill (beret, today's code)</h2><table><tr><td class="v">${esc(drill.files)} files</td><td>+${esc(drill.added)} / -${esc(drill.removed)} lines</td><td class="mono">${esc(drill.touched.join(' · '))}</td></tr></table>` : ''}
     ${card?.review ? `<h2>Code review</h2><p class="mono">${esc(card.review)}</p>` : ''}
   </main>`;
+  window.__ready = true;
+}
+
+// the figure view's stage and a camera on a figure's head (or its whole body)
+async function bench3d(W, H) {
+  const THREE = await import('three'), { createStage, lin } = await import('#engine/look.js'), { useFaceStyle } = await import('#engine/facestyles/index.js');
+  await useFaceStyle();
+  const stage = createStage({ width: W, height: H, faceInk: true, ao: 0.5, aoRadius: 0.4, shadowRadius: 2, sat: 1.0, con: 1.05, vig: 0, bloom: 0.04, hot: 0.1, ink: 2.4, shafts: 0 });
+  stage.scene.background = lin(0.36, 0.38, 0.41); stage.hemi.intensity = 0.5; stage.fill.intensity = 0.4; stage.sun.intensity = 3.0;
+  const toB = v => [v.x, -v.z, v.y], gl = stage.renderer.getContext(), px = new Uint8Array(4);
+  const show = (S, close = true, others = []) => {
+    S.root.updateMatrixWorld(true);
+    const head = S.parts.head.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(0.35, 0.05, 1).normalize();
+    const aim = close ? head.clone().setY(head.y - 0.12) : head.clone().setY(head.y * 0.55), cam = aim.clone().addScaledVector(dir, close ? 1.25 : 3.4);
+    stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(dir.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
+    for (const o of [S, ...others]) o.face({ t: 0, expr: 'neutral', cam: toB(cam) });
+    stage.scene.updateMatrixWorld(true); stage.render({ grade: { exp: 1, lift: 0, sat: 1, haze: 0, sky: false, air: false } });
+  };
+  // the frame done on the GPU: one pixel read back waits for it
+  const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  return { THREE, stage, show, sync, grab: () => stage.renderer.domElement.toDataURL('image/png') };
+}
+const imgOf = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
+async function pixelDiff(a, b) {
+  const [A, B] = await Promise.all([imgOf(a), imgOf(b)]), cv = document.createElement('canvas'); cv.width = A.width; cv.height = A.height;
+  const c = cv.getContext('2d'); c.drawImage(A, 0, 0); const pa = c.getImageData(0, 0, A.width, A.height).data; c.drawImage(B, 0, 0); const pb = c.getImageData(0, 0, A.width, A.height).data;
+  let diff = 0; for (let i = 0; i < pa.length; i += 4) if (pa[i] !== pb[i] || pa[i + 1] !== pb[i + 1] || pa[i + 2] !== pb[i + 2]) diff++;
+  return diff;
+}
+
+async function figureView() {
+  const { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js'), { inspect } = await import('#engine/figure/inspect.js');
+  const { CATALOG } = await import('#kit/cast/catalog.js'), { lookOf } = await import('#kit/cast/legacy.js'), { makeStick, KAI } = await import('#engine/cast.js');
+  await import('#kit/cast/wardrobe.js');
+  const POSE = { neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, armR: { raise: 30 } };
+  const B = await bench3d(540, 960), { THREE, stage } = B;
+  const base = { name: 'bench', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: Q.get('hair') || 'side' } } } };
+  const opaque = Q.get('opaque') === '1', log = [];
+  let look0 = base; try { if (Q.get('look')) look0 = JSON.parse(Q.get('look')); } catch (e) { console.error('look: not JSON', e); }
+  const main = document.createElement('main'); document.body.append(main);
+  main.innerHTML = `<h1>Look bench · figure</h1><div class="fig"><div id="cv"></div><div class="side"><div id="ro"></div><h2>Tóc</h2><div class="tiles" id="hair"></div><h2>Mũ</h2><div class="tiles" id="head"></div>
+    <h2>Lần đổi</h2><table id="log"><tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr></table><h2>Look JSON</h2><pre class="look" id="json"></pre></div></div>`;
+  main.querySelector('#cv').append(stage.renderer.domElement);
+  let fig = null, other = null, S0 = null, coldCache = null, onCold = false;
+  if (opaque) { S0 = makeStick({ ...KAI, hair: [...KAI.hair, Object.assign(() => new THREE.Group())] }); stage.scene.add(S0.root); S0.pose2(POSE); }
+  else { fig = createFigure(look0, CATALOG); stage.scene.add(fig.root); fig.S.pose2(POSE); }
+  if (Q.get('two') === '1' && fig) { other = createFigure(fig.look, CATALOG); other.root.position.x = 0.9; stage.scene.add(other.root); other.S.pose2(POSE); }
+  const S = () => (fig ? fig.S : S0), look = () => (fig ? fig.look : lookOf(S0.spec, CATALOG));
+  const render = () => B.show(S(), true, other ? [other.S] : []);
+  const check = async () => {
+    render(); const a = B.grab(), cache = new PartCache(), f = createFigure(fig.look, CATALOG, { cache });
+    fig.root.visible = false; stage.scene.add(f.root); f.S.pose2(POSE); B.show(f.S, true, other ? [other.S] : []); const b = B.grab();
+    stage.scene.remove(f.root); f.dispose(); cache.clear(); fig.root.visible = true; render();
+    return pixelDiff(a, b);
+  };
+  const draw = () => {
+    const L = look(), I = inspect(L, CATALOG), on = (slot, part, v) => L.parts[slot]?.part === part && (v == null || L.parts[slot].params.style === v);
+    main.querySelector('#ro').innerHTML = (I.readOnly ? `<div class="ro">chỉ đọc: Look này dựng từ hàm không có nhãn (${esc(L.parts.hair?.params?.why)})</div>` : '') + I.problems.map(p => `<div class="ro">${esc(p)}</div>`).join('');
+    main.querySelector('#hair').innerHTML = CATALOG.parts.toonHair.params.style.values.map(v => `<button data-patch='${esc(JSON.stringify({ parts: { hair: { part: 'toonHair', params: { style: v } } } }))}' class="${on('hair', 'toonHair', v) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(v)}</button>`).join('')
+      + ['curls', 'hairCap', 'bun'].map(p => `<button data-patch='${esc(JSON.stringify({ parts: { hair: { part: p } } }))}' class="${on('hair', p) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(CATALOG.parts[p].label)}</button>`).join('')
+      + `<button data-patch='${esc(JSON.stringify({ parts: { hair: null } }))}' ${I.readOnly ? 'disabled' : ''}>bỏ tóc</button>`;
+    main.querySelector('#head').innerHTML = Object.values(CATALOG.parts).filter(P => P.slot !== 'hair').map(P => `<button data-patch='${esc(JSON.stringify({ parts: { [P.slot]: { part: P.name } } }))}' class="${on(P.slot, P.name) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(P.label)}</button>`).join('')
+      + `<button data-patch='${esc(JSON.stringify({ parts: { head: null, eyes: null } }))}' ${I.readOnly ? 'disabled' : ''}>bỏ mũ</button>`;
+    main.querySelector('#log').innerHTML = '<tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr>' + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('');
+    main.querySelector('#json').textContent = JSON.stringify(L, null, 1);
+  };
+  window.__apply = async (patch, { cold = false, compare = true } = {}) => {
+    if (!fig) return { ok: false, error: 'read-only' };
+    if (cold) { const keep = fig.look; fig.dispose(); coldCache?.clear(); coldCache = new PartCache(); fig = createFigure(keep, CATALOG, { cache: coldCache }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); onCold = true; }
+    const t0 = performance.now(), r = fig.apply(patch); fig.S.pose2(POSE); render(); B.sync(); const frameMs = Math.round((performance.now() - t0) * 10) / 10;
+    const row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, diff: compare && r.ok && r.plan.steps.length ? await check() : null };
+    log.push(row); draw(); return row;
+  };
+  window.__look = () => JSON.stringify(look());
+  window.__grab = () => { render(); return B.grab(); };
+  window.__other = () => { if (!other) return null; fig.root.visible = false; B.show(other.S); const g = B.grab(); fig.root.visible = true; render(); return g; };
+  window.__diff = pixelDiff;
+  main.addEventListener('click', e => { const p = e.target.closest('button[data-patch]'); if (p && !p.disabled) window.__apply(JSON.parse(p.dataset.patch)); });
+  render(); draw();
   window.__ready = true;
 }
 
@@ -127,6 +219,6 @@ async function swap() {
   window.__fresh(Q.get('hair') || null);
   window.__ready = true;
 }
-({ swap, swaps }[VIEW] || bench)().catch(e => { console.error(e); document.body.textContent = String(e?.stack || e); window.__ready = 'error'; });
+({ swap, swaps, figure: figureView }[VIEW] || bench)().catch(e => { console.error(e); document.body.textContent = String(e?.stack || e); window.__ready = 'error'; });
 </script>
 </body></html>

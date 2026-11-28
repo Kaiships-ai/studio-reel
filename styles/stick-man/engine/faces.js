@@ -509,7 +509,7 @@ function cardTex(kind) {
 const PLANE = new THREE.PlaneGeometry(1, 1);
 function card(kind) {
   const m = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ map: MARK_SET.now.tex(kind), transparent: true, depthWrite: false, alphaTest: 0.02 }));
-  m.userData.noPrepass = true; m.renderOrder = FACE_STYLE.name ? 7 : 3; m.castShadow = false; m.visible = false; return m;
+  m.userData.noPrepass = true; m.userData.sharedMap = true; m.renderOrder = FACE_STYLE.name ? 7 : 3; m.castShadow = false; m.visible = false; return m;
 }
 const back = x => { x = Math.max(0, Math.min(1, x)); const c = 2.2; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 // Each mark: the cards it uses and where they go (head-local metres for a head of width w; x = the figure's right, z = its
