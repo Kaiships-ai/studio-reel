@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { depsOff, facts, problems } from '../../tools/run/preflight.mjs';
+import { depsOff, facts, journeyChecks, problems } from '../../tools/run/preflight.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -65,7 +65,7 @@ test('control: a Pro job runs only in a worktree of the stable checkout, on its 
 
 test('control: a job that runs ffmpeg names the missing pixi; a node-only job does not', () => {
   const p = problems({ ...ok, ffmpeg: false }, { pro: true, ffmpeg: true });
-  assert.deepEqual(p.map(x => x.id), ['ffmpeg']); assert.match(p[0].what, /pixi is not installed on the Pro/);
+  assert.deepEqual(p.map(x => x.id), ['ffmpeg']); assert.match(p[0].fix, /ln -s \/u\/studio-reel-pro\/.pixi .pixi/);
   assert.deepEqual(ids({ ffmpeg: false }, { pro: true }), []);
 });
 
@@ -99,4 +99,30 @@ test('control: depsOff checks only what npm ci --omit=dev installs: dev, optiona
     writeFileSync(join(d, 'package-lock.json'), JSON.stringify({ packages: pkgs }));
     assert.deepEqual(depsOff(d), ['kept 1.0.0 (missing)']);
   } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('a Pro job may link .pixi to the stable checkout (its ffmpeg); control: a link into the Air main checkout still fails', () => {
+  const pixi = to => ({ links: [ok.links[0], { name: '.pixi', kind: 'link', to }] });
+  assert.deepEqual(ids({ main: ok.pro.checkout, ...pixi('/u/studio-reel-pro/.pixi') }, { pro: true, ffmpeg: true }), [], 'on the Pro the main path resolves to the stable checkout');
+  assert.deepEqual(ids(pixi('/u/studio-reel-pro/.pixi'), { pro: true }), []);
+  assert.deepEqual(ids(pixi(`${ok.main}/.pixi`), { pro: true }), ['.pixi']);
+});
+
+test("a hooksPath that reaches this checkout's .githooks through a link passes; control: a link to another checkout fails", () => {
+  const box = mkdtempSync(join(tmpdir(), 'preflight-hooks-'));
+  try {
+    mkdirSync(join(box, 'repo/.githooks'), { recursive: true }); mkdirSync(join(box, 'other/.githooks'), { recursive: true });
+    spawnSync('git', ['init', '-q'], { cwd: join(box, 'repo'), env: clean });
+    symlinkSync(join(box, 'repo/.githooks'), join(box, 'repo/hooks-link')); symlinkSync(join(box, 'other/.githooks'), join(box, 'repo/other-link'));
+    const run = h => { spawnSync('git', ['config', 'core.hooksPath', h], { cwd: join(box, 'repo'), env: clean }); return problems(facts(join(box, 'repo'))).map(p => p.id).includes('hooks'); };
+    assert.equal(run('hooks-link'), false);
+    assert.equal(run(join(box, 'repo/hooks-link')), false);
+    assert.equal(run('other-link'), true);
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+test('journeys.mjs runs the Pro job checks on the Pro host only; control: a Pro run outside a job worktree fails', () => {
+  assert.deepEqual(journeyChecks('hermes-mac.local'), { pro: true }); assert.deepEqual(journeyChecks('kais-air'), { pro: false });
+  assert.deepEqual(ids({ root: '/u/stick-sync/v' }, journeyChecks('hermes-mac.local')), ['worktree']);
+  assert.match(readFileSync(join(ROOT, '.claude/skills/verify/journeys.mjs'), 'utf8'), /problems\(facts\(\), journeyChecks\(hostname\(\)\)\)/);
 });

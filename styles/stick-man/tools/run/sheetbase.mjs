@@ -2,11 +2,11 @@
 // GPU or driver antialiases differently), and a pixel-by-pixel compare of two such captures with a before|after page for
 // every cell that differs. The golden fingerprint (test/unit/look-fingerprint.mjs) is the CI half of the same lock.
 //   node styles/stick-man/tools/run/sheetbase.mjs capture --out <dir> [--only wardrobe,hair,faces,rig]
-//   node styles/stick-man/tools/run/sheetbase.mjs compare --base <dir> --head <dir> --out <page dir>
-//   node styles/stick-man/tools/run/sheetbase.mjs baseline --out <dir> [--repeat <dir>]   capture twice (a dir that has a manifest is not recaptured)
+//   node styles/stick-man/tools/run/sheetbase.mjs compare --base <dir> --head <dir> --out <page dir> [--any-base]   --any-base: any two captures, the page says "not the baseline"
+//   node styles/stick-man/tools/run/sheetbase.mjs baseline --out <dir> [--repeat <dir>]   capture twice (a dir that has a manifest is not recaptured; --repeat defaults to <dir>.repeat, never inside <dir>)
 //   node styles/stick-man/tools/run/sheetbase.mjs check --base <dir>
 // baseline refuses unless both captures are the same to the byte, then writes test/golden/sheets.json (head, browser, a sha256 per
-// image): the one baseline. compare and check refuse a --base whose images or head are not that file's.
+// image): the one baseline. compare and check refuse a --base whose images or head are not that file's, and compare a --head captured on another Chromium build.
 // capture writes <dir>/{wardrobe/c_<i>.png (90 cells), hair/h_<i>.png (110 frames: type=mw, 11 styles x 10 views), faces/faces.png, rig/rig-sheet.jpg},
 // Every page draws with a seeded Math.random (STICK_SEED, shot.mjs), so a repeat capture on the same machine is the same to the byte.
 // <dir>/SHA (the commit, its merge base with origin/main, the machine, the Chromium build: pixels hold for one build only) and <dir>/manifest.json (a sha256 per file).
@@ -72,6 +72,8 @@ export function countFaults(m) {
   return Object.entries(SHEETS).map(([name, s]) => [name, s.cells, Object.keys(m).filter(f => f.split(/[\\/]/)[0] === name).length]).filter(([, want, n]) => n !== want).map(([name, want, n]) => `${name}: ${n} images, a full sheet is ${want}`);
 }
 async function baseline(out, repeat, file = GOLDEN_SHEETS) {
+  const rel = path.relative(path.resolve(out), path.resolve(repeat));
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) { console.error(`sheetbase: --repeat ${repeat} is inside --out ${out}: its images would count as the first capture's, no baseline written`); process.exitCode = 1; return; }
   if (path.resolve(out) === path.resolve(repeat) || (fs.existsSync(out) && fs.existsSync(repeat) && fs.realpathSync(out) === fs.realpathSync(repeat))) { console.error(`sheetbase: --repeat is --out (${out}): a baseline needs two captures, no baseline written`); process.exitCode = 1; return; }
   for (const d of [out, repeat]) if (!fs.existsSync(path.join(d, 'manifest.json'))) await capture(d);
   for (const d of [out, repeat]) {   // the images as they are now, not as a manifest once said
@@ -108,9 +110,10 @@ function diffImages(a, b) {
   }
   return { px, out };
 }
-function compare(base, head, out) {
-  const notBase = baselineFaults(base);
+function compare(base, head, out, anyBase = false, golden = JSON.parse(fs.readFileSync(GOLDEN_SHEETS, 'utf8'))) {
+  const notBase = anyBase ? [] : baselineFaults(base, golden), hb = readSha(head).browser;
   if (notBase.length) { console.error(`sheetbase: ${base} is not the baseline in test/golden/sheets.json:\n${notBase.slice(0, 20).join('\n')}`); process.exitCode = 2; return; }
+  if (!anyBase && hb !== golden.browser) { console.error(`sheetbase: ${head} was captured on ${hb || '(no browser in SHA)'}, the baseline on ${golden.browser}: pixels hold for one build only`); process.exitCode = 2; return; }
   const A = images(base), B = new Set(images(head)), rows = [];
   for (const f of new Set([...A, ...B])) {
     if (!A.includes(f) || !B.has(f)) { rows.push({ file: f, px: null, why: A.includes(f) ? 'missing at head' : 'new at head' }); continue; }
@@ -125,7 +128,7 @@ function compare(base, head, out) {
   }
   fs.mkdirSync(out, { recursive: true });
   const shaOf = d => (fs.existsSync(path.join(d, 'SHA')) ? fs.readFileSync(path.join(d, 'SHA'), 'utf8').trim() : '(no SHA file)');
-  const report = { base, head, baseSha: shaOf(base), headSha: shaOf(head), images: A.length, differ: rows.length, rows };
+  const report = { base, head, anyBase, baseSha: shaOf(base), headSha: shaOf(head), images: A.length, differ: rows.length, rows };
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1) + '\n');
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const cell = r => (r.px == null ? `<section><h2>${esc(r.file)}</h2><p>${esc(r.why)}</p></section>`
@@ -135,7 +138,7 @@ function compare(base, head, out) {
   fs.writeFileSync(path.join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Sheet compare</title>
 <style>body{font:14px system-ui;margin:16px;background:#f6f6f4;color:#222}pre{background:#fff;padding:8px}.row{display:flex;gap:8px;flex-wrap:wrap}
 figure{margin:0}img{width:240px;display:block;background:#ccc}h2{font-size:14px;margin:20px 0 6px}</style>
-<h1>${rows.length ? `${rows.length} of ${A.length} images differ` : `All ${A.length} images match`}</h1>
+${anyBase ? '<p><b>not the baseline</b>: --any-base, base is any capture, not test/golden/sheets.json</p>' : ''}<h1>${rows.length ? `${rows.length} of ${A.length} images differ` : `All ${A.length} images match`}</h1>
 <pre>base ${esc(report.baseSha)}\nhead ${esc(report.headSha)}</pre>${rows.map(cell).join('\n')}`);
   console.log(`${rows.length} of ${A.length} images differ: ${path.join(out, 'index.html')}`);
   process.exitCode = rows.length ? 1 : 0;
@@ -143,10 +146,10 @@ figure{margin:0}img{width:240px;display:block;background:#ccc}h2{font-size:14px;
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const [cmd, ...rest] = process.argv.slice(2), A = {};
-  for (let i = 0; i < rest.length; i += 2) A[rest[i].replace(/^--/, '')] = rest[i + 1];
+  for (let i = 0; i < rest.length; i++) { const k = rest[i].replace(/^--/, ''), v = rest[i + 1]; if (v === undefined || v.startsWith('--')) A[k] = true; else { A[k] = v; i++; } }
   if (cmd === 'capture' && A.out) await capture(path.resolve(A.out), A.only?.split(','));
-  else if (cmd === 'compare' && A.base && A.head && A.out) compare(path.resolve(A.base), path.resolve(A.head), path.resolve(A.out));
-  else if (cmd === 'baseline' && A.out) await baseline(path.resolve(A.out), path.resolve(A.repeat || `${A.out}.repeat`), A.golden ? path.resolve(A.golden) : undefined);
+  else if (cmd === 'compare' && A.base && A.head && A.out) compare(path.resolve(A.base), path.resolve(A.head), path.resolve(A.out), A['any-base'] === true, A.golden ? JSON.parse(fs.readFileSync(path.resolve(A.golden), 'utf8')) : undefined);
+  else if (cmd === 'baseline' && A.out) await baseline(path.resolve(A.out), A.repeat ? path.resolve(A.repeat) : path.resolve(A.out) + '.repeat', A.golden ? path.resolve(A.golden) : undefined);
   else if (cmd === 'check' && A.base) { const bad = baselineFaults(path.resolve(A.base)); console.log(bad.length ? `${A.base} is not the baseline:\n${bad.slice(0, 20).join('\n')}` : `${A.base} is the baseline in test/golden/sheets.json`); process.exitCode = bad.length ? 1 : 0; }
   else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }
 }

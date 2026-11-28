@@ -24,7 +24,7 @@ On the Mac Pro, in an Orca terminal on the paired env `mac-pro`. The Pro has one
 orca terminal create --environment mac-pro --worktree path:/Users/kienbeovl/studio-reel-pro --title "verify <pr>" --command zsh --json
 # then send, in that terminal (orca terminal send --environment mac-pro --terminal <h> --text '...' --enter):
 cd ~/studio-reel-pro && git fetch origin <branch> && git worktree add --detach ~/studio-reel-pro-jobs/<pr> <head sha>
-cd ~/studio-reel-pro-jobs/<pr> && ln -s ~/studio-reel-pro/node_modules node_modules && node tools/run/preflight.mjs --pro
+cd ~/studio-reel-pro-jobs/<pr> && ln -s ~/studio-reel-pro/node_modules node_modules && ln -s ~/studio-reel-pro/.pixi .pixi && node tools/run/preflight.mjs --pro --ffmpeg
 node styles/stick-man/tools/run/lookbench.mjs serve --out /tmp/swarm-<pr>/bench
 ```
 

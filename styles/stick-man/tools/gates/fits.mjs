@@ -8,7 +8,8 @@
 //                                                       the body without --clips) and writes the rows
 //   node …/fits.mjs --kinds                             the kinds that are not clips (faces, marks, outfits, hand props; lights stay untested)
 //   node …/fits.mjs --hair [side,crop] [--clips A,B]    the toon hair styles through every adult clip (fits_kinds.mjs hairs(): hair|<style>|<clip>, each row stamped `inputs` with test/unit/hair-stamp.mjs hairStamps(): what the measure read for it)
-//   node …/fits.mjs --hair --shard k/n                   one of n parts of the adult clips (every n-th from the k-th): run the parts in one checkout one after another, each merging its rows into that kit/compat.json (no merge across machines); prints rows done of 550
+//   node …/fits.mjs --hair --shard k/n                   one of n parts of the adult clips (every n-th from the k-th): run the parts in one checkout one after another, each merging its rows into that kit/compat.json (no merge across machines); prints rows done of 550;
+//                                                       a second --hair while one runs in this checkout exits 2 (a pid file in the OS temp dir, hairLock(); a dead pid's file is taken over)
 //   node …/fits.mjs --restamp                           only the hair rows' stamps, recomputed from what the measure reads today (~30 s), after each stale
 //                                                       style's four deepest rows are measured again (~3 min) and read as stored; refuses (exit 1) when one does not; never a verdict or a number
 //   node …/fits.mjs --hands [baby,tin]                  the hand props only (fits_kinds.mjs hands(): each pose a film holds them in)
@@ -16,7 +17,7 @@
 // What a film lists: each clip key in an act's `anim`, and a `clips` list on a cast entry (['Idle_Stand_Loop', …]): a film that bakes its
 // clips into keys with no name has to declare them there. Whose body, girth and costume: the film's own reels, each loaded as its own page.
 // A run only adds rows or makes one stricter (merge). `fail` is never written: a red pair is `blocked`, with its number.
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { pathToFileURL, fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { pathToFileURL, fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process'; import os from 'node:os';
 import { ROOT, run } from '../../../../kit/env.mjs';
 import { personKey, pair, table as tableOf, measured, shapeOf, FACE_BODIES, USABLE, VERDICTS } from '#kit/cast/compat.js';
 import { UNSAFE, unsafePair, HANGS, hangs, clipId } from '#kit/cast/clothsafe.js';
@@ -164,6 +165,16 @@ const git = (...a) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8'
 // the kit as committed; a '+' says the parts that are measured are not
 const commitOf = () => git('rev-parse', '--short=8', 'HEAD') + (git('status', '--porcelain', '--', 'styles/stick-man/engine', 'styles/stick-man/motion-lib', 'styles/stick-man/kit/cast', 'test/unit/wardrobe-measure.mjs') ? '+' : '');
 
+/** The pid file of the --hair run in this checkout (its shards write one table one after another, never two at once): in the OS temp dir, named by the checkout. */
+export const hairLock = (root = ROOT) => path.join(os.tmpdir(), `fits-hair-${crypto.createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 12)}.pid`);
+/** Take the --hair lock, or the pid of the live run that holds it. A pid file whose process is gone is taken over. */
+export function takeHairLock(file = hairLock()) {
+  const other = Number(fs.existsSync(file) && fs.readFileSync(file, 'utf8'));
+  if (other && other !== process.pid) { try { process.kill(other, 0); return other; } catch {} }
+  fs.writeFileSync(file, String(process.pid)); process.on('exit', () => { if (Number(fs.existsSync(file) && fs.readFileSync(file, 'utf8')) === process.pid) fs.rmSync(file, { force: true }); });
+  return null;
+}
+
 /** The k-th of n parts of a list (k from 1), every n-th item: the parts are disjoint and cover it. */
 export function shard(list, spec) {
   const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(spec || ''), k = m && +m[1], n = m && +m[2];
@@ -187,6 +198,7 @@ async function main(argv) {
     const rows = R.rows.map(({ frames, ...r }) => ({ ...r, commit })); write(rows); for (const r of rows) console.log(`${r.verdict} ${r.pair} ${r.number} ${r.why || ''}`); console.log(`${rows.length} rows, ${secs(started)} s`); return 0; }
   if (has('--hair')) { const { hairs } = await import('./fits_kinds.mjs'), styles = opt('--hair') && !opt('--hair').startsWith('-') ? opt('--hair').split(',') : undefined;
     if (has('--shard') && has('--clips')) { console.error('--hair: give --shard or --clips, not both'); return 2; }
+    const holder = takeHairLock(); if (holder) { console.error(`--hair: another fits --hair (pid ${holder}) is running in this checkout: run the shards one after another (${hairLock()})`); return 2; }
     const { ADULT_CLIPS } = await import('../../../../test/unit/hair-measure.mjs'), { HAIR_STYLES } = await import('#kit/cast/hair.js');
     let part; if (has('--shard')) try { part = shard(ADULT_CLIPS, opt('--shard')); } catch (e) { console.error(e.message); return 2; }
     const clips = opt('--clips') ? opt('--clips').split(',') : part, nS = (styles || HAIR_STYLES).length, all = HAIR_STYLES.length * ADULT_CLIPS.length;

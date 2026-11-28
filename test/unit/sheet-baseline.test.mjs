@@ -92,3 +92,23 @@ test('control: a capture whose SHA names no head or no browser writes no baselin
     assert.equal(r.status, 1, name); assert.match(r.stderr, /SHA names no (head|browser), no baseline written/); assert.equal(existsSync(golden), false);
   }
 });
+
+test('control: the default --repeat sits beside --out even with a trailing slash; a --repeat inside --out is refused', () => {
+  const golden = join(box, 'inside.json'), d = capture('in1', cells), inner = join(d, 'again');
+  const r = sb('baseline', '--out', d, '--repeat', inner, '--golden', golden);
+  assert.equal(r.status, 1); assert.match(r.stderr, /is inside --out/); assert.equal(existsSync(inner), false); assert.equal(existsSync(golden), false);
+  capture('in2', cells); capture('in2.repeat', cells);
+  const k = sb('baseline', '--out', `${join(box, 'in2')}/`, '--golden', join(box, 'in2.json'));
+  assert.equal(k.status, 0, k.stderr); assert.equal(existsSync(join(box, 'in2/.repeat')), false);
+});
+
+test('control: compare refuses a head captured on another Chromium build; --any-base compares any two and says so', () => {
+  const G = { head: 'a'.repeat(40), browser: 'chromium 153', files: Object.fromEntries(Object.entries(cells).map(([f, b]) => [f, sha(b)])) }, golden = join(box, 'g-browser.json');
+  writeFileSync(golden, JSON.stringify(G));
+  const base = capture('cb1', cells), head = capture('cb2', cells); writeFileSync(join(head, 'SHA'), `head ${'a'.repeat(40)}\nbrowser chromium 160\n`);
+  const r = sb('compare', '--base', base, '--head', head, '--out', join(box, 'cbp'), '--golden', golden);
+  assert.equal(r.status, 2); assert.match(r.stderr, /captured on chromium 160, the baseline on chromium 153/);
+  assert.equal(sb('compare', '--base', base, '--head', capture('cb3', cells), '--out', join(box, 'cbp3'), '--golden', golden).status, 0, 'same build');
+  const other = capture('cb4', cells, 'b'.repeat(40)), a = sb('compare', '--base', other, '--head', head, '--out', join(box, 'cbp4'), '--any-base', '--golden', golden);
+  assert.equal(a.status, 0, a.stderr); assert.match(readFileSync(join(box, 'cbp4/index.html'), 'utf8'), /not the baseline/);
+});
