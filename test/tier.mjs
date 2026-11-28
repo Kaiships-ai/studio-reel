@@ -98,11 +98,13 @@ export function budget(results, { fileSecs, wallSecs }, wall, tier) {
   return over;
 }
 
+const withoutGitHookVars = env => Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('GIT_')));
+
 /** Each file in its own `node --test` child, `jobs` at a time. */
 export function runFiles(files, { jobs, root = ROOT, trace = null, onDone = () => {} }) {
   const results = [], queue = [...files]; let n = 0;
   const one = f => new Promise(done => {
-    const t = Date.now(), env = { ...process.env };
+    const t = Date.now(), env = withoutGitHookVars(process.env);
     if (trace) Object.assign(env, { TIER_TRACE: join(trace, `${n++}-${f.replace(/\W/g, '_')}.trace`), NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --import=${TRACE}`.trim() });
     const p = spawn(process.execPath, ['--test', f], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';

@@ -1,0 +1,182 @@
+{
+ "tasks": {
+  "0": {
+   "id": 0,
+   "created_at": "2026-11-29T02:25:37.831024+07:00",
+   "original_command": "exit 3",
+   "command": "exit 3",
+   "path": "/Users/x/studio-reel-pro",
+   "envs": {},
+   "group": "cpu",
+   "dependencies": [],
+   "priority": 0,
+   "label": "c3-fits-0900",
+   "status": {
+    "Done": {
+     "enqueued_at": "2026-11-29T02:25:37.830930+07:00",
+     "start": "2026-11-29T02:25:37.941810+07:00",
+     "end": "2026-11-29T02:25:38.248826+07:00",
+     "result": {
+      "Failed": 3
+     }
+    }
+   }
+  },
+  "1": {
+   "id": 1,
+   "created_at": "2026-11-29T02:25:37.846667+07:00",
+   "original_command": "true",
+   "command": "true",
+   "path": "/Users/x/studio-reel-pro",
+   "envs": {},
+   "group": "light",
+   "dependencies": [],
+   "priority": 0,
+   "label": "c3-doctor-0901",
+   "status": {
+    "Done": {
+     "enqueued_at": "2026-11-29T02:25:37.846601+07:00",
+     "start": "2026-11-29T02:25:37.944415+07:00",
+     "end": "2026-11-29T02:25:38.248836+07:00",
+     "result": "Success"
+    }
+   }
+  },
+  "2": {
+   "id": 2,
+   "created_at": "2026-11-29T02:25:37.859672+07:00",
+   "original_command": "sleep 50",
+   "command": "sleep 50",
+   "path": "/Users/x/studio-reel-pro",
+   "envs": {},
+   "group": "gpu",
+   "dependencies": [],
+   "priority": 0,
+   "label": "c3-killed-0902",
+   "status": {
+    "Done": {
+     "enqueued_at": "2026-11-29T02:25:37.859671+07:00",
+     "start": "2026-11-29T02:25:37.946308+07:00",
+     "end": "2026-11-29T02:25:38.552137+07:00",
+     "result": "Killed"
+    }
+   }
+  },
+  "3": {
+   "id": 3,
+   "created_at": "2026-11-29T02:25:38.402552+07:00",
+   "original_command": "true",
+   "command": "true",
+   "path": "/Users/x/studio-reel-pro",
+   "envs": {},
+   "group": "ctl",
+   "dependencies": [],
+   "priority": 0,
+   "label": null,
+   "status": {
+    "Done": {
+     "enqueued_at": "2026-11-29T02:25:38.402551+07:00",
+     "start": "2026-11-29T02:25:38.553964+07:00",
+     "end": "2026-11-29T02:25:38.860270+07:00",
+     "result": "Success"
+    }
+   }
+  },
+  "4": {
+   "id": 4,
+   "created_at": "2026-11-29T02:25:38.415170+07:00",
+   "original_command": "sleep 100",
+   "command": "sleep 100",
+   "path": "/Users/x/studio-reel-pro",
+   "envs": {},
+   "group": "gpu",
+   "dependencies": [],
+   "priority": 0,
+   "label": "c4-hairswap-1405",
+   "status": {
+    "Running": {
+     "enqueued_at": "2026-11-29T02:25:38.415168+07:00",
+     "start": "2026-11-29T02:25:38.555465+07:00"
+    }
+   }
+  },
+  "5": {
+   "id": 5,
+   "created_at": "2026-11-29T02:25:38.426685+07:00",
+   "original_command": "sleep 100",
+   "command": "sleep 100",
+   "path": "/Users/x/studio-reel-pro",
+   "envs": {},
+   "group": "gpu",
+   "dependencies": [],
+   "priority": 0,
+   "label": "c4-lookbench-1406",
+   "status": {
+    "Running": {
+     "enqueued_at": "2026-11-29T02:25:38.426684+07:00",
+     "start": "2026-11-29T02:25:38.557403+07:00"
+    }
+   }
+  },
+  "6": {
+   "id": 6,
+   "created_at": "2026-11-29T02:25:38.438770+07:00",
+   "original_command": "sleep 100",
+   "command": "sleep 100",
+   "path": "/Users/x/studio-reel-pro",
+   "envs": {},
+   "group": "gpu",
+   "dependencies": [],
+   "priority": 0,
+   "label": "c5-render-1407",
+   "status": {
+    "Queued": {
+     "enqueued_at": "2026-11-29T02:25:38.438769+07:00"
+    }
+   }
+  },
+  "7": {
+   "id": 7,
+   "created_at": "2026-11-29T02:25:38.451567+07:00",
+   "original_command": "true",
+   "command": "true",
+   "path": "/Users/x/studio-reel-pro",
+   "envs": {},
+   "group": "exclusive",
+   "dependencies": [],
+   "priority": 0,
+   "label": "c5-baseline-1410",
+   "status": {
+    "Queued": {
+     "enqueued_at": "2026-11-29T02:25:38.451566+07:00"
+    }
+   }
+  }
+ },
+ "groups": {
+  "cpu": {
+   "status": "Running",
+   "parallel_tasks": 3
+  },
+  "ctl": {
+   "status": "Running",
+   "parallel_tasks": 1
+  },
+  "default": {
+   "status": "Running",
+   "parallel_tasks": 1
+  },
+  "exclusive": {
+   "status": "Paused",
+   "parallel_tasks": 1
+  },
+  "gpu": {
+   "status": "Running",
+   "parallel_tasks": 2
+  },
+  "light": {
+   "status": "Running",
+   "parallel_tasks": 8
+  }
+ }
+}

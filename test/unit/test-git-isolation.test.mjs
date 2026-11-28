@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ROOT } from '../../kit/env.mjs';
+import { runFiles } from '../tier.mjs';
+
+const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+const CARELESS = `import test from 'node:test'; import { execFileSync } from 'node:child_process'; import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os'; import { join } from 'node:path';
+test('commits in a temp dir without clearing GIT_*', () => {
+  const d = mkdtempSync(join(tmpdir(), 'careless-'));
+  execFileSync('git', ['init', '-q'], { cwd: d });
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'one'], { cwd: d });
+});`;
+
+test('the test runner hides the hook\'s GIT_DIR, so a careless test commits only in its temp dir', async () => {
+  const box = mkdtempSync(join(tmpdir(), 'git-iso-')), repo = join(box, 'repo'), fixture = join(box, 'careless.test.mjs');
+  const git = (...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: repo, env: clean, encoding: 'utf8' }).stdout.trim();
+  mkdirSync(repo); git('init', '-q'); git('commit', '-q', '--allow-empty', '-m', 'base');
+  writeFileSync(fixture, CARELESS);
+  const saved = { GIT_DIR: process.env.GIT_DIR, NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT };
+  process.env.GIT_DIR = join(repo, '.git');
+  delete process.env.NODE_TEST_CONTEXT;   // with it, a nested node --test skips its files
+  try {
+    const [r] = await runFiles([fixture], { jobs: 1, root: box });
+    assert.match(r.out, /pass 1\b/, r.out);
+    assert.equal(git('rev-list', '--count', 'HEAD'), '1', 'no commit reached the repository');
+    const control = spawnSync(process.execPath, ['--test', fixture], { cwd: box, env: process.env, encoding: 'utf8' });
+    assert.match(control.stdout, /pass 1\b/, control.stdout);
+    assert.equal(git('rev-list', '--count', 'HEAD'), '2', 'control: the same test with GIT_DIR left set commits into the repository');
+  } finally {
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    rmSync(box, { recursive: true, force: true });
+  }
+});
+
+test('the pre-push hook runs its checks without git\'s GIT_* variables', () => {
+  assert.match(readFileSync(join(ROOT, '.githooks/pre-push'), 'utf8'), /const checkEnv = .*!k\.startsWith\('GIT_'\)[\s\S]*spawnSync\([^\n]*env: checkEnv/);
+});

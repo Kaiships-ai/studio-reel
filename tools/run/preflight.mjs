@@ -1,5 +1,5 @@
 // tools/run/preflight.mjs: what must hold on this machine before a push or a Mac Pro job. .githooks/pre-push runs it first,
-// --pro is for a job worktree on the Mac Pro (a Pro job runner is a later PR).
+// --pro is for a job worktree on the Mac Pro (a slot of tools/run/projob.mjs).
 // .claude/skills/verify/journeys.mjs runs it before it takes the machine.
 //   node tools/run/preflight.mjs [--pro [--ffmpeg]]      exit 1 with one ✗ and one fix line per problem
 // Every run: core.hooksPath resolves to this checkout's own .githooks (a Pro job worktree may leave it unset, with or without --pro) (an absolute one runs another checkout's old hook), this is not Kai's

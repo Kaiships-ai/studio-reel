@@ -32,9 +32,11 @@ process.chdir(root);
 const pushes = readFileSync(0, 'utf8').split('\n').filter(Boolean);
 if (pushes.length && pushes.every(l => /^\S+ 0{40,} /.test(l))) process.exit(0);
 
+// git hands its hook GIT_DIR and friends; a check's own git calls (tests cloning into temp dirs) must not inherit them.
+const checkEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const exec = (cmd, input) => {
   const [bin, ...args] = cmd.split(' ');
-  const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { encoding: 'utf8', input });
+  const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { encoding: 'utf8', input, env: checkEnv });
   return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}` };
 };
 

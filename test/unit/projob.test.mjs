@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ROOT } from '../../kit/env.mjs';
+import { board, claim, cleanEnv, exclusivePlan, outcome, parse, resetSlot, withOut } from '../../tools/run/projob.mjs';
+
+const SHA = 'a'.repeat(40);
+const ok = ['--id', 'c3-hairswap-1405', '--kind', 'gpu', '--sha', SHA, '--film', 'hm-ep01', '--', 'node', 'x.mjs', '--out', '{out}'];
+const fixture = JSON.parse(readFileSync(join(ROOT, 'test/fixtures/projob-status.json'), 'utf8'));
+const tmp = () => mkdtempSync(join(tmpdir(), 'projob-unit-'));
+
+test('a job is the convention of pro-jobs.md, its command kept as argv', () => {
+  const job = parse(ok);
+  assert.deepEqual({ ...job, by: 'x' }, { id: 'c3-hairswap-1405', kind: 'gpu', sha: SHA, film: 'hm-ep01', timeout: 30, by: 'x', cmd: ['node', 'x.mjs', '--out', '{out}'] });
+  assert.equal(parse(ok.map(a => a === 'gpu' ? 'cpu' : a)).timeout, 60, 'each kind has its default timeout');
+  assert.equal(parse(['--timeout', '0.5', ...ok]).timeout, 0.5);
+});
+
+test('a bad flag or value is refused, naming what is wrong', () => {
+  const swap = (k, v) => ok.map((a, i) => ok[i - 1] === k ? v : a);
+  for (const [args, why] of [
+    [swap('--id', 'C3-Hair'), /--id/], [swap('--id', 'x'.repeat(41)), /--id/], [swap('--kind', 'gpux'), /--kind: one of gpu, cpu, light, exclusive/],
+    [swap('--kind', 'constructor'), /--kind/], [swap('--sha', 'abc1234'), /--sha/], [swap('--film', '_jobs'), /--film/], [swap('--film', '../x'), /--film/],
+    [['--timeout', '601', ...ok], /--timeout/], [['--timeout', 'soon', ...ok], /--timeout/], [ok.slice(0, ok.indexOf('--') + 1), /after --/],
+  ]) assert.throws(() => parse(args), why, args.join(' '));
+  assert.throws(() => parse(['--slot', 'gpu-0', ...ok]), /Unknown option '--slot'/, 'an unknown flag is never ignored');
+  assert.throws(() => parse(['stray', ...ok]), /Unexpected argument 'stray'/, 'the command goes after --');
+});
+
+test('an id is claimed once: films/<film>/jobs/<id> with job.json and out/, never reused', () => {
+  const repo = tmp();
+  try {
+    const job = parse(ok), dir = claim(repo, job);
+    assert.equal(dir, join(repo, 'films/hm-ep01/jobs/c3-hairswap-1405'));
+    assert.ok(lstatSync(join(repo, 'films/_jobs/c3-hairswap-1405')).isSymbolicLink(), 'the claim is the link in films/_jobs');
+    const saved = JSON.parse(readFileSync(join(dir, 'job.json'), 'utf8'));
+    assert.equal(saved.out, join(dir, 'out'));
+    assert.ok(existsSync(saved.out));
+    assert.throws(() => claim(repo, { ...job, film: '_kit' }), /id c3-hairswap-1405 is taken/, 'another film cannot take it either');
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('{out} becomes the out folder in every argument, nothing else changes', () => {
+  assert.deepEqual(withOut(['--out', '{out}', '--mp4', '{out}/a.mp4', '{outx}', '$JOB_OUT'], '/o'), ['--out', '/o', '--mp4', '/o/a.mp4', '{outx}', '$JOB_OUT']);
+});
+
+const task = (id, group, state) => ({ id, group, label: `j${id}`, status: { [state]: { enqueued_at: '2026-11-29T10:00:00+07:00', start: '2026-11-29T10:00:01+07:00' } } });
+const st = (tasks, paused = []) => ({ tasks: Object.fromEntries(tasks.map(t => [t.id, t])), groups: Object.fromEntries(['gpu', 'cpu', 'light', 'exclusive', 'ctl'].map(g => [g, { status: paused.includes(g) ? 'Paused' : 'Running', parallel_tasks: 1 }])) });
+
+test('an exclusive job starts only alone, and only on a read taken after the other groups are paused', () => {
+  assert.deepEqual(exclusivePlan(st([task(1, 'gpu', 'Running')], ['exclusive'])), [], 'at rest nothing changes');
+  assert.deepEqual(exclusivePlan(st([])), [['pause', '-w', '-g', 'exclusive']], 'the exclusive group is kept paused');
+  assert.deepEqual(exclusivePlan(fixture), [['pause', '-w', '-g', 'gpu'], ['pause', '-w', '-g', 'cpu'], ['pause', '-w', '-g', 'light']], 'the real daemon state just after an exclusive add');
+  const paused = ['gpu', 'cpu', 'light', 'exclusive'];
+  assert.deepEqual(exclusivePlan(st([task(4, 'gpu', 'Running'), task(7, 'exclusive', 'Queued')], paused)), [], 'it waits while a gpu job still runs');
+  assert.deepEqual(exclusivePlan(st([task(4, 'gpu', 'Paused'), task(7, 'exclusive', 'Queued')], paused)), [], 'a paused task still holds its slot');
+  assert.deepEqual(exclusivePlan(st([task(8, 'exclusive', 'Queued'), task(7, 'exclusive', 'Queued'), task(9, 'gpu', 'Queued')], paused)), [['start', '7']], 'the oldest one, alone');
+  assert.deepEqual(exclusivePlan(st([task(7, 'exclusive', 'Queued')], ['exclusive', 'cpu', 'light'])), [['pause', '-w', '-g', 'gpu']], 'never a start in the same plan as a pause');
+  assert.deepEqual(exclusivePlan(st([task(7, 'exclusive', 'Running'), task(8, 'exclusive', 'Queued')], paused)), [], 'one exclusive job at a time');
+  assert.deepEqual(exclusivePlan(st([task(9, 'gpu', 'Queued')], paused)), [['start', '-g', 'gpu'], ['start', '-g', 'cpu'], ['start', '-g', 'light']], 'the others go on once no exclusive job is left');
+});
+
+test('a finished task leaves DONE or FAILED with its exit or how it ended', () => {
+  const done = r => ({ status: { Done: { result: r } } });
+  assert.deepEqual(outcome(done('Success')), { file: 'DONE', text: 'exit 0' });
+  assert.deepEqual(outcome(done({ Failed: 3 })), { file: 'FAILED', text: 'exit 3' });
+  assert.deepEqual(outcome(done('Killed')), { file: 'FAILED', text: 'Killed' });
+  assert.deepEqual(outcome(done({ FailedToSpawn: 'no such file' })), { file: 'FAILED', text: 'FailedToSpawn no such file' });
+});
+
+test('the board is the daemon\'s state: running, queue with what each waits for, finished, ctl left out', () => {
+  const now = Date.parse('2026-11-29T02:30:38.555465+07:00');
+  const lines = board(fixture, { 'c4-hairswap-1405': { slot: 'gpu-0', last: 'hair 4/11', logAge: '3s' } }, now).split('\n');
+  assert.equal(lines[0], 'groups  gpu 2/2 · cpu 0/3 · light 0/8 · exclusive 0/1 paused');
+  assert.ok(lines.includes('  c4-hairswap-1405  gpu  gpu-0  5m0s  log 3s ago  hair 4/11'), lines.join('\n'));
+  assert.ok(lines.includes('  1. c5-render-1407  gpu  waits for a free gpu slot'));
+  assert.ok(lines.includes('  1. c5-baseline-1410  exclusive  waits for the others to finish (2 running)'));
+  assert.ok(lines.includes('  c3-fits-0900  cpu  FAILED exit 3  5m0s ago'));
+  assert.ok(lines.includes('  c3-killed-0902  gpu  FAILED Killed  5m0s ago'));
+  assert.ok(!lines.some(l => /#3\b/.test(l)), 'the ctl task is not a job');
+  assert.ok(!lines.some(l => l.startsWith('CONFLICT')));
+  const clash = structuredClone(fixture); clash.tasks[7].status = { Running: { start: '2026-11-29T02:25:39+07:00' } };
+  assert.ok(board(clash, {}, now).includes('CONFLICT: an exclusive job runs beside other jobs'), 'an overlap is shown, never hidden');
+});
+
+test('a slot reset leaves the sha and the three links, nothing from the last job', () => {
+  const box = tmp(), repo = join(box, 'repo'), slot = join(box, 'gpu-0'), env = cleanEnv();
+  const git = (cwd, ...a) => { const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  try {
+    mkdirSync(repo);
+    git(repo, 'init', '-q'); writeFileSync(join(repo, '.gitignore'), '*.log\n'); writeFileSync(join(repo, 'a.txt'), 'one'); git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'one');
+    const first = git(repo, 'rev-parse', 'HEAD');
+    writeFileSync(join(repo, 'a.txt'), 'two'); git(repo, 'commit', '-qam', 'two');
+    const second = git(repo, 'rev-parse', 'HEAD');
+    git(repo, 'worktree', 'add', '-q', '--detach', slot, first);
+    for (const k of ['films', 'node_modules', '.pixi']) { mkdirSync(join(box, `real-${k}`)); symlinkSync(join(box, `real-${k}`), join(slot, k)); }
+    writeFileSync(join(slot, 'a.txt'), 'edited'); writeFileSync(join(slot, 'junk.txt'), 'x'); writeFileSync(join(slot, 'render.log'), 'ignored');
+    mkdirSync(join(slot, 'out/deep'), { recursive: true }); writeFileSync(join(git(slot, 'rev-parse', '--absolute-git-dir'), 'index.lock'), '');
+    resetSlot(slot, second);
+    assert.equal(git(slot, 'rev-parse', 'HEAD'), second);
+    assert.equal(readFileSync(join(slot, 'a.txt'), 'utf8'), 'two');
+    assert.deepEqual(['junk.txt', 'render.log', 'out'].filter(f => existsSync(join(slot, f))), [], 'untracked and ignored files are gone');
+    assert.ok(['films', 'node_modules', '.pixi'].every(k => lstatSync(join(slot, k)).isSymbolicLink()), 'the links stay');
+    assert.equal(git(slot, 'status', '--porcelain', '--ignored'), '?? .pixi\n?? films\n?? node_modules', 'nothing else is in the slot');
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
