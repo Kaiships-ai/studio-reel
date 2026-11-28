@@ -17,7 +17,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { serveFiles, launchGpu } from '../render/pageserver.mjs';
+import { serveFiles, launchGpu, seedRandom } from '../render/pageserver.mjs';
 import { APPROVALS, GOLDEN, fingerprintAll, judge, readJSON, stickBuilder } from '../../../../test/unit/look-fingerprint.mjs';
 import { SCORES } from './codescore.mjs';
 import { swapAll } from '../../../../test/unit/hair-swap.mjs';
@@ -31,10 +31,12 @@ for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) A[rest[i].sl
 const sha = () => execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
 const out = () => { if (!A.out || A.out === true) { console.error('give --out <dir>'); process.exit(2); } const d = path.resolve(A.out); fs.mkdirSync(d, { recursive: true }); return d; };
 
+// every page seeded the same: a lane may compare two loads (figure-lanes roundtrip), and the stage's ao noise is random
 async function withPage(dir, query, size, fn) {
   const server = await serveFiles(ROOT, { mounts: { '/__bench/': dir } }), browser = await launchGpu();
   try {
     const p = await (await browser.newContext({ viewport: size, deviceScaleFactor: 1 })).newPage(), errors = [];
+    await p.addInitScript(seedRandom, 1);
     p.on('pageerror', e => errors.push(e.message));
     p.on('console', m => { if (A.console || m.type() === 'error') console.error(`console ${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
     await p.goto(`http://127.0.0.1:${server.address().port}/${PAGE}?${query}`);
