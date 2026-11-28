@@ -22,6 +22,8 @@ import { facts, problems } from './preflight.mjs';
 export const BEAT_S = +(process.env.PRO_BEAT_S || 30);
 export const QUEUED_S = 600;   // a fetch and a worktree add on the Pro, not the 3 missed beats of a running job
 const SELF = 'tools/run/pro.mjs';
+export const WAIT_S = 120;                       // how long start waits on the Pro for the script to begin
+export const SSH_TIMEOUT_MS = (WAIT_S + 60) * 1000; // past that wait plus a fetch and a worktree add, so ssh never cuts the wait off
 const jobs = () => process.env.PRO_JOBS || '/tmp/pro-jobs';
 const jobDir = id => { if (!/^[\w.-]+$/.test(id || '')) throw new Error(`a job id is letters, digits, . _ -: got ${id}`); return join(jobs(), id); };
 const q = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
@@ -33,19 +35,22 @@ export function remoteCommand({ id, sha, args, ffmpeg = false }) {
   jobDir(id);
   if (!/^[0-9a-f]{7,40}$/.test(sha || '')) throw new Error(`--sha is a commit id: got ${sha}`);
   const inner = [PLACES(id),
-    `mkdir -p "\${J%/*}" && mkdir "$J" || { echo "job id ${id} is taken: $J (pick another id)" >&2; exit 5; }`,
+    `mkdir -p "\${J%/*}" && mkdir "$J" || { echo "job id ${id} is taken: $J keeps its logs (pick a new id; clean --id ${id} removes only its worktree)" >&2; exit 5; }`,
+    // A worktree left from before (a reboot cleared $PRO_JOBS) is not this start's: never touch it.
+    `[ -e "$W" ] && { rmdir "$J"; echo "worktree $W already exists from an earlier job ${id}: not touched (pick a new id, or clean --id ${id})" >&2; exit 5; }`,
     `log() { echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) $1" >> "$J/run.log"; }; log "queued ${sha} in $W"`,
-    `{ git -C "$C" fetch -q origin && mkdir -p "\${W%/*}" && git -C "$C" worktree add -q --detach "$W" ${sha} && ln -s "$C/node_modules" "$W/node_modules"; } >>"$J/nohup.log" 2>&1 || { tail -5 "$J/nohup.log" >&2; ${DROP}; rm -rf "$J"; echo "no worktree of ${sha} from $C: job id ${id} is free again" >&2; exit 1; }`,
-    `cd "$W" || exit 1`,
+    `{ git -C "$C" fetch -q origin && mkdir -p "\${W%/*}" && git -C "$C" worktree add -q --detach "$W" ${sha}; } >>"$J/nohup.log" 2>&1 || { tail -5 "$J/nohup.log" >&2; rm -rf "$J"; echo "no worktree of ${sha} from $C: job id ${id} is free again" >&2; exit 1; }`,
+    `ln -s "$C/node_modules" "$W/node_modules" && cd "$W" || { ${DROP}; rm -rf "$J"; echo "no node_modules link in $W: job id ${id} is free again" >&2; exit 1; }`,
     `nohup node ${SELF} job --id ${id}${ffmpeg ? ' --ffmpeg' : ''} -- ${args.map(q).join(' ')} </dev/null >>"$J/nohup.log" 2>&1 &`,
     // Wait until the script starts (its pid file) or the runner stops at preflight or the lock: then the worktree is dropped and start fails.
-    `n=0; while [ ! -e "$J/pid" ] && ! grep -q ' exit ' "$J/run.log" && [ $n -lt 1200 ]; do n=$((n+1)); sleep 0.1; done`,
-    `if [ ! -e "$J/pid" ] && grep -q ' exit ' "$J/run.log"; then grep -E ' exit | preflight ' "$J/run.log" >&2; ${DROP}; exit "$(sed -n 's/^[^ ]* exit \\([0-9]*\\).*/\\1/p' "$J/run.log" | tail -1)"; fi`].join('\n');
+    // Only a line that is "<time> exit N" counts: the start line holds the script's args, which may say " exit ".
+    `n=0; while [ ! -e "$J/pid" ] && ! grep -q '^[^ ]* exit ' "$J/run.log" && [ $n -lt ${WAIT_S * 10} ]; do n=$((n+1)); sleep 0.1; done`,
+    `if [ ! -e "$J/pid" ] && grep -q '^[^ ]* exit ' "$J/run.log"; then grep -E '^[^ ]* (exit|preflight) ' "$J/run.log" >&2; ${DROP}; echo "job id ${id} keeps its log in $J: retry with a new id" >&2; exit "$(sed -n 's/^[^ ]* exit \\([0-9]*\\).*/\\1/p' "$J/run.log" | tail -1)"; fi`].join('\n');
   return `exec $SHELL -lc ${q(inner)}`;
 }
 const DROP = 'rm -f "$W/node_modules"; git -C "$C" worktree remove --force "$W" 2>/dev/null; rm -rf "$W"; git -C "$C" worktree prune';
 const PLACES = id => `C="\${PRO_CHECKOUT:-$HOME/studio-reel-pro}"; W="\${PRO_WORKTREES:-$HOME/studio-reel-pro-jobs}/${id}"; export PRO_JOBS="\${PRO_JOBS:-/tmp/pro-jobs}"; J="$PRO_JOBS/${id}"`;
-const ssh = (host, cmd) => spawnSync(process.env.PRO_SSH || 'ssh', ['-n', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
+const ssh = (host, cmd) => spawnSync(process.env.PRO_SSH || 'ssh', ['-n', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: SSH_TIMEOUT_MS });
 
 function startJob({ id, sha, host = 'pro', ffmpeg }, args) {
   if (!sha || !args.length) { console.error('start needs --id, --sha and -- <script> [args]'); return 2; }

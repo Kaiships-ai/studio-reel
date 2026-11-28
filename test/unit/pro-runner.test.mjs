@@ -8,7 +8,8 @@ import { chmodSync, existsSync, realpathSync, symlinkSync, mkdirSync, mkdtempSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { verdict } from '../../tools/run/pro.mjs';
+import * as proMod from '../../tools/run/pro.mjs';
+const { verdict } = proMod;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..'), PRO = join(ROOT, 'tools/run/pro.mjs');
 const box = realpathSync(mkdtempSync(join(tmpdir(), 'pro-runner-'))), browsers = join(box, 'browsers');
@@ -159,4 +160,32 @@ test('the remote line is one detached login-shell command with no stdin, in the 
   assert.match(remoteCommand({ id: 'x', sha: 'abc1234', args: ['a.mjs'], ffmpeg: true }), /job --id x --ffmpeg --/);
   assert.throws(() => remoteCommand({ id: '../x', sha: 'abc1234', args: [] }), /a job id/);
   assert.throws(() => remoteCommand({ id: 'x', sha: 'HEAD; rm -rf ~', args: [] }), /--sha is a commit id/);
+});
+
+test('control: a worktree left from an earlier job (a reboot cleared the job folders) is refused (exit 5) and left untouched', () => {
+  const wt = join(box, 'home/studio-reel-pro-jobs/leftover'); mkdirSync(wt, { recursive: true }); writeFileSync(join(wt, 'RESULT.txt'), 'keep');
+  const r = pro(['start', '--id', 'leftover', '--sha', HEAD, '--host', 'pro', '--', script('leftover', '')], onPro);
+  assert.equal(r.status, 5, r.stderr); assert.match(r.stderr, /already exists/);
+  assert.equal(readFileSync(join(wt, 'RESULT.txt'), 'utf8'), 'keep'); assert.equal(existsSync(join(box, 'jobs/leftover')), false);
+});
+
+test('control: a start stopped at preflight keeps its log and says to retry with a new id; the retry on that id says the same', () => {
+  const over = { ...onPro, PLAYWRIGHT_BROWSERS_PATH: join(box, 'no-browsers') };
+  const r = pro(['start', '--id', 'atpreflight', '--sha', HEAD, '--host', 'pro', '--', script('nb', '')], over);
+  assert.equal(r.status, 3, r.stderr); assert.match(r.stderr, /new id/); assert.match(runLog('atpreflight'), /exit 3 preflight/);
+  const again = pro(['start', '--id', 'atpreflight', '--sha', HEAD, '--host', 'pro', '--', script('nb', '')], over);
+  assert.equal(again.status, 5); assert.match(again.stderr, /pick a new id/);
+});
+
+test('ssh waits clearly longer than start\'s wait on the Pro, so it never cuts that wait off', () => {
+  assert.ok(proMod.WAIT_S > 0 && proMod.SSH_TIMEOUT_MS >= proMod.WAIT_S * 1000 + 30000, `${proMod.SSH_TIMEOUT_MS} vs ${proMod.WAIT_S} s`);
+});
+
+test('control: a script arg that says " exit " does not end start\'s wait: the job runs and ends exit 0', async () => {
+  const s = script('exitarg', 'await new Promise(r => setTimeout(r, 500));');
+  // The runner writes its pid file 1 s late, so start's wait sees the start line (with the args) before the pid.
+  const slow = script('slowpid', "import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; const w = fs.writeFileSync; fs.writeFileSync = (f, ...a) => { if (String(f).endsWith('/pid')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000); return w(f, ...a); }; syncBuiltinESMExports();");
+  const r = pro(['start', '--id', 'exitarg', '--sha', HEAD, '--host', 'pro', '--', s, 'a exit 7 b'], { ...onPro, STUDIO_MACHINE_LOCK: join(box, 'exitarg.lock'), NODE_OPTIONS: `--import=${slow}` });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(await until(() => /^\S+ exit 0$/m.test(runLog('exitarg'))), runLog('exitarg'));
 });
