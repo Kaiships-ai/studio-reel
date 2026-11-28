@@ -81,6 +81,16 @@
    "test/unit/stick-bodies-reads.test.mjs"
   ]
  },
+ "test/unit/stick-catalog-order.test.mjs": {
+  "secs": 2.3,
+  "guards": [
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-catalog-order.test.mjs"
+  ]
+ },
  "test/unit/stick-cloth.test.mjs": {
   "secs": 12.1,
   "guards": [
