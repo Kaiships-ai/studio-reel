@@ -56,14 +56,14 @@ function hat(kind = 'cowboy', rgb) {
   g.rotation.x = -8 * DEG; return g;
 }
 
-export function costume(S, list, { group }) {
+export function costume(S, list, { group } = {}) {
   const body = S.parts.torso.parent, head = S.parts.head.parent;
   let worn = null, flying = null;
   for (const item of list) {
     const [k, a, b] = String(item).split(':');
     if (k === 'belt') body.add(belt(hex(a)));
     else if (k === 'holster') body.add(holster(a === 'L' ? -1 : 1, hex(a === 'L' ? b : a)));
-    else if (k === 'hat') { worn = hat(a, hex(b)); worn.position.y += HAT_LIFT; head.add(worn); flying = hat(a, hex(b)); flying.visible = false; group.add(flying); }
+    else if (k === 'hat') { worn = hat(a, hex(b)); worn.position.y += HAT_LIFT; head.add(worn); flying = hat(a, hex(b)); flying.visible = false; group?.add(flying); }
   }
   if (worn) flyOff(S, worn, flying);
 }

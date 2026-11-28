@@ -121,8 +121,9 @@ function castFigure(name, c, X) {
     if (costume) throw new Error(`cast ${name}: costume needs import '/styles/stick-man/kit/cast/costume.js'`);
     return makeStick(spec);
   }
+  // which pairs a film may wear is person()'s and fits.mjs's call (the fits table); the engine builds what it is handed
   const look = spec.look ?? cat.lookOf(spec);
-  if (!look.opaque) return createFigure(look, cat).S;
+  if (!look.opaque) return createFigure(look, { ...cat, check: undefined }).S;
   const { costume: list, ...bare } = spec, S = makeStick(bare), fig = new THREE.Group();
   fig.add(S.root); if (list?.length) putOn(S, list, cat, { group: fig });
   return S;
