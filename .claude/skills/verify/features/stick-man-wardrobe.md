@@ -61,7 +61,8 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   changes it in place (a JSON merge patch; `{ ok, look, plan, ms }`, the same patch twice plans nothing). `apply` never
   throws: it plans, builds the next state off the figure, then commits it in one swap; a failure before the commit returns
   `ok: false` with the figure, its fingerprint and the cache counts as they were and nothing left undisposed
-  (`test/unit/stick-figure-apply.test.mjs`, about 7 s: a throw at every stage, from `onStage` and from real faults). A toon
+  (`test/unit/stick-figure-apply-stages.test.mjs`, a throw at every stage from `onStage`, and `stick-figure-apply.test.mjs`,
+  real faults; about 2 s each, the bench in `test/unit/figure-tx.mjs`). A toon
   hair's shape is built once and shared through the part cache (`engine/figure/cache.js`); each figure dresses it in its
   own materials, and a figure under a wardrobe hat gets its own copy. `lookOf(spec)` / `specOf(look)`
   (`kit/cast/legacy.js`) go between today's specs and Looks; all 17 repo specs give a Look with no `opaque` flag. Proof,
