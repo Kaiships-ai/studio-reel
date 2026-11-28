@@ -195,7 +195,7 @@ function fieldShape(f) {
     A.setXYZ(i, A.getX(i) - HN.getX(i) * back, A.getY(i) - HN.getY(i) * back, A.getZ(i) - HN.getZ(i) * back); T.setX(i, T.getX(i) * k); }
   return { geo: g, hull, shade, map: FIELD_MAP, flipY: true };
 }
-const INK_T = 0.046 * W, once = f => { let v; return () => (v ??= f()); };
+const INK_T = 0.046 * W, once = f => { let v; return Object.assign(() => (v ??= f()), { bytes: () => v?.byteLength ?? 0 }); };   // bytes: what it holds (PartCache)
 // a mesh of a hair shape in one colour: its painted map (none headless, where tests stub the canvas), its toon material, its
 // ink hull on the outline material every figure shares
 function dressMesh(sh, rgb) {
@@ -276,7 +276,7 @@ function fall(F, cut) {
 // a style's shape, colour-free and the costly part of a toon hair (the mass, the buns, the locks; 126-394 ms): what
 // kit/cast/parts/hair.js keeps in the PartCache
 export function hairShape(style, patch) {
-  const st = { ...STYLES[style], ...patch };
+  const st = { ...offered(style, patch), ...patch };
   const tails = (st.tails || []).map(L => { const y0 = L.path[0][1], lo = Math.min(...L.path.map(p => p[1])); if (st.cut == null || lo >= st.cut) return L; const q = (y0 - st.cut) / (y0 - lo); return { ...L, path: L.path.map(p => [p[0], y0 + (p[1] - y0) * q, p[2]]) }; });
   const buns = (st.buns || []).map(b => {
     const d = new THREE.Vector3(...b.dir).normalize();
@@ -300,8 +300,13 @@ export function hairDress(sh, col) {
   for (const L of sh.locks) lg.add(dressMesh(L, rgb));
   return g;
 }
-export function toonHair(style = 'side', col, patch) {   // patch: fields over the style's own (measures try a length with it); a draft style needs patch.draft: true
+// a style toonHair and hairShape build: a draft only with patch.draft
+function offered(style, patch) {
   if (!STYLES[style]) throw new Error(`toonHair: no style '${style}' (${HAIR_STYLES.join(', ')})`);
   if (HAIR_DRAFTS.includes(style) && !patch?.draft) throw new Error(`toonHair: '${style}' is a draft, not offered yet (pass { draft: true } to work on it)`);
+  return STYLES[style];
+}
+export function toonHair(style = 'side', col, patch) {   // patch: fields over the style's own (measures try a length with it); a draft style needs patch.draft: true
+  offered(style, patch);
   return Object.assign(() => hairDress(hairShape(style, patch), col), { hairStyle: style, part: 'toonHair', params: { style, col, patch } });
 }

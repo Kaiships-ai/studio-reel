@@ -1,12 +1,14 @@
 // Part shapes kept for reuse (a toon hair's mass and locks take 126-394 ms to build, dressing them takes a few). An entry is
 // one part's shape for one set of shape params, frozen and shared by every figure wearing it, and counted: acquire adds a
 // wearer, release takes one off. A figure never disposes a cached geometry; the cache does, when it drops an entry no
-// figure wears (the oldest first, past `keep` entries). Geometries it holds carry userData.cached, so a figure's own
-// disposal (cast.js disposeTree) leaves them alone.
+// figure wears, the oldest first, past `keep` entries or past `bytes` held. A toon hair's geometry and painted shade hold
+// 8.8 to 26.5 MB, the 11 styles 133.8 MB: the default budget holds them all, so a dashboard's swaps stay warm. bytes() is
+// what it holds: the geometries' arrays and what a shape's lazy fields report (a hair's shade, sampled on its first paint).
+// Geometries it holds carry userData.cached, so a figure's own disposal (cast.js disposeTree) leaves them alone.
 import { shapeKey } from './part.js';
 
 export class PartCache {
-  constructor({ keep = 24 } = {}) { this.keep = keep; this.entries = new Map(); }
+  constructor({ keep = 24, bytes = 160e6 } = {}) { this.keep = keep; this.budget = bytes; this.entries = new Map(); }
 
   acquire(P, p) {
     const key = shapeKey(P, p);
@@ -35,21 +37,35 @@ export class PartCache {
     this.entries.clear();
   }
 
+  bytes() { let n = 0; for (const e of this.entries.values()) n += bytesOf(e.shape); return n; }
+
   trim() {
+    let held = this.bytes();
     for (const [key, e] of this.entries) {
-      if (this.entries.size <= this.keep) return;
-      if (e.refs === 0) { this.entries.delete(key); for (const g of geometriesOf(e.shape)) g.dispose(); }
+      if (this.entries.size <= this.keep && held <= this.budget) return;
+      if (e.refs === 0) { held -= bytesOf(e.shape); this.entries.delete(key); for (const g of geometriesOf(e.shape)) g.dispose(); }
     }
   }
 }
 
-function geometriesOf(shape) {
-  const out = new Set(), walk = (x, depth) => {
+function walkShape(shape, visit) {
+  const walk = (x, depth) => {
+    if (typeof x === 'function') { visit(x); return; }
     if (!x || typeof x !== 'object' || ArrayBuffer.isView(x) || depth > 4) return;
-    if (x.isBufferGeometry) { out.add(x); return; }
+    if (x.isBufferGeometry) { visit(x); return; }
     for (const v of Array.isArray(x) ? x : Object.values(x)) walk(v, depth + 1);
   };
-  walk(shape, 0); return [...out];
+  walk(shape, 0);
+}
+function geometriesOf(shape) { const out = new Set(); walkShape(shape, x => x.isBufferGeometry && out.add(x)); return [...out]; }
+function bytesOf(shape) {
+  const seen = new Set(); let n = 0;
+  walkShape(shape, x => {
+    if (seen.has(x)) return; seen.add(x);
+    if (x.isBufferGeometry) { for (const a of Object.values(x.attributes)) n += a.array.byteLength; if (x.index) n += x.index.array.byteLength; }
+    else if (typeof x.bytes === 'function') n += x.bytes();
+  });
+  return n;
 }
 
 export const CACHE = new PartCache();

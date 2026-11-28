@@ -10,7 +10,7 @@
 //   node styles/stick-man/tools/run/lookbench.mjs figure-lanes --out <dir>   GPU: the figure view (createFigure, fig.apply) lanes ->
 //     hair-tiles.png, idempotent.png, bad-patch.png, roundtrip.png, two-figures.png, hair-null.png, head-parts.png, opaque.png, figure-lanes.json; exit 1 on a failed lane
 //   node styles/stick-man/tools/run/lookbench.mjs perf-swap --out <dir> [--reps 3]   GPU: fig.apply of each toon hair plus the next frame, the part cache warm and
-//     cold (median, p95 ms) -> perf-swap.json; exit 1 when the warm p95 is 100 ms or more
+//     cold (median, p95 ms; swapseries.mjs) -> perf-swap.json with every step's plan; exit 1 when the warm p95 is 100 ms or more, or a step is a no-op or on the wrong cache
 //   node styles/stick-man/tools/run/lookbench.mjs perf-rebuild --out <dir> [--root <checkout>] [--reps 3]   GPU: the swap view's full rebuild with each toon hair
 //     plus the frame read back, on any checkout's page (trunk has no in-place apply: this is its end-to-end swap) -> perf-rebuild-<sha>.json
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
@@ -164,18 +164,16 @@ async function figureLanes() {
 
 const stats = xs => { const a = [...xs].sort((x, y) => x - y), q = p => Math.round(a[Math.min(a.length - 1, Math.floor(p * a.length))] * 10) / 10; return { n: a.length, median: q(0.5), p95: q(0.95), max: q(1) }; };
 async function perfSwap() {
-  const dir = out(), reps = Number(A.reps || 3), { HAIR_STYLES } = await import('#kit/cast/hair.js'), warm = [], cold = [];
-  await withPage(dir, 'view=figure&hair=side', { width: 1200, height: 1000 }, async p => {
-    const go = (st, o) => p.evaluate(([s, x]) => window.__apply({ parts: { hair: { params: { style: s } } } }, x), [st, o]);
-    for (const st of HAIR_STYLES) await go(st, { compare: false });
-    for (let r = 0; r < reps; r++) for (const st of [...HAIR_STYLES.slice(1), HAIR_STYLES[0]]) {
-      warm.push((await go(st, { compare: false })).frameMs);
-      cold.push((await go(HAIR_STYLES[(HAIR_STYLES.indexOf(st) + 1) % HAIR_STYLES.length], { compare: false, cold: true })).frameMs);
-    }
+  const dir = out(), reps = Number(A.reps || 3), { HAIR_STYLES } = await import('#kit/cast/hair.js'), { swapSeries, seriesFaults } = await import('./swapseries.mjs');
+  let series;
+  await withPage(dir, `view=figure&hair=${HAIR_STYLES[0]}`, { width: 1200, height: 1000 }, async p => {
+    series = await swapSeries((st, o) => p.evaluate(([s, x]) => window.__apply({ parts: { hair: { params: { style: s } } } }, x), [st, o]), HAIR_STYLES, reps);
   });
-  const report = { sha: sha(), machine: os.hostname(), warm: stats(warm), cold: stats(cold), rule: 'warm p95 < 100 ms' };
-  fs.writeFileSync(path.join(dir, 'perf-swap.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
-  process.exitCode = report.warm.p95 < 100 ? 0 : 1;
+  const faults = seriesFaults(series), steps = rows => rows.map(r => ({ to: JSON.parse(r.patch).parts.hair.params.style, plan: r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · '), cache: r.cache, frameMs: r.frameMs }));
+  const report = { sha: sha(), machine: os.hostname(), warm: stats(series.warm.map(r => r.frameMs)), cold: stats(series.cold.map(r => r.frameMs)), faults, rule: 'warm p95 < 100 ms; every step a real change, warm on the warm cache, cold on a new one',
+    steps: { warm: steps(series.warm), cold: steps(series.cold) } };
+  fs.writeFileSync(path.join(dir, 'perf-swap.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify({ ...report, steps: undefined }));
+  process.exitCode = report.warm.p95 < 100 && !faults.length ? 0 : 1;
 }
 
 async function perfRebuild() {

@@ -1,7 +1,9 @@
 // createFigure's review faults (PR #221 round 1), each a behaviour a dashboard sees: a job outfit or a wardrobe call on one
 // figure never writes the hair every figure of the same style shares; a colour param takes only the form its factory
 // takes; a costume hat's flying twin lives under fig.root and never piles up; a costume that throws leaves nothing built
-// behind; a throwaway part cache can be cleared.
+// behind; a throwaway part cache can be cleared. Round 2: a figure-cost apply keeps where the figure stands and what it holds;
+// the cache drops idle shapes past its byte budget; createFigure refuses what person() refuses; the perf probe's steps are
+// all real changes on the cache they claim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -14,7 +16,8 @@ const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
 const { wardrobe } = await S_('kit/cast/wardrobe.js');
 const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { PartCache } = await S_('engine/figure/cache.js');
 const { parseLook, LookError } = await S_('engine/figure/look.js'), { definePart } = await S_('engine/figure/part.js'), { HOOKS } = await S_('engine/play.js');
-const { TOON_HAIR } = await S_('kit/cast/parts/hair.js');
+const { TOON_HAIR } = await S_('kit/cast/parts/hair.js'), { hairShape } = await S_('kit/cast/hair.js'), { lookOf } = await S_('kit/cast/legacy.js');
+const { inspect } = await S_('engine/figure/inspect.js'), { swapSeries, seriesFaults } = await S_('tools/run/swapseries.mjs');
 
 const BODY = CATALOG.cast.GUARD.body;
 const side = (body = BODY) => ({ name: 'faults', body, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } });
@@ -89,4 +92,81 @@ test('cache.clear() disposes every shape it holds, and refuses while a figure we
   assert.throws(() => cache.clear(), /still worn/);
   cache.release(key); cache.clear();
   assert.equal(cache.entries.size, 0); assert.equal(gone.size, 2);
+});
+
+test('a figure-cost apply keeps the figure where it stands, its solids, its held props and its last face', () => {
+  const fig = createFigure(side(), CATALOG), S = fig.S, solid = [{ lo: [0, 0, 0], hi: [1, 1, 1] }];
+  S.place({ pos: [1.5, -2, 0], yaw: 30 }); S.obstacles = solid;
+  S.pose2({ ...POSE, x_hpR_phone: 1 }); S.face({ t: 0, expr: 'neutral', cam: [0, -4, 1.6] });
+  const props = { ...S.props }, at = S.root.position.toArray(), turn = S.root.quaternion.toArray(), roll = S.faceRoll;
+  assert.ok(Object.keys(props).length, 'the pose put a prop in the hand');
+  assert.ok(fig.apply({ body: { shirt: [0.2, 0.3, 0.4] } }).ok);
+  assert.notEqual(fig.S, S, 'a shirt is a figure-cost change: read fig.S again');
+  assert.deepEqual(fig.S.root.position.toArray(), at, 'the place');
+  assert.deepEqual(fig.S.root.quaternion.toArray(), turn); assert.equal(fig.S.yaw, S.yaw, 'the yaw');
+  assert.equal(fig.S.obstacles, solid, 'the set\'s solids');
+  for (const [id, o] of Object.entries(props)) { assert.equal(fig.S.props[id], o, id); assert.equal(o.parent, fig.S.root, `${id} moved to the new figure`); }
+  assert.equal(fig.S.faceRoll, roll, 'the last face');
+  fig.dispose();
+});
+
+test('the part cache drops idle shapes past its byte budget, oldest first, and never a worn one', t => {
+  const painted = style => { const { key, shape } = cache.acquire(TOON_HAIR, { style, col: null }); for (const m of [shape.scalp, ...shape.buns, ...shape.locks]) m.shade(); return key; };
+  const cache = new PartCache({ bytes: 20e6 }), side = painted('side'), one = cache.bytes();
+  t.diagnostic(`side, painted: ${(one / 1e6).toFixed(1)} MB held`);
+  assert.ok(one > 8e6, 'a painted toon hair holds its geometry and its shade');
+  const crop = painted('crop'); assert.deepEqual([cache.refs(side), cache.refs(crop)], [1, 1]);
+  painted('afro'); assert.equal(cache.entries.size, 3, 'worn shapes stay past the budget');
+  for (const k of [...cache.entries.keys()]) cache.release(k);
+  t.diagnostic(`all idle: ${(cache.bytes() / 1e6).toFixed(1)} MB held of a 20 MB budget`);
+  assert.ok(cache.bytes() <= 20e6); assert.ok(!cache.entries.has(side), 'the oldest idle shape went first');
+  assert.ok(cache.entries.size >= 1);
+  cache.clear();
+});
+
+test('createFigure and apply refuse a Look person() would refuse, and inspect names a figure with no hair', () => {
+  assert.throws(() => createFigure({ body: { motionBody: 'heavy', faceAge: 'child' } }, CATALOG), e => e instanceof LookError && /face\|child\|heavy: untested/.test(e.message));
+  const fig = createFigure(side(), CATALOG), S = fig.S, r = fig.apply({ body: { motionBody: 'heavy', faceAge: 'child' } });
+  assert.deepEqual([r.ok, r.field], [false, 'body']); assert.equal(fig.S, S, 'the figure as it was');
+  assert.deepEqual(inspect(fig.look, CATALOG).problems, []);
+  assert.ok(fig.apply({ parts: { hair: null } }).ok, 'no hair builds, as person() builds it');
+  assert.deepEqual(inspect(fig.look, CATALOG).problems.map(p => p.split(':')[0]), ['noHair']);
+  assert.deepEqual(inspect(parseLook({ body: { bald: true } }, CATALOG), CATALOG).problems, []);
+  assert.deepEqual(inspect(parseLook({ body: { bald: true, motionBody: 'child' } }, CATALOG), CATALOG).problems, ['face|adult|child: untested (no row: not measured)'], 'a body sample naming no face age builds, its face pair a problem');
+  fig.dispose();
+});
+
+test('a draft hair style is refused by hairShape too, unless draft is set', () => {
+  assert.throws(() => hairShape('bob'), /draft/);
+  assert.ok(hairShape('bob', { draft: true }).scalp);
+});
+
+test('no part param costs live: nothing would update it in place', () => {
+  assert.throws(() => definePart({ name: 'p', slot: 'head', label: 'P', params: { n: { kind: 'number', label: 'N', min: 0, max: 1, default: 0, cost: 'live' } }, build: () => null, update() {} }), /cost is one of dress, figure, stage/);
+});
+
+test('lookOf reads hair: null as no hair', () => {
+  const look = lookOf({ name: 'n', shirt: [0.2, 0.3, 0.4], hair: null }, CATALOG);
+  assert.equal(look.opaque, undefined); assert.deepEqual(look.parts, {});
+});
+
+test('a costume with no costume module loaded names kit/cast/costume.js only', t => {
+  const prev = HOOKS.costume; HOOKS.costume = null; t.after(() => { HOOKS.costume = prev; });
+  assert.throws(() => createFigure(side({ ...BODY, costume: ['cap:police'] }), CATALOG), e => /kit\/cast\/costume\.js loaded$/.test(e.message) && !/wardrobe|hoodie/.test(e.message));
+});
+
+test('the perf-swap schedule: every step a real change, warm on the warm cache, cold on a new one', async () => {
+  const STYLES = ['a', 'b', 'c'], page = () => { let worn = 'a', cache = 'warm'; const warmHas = new Set(['a']), log = [];
+    return { log, go: async (style, { cold }) => {
+      if (cold) cache = 'cold';
+      const row = { plan: { steps: style === worn ? [] : [{ slot: 'hair' }] }, cache, frameMs: 1, hit: cache === 'warm' && warmHas.has(style) };
+      if (cache === 'warm') warmHas.add(style); worn = style; log.push(row); return row; } }; };
+  const p = page(), s = await swapSeries(p.go, STYLES, 2);
+  assert.deepEqual([s.warm.length, s.cold.length], [6, 6]);
+  assert.deepEqual(seriesFaults(s), []);
+  assert.ok(s.warm.every(r => r.hit), 'every warm step finds its shape in the warm cache');
+  const q = page(), old = { warm: [], cold: [] };   // round 1's loop: a warm step after each cold one, on the style it wears
+  for (const st of STYLES) await q.go(st, {});
+  for (const st of [...STYLES.slice(1), STYLES[0]]) { old.warm.push(await q.go(st, {})); old.cold.push(await q.go(STYLES[(STYLES.indexOf(st) + 1) % 3], { cold: true })); }
+  assert.ok(seriesFaults(old).some(f => /warm \d: (empty plan|on the cold cache)/.test(f)), 'the round 1 schedule is caught');
 });

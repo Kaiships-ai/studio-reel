@@ -21,7 +21,7 @@ const opaque = (cat, spec, body, why) => ({ v: 1, ...(spec.name !== undefined &&
 const isJson = v => v === null || ['boolean', 'string'].includes(typeof v) || Number.isFinite(v) || (Array.isArray(v) ? v.every(isJson) : Object.getPrototypeOf(v ?? 0) === Object.prototype && Object.values(v).every(x => x === undefined || isJson(x)));
 
 export function lookOf(spec, cat) {
-  const { name, hair = [], ...rest } = spec, body = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && isJson(v))), parts = {};
+  const { name, hair: given, ...rest } = spec, hair = given ?? [], body = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && isJson(v))), parts = {};
   const raw = { v: 1, ...(name !== undefined && { name }), body, parts };
   const bad = Object.keys(rest).filter(k => rest[k] !== undefined && !(k in body));
   if (bad.length) return parseLook(opaque(cat, spec, body, `not JSON: ${bad.join(', ')}`), cat);

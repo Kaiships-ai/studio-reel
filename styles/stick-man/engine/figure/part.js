@@ -4,11 +4,11 @@
 //   definePart({ name, slot, label, params, shape(p), dress(shape, p) })   shape: the costly colour-free geometry, kept in
 //     the PartCache by its `shape: true` params; dress: fresh materials on it for one figure (a figure that writes its
 //     vertices takes its own copy first, cast.js ownGeometry)
-// cost names the work a change of the param needs (figure/plan.js): live (in place, with update()), dress (the part again), figure
+// cost names the work a change of the param needs (figure/plan.js): dress (the part again), figure
 // (the whole figure again), stage (every figure on the stage).
 import { COLOUR, checkParam, deepFreeze, parseLook } from './look.js';
 
-export const COSTS = ['live', 'dress', 'figure', 'stage'];
+export const COSTS = ['dress', 'figure', 'stage'];
 const KINDS = ['enum', 'number', 'colour', 'bool'];
 
 function param(part, k, d) {
@@ -34,7 +34,6 @@ export function definePart(def) {
   for (const [k, d] of Object.entries(params)) {
     param(name, k, d);
     if (d.shape && !shaped) throw new Error(`${name}.params.${k}: shape params need shape()`);
-    if (d.cost === 'live' && typeof def.update !== 'function') throw new Error(`${name}.params.${k}: a live param needs update()`);
   }
   return deepFreeze({ ...def, params: { ...params } });
 }
@@ -42,7 +41,7 @@ export function definePart(def) {
 // the shape params of a part's params: what its PartCache entry is keyed by
 export const shapeKey = (P, p) => P.name + JSON.stringify(Object.keys(P.params).filter(k => P.params[k].shape).map(k => p[k]));
 
-export function defineCatalog({ slots, parts, cast = {} }) {
+export function defineCatalog({ slots, parts, cast = {}, check }) {
   const byName = {};
   for (const P of [...parts].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     if (byName[P.name]) throw new Error(`defineCatalog: two parts named ${P.name}`);
@@ -50,5 +49,5 @@ export function defineCatalog({ slots, parts, cast = {} }) {
     byName[P.name] = P;
   }
   const cat = { slots: Object.freeze([...slots]), parts: Object.freeze(byName) };
-  return Object.freeze({ ...cat, cast: Object.freeze(Object.fromEntries(Object.entries(cast).map(([k, look]) => [k, parseLook(look, cat)]))) });
+  return Object.freeze({ ...cat, ...(check && { check }), cast: Object.freeze(Object.fromEntries(Object.entries(cast).map(([k, look]) => [k, parseLook(look, cat)]))) });
 }

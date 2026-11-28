@@ -22,7 +22,7 @@ import { bodySpec } from '#motion-lib/bodies.js';
 import { propSwap } from '#motion-lib/props.js';
 import { BUILD } from './cast/handprops.js';
 import { expand } from './cast/wardrobe.js';
-import { personKey, pair, usable, shapeOf } from './cast/compat.js';
+import { personKey, pair, refused, shapeOf } from './cast/compat.js';
 import { propKit, propNames, resolveProp } from './props/catalog.js';
 import { createKit } from './sets/kit.js';
 import { pathOf } from './camera/flight.js';
@@ -53,8 +53,8 @@ function checkWaivers(where, ws) {
 }
 const record = (where, ws) => { for (const w of ws) if (!ALL_WAIVERS.some(x => x.where === where && x.pair === w.pair)) ALL_WAIVERS.push({ ...w, where }); };
 function must(where, pairs, ws) {
-  const bad = [...new Set(pairs)].map(p => [p, usable(p, ws)]).filter(([, u]) => !u.ok);
-  if (bad.length) throw new Error(bad.map(([p, { row }]) => `${where}: ${p}: ${row.verdict}${row.number != null ? `, ${row.number} ${row.unit ?? ''}`.trimEnd() : ''}${row.why ? ` (${row.why})` : ''}`).join('\n'));
+  const bad = refused(pairs, ws);
+  if (bad.length) throw new Error(bad.map(b => `${where}: ${b}`).join('\n'));
 }
 
 const PERSON = ['name', 'body', 'age', 'face', 'outfit', 'girth', 'hair', 'shirt', 'skin', 'prop', 'clips', 'waivers', 'bald'];
