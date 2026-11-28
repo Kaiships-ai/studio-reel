@@ -189,3 +189,29 @@ test('control: a script arg that says " exit " does not end start\'s wait: the j
   assert.equal(r.status, 0, r.stderr);
   assert.ok(await until(() => /^\S+ exit 0$/m.test(runLog('exitarg'))), runLog('exitarg'));
 });
+
+test('control: clean refuses a live job whose start args say " exit ", and keeps its worktree', () => {
+  const id = 'liveexit', wt = join(box, 'home/studio-reel-pro-jobs', id), dir = join(box, 'jobs', id);
+  mkdirSync(wt, { recursive: true }); writeFileSync(join(wt, 'RESULT.txt'), 'keep'); mkdirSync(dir, { recursive: true });
+  const live = spawn('sleep', ['30'], { stdio: 'ignore' });
+  try {
+    writeFileSync(join(dir, 'pid'), String(live.pid));
+    writeFileSync(join(dir, 'run.log'), `${new Date().toISOString()} start node a.mjs a exit 7 b in ${wt} runner ${live.pid}\n`);
+    const c = pro(['clean', '--id', id, '--host', 'pro'], onPro);
+    assert.equal(c.status, 1, c.stdout + c.stderr); assert.match(c.stderr, /still runs/);
+    assert.equal(readFileSync(join(wt, 'RESULT.txt'), 'utf8'), 'keep');
+  } finally { live.kill(); }
+});
+
+test('a failed job\'s verdict names its exit and preflight lines, never the start line with its args', () => {
+  const t = new Date().toISOString();
+  const v = verdict({ runLog: `${t} start node a.mjs say exit 9 in /w runner 1\n${t} preflight ✗ x: y (fix: z)\n${t} exit 3 preflight\n`, quietS: 0, procs: [] });
+  assert.equal(v.state, 'failed'); assert.doesNotMatch(v.line, /start node/); assert.match(v.line, /preflight ✗ x/); assert.match(v.line, /exit 3 preflight/);
+});
+
+test('start whose ssh ends without a status (a timeout) says the state is unknown and how to watch it, not "did not start"', () => {
+  const dead = join(box, 'ssh-dies'); writeFileSync(dead, '#!/bin/sh\nkill -9 $$\n'); chmodSync(dead, 0o755);
+  const r = pro(['start', '--id', 'sshdies', '--sha', HEAD, '--host', 'pro', '--', 'a.mjs'], { ...onPro, PRO_SSH: dead });
+  assert.notEqual(r.status, 0); assert.doesNotMatch(r.stderr, /did not start/);
+  assert.match(r.stderr, /state unknown/); assert.match(r.stderr, /pro\.mjs watch --id sshdies --host pro/);
+});

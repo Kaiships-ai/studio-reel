@@ -26,6 +26,10 @@ export const WAIT_S = 120;                       // how long start waits on the 
 export const SSH_TIMEOUT_MS = (WAIT_S + 60) * 1000; // past that wait plus a fetch and a worktree add, so ssh never cuts the wait off
 const jobs = () => process.env.PRO_JOBS || '/tmp/pro-jobs';
 const jobDir = id => { if (!/^[\w.-]+$/.test(id || '')) throw new Error(`a job id is letters, digits, . _ -: got ${id}`); return join(jobs(), id); };
+// The one exit line: "<time> exit N", maybe followed by why (preflight, locked: ..., signal SIG). Every reader of run.log matches only this,
+// since the start line holds the script's args, which may say " exit ".
+export const EXIT_LINE = /^\S+ exit (\d+)(?: .*)?$/;
+const EXIT_ERE = "'^[^ ]+ exit [0-9]+( .*)?$'";
 const q = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 /** The one command line ssh runs on the Pro: a login shell (node is not on a bare ssh PATH there), detached, no stdin.
@@ -43,9 +47,8 @@ export function remoteCommand({ id, sha, args, ffmpeg = false }) {
     `ln -s "$C/node_modules" "$W/node_modules" && cd "$W" || { ${DROP}; rm -rf "$J"; echo "no node_modules link in $W: job id ${id} is free again" >&2; exit 1; }`,
     `nohup node ${SELF} job --id ${id}${ffmpeg ? ' --ffmpeg' : ''} -- ${args.map(q).join(' ')} </dev/null >>"$J/nohup.log" 2>&1 &`,
     // Wait until the script starts (its pid file) or the runner stops at preflight or the lock: then the worktree is dropped and start fails.
-    // Only a line that is "<time> exit N" counts: the start line holds the script's args, which may say " exit ".
-    `n=0; while [ ! -e "$J/pid" ] && ! grep -q '^[^ ]* exit ' "$J/run.log" && [ $n -lt ${WAIT_S * 10} ]; do n=$((n+1)); sleep 0.1; done`,
-    `if [ ! -e "$J/pid" ] && grep -q '^[^ ]* exit ' "$J/run.log"; then grep -E '^[^ ]* (exit|preflight) ' "$J/run.log" >&2; ${DROP}; echo "job id ${id} keeps its log in $J: retry with a new id" >&2; exit "$(sed -n 's/^[^ ]* exit \\([0-9]*\\).*/\\1/p' "$J/run.log" | tail -1)"; fi`].join('\n');
+    `n=0; while [ ! -e "$J/pid" ] && ! grep -Eq ${EXIT_ERE} "$J/run.log" && [ $n -lt ${WAIT_S * 10} ]; do n=$((n+1)); sleep 0.1; done`,
+    `if [ ! -e "$J/pid" ] && grep -Eq ${EXIT_ERE} "$J/run.log"; then grep -E -e ${EXIT_ERE} -e '^[^ ]+ preflight ' "$J/run.log" >&2; ${DROP}; echo "job id ${id} keeps its log in $J: retry with a new id" >&2; exit "$(grep -E ${EXIT_ERE} "$J/run.log" | tail -1 | cut -d' ' -f3)"; fi`].join('\n');
   return `exec $SHELL -lc ${q(inner)}`;
 }
 const DROP = 'rm -f "$W/node_modules"; git -C "$C" worktree remove --force "$W" 2>/dev/null; rm -rf "$W"; git -C "$C" worktree prune';
@@ -55,6 +58,7 @@ const ssh = (host, cmd) => spawnSync(process.env.PRO_SSH || 'ssh', ['-n', '-T', 
 function startJob({ id, sha, host = 'pro', ffmpeg }, args) {
   if (!sha || !args.length) { console.error('start needs --id, --sha and -- <script> [args]'); return 2; }
   const r = ssh(host, remoteCommand({ id, sha, args, ffmpeg: !!ffmpeg }));
+  if (r.status === null || r.error) { console.error(`${id} state unknown on ${host}: ssh ended without a status (${r.error?.code || r.signal}); run \`node ${SELF} watch --id ${id} --host ${host}\`\n${r.stderr || ''}`); return 1; }
   if (r.status !== 0) { console.error(`${id} did not start on ${host} (${r.status ?? r.error?.code}): ${r.stderr}`); return r.status || 1; }
   console.log(`started ${id} on ${host}: /tmp/pro-jobs/${id}/run.log, worktree ~/studio-reel-pro-jobs/${id}\nwatch: node ${SELF} watch --id ${id} --host ${host}`);
   return 0;
@@ -91,8 +95,8 @@ function tree(root) {
 /** Pure: a job's state from its run.log, its output's quiet seconds and its process tree. */
 export function verdict({ runLog, quietS, procs, idleS = 300, beatS = BEAT_S, now = Date.now() }) {
   const lines = runLog.trim().split('\n').filter(Boolean), last = lines.at(-1) || '';
-  const exit = /^\S+ exit (\d+)(.*)$/.exec(last);
-  if (exit) return +exit[1] === 0 ? { state: 'done', bad: false, line: last } : { state: 'failed', bad: true, line: lines.filter(l => / preflight ✗ | exit /.test(l)).join('\n') };
+  const exit = EXIT_LINE.exec(last);
+  if (exit) return +exit[1] === 0 ? { state: 'done', bad: false, line: last } : { state: 'failed', bad: true, line: lines.filter(l => /^\S+ preflight ✗ /.test(l) || EXIT_LINE.test(l)).join('\n') };
   const stopped = procs.filter(p => p.stat.startsWith('T'));
   if (stopped.length) return { state: 'stopped', bad: true, line: `${stopped.map(p => `${p.comm} pid ${p.pid} state ${p.stat}`).join(', ')} (a process waiting on a terminal: run it with no stdin)` };
   const beatAge = (now - Date.parse(last.split(' ')[0])) / 1000;
@@ -116,7 +120,7 @@ function watch({ id, host, idle = 300 }) {
 function clean({ id, host = 'pro' }) {
   jobDir(id);
   return onPro(host, `${PLACES(id)}
-case "$(tail -1 "$J/run.log" 2>/dev/null)" in *" exit "*) ;; *) for p in $(cat "$J/pid" 2>/dev/null) $(sed -n 's/.* runner \\([0-9]*\\)$/\\1/p' "$J/run.log" 2>/dev/null); do kill -0 "$p" 2>/dev/null && { echo "${id} still runs (pid $p): not cleaned" >&2; exit 1; }; done;; esac
+tail -1 "$J/run.log" 2>/dev/null | grep -Eq ${EXIT_ERE} || for p in $(cat "$J/pid" 2>/dev/null) $(sed -n 's/.* runner \\([0-9]*\\)$/\\1/p' "$J/run.log" 2>/dev/null); do kill -0 "$p" 2>/dev/null && { echo "${id} still runs (pid $p): not cleaned" >&2; exit 1; }; done
 [ -e "$W" ] || { echo "no worktree $W (already clean, logs in $J)"; exit 0; }
 ${DROP} && echo "removed $W (logs kept in $J)"`);
 }
