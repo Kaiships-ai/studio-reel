@@ -1,7 +1,7 @@
 // tools/run/preflight.mjs: what must hold on this machine before a push or a Mac Pro job. .githooks/pre-push runs it first,
 // tools/run/pro.mjs job runs it with --pro before it takes the machine.
 //   node tools/run/preflight.mjs [--pro]      exit 1 with one ✗ and one fix line per problem
-// Every run: core.hooksPath is the relative .githooks (an absolute one runs another checkout's old hook), this is not Kai's
+// Every run: core.hooksPath is the relative .githooks (a Pro job may leave it unset) (an absolute one runs another checkout's old hook), this is not Kai's
 // main checkout, and node_modules / .pixi do not dangle. --pro adds: node_modules and .pixi do not come from the main checkout
 // (ssh cannot read ~/Desktop on the Pro), and the Chromium headless shell build playwright-core pins is installed.
 // On the Air .pixi may still link into the main checkout: it is the only pixi env there.
@@ -35,7 +35,7 @@ export function facts(root = ROOT) {
 /** Pure: the problems in these facts, as { id, what, fix }. */
 export function problems(f, { pro = false } = {}) {
   const out = [], inMain = p => !!p && (p === f.main || p.startsWith(f.main + sep));
-  if (!f.hooks || isAbsolute(f.hooks) || f.hooks.replace(/\/$/, '') !== '.githooks')
+  if (f.hooks ? isAbsolute(f.hooks) || f.hooks.replace(/\/$/, '') !== '.githooks' : !pro)   // a Pro job's clone never pushes: unset is fine there
     out.push({ id: 'hooks', what: f.hooks ? `core.hooksPath is ${f.hooks}: every worktree would run that folder's hook, not its own` : 'core.hooksPath is not set: the pre-push checks never run', fix: 'git config core.hooksPath .githooks (and git config --global --unset core.hooksPath if it is set there)' });
   if (inMain(f.root)) out.push({ id: 'main', what: `this is Kai's main checkout (${f.main}): never build or run here`, fix: 'git worktree add <new folder> origin/main, and work there' });
   for (const l of f.links) {

@@ -29,6 +29,8 @@ test('a clean checkout passes; an unset hooksPath or another relative folder fai
   assert.deepEqual(ids({}), []);
   assert.deepEqual(ids({ hooks: '' }), ['hooks']);
   assert.deepEqual(ids({ hooks: '../other/.githooks' }), ['hooks']);
+  assert.deepEqual(ids({ hooks: '' }, { pro: true }), [], 'a Pro clone that never pushes');
+  assert.deepEqual(ids({ hooks: '/abs/.githooks' }, { pro: true }), ['hooks']);
 });
 
 test('control: running in the main checkout fails, on push and on the Pro', () => {
