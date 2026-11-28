@@ -23,8 +23,8 @@ On the Mac Pro, in an Orca terminal on the paired env `mac-pro`. The Pro has one
 ```sh
 orca terminal create --environment mac-pro --worktree path:/Users/kienbeovl/studio-reel-pro --title "verify <pr>" --command zsh --json
 # then send, in that terminal (orca terminal send --environment mac-pro --terminal <h> --text '...' --enter):
-cd ~/studio-reel-pro && git fetch origin <branch> && git worktree add --detach ~/stick-sync/verify-<pr> <head sha>
-cd ~/stick-sync/verify-<pr> && ln -s ~/studio-reel-pro/node_modules node_modules && { [ -e ~/studio-reel-pro/.pixi ] && ln -s ~/studio-reel-pro/.pixi .pixi; true; }
+cd ~/studio-reel-pro && git fetch origin <branch> && git worktree add --detach ~/studio-reel-pro-jobs/<pr> <head sha>
+cd ~/studio-reel-pro-jobs/<pr> && ln -s ~/studio-reel-pro/node_modules node_modules && node tools/run/preflight.mjs --pro
 node styles/stick-man/tools/run/lookbench.mjs serve --out /tmp/swarm-<pr>/bench
 ```
 
@@ -68,7 +68,7 @@ The baseline is what `test/golden/sheets.json` names: head f8c1411d, Chromium 15
 
 ## Cleanup
 
-Stop only what this run started: `kill <pid printed by serve>`. The scenarios close their own browser and server. Then `git -C ~/studio-reel-pro worktree remove --force ~/stick-sync/verify-<pr>` (remove the links first: `rm -f node_modules .pixi`). Never delete `/tmp/swarm-<pr>/` or `~/stick-sync/c1-baseline-f8c1411d/`: they are the evidence.
+Stop only what this run started: `kill <pid printed by serve>`. The scenarios close their own browser and server. Then `git -C ~/studio-reel-pro worktree remove --force ~/studio-reel-pro-jobs/<pr>` (remove the link first: `rm -f node_modules`). Never delete `/tmp/swarm-<pr>/` or `~/stick-sync/c1-baseline-f8c1411d/`: they are the evidence.
 
 ## Feature map
 

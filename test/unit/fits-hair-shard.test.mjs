@@ -4,6 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shard } from '../../styles/stick-man/tools/gates/fits.mjs';
 import { ADULT_CLIPS } from './hair-measure.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+test('control: fits.mjs --hair --shard with a bad value prints why and exits 2, no stack trace', () => {
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('../../styles/stick-man/tools/gates/fits.mjs', import.meta.url)), '--hair', '--shard', '5/4', '--table', '/nonexistent/fits.json'], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 2, r.stderr); assert.match(r.stderr, /^--shard takes k\/n/); assert.doesNotMatch(r.stderr, /at main/);
+});
 
 test('the parts of every split are disjoint and cover every adult clip', () => {
   for (const n of [1, 2, 3, 4, 7, ADULT_CLIPS.length]) {

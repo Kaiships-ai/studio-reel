@@ -22,11 +22,11 @@ export const proWorktrees = () => process.env.PRO_WORKTREES || join(homedir(), '
 const real = p => { try { return realpathSync(p); } catch { return null; } };
 const json = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
-/** The top-level packages package-lock.json pins that node_modules does not hold at that version, as 'name want (have)'. */
-function depsOff(root) {
+/** The top-level packages package-lock.json pins (not dev, optional, devOptional or link entries: npm ci --omit=dev skips those) that node_modules does not hold at that version, as 'name want (have)'. */
+export function depsOff(root) {
   const lock = json(join(root, 'package-lock.json'));
   if (!lock) return ['package-lock.json (unreadable)'];
-  return Object.entries(lock.packages || {}).filter(([k, v]) => /^node_modules\/(@[^/]+\/)?[^/]+$/.test(k) && !v.dev && !v.optional)
+  return Object.entries(lock.packages || {}).filter(([k, v]) => /^node_modules\/(@[^/]+\/)?[^/]+$/.test(k) && !v.dev && !v.optional && !v.devOptional && !v.link)
     .map(([k, v]) => [k.slice(13), v.version, json(join(root, k, 'package.json'))?.version]).filter(([, want, have]) => want !== have)
     .map(([name, want, have]) => `${name} ${want} (${have || 'missing'})`);
 }

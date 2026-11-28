@@ -188,7 +188,8 @@ async function main(argv) {
   if (has('--hair')) { const { hairs } = await import('./fits_kinds.mjs'), styles = opt('--hair') && !opt('--hair').startsWith('-') ? opt('--hair').split(',') : undefined;
     if (has('--shard') && has('--clips')) { console.error('--hair: give --shard or --clips, not both'); return 2; }
     const { ADULT_CLIPS } = await import('../../../../test/unit/hair-measure.mjs'), { HAIR_STYLES } = await import('#kit/cast/hair.js');
-    const clips = opt('--clips') ? opt('--clips').split(',') : has('--shard') ? shard(ADULT_CLIPS, opt('--shard')) : undefined, nS = (styles || HAIR_STYLES).length, all = HAIR_STYLES.length * ADULT_CLIPS.length;
+    let part; if (has('--shard')) try { part = shard(ADULT_CLIPS, opt('--shard')); } catch (e) { console.error(e.message); return 2; }
+    const clips = opt('--clips') ? opt('--clips').split(',') : part, nS = (styles || HAIR_STYLES).length, all = HAIR_STYLES.length * ADULT_CLIPS.length;
     const list = clips || ADULT_CLIPS, rows0 = [];   // one clip a call: sweepAll measures each clip on its own, so the rows are the same as one call's
     for (const [i, clip] of list.entries()) { rows0.push(...await hairs(styles, [clip])); console.log(`hair ${(i + 1) * nS}/${list.length * nS} rows${list.length * nS < all ? ` (of the ${all})` : ''}: ${clip}, ${secs(started)} s`); }
     const { hairStamps } = await import('../../../../test/unit/hair-stamp.mjs'), st = await hairStamps({ styles, clips }), rows = rows0.map(r => ({ ...r, commit, inputs: st[r.pair] })), T = read(), now = new Map(rows.map(r => [r.pair, r]));   // a hair row is what the measure says now, either way: it replaces, never merges

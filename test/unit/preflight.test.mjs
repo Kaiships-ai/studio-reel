@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { facts, problems } from '../../tools/run/preflight.mjs';
+import { depsOff, facts, problems } from '../../tools/run/preflight.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -85,4 +85,14 @@ test('facts read a real link and the browser folder PLAYWRIGHT_BROWSERS_PATH nam
     assert.equal(f.links[1].to, null);
     assert.deepEqual(problems(f).map(p => p.id).filter(i => i !== 'hooks'), ['.pixi']);
   } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+test('control: depsOff checks only what npm ci --omit=dev installs: dev, optional, devOptional and link entries are left out', () => {
+  const d = mkdtempSync(join(tmpdir(), 'depsoff-'));
+  try {
+    const pkgs = { 'node_modules/kept': { version: '1.0.0' }, 'node_modules/a': { version: '1.0.0', dev: true }, 'node_modules/b': { version: '1.0.0', optional: true },
+      'node_modules/c': { version: '1.0.0', devOptional: true }, 'node_modules/d': { resolved: 'tools/d', link: true } };
+    writeFileSync(join(d, 'package-lock.json'), JSON.stringify({ packages: pkgs }));
+    assert.deepEqual(depsOff(d), ['kept 1.0.0 (missing)']);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });

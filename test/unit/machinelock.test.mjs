@@ -36,3 +36,16 @@ test('control: a holder stopped by SIGTERM removes its lock', async () => {
   assert.equal(await gone, 'SIGTERM', 'it still dies by the signal');
   assert.equal(existsSync(file), false);
 });
+
+test('control: two takers of one stale lock at the same moment: exactly one holds', async () => {
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  writeFileSync(file, `${dead}\ncrashed run\n`);
+  const one = () => new Promise(r => { const c = spawn(process.execPath, ['--input-type=module', '-e', `import { takeLock } from ${JSON.stringify(LOCK)}; console.log(JSON.stringify(takeLock("t"))); setTimeout(() => {}, 1500);`],
+    { env: { ...process.env, STUDIO_MACHINE_LOCK: file, STUDIO_MACHINE_LOCK_PAUSE_MS: '400' }, stdio: ['ignore', 'pipe', 'inherit'] }); let out = ''; c.stdout.on('data', d => { out += d; }); c.once('exit', () => r({ pid: c.pid, got: JSON.parse(out) })); });
+  const first = one(); await new Promise(r => setTimeout(r, 200));   // the second reads the stale lock while the first waits, then takes over after it
+  const rs = await Promise.all([first, one()]);
+  assert.equal(rs.filter(x => x.got.held === null).length, 1, JSON.stringify(rs));
+  const winner = rs.find(x => x.got.held === null), loser = rs.find(x => x.got.held !== null);
+  assert.equal(loser.got.held, winner.pid);
+  rmSync(file, { force: true });
+});

@@ -16,12 +16,12 @@ const box = mkdtempSync(join(tmpdir(), 'sheetbase-'));
 test.after(() => rmSync(box, { recursive: true, force: true }));
 const sha = b => createHash('sha256').update(b).digest('hex');
 function capture(name, cells, head = 'a'.repeat(40)) {
-  const d = join(box, name); mkdirSync(join(d, 'hair'), { recursive: true });
-  const m = {}; for (const [f, bytes] of Object.entries(cells)) { writeFileSync(join(d, f), bytes); m[f] = sha(bytes); }
+  const d = join(box, name);
+  const m = {}; for (const [f, bytes] of Object.entries(cells)) { mkdirSync(dirname(join(d, f)), { recursive: true }); writeFileSync(join(d, f), bytes); m[f] = sha(bytes); }
   writeFileSync(join(d, 'manifest.json'), JSON.stringify(m)); writeFileSync(join(d, 'SHA'), `head ${head}\nbrowser chromium 153\ncaptured now\n`);
   return d;
 }
-const cells = { 'hair/h_0.png': 'pixels 0', 'hair/h_1.png': 'pixels 1' };
+const cells = Object.fromEntries([...Array.from({ length: 90 }, (_, i) => `wardrobe/c_${i}.png`), ...Array.from({ length: 110 }, (_, i) => `hair/h_${i}.png`), 'faces/faces.png', 'rig/rig-sheet.jpg'].map(f => [f, `pixels ${f}`]));
 
 test('two byte-identical captures write the baseline', () => {
   const golden = join(box, 'ok.json'), r = sb('baseline', '--out', capture('a1', cells), '--repeat', capture('a2', cells), '--golden', golden);
@@ -30,11 +30,17 @@ test('two byte-identical captures write the baseline', () => {
   assert.deepEqual(Object.keys(G.files), Object.keys(cells)); assert.equal(G.repeat.same, true);
 });
 
+test('control: a capture missing one hair frame (both alike) writes no baseline', () => {
+  const golden = join(box, 'short.json'), short = Object.fromEntries(Object.entries(cells).filter(([f]) => f !== 'hair/h_109.png'));
+  const r = sb('baseline', '--out', capture('short1', short), '--repeat', capture('short2', short), '--golden', golden);
+  assert.equal(r.status, 1); assert.match(r.stderr, /not a full capture, no baseline written\nhair: 109 images, a full sheet is 110/); assert.equal(existsSync(golden), false);
+});
+
 test('control: a repeat with one image changed (the unseeded Math.random of F7) writes no baseline', () => {
   const golden = join(box, 'refused.json');
   const r = sb('baseline', '--out', capture('b1', cells), '--repeat', capture('b2', { ...cells, 'hair/h_1.png': 'pixels 1, another random' }), '--golden', golden);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /repeat differs: 1 of 2 images, no baseline written\nhair\/h_1.png:/);
+  assert.match(r.stderr, /repeat differs: 1 of 202 images, no baseline written\nhair\/h_1.png:/);
   assert.equal(existsSync(golden), false);
 });
 

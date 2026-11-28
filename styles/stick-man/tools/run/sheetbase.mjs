@@ -67,6 +67,10 @@ export function baselineFaults(dir, golden = JSON.parse(fs.readFileSync(GOLDEN_S
   }
   return out;
 }
+/** Pure: the sheets a manifest does not hold in full (SHEETS[name].cells images under <name>/), one line each. */
+export function countFaults(m) {
+  return Object.entries(SHEETS).map(([name, s]) => [name, s.cells, Object.keys(m).filter(f => f.split(/[\\/]/)[0] === name).length]).filter(([, want, n]) => n !== want).map(([name, want, n]) => `${name}: ${n} images, a full sheet is ${want}`);
+}
 async function baseline(out, repeat, file = GOLDEN_SHEETS) {
   if (path.resolve(out) === path.resolve(repeat) || (fs.existsSync(out) && fs.existsSync(repeat) && fs.realpathSync(out) === fs.realpathSync(repeat))) { console.error(`sheetbase: --repeat is --out (${out}): a baseline needs two captures, no baseline written`); process.exitCode = 1; return; }
   for (const d of [out, repeat]) if (!fs.existsSync(path.join(d, 'manifest.json'))) await capture(d);
@@ -74,6 +78,7 @@ async function baseline(out, repeat, file = GOLDEN_SHEETS) {
     const stale = repeatFaults(manifest(d), Object.fromEntries(images(d).map(f => [f, sha256(path.join(d, f))])));
     if (stale.length) { console.error(`sheetbase: ${d}/manifest.json does not match its images (${stale.length}), no baseline written\n${stale.slice(0, 20).join('\n')}`); process.exitCode = 1; return; }
   }
+  for (const d of [out, repeat]) { const short = countFaults(manifest(d)); if (short.length) { console.error(`sheetbase: ${d} is not a full capture, no baseline written\n${short.join('\n')}`); process.exitCode = 1; return; } }
   const bad = repeatFaults(manifest(out), manifest(repeat));
   if (bad.length) { console.error(`sheetbase: repeat differs: ${bad.length} of ${Object.keys(manifest(out)).length} images, no baseline written\n${bad.slice(0, 20).join('\n')}`); process.exitCode = 1; return; }
   const S = readSha(out), R = readSha(repeat);
