@@ -75,11 +75,14 @@ test('a clip of another body is an adult copy: an elder with a key that does not
   const k = C.personKey({ body: 'elder', outfit: ['sweater'] }), t = table(['Idle_Breath_Loop', 'Idle_Stand_Loop'].map(c => ({ ...row(c), pair: C.pair('clip', k, c) }))), x = fits([dir, '--table', t]);
   assert.equal(x.code, 1, x.out); assert.match(x.out, /adult clip.*elder/);
 });
-test("people are read from the film's own data: each reel in its own page (a part's own costume), a spec's girth and costume, a cast entry's costume instead; a layer the catalog cannot put on is the film's own", () => {
+test("people are read from the film's own data: each reel in its own page (a part's own costume), a spec's girth and costume, a cast entry's costume instead; a layer the catalog cannot put on is a problem, with the catalog's reason", () => {
   const lib = `import { SPECS } from '/styles/stick-man/engine/play.js';\nconst part = /parts\\/([^/]+)/.exec(new URLSearchParams(globalThis.location?.search || '').get('film') || '')?.[1]; SPECS.BIG = { name: 'b', shirt: [1, 1, 1], girth: 1.2, costume: part === 'b' ? ['apron:slate:low'] : ['coat:navy'] };\n`;
   const r = cast => `import '../../lib.js';\nexport default { name: 'x', cast: ${JSON.stringify(cast)}, anim: {} };\n`;
   const dir = film({ 'lib.js': lib, 'parts/a/reel.js': r({ x: { spec: 'BIG' }, y: { spec: 'BIG', costume: ['sweater:sky', 'cape:2f8f74'] }, z: { spec: 'BIG', costume: ['sweater:sky', 'skirt:navy'] } }), 'parts/b/reel.js': r({ x: { spec: 'BIG' } }) });
-  const { people, errors } = F.readFilm(dir); assert.deepEqual(errors, []); assert.deepEqual(people.map(p => [p.reel, p.who, p.key]), [['parts/a/reel.js', 'x', 'adult/g1.2/coat'], ['parts/a/reel.js', 'y', 'adult/g1.2/film:cape:2f8f74+sweater'], ['parts/a/reel.js', 'z', 'adult/g1.2/skirt+sweater'], ['parts/b/reel.js', 'x', 'adult/g1.2/apron:low']]);
+  const film_ = F.readFilm(dir), { people, errors } = film_; assert.deepEqual(errors, []); assert.deepEqual(people.map(p => [p.reel, p.who, p.key]), [['parts/a/reel.js', 'x', 'adult/g1.2/coat'], ['parts/a/reel.js', 'y', 'adult/g1.2/sweater'], ['parts/a/reel.js', 'z', 'adult/g1.2/skirt+sweater'], ['parts/b/reel.js', 'x', 'adult/g1.2/apron:low']]);
+  const cape = F.checkFilm(film_, C.table({ rows: [] })).problems.filter(p => /cape/.test(p));
+  assert.equal(cape.length, 1, 'a film layer arrives through HOOKS.costume, never as a costume string');
+  assert.match(cape[0], /^parts\/a\/reel\.js y \(adult\/g1\.2\/sweater\): body\.costume: costume "cape:2f8f74": no such layer \(apron, .*hoodie/);
 });
 test('a film that cannot load is an error, not an empty cast: a broken reel, an unknown spec, a folder with no reel', () => {
   const ok = { 'a/reel.js': reel([key('Idle_Stand_Loop')]) }, t = table([row('Idle_Stand_Loop')]);

@@ -119,7 +119,8 @@ export function hashFigure(S, group) {
 export async function stickBuilder(root = ROOT) {
   globalThis.document ??= recordingDocument();
   const { makeStick } = await import(pathToFileURL(join(root, 'styles/stick-man/engine/cast.js')).href);
-  // a checkout whose catalog has putOn dresses a spec's costume through it, as play.js does; an older one through makeStick's hook
+  // a checkout whose catalog has putOn dresses a spec's costume through it, as play.js does; on an older one makeStick
+  // builds the bare figure (it never reads a costume: play.js's HOOKS.costume chain put it on)
   const catalog = join(root, 'styles/stick-man/kit/cast/catalog.js');
   (await import(pathToFileURL(join(root, 'styles/stick-man/tools/gates/cordjump.mjs')).href)).serveRoot();   // the hoodie's .glb
   const dress = existsSync(catalog) ? (await import(pathToFileURL(catalog).href)).putOn ?? null : null;

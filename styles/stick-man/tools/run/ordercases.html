@@ -5,8 +5,8 @@
 </head><body>
 <script type="module">
 // One adult in a costume list, its costume modules loaded in one of the golden's three import orders (test/unit/look-fingerprint.mjs
-// ORDERS), on whatever checkout serves the page: a checkout with HOOKS.costume dresses through the hook those imports
-// left (trunk: the order decides what is drawn), one with the catalog through putOn (the fixed order). lookbench.mjs
+// ORDERS), on whatever checkout serves the page: a checkout whose catalog has putOn dresses through it (the fixed order), an
+// older one through the HOOKS.costume chain those imports left (trunk: the order decides what is drawn). lookbench.mjs
 // order-cases serves it from this checkout over the trunk's files and its own, for the before|after of each moved case.
 //   ordercases.html?order=h-w&wear=hoodie:grey,scarf:mustard
 const Q = new URLSearchParams(location.search), ORDER = Q.get('order') || 'wh', WEAR = (Q.get('wear') || '').split(',').filter(Boolean);
@@ -15,7 +15,7 @@ try {
   for (const m of MODULES) await import(`#kit/cast/${m}.js`);
   const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { CATALOG } = await import('#kit/cast/catalog.js'), { lookOf } = await import('#kit/cast/legacy.js'), { createStage, lin } = await import('#engine/look.js');
   const { useFaceStyle } = await import('#engine/facestyles/index.js'), { bodySpec } = await import('#motion-lib/bodies.js'), play = await import('#engine/play.js');
-  const { putOn } = await import('#kit/cast/catalog.js'), dress = play.HOOKS ? (S, list, o) => play.HOOKS.costume(S, list, o) : putOn;
+  const { putOn } = await import('#kit/cast/catalog.js'), dress = putOn ?? ((S, list, o) => play.HOOKS.costume(S, list, o));
   await useFaceStyle();
   const W = innerWidth, H = innerHeight, toB = v => [v.x, -v.z, v.y];
   const stage = createStage({ width: W, height: H, faceInk: true, ao: 0.5, aoRadius: 0.4, shadowRadius: 2, sat: 1.0, con: 1.05, vig: 0, bloom: 0.04, hot: 0.1, ink: 2.4, shafts: 0 });
@@ -29,7 +29,7 @@ try {
   stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(dir.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
   S.face({ t: 0, expr: 'neutral', cam: toB(cam) });
   stage.scene.updateMatrixWorld(true); stage.render({ grade: { exp: 1, lift: 0, sat: 1, haze: 0, sky: false, air: false } });
-  window.__worn = { order: ORDER, wear: WEAR, via: play.HOOKS ? 'HOOKS.costume' : 'putOn', hoodie: !!S.hoodie, items: S.wardrobe?.items ?? [] };
+  window.__worn = { order: ORDER, wear: WEAR, via: putOn ? 'putOn' : 'HOOKS.costume', hoodie: !!S.hoodie, items: S.wardrobe?.items ?? [] };
   window.__ready = true;
 } catch (e) { console.error(e); document.body.textContent = String(e?.stack || e); window.__ready = 'error'; }
 </script>

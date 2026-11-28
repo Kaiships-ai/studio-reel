@@ -2,15 +2,18 @@
 //   { v: 1, name: 'June', body: { shirt: [0.74, 0.94, 0.82], glasses: true, clothes: [...] },
 //     parts: { hair: { part: 'bun', params: { col: [0.16, 0.09, 0.05], tilt: 16 } } } }
 // body holds the makeStick spec fields no part owns yet. parts maps a catalog slot to the part worn there and its params
-// (the hair, the hats, and each outfit layer in its own slot). A Look that came from closures no part describes is opaque: it can be read, not built.
+// (the hair, the hats, and each outfit layer in its own slot). layers: the outfit slots worn, in the order they go on (a
+// costume list's order: a pocket's pens before or after its badge); a slot it leaves out goes on last, in slot order, and a
+// slot it names that wears nothing is dropped, so a patch that adds or removes a layer need not restate it. A Look that
+// came from closures no part describes is opaque: it can be read, not built.
 // parseLook is the one boundary: everything past it trusts the Look it returns (deep frozen, params complete and ordered).
 
 /** @typedef {null | boolean | number | string | Json[] | { [k: string]: Json }} Json */
 /** @typedef {{ part: string, params: Record<string, Json> }} PartRef */
-/** @typedef {{ v: 1, name?: string, body: Record<string, Json>, parts: Record<string, PartRef>, opaque?: true }} Look */
+/** @typedef {{ v: 1, name?: string, body: Record<string, Json>, parts: Record<string, PartRef>, layers?: string[], opaque?: true }} Look */
 
 export const LEGACY_CLOSURE = 'legacy:closure';
-const TOP = ['v', 'name', 'body', 'parts', 'opaque'];
+const TOP = ['v', 'name', 'body', 'parts', 'layers', 'opaque'];
 
 export class LookError extends Error {
   constructor(field, message, allowed) { super(`${field}: ${message}`); this.name = 'LookError'; this.field = field; if (allowed) this.allowed = allowed; }
@@ -89,7 +92,18 @@ export function parseLook(raw, cat) {
   for (const k of Object.keys(given)) if (!cat.slots.includes(k)) throw new LookError(`parts.${k}`, `no slot ${k}: ${list(cat.slots)}`, cat.slots);
   const parts = {};
   for (const slot of cat.slots) if (given[slot] != null) parts[slot] = parsePart(slot, given[slot], cat, raw.opaque === true);
-  return deepFreeze({ v: 1, ...(raw.name !== undefined && { name: raw.name }), body, parts, ...(raw.opaque && { opaque: true }) });
+  const layers = layersOf(raw.layers, parts, cat);
+  return deepFreeze({ v: 1, ...(raw.name !== undefined && { name: raw.name }), body, parts, ...(layers.length && { layers }), ...(raw.opaque && { opaque: true }) });
+}
+
+function layersOf(given = [], parts, cat) {
+  const outfit = cat.slots.filter(s => cat.parts[parts[s]?.part]?.wear);
+  if (!Array.isArray(given)) throw new LookError('layers', 'layers is a list of outfit slots');
+  given.forEach((s, i) => {
+    if (!cat.slots.includes(s) || !Object.values(cat.parts).some(P => P.slot === s && P.wear)) throw new LookError(`layers[${i}]`, `${JSON.stringify(s)} is not an outfit slot`);
+    if (given.indexOf(s) !== i) throw new LookError(`layers[${i}]`, `${JSON.stringify(s)} is listed twice`);
+  });
+  return [...given.filter(s => outfit.includes(s)), ...outfit.filter(s => !given.includes(s))];
 }
 
 // a JSON merge patch (RFC 7396) of a Look: objects merge key by key, null removes, anything else replaces. One rule on top:

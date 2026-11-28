@@ -7,7 +7,8 @@ import { costume } from '../costume.js';
 export const COSTUME = { name: 'costume', put: costume };
 const colour = { name: 'colour', label: 'Màu', form: 'rrggbb' };
 
-// 'holster[:L][:rrggbb]': the side comes first only when it is the left
+// 'holster[:L][:rrggbb]': the side comes first only when it is the left. 'holster:R' is the right side in black: costume.js
+// reads that R as its colour, which parses to 000000
 const HOLSTER = definePart({
   name: 'holster', slot: 'holster', label: 'Bao súng', wear: COSTUME.name, cost: 'figure',
   params: {
@@ -17,7 +18,7 @@ const HOLSTER = definePart({
   read: item => {
     const [k, a, b] = String(item).split(':');
     if (k !== 'holster') return null;
-    return a === 'L' ? { side: 'L', ...(b && { colour: b }) } : { ...(a && { colour: a }) };
+    return a === 'L' ? { side: 'L', ...(b && { colour: b }) } : a === 'R' ? { colour: '000000' } : { ...(a && { colour: a }) };
   },
   item: p => ['holster', ...(p.side === 'L' ? ['L'] : []), ...(p.colour ? [p.colour] : [])].join(':'),
 });

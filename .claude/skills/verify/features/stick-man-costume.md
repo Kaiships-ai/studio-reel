@@ -27,6 +27,9 @@ than the hood's clearance).
 
 ## Driving it
 
+- Film layer and trunk parity: `node --test test/unit/stick-outfit-trunk.test.mjs`. A fake film (`test/fixtures/film-layer/cast.js`,
+  the shape of hm-ep01's cast module) wraps `HOOKS.costume` and draws on the entries its `o.name` picks, after the kit's layers;
+  list order, `hoodie:black`, `hoodie:grey:down` and `holster:R` match the trunk (0fa277aa) fingerprints.
 - Dressing order: `node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>` renders the four
   hoodie cases whose import order used to change the picture (`hoodie + scarf@hw`, `hoodie@h-w`, `hoodie down@h-w`,
   `hoodie + scarf@h-w`), before (the trunk, order as imported) beside after (the catalog: costume, wardrobe, hoodie), 540x960.

@@ -1,14 +1,14 @@
 // A figure's outfit: the layers its Look wears in the catalog's outfit slots, put on by the catalog's dressers in their
 // order (kit/cast/catalog.js: costume.js's role layers, then the wardrobe, then the hoodie), each dresser once with its
-// layers in slot order. A costume list ('shirt:office:sky', presets expanded) reads into the same parts.
-//   outfitOf(look, cat)          [{ P, item }] the Look wears, in slot order
+// layers in the Look's layers order. A costume list ('shirt:office:sky', presets expanded) reads into the same parts.
+//   outfitOf(look, cat)          [{ P, item }] the Look wears, in its layers order
 //   readOutfit(list, cat)        [{ P, item }] for a costume list, in its own order (an unknown layer or value throws)
 //   dressOutfit(S, worn, cat, o) puts them on a figure (o: { group } for a hat's flying twin)
 //   putOn(S, list, cat, o)       a costume list straight onto a figure, as a cast's costume always went on
 import { LookError, checkParam } from './look.js';
 
-export const outfitOf = (look, cat) => cat.slots.flatMap(slot => {
-  const ref = look.parts[slot], P = ref && cat.parts[ref.part];
+export const outfitOf = (look, cat) => (look.layers ?? []).flatMap(slot => {
+  const ref = look.parts[slot], P = cat.parts[ref.part];
   return P?.wear ? [{ P, item: P.item({ ...Object.fromEntries(Object.entries(P.params).map(([k, d]) => [k, d.default])), ...ref.params }) }] : [];
 });
 

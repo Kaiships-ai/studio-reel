@@ -23,6 +23,7 @@ import { personKey, pair, table as tableOf, measured, shapeOf, FACE_BODIES, USAB
 import { UNSAFE, unsafePair, HANGS, hangs, clipId } from '#kit/cast/clothsafe.js';
 import { expand } from '#kit/cast/jobs.js';
 import { readOutfit } from '#engine/figure/outfit.js';
+import { LookError } from '#engine/figure/look.js';
 
 const SELF = fileURLToPath(import.meta.url), KIT = path.join(ROOT, 'styles/stick-man/kit'), LIMITS_FILE = path.join(KIT, 'compat-limits.json');
 export const TABLE = path.join(KIT, 'compat.json'), LIMITS = JSON.parse(fs.readFileSync(LIMITS_FILE, 'utf8'));
@@ -34,20 +35,20 @@ export const limitsSha = () => crypto.createHash('sha256').update(fs.readFileSyn
 const L = LIMITS.clip, TRIM = 'mm of a trim in an arm', BAKED_F = 15, MARK = '@@fits@@';
 
 // ------------------------------------------------------------------ what a film lists
-// a costume layer the catalog cannot put on (a preset expands to its own) is not a garment the table measured: it is listed
-// as the film's own (film:<layer>)
-export const probeCatalog = cat => it => { try { readOutfit([it], cat); return true; } catch { return false; } };
+// the LookError a costume layer the catalog cannot put on gives (a preset expands to its own), or null: a film draws its own
+// layers through HOOKS.costume (engine/play.js), never as a costume string
+export const costumeFault = cat => it => { try { readOutfit([it], cat); return null; } catch (e) { if (e instanceof LookError) return e.message; throw e; } };
 // one reel as its own page, in this process: { people: [{ who, spec, person, faceAge, clips, baked }] }
 async function readReel(dir, reel) {
   const page = path.join(path.relative(ROOT, dir), path.dirname(reel)); globalThis.location = new URL(`http://localhost/?film=${encodeURIComponent(page).replaceAll('%2F', '/')}`);
   const { loadReel } = await import('#tools/render/reel_load.mjs'), { SPECS } = await import('#engine/play.js'), { CATALOG } = await import('#kit/cast/catalog.js');
   const { EXPRESSIONS, marksOf } = await import('#engine/expressions.js'), { getClip } = await import('#motion-lib/index.js');
-  const drawnByKit = probeCatalog(CATALOG);
+  const faultOf = costumeFault(CATALOG);
   const R = await loadReel(dir, reel), acts = R?.acts || [R]; if (!acts.every(a => a && typeof a === 'object' && a.cast)) throw new Error('no cast in this reel');
   const people = [];
   for (const a of acts) for (const [who, c] of Object.entries(a.cast)) {
     const s = SPECS[c.spec] ?? (CATALOG.cast[c.spec] && CATALOG.specOf(CATALOG.cast[c.spec])); if (!s) throw new Error(`${who}: unknown cast spec ${c.spec}`);
-    const outfit = [].concat(c.costume ?? s.costume ?? []).flatMap(it => (drawnByKit(it) ? [it] : [`film:${it}`]));
+    const listed = [].concat(c.costume ?? s.costume ?? []), faults = listed.map(faultOf), outfit = listed.filter((_, i) => !faults[i]), costume = faults.filter(Boolean);
     const keys = a.anim?.[who] || [], clips = [...keys.filter(k => k.clip).map(k => ({ clip: k.clip, body: k.body || 'adult', at: `f${k.f}` })), ...(c.clips || []).map(x => ({ body: s.motionBody || 'adult', ...(typeof x === 'string' ? { clip: x } : x), at: 'clips' }))];
     const bare = keys.filter(k => !k.clip).map(k => k.f).sort((x, y) => x - y); let baked = 0; for (let i = 1, n = 1; i < bare.length; i++) { n = bare[i] - bare[i - 1] <= 2 ? n + 1 : 1; baked = Math.max(baked, n); }
     // what a film that skips film.js asks too: its hand props (pose keys x_hp<L|R|B|H>_<kind>), its marks (a beat's mark:, a feeling's own)
@@ -55,7 +56,7 @@ async function readReel(dir, reel) {
     const feel = e => (e && EXPRESSIONS[e] ? marksOf(EXPRESSIONS[e]) : []), mine = (a.beats || []).filter(b => b.who === who);
     const marks = [...new Set([...mine.flatMap(b => [...(b.mark ? [b.mark] : []), ...feel(b.expr)]), ...keys.flatMap(k => feel(k.expr))].map(m => [].concat(m)[0]))];
     const seated = clips.some(x => { try { const C = getClip(x.clip, x.body); return [C.base, C.end].includes('SIT'); } catch { return false; } });
-    people.push({ who, spec: c.spec, act: a.name || a.set || 'act', person: { body: s.motionBody || 'adult', girth: s.girth, scale: s.scale, headScale: s.headScale, legScale: s.legScale, outfit }, faceAge: c.faceAge ?? s.faceAge ?? null, clips, baked: c.clips || baked < BAKED_F ? 0 : baked, keys: keys.length, props, marks, seated, noHair: !!s.noHair, hair: [].concat(s.hair || []).map(h => h?.hairStyle).filter(h => typeof h === 'string') });
+    people.push({ who, spec: c.spec, act: a.name || a.set || 'act', person: { body: s.motionBody || 'adult', girth: s.girth, scale: s.scale, headScale: s.headScale, legScale: s.legScale, outfit }, faceAge: c.faceAge ?? s.faceAge ?? null, clips, baked: c.clips || baked < BAKED_F ? 0 : baked, keys: keys.length, props, marks, seated, noHair: !!s.noHair, costume, hair: [].concat(s.hair || []).map(h => h?.hairStyle).filter(h => typeof h === 'string') });
   }
   return { people };
 }
@@ -97,10 +98,11 @@ export function checkFilm(film, T) {
       if (c.body !== p.person.body) say(p, `blocked: ${clipId(c.clip)} at ${c.at} is the ${c.body} clip on ${/^[aeiou]/.test(p.person.body) ? 'an' : 'a'} ${p.person.body} body`);
       const q = pair('clip', p.key, c.clip); if (!pairs.has(q)) pairs.set(q, { pair: q, clip: clipId(c.clip), person: p.person, row: T.lookup(q), by: p });
     }
+    for (const e of p.costume || []) say(p, e);
     if (p.noHair) say(p, 'no hair: person() has an empty hair list and no cap or hat; give hair that fits the age and role, or declare bald: true');
     const ask = q => { if (!pairs.has(q)) pairs.set(q, { pair: q, row: T.lookup(q), by: p }); };
     if (p.faceAge) ask(pair('face', p.faceAge, p.person.body));
-    const hats = expand(p.person.outfit.filter(it => !String(it).startsWith('film:'))).map(shapeOf).filter(g => /^(cap|hat):/.test(g));
+    const hats = expand(p.person.outfit).map(shapeOf).filter(g => /^(cap|hat):/.test(g));
     for (const h of hats) for (const m of p.marks || []) ask(pair('mark', `bold:${m}`, h));
     if (p.person.body === 'adult') for (const h of p.hair || []) for (const c of p.clips) ask(pair('hair', h, c.clip));
     for (const k of p.props || []) for (const at of ['hand', ...(p.seated ? ['seat'] : [])]) ask(pair('hand', k, p.person.body, at));
@@ -223,7 +225,7 @@ async function main(argv) {
   const F = readFilm(film); let T; const load = () => { const D = read(), faults = tableFaults(D), seen = new Set(); T = tableOf({ rows: D.rows.filter(r => !seen.has(r.pair) && seen.add(r.pair)) }); return faults; };
   let faults = load();
   if (has('--measure') && !faults.length) { const todo = new Map(), listed = checkFilm(F, T).pairs, lib = has('--all') ? (await measureKit()).lib : null;
-    if (lib) for (const p of F.people) if (!listed.some(q => q.by.key === p.key && q.all)) for (const c of lib.ALL) if ((c.body || 'adult') === p.person.body && !p.key.includes('film:')) { const q = pair('clip', p.key, c.clip); listed.push({ pair: q, clip: c.clip, person: p.person, row: T.lookup(q), by: p, all: true }); }
+    if (lib) for (const p of F.people) if (!listed.some(q => q.by.key === p.key && q.all)) for (const c of lib.ALL) if ((c.body || 'adult') === p.person.body) { const q = pair('clip', p.key, c.clip); listed.push({ pair: q, clip: c.clip, person: p.person, row: T.lookup(q), by: p, all: true }); }
     for (const p of listed) if (p.clip && p.row.verdict === 'untested') (todo.get(p.by.key) || todo.set(p.by.key, { person: p.person, clips: [] }).get(p.by.key)).clips.push(p.clip);
     if (todo.size) { if (!await ready()) return 1; for (const { person, clips } of todo.values()) await measureAll(person, clips); faults = load(); } }
   const R = checkFilm(F, T), problems = [...faults.map(f => `table: ${f}`), ...R.problems], n = v => R.pairs.filter(p => p.row.verdict === v).length; for (const p of problems) console.log(p);

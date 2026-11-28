@@ -57,6 +57,12 @@ export function resolveBeatFrame(b, words, fps) {
   return Math.max(0, Math.round(w.t0 * fps) + (b.offset ?? -2));
 }
 
+// the film layer: what a film draws on its own cast, past the kit's outfit. HOOKS.costume(S, list, { group, name }) runs on
+// every cast entry that wears a costume, after the catalog's dressers put the kit's layers on: S the figure, list its costume
+// as the reel gives it, group the act's group, name the cast entry's. A film wraps it (const prev = HOOKS.costume; HOOKS.costume
+// = (S, list, o) => { prev(S, list, o); ... }). The kit never writes it, and a layer of the film's own is not a costume string
+// (the catalog refuses a layer it has no part for: kit/cast/catalog.js, tools/gates/fits.mjs)
+export const HOOKS = { costume: () => {} };
 // where a Blender point lands on screen (0..1, y down) for a { pos, aim, lens } camera; null behind it
 function projUV(c, p, aspect) {
   const f = c.aim.map((x, i) => x - c.pos[i]), fl = Math.hypot(...f); if (!fl) return null; const F = f.map(x => x / fl);
@@ -111,21 +117,23 @@ function chain(list, f, val, env, hand = false) {
 
 // one cast entry's figure: its spec (SPECS, else the catalog's cast Look), its glasses (per entry, else per reel, else the
 // spec's own: Q2, rims make every face read as round eyes) and its costume (per entry, else the spec's own, e.g.
-// 'hoodie:grey'), built by createFigure from its Look. A spec whose hair no part describes (an untagged closure) is built
-// as it is and dressed from its list; fig.root is the figure's root's parent either way it is built
-function castFigure(name, c, X) {
+// 'hoodie:grey'), built by createFigure from its Look (a spec whose hair no part describes, an untagged closure, by makeStick
+// and dressed from its list), added to the act's group, then the film layer (HOOKS.costume)
+export function castFigure(name, c, X, group) {
   const cat = X.catalog, own = SPECS[c.spec] ?? (cat?.cast[c.spec] && cat.specOf(cat.cast[c.spec]));
   if (!own) throw new Error(`unknown cast spec ${c.spec} (SETS.md, Cast)`);
   const gl = c.glasses ?? X.glasses, costume = c.costume ?? own.costume, spec = { ...own, ...(gl != null && { glasses: gl }), ...(costume && { costume }) };
-  if (!cat) {
-    if (costume) throw new Error(`cast ${name}: costume needs import '/styles/stick-man/kit/cast/costume.js'`);
-    return makeStick(spec);
+  if (costume && !cat) throw new Error(`cast ${name}: costume needs boot({ catalog: CATALOG }), CATALOG from '/styles/stick-man/kit/cast/catalog.js'`);
+  let S;
+  if (!cat) S = makeStick(spec);
+  else {
+    // which pairs a film may wear is person()'s and fits.mjs's call (the fits table); the engine builds what it is handed
+    const look = spec.look ?? cat.lookOf(spec);
+    if (!look.opaque) S = createFigure(look, { ...cat, check: undefined }).S;
+    else { const { costume: list, ...bare } = spec, fig = new THREE.Group(); S = makeStick(bare); fig.add(S.root); if (list?.length) putOn(S, list, cat, { group: fig }); }
   }
-  // which pairs a film may wear is person()'s and fits.mjs's call (the fits table); the engine builds what it is handed
-  const look = spec.look ?? cat.lookOf(spec);
-  if (!look.opaque) return createFigure(look, { ...cat, check: undefined }).S;
-  const { costume: list, ...bare } = spec, S = makeStick(bare), fig = new THREE.Group();
-  fig.add(S.root); if (list?.length) putOn(S, list, cat, { group: fig });
+  group.add(S.root.parent ?? S.root);
+  if (costume) HOOKS.costume(S, costume, { group, name });
   return S;
 }
 
@@ -207,7 +215,7 @@ async function buildAct(R, X) {
   const frameOf = b => resolveBeatFrame(b, words, fps);
   const actors = [], byName = {};
   for (const [name, c] of Object.entries(R.cast)) {
-    const S = castFigure(name, c, X); group.add(S.root.parent ?? S.root);
+    const S = castFigure(name, c, X, group);
     S.obstacles = SET.COLLIDE || [];   // the set's solid pieces: hands and held props stop on them (cast.js worldBox)
     S.rest = restOn;                   // what a prop out of the hand lands on: every solid the set built (propobj.js)
     const posture = c.posture || 'stand', base = posture === 'sit' ? SIT : STAND;

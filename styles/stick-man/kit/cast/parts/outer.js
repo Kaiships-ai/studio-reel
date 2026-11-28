@@ -1,5 +1,5 @@
-// The hoodie as an outfit part (slot outer), put on last by the hoodie dresser: 'hoodie:grey[:down]' (grey is its only
-// colour), the hood up or folded down.
+// The hoodie as an outfit part (slot outer), put on last by the hoodie dresser: 'hoodie:<colour>[:down]', the hood up or
+// folded down. Grey is its only colour: another colour is read as grey, as hoodie.js always drew it.
 import { definePart } from '#engine/figure/part.js';
 import { hoodie } from '../hoodie.js';
 
@@ -11,6 +11,6 @@ export const OUTER_PARTS = [definePart({
     colour: { kind: 'enum', label: 'Màu', values: ['grey'], default: 'grey', cost: 'figure' },
     down: { kind: 'bool', label: 'Hạ mũ', default: false, cost: 'figure' },
   },
-  read: item => { const [k, a, b] = String(item).split(':'); return k === 'hoodie' ? { ...(a && { colour: a }), down: b === 'down' } : null; },
+  read: item => { const [k, , b] = String(item).split(':'); return k === 'hoodie' ? { down: b === 'down' } : null; },
   item: p => `hoodie:${p.colour}${p.down ? ':down' : ''}`,
 })];

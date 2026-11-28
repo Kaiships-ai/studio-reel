@@ -30,7 +30,7 @@ const parts = defineCatalog(BASE);
 export function check(look) {
   const b = look.body, kind = b.motionBody ?? 'adult', ws = b.waivers ?? [], costume = outfitOf(look, parts).map(w => w.item);
   if (!Array.isArray(ws) || !ws.every(w => w?.pair && w.why && w.by)) throw new LookError('body.waivers', 'waivers is a list of { pair, why, by }');
-  const worn = measured(costume).map(shapeOf), hat = costume.map(shapeOf).some(g => /^(cap|hat):/.test(g));
+  let worn, hat; try { worn = measured(costume).map(shapeOf); hat = costume.map(shapeOf).some(g => /^(cap|hat):/.test(g)); } catch (e) { throw new LookError('body.costume', e.message); }
   const bad = refused([...(b.faceAge ? [pair('face', b.faceAge, kind)] : []), ...worn.map(g => pair('outfit', g, kind))], ws);
   if (bad.length) throw new LookError('body', bad.join('; '));
   return [...(b.faceAge ? [] : refused([pair('face', 'adult', kind)], ws)),
