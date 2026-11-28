@@ -29,7 +29,7 @@ node tools/run/route.mjs --id v<pr>-golden-<HHMM> --kind gpu --sha <head sha> --
 node tools/run/route.mjs status
 ```
 
-Kinds: `exclusive` (baseline capture, timing bench, pixel-compare sheets) runs alone; `gpu` (renders, lookbench, hairswap) `GPU_N` at a time; `cpu` (`fits --hair`, heavy tests, ffmpeg, TTS) `CPU_N` at a time; `light` (doctor, git, fast tests) unlimited. Each job's folder is `~/studio-reel-pro/films/<film>/jobs/<id>/` (`job.json` is its state, `run.log`, `out/`, `DONE` or `FAILED`); give `--out` under `$JOB_OUT`. Set `PRO_NOTIFY` to a command with `{subject}` (for example `orca orchestration send ... --subject {subject}`) to get the `[job]` messages. `route.mjs status` shows running, queue, the last 10 and free slots.
+Kinds: `exclusive` (baseline capture, timing bench, pixel-compare sheets) runs alone; `gpu` (renders, lookbench, hairswap) `GPU_N` at a time; `cpu` (`fits --hair`, heavy tests, ffmpeg, TTS) `CPU_N` at a time; `light` (doctor, git, fast tests) unlimited. Each job's folder is `~/studio-reel-pro/films/<film>/jobs/<id>/` (`job.json` is its state, `run.log`, `out/`, `DONE` or `FAILED`); give `--out` under `$JOB_OUT`. A job holds its locks only while it runs: Ctrl-C or a kill of `route.mjs` stops the job and everything it started. Set `PRO_NOTIFY` to a JSON array of arguments with `{subject}` (for example `'["orca","orchestration","send","...","--subject","{subject}"]'`) to get the `[job]` messages. `route.mjs status` shows running, queue, the last 10 and free slots.
 
 ## Doctor
 
@@ -41,21 +41,21 @@ Read-only. With `--base <dir>` it also fails when that dir is not the committed 
 
 ## Drive
 
-Every journey writes to `--out`. On the Pro run each one through `route.mjs` (Launch) and read `/tmp/swarm-<pr>/` below as `$JOB_OUT`, so outputs land under `~/studio-reel-pro/films/_pr<pr>/jobs/<id>/out/`.
+Every journey writes to `--out`. On the Pro run each one through `route.mjs` (Launch) with `--film _pr<pr>`; `$JOB_OUT` below is that job's `~/studio-reel-pro/films/_pr<pr>/jobs/<id>/out`.
 
 | Journey | Command | Passes when |
 |---|---|---|
-| Golden bench | `node styles/stick-man/tools/run/lookbench.mjs golden --out /tmp/swarm-<pr>/golden` | exit 0, `bench.png` shows every tile `khớp`; `golden.json` lists `fails: []` |
+| Golden bench | `node styles/stick-man/tools/run/lookbench.mjs golden --out $JOB_OUT/golden` | exit 0, `bench.png` shows every tile `khớp`; `golden.json` lists `fails: []` |
 | Golden, no browser | `node --test test/unit/stick-look-golden.test.mjs` | 5 pass (about 8 s); the coral control moves only `look:dress` |
-| Hair swap | `node styles/stick-man/tools/run/lookbench.mjs hairswap --out /tmp/swarm-<pr>/hairswap [--loops 50]` | one figure whose hair is swapped in place (`S.bakeHair`) to each toon hair in turn: one `hair-<style>.png` per style (11); `hairswap.json` has a swap ms per style and, with `--loops`, the live geometry count after each loop |
-| Hair swap, 110 pairs | `node styles/stick-man/tools/run/lookbench.mjs hair-swap --out /tmp/swarm-<pr>/hair-swap` | exit 0, `hair-swap-110.png` shows 110 tiles `khớp` (every ordered pair of toon hairs swapped in place equals a fresh build, headless); `swaps.json` lists each pair |
-| In place beside fresh | `node styles/stick-man/tools/run/lookbench.mjs lanes --out /tmp/swarm-<pr>/lanes` | exit 0; `hat-afro.png`, `child-hair.png`, `elder-hair.png`, `girth-bent.png` each say `khớp: 0 px lệch` (an in-place change on the GPU beside a fresh build); `swap-50.png` ends at its start geometry count; `lanes.json` has every row `ok` |
-| Wardrobe sheet | `node styles/stick-man/tools/run/sheetbase.mjs capture --out /tmp/swarm-<pr>/sheets --only wardrobe` | 90 cells `wardrobe/c_<i>.png` (cells listed in `kit/cast/sheetcells.js`) |
-| Hair sheet | `... capture --out /tmp/swarm-<pr>/sheets --only hair` | 110 frames `hair/h_<i>.png` (`type=mw`: 11 styles x 10 views) |
-| Faces sheet | `... capture --out /tmp/swarm-<pr>/sheets --only faces` | `faces/faces.png`, the s2 expressions |
-| Rig sheet | `... capture --out /tmp/swarm-<pr>/sheets --only rig` | `rig/rig-sheet.jpg`, one row per Mixamo clip, front / 3-4 / side / back |
-| Against the baseline | `node styles/stick-man/tools/run/sheetbase.mjs compare --base ~/stick-sync/c1-baseline-f8c1411d --head /tmp/swarm-<pr>/sheets --out /tmp/swarm-<pr>/compare` | exit 0 and `index.html` says all images match; else it lists each differing cell with before, after and a red diff. Exit 2 `is not the baseline` when `--base` is not `test/golden/sheets.json`'s |
-| New baseline (after Kai approves a look change) | `node styles/stick-man/tools/run/sheetbase.mjs baseline --out ~/stick-sync/base-<sha> [--repeat <dir>]` | captures twice (`STICK_SEED=1` seeds every page's `Math.random`) and writes `test/golden/sheets.json` only when both are the same to the byte, each re-hashed from its images and each `SHA` naming its head and browser (a stale `manifest.json`, a `SHA` without them or `--repeat` equal to `--out` is refused); `repeat differs` writes nothing. Copy the file back (`scp pro:~/studio-reel-pro-jobs/<pr>/test/golden/sheets.json test/golden/sheets.json` in a normal worktree on the Air) and commit it there, never from the Pro job worktree |
+| Hair swap | `node styles/stick-man/tools/run/lookbench.mjs hairswap --out $JOB_OUT/hairswap [--loops 50]` | one figure whose hair is swapped in place (`S.bakeHair`) to each toon hair in turn: one `hair-<style>.png` per style (11); `hairswap.json` has a swap ms per style and, with `--loops`, the live geometry count after each loop |
+| Hair swap, 110 pairs | `node styles/stick-man/tools/run/lookbench.mjs hair-swap --out $JOB_OUT/hair-swap` | exit 0, `hair-swap-110.png` shows 110 tiles `khớp` (every ordered pair of toon hairs swapped in place equals a fresh build, headless); `swaps.json` lists each pair |
+| In place beside fresh | `node styles/stick-man/tools/run/lookbench.mjs lanes --out $JOB_OUT/lanes` | exit 0; `hat-afro.png`, `child-hair.png`, `elder-hair.png`, `girth-bent.png` each say `khớp: 0 px lệch` (an in-place change on the GPU beside a fresh build); `swap-50.png` ends at its start geometry count; `lanes.json` has every row `ok` |
+| Wardrobe sheet | `node styles/stick-man/tools/run/sheetbase.mjs capture --out $JOB_OUT/sheets --only wardrobe` | 90 cells `wardrobe/c_<i>.png` (cells listed in `kit/cast/sheetcells.js`) |
+| Hair sheet | `... capture --out $JOB_OUT/sheets --only hair` | 110 frames `hair/h_<i>.png` (`type=mw`: 11 styles x 10 views) |
+| Faces sheet | `... capture --out $JOB_OUT/sheets --only faces` | `faces/faces.png`, the s2 expressions |
+| Rig sheet | `... capture --out $JOB_OUT/sheets --only rig` | `rig/rig-sheet.jpg`, one row per Mixamo clip, front / 3-4 / side / back |
+| Against the baseline | `node styles/stick-man/tools/run/sheetbase.mjs compare --base ~/stick-sync/c1-baseline-f8c1411d --head $JOB_OUT/sheets --out $JOB_OUT/compare` | exit 0 and `index.html` says all images match; else it lists each differing cell with before, after and a red diff. Exit 2 `is not the baseline` when `--base` is not `test/golden/sheets.json`'s |
+| New baseline (after Kai approves a look change) | `node styles/stick-man/tools/run/sheetbase.mjs baseline --out $JOB_OUT/base [--repeat <dir>]` | captures twice (`STICK_SEED=1` seeds every page's `Math.random`) and writes `test/golden/sheets.json` only when both are the same to the byte, each re-hashed from its images and each `SHA` naming its head and browser (a stale `manifest.json`, a `SHA` without them or `--repeat` equal to `--out` is refused); `repeat differs` writes nothing. Run it as an `exclusive` job with `--out "$JOB_OUT/base"`; its new `test/golden/sheets.json` is written in the job's slot, so the command ends `&& cp test/golden/sheets.json "$JOB_OUT/"`. Copy that back (`scp pro:~/studio-reel-pro/films/_pr<pr>/jobs/<id>/out/sheets.json test/golden/sheets.json` in a normal worktree on the Air) and commit it there, never from a slot (the next job resets it) |
 | Hair rows after a hair or rig change | `node styles/stick-man/tools/gates/fits.mjs --hair --shard k/n` (the parts run in one checkout one after another, each merging its rows into that checkout's `kit/compat.json`; no merge across machines) or `--restamp` when only code moved | prints `hair <done>/<rows>` per clip; `--restamp` re-measures each stale style's four deepest rows (44 of 550, ~3 min) and refuses when one reads otherwise |
 | Scorecard | `node styles/stick-man/tools/run/codescore.mjs` | no `WORSE` line against `test/golden/codescore.json` |
 
@@ -63,13 +63,13 @@ A sheet capture without `--only` renders all four (202 images, about 10 min, rig
 
 ## Evidence
 
-Screenshots and JSON reports stay in `/tmp/swarm-<pr>/` (on the Pro; copy what the report needs back with `scp pro:/tmp/swarm-<pr>/<file> <here>`, which works because `/tmp` is not under `~/Desktop`). A proof names the head SHA (`SHA` file of a capture, `sha` in `golden.json`), shows the action and the end state (the bench before and after a change, the before|after page), and cites the command that made it.
+Screenshots and JSON reports stay in the job's `$JOB_OUT`, `~/studio-reel-pro/films/_pr<pr>/jobs/<id>/out/` on the Pro; copy what the report needs back with `scp pro:~/studio-reel-pro/films/_pr<pr>/jobs/<id>/out/<file> <here>`. A proof names the head SHA (`SHA` file of a capture, `sha` in `golden.json`), shows the action and the end state (the bench before and after a change, the before|after page), and cites the command that made it.
 
 The baseline is what `test/golden/sheets.json` names: head f8c1411d, Chromium 153.0.8010.12, 202 image hashes, the same to the byte as a second capture at 576c7ee1. Its images live at `~/stick-sync/c1-baseline-f8c1411d/` on the Pro; `sheetbase.mjs check --base <dir>` says whether a dir is it. `c1-baseline` (unseeded) and `c1-baseline-seeded` are not.
 
 ## Cleanup
 
-Stop only what this run started: `kill <pid printed by serve>`. The scenarios close their own browser and server. Then `git -C ~/studio-reel-pro worktree remove --force ~/studio-reel-pro-jobs/<pr>` (remove the link first: `rm -f node_modules`). Never delete `/tmp/swarm-<pr>/` or `~/stick-sync/c1-baseline-f8c1411d/`: they are the evidence.
+Nothing to remove: a job's end kills everything it started, and the next job resets its slot. Stop a running job with Ctrl-C or `kill <pid of its route.mjs>`, never by deleting a slot. Never delete `~/studio-reel-pro/films/_pr<pr>/jobs/` or `~/stick-sync/c1-baseline-f8c1411d/`: they are the evidence.
 
 ## Feature map
 
