@@ -51,6 +51,7 @@ test('control: a Pro job runs only in a worktree of the stable checkout, on its 
   assert.deepEqual(ids({}, { pro: true }), []);
   assert.deepEqual(ids({ root: '/u/stick-sync/verify-219', links: [{ name: 'node_modules', kind: 'link', to: '/u/stick-sync/c2/node_modules' }, ok.links[1]] }, { pro: true }), ['node_modules', 'worktree']);
   assert.deepEqual(ids({ links: [{ name: 'node_modules', kind: 'dir', to: '/u/studio-reel-pro-jobs/c3/node_modules' }, ok.links[1]] }, { pro: true }), ['node_modules'], 'a fresh npm install per job');
+  assert.deepEqual(ids({ main: ok.pro.checkout }, { pro: true }), [], 'on the Pro ~/Desktop/kaiships/studio-reel links to the stable checkout');
   assert.deepEqual(ids({ pro: { ...ok.pro, ok: false } }, { pro: true }), ['checkout']);
   assert.deepEqual(ids({ pro: { ...ok.pro, depsOff: ['three 0.170.0 (missing)'] } }, { pro: true }), ['deps']);
   assert.deepEqual(ids({ root: '/w/retro', pro: { ...ok.pro, ok: false } }), [], 'a push does not need the Pro');

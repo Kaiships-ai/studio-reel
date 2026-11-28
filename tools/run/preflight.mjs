@@ -59,7 +59,7 @@ export function problems(f, { pro = false, ffmpeg = false } = {}) {
   if (inMain(f.root)) out.push({ id: 'main', what: `this is Kai's main checkout (${f.main}): never build or run here`, fix: 'git worktree add <new folder> origin/main, and work there' });
   for (const l of f.links) {
     if (l.kind === 'link' && !l.to) out.push({ id: l.name, what: `${l.name} is a link to a folder that is gone`, fix: `rm ${l.name} and link it from a live worktree` });
-    else if (pro && l.name === 'node_modules' && l.to !== f.pro.modules) out.push({ id: l.name, what: `node_modules is ${l.to || 'missing'}, not the stable checkout's ${f.pro.modules || `${f.pro.checkout}/node_modules (missing)`}`, fix: `ln -sfn ${f.pro.checkout}/node_modules node_modules (pro.mjs start does this)` });
+    else if (pro && l.name === 'node_modules') { if (l.to !== f.pro.modules) out.push({ id: l.name, what: `node_modules is ${l.to || 'missing'}, not the stable checkout's ${f.pro.modules || `${f.pro.checkout}/node_modules (missing)`}`, fix: `ln -sfn ${f.pro.checkout}/node_modules node_modules (pro.mjs start does this)` }); }   // on the Pro the old main checkout path is a link to the stable checkout
     else if (pro && inMain(l.to)) out.push({ id: l.name, what: `${l.name} comes from the main checkout (${l.to}): ssh on the Pro cannot read ~/Desktop`, fix: 'no .pixi for a node-only job' });
   }
   if (pro && !f.pro.ok) out.push({ id: 'checkout', what: `the Pro's stable checkout ${f.pro.checkout} is not a git checkout`, fix: 'it is the one clone every Pro job is a worktree of: restore it, never a fresh clone' });
