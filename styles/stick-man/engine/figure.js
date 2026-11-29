@@ -40,16 +40,20 @@ export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
     return build(look2, hair.fns, cat, stage);
   }
   const drop = b => { if (b?.hair) S.dropHair(b.hair); else if (b?.S) dropBuilt(b); };
-  // a live plan: each step updated on the figure as it is (the body's fields, a slot's part through its update), the hair the
-  // figure wears and its cache hold kept, its builders (S.spec.hair) taking the new params
-  function commit(look2, p, hair, b) {
-    const body = p.steps.find(s => s.slot === 'body' && s.cost === 'live');
-    if (body) S.setBody(Object.fromEntries(body.keys.map(k => [k, look2.body[k] ?? null])));
-    if (p.cost === 'live') {
-      const slots = headSlots(look2, cat);
-      for (const st of p.steps) if (st.slot !== 'body') { const ref = look2.parts[st.slot], P = cat.parts[ref.part], i = slots.indexOf(st.slot); P.update(S.parts.hair.children[i], ref.params, st.keys); Object.assign(worn.fns[i], { params: ref.params, ...P.tag?.(ref.params) }); }
-      look = look2; return;
+  // the live steps of a plan, from one Look to another, on the figure as it is: the body's fields, and a slot's part through
+  // its update on what it put in the hair group, its builder (S.spec.hair) taking the new params. The hair it wears and its
+  // cache hold stay. Run back from `to` to `from` when a step throws, so the figure is left as it was
+  function live(from, to, steps) {
+    const body = steps.find(s => s.slot === 'body' && s.cost === 'live');
+    if (body) S.setBody(Object.fromEntries(body.keys.map(k => [k, to.body[k] ?? null])));
+    if (steps.some(s => s.slot !== 'body' && s.cost === 'live') && steps.every(s => s.cost === 'live')) for (const st of steps) if (st.slot !== 'body') {
+      const ref = to.parts[st.slot], P = cat.parts[ref.part], d = S.parts.hair.children.find(o => o.userData.slot === st.slot), fn = worn.fns.find(f => f.slot === st.slot);
+      if (!d || !fn) throw new Error(`parts.${st.slot}: nothing on the head to update`);
+      P.update(d, ref.params, st.keys); Object.assign(fn, { params: ref.params, ...P.tag?.(ref.params) });
     }
+  }
+  function commit(look2, p, hair, b) {
+    if (p.cost === 'live') { look = look2; return; }
     if (b.hair) S.wearHair(b.hair);
     else { carry(S, b.S); root.remove(S.root, group); dropBuilt({ S, group }); root.add(b.S.root, b.group); ({ S, group } = b); }
     release(cache, worn.keys); worn = hair; look = look2;
@@ -62,7 +66,7 @@ export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
     get look() { return look; },
     apply(patch) {
       const t0 = performance.now(), ms = () => Math.round((performance.now() - t0) * 10) / 10;
-      let p = null, hair = null, built = null, look2;
+      let p = null, hair = null, built = null, look2, lived = false;
       try {
         stage('parse'); look2 = parseLook(mergeLook(look, patch), cat);
         if (look2.opaque) throw new LookError('opaque', OPAQUE);
@@ -72,7 +76,9 @@ export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
         if (!p.steps.length) return { ok: true, look, plan: p, ms: ms() };
         if (p.cost !== 'live') { stage('shape'); hair = hairOf(look2, cat, cache); built = buildNext(p, look2, hair); }
         stage('commit');
+        if (p.cost === 'live' || p.cost === 'dress') { lived = true; live(look, look2, p.steps); }
       } catch (e) {
+        if (lived) try { live(look2, look, p.steps); } catch { /* best effort: the step that threw may throw again */ }
         drop(built); if (hair) release(cache, hair.keys);
         return { ok: false, error: e?.message ?? String(e), ...(e instanceof LookError && { field: e.field, allowed: e.allowed }), look, plan: p, ms: ms() };
       }
@@ -95,7 +101,7 @@ function hairOf(look, cat, cache) {
       const ref = look.parts[slot], P = cat.parts[ref.part];
       let shape = null;
       if (P.shape) { const got = cache.acquire(P, ref.params); keys.push(got.key); shape = got.shape; }
-      const make = Object.assign(() => (P.shape ? P.dress(shape, make.params) : P.build(make.params)), { part: P.name, params: ref.params, ...P.tag?.(ref.params) });
+      const make = Object.assign(() => { const d = P.shape ? P.dress(shape, make.params) : P.build(make.params); if (d) d.userData.slot = slot; return d; }, { slot, part: P.name, params: ref.params, ...P.tag?.(ref.params) });
       fns.push(make);
     }
   } catch (e) { release(cache, keys); throw e; }

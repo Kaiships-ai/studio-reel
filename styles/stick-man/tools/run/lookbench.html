@@ -48,7 +48,7 @@ pre.look { background: var(--card); border: 1px solid var(--line); border-radius
 //   ?view=figure[&look=<json>][&two=1][&opaque=1]   a figure built by createFigure (engine/figure.js) beside its Look JSON: a
 //                              tile per toon-hair style and per head part; a click applies it and logs the plan, the ms and
 //                              khớp / lệch against a fresh build of the new Look (pixel by pixel). window.__apply(patch, { cold })
-//                              applies a patch the same way (cold: a new part cache, every shape built again, and the figure stays on it; compare: false
+//                              applies a patch the same way (always: check against a fresh build even when it plans nothing; cold: a new part cache, every shape built again, and the figure stays on it; compare: false
 //                              skips the fresh build) and returns the row (cache: the one the figure is on); window.__look() is the Look JSON; &two=1 puts a second figure with the same hair beside
 //                              it (window.__other() grabs it alone); &opaque=1 shows a spec with an untagged closure: read-only.
 //                              Five sliders (Cao, Rộng vai, Cỡ đầu, Màu tóc, Màu da): one of cost live applies on every drag
@@ -160,11 +160,11 @@ async function figureView() {
     main.querySelector('#log').innerHTML = '<tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr>' + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('');
     main.querySelector('#json').textContent = JSON.stringify(L, null, 1);
   };
-  window.__apply = async (patch, { cold = false, compare = true } = {}) => {
+  window.__apply = async (patch, { cold = false, compare = true, always = false } = {}) => {
     if (!fig) return { ok: false, error: 'read-only' };
     if (cold) { const keep = fig.look; fig.dispose(); coldCache?.clear(); coldCache = new PartCache(); fig = createFigure(keep, CATALOG, { cache: coldCache }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); onCold = true; }
     const t0 = performance.now(), r = fig.apply(patch); fig.S.pose2(POSE); render(); B.sync(); const frameMs = Math.round((performance.now() - t0) * 10) / 10;
-    const row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, diff: compare && r.ok && r.plan.steps.length ? await check() : null };
+    const row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, diff: compare && r.ok && (r.plan.steps.length || always) ? await check() : null };
     log.push(row); draw(); return row;
   };
   window.__look = () => JSON.stringify(look());
@@ -198,6 +198,7 @@ async function figureView() {
   };
   const slider = k => SLIDERS.find(s => s.k === k);
   window.__slide = (k, v) => {
+    if (!fig) return { ok: false, error: 'read-only' };
     const s = slider(k); at[k] = v; const t0 = performance.now(), r = fig.apply(s.patch(v)); fig.S.pose2(POSE); render(); B.sync();
     return { ok: r.ok, error: r.error, cost: r.plan?.cost, frameMs: Math.round((performance.now() - t0) * 100) / 100 };
   };
@@ -210,7 +211,7 @@ async function figureView() {
     const k = e.target.dataset.sl || e.target.dataset.num; if (!k) return; const s = slider(k);
     let v = +e.target.value;
     if (e.target.dataset.num) { const raw = e.target.value.trim(), c = Math.min(s.max, Math.max(s.min, Number.isFinite(+raw) && raw !== '' ? Math.round(+raw) : valueOf(s, look()))); if (c !== +raw) clamped[k] = { typed: raw || '(trống)', to: c }; else delete clamped[k]; v = c; }
-    at[k] = v; await window.__apply(s.patch(v)); drawSliders();
+    at[k] = v; await window.__apply(s.patch(v), { always: true }); drawSliders();   // a live drag already moved it: its end is still checked against a fresh build
   });
   const draw0 = draw; draw = () => { draw0(); drawSliders(); };
   render(); draw();

@@ -182,3 +182,14 @@ test('a drag undone with one patch: the figure is back to its start fingerprint'
   assert.deepEqual(seen(fig.S), start); assert.deepEqual(fig.look, look0);
   fig.dispose();
 });
+
+test('a live update that throws: apply returns ok false, the body field it set goes back, the figure and its Look as they were', () => {
+  const boom = definePart({ name: 'boom', slot: 'head', label: 'Boom', params: { n: { kind: 'number', label: 'N', min: 0, max: 1, default: 0, cost: 'live' } }, build: () => new THREE.Group(), update: (d, p) => { if (p.n > 0.5) throw new Error('boom'); } });
+  const cat = defineCatalog({ ...CATALOG, parts: [...Object.values(CATALOG.parts), boom] });
+  const fig = createFigure({ body: BODY, parts: { hair: { part: 'toonHair' }, head: { part: 'boom' } } }, cat); fig.S.pose2(POSE);
+  const look = fig.look, before = seen(fig.S), r = fig.apply({ body: { skin: [0.4, 0.3, 0.2] }, parts: { head: { params: { n: 1 } } } });
+  assert.deepEqual([r.ok, r.error, r.plan.cost], [false, 'boom', 'live']);
+  assert.equal(fig.look, look); fig.S.pose2(POSE); assert.deepEqual(seen(fig.S), before);
+  assert.ok(fig.apply({ parts: { head: { params: { n: 0.3 } } } }).ok);
+  fig.dispose();
+});

@@ -44,6 +44,7 @@ export function definePart(def) {
     param(name, k, d);
     if (d.shape && !shaped) throw new Error(`${name}.params.${k}: shape params need shape()`);
     if (d.cost === 'live' && typeof def.update !== 'function') throw new Error(`${name}.params.${k}: a live param needs update(d, p, keys)`);
+    if (d.cost === 'live' && def.wear !== undefined) throw new Error(`${name}.params.${k}: an outfit layer's param is never live (nothing worn changes on a figure)`);
     if (d.cost === 'live' && d.shape) throw new Error(`${name}.params.${k}: a shape param is never live (its shape comes from the cache)`);
   }
   return deepFreeze({ ...def, params: { ...params } });
