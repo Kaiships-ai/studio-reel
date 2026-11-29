@@ -4,14 +4,16 @@
 // what a fresh makeStick build of that Look gives after the same pose: the same fingerprint and the same worn shell. Then
 // apply's own rules: the same patch twice plans nothing, a bad patch changes nothing and names the field, a part that
 // throws leaves the figure as it was, the part cache shares a shape between two figures and gives a figure that writes its
-// hair (a wardrobe hat tucks it) its own copy, and a swap on one figure leaves the other as it was.
+// hair (a wardrobe hat tucks it) its own copy, and a swap on one figure leaves the other as it was. A live change (a toon
+// hair's colour, the skin, the mass and, on a figure that wears no outfit, the sizes) plans only live steps, keeps the figure
+// and every object on it, equals a fresh build, and touches nothing another figure or SHARED holds.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as THREE from 'three';
 import { ROOT, hashFigure, recordingDocument, stickBuilder } from './look-fingerprint.mjs';
-import { POSE, shellHash } from './hair-swap.mjs';
+import { POSE, sharedHash, shellHash } from './hair-swap.mjs';
 
 globalThis.document = recordingDocument();
 const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
@@ -19,7 +21,7 @@ const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
 await S_('kit/cast/wardrobe.js');
 const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { specOf } = await S_('kit/cast/legacy.js');
 const stick = await stickBuilder(), { PartCache } = await S_('engine/figure/cache.js');
-const { definePart, defineCatalog } = await S_('engine/figure/part.js');
+const { definePart, defineCatalog } = await S_('engine/figure/part.js'), { SHARED } = await S_('engine/cast.js');
 
 const BODY = CATALOG.cast.GUARD.body;
 const lookWith = (slot, part, params = {}) => ({ name: 'contract', body: BODY, parts: { [slot]: { part, params } } });
@@ -95,4 +97,88 @@ test('two figures share one cached hair shape; a figure under a wardrobe hat get
   B.S.pose2(POSE); assert.deepEqual(seen(B.S), b0, 'a swap on A leaves B as it was');
   A.dispose(); C.dispose();
   B.S.pose2(POSE); assert.deepEqual(seen(B.S), b0, 'disposing A and C leaves B\'s shared shape whole');
+});
+
+// what a live apply must keep: the figure, its hair group's children and their textures, each object as it was
+const objects = S => { const out = [S]; S.root.traverse(o => { out.push(o); for (const m of [o.material].flat().filter(Boolean)) { out.push(m); if (m.map) out.push(m.map); } }); return out; };
+const LIVE = [
+  ['hair colour', { parts: { hair: { params: { col: [0.62, 0.44, 0.26] } } } }],
+  ['hair colour back to its own', { parts: { hair: { params: { col: null } } } }],
+  ['skin', { body: { skin: [0.55, 0.36, 0.24] } }],
+  ['skin left out', { body: { skin: null } }],
+  ['height', { body: { scale: 1.3 } }],
+  ['head size', { body: { headScale: 1.4 } }],
+  ['leg length', { body: { legScale: 0.7 } }],
+  ['mass', { body: { kg: 95 } }],
+  ['all of them at once', { body: { skin: [0.8, 0.6, 0.5], scale: 0.8, headScale: 0.9, legScale: 1.1, kg: 50 }, parts: { hair: { params: { col: [0.2, 0.3, 0.9] } } } }],
+];
+
+test('a live change plans only live steps, keeps every object on the figure, and equals a fresh build after one pose', () => {
+  for (const style of ['side', 'afro', 'ponytail']) {
+    const fig = createFigure(lookWith('hair', 'toonHair', { style }), CATALOG); fig.S.pose2(POSE);
+    for (const [what, patch] of LIVE) {
+      const before = objects(fig.S), maps = before.filter(o => o.isTexture).map(t => t.version), r = fig.apply(patch);
+      assert.ok(r.ok, `${style} ${what}: ${r.error}`);
+      assert.equal(r.plan.cost, 'live', `${style} ${what}`);
+      assert.ok(r.plan.steps.length && r.plan.steps.every(s => s.cost === 'live'), `${style} ${what}: ${JSON.stringify(r.plan.steps)}`);
+      assert.deepEqual(objects(fig.S), before, `${style} ${what}: nothing built or let go`);
+      if (patch.parts) assert.ok(before.filter(o => o.isTexture).some((t, i) => t.version > maps[i]), `${style} ${what}: the hair map sent again`);
+      fig.S.pose2(POSE);
+      assert.deepEqual(seen(fig.S), fresh(fig.look), `${style} ${what}`);
+    }
+    fig.dispose();
+  }
+});
+
+test('the head\'s builders take a live colour: a hair style swapped after it keeps it, and the spec reads it back', () => {
+  const fig = createFigure(lookWith('hair', 'toonHair', { style: 'side' }), CATALOG), col = [0.3, 0.5, 0.2];
+  fig.apply({ parts: { hair: { params: { col } } } });
+  assert.deepEqual(fig.S.spec.hair[0].params.col, col);
+  assert.deepEqual(CATALOG.lookOf(fig.S.spec).parts.hair, fig.look.parts.hair);
+  const r = fig.apply({ parts: { hair: { params: { style: 'afro' } } } }); fig.S.pose2(POSE);
+  assert.equal(r.plan.cost, 'dress'); assert.deepEqual(seen(fig.S), fresh(fig.look));
+  fig.dispose();
+});
+
+test('a dress or figure change with a live one: the dress stages the hair in its colour, a body live step still runs', () => {
+  const fig = createFigure(lookWith('hair', 'toonHair', { style: 'side' }), CATALOG); fig.S.pose2(POSE);
+  let r = fig.apply({ body: { skin: [0.5, 0.3, 0.2] }, parts: { hair: { params: { style: 'afro', col: [0.6, 0.1, 0.1] } } } });
+  assert.deepEqual(r.plan, { cost: 'dress', steps: [{ slot: 'body', cost: 'live', keys: ['skin'] }, { slot: 'hair', cost: 'dress', keys: ['style', 'col'] }] });
+  fig.S.pose2(POSE); assert.deepEqual(seen(fig.S), fresh(fig.look));
+  r = fig.apply({ body: { girth: 1.3, kg: 90 } });
+  assert.deepEqual(r.plan, { cost: 'figure', steps: [{ slot: 'body', cost: 'figure', keys: ['girth', 'kg'] }] });
+  fig.S.pose2(POSE); assert.deepEqual(seen(fig.S), fresh(fig.look));
+  fig.dispose();
+});
+
+test('a figure in an outfit: its skin and mass are live, its sizes build it again (the outfit was cut to them)', () => {
+  const look = { ...lookWith('hair', 'toonHair'), ...CATALOG.lookOf({ costume: ['job:doctor'] }), name: 'contract', body: BODY };
+  look.parts = { ...look.parts, hair: { part: 'toonHair', params: {} } };
+  const fig = createFigure(look, CATALOG); fig.S.pose2(POSE);
+  for (const [patch, cost] of [[{ body: { skin: [0.6, 0.4, 0.3] } }, 'live'], [{ body: { kg: 85 } }, 'live'], [{ body: { scale: 1.2 } }, 'figure'], [{ body: { headScale: 1.2 } }, 'figure'], [{ body: { legScale: 0.8 } }, 'figure'], [{ parts: { hair: { params: { col: [0.7, 0.6, 0.2] } } } }, 'live']]) {
+    const r = fig.apply(patch); assert.ok(r.ok, r.error); assert.equal(r.plan.cost, cost, JSON.stringify(patch));
+    fig.S.pose2(POSE); assert.deepEqual(seen(fig.S), fresh(fig.look), JSON.stringify(patch));
+  }
+  fig.dispose();
+});
+
+test('a live drag on one of two figures sharing a hair shape leaves the other and SHARED as they were', () => {
+  const cache = new PartCache(), look = lookWith('hair', 'toonHair', { style: 'afro' });
+  const A = createFigure(look, CATALOG, { cache }), B = createFigure(look, CATALOG, { cache });
+  B.S.pose2(POSE); const b0 = seen(B.S), shared0 = sharedHash(SHARED);
+  for (let i = 0; i <= 30; i++) { const t = i / 30; A.apply({ parts: { hair: { params: { col: [0.1 + 0.8 * t, 0.1, 0.9 - 0.8 * t] } } }, body: { skin: [0.9 - 0.4 * t, 0.7, 0.6], headScale: 0.8 + 0.6 * t } }); }
+  B.S.pose2(POSE); assert.deepEqual(seen(B.S), b0, 'the other figure');
+  assert.equal(sharedHash(SHARED), shared0, 'SHARED (the ink, the outline)');
+  A.S.pose2(POSE); assert.deepEqual(seen(A.S), fresh(A.look), 'the dragged figure at the end of the drag');
+  A.dispose(); B.dispose();
+});
+
+test('a drag undone with one patch: the figure is back to its start fingerprint', () => {
+  const fig = createFigure(lookWith('hair', 'toonHair', { style: 'ponytail' }), CATALOG); fig.S.pose2(POSE);
+  const start = seen(fig.S), look0 = fig.look;
+  for (let i = 1; i <= 10; i++) fig.apply({ parts: { hair: { params: { col: [i / 10, 0.2, 0.3] } } }, body: { skin: [0.5, i / 10, 0.4], scale: 1 + i / 50 } });
+  const r = fig.apply({ parts: { hair: { params: { col: look0.parts.hair.params.col } } }, body: { skin: null, scale: null } });
+  assert.equal(r.plan.cost, 'live'); fig.S.pose2(POSE);
+  assert.deepEqual(seen(fig.S), start); assert.deepEqual(fig.look, look0);
+  fig.dispose();
 });

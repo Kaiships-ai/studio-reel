@@ -5,7 +5,8 @@
 //   fig.dispose()
 // apply takes a JSON merge patch and never throws. It is a transaction: it plans (the patch parsed and checked, the work from
 // what changed), builds the next state off the figure (a dress plan stages the hair slots again on shapes from the part
-// cache, a figure plan builds a new fig.S with its costume), then commits it in one swap. Only the commit touches the live
+// cache, a figure plan builds a new fig.S with its costume; a live plan builds nothing: a slider's colour or size is changed
+// on the figure as it is, at commit), then commits it in one swap. Only the commit touches the live
 // figure and the cache's counts: it lets go of the old shapes and disposes the old objects. Any failure before it disposes
 // what was built, lets go of what was taken from the cache, and returns ok false with the figure and its Look as they were.
 // The same patch again plans nothing. The next pose places the change (S.pose2), as it would a fresh build; a new fig.S takes
@@ -38,8 +39,17 @@ export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
     if (p.cost === 'dress') { stage('dress'); return { hair: S.stageHair(hair.fns) }; }
     return build(look2, hair.fns, cat, stage);
   }
-  const drop = b => { if (b?.hair) S.dropHair(b.hair); else if (b) dropBuilt(b); };
-  function commit(look2, hair, b) {
+  const drop = b => { if (b?.hair) S.dropHair(b.hair); else if (b?.S) dropBuilt(b); };
+  // a live plan: each step updated on the figure as it is (the body's fields, a slot's part through its update), the hair the
+  // figure wears and its cache hold kept, its builders (S.spec.hair) taking the new params
+  function commit(look2, p, hair, b) {
+    const body = p.steps.find(s => s.slot === 'body' && s.cost === 'live');
+    if (body) S.setBody(Object.fromEntries(body.keys.map(k => [k, look2.body[k] ?? null])));
+    if (p.cost === 'live') {
+      const slots = headSlots(look2, cat);
+      for (const st of p.steps) if (st.slot !== 'body') { const ref = look2.parts[st.slot], P = cat.parts[ref.part], i = slots.indexOf(st.slot); P.update(S.parts.hair.children[i], ref.params, st.keys); Object.assign(worn.fns[i], { params: ref.params, ...P.tag?.(ref.params) }); }
+      look = look2; return;
+    }
     if (b.hair) S.wearHair(b.hair);
     else { carry(S, b.S); root.remove(S.root, group); dropBuilt({ S, group }); root.add(b.S.root, b.group); ({ S, group } = b); }
     release(cache, worn.keys); worn = hair; look = look2;
@@ -60,31 +70,33 @@ export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
         p = plan(look, look2, cat);
         if (p.cost === 'stage') throw new LookError(p.steps.map(s => `parts.${s.slot}`).join(', '), 'a stage change rebuilds every figure on the stage: apply changes one figure');
         if (!p.steps.length) return { ok: true, look, plan: p, ms: ms() };
-        stage('shape'); hair = hairOf(look2, cat, cache);
-        built = buildNext(p, look2, hair);
+        if (p.cost !== 'live') { stage('shape'); hair = hairOf(look2, cat, cache); built = buildNext(p, look2, hair); }
         stage('commit');
       } catch (e) {
         drop(built); if (hair) release(cache, hair.keys);
         return { ok: false, error: e?.message ?? String(e), ...(e instanceof LookError && { field: e.field, allowed: e.allowed }), look, plan: p, ms: ms() };
       }
-      commit(look2, hair, built);
+      commit(look2, p, hair, built);
       return { ok: true, look, plan: p, ms: ms() };
     },
     dispose() { root.removeFromParent(); dropBuilt({ S, group }); release(cache, worn.keys); worn = { fns: [], keys: [] }; },
   };
 }
 
+// the slots a Look wears on the head (every part but an outfit layer), in slot order: the hair group's children, one each
+const headSlots = (look, cat) => cat.slots.filter(slot => { const ref = look.parts[slot]; return ref && !cat.parts[ref.part].wear; });
+
 // the head's builders for a Look's slots, in slot order (cast.js stageHair calls each once), tagged as today's factories are;
 // a part with a shape takes it from the cache and holds it until the figure lets it go
 function hairOf(look, cat, cache) {
   const fns = [], keys = [];
   try {
-    for (const slot of cat.slots) {
-      const ref = look.parts[slot], P = ref && cat.parts[ref.part]; if (!P || P.wear) continue;
-      const p = ref.params;
-      let make = () => P.build(p);
-      if (P.shape) { const { key, shape } = cache.acquire(P, p); keys.push(key); make = () => P.dress(shape, p); }
-      fns.push(Object.assign(make, { part: P.name, params: p, ...P.tag?.(p) }));
+    for (const slot of headSlots(look, cat)) {
+      const ref = look.parts[slot], P = cat.parts[ref.part];
+      let shape = null;
+      if (P.shape) { const got = cache.acquire(P, ref.params); keys.push(got.key); shape = got.shape; }
+      const make = Object.assign(() => (P.shape ? P.dress(shape, make.params) : P.build(make.params)), { part: P.name, params: ref.params, ...P.tag?.(ref.params) });
+      fns.push(make);
     }
   } catch (e) { release(cache, keys); throw e; }
   return { fns, keys };

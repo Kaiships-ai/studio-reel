@@ -72,6 +72,16 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   `stick-catalog-order.test.mjs` (5 import orders, the same catalog and fingerprints). On the GPU:
   `lookbench.mjs figure-lanes --out <dir>` (the bench's figure view `?view=figure`: hair tiles, khớp against a fresh build)
   and `perf-swap` (warm p95 under 100 ms) / `perf-rebuild --root <trunk>`.
+- Live sliders (C6): a param or body field of cost `live` changes the figure as it is, with nothing built or let go: a toon
+  hair's `col` (its maps painted again from the shade its cached shape keeps, `kit/cast/hair.js` `hairRecolour`), the body's
+  `skin` and `kg`, and on a figure with no outfit layer its `scale`, `headScale`, `legScale` (`engine/figure/plan.js`
+  `bodyCost`; in an outfit they build the figure again, as the outfit was cut to them; `girth` always does). `makeStick`'s
+  `S.setBody(fields)` sets them; the next pose places them. Proof, headless: `stick-parts-contract.test.mjs` (a live change
+  plans only live steps, keeps every object, equals a fresh build, on side, afro and ponytail; two figures sharing an afro
+  and SHARED unchanged after a 30-frame drag; an undo patch back to the start fingerprint). On the GPU: the figure view's
+  five sliders (Cao, Rộng vai, Cỡ đầu, Màu tóc, Màu da; `window.__slide(k, v)` is one drag frame) and
+  `lookbench.mjs perf-slider --out <dir> --base <trunk>` (a slider frame's p95 at most 16 ms, the idle frame at trunk and
+  head interleaved; `--hair girl` paints the most map pixels).
 
 ## Gotchas
 
