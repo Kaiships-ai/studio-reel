@@ -143,7 +143,7 @@ export const GARMENTS = {
 function trousersLow(p) { p.band(Y0 - 0.01, 0.0, UNIFORM.charcoal); p.hline(0.0, LINE, INK_RGB); }
 
 // ------------------------------------------------------------------ accessories
-export const APRON_SPAN = 78 * PI / 180, APRON_Y = 0.056;
+export const APRON_SPAN = 78 * PI / 180, APRON_Y = 0.056, SCARF_OVER = 0.004;   // SCARF_OVER: the scarf's gap off a hoodie's jersey (m)
 export const ITEMS = {
   skirt(X, a) { const c = colourOf(a, PALETTES.plum.main); X.add(inked(sweep(X.F, [[0.030, 0], [0.030, 0.013], [0.066, 0.013], [0.066, 0]], -PI, PI, 96), wearMat(tone(c, 0.6)), INK.mid)); button(X, 0, 0.048, tone(c, 0.35), 0.010, 0.013);
     skirtCloth(X, c, { len: 0.54, flare: 0.22, shade: folds(12, 0.16), paint: (g, w, h) => { inkOn(g, c, 5); for (let i = 0; i < 16; i++) { g.beginPath(); g.moveTo((i + 0.5) / 16 * w, 0.12 * h); g.lineTo((i + 0.5) / 16 * w, 0.96 * h); g.stroke(); } } }); },
@@ -156,10 +156,12 @@ export const ITEMS = {
     X.add(inked(plate(F, 0, [[Math.min(0.172, top - 0.034), -0.056, 0.056], [0.098, -0.056, 0.056]], 0.017, 0.023, 6), wearMat(tone(c, 0.72)), INK.mid)); X.cover(yj);
     X.cloth(new Guide(F, { y: yj, len: 0.50 * F.leg, span: APRON_SPAN, cols: 16, rows: 12, d: 0.014, flare: 0.10 }), { rgb: c, inner: mul(c, 0.5), shade: folds(6, 0.10), ink: 0.018, topInk: 0.5,
       paint: (g, w, hh) => { inkOn(g, c, 7); g.beginPath(); g.moveTo(0, 0.90 * hh); g.lineTo(w, 0.90 * hh); g.stroke(); g.strokeRect(0.30 * w, 0.16 * hh, 0.40 * w, 0.40 * hh); g.beginPath(); g.moveTo(0.5 * w, 0.16 * hh); g.lineTo(0.5 * w, 0.56 * hh); g.stroke(); } }); },
-  scarf(X, a) { const c = colourOf(a, PALETTES.mustard.main), ac = accentOf(a, UNIFORM.dark), F = X.F, list = [c, c, ac];
-    neckband(X, [[-0.066, 0], [-0.074, 0.016], [-0.056, 0.032], [-0.022, 0.033], [0.004, 0.016], [0.006, 0]], wearMat([1, 1, 1], { map: stripes(list, 'u', 8) }), INK.big);
-    X.add(inked(conform(F, new THREE.SphereGeometry(0.036, 18, 12).scale(1, 0.9, 0.55).translate(0, 0, 0.012), -0.10, 0.338, 0.026), wearMat(c), INK.mid));
-    for (const [th, len, lean] of [[-0.36, 0.215, -0.10], [0.16, 0.175, 0.10]]) X.cloth({ strip: stripRest(F, { th, y: 0.330, len, width: 0.074, rows: 9, d: 0.030, lean }) },
+  // worn over everything: on a hoodie it lies on the jersey (X.lift), its knot and ends out past the hoodie's cords
+  scarf(X, a) { const c = colourOf(a, PALETTES.mustard.main), ac = accentOf(a, UNIFORM.dark), F = X.F, list = [c, c, ac], up = (th, y) => (X.lift ? X.lift(th, y) + SCARF_OVER : 0);
+    const band = [[-0.066, 0], [-0.074, 0.016], [-0.056, 0.032], [-0.022, 0.033], [0.004, 0.016], [0.006, 0]];
+    neckband(X, X.lift ? th => { const y = neckY(F, th); return band.map(([dy, d]) => [dy, d + up(th, y + dy)]); } : band, wearMat([1, 1, 1], { map: stripes(list, 'u', 8) }), INK.big);
+    X.add(inked(conform(F, new THREE.SphereGeometry(0.036, 18, 12).scale(1, 0.9, 0.55).translate(0, 0, 0.012), -0.10, 0.338, 0.026 + up(-0.10, 0.338)), wearMat(c), INK.mid));
+    for (const [th, len, lean] of [[-0.36, 0.215, -0.10], [0.16, 0.175, 0.10]]) X.cloth({ strip: stripRest(F, { th, y: 0.330, len, width: 0.074, rows: 9, d: X.lift ? (t, y) => 0.030 + up(t, y) : 0.030, lean }) },
       { rgb: c, inner: mul(c, 0.6), map: stripes(list.slice().reverse(), 'v', 2), ink: 0.0085, thick: 0.012, tether: 0.02, reach: 0.06, fringe: { rgb: ac, len: 0.030, n: 5 } }); },
   tie(X, a) { if (X.closed > 1) return; const stripe = a === 'stripe', c = colourOf(stripe ? 'crimson' : a, UNIFORM.crimson), F = X.F, bot = X.opening ? X.opening.yV + 0.002 : 0.095, m = wearMat(c), w = y => 0.016 + 0.024 * Math.min(1, (0.352 - y) / 0.20);
     const rows = []; for (let i = 0; i <= 8; i++) { const y = 0.348 - (0.348 - bot - (X.opening ? 0 : 0.028)) * i / 8; rows.push([y, -w(y), w(y)]); } if (!X.opening) rows.push([bot, 0, 0]);

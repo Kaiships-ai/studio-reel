@@ -15,7 +15,8 @@
 //     plus the frame read back, on any checkout's page (trunk has no in-place apply: this is its end-to-end swap) -> perf-rebuild-<sha>.json
 //   node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>   GPU, 540x960: the golden cases a fixed dressing
 //     order moves (ORDER_CASES), each drawn by the trunk's import order (before) and by this checkout's catalog (after) -> before-<case>.png,
-//     after-<case>.png, pair-<case>.png, order-cases.json (what each side wore, and whether it drew the hoodie)
+//     after-<case>.png, pair-<case>.png, order-cases.json (what each side wore, and whether it drew the hoodie);
+//     --views front,34,side draws each case from those sides too (<case>-<view>.png), --only scarf keeps the cases whose wear names it
 //   node styles/stick-man/tools/run/lookbench.mjs perf-outfit --out <dir> [--root <checkout>] [--reps 3] [--retire now] [--base <perf-rebuild-outfit json>]   GPU:
 //     fig.apply of each of the 15 outfits (kit/cast/sheetcells.js LOOKS) on any checkout's page, warm -> perf-outfit-<sha>.json: per look `frame` (the
 //     swap plus the next frame drawn, the budget's metric), `ms` (that plus a grab, what perf-rebuild-outfit times), `apply` (fig.apply alone),
@@ -224,27 +225,30 @@ export const ORDER_CASES = [['hoodie + scarf', 'hw', ['hoodie:grey', 'scarf:must
 async function orderCases() {
   const dir = out(); if (typeof A.base !== 'string') { console.error('give --base <trunk checkout>'); process.exit(2); }
   const sides = { before: path.resolve(A.base), after: ROOT }, rows = [], browser = await launchGpu(), slug = (n, o) => `${n}@${o}`.replace(/[^a-z0-9@-]+/gi, '-');
+  const views = typeof A.views === 'string' ? A.views.split(',') : [null], only = typeof A.only === 'string' ? A.only : null;
   try {
-    for (const [name, order, wear] of ORDER_CASES) {
-      const row = { case: `${name}@${order}`, wear };
+    for (const [name, order, wear] of ORDER_CASES) for (const view of views) {
+      if (only && !wear.some(w => w.startsWith(only))) continue;
+      const row = { case: `${name}@${order}${view ? ' ' + view : ''}`, wear, view }, tag = view ? `${order}-${view}` : order;
       for (const [side, root] of Object.entries(sides)) {
         const server = await serveFiles(root, { mounts: { '/__page/': path.dirname(fileURLToPath(import.meta.url)) } });
         try {
           const p = await (await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 1 })).newPage();
-          await p.goto(`http://127.0.0.1:${server.address().port}/__page/ordercases.html?order=${order}&wear=${encodeURIComponent(wear.join(','))}`);
+          await p.goto(`http://127.0.0.1:${server.address().port}/__page/ordercases.html?order=${order}&wear=${encodeURIComponent(wear.join(','))}${view ? `&view=${view}` : ''}`);
           await p.waitForFunction(() => window.__ready === true || window.__ready === 'error', null, { timeout: 180000 });
           if ((await p.evaluate(() => window.__ready)) !== true) throw new Error(`${side} ${row.case}: ${await p.evaluate(() => document.body.textContent)}`);
-          row[side] = { sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), ...(await p.evaluate(() => window.__worn)), png: `${side}-${slug(name, order)}.png` };
+          row[side] = { sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), ...(await p.evaluate(() => window.__worn)), png: `${side}-${slug(name, tag)}.png` };
           await p.screenshot({ path: path.join(dir, row[side].png) });
         } finally { server.close(); }
       }
       const page = await (await browser.newContext({ viewport: { width: 1080, height: 1000 }, deviceScaleFactor: 1 })).newPage(), img = f => `data:image/png;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
       await page.setContent(`<body style="margin:0;background:#1c1d20;color:#eee;font:16px ui-monospace,Menlo,monospace"><div style="display:flex">${['before', 'after'].map(s => `<figure style="margin:0"><img src="${img(row[s].png)}" width="540"><figcaption style="padding:8px">${s} ${row[s].sha} · ${row[s].via} · hoodie ${row[s].hoodie ? 'drawn' : 'NOT drawn'}</figcaption></figure>`).join('')}</div><div style="padding:0 8px">${row.case}: ${wear.join(', ')}</div></body>`);
-      row.pair = `pair-${slug(name, order)}.png`; await page.screenshot({ path: path.join(dir, row.pair) });
+      row.pair = `pair-${slug(name, tag)}.png`; await page.screenshot({ path: path.join(dir, row.pair) });
       rows.push(row); console.log(`${row.case}: before ${row.before.via} hoodie ${row.before.hoodie} · after ${row.after.via} hoodie ${row.after.hoodie}`);
     }
   } finally { await browser.close(); }
   fs.writeFileSync(path.join(dir, 'order-cases.json'), JSON.stringify({ machine: os.hostname(), rows }, null, 1) + '\n');
+  if (!rows.length) { console.error(`order-cases: no case wears ${A.only}`); process.exit(1); }
 }
 
 async function perfOutfit() {

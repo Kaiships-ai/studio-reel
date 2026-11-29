@@ -8,8 +8,10 @@
 // ORDERS), on whatever checkout serves the page: a checkout whose catalog has putOn dresses through it (the fixed order), an
 // older one through the HOOKS.costume chain those imports left (trunk: the order decides what is drawn). lookbench.mjs
 // order-cases serves it from this checkout over the trunk's files and its own, for the before|after of each moved case.
-//   ordercases.html?order=h-w&wear=hoodie:grey,scarf:mustard
+//   ordercases.html?order=h-w&wear=hoodie:grey,scarf:mustard[&view=front|34|side]   (no view: the golden's camera, a little to the figure's left)
 const Q = new URLSearchParams(location.search), ORDER = Q.get('order') || 'wh', WEAR = (Q.get('wear') || '').split(',').filter(Boolean);
+const VIEWS = { front: [0, 0.1, 1], 34: [0.75, 0.1, 0.75], side: [1, 0.1, 0] }, VIEW = Q.get('view') ? VIEWS[Q.get('view')] : [0.6, 0.1, 1];
+if (!VIEW) throw new Error(`view: one of ${Object.keys(VIEWS).join(', ')}`);
 const MODULES = { wh: ['wardrobe', 'hoodie'], hw: ['costume', 'hoodie', 'wardrobe'], 'h-w': ['hoodie', 'wardrobe'] }[ORDER];
 try {
   for (const m of MODULES) await import(`#kit/cast/${m}.js`);
@@ -25,7 +27,7 @@ try {
   const { S } = createFigure(lookOf(bodySpec({ name: 'order', shirt: [0.62, 0.62, 0.66], hair: [] }, 'adult'), CATALOG), CATALOG); group.add(S.root);
   dress(S, WEAR, { group });
   S.pose2({ neck: { nod: 6, turn: 30 }, spine: { bend: 6, twist: 10 }, armR: { raise: 30 } }); S.root.updateMatrixWorld(true);
-  const head = S.parts.head.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(0.6, 0.1, 1).normalize(), aim = head.clone().setY(head.y * 0.62), cam = aim.clone().addScaledVector(dir, 2.6);
+  const head = S.parts.head.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(...VIEW).normalize(), aim = head.clone().setY(head.y * 0.62), cam = aim.clone().addScaledVector(dir, 2.6);
   stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(dir.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
   S.face({ t: 0, expr: 'neutral', cam: toB(cam) });
   stage.scene.updateMatrixWorld(true); stage.render({ grade: { exp: 1, lift: 0, sat: 1, haze: 0, sky: false, air: false } });
