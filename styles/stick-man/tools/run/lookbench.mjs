@@ -574,12 +574,12 @@ async function designLanes() {
     // lane 7: a typed value out of range
     const num = p.locator('[data-num="body.headScale"]'); await num.scrollIntoViewIfNeeded(); await num.fill('250'); await num.press('Enter');
     await p.waitForFunction(() => window.__state().look.body.headScale === 1.5 && !window.__state().busy, null, { timeout: 60000 });
-    const note = await p.locator('.clampnote').textContent(), box = await num.inputValue(), d7 = await fresh(p); await shot(p, 'tk-range', { fullPage: false });
+    const note = await p.locator('.clampnote').textContent(), box = await num.inputValue(), d7 = await fresh(p), top7 = await design(p, 'headTop'); await shot(p, 'tk-range', { fullPage: false });
     await num.fill('abc'); await num.press('Enter'); await p.waitForTimeout(300); const s7 = await state(p), note2 = await p.locator('.clampnote').textContent();
     // (the 0ff0 video: after a preset Cỡ đầu read 100 under the line "nên lấy 150"; a preset sets every control, so no line stays)
     await p.locator('#pb [data-pre="start"]').click(); await p.waitForFunction(() => !window.__state().busy && window.__state().look.body.headScale == null, null, { timeout: 120000 });
     const stale = await p.locator('.clampnote').count();
-    lane('7 tk-range', box === '150' && /Đã kẹp: gõ 250, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 150/.test(note) && d7 === 0 && s7.look.body.headScale === 1.5 && !s7.err && /không phải số/.test(note2) && stale === 0, { box, note, fresh: d7, notANumber: note2, lineAfterPreset: stale });
+    lane('7 tk-range', box === '150' && /Đã kẹp: gõ 250, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 150/.test(note) && d7 === 0 && s7.look.body.headScale === 1.5 && !s7.err && /không phải số/.test(note2) && stale === 0 && top7 >= 8, { box, note, fresh: d7, notANumber: note2, lineAfterPreset: stale, headTopPx: top7 });   // (the 86c5 lane shot: Cỡ đầu 150 cut the head by the frame's top)
   });
   // lane 2: every live control dragged, on the dressed start (the colours) and on a bare figure (sizes are live there too)
   const live = [];

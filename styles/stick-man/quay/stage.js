@@ -29,7 +29,9 @@ export async function openStage(host) {
     S.pose2(POSE); S.root.updateMatrixWorld(true);
     const head = S.parts.head.getWorldPosition(new THREE.Vector3());
     const aim = view === 'head' ? head.clone().setY(head.y + 0.02) : head.clone().setY(head.y * 0.53);
-    const cam = aim.clone().addScaledVector(DIR, view === 'head' ? 1.05 : 1.15 * (head.y + 0.22) / (2 * TAN));
+    // (0.22: the room over the head's centre a default head needs; it grows with the head, so Thiết kế's Cỡ đầu 150 is not cut)
+    const room = 0.22 * (S.spec?.headScale ?? 1) * (S.spec?.scale ?? 1);
+    const cam = aim.clone().addScaledVector(DIR, view === 'head' ? 1.05 : 1.15 * (head.y + room) / (2 * TAN));
     stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(DIR.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
     S.face({ t: 0, expr: 'neutral', cam: toB(cam) });
     stage.scene.updateMatrixWorld(true); stage.render({ grade: GRADE }); pin();

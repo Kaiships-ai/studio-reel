@@ -332,6 +332,9 @@ export async function mountCloset(root, Q) {
           out.push({ ui, applied, workMs: r2(w.apply + w.draw + syncMs), applyMs: r2(w.apply), drawMs: r2(w.draw), syncMs: r2(syncMs), gapMs: r2(at - last) }); last = at; }
         return out; },
       // n frames with nothing changed: the stage drawn and synced alone (what a drag frame costs before its apply), and the frame interval
+      // the head ball's top on the stage canvas, 0 at its top edge (under 0: cut by the frame); the drawn sphere alone, not hair or hats
+      headTop: () => { const ball = fig.S.parts.head.children.find(o => o.isMesh && o.geometry?.type === 'SphereGeometry'), b = new THREE.Box3().setFromObject(ball);
+        const v = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2).project(st.stage.camera); return Math.round((1 - v.y) / 2 * st.canvas.height); },
       idle: async n => { const out = []; let last = performance.now();
         for (let i = 0; i < n; i++) { const at = await new Promise(ok => requestAnimationFrame(ok)), t0 = performance.now(); st.show(fig.S); st.sync(); out.push({ workMs: Math.round((performance.now() - t0) * 100) / 100, gapMs: Math.round((at - last) * 100) / 100 }); last = at; }
         return out; } }, __grab: () => { show(); return st.grab(); }, __diff: diff,
