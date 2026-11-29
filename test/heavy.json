@@ -1,29 +1,32 @@
 {
  "test/unit/projob-pueue.test.mjs": {
-  "secs": 19.4,
-  "guards": "always"
+  "secs": 0.2,
+  "guards": [
+   "kit",
+   "test/unit/projob-pueue.test.mjs",
+   "tools/run"
+  ]
  },
  "test/unit/refbench.test.mjs": {
-  "secs": 65.1,
+  "secs": 55.2,
   "guards": "always"
  },
  "test/unit/sound-fit.test.mjs": {
-  "secs": 13.8,
+  "secs": 11.7,
   "guards": "always"
  },
  "test/unit/sound-lib.test.mjs": {
-  "secs": 23.9,
+  "secs": 20.8,
   "guards": "always"
  },
  "test/unit/stick-acting-rig.test.mjs": {
-  "secs": 13,
+  "secs": 17.2,
   "guards": [
    "kit",
    "pixi.lock",
+   "styles/stick-man/assets/costume",
    "styles/stick-man/engine",
-   "styles/stick-man/kit/cast",
-   "styles/stick-man/kit/look",
-   "styles/stick-man/kit/props",
+   "styles/stick-man/kit",
    "styles/stick-man/motion-lib",
    "styles/stick-man/tools/gates",
    "styles/stick-man/tools/series",
@@ -31,7 +34,7 @@
   ]
  },
  "test/unit/stick-bench-sliders.test.mjs": {
-  "secs": 23.2,
+  "secs": 3.5,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -46,7 +49,7 @@
   ]
  },
  "test/unit/stick-bible-check.test.mjs": {
-  "secs": 9.4,
+  "secs": 7,
   "guards": [
    "kit",
    "pixi.lock",
@@ -62,7 +65,7 @@
   ]
  },
  "test/unit/stick-bible.test.mjs": {
-  "secs": 7.2,
+  "secs": 5.4,
   "guards": [
    ".claude/skills/animation-camera-pass",
    "kit",
@@ -76,7 +79,7 @@
   ]
  },
  "test/unit/stick-bodies-age.test.mjs": {
-  "secs": 22.1,
+  "secs": 10.9,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -88,7 +91,7 @@
   ]
  },
  "test/unit/stick-bodies-reads.test.mjs": {
-  "secs": 27.4,
+  "secs": 15.2,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -101,7 +104,7 @@
   ]
  },
  "test/unit/stick-catalog-order.test.mjs": {
-  "secs": 3.3,
+  "secs": 4.5,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -114,7 +117,7 @@
   ]
  },
  "test/unit/stick-cloth.test.mjs": {
-  "secs": 12.1,
+  "secs": 7.1,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -126,15 +129,15 @@
   ]
  },
  "test/unit/stick-codescore.test.mjs": {
-  "secs": 5.2,
+  "secs": 6.1,
   "guards": "always"
  },
  "test/unit/stick-colourgate.test.mjs": {
-  "secs": 6.5,
+  "secs": 5.5,
   "guards": "always"
  },
  "test/unit/stick-drape-cache.test.mjs": {
-  "secs": 27.4,
+  "secs": 7.1,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -148,7 +151,7 @@
   ]
  },
  "test/unit/stick-figure-apply.test.mjs": {
-  "secs": 2.5,
+  "secs": 3,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -178,15 +181,15 @@
   ]
  },
  "test/unit/stick-fits.test.mjs": {
-  "secs": 36.2,
+  "secs": 46,
   "guards": "always"
  },
  "test/unit/stick-floorgate.test.mjs": {
-  "secs": 8.9,
+  "secs": 6.9,
   "guards": "always"
  },
  "test/unit/stick-hair-body.test.mjs": {
-  "secs": 105.7,
+  "secs": 129.3,
   "guards": [
    "kit",
    "styles/stick-man",
@@ -194,13 +197,12 @@
   ]
  },
  "test/unit/stick-hair-face.test.mjs": {
-  "secs": 4.7,
+  "secs": 6.1,
   "guards": [
    "kit",
+   "styles/stick-man/assets/costume",
    "styles/stick-man/engine",
-   "styles/stick-man/kit/cast",
-   "styles/stick-man/kit/look",
-   "styles/stick-man/kit/props",
+   "styles/stick-man/kit",
    "styles/stick-man/motion-lib",
    "styles/stick-man/tools/gates",
    "test/fixtures/hair-face/bob-27-11.json",
@@ -208,7 +210,7 @@
   ]
  },
  "test/unit/stick-hair-seam.test.mjs": {
-  "secs": 27.6,
+  "secs": 36.3,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -223,7 +225,7 @@
   ]
  },
  "test/unit/stick-hair-trip-afro.test.mjs": {
-  "secs": 39.7,
+  "secs": 52.5,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -238,7 +240,7 @@
   ]
  },
  "test/unit/stick-hair-trip-ponytail.test.mjs": {
-  "secs": 40.4,
+  "secs": 69.3,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -253,7 +255,7 @@
   ]
  },
  "test/unit/stick-handprops.test.mjs": {
-  "secs": 4.4,
+  "secs": 5.6,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -267,7 +269,7 @@
   ]
  },
  "test/unit/stick-kituse.test.mjs": {
-  "secs": 8.8,
+  "secs": 12,
   "guards": [
    "kit",
    "styles/stick-man/bench",
@@ -283,7 +285,7 @@
   ]
  },
  "test/unit/stick-look-golden.test.mjs": {
-  "secs": 11,
+  "secs": 21.7,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -299,7 +301,7 @@
   ]
  },
  "test/unit/stick-look-roundtrip.test.mjs": {
-  "secs": 8.2,
+  "secs": 12.2,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -315,14 +317,13 @@
   ]
  },
  "test/unit/stick-motionlib.test.mjs": {
-  "secs": 69.4,
+  "secs": 104.8,
   "guards": [
    "kit",
+   "styles/stick-man/assets/costume",
    "styles/stick-man/docs",
    "styles/stick-man/engine",
-   "styles/stick-man/kit/cast",
-   "styles/stick-man/kit/look",
-   "styles/stick-man/kit/props",
+   "styles/stick-man/kit",
    "styles/stick-man/motion-lib",
    "styles/stick-man/tools/gates",
    "styles/stick-man/tools/run",
@@ -330,7 +331,7 @@
   ]
  },
  "test/unit/stick-outfit-film.test.mjs": {
-  "secs": 2,
+  "secs": 3.2,
   "guards": [
    "kit",
    "styles/stick-man",
@@ -340,7 +341,7 @@
   ]
  },
  "test/unit/stick-outfit-trunk.test.mjs": {
-  "secs": 4.7,
+  "secs": 5.9,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -357,7 +358,7 @@
   ]
  },
  "test/unit/stick-parts-contract.test.mjs": {
-  "secs": 27.3,
+  "secs": 34.7,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -371,7 +372,7 @@
   ]
  },
  "test/unit/stick-props-kit.test.mjs": {
-  "secs": 19.3,
+  "secs": 18.1,
   "guards": [
    "styles/stick-man/assets/props",
    "styles/stick-man/engine",
@@ -382,13 +383,12 @@
   ]
  },
  "test/unit/stick-propswap.test.mjs": {
-  "secs": 2.9,
+  "secs": 3.7,
   "guards": [
    "kit",
+   "styles/stick-man/assets/costume",
    "styles/stick-man/engine",
-   "styles/stick-man/kit/cast",
-   "styles/stick-man/kit/look",
-   "styles/stick-man/kit/props",
+   "styles/stick-man/kit",
    "styles/stick-man/motion-lib",
    "styles/stick-man/tools/gates",
    "test/unit/stick-propswap.test.mjs"
@@ -409,15 +409,30 @@
   ]
  },
  "test/unit/stick-render-tiers.test.mjs": {
-  "secs": 11.4,
+  "secs": 11.3,
   "guards": "always"
  },
  "test/unit/stick-retakes.test.mjs": {
-  "secs": 7.5,
-  "guards": "always"
+  "secs": 6.1,
+  "guards": [
+   "kit",
+   "pixi.lock",
+   "styles/stick-man/bible",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit/cast",
+   "styles/stick-man/kit/look",
+   "styles/stick-man/kit/props",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "styles/stick-man/tools/render",
+   "styles/stick-man/tools/review",
+   "styles/stick-man/tools/run",
+   "styles/stick-man/tools/series",
+   "test/unit/stick-retakes.test.mjs"
+  ]
  },
  "test/unit/stick-scalp-cover.test.mjs": {
-  "secs": 7.4,
+  "secs": 13.8,
   "guards": [
    "styles/stick-man/engine",
    "styles/stick-man/kit/cast",
@@ -428,7 +443,7 @@
   ]
  },
  "test/unit/stick-scarf-hoodie.test.mjs": {
-  "secs": 3.9,
+  "secs": 2.7,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -442,7 +457,7 @@
   ]
  },
  "test/unit/stick-shared-materials.test.mjs": {
-  "secs": 27.6,
+  "secs": 44.6,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -456,9 +471,10 @@
   ]
  },
  "test/unit/stick-toon-hair.test.mjs": {
-  "secs": 18.9,
+  "secs": 16.1,
   "guards": [
    "kit",
+   "styles/stick-man/assets/costume",
    "styles/stick-man/assets/props",
    "styles/stick-man/engine",
    "styles/stick-man/kit",
@@ -468,11 +484,28 @@
   ]
  },
  "test/unit/stick-touchpoints.test.mjs": {
-  "secs": 9.8,
-  "guards": "always"
+  "secs": 16.7,
+  "guards": [
+   ".agents/playbooks",
+   ".claude/skills/make-reel-stick-man",
+   "kit",
+   "pixi.lock",
+   "styles/stick-man/bench",
+   "styles/stick-man/bible",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit/cast",
+   "styles/stick-man/kit/look",
+   "styles/stick-man/kit/props",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools",
+   "test/unit/stick-cloth.test.mjs",
+   "test/unit/stick-prop-rest.test.mjs",
+   "test/unit/stick-prop-roll.test.mjs",
+   "test/unit/stick-touchpoints.test.mjs"
+  ]
  },
  "test/unit/stick-wardrobe-age.test.mjs": {
-  "secs": 9.1,
+  "secs": 12,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -484,7 +517,7 @@
   ]
  },
  "test/unit/stick-wardrobe.test.mjs": {
-  "secs": 156.3,
+  "secs": 154,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -497,7 +530,24 @@
   ]
  },
  "test/unit/stick-whochecks.test.mjs": {
-  "secs": 14.9,
-  "guards": "always"
+  "secs": 15.2,
+  "guards": [
+   ".claude/skills/make-reel-stick-man",
+   "kit",
+   "pixi.lock",
+   "styles/stick-man/bible",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit/cast",
+   "styles/stick-man/kit/look",
+   "styles/stick-man/kit/props",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "styles/stick-man/tools/render",
+   "styles/stick-man/tools/review",
+   "styles/stick-man/tools/run",
+   "styles/stick-man/tools/series",
+   "test/fixtures/whochecks/hm-r2-1611.json",
+   "test/unit/stick-whochecks.test.mjs"
+  ]
  }
 }
