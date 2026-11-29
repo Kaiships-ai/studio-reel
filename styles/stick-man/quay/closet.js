@@ -267,7 +267,7 @@ export async function mountCloset(root, Q) {
   const release = (id, ui) => { if (letGo) return null; held = null; const c = ctrl(id); if (!c || c.readOnly || M.empty) return null; M.drag = null;
     if (c.live) { M.err = null; live.set(id, { c, ui }); flushLive(); if (!M.err) M.done = `${c.label}: ${ui}`; paint(); return Promise.resolve({ ok: !M.err, cost: 'live' }); }
     return commit(patchOf(c, ui), 'thân mới'); };
-  const typed = (id, raw) => { const c = ctrl(id); if (!c) return null; const { ui, note } = clampTyped(c, raw); M.note = note && { id, text: note };
+  const typed = (id, raw) => { const c = ctrl(id); if (!c || (!c.live && M.busy)) return null; const { ui, note } = clampTyped(c, raw); M.note = note && { id, text: note };
     return c.live ? release(id, ui) : commit(patchOf(c, ui), 'thân mới'); };
   const preset = id => { const p = PRESETS.find(q => q.id === id); return p && fig && !M.empty ? commit(replacePatch(look(), p.look), `mẫu ${p.label}`) : null; };
   const openLook = text => { if (!fig || M.empty) return null; let L; try { L = parseLook(JSON.parse(text), CATALOG); } catch (e) { M.err = { title: 'Không mở được Look', field: e.field ?? 'file', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; paint(); return null; } return commit(replacePatch(look(), L), 'Look vừa mở'); };
