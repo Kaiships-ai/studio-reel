@@ -118,6 +118,21 @@
   "secs": 6.5,
   "guards": "always"
  },
+ "test/unit/stick-figure-faults.test.mjs": {
+  "secs": 3.7,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "styles/stick-man/tools/run",
+   "test/unit/hair-swap.mjs",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-figure-faults.test.mjs"
+  ]
+ },
  "test/unit/stick-fits.test.mjs": {
   "secs": 36.2,
   "guards": "always"
