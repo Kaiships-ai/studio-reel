@@ -329,6 +329,10 @@ export async function mountCloset(root, Q) {
           const f0 = frames.length, [syncMs, at] = await new Promise(ok => requestAnimationFrame(() => { const t0 = performance.now(); st.sync(); ok([performance.now() - t0, t0]); }));
           const applied = frames.length > f0, w = applied ? frames.at(-1) : { apply: 0, draw: 0 }, r2 = x => Math.round(x * 100) / 100;   // (the live frame the input asked for ran first in this frame)
           out.push({ ui, applied, workMs: r2(w.apply + w.draw + syncMs), applyMs: r2(w.apply), drawMs: r2(w.draw), syncMs: r2(syncMs), gapMs: r2(at - last) }); last = at; }
+        return out; },
+      // n frames with nothing changed: the stage drawn and synced alone (what a drag frame costs before its apply), and the frame interval
+      idle: async n => { const out = []; let last = performance.now();
+        for (let i = 0; i < n; i++) { const at = await new Promise(ok => requestAnimationFrame(ok)), t0 = performance.now(); st.show(fig.S); st.sync(); out.push({ workMs: Math.round((performance.now() - t0) * 100) / 100, gapMs: Math.round((at - last) * 100) / 100 }); last = at; }
         return out; } }, __grab: () => { show(); return st.grab(); }, __diff: diff,
     __state: () => ({ look: look(), shelf: M.shelf, focus: M.focus, busy: M.busy, err: M.err, opaque: M.opaque, empty: M.empty, ms: M.ms,
       counts: Object.fromEntries([...root.querySelectorAll('[data-count]')].map(el => [el.dataset.count, +el.textContent])) }),
