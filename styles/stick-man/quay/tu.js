@@ -1,0 +1,252 @@
+// The Tủ (the Quầy's wardrobe): every shelf is read from the catalog, a tile click is one fig.apply on the live figure.
+//   shelves(CATALOG)        the shelves the Tủ shows: [{ id, label, groups: [{ id, label, dot, tiles }] }]; a tile is
+//                           { id, kind, value, label, sub?, view, slot?, badge? } and tilePatch(tile, look) the patch it applies
+//   mountTu(root, query)    the page (quay/index.html): the live figure, the body switcher, the shelves, every state
+// The kinds of tile: body (a body type), style (a toon hair style), draft (a draft hair style: the catalog refuses it, so a
+// click shows the refused state), part (a hair or head part), outfit (a look of the costume sheet)
+import { HAIR_DRAFTS } from '#kit/cast/hair.js';
+import { LOOKS } from '#kit/cast/sheetcells.js';
+import { BODIES, bodySpec } from '#motion-lib/bodies.js';
+
+// Kai 28/11: the five bodies the Tủ switches between (the golden body cases, test/golden/looks.json)
+export const TU_BODIES = ['adult', 'heavy', 'thin', 'child', 'elder'];
+// the hair styles Kai ticked in the v5 Quầy
+export const APPROVED = ['side', 'crop', 'curly', 'elder', 'woman', 'girl'];
+// a body type's own fields: switching body sets these and clears the ones the new body does not name
+const BODY_OF = Object.fromEntries(Object.keys(BODIES).map(b => [b, bodySpec({}, b)]));
+const outfitSlots = cat => [...new Set(Object.values(cat.parts).filter(P => P.wear).map(P => P.slot))];
+// the outfit a Look wears, as the layers it names in order: two Looks wear the same outfit when these are equal
+export const outfitKey = L => JSON.stringify((L.layers ?? []).map(s => [s, L.parts[s]]));
+
+export function shelves(cat) {
+  const looks = LOOKS.map(([name, list]) => ({ name, look: cat.lookOf({ costume: list }) }));
+  const parts = slot => Object.values(cat.parts).filter(P => P.slot === slot && !P.wear && P.name !== 'toonHair');
+  const tile = (kind, value, label, more = {}) => ({ id: `${kind}:${value}`, kind, value, label, view: 'head', ...more });
+  const body = { id: 'dang', label: 'Dáng', groups: [{ id: 'bodies', label: 'Dáng người', dot: 'g', tiles: TU_BODIES.map(b => tile('body', b, b, { view: 'body' })) }] };
+  const hair = { id: 'toc', label: 'Tóc', groups: [
+    { id: 'open', label: 'Đang mở bán', dot: 'g', tiles: cat.parts.toonHair.params.style.values.map(v => tile('style', v, v, APPROVED.includes(v) ? { badge: 'anh ✓' } : {})) },
+    { id: 'built', label: 'Tóc dựng sẵn', dot: 'g', tiles: parts('hair').map(P => tile('part', P.name, P.name, { slot: 'hair', sub: P.label })) },
+    ...cat.slots.filter(s => s !== 'hair' && parts(s).length).map(s => ({ id: s, label: { head: 'Mũ', eyes: 'Kính' }[s] ?? s, dot: 'n', tiles: parts(s).map(P => tile('part', P.name, P.name, { slot: s, sub: P.label })) })),
+    { id: 'drafts', label: 'Nháp, chưa mở bán', dot: 'r', tiles: HAIR_DRAFTS.map(v => tile('draft', v, v, { badge: 'nháp' })) },
+  ] };
+  const draped = L => Object.values(L.parts).some(r => cat.parts[r.part].hangs);
+  const outfit = { id: 'quanao', label: 'Quần áo', groups: [{ id: 'looks', label: 'Đồng phục & áo', dot: 'g',
+    tiles: looks.map(({ name, look }) => tile('outfit', name, name, { view: 'body', key: outfitKey(look), draped: draped(look), patch: { parts: { ...Object.fromEntries(outfitSlots(cat).map(s => [s, null])), ...look.parts }, layers: look.layers ?? [] } })) }] };
+  return [body, hair, outfit];
+}
+export const count = shelf => shelf.groups.reduce((n, g) => n + g.tiles.length, 0);
+
+const bodyKeys = [...new Set(Object.values(BODY_OF).flatMap(s => Object.keys(s)))];
+// the patch a tile applies to a Look: a worn head part is taken off again
+export function tilePatch(t, look) {
+  if (t.kind === 'body') { const s = BODY_OF[t.value]; return { body: Object.fromEntries(bodyKeys.map(k => [k, s[k] ?? null])) }; }
+  if (t.kind === 'style' || t.kind === 'draft') return { parts: { hair: { part: 'toonHair', params: { style: t.value } } } };
+  if (t.kind === 'part') return { parts: { [t.slot]: worn(t, look) && t.slot !== 'hair' ? null : { part: t.value } } };
+  return t.patch;
+}
+export function worn(t, L) {
+  if (!L) return false;
+  if (t.kind === 'body') return (L.body.motionBody ?? 'adult') === t.value;
+  if (t.kind === 'style') return L.parts.hair?.part === 'toonHair' && L.parts.hair.params?.style === t.value;
+  if (t.kind === 'part') return L.parts[t.slot]?.part === t.value;
+  if (t.kind === 'outfit') return outfitKey(L) === t.key;
+  return false;
+}
+
+// ---------------------------------------------------------------- the page
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const frame2 = () => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+const SRC = { style: 'kit/cast/hair.js', draft: 'kit/cast/hair.js', outfit: 'kit/cast/sheetcells.js', body: 'motion-lib/bodies.js' };
+const UNWIRED = [['Nhân vật', ['Mặt', 'Chuyển động']], ['Thế giới', ['Đồ vật', 'Bối cảnh', 'Tiếng']]];
+const TITLE = { body: 'Không đổi được dáng', style: 'Không đổi được tóc', draft: 'Không đổi được tóc', part: 'Không đội được', outfit: 'Không mặc được đồ này' };
+
+export async function mountTu(root, Q) {
+  const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js');
+  const { mergeLook } = await import('#engine/figure/look.js'), { CATALOG, measureFigure } = await import('#kit/cast/catalog.js');
+  const { lookOf } = await import('#kit/cast/legacy.js'), { SETTLES } = await import('#kit/cast/drape.js'), { openStage } = await import('./stage.js');
+  const { toonHair } = await import('#kit/cast/hair.js'), { disposeTree } = await import('#engine/cast.js');
+  const SH = shelves(CATALOG), tiles = SH.flatMap(s => s.groups.flatMap(g => g.tiles)), byId = Object.fromEntries(tiles.map(t => [t.id, t]));
+  const START = mergeLook({ name: 'Spoony', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }, byId['outfit:doctor'].patch);
+  const $ = s => root.querySelector(s);
+  const M = { look: null, shelf: 'toc', focus: null, busy: { text: 'Đang dựng nhân vật', long: true }, err: null, ms: null, opaque: null, empty: Q.get('empty') === '1', ov: false, ready: false };
+  const thumbs = new Map(), clicks = [], sewn = new Set();
+  let fig = null, S0 = null, st = null;
+  const look = () => M.look, liveRoot = () => fig?.root ?? S0?.root.parent ?? null;
+
+  // ---- the live figure
+  const retiring = [], retire = d => retiring.push(d), flush = () => { while (retiring.length) retiring.shift()(); };
+  const show = () => { if (fig || S0) { st.show(fig ? fig.S : S0); flush(); } };
+  const build = L => { fig = createFigure(L, CATALOG, { retire }); st.add(fig.root); M.look = fig.look; show(); };
+  // a draped outfit is cut and settled once per body and girth (kit/cast/drape.js SETTLES): the first time this session
+  // it is slow, so the click shows the long state first
+  const drapeKey = L => (Object.values(L.parts).some(r => CATALOG.parts[r.part]?.hangs) ? `${outfitKey(L)}|${JSON.stringify(L.body)}` : null);
+  const slowFor = L2 => { const k = drapeKey(L2); return !!k && !sewn.has(k); };
+
+  // ---- thumbnails: one tile's figure built off the live one, drawn between frames, its key the Look it shows
+  const bare = L => mergeLook(L, { parts: { ...Object.fromEntries(outfitSlots(CATALOG).map(s => [s, null])), head: null, eyes: null }, layers: [] });
+  const thumbLook = t => {
+    const L = look() ?? START;
+    if (t.kind === 'style' || t.kind === 'draft') return mergeLook(bare(L), tilePatch(t, null));
+    if (t.kind === 'part') return mergeLook(t.slot === 'hair' ? bare(L) : mergeLook(bare(L), { parts: { head: null, eyes: null } }), { parts: { [t.slot]: { part: t.value } } });
+    if (t.kind === 'body') return mergeLook(bare(START), tilePatch(t, null));
+    return mergeLook({ ...L, parts: { hair: L.parts.hair ?? null }, layers: [] }, t.patch);
+  };
+  const thumbKey = t => { const L = thumbLook(t); return t.kind === 'outfit' ? `${t.id}|${JSON.stringify(L.body)}` : `${t.id}|${JSON.stringify(L)}`; };
+  // (a draft style no part describes: its figure is built bare headed and the draft hair baked on, as the sheets draw it)
+  const drawThumb = t => {
+    const L = thumbLook(t);
+    let S, drop;
+    try {
+      if (t.kind === 'draft') { S = measureFigure({ ...CATALOG.specOf(mergeLook(L, { parts: { hair: null } })), hair: [toonHair(t.value, undefined, { draft: true })] }); drop = () => disposeTree(S.root); }
+      else { const f = createFigure(L, CATALOG); S = f.S; drop = () => f.dispose(); st.add(f.root); }
+    } catch { return 'refused'; }
+    if (!S.root.parent) st.add(S.root);
+    try { return st.thumb(S, t.view, liveRoot()); }
+    finally { S.root.removeFromParent(); drop(); const k = drapeKey(L); if (k) sewn.add(k); show(); }
+  };
+  let pumping = false, quiet = 0, idle = [];
+  const pending = () => { const first = SH.find(s => s.id === M.shelf), order = [...(first ? [first] : []), ...SH.filter(s => s !== first)];
+    return order.flatMap(s => s.groups.flatMap(g => g.tiles)).filter(t => !thumbs.has(thumbKey(t))); };
+  const pump = () => {
+    if (pumping || !M.ready) return; pumping = true;
+    const step = () => {
+      if (M.busy || performance.now() < quiet) { setTimeout(step, 120); return; }
+      const t = pending()[0];
+      if (!t) { pumping = false; const w = idle; idle = []; w.forEach(f => f()); return; }
+      const k = thumbKey(t), url = drawThumb(t); thumbs.set(k, url); paintThumb(t, url);
+      setTimeout(step, 0);
+    };
+    setTimeout(step, 0);
+  };
+  const imgOf = t => { const u = thumbs.get(thumbKey(t)); return u && u !== 'refused' ? `<img alt="" src="${u}" data-thumb="${esc(t.id)}">` : `<span class="ph${u === 'refused' ? ' no' : ''}" data-thumb="${esc(t.id)}">${u === 'refused' ? 'không mặc được' : ''}</span>`; };
+  const paintThumb = (t, url) => { for (const el of root.querySelectorAll(`[data-thumb="${CSS.escape(t.id)}"]`)) el.outerHTML = url === 'refused' ? `<span class="ph no" data-thumb="${esc(t.id)}">không mặc được</span>` : `<img alt="" src="${url}" data-thumb="${esc(t.id)}">`; };
+
+  // ---- the parts of the page, each drawn from M
+  const locked = () => !!M.opaque || M.empty || !M.ready;
+  const side = () => `<div class="brand">Tủ của Spoony</div><div class="grp first">Quán</div>${['Tổng quan quán', 'Thực đơn', 'Công thức'].map(n => `<button class="nav" disabled title="chưa nối">${n}</button>`).join('')}<button class="nav on" aria-current="page">Tủ nguyên liệu<span class="c">${tiles.length} món</span></button>`;
+  const switcher = () => byShelf('dang').groups[0].tiles.map(t => { const on = !M.empty && worn(t, look()); return `<button class="swc ${on ? 'on' : ''}" data-pick="${esc(t.id)}" ${on ? 'aria-pressed="true"' : ''} ${M.opaque || !M.ready || M.busy ? 'disabled' : ''}>${imgOf(t)}<span>${esc(t.label)}</span></button>`; }).join('');
+  const byShelf = id => SH.find(s => s.id === id);
+  const bub = () => M.busy ? `${esc(M.busy.text)}…` : M.err ? 'bị từ chối · nhân vật giữ nguyên' : M.opaque ? 'chỉ xem' : M.ms != null ? `✓ đổi trong ${M.ms} ms` : '';
+  const tools = () => `<button class="btn" disabled title="Q2: chưa nối">✎ Thiết kế</button><button class="btn" disabled title="Q3: chưa nối">◎ Puppet</button><button class="btn" data-sheet ${M.ready ? '' : 'disabled'}>Xem cả kệ</button><button class="btn" disabled title="chưa nối">Cỡ &amp; khung</button>`;
+  const row = (k, v) => `<div><span class="k">${k}</span><span>${v}</span></div>`;
+  const detail = () => {
+    if (M.err) { const e = M.err; return `<div class="detail err"><h4>${esc(e.title)} <span class="st miss">bị từ chối</span></h4>${row('Trường', `<code>${esc(e.field)}</code>`)}${row('Cho phép', esc(e.allowed))}${row('Vì sao', esc(e.why))}${row('Nhân vật', 'giữ như cũ, chưa đổi gì')}</div>`; }
+    if (M.empty) return `<div class="detail"><h4>Chọn một dáng ở trên</h4><div class="mu">Tủ cần một nhân vật để mặc thử. Bấm một dáng (adult, heavy…) là bắt đầu.</div></div>`;
+    if (M.opaque) return `<div class="detail"><h4>«${esc(M.opaque)}» <span class="ro">🔒 chỉ xem</span></h4>${row('Mở từ', 'phim cũ, trước khi có danh mục')}${row('Vì sao khoá', 'tóc là một hàm chưa gắn thẻ (<code>legacy:closure</code>), Quầy không biết đổi nó thế nào')}${row('Muốn sửa', 'dựng lại nhân vật từ các món trong tủ')}</div>`;
+    const t = byId[M.focus];
+    if (!t) return `<div class="detail"><h4>Bấm một ô trong kệ</h4><div class="mu">Nhân vật mặc ngay, không cần bấm lưu. Ở đây sẽ hiện trạng thái, file nguồn và món nào đang dùng.</div></div>`;
+    const P = t.kind === 'part' ? CATALOG.parts[t.value] : null, ms = M.ms != null ? row('Vừa đổi', `${M.ms} ms, từ bấm tới khung kế`) : '';
+    if (P) return `<div class="detail"><h4>${esc(P.label)} <span class="st">chưa duyệt</span></h4>${row('Tên trong kit', `<code>${esc(P.name)}</code>`)}${row('Chỗ đội', `slot ${esc(P.slot)}`)}${row('File nguồn', `<code>kit/cast/parts/${P.slot === 'hair' ? 'hair' : 'head'}.js</code>`)}${ms}</div>`;
+    const badge = t.badge === 'anh ✓' ? '<span class="st ok">anh ✓</span>' : t.kind === 'draft' ? '<span class="st draft">nháp</span>' : '<span class="st">chưa duyệt</span>';
+    const what = { style: 'Đang mở bán', draft: 'Nháp, chưa mở bán', outfit: 'Đồng phục & áo', body: 'Dáng người' }[t.kind];
+    return `<div class="detail"><h4>${esc(t.label)} ${badge}</h4>${row('Trạng thái', what)}${row('File nguồn', `<code>${SRC[t.kind]}</code>`)}${t.draped ? row('Vải rủ', 'có · lần đầu mặc cho một dáng phải may, lần sau lấy từ kho') : ''}${ms}</div>`;
+  };
+  const layers = () => {
+    const L = M.empty ? null : look(), mu = '<span class="mu">chưa chọn</span>', o = L && byShelf('quanao').groups[0].tiles.find(t => worn(t, L));
+    const head = L && ['head', 'eyes'].map(s => L.parts[s] && CATALOG.parts[L.parts[s].part]?.label).filter(Boolean).join(', ');
+    const hair = L?.parts.hair ? (L.parts.hair.part === 'toonHair' ? L.parts.hair.params.style : CATALOG.parts[L.parts.hair.part]?.label ?? L.parts.hair.part) : null;
+    const rows = [['Dáng', L && (L.body.motionBody ?? 'adult'), 'motion-lib/bodies.js'], ['Tuổi mặt', L && (L.body.faceAge ?? 'adult'), ''], ['Tóc', M.opaque ? '<code>legacy:closure</code>' : hair && esc(hair), 'kit/cast/parts/hair.js'],
+      ['Mũ', head && esc(head), 'kit/cast/parts/head.js'], ['Quần áo', L && (o ? esc(o.label) : (L.layers ?? []).length ? esc(L.layers.join(', ')) : null), 'kit/cast/catalog.js'], ['Chuyển động', null, '']];
+    const n = rows.filter(r => r[1]).length;
+    return `<div class="lh">Đang mặc gì · ${n}/${rows.length + 3} lớp</div><div class="gh2">Nhân vật</div><div class="lays">${rows.map(([k, v, src]) => `<div class="lay"><span class="k">${k}</span><span class="v">${v || mu}</span>${v && src ? `<code>${src}</code>` : ''}</div>`).join('')}</div>
+      <div class="gh2">Thế giới</div><div class="lays">${['Đồ vật', 'Bối cảnh', 'Tiếng'].map(k => `<div class="lay"><span class="k">${k}</span><span class="v">${mu}</span></div>`).join('')}</div>`;
+  };
+  const tabs = () => UNWIRED.map(([gn, off], gi) => `<div class="tg"><div class="tgl">${gn}</div><div class="tabs" role="tablist">${(gi ? [] : SH).map(s => `<button class="tb ${s.id === M.shelf ? 'on' : ''}" data-shelf="${s.id}" role="tab" aria-selected="${s.id === M.shelf}">${esc(s.label)}<small data-count="${s.id}">${count(s)}</small></button>`).join('')}${off.map(n => `<button class="tb" disabled title="chưa nối">${n}<small>·</small></button>`).join('')}</div></div>`).join('');
+  const LEG = '<div class="legend"><span><span class="dot g"></span>gọn</span><span><span class="dot o"></span>hơi rối</span><span><span class="dot r"></span>rối</span><span><span class="dot n"></span>chưa đo</span></div>';
+  const tl = t => {
+    const on = !M.empty && worn(t, look()), busy = M.busy?.tile === t.id, refused = M.err?.tile === t.id;
+    const badge = busy ? '<span class="bd ok">đang đổi</span>' : t.badge === 'anh ✓' ? '<span class="bd ok">anh ✓</span>' : t.badge ? `<span class="bd">${esc(t.badge)}</span>` : '';
+    return `<button class="tl ${on ? 'on' : ''}${busy ? ' busy' : ''}${refused ? ' refused' : ''}" data-pick="${esc(t.id)}" ${on ? 'aria-pressed="true"' : ''} ${locked() || M.busy ? 'disabled' : ''}>${badge}<span class="md dot ${t.kind === 'draft' ? 'r' : 'g'}"></span>${imgOf(t)}<span class="cap">${esc(t.label)}</span>${t.sub ? `<span class="fn">${esc(t.sub)}</span>` : ''}</button>`;
+  };
+  const shelfBody = () => {
+    const s = byShelf(M.shelf), all = count(s), messy = s.groups.filter(g => g.dot === 'r').reduce((n, g) => n + g.tiles.length, 0), tidy = Math.round((all - messy) / all * 100);
+    const lock = M.opaque ? `<div class="why"><b>Chỉ xem.</b> «${esc(M.opaque)}» mở từ phim cũ, tóc là hàm chưa gắn thẻ. Các ô bị khoá để không làm hỏng nhân vật.</div>` : M.empty ? '<div class="why">Chọn một dáng ở bên trái trước, rồi bấm ô để mặc thử.</div>' : '';
+    const draped = s.id === 'quanao' ? s.groups[0].tiles.filter(t => t.draped).map(t => t.label) : [];
+    const note = s.id === 'toc' ? '<div class="pnote"><b>Rối là gì?</b> Rối = kiểu tóc nháp, chưa mở bán (bấm vào sẽ bị từ chối).</div>'
+      : s.id === 'quanao' ? `<div class="pnote"><b>Vải rủ ở ${draped.length} món:</b> ${esc(draped.join(', '))}. Lần đầu mặc cho một dáng phải may (chờ lâu), lần sau lấy từ kho.</div>` : '';
+    return `<div class="pmeta"><b>${all} món</b><span class="bar sm"><i style="width:${tidy}%;background:var(--${tidy === 100 ? 'ok' : 'warn'})"></i></span>gọn ${tidy}%</div>${note}${LEG}${lock}`
+      + s.groups.map(g => `<div class="gh2"><span class="dot ${g.dot}"></span>${esc(g.label)} · ${g.tiles.length}</div><div class="tgrid">${g.tiles.map(tl).join('')}</div>`).join('');
+  };
+  const sheet = () => { const s = byShelf(M.shelf); return `<div class="box"><div class="hd"><h3>Kệ ${esc(s.label)} · ${count(s)} món</h3><button class="btn" data-close>✕ Đóng</button></div><div class="sheet">${s.groups.flatMap(g => g.tiles).map(t => `<button data-pick="${esc(t.id)}" ${locked() || M.busy ? 'disabled' : ''}>${imgOf(t)}<span>${esc(t.label)}</span></button>`).join('')}</div></div>`; };
+  const paint = () => {
+    $('#side').innerHTML = side(); $('#sw').innerHTML = switcher(); $('#tools').innerHTML = tools(); $('#det').innerHTML = detail(); $('#lay').innerHTML = layers();
+    $('#ph').innerHTML = tabs(); const pb = $('#pb'), sc = pb.scrollTop; pb.innerHTML = shelfBody(); pb.scrollTop = sc;
+    const b = $('#bub'); b.innerHTML = bub(); b.className = `bub${M.err ? ' err' : ''}`;
+    $('#busybar').hidden = !M.busy?.long; $('#empty').hidden = !M.empty; $('#gl')?.toggleAttribute('hidden', M.empty);
+    const ov = $('#ov'); ov.classList.toggle('open', M.ov); ov.innerHTML = M.ov ? sheet() : '';
+  };
+
+  // what a click changes without drawing the tiles again (their thumbnails stay put): which are worn, busy or refused, the
+  // stage line, the detail and the layers
+  const mark = () => {
+    for (const el of root.querySelectorAll('[data-pick]')) {
+      const t = byId[el.dataset.pick], on = !M.empty && worn(t, look()); el.classList.toggle('on', on); el.toggleAttribute('aria-pressed', on);
+      el.classList.toggle('refused', M.err?.tile === t.id); el.classList.toggle('busy', M.busy?.tile === t.id);
+    }
+    const b = $('#bub'); b.innerHTML = bub(); b.className = `bub${M.err ? ' err' : ''}`; $('#busybar').hidden = !M.busy?.long; $('#det').innerHTML = detail(); $('#lay').innerHTML = layers();
+  };
+  // ---- a tile click: one apply, the next frame drawn, then the page
+  const errOf = (r, t) => ({ tile: t.id, title: TITLE[t.kind], field: `${r.field ?? 'look'} = ${JSON.stringify(t.value)}`,
+    allowed: Array.isArray(r.allowed) ? `${r.allowed.length} giá trị: ${r.allowed.join(', ')}` : r.field === 'body' ? 'các cặp bảng phối giữ dùng được: mặc đồ khác rồi đổi dáng, hoặc chọn dáng khác' : r.allowed ?? r.error,
+    why: t.kind === 'draft' ? `${t.value} còn là nháp, chưa mở bán (kit/cast/hair.js HAIR_DRAFTS)` : r.field === 'body' ? `bảng phối chặn cặp này (kit/compat.json): ${r.error}` : r.error });
+  async function pick(id, t0 = performance.now()) {
+    const t = byId[id]; if (!t || M.busy || M.opaque || !M.ready) return null;
+    if (M.empty) { if (t.kind !== 'body') return null; M.empty = false; M.focus = id; M.busy = { text: 'Đang dựng nhân vật', long: true, tile: id }; paint(); await frame2(); build(mergeLook(START, tilePatch(t, null))); M.busy = null; paint(); pump(); return { ok: true, built: true }; }
+    const patch = tilePatch(t, look()), L2 = mergeLook(look(), patch), slow = slowFor(L2);
+    M.focus = id; M.err = null; M.ms = null;
+    if (slow) { M.busy = { text: t.kind === 'body' ? `Đang may lại đồ cho dáng ${t.value}` : `Đang may ${t.label} lần đầu`, tile: id, long: true }; paint(); await frame2(); }
+    const s0 = performance.now(), r = fig.apply(patch); show(); st.sync();
+    const applyMs = Math.round((performance.now() - s0) * 10) / 10;
+    M.busy = null; quiet = performance.now() + 400;
+    if (r.ok) { M.look = fig.look; const k = drapeKey(fig.look); if (k) sewn.add(k); } else M.err = errOf(r, t);
+    if (slow) paint(); else mark();
+    const frameMs = await new Promise(ok => requestAnimationFrame(() => ok(Math.round((performance.now() - t0) * 10) / 10)));
+    if (r.ok) { M.ms = frameMs; $('#bub').innerHTML = bub(); $('#det').innerHTML = detail(); }
+    pump();
+    return { id, ok: r.ok, error: r.error, field: r.field, plan: r.plan && { cost: r.plan.cost, steps: r.plan.steps.length }, slow, applyMs, frameMs };
+  }
+
+  // ---- the frame of the page, then the stage
+  root.innerHTML = `<nav id="side"></nav><main id="main"><h1>Tủ nguyên liệu</h1><p class="sub0">Một nhân vật, mọi món trong tủ.</p>
+    <div class="stu"><div class="stu-l"><div class="sw" id="sw" role="group" aria-label="Đổi dáng nhân vật"></div>
+      <div id="stgw"><div class="stage" id="stage"><div class="empty" id="empty" hidden><b>Chưa có nhân vật</b><span>Chọn một dáng ở trên</span></div><span class="bub" id="bub"></span><div class="busybar" id="busybar" hidden><i></i></div></div></div>
+      <div class="stage-tools" id="tools"></div><div id="det"></div><div class="layers" id="lay"></div></div>
+      <div class="pan"><div class="phd" id="ph"></div><div class="pbody" id="pb"></div></div></div></main><div id="ov"></div>`;
+  paint();
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-pick],[data-shelf],[data-sheet],[data-close]'); if (!b || b.disabled) return;
+    if (b.dataset.shelf) { M.shelf = b.dataset.shelf; M.err = null; paint(); pump(); }
+    else if ('sheet' in b.dataset) { M.ov = true; paint(); }
+    else if ('close' in b.dataset) { M.ov = false; paint(); }
+    else { const inOv = !!b.closest('#ov'); if (inOv) { M.ov = false; } pick(b.dataset.pick, e.timeStamp).then(r => { if (r) clicks.push(r); }); }
+  });
+  if (Q.get('hold') === '1') await new Promise(ok => { window.__release = ok; });
+  st = await openStage($('#stage'));
+  if (Q.get('opaque') === '1') {
+    const f0 = createFigure(CATALOG.cast.TELLER, CATALOG); S0 = f0.S; S0.bakeHair([...S0.spec.hair, () => new THREE.Group()]); st.add(f0.root);
+    M.look = lookOf(S0.spec, CATALOG); M.opaque = 'TELLER';
+  } else if (!M.empty) build(START);
+  show(); M.busy = null; M.ready = true; paint(); pump();
+
+  // ---- what the lanes read (tools/run/lookbench.mjs quay-lanes, perf-quay-tu)
+  const imgData = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
+  const diff = async (a, b) => { const [A, B] = await Promise.all([imgData(a), imgData(b)]), c = document.createElement('canvas'); c.width = A.width; c.height = A.height; const x = c.getContext('2d');
+    x.drawImage(A, 0, 0); const pa = x.getImageData(0, 0, A.width, A.height).data; x.drawImage(B, 0, 0); const pb = x.getImageData(0, 0, A.width, A.height).data;
+    let n = 0; for (let i = 0; i < pa.length; i += 4) if (pa[i] !== pb[i] || pa[i + 1] !== pb[i + 1] || pa[i + 2] !== pb[i + 2]) n++; return n; };
+  Object.assign(window, {
+    __pick: id => pick(id), __clicks: clicks, __grab: () => { show(); return st.grab(); }, __diff: diff,
+    __state: () => ({ look: look(), shelf: M.shelf, focus: M.focus, busy: M.busy, err: M.err, opaque: M.opaque, empty: M.empty, ms: M.ms,
+      counts: Object.fromEntries([...root.querySelectorAll('[data-count]')].map(el => [el.dataset.count, +el.textContent])) }),
+    __shelves: () => SH.map(s => ({ id: s.id, count: count(s), tiles: s.groups.flatMap(g => g.tiles.map(t => t.id)) })),
+    __thumbsIdle: () => new Promise(ok => { if (!pumping && !pending().length) ok(); else { idle.push(ok); pump(); } }),
+    // the live figure beside a fresh build of its Look: no part cache shared, no drape settle read (pixels that differ)
+    __fresh: async () => {
+      const a = window.__grab(), cache = new PartCache(); let f;
+      SETTLES.on = false;
+      try { f = createFigure(look(), CATALOG, { cache }); st.add(f.root); fig.root.visible = false; st.show(f.S); } finally { SETTLES.on = true; }
+      const b = st.grab(); f.root.removeFromParent(); f.dispose(); cache.clear(); fig.root.visible = true; show();
+      return diff(a, b);
+    },
+  });
+  window.__ready = true;
+}
