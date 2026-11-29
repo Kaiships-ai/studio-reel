@@ -32,6 +32,7 @@ import { serveFiles, launchGpu, seedRandom } from '../render/pageserver.mjs';
 import { APPROVALS, GOLDEN, fingerprintAll, judge, readJSON, stickBuilder } from '../../../../test/unit/look-fingerprint.mjs';
 import { SCORES } from './codescore.mjs';
 import { swapAll } from '../../../../test/unit/hair-swap.mjs';
+import { PERF_SLIDERS } from './sliders.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PAGE = 'styles/stick-man/tools/run/lookbench.html';
@@ -265,10 +266,9 @@ async function perfRebuildOutfit() {
   fs.writeFileSync(path.join(dir, `perf-rebuild-outfit-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
 }
 
-// a frame while a slider is dragged (apply, pose, render, the frame read back) and the idle frame (an empty patch: no work),
+// a frame while a slider is dragged (sliders.js drag, played by the page's __drag: apply, pose, render, the frame read back) and the idle frame (an empty patch: no work),
 // in a toon hair (--hair: afro; girl paints the most map pixels, 1.6 M in three maps). The idle frame takes any checkout's figure view (--root, --base: trunk's)
-const SLIDE = ['mau', 'da', 'dau'], FRAME = { width: 720, height: 1280 };
-const sweep = (k, i, n) => { const [lo, hi] = { mau: [1, 100], da: [1, 100], dau: [70, 150] }[k], t = (i % n) / n, u = t < 0.5 ? 2 * t : 2 - 2 * t; return Math.round(lo + (hi - lo) * u); };
+const FRAME = { width: 720, height: 1280 };
 const HAIR = () => (typeof A.hair === 'string' ? A.hair : 'afro');
 const idleFrames = (root, dir, frames) => withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, p => p.evaluate(async n => { const ms = []; for (let i = 0; i < n; i++) ms.push((await window.__apply({}, { compare: false })).frameMs); return ms; }, frames), root);
 async function perfIdle() {
@@ -282,15 +282,14 @@ async function perfSlider() {
     if (base) ms.trunkIdle.push(...await idleFrames(base, dir, frames));
     ms.idle.push(...await idleFrames(ROOT, dir, frames));
     await withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, async p => {
-      for (const k of SLIDE) (ms[k] ||= []).push(...await p.evaluate(([key, vs]) => vs.map(v => { const row = window.__slide(key, v); if (!row.ok || row.cost !== 'live') throw new Error(`${key}: ${row.error || row.cost}`); return row.frameMs; }),
-        [k, Array.from({ length: frames }, (_, i) => sweep(k, i, frames))]));
+      for (const k of PERF_SLIDERS) (ms[k] ||= []).push(...(await p.evaluate(([key, n]) => window.__drag(key, n), [k, frames])).map(row => { if (!row.ok || row.cost !== 'live') throw new Error(`${k} at ${row.v}: ${row.error || row.cost}`); return row.frameMs; }));
       if (r === rounds - 1) await p.screenshot({ path: path.join(dir, 'perf-slider.png'), fullPage: true });
     });
   }
   const report = { sha: sha(), machine: os.hostname(), hair: HAIR(), frames, rounds, ...(base && { base: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: base, encoding: 'utf8' }).trim() }),
     frame: Object.fromEntries(Object.entries(ms).map(([k, xs]) => [k, stats(xs)])), rule: 'every slider p95 frame <= 16 ms (apply, pose, render, the frame read back)' };
   fs.writeFileSync(path.join(dir, 'perf-slider.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
-  process.exitCode = SLIDE.every(k => report.frame[k].p95 <= 16) ? 0 : 1;
+  process.exitCode = PERF_SLIDERS.every(k => report.frame[k].p95 <= 16) ? 0 : 1;
 }
 
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });

@@ -54,7 +54,8 @@ pre.look { background: var(--card); border: 1px solid var(--line); border-radius
 //                              Five sliders (Cao, Rộng vai, Cỡ đầu, Màu tóc, Màu da): one of cost live applies on every drag
 //                              frame, one of cost figure on release (figure/plan.js bodyCost, the part's param cost); a typed
 //                              number outside the range is clamped to it, said in one line under the slider. window.__slide(k, v)
-//                              moves slider k to v as one drag frame would (no log, no fresh build) and returns { ok, cost, frameMs }
+//                              moves slider k to v as one drag frame would (no log, no fresh build) and returns { ok, cost, frameMs };
+//                              window.__drag(k, n) plays n drag frames from where slider k stands (tools/run/sliders.js drag) and returns a row each
 const Q = new URLSearchParams(location.search), VIEW = Q.get('view') || 'bench';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const swapRow = pairs => { const bad = pairs.filter(p => !p.ok).length;
@@ -127,7 +128,7 @@ async function figureView() {
   const OUTFIT_SLOTS = [...new Set(Object.values(CATALOG.parts).filter(P => P.wear).map(P => P.slot))];
   const outfitPatch = list => { const L = CATALOG.lookOf({ costume: list }); return { parts: { ...Object.fromEntries(OUTFIT_SLOTS.map(s => [s, null])), ...L.parts }, layers: L.layers ?? [] }; };
   const outfitWorn = L => JSON.stringify((L.layers ?? []).map(s => [s, L.parts[s]]));
-  const base = { name: 'bench', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: Q.get('hair') || 'side' } } } };
+  const { benchLook, sliders, valueOf, drag } = await import('#tools/run/sliders.js'), base = benchLook(Q.get('hair'));
   const opaque = Q.get('opaque') === '1', log = [];
   let look0 = base; try { if (Q.get('look')) look0 = JSON.parse(Q.get('look')); } catch (e) { console.error('look: not JSON', e); }
   const main = document.createElement('main'); document.body.append(main);
@@ -173,25 +174,11 @@ async function figureView() {
   window.__other = () => { if (!other) return null; fig.root.visible = false; B.show(other.S); const g = B.grab(); fig.root.visible = true; render(); return g; };
   window.__diff = pixelDiff;
   main.addEventListener('click', e => { const p = e.target.closest('button[data-patch]'); if (p && !p.disabled) window.__apply(JSON.parse(p.dataset.patch)); });
-  // the sliders: each a value the Look's field takes (100 % and 0 leave the field out: the figure's own), its cost read from
-  // the catalog and the plan, so a slider of cost live moves the figure on every drag frame and one of cost figure on release
-  const { bodyCost } = await import('#engine/figure/plan.js'), rgbOf = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b].map(x => Math.round(x * 1e4) / 1e4); };
-  const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) + (parseInt(b.slice(i, i + 2), 16) - parseInt(a.slice(i, i + 2), 16)) * t).toString(16).padStart(2, '0')).join('');
-  const RAMP = ['#3b2516', '#6b3f1f', '#a0522d', '#c8a165', '#b9b6b0'], ramp = v => { const t = (v - 1) / 99 * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(t)); return mix(RAMP[i], RAMP[i + 1], t - i); };
-  const size = k => ({ get: L => Math.round((L.body[k] ?? 1) * 100), patch: v => ({ body: { [k]: v === 100 ? null : v / 100 } }), cost: L => bodyCost(k, L) });
-  const SLIDERS = [
-    { k: 'cao', n: 'Cao', min: 60, max: 140, h: 'Cả người cao lên hay thấp xuống.', ...size('scale') },
-    { k: 'rong', n: 'Rộng vai', min: 50, max: 180, h: 'Vai và bụng to ra hay nhỏ lại.', ...size('girth') },
-    { k: 'dau', n: 'Cỡ đầu', min: 70, max: 150, h: 'Đầu to trông trẻ hơn.', ...size('headScale') },
-    { k: 'mau', n: 'Màu tóc', min: 0, max: 100, h: '0 = màu của kiểu tóc như hôm nay.', patch: v => ({ parts: { hair: { params: { col: v ? rgbOf(ramp(v)) : null } } } }), cost: L => (L.parts.hair?.part === 'toonHair' ? CATALOG.parts.toonHair.params.col.cost : null) },
-    { k: 'da', n: 'Màu da', min: 0, max: 100, h: '0 = màu da như hôm nay.', patch: v => ({ body: { skin: v ? rgbOf(mix('#f3dcc4', '#8a5a3b', v / 100)) : null } }), cost: L => bodyCost('skin', L) },
-  ];
-  const at = { mau: 0, da: 0 }, clamped = {};
-  // a colour slider shows where it was dragged to; 0 when the Look has no colour of its own there
-  const valueOf = (s, L) => (s.get ? s.get(L) : (s.k === 'mau' ? L.parts.hair?.params?.col : L.body.skin) == null ? 0 : at[s.k]);
+  // the sliders (tools/run/sliders.js): a slider of cost live moves the figure on every drag frame, one of cost figure on release
+  const SLIDERS = sliders(CATALOG), at = { mau: 0, da: 0 }, clamped = {};
   const drawSliders = () => {
     const L = look(), off = !fig || L.opaque;
-    main.querySelector('#sliders').innerHTML = SLIDERS.map(s => { const c = off ? null : s.cost(L), v = valueOf(s, L), n = clamped[s.k];
+    main.querySelector('#sliders').innerHTML = SLIDERS.map(s => { const c = off ? null : s.cost(L), v = valueOf(s, L, at), n = clamped[s.k];
       return `<label class="sl"><span>${esc(s.n)}${c ? `<span class="cost ${c === 'live' ? '' : 'rel'}">${c === 'live' ? 'đổi ngay' : 'áp khi thả'}</span>` : ''}</span>
         <input type="range" min="${s.min}" max="${s.max}" value="${v}" data-sl="${s.k}" ${c ? '' : 'disabled'} aria-label="${esc(s.n)}"><input type="number" data-num="${s.k}" value="${v}" ${c ? '' : 'disabled'} aria-label="${esc(s.n)}, gõ số"></label>
         <div class="hl ${n ? 'clamp' : ''}" role="status">${n ? `Đã kẹp: gõ ${esc(n.typed)}, ${esc(s.n)} chỉ nhận ${s.min} đến ${s.max}, nên lấy ${n.to}.` : esc(s.h)}</div>`; }).join('');
@@ -202,6 +189,7 @@ async function figureView() {
     const s = slider(k); at[k] = v; const t0 = performance.now(), r = fig.apply(s.patch(v)); fig.S.pose2(POSE); render(); B.sync();
     return { ok: r.ok, error: r.error, cost: r.plan?.cost, frameMs: Math.round((performance.now() - t0) * 100) / 100 };
   };
+  window.__drag = (k, n) => { const s = slider(k); return drag(s, valueOf(s, look(), at), n).map(v => ({ v, ...window.__slide(k, v) })); };
   main.addEventListener('input', e => {
     const k = e.target.dataset.sl; if (!k) return; const v = +e.target.value; delete clamped[k];
     main.querySelector(`[data-num="${k}"]`).value = v; const hl = e.target.closest('.sl').nextElementSibling; hl.className = 'hl'; hl.textContent = slider(k).h;
@@ -210,7 +198,7 @@ async function figureView() {
   main.addEventListener('change', async e => {
     const k = e.target.dataset.sl || e.target.dataset.num; if (!k) return; const s = slider(k);
     let v = +e.target.value;
-    if (e.target.dataset.num) { const raw = e.target.value.trim(), c = Math.min(s.max, Math.max(s.min, Number.isFinite(+raw) && raw !== '' ? Math.round(+raw) : valueOf(s, look()))); if (c !== +raw) clamped[k] = { typed: raw || '(trống)', to: c }; else delete clamped[k]; v = c; }
+    if (e.target.dataset.num) { const raw = e.target.value.trim(), c = Math.min(s.max, Math.max(s.min, Number.isFinite(+raw) && raw !== '' ? Math.round(+raw) : valueOf(s, look(), at))); if (c !== +raw) clamped[k] = { typed: raw || '(trống)', to: c }; else delete clamped[k]; v = c; }
     at[k] = v; await window.__apply(s.patch(v), { always: true }); drawSliders();   // a live drag already moved it: its end is still checked against a fresh build
   });
   const draw0 = draw; draw = () => { draw0(); drawSliders(); };
