@@ -9,10 +9,11 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MARK, ROOT, hashFigure, recordingDocument } from './look-fingerprint.mjs';
 
-const MODULES = ['kit/cast/parts/hair.js', 'kit/cast/parts/head.js', 'kit/cast/legacy.js', 'kit/cast/hair.js', 'kit/cast/extras.js', 'kit/cast/rail.js', 'kit/cast/catalog.js', 'engine/figure.js'];
+const MODULES = ['kit/cast/parts/hair.js', 'kit/cast/parts/head.js', 'kit/cast/parts/costume.js', 'kit/cast/parts/wear.js', 'kit/cast/parts/outer.js', 'kit/cast/legacy.js', 'kit/cast/hair.js', 'kit/cast/extras.js', 'kit/cast/rail.js', 'kit/cast/catalog.js', 'engine/figure.js'];
 
 async function worker(order) {
   globalThis.document = recordingDocument();
+  (await import(pathToFileURL(join(ROOT, 'styles/stick-man/tools/gates/cordjump.mjs')).href)).serveRoot();   // the hoodie's .glb
   for (const m of order) await import(pathToFileURL(join(ROOT, 'styles/stick-man', m)).href);
   const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
   const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js');

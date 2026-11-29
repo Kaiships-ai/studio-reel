@@ -109,9 +109,11 @@ export async function specsJsonSafe(root, { control = false } = {}) {
 }
 async function jsonSafe(S_, fp, root, control) {
   await (await S_('tools/gates/motionlib.mjs')).rigStick('adult');   // the headless canvas, when no document is set
-  await S_('kit/cast/rail.js'); const { SPECS } = await S_('engine/play.js');
+  await S_('kit/cast/rail.js'); const { SPECS: ENGINE } = await S_('engine/play.js'), EXTRAS = await S_('kit/cast/extras.js');
+  const SPECS = { ...ENGINE, ...Object.fromEntries(Object.entries(EXTRAS).filter(([, v]) => v?.name && v.shirt)) };   // the repo's cast specs: the extras left the engine's SPECS for the catalog's cast (C4)
   let keeps = s => JSON.stringify(JSON.parse(JSON.stringify(s.hair ?? null))) === JSON.stringify(s.hair ?? null) && !(s.hair || []).some(h => typeof h === 'function');
   if (fp) {
+    (await S_('tools/gates/cordjump.mjs')).serveRoot();
     const { lookOf, specOf } = await S_('kit/cast/legacy.js'), { CATALOG } = await S_('kit/cast/catalog.js'), stick = await fp.stickBuilder(root);
     const hash = spec => fp.hashFigure(stick(spec)).hash;
     keeps = s => {

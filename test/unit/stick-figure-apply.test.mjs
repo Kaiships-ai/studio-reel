@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FIGURE, HOOKS, cache, figure, watch } from './figure-tx.mjs';
+import { FIGURE, cache, figure, watch } from './figure-tx.mjs';
 
 test.after(() => cache.clear());
 
@@ -16,11 +16,13 @@ test('parse: a patch that throws when read, an unknown part and an opaque Look a
   f.swaps();
 });
 
-test('check: waivers that are not a list of { pair, why, by } and a job no costume has are refused, by field', t => {
+test('check: waivers that are not a list of { pair, why, by } are refused, by field; a costume list in body is the whole outfit', t => {
   const f = figure(t);
   f.refuses({ patch: { body: { waivers: 'x' } }, field: 'body.waivers' });
   f.refuses({ patch: { body: { waivers: [{ pair: 'face|child|heavy' }] } }, field: 'body.waivers' });
-  f.refuses({ patch: { body: { costume: ['job:unknown'] } }, field: 'body.costume', error: /no such job/ });
+  const r = f.fig.apply({ body: { costume: ['job:police'] } });
+  assert.ok(r.ok, r.error);
+  assert.deepEqual([r.look.body.costume, r.look.parts.hat.part], [undefined, 'cap'], 'the costume list replaced the cap:police the figure wore');
   f.swaps();
 });
 
@@ -35,9 +37,7 @@ test('shape, dress and tuck: a part that throws in each, on a hair swap and on a
 
 test('costume: a costume that throws after it put things on the new figure', t => {
   const f = figure(t);
-  const prev = HOOKS.costume; t.after(() => { HOOKS.costume = prev; });
-  HOOKS.costume = (S, list, o) => { prev(S, list.filter(x => x !== 'boom'), o); if (list.includes('boom')) throw new Error('boom: costume'); };
-  f.refuses({ patch: { body: { costume: ['cap:police', 'boom'] } }, error: /boom: costume/ });
+  f.refuses({ patch: { parts: { cape: { part: 'cape' } } }, error: /boom: costume/ });
   f.swaps();
 });
 

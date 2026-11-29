@@ -22,6 +22,7 @@ import { ROOT, run } from '../../../../kit/env.mjs';
 import { personKey, pair, table as tableOf, measured, shapeOf, FACE_BODIES, USABLE, VERDICTS } from '#kit/cast/compat.js';
 import { UNSAFE, unsafePair, HANGS, hangs, clipId } from '#kit/cast/clothsafe.js';
 import { expand } from '#kit/cast/jobs.js';
+import { sortWords } from '#engine/figure/outfit.js';
 
 const SELF = fileURLToPath(import.meta.url), KIT = path.join(ROOT, 'styles/stick-man/kit'), LIMITS_FILE = path.join(KIT, 'compat-limits.json');
 export const TABLE = path.join(KIT, 'compat.json'), LIMITS = JSON.parse(fs.readFileSync(LIMITS_FILE, 'utf8'));
@@ -33,21 +34,31 @@ export const limitsSha = () => crypto.createHash('sha256').update(fs.readFileSyn
 const L = LIMITS.clip, TRIM = 'mm of a trim in an arm', BAKED_F = 15, MARK = '@@fits@@';
 
 // ------------------------------------------------------------------ what a film lists
+// the error a render gives for a costume string that reaches the kit's dresser and that no dresser takes (a preset no job
+// names among them), or null
+export const costumeFault = cat => it => { try { sortWords([it], cat); return null; } catch (e) { return e.message; } };
+// a costume string the film's own HOOKS.costume wrapper keeps from the kit's dresser is the film's layer, not a garment the
+// table measured: the wrappers run on a stand-in figure with a catalog that only records what reaches the kit (the strings
+// it returns: a wrapper may hand the kit another string for its own)
+const any = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any, construct: () => any });
+export function reachesKit(HOOKS, it) {
+  const kit = HOOKS.catalog, seen = [];
+  HOOKS.catalog = { dressers: [{ name: 'probe', takes: x => { seen.push(String(x)); return true; }, put() {} }] };
+  try { HOOKS.costume(any, [it], any); } catch { /* (it reached for a real figure: its own layer) */ } finally { HOOKS.catalog = kit; }
+  return seen;
+}
 // one reel as its own page, in this process: { people: [{ who, spec, person, faceAge, clips, baked }] }
 async function readReel(dir, reel) {
   const page = path.join(path.relative(ROOT, dir), path.dirname(reel)); globalThis.location = new URL(`http://localhost/?film=${encodeURIComponent(page).replaceAll('%2F', '/')}`);
-  const { loadReel } = await import('#tools/render/reel_load.mjs'), { HOOKS, SPECS } = await import('#engine/play.js'); await import('#kit/cast/wardrobe.js');
+  const { loadReel } = await import('#tools/render/reel_load.mjs'), { HOOKS, SPECS } = await import('#engine/play.js'), { CATALOG } = await import('#kit/cast/catalog.js'), { castSpec } = await import('#kit/cast/castspecs.js');
   const { EXPRESSIONS, marksOf } = await import('#engine/expressions.js'), { getClip } = await import('#motion-lib/index.js');
-  // a costume layer the film draws with a hook of its own never reaches the kit's hook: it is not the garment the table measured
-  let kit = HOOKS.costume, own = null, probing = false, passed = []; const gate = (S, list, o) => { if (probing) passed.push(...list); else kit(S, list, o); };
-  Object.defineProperty(HOOKS, 'costume', { get: () => own || gate, set(fn) { if (own || !new Error().stack.split('\n')[2].includes('/styles/stick-man/')) own = fn; else kit = fn; } });
-  const any = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any, construct: () => any });
-  const drawnByKit = it => { if (!own) return true; probing = true; passed = []; try { own(any, [it], any); } catch { /* (it reached for a real figure: its own layer) */ } probing = false; return passed.length > 0; };
+  const faultOf = costumeFault(CATALOG);
   const R = await loadReel(dir, reel), acts = R?.acts || [R]; if (!acts.every(a => a && typeof a === 'object' && a.cast)) throw new Error('no cast in this reel');
   const people = [];
   for (const a of acts) for (const [who, c] of Object.entries(a.cast)) {
-    const s = SPECS[c.spec]; if (!s) throw new Error(`${who}: unknown cast spec ${c.spec}`);
-    const outfit = [].concat(c.costume ?? s.costume ?? []).flatMap(it => (drawnByKit(it) ? [it] : [`film:${it}`]));
+    const s = castSpec(SPECS, c.spec); if (!s) throw new Error(`${who}: unknown cast spec ${c.spec}`);
+    const listed = [].concat(c.costume ?? s.costume ?? []).map(String).flatMap(it => { const kit = reachesKit(HOOKS, it); return kit.length ? kit : [`film:${it}`]; }), faults = listed.map(it => (it.startsWith('film:') ? null : faultOf(it)));
+    const outfit = listed.filter((_, i) => !faults[i]), costume = faults.filter(Boolean);
     const keys = a.anim?.[who] || [], clips = [...keys.filter(k => k.clip).map(k => ({ clip: k.clip, body: k.body || 'adult', at: `f${k.f}` })), ...(c.clips || []).map(x => ({ body: s.motionBody || 'adult', ...(typeof x === 'string' ? { clip: x } : x), at: 'clips' }))];
     const bare = keys.filter(k => !k.clip).map(k => k.f).sort((x, y) => x - y); let baked = 0; for (let i = 1, n = 1; i < bare.length; i++) { n = bare[i] - bare[i - 1] <= 2 ? n + 1 : 1; baked = Math.max(baked, n); }
     // what a film that skips film.js asks too: its hand props (pose keys x_hp<L|R|B|H>_<kind>), its marks (a beat's mark:, a feeling's own)
@@ -55,7 +66,7 @@ async function readReel(dir, reel) {
     const feel = e => (e && EXPRESSIONS[e] ? marksOf(EXPRESSIONS[e]) : []), mine = (a.beats || []).filter(b => b.who === who);
     const marks = [...new Set([...mine.flatMap(b => [...(b.mark ? [b.mark] : []), ...feel(b.expr)]), ...keys.flatMap(k => feel(k.expr))].map(m => [].concat(m)[0]))];
     const seated = clips.some(x => { try { const C = getClip(x.clip, x.body); return [C.base, C.end].includes('SIT'); } catch { return false; } });
-    people.push({ who, spec: c.spec, act: a.name || a.set || 'act', person: { body: s.motionBody || 'adult', girth: s.girth, scale: s.scale, headScale: s.headScale, legScale: s.legScale, outfit }, faceAge: c.faceAge ?? s.faceAge ?? null, clips, baked: c.clips || baked < BAKED_F ? 0 : baked, keys: keys.length, props, marks, seated, noHair: !!s.noHair, hair: [].concat(s.hair || []).map(h => h?.hairStyle).filter(h => typeof h === 'string') });
+    people.push({ who, spec: c.spec, act: a.name || a.set || 'act', person: { body: s.motionBody || 'adult', girth: s.girth, scale: s.scale, headScale: s.headScale, legScale: s.legScale, outfit }, faceAge: c.faceAge ?? s.faceAge ?? null, clips, baked: c.clips || baked < BAKED_F ? 0 : baked, keys: keys.length, props, marks, seated, noHair: !!s.noHair, costume, hair: [].concat(s.hair || []).map(h => h?.hairStyle).filter(h => typeof h === 'string') });
   }
   return { people };
 }
@@ -97,6 +108,7 @@ export function checkFilm(film, T) {
       if (c.body !== p.person.body) say(p, `blocked: ${clipId(c.clip)} at ${c.at} is the ${c.body} clip on ${/^[aeiou]/.test(p.person.body) ? 'an' : 'a'} ${p.person.body} body`);
       const q = pair('clip', p.key, c.clip); if (!pairs.has(q)) pairs.set(q, { pair: q, clip: clipId(c.clip), person: p.person, row: T.lookup(q), by: p });
     }
+    for (const e of p.costume || []) say(p, e);
     if (p.noHair) say(p, 'no hair: person() has an empty hair list and no cap or hat; give hair that fits the age and role, or declare bald: true');
     const ask = q => { if (!pairs.has(q)) pairs.set(q, { pair: q, row: T.lookup(q), by: p }); };
     if (p.faceAge) ask(pair('face', p.faceAge, p.person.body));

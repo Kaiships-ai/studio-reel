@@ -13,6 +13,7 @@ const run = code => JSON.parse(execFileSync(process.execPath, ['--input-type=mod
 const figure = look => run(`
 import { recordingDocument, hashFigure } from './test/unit/look-fingerprint.mjs';
 globalThis.document = recordingDocument();
+(await import('./styles/stick-man/tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
 const { createFigure } = await import('./styles/stick-man/engine/figure.js'), { CATALOG } = await import('./styles/stick-man/kit/cast/catalog.js');
 await import('./styles/stick-man/kit/cast/wardrobe.js'); await (await import('./styles/stick-man/engine/facestyles/index.js')).useFaceStyle();
 const POSE = { neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, armR: { raise: 30 } };

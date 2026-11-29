@@ -154,8 +154,8 @@ async function loadActs(film, parts, named) {
     for (const a of m.acts || [m]) acts.push({ act: a, file: rel });
   }
   if (!acts.length) throw new UsageError(`no reel.js or reel2.js in ${parts.map(p => [film.rel, p].filter(Boolean).join('/')).join(', ')}`);
-  const { SPECS } = await import('/styles/stick-man/engine/play.js');
-  return { acts, rec, SPECS };
+  const { SPECS } = await import('/styles/stick-man/engine/play.js'), { castSpec } = await import('/styles/stick-man/kit/cast/castspecs.js');
+  return { acts, rec, spec: name => castSpec(SPECS, name) };
 }
 
 function sourceLines(root) {
@@ -172,7 +172,7 @@ const near = (name, names) => {
   return [...names].sort((a, b) => d(name, a) - d(name, b))[0];
 };
 
-export function judge({ acts, rec, SPECS }, bible, film) {
+export function judge({ acts, rec, spec }, bible, film) {
   const { byId, provided, cover, places, marks, named } = bible;
   const findings = [], used = new Map(), lib = { clipActions: 0, handActions: 0, clipFrames: 0, handFrames: 0 };
   const find = sourceLines(film.root), filmFiles = filmImports(acts.map(a => a.file), film.root);
@@ -193,7 +193,7 @@ export function judge({ acts, rec, SPECS }, bible, film) {
     const act = a.name ?? file, [F0, F1] = a.frames, inAct = (f0, f1 = f0) => f1 >= F0 && f0 <= F1;
     const actFiles = [find(filmFiles, new RegExp(`name:\\s*'${esc(act)}'`))?.file, file, ...filmFiles];
     for (const [actor, keys] of Object.entries(a.anim || {})) {
-      const body = SPECS[a.cast?.[actor]?.spec]?.motionBody || 'adult', subject = actor;
+      const body = spec(a.cast?.[actor]?.spec)?.motionBody || 'adult', subject = actor;
       const ids = [...new Set(keys.map(k => k.__track).filter(n => n != null))];
       const sources = ids.length ? ids.map(i => ({ input: rec.tracks[i].input, use: rec.tracks[i].use, site: rec.tracks[i].site })) : [{ input: keys, use: [], site: { file, line: null } }];
       const actions = [];

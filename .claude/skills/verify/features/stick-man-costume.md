@@ -10,7 +10,7 @@ costume renders exactly as before.
 - `hoodie:grey`: garment, hood shell from `styles/stick-man/assets/costume/hoodie_grey.glb`, face rim, cowl, two cords.
 - `hoodie:grey:down`: garment, rolled collar, the folded hood pad and the hood bunched round the back of the neck (a
   roll, thickest at the nape); a cap from the spec's `hair` sits on the head.
-- A spec's own `costume` is worn by default (`engine/play.js`: `c.costume ?? SPECS[c.spec].costume`).
+- A spec's own `costume` is worn by default (`engine/play.js` `castFigure`: `c.costume ?? own.costume`, `own` from `SPECS`, else the catalog's `specs`).
 - `?hoodstats` in the page query logs `HOODIE {pen, p99, lag, cord, rimOff, cordPen, cordFly, cordV, ...}` per frame (hood
   up only).
 - The face opening turns with the face (twist weight 0.75 at the skirt, 1 from the cheeks up, less at the throat): the
@@ -21,12 +21,26 @@ costume renders exactly as before.
 
 ## How to get to it (user POV)
 
-In a film's `reel.js`: `import '/styles/stick-man/kit/cast/costume.js'; import '/styles/stick-man/kit/cast/hoodie.js'`, then a
+In a film's `reel.js` (no import: `HOOKS.costume`'s own dresser puts the cast on from the page's catalog, costume then wardrobe then hoodie), a
 cast entry `{ spec: 'ENGINEER', costume: ['hoodie:grey'] }`. Give the spec `hair: []` for the hood up (a hair cap is bigger
 than the hood's clearance).
 
 ## Driving it
 
+- Film layer and trunk parity: `node --test test/unit/stick-outfit-trunk.test.mjs`. A fake film in hm-ep01's shape
+  (`test/fixtures/film-layer/cast.js` takes its own words `star`, `holster`, `nocontact`, `scale:<k>` out before it calls the kit;
+  `wraps.js` stacks four wrappers that patch the MeshStandardMaterial meshes appearing inside `prev`, one picked by `o.name`):
+  every entry's fingerprint matches trunk (0fa277aa), the hoodie's 7 cloth meshes appear inside `prev`, no holster is drawn
+  twice. List order, `hoodie:black`, `hoodie:grey:down`, `holster:R`, `holster` + `holster:L` and `hat:flat` + `cap:police` match
+  trunk too; as a Look, two hats on one head are a LookError.
+- Film strings and the page's random stream: `node --test test/unit/stick-outfit-film.test.mjs`. Every string trunk drew draws
+  the same figure (`hat`, `hat:<rrggbb>`, `nametag:navy`, `cardigan:navy:mustard`); a typo (`hat:cowbo`, `shrit:office`) or
+  `job:nobody` throws unless a film added the name to `KNOWN`; a costume with no catalog throws; the pack's catalog builds
+  JUNE and OFFICER as trunk did; `boot()` loads the catalog with zero draws from the page's `Math.random` (a plain import
+  draws from it: the control). The render proof is a seeded hm-ep01 frame, head against trunk, byte for byte (Pro job).
+- Dressing order: `node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>` renders the four
+  hoodie cases whose import order used to change the picture (`hoodie + scarf@hw`, `hoodie@h-w`, `hoodie down@h-w`,
+  `hoodie + scarf@h-w`), before (the trunk, order as imported) beside after (the catalog: costume, wardrobe, hoodie), 540x960.
 - A sheet: a film with six static figures (hood up at yaw 0/45/90/180, hood down with a red `flatCap`), one direct shot per
   frame, then `node styles/stick-man/tools/render/shot.mjs --film films/<name> --frames 0-5 --w 540 --h 960 --out f_%d.png`.
 - Numbers: add `--query hoodstats=1` on a moving shot and read the `HOODIE` lines: `pen` 0 (m into the body), `p99`

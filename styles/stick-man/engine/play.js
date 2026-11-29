@@ -27,7 +27,8 @@ import { compileTrack, playActor, toPose, MOTION_POSES } from './motion.js';
 import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
-import * as EXTRAS from '#kit/cast/extras.js';
+import { dye } from './dye.js';
+import { dressWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
 import { STORY } from '#kit/props/story.js';
 import { ablate, listLights, frameLights } from '#kit/look/ablate.js';
@@ -36,9 +37,9 @@ import { exposureWarnings } from '#kit/look/exposure.js';
 const ACT_AMP = 1.2;
 Object.assign(MAKE, PHYS, STORY);                               // story props that animate (kit/props/story.js)                                       // physical FX kinds (SETS.md "Physical effects")
 
-// every cast spec exported by kit/cast/extras.js (an object with a name and a shirt) registers itself by its export name
-const dye = EXTRAS.dye;
-export const SPECS = { KAI, TELLER, GUARD, ...Object.fromEntries(Object.entries(EXTRAS).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v) && v.name && v.shirt)) };
+// the cast specs a film names by spec: the engine's own and the film's (kit/film.js person(), rail.js); the catalog's cast
+// Looks (kit/cast/catalog.js: the extras among them) answer a name SPECS does not hold
+export const SPECS = { KAI, TELLER, GUARD };
 const KEYV = new Set(['set', 'pulse', 'shake', 'fire', 'flash', 'sound']);
 const THICK = { b1: 0.045, b2: 0.045, stack: 0.07, note: 0.003 };
 const toB = v => [v.x, -v.z, v.y];
@@ -55,8 +56,18 @@ export function resolveBeatFrame(b, words, fps) {
   return Math.max(0, Math.round(w.t0 * fps) + (b.offset ?? -2));
 }
 
-// opt-in module hooks (kit/cast/costume.js sets HOOKS.costume)
-export const HOOKS = {};
+// HOOKS.costume(S, list, { group, name }) dresses a cast entry that wears a costume: S the figure, list its costume as the
+// reel gives it, group the act's group, name the entry's. Its own is the kit's dresser (figure/outfit.js dressWords on
+// HOOKS.catalog, what boot() is given): every string goes on as the reel gives it, and one no dresser takes throws. A film
+// wraps it for a layer of its own (const prev = HOOKS.costume; HOOKS.costume = (S, list, o) => { prev(S, rest, o); ... }),
+// takes its own strings out first, and sees the kit's meshes appear inside prev. With no catalog a costume throws
+export const HOOKS = {
+  catalog: null,
+  costume: (S, list, o) => {
+    if (!HOOKS.catalog) throw new Error(`cast ${o?.name}: a costume needs the kit's catalog: boot({ film, catalog }) (reel.html passes the kit's own)`);
+    dressWords(S, list, HOOKS.catalog, o);
+  },
+};
 // where a Blender point lands on screen (0..1, y down) for a { pos, aim, lens } camera; null behind it
 function projUV(c, p, aspect) {
   const f = c.aim.map((x, i) => x - c.pos[i]), fl = Math.hypot(...f); if (!fl) return null; const F = f.map(x => x / fl);
@@ -107,6 +118,18 @@ function chain(list, f, val, env, hand = false) {
     if (j > 0 && fd > 0 && hand && !o.fast && f - o.start < fd * 1.35 + 1) return mixHand(go(j - 1), v, (f - o.start + 1) / (fd + 1));
     if (j > 0 && fd > 0 && f - o.start < fd) return mixObj(go(j - 1), v, smoother((f - o.start + 1) / (fd + 1))); return v; };
   return go(i);
+}
+
+// one cast entry's figure: its spec (SPECS, else the catalog's specs: the extras), its glasses (per entry, else per reel, else the
+// spec's own: Q2, rims make every face read as round eyes) and its costume (per entry, else the spec's own, e.g.
+// 'hoodie:grey'), put on by HOOKS.costume
+export function castFigure(name, c, X, group) {
+  const own = SPECS[c.spec] ?? HOOKS.catalog?.specs?.[c.spec];
+  if (!own) throw new Error(`unknown cast spec ${c.spec} (SETS.md, Cast)`);
+  const gl = c.glasses ?? X.glasses, S = makeStick(gl == null ? own : { ...own, glasses: gl }); group.add(S.root);
+  const costume = c.costume ?? own.costume;
+  if (costume) HOOKS.costume(S, costume, { group, name });
+  return S;
 }
 
 async function buildAct(R, X) {
@@ -187,13 +210,9 @@ async function buildAct(R, X) {
   const frameOf = b => resolveBeatFrame(b, words, fps);
   const actors = [], byName = {};
   for (const [name, c] of Object.entries(R.cast)) {
-    if (!SPECS[c.spec]) throw new Error(`unknown cast spec ${c.spec} (SETS.md, Cast)`);
-    // glasses: per cast entry, else per reel (R1.glasses), else the spec's own (Q2: rims make every face read as round eyes)
-    const gl = c.glasses ?? X.glasses, S = makeStick(gl == null ? SPECS[c.spec] : { ...SPECS[c.spec], glasses: gl }); group.add(S.root);
+    const S = castFigure(name, c, X, group);
     S.obstacles = SET.COLLIDE || [];   // the set's solid pieces: hands and held props stop on them (cast.js worldBox)
     S.rest = restOn;                   // what a prop out of the hand lands on: every solid the set built (propobj.js)
-    const costume = c.costume ?? SPECS[c.spec].costume;   // a spec may wear a costume by default (a character's own clothes, e.g. 'hoodie:grey')
-    if (costume) { if (!HOOKS.costume) throw new Error(`cast ${name}: costume needs import '/styles/stick-man/kit/cast/costume.js'`); HOOKS.costume(S, costume, { group, name }); }   // role layers (belt, holster, hat, hoodie)
     const posture = c.posture || 'stand', base = posture === 'sit' ? SIT : STAND;
     const pos = point(c.at).slice(); pos[2] = pos[2] || 0;
     const st = { name, pos, yaw: c.yaw ?? 0, posture, hold: { L: null, R: null }, handW: {}, sling: null, ampScale: c.amp ?? R.actingAmp ?? ACT_AMP };
@@ -911,10 +930,27 @@ const BANK = new Set(['slide', 'thud', 'rustle', 'ting', 'ding', 'whoosh', 'step
   'clunk', 'blip', 'ping', 'sizzle', 'slide_whistle_up', 'flutter', 'wah', 'siren', 'sting',
   'saw', 'chug', 'whistle', 'clack', 'groan', 'boom', 'crowd', 'crank']);   // = tools/run/sound_bank.py BANK (test/unit/stick-sound-bank.test.mjs)
 
-export async function boot({ film, width, height }) {
+// the kit's catalog, a value or a function that loads one (reel.html: kit/cast/catalog.js), loaded after the film's own
+// modules and outside the page's Math.random: the film's modules run in the order they did before the kit had a catalog and
+// draw the same numbers, so a seeded render (tools/render/shot.mjs STICK_SEED) stays the same to the byte
+export async function loadCatalog(catalog) {
+  if (typeof catalog !== 'function') return catalog;
+  const page = Math.random; let s = 1;
+  Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  try { return await catalog(); } finally { Math.random = page; }
+}
+
+// whether a film's cast needs the catalog: an entry that wears a costume (its own or its spec's) or names a spec SPECS does
+// not hold (the extras). A film with neither never loads it (the hoodie fetches its .glb on import)
+export const needsCatalog = acts => acts.some(d => Object.values(d.cast || {}).some(c => c.costume || !SPECS[c.spec] || SPECS[c.spec].costume));
+
+// catalog: what the kit's dresser puts a cast's costume on from (HOOKS.catalog, loadCatalog above), a function loaded only
+// when the film's cast needs it
+export async function boot({ film, width, height, catalog = null }) {
   const R1 = (await import(`/${film}/reel.js`)).default;
   let R2 = null;
   try { R2 = (await import(`/${film}/reel2.js`)).default; } catch (e) { if (e instanceof SyntaxError || !/fetch|module|404/i.test(String(e))) throw e; }
+  if (catalog && (typeof catalog !== 'function' || needsCatalog([R1, ...(R2?.acts || [])]))) HOOKS.catalog = await loadCatalog(catalog);
   const words = (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
   if (!words) throw new Error(`no words.json in ${film}/vo or ${film}`);
   const fps = R1.fps || 30, F0 = R1.frames[0], F1 = R2 ? R2.frames[1] : R1.frames[1];

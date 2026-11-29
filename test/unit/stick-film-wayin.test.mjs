@@ -35,7 +35,7 @@ GLTFLoader.prototype.loadAsync = function (url) {
 };
 
 const F = await import('../../styles/stick-man/kit/film.js');
-const { SPECS, HOOKS } = await import('../../styles/stick-man/engine/play.js');
+const { SPECS } = await import('../../styles/stick-man/engine/play.js'), { putOn } = await import('../../styles/stick-man/kit/cast/catalog.js');
 const { makeStick } = await import('../../styles/stick-man/engine/cast.js');
 const { getClip, expandClips, CLIPS, seatTop } = await import('../../styles/stick-man/motion-lib/index.js');
 
@@ -49,7 +49,7 @@ test('a person whose pairs all fit is registered, on its body, and dressed by th
   assert.equal(SPECS.gran, p.spec); assert.equal(p.spec.motionBody, 'adult'); assert.equal(p.spec.faceAge, 'elder'); assert.deepEqual(p.spec.costume, ['shirt:office:sky', 'cardigan:plum']);
   const c = p.cast({ at: [1, 2, 0], yaw: 90 }); assert.equal(c.spec, 'gran'); assert.deepEqual(c.at, [1, 2, 0]); assert.deepEqual(c.clips, ['Idle_Stand_Loop', 'Move_Walk_Fwd_Loop']); assert.ok(!('costume' in c));
   const n = F.person({ name: 'nan', body: 'elder', age: 'elder', clips: ['Move_Walk_Fwd_Loop'] }); assert.equal(n.spec.motionBody, 'elder'); assert.equal(n.spec.scale, 0.96); assert.equal(n.clip('Move_Walk_Fwd_Loop', { f: 0 }).body, 'elder');
-  const S = makeStick(p.spec); HOOKS.costume(S, p.spec.costume, { group: new THREE.Group() }); assert.deepEqual(S.wardrobe.items, ['shirt:office:sky', 'cardigan:plum']);
+  const S = makeStick(p.spec); putOn(S, p.spec.costume, { group: new THREE.Group() }); assert.deepEqual(S.wardrobe.items, ['shirt:office:sky', 'cardigan:plum']);
 });
 test("a girth is the person's own (heavy would put its 1.9 back) and part of the key the table is asked for", () => {
   assert.equal(F.person(cop()).spec.girth, 1.2); assert.equal(F.person(gran({ name: 'g1' })).spec.girth, undefined);

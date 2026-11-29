@@ -82,7 +82,7 @@ export const GARMENTS = {
       for (const sg of [-1, 1]) add(inked(plate(F, 0, sided([[0.395, 0.074, 0.102], [0.33, 0.038, 0.066], [0.274, 0.0, 0.030], [0.252, 0.0, 0.004]], sg), 0.002, 0.010, 5), wearMat(dk), INK.mid));
       X.pocket = { s0: -0.128, s1: -0.058, top: 0.236 }; pocket(X, c, -0.128, -0.058, 0.236, 0.150); for (const sg of [-1, 1]) pocket(X, c, Math.min(sg * 0.042, sg * 0.130), Math.max(sg * 0.042, sg * 0.130), 0.098, 0.022);
       X.sleeve(c, { to: armOut(X.F) + 2.3, cuff: dk, profile: u => 1.1 + 0.18 * u }); } },
-  coat: { z: 3, colour: (a, b) => colourOf(a === 'doctor' || a === 'lab' ? b : a, UNIFORM.coat), open: vee(0.185, 0.095),
+  coat: { z: 3, colour: (a, b) => colourOf(b, a === 'doctor' || a === 'lab' ? UNIFORM.coat : colourOf(a, UNIFORM.coat)), open: vee(0.185, 0.095),
     paint(p, c, X) { p.hole(X.opening.poly, c); p.line([[0.004, 0.185], [0.004, 0.08]], LINE, ln(c)); for (const sg of [-1, 1]) p.line([[sg * 0.175, 0.37], [sg * 0.15, 0.30]], 0.005, ln(c)); },
     build(X, c) { const { F } = X; lapels(X, c, 0.050, 0.86); for (const y of [0.160, 0.118]) button(X, 0.030, y, tone(c, 0.35), 0.0115);
       X.pocket = { s0: -0.142, s1: -0.072, top: 0.232 }; pocket(X, c, -0.142, -0.072, 0.232, 0.142); X.cover(0.112);
@@ -104,7 +104,7 @@ export const GARMENTS = {
         X.sleeve(c, { cuff: mul(c, 0.72), flare: 0.002 }); return; }
       lapels(X, c, 0.054); for (const s of [-0.048, 0.048]) for (const y of [0.172, 0.118, 0.064]) button(X, s, y, UNIFORM.gold, 0.0125);
       X.sleeve(c, { rings: [UNIFORM.gold, 3], shirt: true }); } },
-  vest: { z: 3, colour: (a, b) => colourOf(a === 'hivis' ? b : a, UNIFORM.hivis), open: vee(0.285, 0.080),
+  vest: { z: 3, colour: (a, b) => colourOf(b, a === 'hivis' ? UNIFORM.hivis : colourOf(a, UNIFORM.hivis)), open: vee(0.285, 0.080),
     paint(p, c, X) { p.hole(X.opening.poly, c); for (const sg of [-1, 1]) p.line([[sg * 0.080, 0.45], [sg * 0.004, 0.285]], LINE, INK_RGB); },
     build(X) { const { F, add } = X, sv = wearMat(UNIFORM.silver);
       for (const [y0, y1] of [[0.078, 0.112], [0.168, 0.202]]) add(inked(sweep(F, [[y0, 0], [y0, 0.006], [y1, 0.006], [y1, 0]], -PI, PI, 96), sv, INK.small));
@@ -191,4 +191,16 @@ export const ITEMS = {
     for (const sg of [-1, 1]) { X.add(inked(plate(F, 0, sided([[neckY(F, 0.5) + 0.002, 0.066, 0.112], [0.33, 0.076, 0.124], [0.26, 0.094, 0.138], [0.20, 0.120, 0.156], [0.155, 0.150, 0.180]], sg), 0.011, 0.022, 5), wearMat(c), INK.mid)); X.add(inked(plate(F, 0, sided([[0.285, 0.082, 0.140], [0.262, 0.086, 0.144]], sg), 0.022, 0.028, 4), wearMat(UNIFORM.silver), INK.small)); }
     X.add(inked(plate(F, 0, [[0.240, -0.104, 0.104], [0.222, -0.106, 0.106]], 0.013, 0.019, 10), wearMat(dk), INK.small)); X.add(inked(plate(F, 0, [[0.246, -0.018, 0.018], [0.216, -0.018, 0.018]], 0.019, 0.026, 3), wearMat(UNIFORM.dark), INK.small));
     X.add(inked(conform(F, new THREE.BoxGeometry(0.25, 0.29, 0.10, 8, 8, 2).translate(0, 0, 0.050), PI, 0.225, 0), wearMat(c), 0.016, { shadow: true })); X.add(inked(plate(F, PI, [[0.376, -0.122, 0.122], [0.27, -0.118, 0.118], [0.252, -0.09, 0.09]], 0.101, 0.108, 8), wearMat(dk), INK.mid)); X.add(inked(plate(F, PI, [[0.205, -0.085, 0.085], [0.105, -0.085, 0.085]], 0.101, 0.118, 8), wearMat(mul(c, 0.72)), INK.mid)); },
+};
+
+// what each layer is called and what its string takes after its name ('shirt:office:sky': a style, then a colour), for
+// the catalog's outfit parts (kit/cast/parts/wear.js). any: the layer's own words and any colour (a palette or uniform
+// name, or rrggbb); only: its own words
+const any = (...values) => ({ values, colours: true }), only = (...values) => ({ values });
+export const LAYER_ARGS = {
+  shirt: ['Áo sơ mi', any('office', 'police', 'work'), any()], scrubs: ['Đồ phẫu thuật', any()], coat: ['Áo khoác dài', any('doctor', 'lab'), any()],
+  jacket: ['Áo khoác', only('chef', 'pilot')], vest: ['Áo gi-lê', any('hivis'), any()], blazer: ['Áo vest', any()], cardigan: ['Áo len cài', any()],
+  sweater: ['Áo len', any()], dress: ['Váy liền', any()], skirt: ['Chân váy', any()], apron: ['Tạp dề', any(), only('low')], scarf: ['Khăn quàng', any()],
+  tie: ['Cà vạt', any('stripe')], stethoscope: ['Ống nghe'], nametag: ['Bảng tên'], badge: ['Huy hiệu', only('police', 'id', 'wings', 'crest')], pens: ['Bút'],
+  epaulettes: ['Cầu vai', any()], dutybelt: ['Thắt lưng công vụ'], backpack: ['Ba lô', any()],
 };

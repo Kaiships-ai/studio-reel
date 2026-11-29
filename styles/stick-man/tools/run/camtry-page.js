@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { boot } from '/styles/stick-man/engine/play.js';
 
 const Q = new URLSearchParams(location.search), W = Number(Q.get('w') || 540), H = Number(Q.get('h') || 960);
-const reel = await boot({ film: Q.get('film'), width: W, height: H });
+const reel = await boot({ film: Q.get('film'), width: W, height: H, catalog: () => import('/styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG) });
 const { stage } = reel, cam = stage.camera, scene = stage.scene, gl = stage.renderer.domElement;
 document.getElementById('view').append(gl);
 const T3 = p => new THREE.Vector3(p[0], p[2] ?? 0, -p[1]);

@@ -1,7 +1,7 @@
 // The wardrobe (Kai 25/11, What if 1 V3: "costumes are too simple", "every character looks the same, old or young, big or
 // small"): job uniforms and everyday clothes as costume layers on any body (motion-lib/bodies.js), sized from the spec's
 // own build (girth, leg length; the head and the whole figure scale with it), never fixed to one body.
-//   import '/styles/stick-man/kit/cast/wardrobe.js'      (it loads costume.js: belt, holster and the old hats still work)
+//   wardrobe(S, items, { group })   what the catalog's wardrobe dresser runs (kit/cast/parts/wear.js), after costume.js's layers
 //   cast: { doc: { spec: 'X', costume: ['job:doctor'] } }                       a job preset (JOBS below)
 //         { spec: 'X', costume: ['shirt:office:sky', 'tie:crimson', 'blazer:navy', 'nametag'] }   layers one by one
 //         { spec: 'X', costume: ['sweater:' + outfit(i), 'scarf:' + outfit(i + 3)] }               a crowd: outfit(i) never repeats a neighbour
@@ -19,10 +19,8 @@
 import * as THREE from 'three';
 import { W_M } from '#engine/cast.js';
 import { css } from '#engine/look.js';
-import { HOOKS } from '#engine/play.js';
 import { PHYS } from '#engine/body.js';
 import { flyOff } from './costume.js';
-import { expand } from './jobs.js';
 import { fitOf, thS, rider, wearMat, sleeve, thinHull, H_T, Y0 } from './wear.js';
 import { drape, lapOut, limbLine, LAP_HAND, LAP_ARM } from './drape.js';
 import { PALETTES, UNIFORM, colourOf, mul } from './palette.js';
@@ -34,10 +32,14 @@ const TW = 1536, TH = 864;
 
 // ---------------------------------------------------------------- presets
 export { JOBS, expand } from './jobs.js';
-const CAPS = ['police', 'pilot', 'scrub'], HATS = ['hard', 'toque'];
-// the layers this file draws (any other item goes on to costume.js / hoodie.js)
+export const CAPS = ['police', 'pilot', 'scrub'], HATS = ['hard', 'toque'];
+// the layers this file draws (costume.js and hoodie.js draw the rest)
 export const LAYERS = [...Object.keys(GARMENTS), ...Object.keys(ITEMS), ...CAPS.map(x => 'cap:' + x), ...HATS.map(x => 'hat:' + x)];
-const mine = it => { const [k, a] = String(it).split(':'); return k === 'hat' ? HATS.includes(a) : k === 'cap' ? CAPS.includes(a) : !!(GARMENTS[k] || ITEMS[k]); };
+// the strings this file draws (the wardrobe dresser's, kit/cast/parts/wear.js)
+export const takes = it => { const [k, a] = String(it).split(':'); return k === 'hat' ? HATS.includes(a) : k === 'cap' ? CAPS.includes(a) : !!(GARMENTS[k] || ITEMS[k]); };
+// the names of a film's own costume layers: a film's HOOKS.costume wrapper adds its names here, and the kit's dresser then
+// leaves a string of that name to the film (engine/figure/outfit.js dressWords). The kit's own layers are its dressers'
+export const KNOWN = new Set();
 
 // ---------------------------------------------------------------- the torso's texture
 // (th, y) -> the torso texture's pixel (cast.js torsoGeo: the lathe's front at u 0.5, v = height / torso height); s = metres
@@ -133,13 +135,3 @@ export function wardrobe(S, items, { group = null } = {}) {
   S.wardrobe = { items: parsed.map(p => p.it), rider: R, drapes, sleeves, hats, group: G, fit: F };
   return S.wardrobe;
 }
-
-// layers other modules draw (costume.js, hoodie.js); a film's own hook adds its names here
-export const KNOWN = new Set(['belt', 'holster', 'hat', 'hoodie']);
-const prev = HOOKS.costume;
-HOOKS.costume = (S, list, o) => {
-  const all = expand(list), rest = all.filter(it => !mine(it)), own = all.filter(mine);
-  for (const it of rest) { const [k, a] = String(it).split(':'); if (!KNOWN.has(k) || (k === 'hat' && !['cowboy', 'flat', 'bowler', 'top'].includes(a))) throw new Error(`costume "${it}": no such layer (${LAYERS.join(', ')}, or ${[...KNOWN].join(', ')})`); }
-  if (rest.length && prev) prev(S, rest, o);
-  if (own.length) wardrobe(S, own, o);
-};

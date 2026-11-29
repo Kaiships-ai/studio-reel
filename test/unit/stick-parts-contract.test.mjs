@@ -15,6 +15,7 @@ import { POSE, shellHash } from './hair-swap.mjs';
 
 globalThis.document = recordingDocument();
 const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
+(await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
 await S_('kit/cast/wardrobe.js');
 const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { specOf } = await S_('kit/cast/legacy.js');
 const stick = await stickBuilder(), { PartCache } = await S_('engine/figure/cache.js');
@@ -64,14 +65,14 @@ test('a bad patch changes nothing and names the field and what it allows', () =>
   const look = fig.look, before = seen(fig.S);
   const r = fig.apply({ parts: { hair: { params: { style: 'mohawk' } } } });
   assert.equal(r.ok, false); assert.equal(r.field, 'parts.hair.params.style'); assert.ok(r.allowed.includes('afro')); assert.match(r.error, /mohawk.*afro/);
-  for (const [bad, field] of [[{ parts: { hat: {} } }, 'parts.hat'], [{ parts: { hair: { params: { tint: 1 } } } }, 'parts.hair.params.tint'], [{ parts: { head: { part: 'curls' } } }, 'parts.head.part'], [{ body: { hair: [] } }, 'body.hair']])
+  for (const [bad, field] of [[{ parts: { cape: {} } }, 'parts.cape'], [{ parts: { hat: {} } }, 'parts.hat.part'], [{ parts: { hair: { params: { tint: 1 } } } }, 'parts.hair.params.tint'], [{ parts: { head: { part: 'curls' } } }, 'parts.head.part'], [{ body: { hair: [] } }, 'body.hair']])
     assert.equal(fig.apply(bad).field, field, JSON.stringify(bad));
   assert.equal(fig.look, look); fig.S.pose2(POSE); assert.deepEqual(seen(fig.S), before);
 });
 
 test('a part that throws leaves the figure and its Look as they were, and its cache hold is let go', () => {
   const boom = definePart({ name: 'boom', slot: 'head', label: 'Boom', params: { on: { kind: 'bool', label: 'On', default: false, cost: 'dress' } }, build: p => { if (p.on) throw new Error('boom'); return new THREE.Group(); } });
-  const cat = defineCatalog({ slots: CATALOG.slots, parts: [...Object.values(CATALOG.parts), boom] }), cache = new PartCache();
+  const cat = defineCatalog({ ...CATALOG, parts: [...Object.values(CATALOG.parts), boom] }), cache = new PartCache();
   const fig = createFigure({ body: BODY, parts: { hair: { part: 'toonHair' }, head: { part: 'boom' } } }, cat, { cache }); fig.S.pose2(POSE);
   const look = fig.look, before = seen(fig.S);
   const r = fig.apply({ parts: { hair: { params: { style: 'afro' } }, head: { params: { on: true } } } });
@@ -87,7 +88,7 @@ test('two figures share one cached hair shape; a figure under a wardrobe hat get
   assert.equal(scalp(A).geometry, scalp(B).geometry, 'one shape, shared');
   assert.equal(cache.refs([...cache.entries.keys()][0]), 2);
   A.S.pose2(POSE); const b0 = (B.S.pose2(POSE), seen(B.S));
-  const C = createFigure({ ...look, body: { ...BODY, costume: ['cap:police'] } }, CATALOG, { cache });
+  const C = createFigure({ ...look, parts: { ...look.parts, ...CATALOG.lookOf({ costume: ['cap:police'] }).parts } }, CATALOG, { cache });
   assert.notEqual(scalp(C).geometry, scalp(A).geometry, 'tucked under the cap: its own copy');
   B.S.pose2(POSE); assert.deepEqual(seen(B.S), b0, 'the cap tucked only its own figure\'s hair');
   A.apply({ parts: { hair: { params: { style: 'afro' } } } });

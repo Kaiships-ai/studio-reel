@@ -1,40 +1,34 @@
 {
- "sha": "9f790f64",
+ "sha": "be3503ba",
  "card": {
-  "garmentLists": 4,
-  "costumeHookWriters": 3,
-  "engineKitImports": 14,
+  "garmentLists": 3,
+  "costumeHookWriters": 0,
+  "engineKitImports": 13,
   "makeStickFiles": 12,
   "longestCastFn": 569,
   "longestCastFnName": "makeStick",
   "specsJsonSafe": 17,
   "specs": 17,
-  "importOrderMatters": 3
+  "importOrderMatters": 0
  },
  "detail": {
   "garmentLists": [
    "styles/stick-man/kit/cast/clothsafe.js",
    "styles/stick-man/kit/cast/compat.js",
-   "styles/stick-man/kit/cast/garments.js",
-   "styles/stick-man/kit/cast/wardrobe.js"
+   "styles/stick-man/kit/cast/garments.js"
   ],
-  "costumeHookWriters": [
-   "styles/stick-man/kit/cast/costume.js",
-   "styles/stick-man/kit/cast/hoodie.js",
-   "styles/stick-man/kit/cast/wardrobe.js"
-  ],
+  "costumeHookWriters": [],
   "engineKitImports": [
    "styles/stick-man/engine/cast.js:10",
    "styles/stick-man/engine/cast.js:9",
    "styles/stick-man/engine/grip.js:8",
    "styles/stick-man/engine/look.js:19",
-   "styles/stick-man/engine/play.js:122",
-   "styles/stick-man/engine/play.js:30",
-   "styles/stick-man/engine/play.js:31",
-   "styles/stick-man/engine/play.js:32",
+   "styles/stick-man/engine/play.js:142",
    "styles/stick-man/engine/play.js:33",
    "styles/stick-man/engine/play.js:34",
-   "styles/stick-man/engine/play.js:539",
+   "styles/stick-man/engine/play.js:35",
+   "styles/stick-man/engine/play.js:36",
+   "styles/stick-man/engine/play.js:555",
    "styles/stick-man/engine/verbs_fx.js:7",
    "styles/stick-man/engine/verbs_fx.js:8",
    "styles/stick-man/engine/verbs_fx.js:9"
@@ -53,13 +47,9 @@
    "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "longestCastFn": "makeStick at engine/cast.js:615",
+  "longestCastFn": "makeStick at engine/cast.js:631",
   "specsJsonSafe": "all",
-  "importOrderMatters": [
-   "hoodie",
-   "hoodie + scarf",
-   "hoodie down"
-  ]
+  "importOrderMatters": []
  },
  "trunk": {
   "sha": "5fdc4945",

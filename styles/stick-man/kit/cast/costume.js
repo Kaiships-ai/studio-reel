@@ -2,14 +2,13 @@
 // move with it: a belt round the waist, a holster with a six-shooter on the hip, a hat that sits on the head and can fly
 // off (x_hatfly from the verb `lose_hat`: an arc up and back, a spin, it lands and lies). Inked like the cast (the same
 // hull), so they read as part of the character, never as set props. Base designs stay as they are when no costume is given.
-//   import '/styles/stick-man/kit/cast/costume.js'
 //   cast: { kip: { spec: 'KAI', costume: ['belt', 'holster', 'hat:flat'] } }   beats: { f, who: 'kip', do: 'lose_hat' }
+//   costume(S, ['belt', 'hat:flat'], { group })   what the catalog's costume dresser runs (kit/cast/parts/costume.js)
 // layers: belt[:rgb hex], holster (on the figure's right hip), holster:L, hat:cowboy | hat:flat | hat:bowler | hat:top (+ :rrggbb)
 import * as THREE from 'three';
 import { solid, lathe, W_M, HEAD_H, HAT_LIFT } from '#engine/cast.js';
 import { toon } from '#engine/look.js';
 import { DEG } from '#engine/mathx.js';
-import { HOOKS } from '#engine/play.js';
 import { ACT } from '#engine/verbs_fx.js';
 import { POSE_VERBS } from '#engine/poses.js';
 
@@ -57,17 +56,21 @@ function hat(kind = 'cowboy', rgb) {
   g.rotation.x = -8 * DEG; return g;
 }
 
-HOOKS.costume = (S, list, { group }) => {
+// the strings costume() draws: a belt and a holster with whatever follows, and a hat of a kind it draws, of none (the cowboy
+// hat) or of an rrggbb (drawn as a bowler: the kind is read first). A hat of another kind ('hat:cowbo') it does not take
+export const HAT_KINDS = ['cowboy', 'flat', 'bowler', 'top'];
+export const takes = it => { const [k, a] = String(it).split(':'); return k === 'belt' || k === 'holster' || (k === 'hat' && (a === undefined || HAT_KINDS.includes(a) || /^[0-9a-f]{6}$/i.test(a))); };
+export function costume(S, list, { group } = {}) {
   const body = S.parts.torso.parent, head = S.parts.head.parent;
   let worn = null, flying = null;
   for (const item of list) {
     const [k, a, b] = String(item).split(':');
     if (k === 'belt') body.add(belt(hex(a)));
     else if (k === 'holster') body.add(holster(a === 'L' ? -1 : 1, hex(a === 'L' ? b : a)));
-    else if (k === 'hat') { worn = hat(a, hex(b)); worn.position.y += HAT_LIFT; head.add(worn); flying = hat(a, hex(b)); flying.visible = false; group.add(flying); }
+    else if (k === 'hat') { worn = hat(a, hex(b)); worn.position.y += HAT_LIFT; head.add(worn); flying = hat(a, hex(b)); flying.visible = false; group?.add(flying); }
   }
   if (worn) flyOff(S, worn, flying);
-};
+}
 // a hat worn on the head (worn) and its twin (flying, in the figure's parent group): lose_hat sends it off
 export function flyOff(S, worn, flying) {
   // the hat flies off: x_hatfly = frames since lose_hat + 1. An arc from where the head stands (the body channel's position

@@ -1,3 +1,4 @@
+// tier: heavy
 // createFigure's review faults (PR #221 round 1), each a behaviour a dashboard sees: a job outfit or a wardrobe call on one
 // figure never writes the hair every figure of the same style shares; a colour param takes only the form its factory
 // takes; a costume hat's flying twin lives under fig.root and never piles up; a costume that throws leaves nothing built
@@ -14,14 +15,15 @@ import { POSE } from './hair-swap.mjs';
 
 globalThis.document = recordingDocument();
 const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
+(await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
 const { wardrobe } = await S_('kit/cast/wardrobe.js');
 const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { PartCache } = await S_('engine/figure/cache.js');
-const { parseLook, LookError } = await S_('engine/figure/look.js'), { definePart, defineCatalog } = await S_('engine/figure/part.js'), { HOOKS } = await S_('engine/play.js');
+const { parseLook, LookError } = await S_('engine/figure/look.js'), { definePart, defineCatalog } = await S_('engine/figure/part.js');
 const { TOON_HAIR } = await S_('kit/cast/parts/hair.js'), { hairShape } = await S_('kit/cast/hair.js'), { lookOf } = await S_('kit/cast/legacy.js');
 const { inspect } = await S_('engine/figure/inspect.js'), { swapSeries, seriesFaults } = await S_('tools/run/swapseries.mjs');
 
 const BODY = CATALOG.cast.GUARD.body;
-const side = (body = BODY) => ({ name: 'faults', body, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } });
+const side = ({ costume, ...body } = BODY, cat = CATALOG) => ({ name: 'faults', body, parts: { hair: { part: 'toonHair', params: { style: 'side' } }, ...(costume && cat.lookOf({ costume }).parts) } });
 const seen = S => (S.pose2(POSE), hashFigure(S).hash);
 const scalp = f => f.S.parts.hair.children[0].children[0];
 const geometries = top => { const out = new Set(); top.traverse(o => o.geometry && out.add(o.geometry)); return [...out]; };
@@ -65,22 +67,19 @@ test('a costume hat\'s flying twin sits under fig.root, and a rebuild and dispos
   assert.equal(group.children.length, 0); assert.ok(second.size > 0, 'dispose() disposes the twin');
 });
 
-test('a costume that throws leaves nothing behind: createFigure and a figure-cost apply dispose the half-built figure', t => {
-  const prev = HOOKS.costume, built = [];
-  HOOKS.costume = (S, list, o) => {
-    prev(S, list.filter(x => x !== 'boom'), o);
-    if (list.includes('boom')) { const own = [...geometries(S.root), ...geometries(o.group)].filter(g => !g.userData.cached); built.push({ S, group: o.group, n: own.length, gone: watchDispose(own) }); throw new Error('boom'); }
-  };
-  t.after(() => { HOOKS.costume = prev; });
+test('a costume that throws leaves nothing behind: createFigure and a figure-cost apply dispose the half-built figure', () => {
+  const built = [], boom = { name: 'boom', takes: it => it === 'boom', put: (S, items, o) => { const own = [...geometries(S.root), ...geometries(o.group)].filter(g => !g.userData.cached); built.push({ S, group: o.group, n: own.length, gone: watchDispose(own) }); throw new Error('boom'); } };
+  const cape = definePart({ name: 'cape', slot: 'cape', label: 'Cape', wear: 'boom', cost: 'figure', read: it => (it === 'boom' ? {} : null), item: () => 'boom' });
+  const cat = defineCatalog({ ...CATALOG, slots: [...CATALOG.slots, 'cape'], parts: [...Object.values(CATALOG.parts), cape], dressers: [...CATALOG.dressers, boom], lookOf: spec => lookOf(spec, cat) });
   const half = b => {
     assert.equal(b.S.root.parent, null, 'never added');
     assert.equal(b.gone.size, b.n, 'every geometry it built disposed');
     assert.equal(b.group.children.length, 0, 'its loose group emptied');
   };
-  assert.throws(() => createFigure(side({ ...BODY, costume: ['cap:police', 'boom'] }), CATALOG), /boom/);
+  assert.throws(() => createFigure(side({ ...BODY, costume: ['cap:police', 'boom'] }, cat), cat), /boom/);
   half(built[0]);
-  const fig = createFigure(side(), CATALOG), S = fig.S, kids = [...fig.root.children];
-  const r = fig.apply({ body: { costume: ['cap:police', 'boom'] } });
+  const fig = createFigure(side(), cat), S = fig.S, kids = [...fig.root.children];
+  const r = fig.apply({ parts: cat.lookOf({ costume: ['cap:police', 'boom'] }).parts });
   assert.deepEqual([r.ok, r.error], [false, 'boom']);
   assert.equal(fig.S, S); assert.deepEqual(fig.root.children, kids, 'the figure as it was');
   half(built[1]);
@@ -151,9 +150,12 @@ test('lookOf reads hair: null as no hair', () => {
   assert.equal(look.opaque, undefined); assert.deepEqual(look.parts, {});
 });
 
-test('a costume with no costume module loaded names kit/cast/costume.js only', t => {
-  const prev = HOOKS.costume; HOOKS.costume = null; t.after(() => { HOOKS.costume = prev; });
-  assert.throws(() => createFigure(side({ ...BODY, costume: ['cap:police'] }), CATALOG), e => /kit\/cast\/costume\.js loaded$/.test(e.message) && !/wardrobe|hoodie/.test(e.message));
+test('a catalog refuses an outfit layer whose dresser it does not hold; a Look wearing a costume list in body wears it in its slots, in place of the outfit it named', () => {
+  assert.throws(() => defineCatalog({ ...CATALOG, parts: Object.values(CATALOG.parts), dressers: CATALOG.dressers.filter(d => d.name !== 'hoodie') }), /hoodie is put on by hoodie, not one of costume, wardrobe/);
+  const look = parseLook({ ...side(), body: { ...BODY, costume: ['cap:police'] } }, CATALOG);
+  assert.deepEqual([look.body.costume, look.parts.hat.part, look.layers], [undefined, 'cap', ['hat']]);
+  const flat = parseLook({ ...side({ ...BODY, costume: ['cap:police'] }), body: { ...BODY, costume: ['hat:flat'] } }, CATALOG);
+  assert.deepEqual([flat.parts.hat.part, flat.layers], ['hat', ['hat']]);
 });
 
 test('the perf-swap schedule: every step a real change, warm on the warm cache, cold on a new one', async () => {
@@ -207,7 +209,7 @@ test('a rebuild and dispose() never dispose the face mark plane and texture ever
 
 test('apply refuses a stage-cost change, and inspect lists a refused pair instead of throwing', () => {
   const P = definePart({ name: 'lamp', slot: 'head', label: 'Lamp', params: { on: { kind: 'bool', label: 'On', default: false, cost: 'stage' } }, build: () => new THREE.Group() });
-  const cat = defineCatalog({ slots: CATALOG.slots, parts: [...Object.values(CATALOG.parts), P], check: CATALOG.check });
+  const cat = defineCatalog({ ...CATALOG, parts: [...Object.values(CATALOG.parts), P] });
   const fig = createFigure({ ...side(), parts: { ...side().parts, head: { part: 'lamp' } } }, cat), r = fig.apply({ parts: { head: { params: { on: true } } } });
   assert.deepEqual([r.ok, r.field], [false, 'parts.head']); assert.equal(fig.look.parts.head.params.on, false);
   fig.dispose();

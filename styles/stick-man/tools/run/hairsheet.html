@@ -18,7 +18,7 @@ import { createStage, lin } from '#engine/look.js';
 import { useFaceStyle } from '#engine/facestyles/index.js';
 import { faceStateAt } from '#engine/acting.js';
 import { mixFace } from '#engine/faces.js';
-import { HOOKS } from '#engine/play.js';
+import { loadCatalog } from '#engine/play.js';
 import { compileTrack, playActor, toPose } from '#engine/motion.js';
 import { getClip, placeClip } from '#motion-lib/index.js';
 import { bodySpec } from '#motion-lib/bodies.js';
@@ -26,6 +26,9 @@ import '#kit/cast/wardrobe.js';
 import { bun } from '#kit/cast/extras.js';
 import { toonHair, HAIR_DRAFTS } from '#kit/cast/hair.js';
 
+// the stage's AO noise comes from the page's Math.random, so a sheet keeps the C1 baseline's draws before it: play.js and
+// wardrobe.js on it, as that page loaded them; the rest of the catalog (the hoodie's .glb) outside it
+const { putOn } = await loadCatalog(() => import('#kit/cast/catalog.js'));
 await useFaceStyle();
 const RUN = new URLSearchParams(location.search).get('run');
 // ?type=: one sheet a type of style, each on its own body (hairsheet_compose.py takes the same type); none: the first six beside today's caps
@@ -54,7 +57,7 @@ const toB = v => [v.x, -v.z, v.y];
 function figure(row, x) {
   const group = new THREE.Group(); stage.scene.add(group);
   const S = makeStick({ ...bodySpec({ name: row.n, shirt: [0.62, 0.62, 0.66], hair: [row.f] }, row.b), ...(FACE_TURN ? { faceTurn: FACE_TURN } : {}) }); group.add(S.root);
-  S.rest = [{ name: 'floor', lo: [-20, -20, -0.1], hi: [20, 20, 0] }]; HOOKS.costume(S, ['sweater:coral'], { group });
+  S.rest = [{ name: 'floor', lo: [-20, -20, -0.1], hi: [20, 20, 0] }]; putOn(S, ['sweater:coral'], { group });
   const name = (() => { for (const n of [...(RUN ? ['Adult_Idle_LookAround_Loop'] : []), 'Idle_Breath_Loop', 'Adult_Idle_Stand_Loop']) { try { getClip(n, row.b); return n; } catch { /* next */ } } })();
   const keys = placeClip({ f: 0, clip: name, body: row.b, times: 3 }, { pos: [x, 0], yaw: 90 }).keys, track = compileTrack(keys, {}, { pos: [x, 0], yaw: 90 }, 'kaiships');
   const fr = playActor(track, 0, keys[keys.length - 1].f + 2);

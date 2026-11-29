@@ -36,13 +36,13 @@ test('control: one colour step on coral moves look:dress and nothing else, and t
 
 test('an approval passes a changed look only when Kai signed it and it names the before|after page, a claude.ai artifact', () => {
   const row = { case: 'look:dress', from: golden.cases['look:dress'], to: coral.cases['look:dress'].hash, page: 'https://claude.ai/artifact/example' };
-  assert.equal(judge(golden, [{ ...row, by: 'Kai' }], { ...head.cases, ...coral.cases }).length, 0, 'a signed row with its page lets the change through');
+  assert.equal(judge(golden, [...approvals, { ...row, by: 'Kai' }], { ...head.cases, ...coral.cases }).length, 0, 'a signed row with its page lets the change through');
   for (const bad of [row, { ...row, by: 'agent' }, { ...row, by: 'Kai', page: '' }, { ...row, by: 'Kai', page: 'looked at it' }, { ...row, by: 'Kai', page: 'https://example.com/artifact/x' }, { ...row, by: 'Kai', from: 'other' }])
-    assert.deepEqual(judge(golden, [bad], { ...head.cases, ...coral.cases }).map(f => f.case), ['look:dress'], JSON.stringify(bad));
+    assert.deepEqual(judge(golden, [...approvals, bad], { ...head.cases, ...coral.cases }).map(f => f.case), ['look:dress'], JSON.stringify(bad));
 });
 
 test('a case dropped from or added to the build fails', () => {
   const { 'look:dress': _gone, ...fewer } = head.cases;
-  assert.deepEqual(judge(golden, [], fewer).map(f => f.why), ['no longer built']);
-  assert.match(judge(golden, [], { ...head.cases, 'look:new': { hash: 'x' } })[0].why, /not in test\/golden/);
+  assert.deepEqual(judge(golden, approvals, fewer).map(f => f.why), ['no longer built']);
+  assert.match(judge(golden, approvals, { ...head.cases, 'look:new': { hash: 'x' } })[0].why, /not in test\/golden/);
 });

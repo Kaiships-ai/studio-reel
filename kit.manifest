@@ -192,6 +192,8 @@ styles/stick-man/kit/util.js
 styles/stick-man/kit/acting/keys.js
 styles/stick-man/kit/cast/costume.js
 styles/stick-man/kit/cast/extras.js
+styles/stick-man/kit/cast/legacy.js
+styles/stick-man/kit/cast/parts/costume.js
 styles/stick-man/kit/cast/handprops.js
 styles/stick-man/kit/fx/burst.js
 styles/stick-man/kit/fx/explain.js
@@ -329,6 +331,9 @@ styles/stick-man/engine/play.js :: \n    // motion blur on very fast camera move
 styles/stick-man/engine/play.js :: \n    // light\.camKey[\s\S]*?SET\.SUN_HALF\); \} :: 
 styles/stick-man/reel.html :: \(set by tools/render/shot\.mjs\) :: (set by tools/pack/render.mjs)
 styles/stick-man/reel.html :: &q=proof \(tools/render/shot\.mjs --tier proof\): the cheap 480p look :: &q=proof: the cheap 480p look
+# no catalog ships (kit/cast/catalog.js loads the wardrobe and the hoodie): the pack's reel dresses with costume.js's layers
+# and names the extras by spec (COSTUME_CATALOG)
+styles/stick-man/reel.html :: import\('\./kit/cast/catalog\.js'\)\.then\(m => m\.CATALOG\) :: import('./kit/cast/parts/costume.js').then(m => m.COSTUME_CATALOG)
 styles/stick-man/engine/play.js :: faceInk: !!FACE_STYLE\.name, \.\.\.\(R1\.look \|\| \{\}\) \}\) :: faceInk: !!FACE_STYLE.name })
 
 [stick_forbid]
