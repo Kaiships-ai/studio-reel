@@ -369,7 +369,7 @@
   ]
  },
  "test/unit/stick-scarf-hoodie.test.mjs": {
-  "secs": 3.3,
+  "secs": 3.9,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",

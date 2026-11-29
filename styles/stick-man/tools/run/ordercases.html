@@ -10,7 +10,8 @@
 // order-cases serves it from this checkout over the trunk's files and its own, for the before|after of each moved case.
 //   ordercases.html?order=h-w&wear=hoodie:grey,scarf:mustard[&view=front|34|side]   (no view: the golden's camera, a little to the figure's left)
 const Q = new URLSearchParams(location.search), ORDER = Q.get('order') || 'wh', WEAR = (Q.get('wear') || '').split(',').filter(Boolean);
-const VIEW = { front: [0, 0.1, 1], 34: [0.75, 0.1, 0.75], side: [1, 0.1, 0] }[Q.get('view')] ?? [0.6, 0.1, 1];
+const VIEWS = { front: [0, 0.1, 1], 34: [0.75, 0.1, 0.75], side: [1, 0.1, 0] }, VIEW = Q.get('view') ? VIEWS[Q.get('view')] : [0.6, 0.1, 1];
+if (!VIEW) throw new Error(`view: one of ${Object.keys(VIEWS).join(', ')}`);
 const MODULES = { wh: ['wardrobe', 'hoodie'], hw: ['costume', 'hoodie', 'wardrobe'], 'h-w': ['hoodie', 'wardrobe'] }[ORDER];
 try {
   for (const m of MODULES) await import(`#kit/cast/${m}.js`);

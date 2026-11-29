@@ -1,6 +1,6 @@
 // tier: heavy
 // A scarf worn with a hoodie lies over the hoodie (Kai 29/11, hoodie + scarf: the drawstrings over the scarf, the scarf cut by
-// the hoodie): no point of the scarf is inside the hoodie's jersey, and no drawstring hangs in front of a scarf end.
+// the hoodie): no point of the scarf is inside the hoodie's jersey (hood down: nor its collar), and no drawstring hangs in front of a scarf end.
 // The scarf alone is the look:sweater + scarf golden case (stick-look-golden), unchanged.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,8 @@ const crossings = (p, d, T) => T.filter(t => ray.set(p, d).intersectTriangle(t[0
 for (const wear of [['hoodie:grey', 'scarf:mustard'], ['hoodie:grey:down', 'scarf:mustard']]) test(`${wear.join(' + ')}: the scarf lies over the jersey, the drawstrings under its ends`, async () => {
   const S = await play(wear, 'adult', 'stand', { to: 4 }); S.root.updateMatrixWorld(true);
   const hoodie = S.root.getObjectByName('hoodie'), head = S.parts.head.getWorldPosition(new THREE.Vector3()), out = p => new THREE.Vector3(p.x - head.x, 0, p.z - head.z).normalize();
-  const jersey = world(hoodie.children.find(m => m.isMesh && m.children.length && m.geometry.attributes.position.count > 5000 && m.geometry.attributes.position.count < 14000)).T;
+  // the jersey, and hood down the collar, pad and bunch (the cloth solids with an ink hull; the hood shell and its black rim left out: they lie over the band)
+  const jersey = hoodie.children.filter(m => m.isMesh && m.children.length && !m.material.isMeshBasicMaterial && m.geometry.attributes.position.count > 1000 && m.geometry.attributes.position.count < 14000).flatMap(m => world(m).T);
   const scarf = [...S.root.getObjectByName('wardrobe').children.filter(m => m.isMesh), ...S.wardrobe.drapes.map(d => d.sheet.mesh)];
   let n = 0; const inside = [];
   for (const m of scarf) for (const p of world(m).P) { n++; if (crossings(p, out(p), jersey) % 2) inside.push(p.y.toFixed(3)); }

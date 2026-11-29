@@ -403,7 +403,19 @@ function garmentR(th, y, down = false) {
 
 // the jersey's surface at angle th (0 = front) and body height y (metres from the hip, kit/cast/wear.js): its [x, z], what a
 // scarf worn over the hoodie lies on
-export const jerseyAt = (th, y, down = false) => { const r = garmentR(th, y + HIP_V * W, down); return [r * Math.sin(th), DEPTH * r * Math.cos(th)]; };
+// (hood down: the jersey or the rolled collar, folded pad and bunch round the neck, whichever stands out further)
+export const jerseyAt = (th, y, down = false) => { const yr = y + HIP_V * W, r = Math.max(garmentR(th, yr, down), down ? downR(th, yr) : 0); return [r * Math.sin(th), DEPTH * r * Math.cos(th)]; };
+// the hood-down pieces' outer elliptic radius by angle and rest height (root metres), 0 where there are none
+const DR_TH = 96, DR_Y0 = 0.95, DR_DY = 0.005, DR_NY = Math.ceil((SH_TOP + 0.1 - DR_Y0) / DR_DY), drBin = th => ((Math.round((th / (2 * Math.PI) + 1) * DR_TH) % DR_TH) + DR_TH) % DR_TH;
+let DR = null;
+function downR(th, y) {
+  if (!DR) { const D = downGeos(), T = new Float32Array(DR_TH * DR_NY);
+    for (const g of [D.pad, D.collar, D.bunch]) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), yy = P.getY(i), z = P.getZ(i), j = Math.floor((yy - DR_Y0) / DR_DY); if (j < 0 || j >= DR_NY) continue;
+      const k = drBin(Math.atan2(x, z / DEPTH)) * DR_NY + j; T[k] = Math.max(T[k], Math.hypot(x, z / DEPTH)); } }
+    DR = new Float32Array(T.length);   // grown one bin each way: no gap between two samples
+    for (let a = 0; a < DR_TH; a++) for (let j = 0; j < DR_NY; j++) { let m = 0; for (let da = -1; da <= 1; da++) for (let dj = -1; dj <= 1; dj++) { const jj = j + dj; if (jj >= 0 && jj < DR_NY) m = Math.max(m, T[((a + da + DR_TH) % DR_TH) * DR_NY + jj]); } DR[a * DR_NY + j] = m; } }
+  const j = Math.floor((y - DR_Y0) / DR_DY); return j < 0 || j >= DR_NY ? 0 : DR[drBin(th) * DR_NY + j];
+}
 
 export function hoodie(S, { down = false } = {}) {
   const root = S.root, torso = S.parts.torso, body = torso.parent, head = S.parts.head.parent;

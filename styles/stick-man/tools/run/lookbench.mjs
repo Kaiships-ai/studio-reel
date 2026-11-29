@@ -230,6 +230,7 @@ async function orderCases() {
     }
   } finally { await browser.close(); }
   fs.writeFileSync(path.join(dir, 'order-cases.json'), JSON.stringify({ machine: os.hostname(), rows }, null, 1) + '\n');
+  if (!rows.length) { console.error(`order-cases: no case wears ${A.only}`); process.exit(1); }
 }
 
 async function perfOutfit() {
