@@ -56,7 +56,41 @@ export const disposeTree = top => top.traverse(o => {
 });
 
 // ------------------------------------------------------------------ outline
+// A hull's arrays depend only on its source's positions, index and t: the same again (an outfit's figure built again, a Tủ
+// click) is rebuilt from the arrays kept from the first, not merged and given normals again (~25 % of an outfit's build), the
+// oldest dropped past HULL_FLOATS. The rest is the source's, as geo.clone() gives it: its class (quay/stage.js headBall and
+// engine/solids.js read it), type, parameters, groups, draw range, name, bounds and its userData (the same object). A rebuild
+// draws as many uuids from Math.random as making it does (two clones): a page's later draws, its AO noise among them, stay put
+const HULLS = new Map(), HULL_FLOATS = 6e6; let hullFloats = 0;
+const hullKey = (pos, idx, t) => { let h = 2166136261; const w = new Uint32Array(pos.buffer, pos.byteOffset, pos.length);
+  for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w[i], 16777619); if (idx) for (let i = 0; i < idx.length; i++) h = Math.imul(h ^ idx[i], 16777619);
+  return `${t}|${pos.length}|${idx?.length ?? -1}|${h >>> 0}`; };
+const same = (a, b) => { if (a === b) return true; if (!a || !b || a.length !== b.length || a.constructor !== b.constructor) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+const kept = g => ({ attrs: Object.entries(g.attributes).map(([k, a]) => [k, a.array.slice(), a.itemSize, a.normalized]), index: g.index && g.index.array.slice() });
+function rebuilt(geo, k) {
+  const g = Reflect.construct(THREE.BufferGeometry, [], geo.constructor); THREE.MathUtils.generateUUID();
+  g.type = geo.type; if (geo.parameters) g.parameters = Object.assign({}, geo.parameters);
+  g.name = geo.name; g.userData = geo.userData; g.morphTargetsRelative = geo.morphTargetsRelative;
+  g.boundingBox = geo.boundingBox && geo.boundingBox.clone(); g.boundingSphere = geo.boundingSphere && geo.boundingSphere.clone();
+  for (const [n, a, size, norm] of k.attrs) g.setAttribute(n, new THREE.BufferAttribute(a.slice(), size, norm));
+  if (k.index) g.setIndex(new THREE.BufferAttribute(k.index.slice(), 1));
+  for (const x of geo.groups) g.addGroup(x.start, x.count, x.materialIndex);
+  g.setDrawRange(geo.drawRange.start, geo.drawRange.count);
+  return g;
+}
 export function hullGeo(geo, t) {
+  const P = geo.attributes.position, pos = P.array, idx = geo.index?.array ?? null;
+  if (P.isInterleavedBufferAttribute || !(pos instanceof Float32Array) || geo.morphAttributes.position?.length) return makeHull(geo, t);
+  const k = hullKey(pos, idx, t), list = HULLS.get(k) || [];
+  const hit = list.find(e => same(e.pos, pos) && same(e.idx, idx));
+  HULLS.delete(k); HULLS.set(k, list);
+  if (hit) return rebuilt(geo, hit.hull);
+  const hull = makeHull(geo, t), K = kept(hull), n = pos.length + (idx?.length ?? 0) + K.attrs.reduce((a, [, x]) => a + x.length, 0) + (K.index?.length ?? 0);
+  list.push({ pos: pos.slice(), idx: idx && idx.slice(), hull: K, n }); hullFloats += n;
+  for (const [key, l] of HULLS) { if (hullFloats <= HULL_FLOATS || key === k) break; for (const e of l) hullFloats -= e.n; HULLS.delete(key); }
+  return hull;
+}
+function makeHull(geo, t) {
   let g = geo.clone();
   for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
   g = mergeVertices(g, 1e-5); g.computeVertexNormals();          // shared normals so the shell never cracks at seams
@@ -747,7 +781,7 @@ export function makeStick(spec) {
   // face only (expression cell, blink, eye slide): the reel runtime sets it after every prop has moved this frame
   // Extra keys: t (frame), age (frames since this expression began), cam (camera, Blender metres: mark cards face it),
   // marks ([[kind, age]] on top of the expression's own; verbs add them through the pose keys x_mark_<kind> = age + 1).
-  // state (acting.js faceStateAt): a continuous face (in-betweened change, visemes, hold drift) drawn instead of expr
+  // state (acting.js faceStateAt): a continuous face (in-betweened change, visemes, hold drift) drawn instead of expr; measure: false (faces.js)
   S.face = (P = {}) => {
     const e = EXPR[P.expr] ? P.expr : 'neutral', E = EXPR[e], t = P.t || 0, age = P.age ?? 99;
     const marks = (E.marks || []).filter(([, life]) => !life || age < life).map(([k]) => [k, age]);
@@ -769,7 +803,7 @@ export function makeStick(spec) {
       else { card2d.position.copy(d).multiplyScalar(HA * 1.02); card2d.lookAt(B(...P.cam)); S.faceRoll = 0; }
     } else { card2d.visible = false; S.faceRoll = 0; }
     face.visible = !P.cam;
-    FR.draw(e, blink, t, marks, P.cam ? B(...P.cam) : null, mx ? mx.F : null, slide);
+    FR.draw(e, blink, t, marks, P.cam ? B(...P.cam) : null, mx ? mx.F : null, slide, P.measure !== false);
     S.facePlate = spec.faceTop == null ? null : spec.faceEdge ? 'cap' : 'hood';
     S.faceStats = FR.stats; S.faceVis = slide ? +slide[2].toFixed(3) : 1;   // how much of the face the lens sees (0 = the back of the head)
     S.faceSlide = slide ? slide.map(v => +v.toFixed(3)) : null;   // [face yaw, dy, vis, sin(elevation)] for the dbg rows

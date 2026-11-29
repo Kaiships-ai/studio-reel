@@ -569,11 +569,13 @@ export function faceRig(headW, opt = {}) {
     // instead of the named expression (redrawn whenever one of its numbers moves, i.e. a new drawing per frame of a change)
     // slide = [yaw (rad), dy (W), alpha]: the flat 2D face (cast.js S.face) turned round the ball of the head by yaw,
     // strip by strip, clipped by the head's outline; alpha 0 = the back of the head
-    draw(expr, blink, t, marks, cam, F = null, slide = null) {
+    // measure false: stats.mouth and stats.stretch are not measured (null): they read the drawing back, 2-2.5 ms a redraw,
+    // for the gates only (the Quầy's stage, quay/stage.js)
+    draw(expr, blink, t, marks, cam, F = null, slide = null, measure = true) {
       const E = EXPR[expr] || EXPR.neutral, live = !!(E.skin?.tears || F?.skin?.tears > 0.03);
       const fk = F ? JSON.stringify(F, (n, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v) : expr;
       const sl = slide ? slide.map(v => Math.round(v * 500) / 500) : null;
-      const k = `${fk}|${blink}|${live ? Math.floor(t / 2) : 0}|${sl ? sl.join(',') : ''}`;
+      const k = `${fk}|${blink}|${live ? Math.floor(t / 2) : 0}|${sl ? sl.join(',') : ''}${measure ? '' : '|u'}`;
       if (k !== key) {
         key = k;
         const paint = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 512, 512); g.setTransform(512, 0, 0, -512, 256, 256);
@@ -583,8 +585,8 @@ export function faceRig(headW, opt = {}) {
             : opt.top - (opt.topSide || 0) * Math.min(1, turn / 0.3) - (opt.topUp || 0) * Math.max(0, sl ? sl[3] || 0 : 0);
           const o2 = { ...opt, top: top ?? opt.top, sl };   // (sl: a face style may answer the turn itself)
           if (F) drawFaceState(g, F, blink, t, o2); else drawFace(g, expr, blink, t, o2); };
-        paint(); stats.mouth = darkMouth(); stats.key = k.length > 64 ? hashKey(k) : k;   // measured on the face itself, not where it turned
-        stats.stretch = 1; stats.lag = 0;
+        paint(); stats.mouth = measure ? darkMouth() : null; stats.key = k.length > 64 ? hashKey(k) : k;   // measured on the face itself, not where it turned
+        stats.stretch = measure ? 1 : null; stats.lag = 0;
         if (sl && (sl[0] || sl[1] || sl[2] < 1)) {
           // the face drawn on the ball of the head (asset 2.4): each vertical strip of the flat drawing sits at its own
           // longitude, turned by the face's yaw (sl[0], rad), so features squeeze as they go round, the far eye slides
@@ -594,8 +596,8 @@ export function faceRig(headW, opt = {}) {
           const SW = FACE_STYLE.name && STYLE_DRAW[(F || E).style]?.wrap, yw = SW ? SW({ ...opt, sl }) : sl[0];
           stats.lag = Math.abs(sl[0]) - Math.abs(yw);
           og.clearRect(0, 0, 512, 512); og.drawImage(cv, 0, 0);
-          const od = og.getImageData(0, 0, 512, 512).data, inked = new Uint8Array(512);
-          for (let i = 3; i < od.length; i += 4) if (od[i] > 32) inked[((i - 3) >> 2) & 511] = 1;
+          const inked = measure && new Uint8Array(512);
+          if (measure) { const od = og.getImageData(0, 0, 512, 512).data; for (let i = 3; i < od.length; i += 4) if (od[i] > 32) inked[((i - 3) >> 2) & 511] = 1; }
           g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 512, 512);
           if (sl[2] > 0.01) {
             g.save(); g.beginPath(); g.ellipse(256, 256, 0.462 * 512, 0.432 * 512, 0, 0, Math.PI * 2); g.clip();
@@ -620,7 +622,7 @@ export function faceRig(headW, opt = {}) {
               }
               const x0 = xs[i], x1 = xs[i + 1]; if (x0 == null || x1 == null || x1 - x0 < 1) continue;
               g.globalAlpha = Math.min(1, (z - Z0) / ZR) * sl[2];
-              if (g.globalAlpha >= 0.5 && inked.subarray(Math.floor(px(u0)), Math.ceil(px(u1))).some(Boolean)) {
+              if (measure && g.globalAlpha >= 0.5 && inked.subarray(Math.floor(px(u0)), Math.ceil(px(u1))).some(Boolean)) {
                 const um = (u0 + u1) / 2, am = Math.asin(um / R);
                 stats.stretch = Math.max(stats.stretch, Math.cos(am + yw) / Math.cos(am));
               }

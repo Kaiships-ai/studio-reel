@@ -485,10 +485,13 @@ export function createStage({ width, height, faceInk = false, exposure = 0.88, i
     aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
     // soft fx sprites (flames, puffs) must not enter the AO g-buffer: drawn there with the pass's normal override they are
     // solid quads, and the AO darkens a rectangle round every flame (Kai caught it on kai-chilli v3)
+    // (and the sun's shadow map is not drawn again for it: the render pass just drew it from the same scene, and the g-buffer's
+    // override material never reads it; it was the frame's second 4096 shadow map)
     const gbuf = aoPass.renderOverride.bind(aoPass);
     aoPass.renderOverride = (...a) => {
       const hid = []; scene.traverse(o => { if (o.visible && (o.isSprite || o.userData.noPrepass || o.material?.userData?.noPrepass)) { o.visible = false; hid.push(o); } });
-      gbuf(...a); for (const o of hid) o.visible = true;
+      const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+      try { gbuf(...a); } finally { renderer.shadowMap.autoUpdate = au; for (const o of hid) o.visible = true; }
     };
     composer.addPass(aoPass); stage.ao = aoPass; }
   const faceSave = new SavePass(new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType }));
