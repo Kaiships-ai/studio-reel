@@ -331,12 +331,12 @@ export async function mountCloset(root, Q) {
     __shelves: () => SH.map(s => ({ id: s.id, count: count(s), tiles: s.groups.flatMap(g => g.tiles.map(t => t.id)) })),
     __thumbsIdle: () => new Promise(ok => { if (!pumping && !pending().length) ok(); else { idle.push(ok); pump(); } }),
     // the live figure beside a fresh build of its Look: no part cache shared, no drape settle read (pixels that differ)
-    __fresh: async () => {
+    __fresh: async (pics = false) => {
       const a = window.__grab(), cache = new PartCache(); let f;
       SETTLES.on = false;
       try { f = createFigure(look(), CATALOG, { cache }); st.add(f.root); fig.root.visible = false; st.show(f.S); } finally { SETTLES.on = true; }
       const b = st.grab(); f.root.removeFromParent(); f.dispose(); cache.clear(); fig.root.visible = true; show();
-      return diff(a, b);
+      return pics ? { n: await diff(a, b), a, b } : diff(a, b);
     },
   });
   window.__ready = true;

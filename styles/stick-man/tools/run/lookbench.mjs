@@ -541,6 +541,7 @@ async function quayVideo() {
 
 // ---------------------------------------------------------------- the Quầy's Thiết kế (Q2)
 const BARE = encodeURIComponent(JSON.stringify({ name: 'Spoony', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }));
+const canon = x => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(j => [j, v[j]])) : v));
 const design = (p, fn, ...a) => p.evaluate(([f, args]) => window.__design[f](...args), [fn, a]);
 // a real mouse drag on a range input, from where its thumb stands to frac of its track
 async function dragSlider(p, id, frac, { steps = 40, release = true } = {}) {
@@ -582,24 +583,26 @@ async function designLanes() {
   for (const q of ['tab=design', `tab=design&look=${BARE}`]) await quayPage(dir, q, DESK, async p => {
     for (const c of (await design(p, 'controls')).filter(x => x.live)) {
       const rows2 = await design(p, 'drag', c.id, 40), end = rows2.at(-1).ui; await design(p, 'release', c.id, end);
-      const v = (await ctl(p, c.id)).value, d = await fresh(p);
-      live.push({ id: `${q.includes('look') ? 'bare' : 'doctor'} ${c.id}`, ok: v === end && d === 0 && rows2.every(r => r.applied), diff: d, png: await stageShot(p), label: `${q.includes('look') ? 'trần' : 'doctor'} · ${c.label} → ${end} · ${d === 0 ? 'khớp dựng mới' : `lệch ${d} px`}` });
+      const v = (await ctl(p, c.id)).value, f = await p.evaluate(() => window.__fresh(true)), d = f.n, who = q.includes('look') ? 'bare' : 'doctor';
+      if (d) for (const [k, u] of [['live', f.a], ['fresh', f.b]]) fs.writeFileSync(path.join(dir, `tk-live-${who}-${c.id}-${k}.png`), Buffer.from(u.split(',')[1], 'base64'));
+      await design(p, 'release', c.id, c.value); const back = await fresh(p);   // (each control measured alone: set back before the next)
+      live.push({ id: `${who} ${c.id}`, ok: v === end && d === 0 && back === 0 && rows2.every(r => r.applied), diff: d, back, png: await stageShot(p), label: `${who === 'bare' ? 'trần' : 'doctor'} · ${c.label} → ${end} · ${d === 0 ? 'khớp dựng mới' : `lệch ${d} px`}` });
     }
   });
   await collage(path.join(dir, 'tk-live.png'), 'Mọi thanh «đổi ngay»: kéo 40 khung, thả, so với dựng mới', live);
-  lane('2 tk-live', live.length >= 6 && live.every(x => x.ok), { controls: live.map(x => `${x.id} ${x.ok ? 'khớp' : x.diff}`) });
+  lane('2 tk-live', live.length >= 6 && live.every(x => x.ok), { controls: live.map(x => `${x.id} ${x.ok ? 'khớp' : `${x.diff} (back ${x.back})`}`) });
   // lane 4: each preset clicked, the figure its catalog Look
   await quayPage(dir, 'tab=design', DESK, async p => {
     const P = await design(p, 'presets'), got = [];
     for (const q of [...P.slice(1), P[0]]) {
       await p.locator(`#pb [data-pre="${q.id}"]`).click(); await p.waitForFunction(() => !window.__state().busy, null, { timeout: 120000 }); await p.waitForTimeout(50);
-      const s = await state(p), d = await fresh(p), same = JSON.stringify(s.look) === JSON.stringify(q.look);
+      const s = await state(p), d = await fresh(p), same = canon(s.look) === canon(q.look);
       got.push({ id: q.id, ok: same && d === 0 && !s.err, png: await stageShot(p), label: `${q.id} · ${same ? 'đúng Look' : 'KHÁC Look'} · ${d === 0 ? 'khớp dựng mới' : `lệch ${d} px`}`, diff: d, same, err: s.err?.why });
     }
     await collage(path.join(dir, 'tk-presets.png'), `${P.length} mẫu có sẵn: bấm từng mẫu, nhân vật thành đúng Look trong danh mục`, got);
     lane('4 tk-presets', got.length === P.length && got.every(g => g.ok), { presets: got.map(g => `${g.id} ${g.ok ? 'khớp' : `${g.same ? '' : 'look '}${g.diff ?? ''} ${g.err ?? ''}`}`) });
     // lane 5: a designed Look saved (the button's download), opened in a new tab: the same Look, the same pixels
-    await p.locator('#pb [data-pre="BOSS"]').click(); await p.waitForFunction(() => !window.__state().busy);
+    await p.locator('#pb [data-pre="BRAM"]').click(); await p.waitForFunction(() => !window.__state().busy);
     await design(p, 'drag', 'hair.col', 30); await design(p, 'release', 'hair.col', (await ctl(p, 'hair.col')).value);
     const dl = p.waitForEvent('download'); await p.locator('[data-save]').click(); const file = await dl, saved = fs.readFileSync(await file.path(), 'utf8');
     const json = await design(p, 'json'), a = await p.evaluate(() => window.__grab());
