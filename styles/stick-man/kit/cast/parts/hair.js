@@ -1,7 +1,8 @@
-// The hair parts (slot hair). toonHair keeps its shape in the part cache: a style's mass and locks are built once and
-// dressed in each figure's colour, and painted again in place when only the colour moves (a slider); the older closures (curls, hairCap, bun) are built whole each time.
+// The hair parts (slot hair). toonHair and curls keep their shape in the part cache: a style's mass and locks (curls' mass
+// for a tilt) are built once and dressed in each figure's colour; a toon hair is painted again in place when only the colour
+// moves (a slider). The older closures (hairCap, bun) are built whole each time.
 import { definePart } from '#engine/figure/part.js';
-import { curls, hairCap } from '#engine/cast.js';
+import { curls, curlsDress, curlsShape, hairCap } from '#engine/cast.js';
 import { HAIR_STYLES, hairDress, hairRecolour, hairShape, toonHair } from '../hair.js';
 import { bun } from '../extras.js';
 import { fromFactory } from '../legacy.js';
@@ -23,9 +24,16 @@ export const TOON_HAIR = definePart({
   legacy: p => toonHair(p.style, p.col ?? undefined),
 });
 
+const CURLS = curls().params;
 export const HAIR_PARTS = [
   TOON_HAIR,
-  fromFactory({ name: 'curls', slot: 'hair', label: 'Tóc xoăn', factory: curls, params: { col: colour, tilt } }),
+  definePart({
+    name: 'curls', slot: 'hair', label: 'Tóc xoăn',
+    params: { col: { ...colour, default: CURLS.col, cost: 'dress' }, tilt: { ...tilt, default: CURLS.tilt, cost: 'dress', shape: true } },
+    shape: p => curlsShape(p.tilt),
+    dress: (sh, p) => curlsDress(sh, p.col),
+    legacy: p => curls(p.col, p.tilt),
+  }),
   fromFactory({ name: 'hairCap', slot: 'hair', label: 'Tóc ngắn', factory: hairCap, params: { col: colour, tilt } }),
   fromFactory({ name: 'bun', slot: 'hair', label: 'Búi tóc', factory: bun, params: { col: colour, tilt } }),
 ];

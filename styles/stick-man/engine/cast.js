@@ -128,25 +128,33 @@ function massGeo(balls, mask, tilt, soft = 0) {
   g.deleteAttribute('uv');
   const m = mergeVertices(g, 1e-6); m.computeVertexNormals(); return m;
 }
+// curls' shape, colour-free: the mass and its ink hull (kit/cast/parts/hair.js keeps it in the part cache by tilt)
+export function curlsShape(tilt = 18) {
+  const balls = [], t = -tilt * DEG, c = Math.cos(t), s = Math.sin(t);
+  const add = (lat, lon, r, out) => { const p = ell(lat, lon, out); balls.push([p.x, p.y * c - p.z * s, p.y * s + p.z * c, r]); };
+  for (let i = 0; i < 12; i++) add(42 * DEG, (i * 30 + 15) * DEG, 0.17 * W * (1 + 0.10 * Math.sin(i * 2.1)), -0.03 * W);
+  for (let i = 0; i < 8; i++) add(62 * DEG, (i * 45) * DEG, 0.17 * W, -0.04 * W);
+  for (let i = 0; i < 4; i++) add(80 * DEG, (i * 90 + 45) * DEG, 0.16 * W, -0.05 * W);
+  for (let i = 0; i < 9; i++) add(10 * DEG, (100 + i * 20) * DEG, 0.16 * W, -0.04 * W);   // down the back, under the band
+  for (let i = 0; i < 7; i++) add(-14 * DEG, (120 + i * 20) * DEG, 0.15 * W, -0.05 * W);
+  for (let i = 0; i < 5; i++) add(-34 * DEG, (140 + i * 20) * DEG, 0.13 * W, -0.06 * W);
+  // above the band everywhere; below it only at the back and sides (the face stays clear)
+  const mask = (lat, lon) => { const L = lat / DEG, O = Math.abs(lon) / DEG;
+    return Math.max(sm(33, 39, L), sm(88, 102, O) * sm(-48, -40, L), sm(74, 86, O) * sm(2, 9, L)); };
+  // one smooth sculpted mass (reference hair is a clean solid shape, never a pile of balls): a soft union of the curls,
+  // its hull from rounded valleys: no folds, no inner lines
+  const geo = massGeo(balls, mask, -t, 0.034 * W);
+  return { geo, hull: hullGeo(geo, INK_T) };
+}
+// curls on their shape in one colour. No received shadow: the bumps would self-shadow into acne
+export function curlsDress(sh, col) {
+  const mop = new THREE.Mesh(sh.geo, hairMat(col)); mop.castShadow = true; mop.receiveShadow = false;
+  const h = new THREE.Mesh(sh.hull, hullMat); h.castShadow = false; h.receiveShadow = false; mop.add(h);
+  const g = new THREE.Group(); g.add(mop);
+  return g;
+}
 export function curls(col = [0.45, 0.25, 0.12], tilt = 18) {
-  return Object.assign(() => {
-    const balls = [], t = -tilt * DEG, c = Math.cos(t), s = Math.sin(t);
-    const add = (lat, lon, r, out) => { const p = ell(lat, lon, out); balls.push([p.x, p.y * c - p.z * s, p.y * s + p.z * c, r]); };
-    for (let i = 0; i < 12; i++) add(42 * DEG, (i * 30 + 15) * DEG, 0.17 * W * (1 + 0.10 * Math.sin(i * 2.1)), -0.03 * W);
-    for (let i = 0; i < 8; i++) add(62 * DEG, (i * 45) * DEG, 0.17 * W, -0.04 * W);
-    for (let i = 0; i < 4; i++) add(80 * DEG, (i * 90 + 45) * DEG, 0.16 * W, -0.05 * W);
-    for (let i = 0; i < 9; i++) add(10 * DEG, (100 + i * 20) * DEG, 0.16 * W, -0.04 * W);   // down the back, under the band
-    for (let i = 0; i < 7; i++) add(-14 * DEG, (120 + i * 20) * DEG, 0.15 * W, -0.05 * W);
-    for (let i = 0; i < 5; i++) add(-34 * DEG, (140 + i * 20) * DEG, 0.13 * W, -0.06 * W);
-    // above the band everywhere; below it only at the back and sides (the face stays clear)
-    const mask = (lat, lon) => { const L = lat / DEG, O = Math.abs(lon) / DEG;
-      return Math.max(sm(33, 39, L), sm(88, 102, O) * sm(-48, -40, L), sm(74, 86, O) * sm(2, 9, L)); };
-    // hull from rounded valleys: no folds, no inner lines. No received shadow: the bumps would self-shadow into acne.
-    // one smooth sculpted mass (reference hair is a clean solid shape, never a pile of balls): a soft union of the curls
-    const mop = solid(massGeo(balls, mask, -t, 0.034 * W), hairMat(col), INK_T, massGeo(balls, mask, -t, 0.034 * W)); mop.receiveShadow = false;
-    const g = new THREE.Group(); g.add(mop);
-    return g;
-  }, { part: 'curls', params: { col, tilt } });
+  return Object.assign(() => curlsDress(curlsShape(tilt), col), { part: 'curls', params: { col, tilt } });
 }
 export function hairCap(col = [0.30, 0.19, 0.12], tilt = 20) {
   return Object.assign(() => {
