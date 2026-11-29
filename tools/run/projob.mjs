@@ -1,5 +1,5 @@
 // Mac Pro jobs on pueue (docs/pro-queue.md):
-//   node tools/run/projob.mjs add --id <id> --kind gpu|cpu|light --sha <sha> --film <film> [--timeout <min>] [--by <who>] -- <cmd> [args, {out} = the job's out folder]
+//   node tools/run/projob.mjs add --id <id> --kind gpu|cpu|light --sha <sha> --film <film> [--timeout <min>] [--by <who>] [--heavy] -- <cmd> [args, {out} = the job's out folder]
 //   node tools/run/projob.mjs status | setup
 //   exec <id> (the task) and done <task id> (the daemon's callback): pueued runs these
 import { spawn, spawnSync } from 'node:child_process';
@@ -40,7 +40,7 @@ export const withOut = (args, out) => args.map(a => a.replaceAll('{out}', out));
 export function parse(argv) {
   const at = argv.indexOf('--'), cmd = at < 0 ? [] : argv.slice(at + 1);
   const { values: v } = parseArgs({ args: at < 0 ? argv : argv.slice(0, at), strict: true,
-    options: Object.fromEntries(['id', 'kind', 'sha', 'film', 'timeout', 'by'].map(k => [k, { type: 'string' }])) });
+    options: { ...Object.fromEntries(['id', 'kind', 'sha', 'film', 'timeout', 'by'].map(k => [k, { type: 'string' }])), heavy: { type: 'boolean' } } });
   const timeout = v.timeout === undefined ? GROUPS[v.kind]?.timeout : Number(v.timeout);
   const bad = [
     !/^[a-z0-9][a-z0-9-]{0,39}$/.test(v.id ?? '') && '--id: [a-z0-9-], at most 40 characters, e.g. c3-hairswap-1405',
@@ -51,7 +51,7 @@ export function parse(argv) {
     !cmd.length && 'give the command after --',
   ].filter(Boolean);
   if (bad.length) throw new Error(bad.join('\n'));
-  return { id: v.id, kind: v.kind, sha: v.sha, film: v.film, timeout, by: v.by || userInfo().username, cmd };
+  return { id: v.id, kind: v.kind, sha: v.sha, film: v.film, timeout, by: v.by || userInfo().username, heavy: !!v.heavy, cmd };
 }
 
 export function claim(repo, job) {
@@ -139,8 +139,28 @@ async function exec(repo, id) {
   if (stopped) return finish(1, 'stopped during the slot reset, the job did not start');
   save(dir, { ...job, slot: slotName });
   child = spawn(job.cmd[0], withOut(job.cmd.slice(1), job.out), { cwd: slot, env: { ...noGitEnv(), JOB_ID: id, JOB_OUT: job.out }, stdio: ['ignore', log, log] });
+  if (FANNED.includes(job.kind)) try { fan(repo, 'start', { heavy: job.heavy, job: id, reason: `${id} started${job.heavy ? ' --heavy' : ''}` }); } catch (e) { say(`fan: ${e.message}`); }
   child.on('error', e => finish(127, `could not start: ${e.message}`));
   child.on('close', (code, sig) => finish(code ?? 128 + constants.signals[sig], `exit ${code ?? sig}`));
+}
+
+// the fan (docs/pro-queue.md): on when a gpu or cpu job starts beside another or is --heavy, off when both groups are empty
+const FANNED = ['gpu', 'cpu'];
+export function fanNext({ event, running, heavy, last }) {
+  if (event === 'start') return (running >= 2 || heavy) && last !== 'on' ? 'on' : 'none';
+  return running === 0 && last !== 'off' ? 'off' : 'none';
+}
+export const fanned = (st, states) => Object.values(st.tasks).filter(t => FANNED.includes(t.group) && states.includes(stateOf(t))).length;
+export const lastFan = file => { const m = existsSync(file) && [...readFileSync(file, 'utf8').matchAll(/"event":"fan_(on|off)"/g)].pop(); return m ? m[1] : undefined; };
+export function fan(repo, event, { heavy = false, job, reason, run = pueue, hook = join(homedir(), '.projob/fan') } = {}) {
+  if (!existsSync(hook)) return 'none';
+  const st = daemon(run), file = join(index(repo), 'board.jsonl');
+  const running = fanned(st, event === 'start' ? ['Running', 'Paused'] : ['Running', 'Paused', 'Queued']);
+  const next = fanNext({ event, running, heavy, last: lastFan(file) });
+  if (next === 'none') return next;
+  const r = call(hook, [next]), ok = r.status === 0;
+  writeFileSync(file, JSON.stringify({ ts: new Date().toISOString(), who: 'projob', event: ok ? `fan_${next}` : 'fan_error', job, reason: ok ? reason : `${hook} ${next}: exit ${r.status ?? r.error?.code}` }) + '\n', { flag: 'a' });
+  return ok ? next : 'error';
 }
 
 export function done(taskId, run = pueue) {
@@ -149,6 +169,7 @@ export function done(taskId, run = pueue) {
   const o = outcome(t), d = jobDir(checkout, t.label);
   rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
   writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
+  if (FANNED.includes(t.group)) fan(checkout, 'end', { job: t.label, reason: `${t.label} ended, gpu and cpu empty`, run });
 }
 
 export const drift = st => Object.entries(GROUPS).filter(([g, { parallel }]) => st.groups[g]?.parallel_tasks !== parallel)
