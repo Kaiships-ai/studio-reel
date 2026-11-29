@@ -271,7 +271,7 @@
   ]
  },
  "test/unit/stick-outfit-film.test.mjs": {
-  "secs": 2.2,
+  "secs": 2,
   "guards": [
    "kit",
    "styles/stick-man",

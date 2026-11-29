@@ -90,3 +90,9 @@ test('fits.mjs checks the strings a film\'s wrapper hands the kit, not the film\
   try { assert.deepEqual([reachesKit(play.HOOKS, 'cop'), reachesKit(play.HOOKS, 'star')], [['job:police'], []]); } finally { play.HOOKS.costume = prev; }
   assert.equal(costumeFault(CATALOG)('job:police'), null);
 });
+
+test('an outfit part costs figure: one without it is refused, as a dress swap would leave the old layer on', async () => {
+  const { definePart } = await S_('engine/figure/part.js'), base = { name: 'x', slot: 'x', label: 'X', wear: 'costume', read: () => ({}), item: () => 'belt', params: {} };
+  assert.throws(() => definePart(base), /costs figure/);
+  assert.doesNotThrow(() => definePart({ ...base, cost: 'figure' }));
+});

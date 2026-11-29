@@ -36,6 +36,7 @@ export function definePart(def) {
   if (def.wear === undefined && (shaped ? typeof def.dress !== 'function' || def.build : typeof def.build !== 'function')) throw new Error(`${name}: either build(p), or shape(p) and dress(shape, p)`);
   if (def.cost !== undefined && !COSTS.includes(def.cost)) throw new Error(`${name}: cost is one of ${COSTS.join(', ')}`);
   if (def.wear !== undefined && !(typeof def.wear === 'string' && typeof def.read === 'function' && typeof def.item === 'function')) throw new Error(`${name}: an outfit layer names its dresser (wear) and has read(item) and item(p)`);
+  if (def.wear !== undefined && def.cost !== 'figure') throw new Error(`${name}: an outfit layer costs figure (nothing worn comes off a figure)`);
   for (const [k, d] of Object.entries(params)) {
     param(name, k, d);
     if (d.shape && !shaped) throw new Error(`${name}.params.${k}: shape params need shape()`);
