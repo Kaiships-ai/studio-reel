@@ -15,14 +15,18 @@ import { createStage, lin } from '#engine/look.js';
 import { useFaceStyle } from '#engine/facestyles/index.js';
 import { faceStateAt } from '#engine/acting.js';
 import { mixFace } from '#engine/faces.js';
+import { loadCatalog } from '#engine/play.js';
 import { compileTrack, playActor, toPose } from '#engine/motion.js';
 import { propPlan } from '#engine/propobj.js';
 import { ALL, placeClip } from '#motion-lib/index.js';
 import { BODIES, bodySpec } from '#motion-lib/bodies.js';
 import '#motion-lib/props.js';
-import { putOn } from '#kit/cast/catalog.js';
+import '#kit/cast/wardrobe.js';
 import { CELLS, PLACE_OF } from '#kit/cast/sheetcells.js';
 
+// the stage's AO noise comes from the page's Math.random, so a sheet keeps the C1 baseline's draws before it: play.js and
+// wardrobe.js on it, as that page loaded them; the rest of the catalog (the hoodie's .glb) outside it
+const { putOn } = await loadCatalog(() => import('#kit/cast/catalog.js'));
 await useFaceStyle();
 const W = innerWidth, H = innerHeight;
 const stage = createStage({ width: W, height: H, faceInk: true, ao: 0.5, aoRadius: 0.4, shadowRadius: 2, sat: 1.0, con: 1.05, vig: 0, bloom: 0.04, hot: 0.1, ink: 2.4, shafts: 0 });
