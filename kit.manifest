@@ -331,6 +331,8 @@ styles/stick-man/engine/play.js :: \n    // motion blur on very fast camera move
 styles/stick-man/engine/play.js :: \n    // light\.camKey[\s\S]*?SET\.SUN_HALF\); \} :: 
 styles/stick-man/reel.html :: \(set by tools/render/shot\.mjs\) :: (set by tools/pack/render.mjs)
 styles/stick-man/reel.html :: &q=proof \(tools/render/shot\.mjs --tier proof\): the cheap 480p look :: &q=proof: the cheap 480p look
+# no catalog ships (kit/cast/catalog.js loads the wardrobe and the hoodie): the pack's reel dresses with costume.js's layers
+styles/stick-man/reel.html :: import \{ CATALOG \} from '\./kit/cast/catalog\.js'; :: import { COSTUME_CATALOG as CATALOG } from './kit/cast/parts/costume.js';
 styles/stick-man/engine/play.js :: faceInk: !!FACE_STYLE\.name, \.\.\.\(R1\.look \|\| \{\}\) \}\) :: faceInk: !!FACE_STYLE.name })
 
 [stick_forbid]

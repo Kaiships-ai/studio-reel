@@ -1,14 +1,14 @@
 // Between today's makeStick specs (objects with hair closures) and Looks (plain JSON, engine/figure/look.js).
 //   lookOf(spec, cat)   a spec's Look: its hair closures by their tags ({ part, params }, cast.js Object.assign), each layer
-//                       of its costume in its outfit slot (layers: the list's order), the rest of the spec as body. What no part describes (an untagged
-//                       closure, a param no part takes, hair in an order the slots cannot keep, two layers in one slot) makes
-//                       the Look opaque: readable, never built. A costume layer no part is throws.
+//                       of its costume in its outfit slot (layers: the list's order), the rest of the spec as body. What no
+//                       part describes (an untagged closure, a param no part takes, hair in an order the slots cannot keep)
+//                       makes the Look opaque: readable, never built. A costume layer no part is, or two in one slot, throws.
 //   specOf(look, cat)   the spec makeStick builds that Look from, through the same factories
 //   fromFactory(...)    a part from one of today's hair or hat factories: its defaults are the factory's own
 //   fromItem(...)       an outfit layer from a costume string ('key:arg:arg'): each arg a param of cost figure
 import { definePart } from '#engine/figure/part.js';
-import { LEGACY_CLOSURE, LookError, parseLook } from '#engine/figure/look.js';
-import { outfitOf, readOutfit } from '#engine/figure/outfit.js';
+import { LEGACY_CLOSURE, LookError, outfitParts, parseLook } from '#engine/figure/look.js';
+import { outfitOf } from '#engine/figure/outfit.js';
 
 export function fromFactory({ name, slot, label, factory, params }) {
   const defaults = factory().params, args = Object.keys(defaults);
@@ -56,10 +56,7 @@ export function lookOf(spec, cat) {
     parts[P.slot] = { part: P.name, params: Object.fromEntries(Object.entries(fn.params || {}).filter(([, v]) => v !== undefined)) };
     at = slot;
   }
-  for (const { P, item } of costume?.length ? readOutfit(costume, cat) : []) {
-    if (parts[P.slot]) return parseLook(opaque(cat, spec, body, `costume "${item}": its slot ${P.slot} already wears ${parts[P.slot].part}`), cat);
-    parts[P.slot] = { part: P.name, params: P.read(item) }; layers.push(P.slot);
-  }
+  if (costume?.length) { const worn = outfitParts(costume, cat); Object.assign(parts, worn.parts); layers.push(...worn.layers); }
   try { return parseLook(raw, cat); } catch (e) { if (e instanceof LookError) return parseLook(opaque(cat, spec, body, e.message), cat); throw e; }
 }
 

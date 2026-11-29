@@ -42,12 +42,22 @@ test('nothing private ships: s2 faces, the hand camera, the hoodie, gates, bible
   assert.doesNotMatch(text('styles/stick-man/motion-lib/index.js'), /Adult_Act_Jump_Once|Adult_Gest_Wave_Loop/);
 });
 
-test('every shipped JS module parses and every import resolves inside the pack', () => {
+// each shipped JS module, and each module script of a shipped page (its inline code, or the file its src names), as
+// [file the imports are relative to, code]
+const modules = () => [...P].flatMap(([f, b]) => {
+  if (/\.m?js$/.test(f)) return [[f, b.toString('utf8')]];
+  if (!/\.html$/.test(f)) return [];
+  return [...b.toString('utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter(([, attrs]) => /type=["']module["']/.test(attrs))
+    .map(([, attrs, code]) => { const src = /src=["']([^"']+)["']/.exec(attrs)?.[1]; return [f, src ? `import '${src}';` : code]; });
+});
+
+test('every shipped JS module and page module script parses and every import resolves inside the pack', () => {
   const acorn = createRequire(import.meta.url)('acorn'), SM = 'styles/stick-man/', miss = [];
   const alias = s => s.replace(/^#(engine|kit|motion-lib|tools)\//, `${SM}$1/`).replace(/^\//, '');
-  for (const [f, b] of P) {
-    if (!/\.m?js$/.test(f)) continue;
-    const ast = acorn.parse(b.toString('utf8'), { ecmaVersion: 'latest', sourceType: 'module' });
+  const pages = modules().filter(([f]) => f.endsWith('.html'));
+  assert.ok(pages.some(([f]) => f === `${SM}reel.html`), 'the reel page\'s module script is walked');
+  for (const [f, code] of modules()) {
+    const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module' });
     const specs = [];
     const walk = n => { if (!n || typeof n !== 'object') return; if ((n.type === 'ImportDeclaration' || n.type === 'ExportAllDeclaration' || n.type === 'ExportNamedDeclaration') && n.source) specs.push(n.source.value);
       if (n.type === 'ImportExpression' && n.source.type === 'Literal') specs.push(n.source.value); for (const k in n) if (k !== 'type') { const v = n[k]; Array.isArray(v) ? v.forEach(walk) : v && typeof v === 'object' && walk(v); } };

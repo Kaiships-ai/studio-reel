@@ -28,8 +28,7 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
-import { createFigure } from './figure.js';
-import { putOn } from './figure/outfit.js';
+import { wearWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
 import { STORY } from '#kit/props/story.js';
 import { ablate, listLights, frameLights } from '#kit/look/ablate.js';
@@ -57,12 +56,12 @@ export function resolveBeatFrame(b, words, fps) {
   return Math.max(0, Math.round(w.t0 * fps) + (b.offset ?? -2));
 }
 
-// the film layer: what a film draws on its own cast, past the kit's outfit. HOOKS.costume(S, list, { group, name }) runs on
-// every cast entry that wears a costume, after the catalog's dressers put the kit's layers on: S the figure, list its costume
-// as the reel gives it, group the act's group, name the cast entry's. A film wraps it (const prev = HOOKS.costume; HOOKS.costume
-// = (S, list, o) => { prev(S, list, o); ... }). The kit never writes it, and a layer of the film's own is not a costume string
-// (the catalog refuses a layer it has no part for: kit/cast/catalog.js, tools/gates/fits.mjs)
-export const HOOKS = { costume: () => {} };
+// HOOKS.costume(S, list, { group, name }) dresses a cast entry that wears a costume: S the figure, list its costume as the
+// reel gives it, group the act's group, name the entry's. Its own is the kit's dresser: each string a part of HOOKS.catalog
+// reads goes on there and then (figure/outfit.js wearWords), any other is left alone. A film wraps it for a layer of its own
+// (const prev = HOOKS.costume; HOOKS.costume = (S, list, o) => { prev(S, rest, o); ... }) and sees the kit's meshes appear
+// inside prev. HOOKS.catalog is what boot() is given (reel.html: kit/cast/catalog.js); with none the kit puts nothing on
+export const HOOKS = { catalog: null, costume: (S, list, o) => { if (HOOKS.catalog) wearWords(S, list, HOOKS.catalog, o); } };
 // where a Blender point lands on screen (0..1, y down) for a { pos, aim, lens } camera; null behind it
 function projUV(c, p, aspect) {
   const f = c.aim.map((x, i) => x - c.pos[i]), fl = Math.hypot(...f); if (!fl) return null; const F = f.map(x => x / fl);
@@ -117,22 +116,12 @@ function chain(list, f, val, env, hand = false) {
 
 // one cast entry's figure: its spec (SPECS, else the catalog's cast Look), its glasses (per entry, else per reel, else the
 // spec's own: Q2, rims make every face read as round eyes) and its costume (per entry, else the spec's own, e.g.
-// 'hoodie:grey'), built by createFigure from its Look (a spec whose hair no part describes, an untagged closure, by makeStick
-// and dressed from its list), added to the act's group, then the film layer (HOOKS.costume)
+// 'hoodie:grey'), put on by HOOKS.costume
 export function castFigure(name, c, X, group) {
-  const cat = X.catalog, own = SPECS[c.spec] ?? (cat?.cast[c.spec] && cat.specOf(cat.cast[c.spec]));
+  const cat = HOOKS.catalog, own = SPECS[c.spec] ?? (cat?.cast?.[c.spec] && cat.specOf(cat.cast[c.spec]));
   if (!own) throw new Error(`unknown cast spec ${c.spec} (SETS.md, Cast)`);
-  const gl = c.glasses ?? X.glasses, costume = c.costume ?? own.costume, spec = { ...own, ...(gl != null && { glasses: gl }), ...(costume && { costume }) };
-  if (costume && !cat) throw new Error(`cast ${name}: costume needs boot({ catalog: CATALOG }), CATALOG from '/styles/stick-man/kit/cast/catalog.js'`);
-  let S;
-  if (!cat) S = makeStick(spec);
-  else {
-    // which pairs a film may wear is person()'s and fits.mjs's call (the fits table); the engine builds what it is handed
-    const look = spec.look ?? cat.lookOf(spec);
-    if (!look.opaque) S = createFigure(look, { ...cat, check: undefined }).S;
-    else { const { costume: list, ...bare } = spec, fig = new THREE.Group(); S = makeStick(bare); fig.add(S.root); if (list?.length) putOn(S, list, cat, { group: fig }); }
-  }
-  group.add(S.root.parent ?? S.root);
+  const gl = c.glasses ?? X.glasses, S = makeStick(gl == null ? own : { ...own, glasses: gl }); group.add(S.root);
+  const costume = c.costume ?? own.costume;
   if (costume) HOOKS.costume(S, costume, { group, name });
   return S;
 }
@@ -935,9 +924,9 @@ const BANK = new Set(['slide', 'thud', 'rustle', 'ting', 'ding', 'whoosh', 'step
   'clunk', 'blip', 'ping', 'sizzle', 'slide_whistle_up', 'flutter', 'wah', 'siren', 'sting',
   'saw', 'chug', 'whistle', 'clack', 'groan', 'boom', 'crowd', 'crank']);   // = tools/run/sound_bank.py BANK (test/unit/stick-sound-bank.test.mjs)
 
-// catalog (kit/cast/catalog.js, reel.html passes it): what the cast is built from (createFigure) and dressed by; without
-// one a cast is the bare makeStick spec and a costume is refused
+// catalog (kit/cast/catalog.js, reel.html passes it): what the kit's dresser puts a cast's costume on from (HOOKS.catalog)
 export async function boot({ film, width, height, catalog = null }) {
+  if (catalog) HOOKS.catalog = catalog;
   const R1 = (await import(`/${film}/reel.js`)).default;
   let R2 = null;
   try { R2 = (await import(`/${film}/reel2.js`)).default; } catch (e) { if (e instanceof SyntaxError || !/fetch|module|404/i.test(String(e))) throw e; }
@@ -956,7 +945,7 @@ export async function boot({ film, width, height, catalog = null }) {
       const u = ablate(stage, ABL, o.grade, lights); try { return r0({ ...o, grade: u.grade }); } finally { u.undo(); } }; }
   try { await document.fonts.load('900 100px InterReel'); } catch { /* falls back to the system sans */ }
   const cap = createCaptions({ words, lines: [...R1.lines, ...(R2?.lines || [])], fps, width, height, mode: R1.captions?.mode });
-  const X = { stage, words, fps, F0, F1, width, height, cap, catalog, glasses: R1.glasses, directDrift: R1.directDrift, travelWhoosh: R1.travelWhoosh }, bg0 = stage.scene.background;
+  const X = { stage, words, fps, F0, F1, width, height, cap, glasses: R1.glasses, directDrift: R1.directDrift, travelWhoosh: R1.travelWhoosh }, bg0 = stage.scene.background;
   const defs = [{ ...R1, name: R1.name || 'lobby', show: R1.show || [{ from: R1.frames[0] }] }, ...(R2?.acts || [])];
   for (const am of R2?.amend || []) { const d = defs.find(x => x.name === am.act); d.shots = [...d.shots, ...(am.shots || [])]; d.beats = [...d.beats, ...(am.beats || [])]; }
   autoShots(defs, await getJSON(`/${film}/storyboard.json`), words, fps, F1, [...R1.lines, ...(R2?.lines || [])]);

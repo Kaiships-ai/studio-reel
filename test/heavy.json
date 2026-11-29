@@ -271,7 +271,7 @@
   ]
  },
  "test/unit/stick-outfit-trunk.test.mjs": {
-  "secs": 4.2,
+  "secs": 4.5,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -280,7 +280,7 @@
    "styles/stick-man/kit",
    "styles/stick-man/motion-lib",
    "styles/stick-man/tools/gates",
-   "test/fixtures/film-layer/cast.js",
+   "test/fixtures",
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-outfit-trunk.test.mjs",
    "test/unit/wardrobe-measure.mjs"

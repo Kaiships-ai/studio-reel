@@ -16,11 +16,11 @@ test('parse: a patch that throws when read, an unknown part and an opaque Look a
   f.swaps();
 });
 
-test('check: waivers that are not a list of { pair, why, by } and a costume list in body are refused, by field', t => {
+test('check: waivers that are not a list of { pair, why, by } and a costume list in body over a layer already worn are refused, by field', t => {
   const f = figure(t);
   f.refuses({ patch: { body: { waivers: 'x' } }, field: 'body.waivers' });
   f.refuses({ patch: { body: { waivers: [{ pair: 'face|child|heavy' }] } }, field: 'body.waivers' });
-  f.refuses({ patch: { body: { costume: ['job:police'] } }, field: 'body.costume', error: /worn in parts/ });
+  f.refuses({ patch: { body: { costume: ['job:police'] } }, field: 'parts.hat', error: /body\.costume wears cap there too/ });
   f.swaps();
 });
 
