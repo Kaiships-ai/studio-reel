@@ -165,7 +165,10 @@ async function figureView() {
       + (busy ? `<tr id="busy"><td class="mono">${esc(busy)}</td><td colspan="4"><b>đang dựng…</b></td></tr>` : '');
     main.querySelector('#json').textContent = JSON.stringify(L, null, 1);
   };
-  window.__apply = async (patch, { cold = false, compare = true, show = false } = {}) => {
+  // one change at a time: a click while another waits on its frame runs after it (else they share the busy line and the clock)
+  let queue = Promise.resolve();
+  window.__apply = (patch, o) => (queue = queue.then(() => applyOne(patch, o), () => applyOne(patch, o)));
+  const applyOne = async (patch, { cold = false, compare = true, show = false } = {}) => {
     if (!fig) return { ok: false, error: 'read-only' };
     if (cold) { const keep = fig.look; fig.dispose(); flush(); coldCache?.clear(); coldCache = new PartCache(); SETTLES.clear(); fig = createFigure(keep, CATALOG, { cache: coldCache, retire }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); onCold = true; }
     // a slow change (a cold build) says so before it starts: the line is drawn, then a frame passes, then the work

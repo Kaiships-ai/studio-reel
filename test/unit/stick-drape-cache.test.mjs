@@ -90,11 +90,11 @@ test('an arm pressed into the skirt misses and lays the cloth an uncached settle
 });
 
 test('a girth 0.01 apart is its own entry, never the neighbour\'s settle', async () => {
-  const keys0 = SETTLES.entries.size, m0 = SETTLES.misses;
+  SETTLES.clear(); const m0 = SETTLES.misses;   // (the earlier tests' entries could fill the budget, and a put would then evict)
   await play(look('dress'), 'adult', 'stand', { to: 0, spec: { girth: 1.21 } });
   const m1 = SETTLES.misses; await play(look('dress'), 'adult', 'stand', { to: 0, spec: { girth: 1.22 } });
   assert.ok(m1 > m0 && SETTLES.misses > m1, 'each girth missed');
-  assert.ok(SETTLES.entries.size >= keys0 + 2);
+  assert.equal(SETTLES.entries.size, 2, 'both girths kept, each its own entry');
 });
 
 test('the cache holds no more than its budget, oldest out first, and refuses an input that only shares a hash', () => {

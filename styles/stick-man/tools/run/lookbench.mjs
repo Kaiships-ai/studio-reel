@@ -241,7 +241,9 @@ async function perfOutfit() {
   const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), rows = {};
   const budget = JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/kit/look-budgets.json'), 'utf8')).swapP95Ms, retire = A.retire === 'now' ? 'now' : 'next frame';
   await withPage(dir, `view=figure&hair=side${retire === 'now' ? '&retire=now' : ''}`, { width: 1200, height: 1000 }, async p => {
-    await p.evaluate(async L => window.__apply(await window.__outfit(L), { compare: false }), LOOKS[LOOKS.length - 1][1]);   // warm: the last look on, so the first step is a real change
+    // warm: every look on once (the part cache and the drape settles filled, as after a first pass on the dashboard; a first-ever
+    // draped look settles and shows "đang dựng"), ending on the last, so the first timed step is a real change
+    for (const [, list] of LOOKS) await p.evaluate(async L => window.__apply(await window.__outfit(L), { compare: false }), list);
     for (let r = 0; r < reps; r++) for (const [name, list] of LOOKS) (rows[name] ||= []).push(await p.evaluate(async L => {
       const patch = await window.__outfit(L), t0 = performance.now(), row = await window.__apply(patch, { compare: false }); window.__grab();
       if (!row.ok || row.plan.cost !== 'figure') throw new Error(`${row.patch}: ${row.error || row.plan.cost}`);
@@ -258,7 +260,7 @@ async function perfOutfit() {
   fs.writeFileSync(path.join(dir, `perf-outfit-${rsha}${retire === 'now' ? '-retire-now' : ''}.json`), JSON.stringify(report, null, 1) + '\n');
   console.log(Object.entries(looks).map(([n, s]) => `${n.padEnd(16)} frame ${s.frame.median}/${s.frame.p95}  apply ${s.apply.median}  ms ${s.ms.median}  programs ${s.programs?.median ?? '-'}  settles ${s.settles?.median ?? '-'}`).join('\n'));
   console.log(JSON.stringify({ ...report, looks: undefined }));
-  process.exitCode = root === ROOT && (slower.length || over.length) ? 1 : 0;   // (another checkout, the trunk, is timed for the A/B: it reports, never fails)
+  process.exitCode = fs.realpathSync(root) === fs.realpathSync(ROOT) && (slower.length || over.length) ? 1 : 0;   // (another checkout, the trunk, is timed for the A/B: it reports, never fails)
 }
 async function perfRebuildOutfit() {
   const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), ms = {};
