@@ -23,7 +23,7 @@ older hair parts, every hat and glasses part, the draft styles) and Quần áo (
   click; refused ones listed exactly, the Look unchanged).
 - GPU, on the Mac Pro: `lookbench.mjs quay-lanes --out <dir>` (Q1's lanes 1-9: open, bodies, every hair and outfit tile against
   a fresh build pixel by pixel, counts, cold open, refused patch, every shelf's thumbnails, phone width),
-  `lookbench.mjs perf-quay-closet --out <dir>` (a real click to the next frame, warm; fails at a p95 of 100 ms or more),
+  `lookbench.mjs perf-quay-closet --out <dir>` (a real click to the frame ready with the GPU synced, warm; fails at a p95 of 100 ms or more; the headless frame-clock wait after it is reported apart),
   `lookbench.mjs quay-video --out <dir>` (the review video).
 - The Thiết kế, Puppet and Cỡ & khung buttons are there but off until Q2 and Q3; the Mặt, Chuyển động, Đồ vật, Bối cảnh and
   Tiếng shelves are off and show no count.
