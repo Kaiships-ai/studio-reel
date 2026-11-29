@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quầy · Tủ</title>
-<!-- The Quầy's Tủ on the live stick-man figure (quay/closet.js). ?empty=1 opens with no figure, ?opaque=1 a read-only Look from
-     an old film, ?hold=1 waits on window.__release() before the figure is built (the cold-open state held for a screenshot).
+<!-- The Quầy's Tủ and Thiết kế on the live stick-man figure (quay/closet.js, quay/design.js). ?empty=1 opens with no figure,
+     ?opaque=1 a read-only Look from an old film, ?hold=1 waits on window.__release() before the figure is built (the cold-open
+     state held for a screenshot), ?look=<Look JSON> starts on that Look, ?tab=design opens on Thiết kế.
      Served from the repo root: node styles/stick-man/tools/run/lookbench.mjs serve -->
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
 <style>
@@ -359,6 +360,11 @@ a.lnk:hover,.lnk:hover{color:var(--acc)}
 .sheet button{display:flex;flex-direction:column;gap:2px;font-size:12px}
 .nav:disabled,.tb:disabled,.btn:disabled{opacity:.45;cursor:not-allowed}
 .mu{color:var(--mute)}
+/* thiết kế */
+.sl .swd{display:inline-block;width:12px;height:12px;border-radius:50%;margin-left:4px;border:1px solid var(--line)}
+.sl input[type=color]{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px}
+.btn.file{display:inline-flex;align-items:center}
+.btn.file.dis{opacity:.45;cursor:not-allowed}
 @media (max-width:700px){.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.pbody{max-height:none}}
 </style>
 </head>

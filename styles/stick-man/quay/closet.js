@@ -1,12 +1,15 @@
-// The Tủ (the Quầy's wardrobe): every shelf is read from the catalog, a tile click is one fig.apply on the live figure.
+// The Tủ (the Quầy's wardrobe): every shelf is read from the catalog, a tile click is one fig.apply on the live figure. Its
+// Thiết kế button opens the design pane (quay/design.js) on the same figure.
 //   shelves(CATALOG)        the shelves the Tủ shows: [{ id, label, groups: [{ id, label, dot, tiles }] }]; a tile is
 //                           { id, kind, value, label, sub?, view, slot?, badge? } and tilePatch(tile, look) the patch it applies
-//   mountCloset(root, query)    the page (quay/index.html): the live figure, the body switcher, the shelves, every state
+//   mountCloset(root, query)    the page (quay/index.html): the live figure, the body switcher, the shelves, the design pane,
+//                               every state
 // The kinds of tile: body (a body type), style (a toon hair style), draft (a draft hair style: the catalog refuses it, so a
 // click shows the refused state), part (a hair or head part), outfit (a look of the costume sheet)
 import { HAIR_DRAFTS } from '#kit/cast/hair.js';
 import { LOOKS } from '#kit/cast/sheetcells.js';
 import { BODIES, bodySpec } from '#motion-lib/bodies.js';
+import { clampTyped, controls, designHtml, patchOf, presets, replacePatch } from './design.js';
 
 // Kai 28/11: the five bodies the Tủ switches between (the golden body cases, test/golden/looks.json)
 export const CLOSET_BODIES = ['adult', 'heavy', 'thin', 'child', 'elder'];
@@ -68,11 +71,13 @@ export async function mountCloset(root, Q) {
   const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js');
   const { mergeLook, LookError } = await import('#engine/figure/look.js'), { CATALOG, measureFigure } = await import('#kit/cast/catalog.js');
   const { lookOf } = await import('#kit/cast/legacy.js'), { SETTLES } = await import('#kit/cast/drape.js'), { openStage } = await import('./stage.js');
-  const { toonHair } = await import('#kit/cast/hair.js'), { disposeTree } = await import('#engine/cast.js');
+  const { toonHair } = await import('#kit/cast/hair.js'), { disposeTree } = await import('#engine/cast.js'), { inspect } = await import('#engine/figure/inspect.js');
+  const { parseLook } = await import('#engine/figure/look.js');
   const SH = shelves(CATALOG), tiles = SH.flatMap(s => s.groups.flatMap(g => g.tiles)), byId = Object.fromEntries(tiles.map(t => [t.id, t]));
   const START = mergeLook({ name: 'Spoony', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }, byId['outfit:doctor'].patch);
   const $ = s => root.querySelector(s);
-  const M = { look: null, shelf: 'hair', focus: null, busy: { text: 'Đang dựng nhân vật', long: true }, err: null, ms: null, opaque: null, empty: Q.get('empty') === '1', ov: false, ready: false };
+  const PRESETS = presets(CATALOG, parseLook(START, CATALOG));
+  const M = { look: null, tab: Q.get('tab') === 'design' ? 'design' : 'closet', drag: null, done: null, note: null, shelf: 'hair', focus: null, busy: { text: 'Đang dựng nhân vật', long: true }, err: null, ms: null, opaque: null, empty: Q.get('empty') === '1', ov: false, ready: false };
   const thumbs = new Map(), clicks = [], sewn = new Set();
   let fig = null, S0 = null, st = null;
   const look = () => M.look, liveRoot = () => fig?.root ?? S0?.root.parent ?? null;
@@ -114,7 +119,7 @@ export async function mountCloset(root, Q) {
   const pump = () => {
     if (pumping || !M.ready) return; pumping = true;
     const step = () => {
-      if (M.busy || performance.now() < quiet) { setTimeout(step, 120); return; }
+      if (M.busy || M.tab === 'design' || performance.now() < quiet) { setTimeout(step, 120); return; }   // (a thumbnail drawn mid-drag would stall its frame)
       const t = pending()[0];
       if (!t) { pumping = false; const w = idle; idle = []; w.forEach(f => f()); return; }
       let url; try { url = drawThumb(t); } catch (e) { console.error(`thumbnail ${t.id}`, e); url = 'refused'; }   // (one bad tile never stops the pump)
@@ -132,8 +137,9 @@ export async function mountCloset(root, Q) {
   const side = () => `<div class="brand">Tủ của Spoony</div><div class="grp first">Quán</div>${['Tổng quan quán', 'Thực đơn', 'Công thức'].map(n => `<button class="nav" disabled title="chưa nối">${n}</button>`).join('')}<button class="nav on" aria-current="page">Tủ nguyên liệu<span class="c">${tiles.length} món</span></button>`;
   const switcher = () => byShelf('body').groups[0].tiles.map(t => { const on = !M.empty && worn(t, look()); return `<button class="swc ${on ? 'on' : ''}" data-pick="${esc(t.id)}" ${on ? 'aria-pressed="true"' : ''} ${M.opaque || !M.ready || M.busy ? 'disabled' : ''}>${imgOf(t)}<span>${esc(t.label)}</span></button>`; }).join('');
   const byShelf = id => SH.find(s => s.id === id);
-  const bub = () => M.busy ? `${esc(M.busy.text)}…` : M.err ? 'bị từ chối · nhân vật giữ nguyên' : M.opaque ? 'chỉ xem' : M.ms != null ? `✓ đổi trong ${M.ms} ms` : '';
-  const tools = () => `<button class="btn" disabled title="Q2: chưa nối">✎ Thiết kế</button><button class="btn" disabled title="Q3: chưa nối">◎ Puppet</button><button class="btn" data-sheet ${M.ready ? '' : 'disabled'}>Xem cả kệ</button><button class="btn" disabled title="chưa nối">Cỡ &amp; khung</button>`;
+  const bub = () => M.busy ? `${esc(M.busy.text)}…` : M.err ? 'bị từ chối · nhân vật giữ nguyên' : M.opaque ? 'chỉ xem'
+    : M.drag ? (M.drag.live ? `đang kéo ${esc(M.drag.label)} · đổi từng khung` : `đang kéo ${esc(M.drag.label)} · áp khi thả chuột`) : M.done ? `✓ ${esc(M.done)}` : M.ms != null ? `✓ đổi trong ${M.ms} ms` : '';
+  const tools = () => `<button class="btn ${M.tab === 'design' ? 'on' : ''}" data-design aria-pressed="${M.tab === 'design'}" ${M.ready && !M.busy ? '' : 'disabled'}>✎ Thiết kế</button><button class="btn" disabled title="Q3: chưa nối">◎ Puppet</button><button class="btn" data-sheet ${M.ready ? '' : 'disabled'}>Xem cả kệ</button><button class="btn" disabled title="chưa nối">Cỡ &amp; khung</button>`;
   const row = (k, v) => `<div><span class="k">${k}</span><span>${v}</span></div>`;
   const detail = () => {
     if (M.err) { const e = M.err; return `<div class="detail err"><h4>${esc(e.title)} <span class="st miss">bị từ chối</span></h4>${row('Trường', `<code>${esc(e.field)}</code>`)}${row('Cho phép', esc(e.allowed))}${row('Vì sao', esc(e.why))}${row('Nhân vật', 'giữ như cũ, chưa đổi gì')}</div>`; }
@@ -177,7 +183,7 @@ export async function mountCloset(root, Q) {
   const sheet = () => { const s = byShelf(M.shelf); return `<div class="box"><div class="hd"><h3>Kệ ${esc(s.label)} · ${count(s)} món</h3><button class="btn" data-close>✕ Đóng</button></div><div class="sheet">${s.groups.flatMap(g => g.tiles).map(t => `<button data-pick="${esc(t.id)}" ${locked() || M.busy ? 'disabled' : ''}>${imgOf(t)}<span>${esc(t.label)}</span></button>`).join('')}</div></div>`; };
   const paint = () => {
     $('#side').innerHTML = side(); $('#sw').innerHTML = switcher(); $('#tools').innerHTML = tools(); $('#det').innerHTML = detail(); $('#lay').innerHTML = layers();
-    $('#ph').innerHTML = tabs(); const pb = $('#pb'), sc = pb.scrollTop; pb.innerHTML = shelfBody(); pb.scrollTop = sc;
+    $('#ph').innerHTML = M.tab === 'design' ? designHead() : tabs(); const pb = $('#pb'), sc = pb.scrollTop; pb.innerHTML = M.tab === 'design' ? designBody() : shelfBody(); pb.scrollTop = sc;
     const b = $('#bub'); b.innerHTML = bub(); b.className = `bub${M.err ? ' err' : ''}`;
     $('#busybar').hidden = !M.busy?.long; $('#empty').hidden = !M.empty; $('#gl')?.toggleAttribute('hidden', M.empty);
     const ov = $('#ov'); ov.classList.toggle('open', M.ov); ov.innerHTML = M.ov ? sheet() : '';
@@ -191,6 +197,7 @@ export async function mountCloset(root, Q) {
       el.classList.toggle('refused', M.err?.tile === t.id); el.classList.toggle('busy', M.busy?.tile === t.id);
     }
     const b = $('#bub'); b.innerHTML = bub(); b.className = `bub${M.err ? ' err' : ''}`; $('#busybar').hidden = !M.busy?.long; $('#det').innerHTML = detail(); $('#lay').innerHTML = layers();
+    $('#tools').innerHTML = tools(); paintDesign();
   };
   // ---- a tile click: one apply, the next frame drawn, then the page
   const errOf = (r, t) => ({ tile: t.id, title: TITLE[t.kind], field: `${r.field ?? 'look'} = ${JSON.stringify(t.value)}`,
@@ -219,6 +226,49 @@ export async function mountCloset(root, Q) {
     return { id, ok: r.ok, error: r.error, field: r.field, plan: r.plan && { cost: r.plan.cost, steps: r.plan.steps.length }, slow, frameMs, parts: { wait: ms(s0 - t0), apply: ms(s1 - s0), draw: ms(s2 - s1), page: ms(s3 - s2), toFrame: ms(s4 - s3) } };
   }
 
+  // ---- the Thiết kế pane: its controls read from the Look the figure wears (the start's, locked, while the Tủ is empty)
+  const ctrls = () => controls(inspect(M.empty || !look() ? PRESETS[0].look : look(), CATALOG)), ctrl = id => ctrls().find(c => c.id === id);
+  const designHead = () => `<div class="dsg"><b>Thiết kế nhân vật</b>${M.opaque ? '<span class="ro">🔒 chỉ xem</span>' : ''}<button class="btn" data-design>✕ Đóng, về kệ ${esc(byShelf(M.shelf).label)}</button></div>`;
+  const designBody = () => designHtml(ctrls(), { off: !M.ready || M.empty || !!M.opaque, readOnly: !!M.opaque, empty: M.empty, busy: M.busy, note: M.note }, PRESETS);
+  const paintDesign = () => { if (M.tab !== 'design') return; const pb = $('#pb'), sc = pb.scrollTop; pb.innerHTML = designBody(); pb.scrollTop = sc; };
+  // a live control moves the figure once a frame, on the last value its drag sent (a drag sends more inputs than frames)
+  const live = new Map(), frames = []; let raf = 0;
+  const liveFrame = () => {
+    raf = 0; if (!live.size || !fig) return;
+    const t0 = performance.now();
+    for (const [id, ui] of live) { const r = fig.apply(patchOf(ctrl(id), ui)); if (r.ok) M.look = fig.look; else console.error(`design ${id}=${ui}`, r.error); }
+    live.clear(); st.show(fig.S); flush(); frames.push(performance.now() - t0);
+  };
+  const flushLive = () => { if (raf) cancelAnimationFrame(raf); liveFrame(); };
+  // a change that is not live (a size on a dressed figure, a preset, an opened Look, a typed value): one apply, the long
+  // state first when it sews a draped outfit for the first time on this body
+  async function commit(patch, what) {
+    flushLive(); if (!fig || M.busy) return null;
+    const L2 = mergeLook(look(), patch), slow = slowFor(L2), worn = !!look().layers?.length;
+    M.err = null; M.ms = null; M.done = null; M.drag = null;
+    if (slow) { M.busy = { text: `Đang may lại đồ cho ${what}`, long: true }; paint(); await frame2(); }
+    const t0 = performance.now(), r = fig.apply(patch); st.show(fig.S); st.sync();
+    const ms = Math.round((performance.now() - t0) * 10) / 10;
+    M.busy = null;
+    if (r.ok) { M.look = fig.look; const k = drapeKey(fig.look); if (k) sewn.add(k); M.done = r.plan.cost === 'figure' && worn ? `Đã mặc lại đồ cho thân mới (${ms} ms)` : `đổi trong ${ms} ms`; }
+    else M.err = { title: 'Không đổi được', field: r.field ?? 'look', allowed: Array.isArray(r.allowed) ? r.allowed.join(', ') : r.allowed ?? '', why: r.error };
+    paint(); flush();
+    return { ok: r.ok, error: r.error, cost: r.plan?.cost, ms, slow };
+  }
+  const slide = (id, ui) => { const c = ctrl(id); if (!c || c.readOnly || M.empty) return; if (c.live) { live.set(id, ui); if (!raf) raf = requestAnimationFrame(liveFrame); } M.drag = { label: c.label, live: c.live }; M.done = null; M.note = null; quiet = performance.now() + 400;
+    const n = root.querySelector(`[data-num="${CSS.escape(id)}"]`); if (n) n.value = ui; const b = $('#bub'); b.innerHTML = bub(); b.className = 'bub'; };
+  const release = (id, ui) => { const c = ctrl(id); if (!c || c.readOnly || M.empty) return null; M.drag = null;
+    if (c.live) { live.set(id, ui); flushLive(); M.done = `${c.label}: ${ui}`; paint(); return Promise.resolve({ ok: true, cost: 'live' }); }
+    return commit(patchOf(c, ui), 'thân mới'); };
+  const typed = (id, raw) => { const c = ctrl(id); if (!c) return null; const { ui, note } = clampTyped(c, raw); M.note = note && { id, text: note };
+    return c.live ? release(id, ui) : commit(patchOf(c, ui), 'thân mới'); };
+  const preset = id => { const p = PRESETS.find(q => q.id === id); return p ? commit(replacePatch(look(), p.look), `mẫu ${p.label}`) : null; };
+  const openLook = text => { let L; try { L = parseLook(JSON.parse(text), CATALOG); } catch (e) { M.err = { title: 'Không mở được Look', field: e.field ?? 'file', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; paint(); return null; } return commit(replacePatch(look(), L), 'Look vừa mở'); };
+  const lookJson = () => JSON.stringify(look(), null, 1) + '\n';
+  const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lookJson()], { type: 'application/json' })); a.download = `${look().name || 'look'}.look.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  // a tab hidden mid-drag (no more frames): the figure keeps the last value it took, the pane shows it again
+  document.addEventListener('visibilitychange', () => { if (!document.hidden || M.tab !== 'design') return; flushLive(); M.drag = null; paint(); });
+
   // ---- the frame of the page, then the stage
   root.innerHTML = `<nav id="side"></nav><main id="main"><h1>Tủ nguyên liệu</h1><p class="sub0">Một nhân vật, mọi món trong tủ.</p>
     <div class="stu"><div class="stu-l"><div class="sw" id="sw" role="group" aria-label="Đổi dáng nhân vật"></div>
@@ -227,18 +277,32 @@ export async function mountCloset(root, Q) {
       <div class="pan"><div class="phd" id="ph"></div><div class="pbody" id="pb"></div></div></div></main><div id="ov"></div>`;
   paint();
   root.addEventListener('click', e => {
-    const b = e.target.closest('[data-pick],[data-shelf],[data-sheet],[data-close]'); if (!b || b.disabled) return;
-    if (b.dataset.shelf) { M.shelf = b.dataset.shelf; M.err = null; paint(); pump(); }
+    const b = e.target.closest('[data-pick],[data-shelf],[data-sheet],[data-close],[data-design],[data-pre],[data-save]'); if (!b || b.disabled) return;
+    if ('design' in b.dataset) { flushLive(); M.tab = M.tab === 'design' ? 'closet' : 'design'; M.err = null; M.note = null; M.drag = null; paint(); pump(); }
+    else if (b.dataset.pre) preset(b.dataset.pre);
+    else if ('save' in b.dataset) save();
+    else if (b.dataset.shelf) { M.shelf = b.dataset.shelf; M.err = null; paint(); pump(); }
     else if ('sheet' in b.dataset) { M.ov = true; paint(); }
     else if ('close' in b.dataset) { M.ov = false; paint(); }
     else { if (b.closest('#ov')) { M.ov = false; $('#ov').classList.remove('open'); $('#ov').innerHTML = ''; } pick(b.dataset.pick, e.timeStamp).then(r => { if (r) clicks.push(r); }); }
+  });
+  root.addEventListener('input', e => { const id = e.target.dataset.sl ?? e.target.dataset.well; if (id && !e.target.disabled) slide(id, e.target.dataset.well ? e.target.value : +e.target.value); });
+  root.addEventListener('change', e => {
+    const t = e.target; if (t.disabled) return;
+    if (t.dataset.sl || t.dataset.well) release(t.dataset.sl ?? t.dataset.well, t.dataset.well ? t.value : +t.value);
+    else if (t.dataset.num) typed(t.dataset.num, t.value);
+    else if ('open' in t.dataset && t.files?.[0]) t.files[0].text().then(openLook);
   });
   if (Q.get('hold') === '1') await new Promise(ok => { window.__release = ok; });
   st = await openStage($('#stage'));
   if (Q.get('opaque') === '1') {
     const f0 = createFigure(CATALOG.cast.TELLER, CATALOG); S0 = f0.S; S0.bakeHair([...S0.spec.hair, () => new THREE.Group()]); st.add(f0.root);
     M.look = lookOf(S0.spec, CATALOG); M.opaque = 'TELLER';
-  } else if (!M.empty) build(START);
+  } else if (!M.empty) {
+    let L0 = START;
+    if (Q.get('look')) try { L0 = parseLook(JSON.parse(Q.get('look')), CATALOG); } catch (e) { console.error('look: not a Look', e); M.err = { title: 'Không mở được Look', field: e.field ?? 'look', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; }
+    build(L0);
+  }
   show(); M.busy = null; M.ready = true; paint(); pump();
 
   // ---- what the lanes read (tools/run/lookbench.mjs quay-lanes, perf-quay-closet)
@@ -247,7 +311,17 @@ export async function mountCloset(root, Q) {
     x.drawImage(A, 0, 0); const pa = x.getImageData(0, 0, A.width, A.height).data; x.drawImage(B, 0, 0); const pb = x.getImageData(0, 0, A.width, A.height).data;
     let n = 0; for (let i = 0; i < pa.length; i += 4) if (pa[i] !== pb[i] || pa[i + 1] !== pb[i + 1] || pa[i + 2] !== pb[i + 2]) n++; return n; };
   Object.assign(window, {
-    __pick: id => pick(id), __clicks: clicks, __grab: () => { show(); return st.grab(); }, __diff: diff,
+    __pick: id => pick(id), __clicks: clicks,
+    __design: { controls: () => ctrls(), presets: () => PRESETS.map(p => ({ id: p.id, look: p.look })), slide, release, typed, preset, openLook, json: lookJson, frames,
+      // n drag frames on control id, one value a frame from where it stands (a bounce between its ends), as the browser sends a
+      // range input's events: each frame's work (the live apply and its draw, GPU synced) and the frame interval
+      drag: async (id, n) => { const c = ctrl(id), span = c.max - c.min, out = []; let last = performance.now();
+        for (let i = 0; i < n; i++) { const q = ((c.value - c.min + i + 1) % (2 * span) + 2 * span) % (2 * span), ui = c.min + (q <= span ? q : 2 * span - q);
+          const el = root.querySelector(`[data-sl="${CSS.escape(id)}"]`); el.value = ui; el.dispatchEvent(new Event('input', { bubbles: true }));
+          const f0 = frames.length, [syncMs, at] = await new Promise(ok => requestAnimationFrame(() => { const t0 = performance.now(); st.sync(); ok([performance.now() - t0, t0]); }));
+          const applied = frames.length > f0;   // (the live frame the input asked for ran first in this frame)
+          out.push({ ui, applied, workMs: Math.round(((applied ? frames.at(-1) : 0) + syncMs) * 100) / 100, gapMs: Math.round((at - last) * 100) / 100 }); last = at; }
+        return out; } }, __grab: () => { show(); return st.grab(); }, __diff: diff,
     __state: () => ({ look: look(), shelf: M.shelf, focus: M.focus, busy: M.busy, err: M.err, opaque: M.opaque, empty: M.empty, ms: M.ms,
       counts: Object.fromEntries([...root.querySelectorAll('[data-count]')].map(el => [el.dataset.count, +el.textContent])) }),
     __shelves: () => SH.map(s => ({ id: s.id, count: count(s), tiles: s.groups.flatMap(g => g.tiles.map(t => t.id)) })),

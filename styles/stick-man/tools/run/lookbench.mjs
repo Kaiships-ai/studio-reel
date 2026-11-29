@@ -40,6 +40,12 @@
 //   node styles/stick-man/tools/run/lookbench.mjs perf-quay-closet --out <dir> [--reps 3] [--trace]   GPU: a real click on every Tóc and Quần áo tile of the Tủ to
 //     the frame ready (GPU synced), warm (every tile clicked once, the thumbnails done) -> perf-quay-closet.json; exit 1 when the click p95 is 100 ms or more
 //   node styles/stick-man/tools/run/lookbench.mjs quay-video --out <dir>   GPU: Q1-review.mp4, Kai's flow through the Tủ (about 50 s)
+//   node styles/stick-man/tools/run/lookbench.mjs design-lanes --out <dir>   GPU: the Quầy's Thiết kế, Q2's live lanes 1-9 -> tk-open.png, tk-live.png,
+//     tk-girth.png, tk-presets.png, tk-save.png, tk-opaque.png, tk-range.png, tk-fast.png, tk-tab.png, design-lanes.json; exit 1 on a failed lane
+//   node styles/stick-man/tools/run/lookbench.mjs perf-quay-design --out <dir> [--rounds 3] [--frames 300]   GPU: each live control of Thiết kế dragged
+//     (a range input's events, one value a frame): the frame's work (the live apply, the stage drawn, the GPU synced) on the dressed start and
+//     on a bare figure -> perf-quay-design.json; exit 1 when a control's p95 is over 16 ms or a frame applied nothing
+//   node styles/stick-man/tools/run/lookbench.mjs design-video --out <dir>   GPU: Q2-review.mp4, Kai designing one character from a preset (about 45 s)
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
 import { execFileSync } from 'node:child_process';
@@ -533,6 +539,143 @@ async function quayVideo() {
   console.log(`quay-video: ${mp4}`);
 }
 
+// ---------------------------------------------------------------- the Quầy's Thiết kế (Q2)
+const BARE = encodeURIComponent(JSON.stringify({ name: 'Spoony', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }));
+const design = (p, fn, ...a) => p.evaluate(([f, args]) => window.__design[f](...args), [fn, a]);
+// a real mouse drag on a range input, from where its thumb stands to frac of its track
+async function dragSlider(p, id, frac, { steps = 40, release = true } = {}) {
+  const el = p.locator(`[data-sl="${id}"]`); await el.scrollIntoViewIfNeeded();
+  const b = await el.boundingBox(), at = await el.evaluate(e => (e.value - e.min) / (e.max - e.min)), x = f => b.x + 8 + f * (b.width - 16), y = b.y + b.height / 2;
+  await p.mouse.move(x(at), y); await p.mouse.down();
+  for (let i = 1; i <= steps; i++) { await p.mouse.move(x(at + (frac - at) * i / steps), y); await p.waitForTimeout(16); }
+  if (release) await p.mouse.up();
+}
+async function designLanes() {
+  const dir = out(), rows = [], shot = (p, name, o = {}) => p.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true, ...o });
+  const lane = (name, ok, more = {}) => { rows.push({ lane: name, ok, ...more }); console.log(`${name}: ${ok ? 'pass' : 'FAIL'} ${JSON.stringify(more)}`); };
+  const state = p => p.evaluate(() => window.__state()), fresh = p => p.evaluate(() => window.__fresh()), stageShot = p => p.locator('#stage').screenshot();
+  const ctl = async (p, id) => (await design(p, 'controls')).find(c => c.id === id);
+  await quayPage(dir, 'tab=design', DESK, async p => {
+    const C = await design(p, 'controls'), shown = await p.evaluate(() => [...document.querySelectorAll('#pb .sl')].map(l => ({ id: l.dataset.ctl, on: !l.querySelector('input').disabled, tag: l.querySelector('.cost')?.textContent })));
+    const pres = await p.locator('#pb [data-pre]').count();
+    await shot(p, 'tk-open');
+    lane('1 tk-open', C.map(c => c.label).join() === 'Cao,Rộng vai,Cỡ đầu,Màu tóc,Màu da' && shown.length === 5 && shown.every(s => s.on) && pres === (await design(p, 'presets')).length,
+      { trunk: 'trunk has no Thiết kế (the button is off at 3747a7e1)', controls: shown, presets: pres });
+    // lane 3: girth on the doctor (draped): nothing moves while it is dragged, the body and the clothes on release
+    const g0 = await p.evaluate(() => window.__grab()), before = await stageShot(p);
+    await dragSlider(p, 'body.girth', 0.6, { release: false });
+    const mid = await stageShot(p), gMid = await p.evaluate(() => window.__grab()), line = await p.locator('#bub').textContent(), still = await p.evaluate(([a, b]) => window.__diff(a, b), [g0, gMid]);
+    await p.mouse.up(); await p.waitForFunction(() => !window.__state().busy && window.__state().look.body.girth, null, { timeout: 120000 });
+    const after = await stageShot(p), moved = await p.evaluate(a => window.__diff(a, window.__grab()), g0), s3 = await state(p), d3 = await fresh(p);
+    await collage(path.join(dir, 'tk-girth.png'), 'Rộng vai trên doctor (vải rủ): kéo thì nhân vật đứng yên, thả chuột thì thân và đồ mặc lại', [{ png: before, ok: true, label: 'trước' }, { png: mid, ok: still === 0, label: `đang kéo: "${line}" · lệch ${still} px` }, { png: after, ok: d3 === 0, label: `thả: girth ${s3.look.body.girth} · ${d3 === 0 ? 'khớp dựng mới' : `lệch ${d3} px`}` }]);
+    lane('3 tk-girth', still === 0 && /áp khi thả/.test(line) && moved > 0 && s3.look.body.girth > 1 && d3 === 0,
+      { rule: 'Kai 29/11: a size on a dressed figure applies on release (the plan\'s "body moves during the drag" is replaced)', midDragDiff: still, line, releasedGirth: s3.look.body.girth, done: await p.locator('#bub').textContent(), fresh: d3 });
+    // lane 7: a typed value out of range
+    const num = p.locator('[data-num="body.headScale"]'); await num.scrollIntoViewIfNeeded(); await num.fill('250'); await num.press('Enter');
+    await p.waitForFunction(() => window.__state().look.body.headScale === 1.5 && !window.__state().busy, null, { timeout: 60000 });
+    const note = await p.locator('.clampnote').textContent(), box = await num.inputValue(), d7 = await fresh(p); await shot(p, 'tk-range', { fullPage: false });
+    await num.fill('abc'); await num.press('Enter'); await p.waitForTimeout(300); const s7 = await state(p), note2 = await p.locator('.clampnote').textContent();
+    lane('7 tk-range', box === '150' && /Đã kẹp: gõ 250, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 150/.test(note) && d7 === 0 && s7.look.body.headScale === 1.5 && !s7.err, { box, note, fresh: d7, notANumber: note2 });
+  });
+  // lane 2: every live control dragged, on the dressed start (the colours) and on a bare figure (sizes are live there too)
+  const live = [];
+  for (const q of ['tab=design', `tab=design&look=${BARE}`]) await quayPage(dir, q, DESK, async p => {
+    for (const c of (await design(p, 'controls')).filter(x => x.live)) {
+      const rows2 = await design(p, 'drag', c.id, 40), end = rows2.at(-1).ui; await design(p, 'release', c.id, end);
+      const v = (await ctl(p, c.id)).value, d = await fresh(p);
+      live.push({ id: `${q.includes('look') ? 'bare' : 'doctor'} ${c.id}`, ok: v === end && d === 0 && rows2.every(r => r.applied), diff: d, png: await stageShot(p), label: `${q.includes('look') ? 'trần' : 'doctor'} · ${c.label} → ${end} · ${d === 0 ? 'khớp dựng mới' : `lệch ${d} px`}` });
+    }
+  });
+  await collage(path.join(dir, 'tk-live.png'), 'Mọi thanh «đổi ngay»: kéo 40 khung, thả, so với dựng mới', live);
+  lane('2 tk-live', live.length >= 6 && live.every(x => x.ok), { controls: live.map(x => `${x.id} ${x.ok ? 'khớp' : x.diff}`) });
+  // lane 4: each preset clicked, the figure its catalog Look
+  await quayPage(dir, 'tab=design', DESK, async p => {
+    const P = await design(p, 'presets'), got = [];
+    for (const q of [...P.slice(1), P[0]]) {
+      await p.locator(`#pb [data-pre="${q.id}"]`).click(); await p.waitForFunction(() => !window.__state().busy, null, { timeout: 120000 }); await p.waitForTimeout(50);
+      const s = await state(p), d = await fresh(p), same = JSON.stringify(s.look) === JSON.stringify(q.look);
+      got.push({ id: q.id, ok: same && d === 0 && !s.err, png: await stageShot(p), label: `${q.id} · ${same ? 'đúng Look' : 'KHÁC Look'} · ${d === 0 ? 'khớp dựng mới' : `lệch ${d} px`}`, diff: d, same, err: s.err?.why });
+    }
+    await collage(path.join(dir, 'tk-presets.png'), `${P.length} mẫu có sẵn: bấm từng mẫu, nhân vật thành đúng Look trong danh mục`, got);
+    lane('4 tk-presets', got.length === P.length && got.every(g => g.ok), { presets: got.map(g => `${g.id} ${g.ok ? 'khớp' : `${g.same ? '' : 'look '}${g.diff ?? ''} ${g.err ?? ''}`}`) });
+    // lane 5: a designed Look saved (the button's download), opened in a new tab: the same Look, the same pixels
+    await p.locator('#pb [data-pre="BOSS"]').click(); await p.waitForFunction(() => !window.__state().busy);
+    await design(p, 'drag', 'hair.col', 30); await design(p, 'release', 'hair.col', (await ctl(p, 'hair.col')).value);
+    const dl = p.waitForEvent('download'); await p.locator('[data-save]').click(); const file = await dl, saved = fs.readFileSync(await file.path(), 'utf8');
+    const json = await design(p, 'json'), a = await p.evaluate(() => window.__grab());
+    const p2 = await p.context().newPage(); await p2.addInitScript(seedRandom, 1); await p2.goto(`${new URL(p.url()).origin}/${QUAY}?tab=design&look=${encodeURIComponent(saved)}`);
+    await p2.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+    const json2 = await design(p2, 'json'), b = await p2.evaluate(() => window.__grab()), d5 = await p.evaluate(([x, y]) => window.__diff(x, y), [a, b]);
+    await p2.screenshot({ path: path.join(dir, 'tk-save.png'), fullPage: true }); await p2.close();
+    lane('5 tk-save', saved === json && json2 === json && d5 === 0, { file: file.suggestedFilename(), bytes: saved.length, sameLook: json2 === json, pixelDiff: d5 });
+  });
+  await quayPage(dir, 'tab=design&opaque=1', DESK, async p => {
+    const st6 = await p.evaluate(() => ({ inputs: [...document.querySelectorAll('#pb input')].map(i => i.disabled), pres: [...document.querySelectorAll('#pb [data-pre]')].every(b => b.disabled), lock: !!document.querySelector('#pb .why') }));
+    const r = await design(p, 'release', 'body.girth', 150), s = await state(p); await shot(p, 'tk-opaque');
+    lane('6 tk-opaque', st6.inputs.length > 0 && st6.inputs.every(Boolean) && st6.pres && st6.lock && r == null && !s.look.body.girth, st6);
+  });
+  // lane 8: Màu tóc dragged for 10 s (600 frames): no frame stalls (the gap between frames)
+  await quayPage(dir, 'tab=design', DESK, async p => {
+    const f = await design(p, 'drag', 'hair.col', 600), gaps = f.slice(1).map(r => r.gapMs), work = f.map(r => r.workMs);
+    await shot(p, 'tk-fast', { fullPage: false });
+    lane('8 tk-fast', f.every(r => r.applied) && Math.max(...gaps) < 50 && stats(work).p95 <= 16, { frames: f.length, gap: stats(gaps), work: stats(work), worstGap: Math.max(...gaps) });
+  });
+  // lane 9: a tab switch mid-drag (Màu tóc live, Rộng vai not released): the figure keeps the last value it took
+  await quayPage(dir, 'tab=design', DESK, async p => {
+    const f = await design(p, 'drag', 'hair.col', 25), last = f.at(-1).ui;
+    await dragSlider(p, 'body.girth', 0.8, { release: false });
+    const p2 = await p.context().newPage(); await p2.goto('about:blank'); await p2.bringToFront(); await p.waitForTimeout(300);
+    let hidden = await p.evaluate(() => document.hidden);
+    if (!hidden) await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });   // (headless keeps a page visible behind another)
+    await p.mouse.up(); await p2.close(); await p.bringToFront();
+    await p.evaluate(() => { delete document.hidden; }); await p.waitForTimeout(300);
+    const s = await state(p), c = await ctl(p, 'hair.col'), g = await ctl(p, 'body.girth'), d = await fresh(p); await shot(p, 'tk-tab', { fullPage: false });
+    lane('9 tk-tab', c.value === last && d === 0 && !s.busy, { realHidden: hidden, hairAt: c.value, lastDragged: last, girth: s.look.body.girth ?? 1, girthShown: g.value, fresh: d });
+  });
+  fs.writeFileSync(path.join(dir, 'design-lanes.json'), JSON.stringify({ sha: sha(), machine: os.hostname(), rows }, null, 1) + '\n');
+  process.exitCode = rows.every(r => r.ok) ? 0 : 1;
+}
+async function perfQuayDesign() {
+  const dir = out(), rounds = Number(A.rounds || 3), frames = Number(A.frames || 300), work = {}, gaps = {}, miss = [];
+  for (let r = 0; r < rounds; r++) for (const [name, q] of [['doctor', 'tab=design'], ['bare', `tab=design&look=${BARE}`]]) await quayPage(dir, q, DESK, async p => {
+    for (const c of (await design(p, 'controls')).filter(x => x.live)) {
+      const f = await design(p, 'drag', c.id, frames), k = `${name} ${c.id}`;
+      (work[k] ||= []).push(...f.map(x => x.workMs)); (gaps[k] ||= []).push(...f.slice(1).map(x => x.gapMs)); miss.push(...f.filter(x => !x.applied).map(x => `${k} at ${x.ui}`));
+    }
+  });
+  const report = { sha: sha(), machine: os.hostname(), rounds, frames, metric: 'a drag frame\'s work: the live fig.apply, the stage drawn, the GPU synced (design.js drag)',
+    work: Object.fromEntries(Object.entries(work).map(([k, xs]) => [k, stats(xs)])), gap: Object.fromEntries(Object.entries(gaps).map(([k, xs]) => [k, stats(xs)])), missed: miss.slice(0, 20), rule: 'every live control p95 <= 16 ms, every frame applied' };
+  fs.writeFileSync(path.join(dir, 'perf-quay-design.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+  process.exitCode = Object.values(report.work).every(s => s.p95 <= 16) && !miss.length ? 0 : 1;
+}
+// Q2's review video: Kai designs one character from a preset, the drags real mouse drags, about 45 s
+async function designVideo() {
+  const dir = out(), raw = path.join(dir, 'video-raw'), size = { width: 1280, height: 800 };
+  let video;
+  await quayPage(dir, '', size, async p => {
+    const hold = ms => p.waitForTimeout(ms), idle = () => p.waitForFunction(() => !window.__state().busy, null, { timeout: 120000 });
+    await p.evaluate(() => window.__thumbsIdle()); await hold(2000);
+    await p.locator('[data-design]').first().click(); await hold(2200);
+    await p.locator('#pb [data-pre="BRAM"]').click(); await idle(); await hold(2500);
+    await dragSlider(p, 'hair.col', 0.7, { steps: 60 }); await hold(1800);
+    await dragSlider(p, 'body.skin', 0.35, { steps: 60 }); await hold(1800);
+    await dragSlider(p, 'body.scale', 0.75, { steps: 40 }); await idle(); await hold(2200);
+    await dragSlider(p, 'body.girth', 0.25, { steps: 40 }); await idle(); await hold(2200);
+    const num = p.locator('[data-num="body.headScale"]'); await num.scrollIntoViewIfNeeded(); await num.click(); await hold(400);
+    await num.fill(''); for (const ch of '250') { await num.type(ch); await hold(250); } await num.press('Enter'); await idle(); await hold(3000);
+    await p.locator('#pb [data-pre="BOSS"]').click(); await idle(); await hold(2200);
+    await p.locator('#pb [data-pre="start"]').click(); await idle(); await hold(1500);
+    await dragSlider(p, 'hair.col', 0.4, { steps: 50 }); await hold(1500);
+    const dl = p.waitForEvent('download'); await p.locator('[data-save]').click(); await dl; await hold(1800);
+    await p.locator('[data-design]').last().click(); await hold(2500);
+    video = p.video();
+  }, { video: raw });
+  const webm = await video.path(), mp4 = path.join(dir, 'Q2-review.mp4');
+  const r = run('ffmpeg', ['-y', '-loglevel', 'error', '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', '-movflags', '+faststart', mp4]);
+  if (r.status !== 0) { console.error(`ffmpeg failed (${r.status}) on ${webm}`); process.exitCode = 1; return; }
+  console.log(`design-video: ${mp4}`);
+}
+
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });
 async function doctor() {
   if (A.base === true) { console.error('doctor --base needs the baseline dir: --base <dir>'); process.exit(2); }
@@ -561,6 +704,6 @@ async function serve() {
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));
 }
 
-const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo, 'perf-idle': perfIdle, 'perf-slider': perfSlider, 'quay-lanes': quayLanes, 'perf-quay-closet': perfQuayCloset, 'quay-video': quayVideo };
+const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo, 'perf-idle': perfIdle, 'perf-slider': perfSlider, 'quay-lanes': quayLanes, 'perf-quay-closet': perfQuayCloset, 'quay-video': quayVideo, 'design-lanes': designLanes, 'perf-quay-design': perfQuayDesign, 'design-video': designVideo };
 if (RUN[cmd]) await RUN[cmd]();
 else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }

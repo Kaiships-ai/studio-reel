@@ -6,6 +6,8 @@
 // strongest cost wins: a figure step is the only step, and a dress step stages every slot's hair again, so it takes the
 // place of the slots' live steps (the body's stay). Two equal Looks give no steps.
 //   { cost: 'none' | 'live' | 'dress' | 'figure' | 'stage', steps: [{ slot, cost, keys }] }    keys: the params (or 'part') that moved
+import { deepFreeze } from './look.js';
+
 const RANK = { none: 0, live: 1, dress: 2, figure: 3, stage: 4 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), max = (c, d) => (RANK[d] > RANK[c] ? d : c);
 
@@ -13,6 +15,15 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), max = (c, d) => 
 // sizes only while it wears no outfit layer, as a layer is cut and draped to the size it was put on at
 const BODY_LIVE = { skin: 'always', kg: 'always', scale: 'bare', headScale: 'bare', legScale: 'bare' };
 export const bodyCost = (k, look) => (BODY_LIVE[k] === 'always' || (BODY_LIVE[k] === 'bare' && !look.layers?.length) ? 'live' : 'figure');
+// the body fields a page offers as controls (inspect.js), each described as a part's param is (figure/part.js): girth reaches
+// the heavy body's 1.9, scale the child's 0.62; skin runs between two skin tones, null is the figure's own. Their cost is
+// bodyCost on the Look they are changed on
+export const BODY_PARAMS = deepFreeze({
+  scale: { kind: 'number', label: 'Cao', min: 0.6, max: 1.4, default: 1 },
+  girth: { kind: 'number', label: 'Rộng vai', min: 0.5, max: 2, default: 1 },
+  headScale: { kind: 'number', label: 'Cỡ đầu', min: 0.7, max: 1.5, default: 1 },
+  skin: { kind: 'colour', form: 'rgb', label: 'Màu da', default: null, swatches: [[0.8963, 0.7157, 0.552], [0.2542, 0.1022, 0.0437]] },
+});
 
 export function plan(prev, next, cat) {
   const moved = diffKeys(prev.body, next.body), steps = [];
