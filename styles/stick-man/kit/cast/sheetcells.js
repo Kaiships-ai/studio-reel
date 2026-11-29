@@ -2,6 +2,8 @@
 // { body, label, wear, pose, view, az (deg round from the front), close, hat (m above the head's centre the frame keeps) }
 import { getClip } from '#motion-lib/index.js';
 import { BODIES } from '#motion-lib/bodies.js';
+import { HAT_KINDS } from './hats.js';
+import { JOBS } from './jobs.js';
 
 export const LOOKS = [
   ['doctor', ['job:doctor']], ['nurse', ['job:nurse'], 0.46], ['police', ['job:police'], 0.48], ['pilot', ['job:pilot'], 0.48], ['worker', ['job:worker'], 0.46], ['office', ['job:office']],
@@ -26,4 +28,7 @@ export const CELLS = [
   cell('elder', 'dress', 'walk', '3/4'), cell('child', 'dress', 'walk', 'side'), cell('heavy', 'doctor', 'walk', 'side'),                     // 71..73
   ...['doctor', 'dress', 'chef', 'sweater + skirt'].flatMap(n => [cell('adult', n, 'sitdown', '3/4'), cell('adult', n, 'seated', '3/4'), cell('adult', n, 'seated', 'side')]),   // 74..85
   ...['dress', 'chef'].flatMap(n => [56, 62].map(f => cell('adult', n, 'sitdown', '3/4', { f }))),   // 86..89: the deepest of the sit
+  // 90..: each hat no job wears, front and 3/4, on the sweater and scarf (the hats the jobs wear are in their looks above)
+  ...Object.entries(HAT_KINDS).map(([k, h]) => [`${h.word}:${k}`, h]).filter(([it]) => !Object.values(JOBS).flat().includes(it))
+    .flatMap(([it, h]) => ['front', '3/4'].map(v => cell('adult', 'sweater + scarf', 'stand', v, { label: it, wear: [...wear('sweater + scarf')[1], it], hat: h.frame ?? 0.46 }))),
 ];
