@@ -198,13 +198,18 @@ const SHELL_LAT = 24, SHELL_LON = 48, CELL = 0.02;
 const shellBin = (x, y, z) => { const s = Math.hypot(x, y, z) || 1, la = Math.min(SHELL_LAT - 1, Math.floor((Math.asin(Math.max(-1, Math.min(1, y / s))) / Math.PI + 0.5) * SHELL_LAT));
   const lo = Math.min(SHELL_LON - 1, Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 0.5) * SHELL_LON)); return la * SHELL_LON + lo; };
 const cellKey = (x, y, z) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)},${Math.floor(z / CELL)}`;
-// crown: vertices (THREE.Vector3, head space); sheets: triangles [[a, b, c], ...] (head space); half: a sheet's half thickness
-export function headWear(crown, sheets, ha, hb, { half = 0.01, step = 0.01 } = {}) {
-  const grid = new Float32Array(SHELL_LAT * SHELL_LON);
-  // (a vertex covers its own direction and the eight round it: the meshes' vertices are sparser than the bins)
-  for (const v of crown) { const x = v.x / ha, y = v.y / hb, z = v.z / ha, s = Math.hypot(x, y, z); if (s <= 1) continue;
-    const b = shellBin(x, y, z), la = Math.floor(b / SHELL_LON), lo = b % SHELL_LON;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = la + i; if (a < 0 || a >= SHELL_LAT) continue; const k = a * SHELL_LON + (lo + j + SHELL_LON) % SHELL_LON; if (s > grid[k]) grid[k] = s; } }
+export const shellGrid = () => new Float32Array(SHELL_LAT * SHELL_LON);
+// a crown vertex (head space) into a grid: it covers its own direction and the eight round it (the meshes' vertices are
+// sparser than the bins). A bin keeps the farthest reach, so grids of the meshes apart, merged bin by bin, are the grid of all
+export function crownAdd(grid, vx, vy, vz, ha, hb) {
+  const x = vx / ha, y = vy / hb, z = vz / ha, s = Math.hypot(x, y, z); if (s <= 1) return;
+  const b = shellBin(x, y, z), la = Math.floor(b / SHELL_LON), lo = b % SHELL_LON;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = la + i; if (a < 0 || a >= SHELL_LAT) continue; const k = a * SHELL_LON + (lo + j + SHELL_LON) % SHELL_LON; if (s > grid[k]) grid[k] = s; }
+}
+// crown: vertices (THREE.Vector3, head space), added to grid (one with meshes already binned in it); sheets: triangles
+// [[a, b, c], ...] (head space); half: a sheet's half thickness
+export function headWear(crown, sheets, ha, hb, { half = 0.01, step = 0.01, grid = shellGrid() } = {}) {
+  for (const v of crown) crownAdd(grid, v.x, v.y, v.z, ha, hb);
   const balls = new Map(); let n = 0;
   for (const [a, b, c] of sheets) { const u = b.clone().sub(a), v = c.clone().sub(a), m = Math.max(1, Math.ceil(Math.max(u.length(), v.length(), c.distanceTo(b)) / step));
     for (let i = 0; i <= m; i++) for (let j = 0; i + j <= m; j++) { const p = a.clone().addScaledVector(u, i / m).addScaledVector(v, j / m), k = cellKey(p.x, p.y, p.z);
