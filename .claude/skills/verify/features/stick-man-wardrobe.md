@@ -68,7 +68,7 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   hair's shape is built once and shared through the part cache (`engine/figure/cache.js`); each figure dresses it in its
   own materials, and a figure under a wardrobe hat gets its own copy. `lookOf(spec)` / `specOf(look)`
   (`kit/cast/legacy.js`) go between today's specs and Looks; all 17 repo specs give a Look with no `opaque` flag. Proof,
-  headless: the golden runs every case through createFigure, and again from its Look sent through JSON; outside `engine/` nothing imports or calls makeStick (`makeStickFiles` in `tools/run/codescore.mjs`, 0 in `test/unit/stick-codescore.test.mjs`); `test/unit/stick-parts-contract.test.mjs`
+  headless: the golden runs every case through createFigure, and again from its Look sent through JSON; makeStick is private to `engine/cast.js`, which hands it to `engine/figure.js` and `play.js castFigure` as `bareStick`; outside `engine/` nothing imports or calls either name, and no engine module exports makeStick (`makeStickFiles`, `makeStickExported` in `tools/run/codescore.mjs`, both 0 in `test/unit/stick-codescore.test.mjs`); `test/unit/stick-parts-contract.test.mjs`
   (about 20 s: every part, every param value, apply equals a fresh build after a pose; the two-figure cache),
   `stick-look-roundtrip.test.mjs` (every golden case rebuilt from its Look sent through JSON),
   `stick-catalog-order.test.mjs` (5 import orders, the same catalog and fingerprints). On the GPU:

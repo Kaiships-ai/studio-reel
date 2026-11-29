@@ -19,7 +19,7 @@
 // figure's materials hold their GL programs, which the new figure's reuse instead of compiling 5 to 7 again (three.js drops a
 // program when the last material on it is disposed). It runs at once by default.
 import * as THREE from 'three';
-import { disposeTree, makeStick } from './cast.js';
+import { bareStick, disposeTree } from './cast.js';
 import { LookError, mergeLook, parseLook } from './figure/look.js';
 import { plan } from './figure/plan.js';
 import { CACHE } from './figure/cache.js';
@@ -115,7 +115,7 @@ function hairOf(look, cat, cache) {
 // costume that throws takes both down with it, so a failed build leaves nothing behind
 function build(look, hair, cat, stage) {
   stage('dress');
-  const S = makeStick(stickSpec(look, hair)), group = new THREE.Group(), worn = outfitOf(look, cat);
+  const S = bareStick(stickSpec(look, hair)), group = new THREE.Group(), worn = outfitOf(look, cat);
   try {
     if (worn.length) { stage('costume'); dressWords(S, worn.map(w => w.item), cat, { group }); }
   } catch (e) { dropBuilt({ S, group }); throw e; }

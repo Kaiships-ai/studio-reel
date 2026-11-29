@@ -5,7 +5,7 @@
 // cast, beats and camera; boot() shows the act whose window holds the frame and dissolves between them.
 import * as THREE from 'three';
 import { createStage, B as toThree, lin, PLACE } from './look.js';
-import { makeStick, KAI, TELLER, GUARD, HEAD_C } from './cast.js';
+import { bareStick, KAI, TELLER, GUARD, HEAD_C } from './cast.js';
 import { VERBS, STAND, SIT, REST_ARM, W, DEG, lerp, lerp3, add3, angDiff, toLocal, smoother, hash, handEase } from './verbs.js';
 import { blinkTrack, exprAt, idle, saccade, focusAt, gaze, springs, idleBeats, exprAccent, bodyFollow, LATE, EXPR_LEAD, exprKeyAt, markOwner, MARK_CLEAR, isBodyVerb, autoActing, faceStateAt, visemeTrack, faceChanges, BLINKS, BLINK_GAP, focusEase, blinkAt, isTense, CHEW } from './acting.js';
 import { mixFace, faceParams, designKey, CLENCH, FACE_STYLE } from './faces.js';
@@ -126,7 +126,7 @@ function chain(list, f, val, env, hand = false) {
 export function castFigure(name, c, X, group) {
   const own = SPECS[c.spec] ?? HOOKS.catalog?.specs?.[c.spec];
   if (!own) throw new Error(`unknown cast spec ${c.spec} (SETS.md, Cast)`);
-  const gl = c.glasses ?? X.glasses, S = makeStick(gl == null ? own : { ...own, glasses: gl }); group.add(S.root);
+  const gl = c.glasses ?? X.glasses, S = bareStick(gl == null ? own : { ...own, glasses: gl }); group.add(S.root);
   const costume = c.costume ?? own.costume;
   if (costume) HOOKS.costume(S, costume, { group, name });
   return S;

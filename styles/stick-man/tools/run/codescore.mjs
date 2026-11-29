@@ -21,7 +21,8 @@ export const SCORES = {
   costumeHookWriters: { better: 'lower', what: 'files that assign HOOKS.costume' },
   engineKitImports: { better: 'lower', what: 'static and dynamic imports from engine/ into kit/' },
   specsJsonSafe: { better: 'higher', what: 'repo specs that build the same fingerprint again from their Look sent through JSON', of: 'specs' },
-  makeStickFiles: { better: 'lower', what: 'tracked files outside engine/ that import or call makeStick' },
+  makeStickFiles: { better: 'lower', what: 'tracked files outside engine/ that import or call makeStick (engine name bareStick)' },
+  makeStickExported: { better: 'lower', what: 'engine/ modules that export a name makeStick' },
   longestCastFn: { better: 'lower', what: 'lines of the longest function in engine/cast.js', name: 'longestCastFnName' },
   importOrderMatters: { better: 'lower', what: 'hoodie looks whose fingerprint differs across the three import orders' },
 };
@@ -80,15 +81,21 @@ export function kitImportsOf(src, file) {
 export function engineKitImports(root) {
   return jsFiles(join(root, 'styles/stick-man/engine')).flatMap(f => kitImportsOf(readFileSync(f, 'utf8'), relative(root, f)).map(i => `${relative(root, f)}:${i.line}`)).sort();
 }
+const STICK = new Set(['makeStick', 'bareStick']);
 export function makeStickFiles(root) {
   return tracked(root, '*.js', '*.mjs', '*.html').filter(f => !f.startsWith('styles/stick-man/engine/')).filter(f => asts(join(root, f)).some(ast => {
     let hit = false;
     simple(ast, {
-      CallExpression(n) { const c = n.callee; if (c.name === 'makeStick' || (c.type === 'MemberExpression' && (c.property.name === 'makeStick'))) hit = true; },
-      ImportSpecifier(n) { if (n.imported.name === 'makeStick') hit = true; },
+      CallExpression(n) { const c = n.callee; if (STICK.has(c.name) || (c.type === 'MemberExpression' && STICK.has(c.property.name))) hit = true; },
+      ImportSpecifier(n) { if (STICK.has(n.imported.name)) hit = true; },
     });
     return hit;
   })).sort();
+}
+export function makeStickExported(root) {
+  return jsFiles(join(root, 'styles/stick-man/engine')).filter(f => asts(f).some(ast => ast.body.some(n => n.type === 'ExportNamedDeclaration'
+    && (n.declaration?.id?.name === 'makeStick' || n.declaration?.declarations?.some(d => d.id.name === 'makeStick') || n.specifiers.some(s => (s.exported.name ?? s.exported.value) === 'makeStick')))))
+    .map(f => relative(root, f)).sort();
 }
 export function longestCastFn(root) {
   const [ast] = asts(join(root, 'styles/stick-man/engine/cast.js')); let best = { lines: 0, name: null };
@@ -143,9 +150,9 @@ export async function importOrderMatters(root) {
 }
 
 export async function measure(root = ROOT, { run = true } = {}) {
-  const g = garmentLists(root), h = costumeHookWriters(root), e = engineKitImports(root), m = makeStickFiles(root), L = longestCastFn(root);
-  const card = { garmentLists: g.length, costumeHookWriters: h.length, engineKitImports: e.length, makeStickFiles: m.length, longestCastFn: L.lines, longestCastFnName: L.name };
-  const detail = { garmentLists: g, costumeHookWriters: h, engineKitImports: e, makeStickFiles: m, longestCastFn: `${L.name} at engine/cast.js:${L.at}` };
+  const g = garmentLists(root), h = costumeHookWriters(root), e = engineKitImports(root), m = makeStickFiles(root), x = makeStickExported(root), L = longestCastFn(root);
+  const card = { garmentLists: g.length, costumeHookWriters: h.length, engineKitImports: e.length, makeStickFiles: m.length, makeStickExported: x.length, longestCastFn: L.lines, longestCastFnName: L.name };
+  const detail = { garmentLists: g, costumeHookWriters: h, engineKitImports: e, makeStickFiles: m, makeStickExported: x, longestCastFn: `${L.name} at engine/cast.js:${L.at}` };
   if (run) {
     const [j, o] = await Promise.all([specsJsonSafe(root), importOrderMatters(root)]);
     Object.assign(card, { specsJsonSafe: j.safe, specs: j.of, importOrderMatters: o.count });

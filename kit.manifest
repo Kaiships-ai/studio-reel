@@ -299,7 +299,7 @@ styles/stick-man/engine/facestyles/index.js :: , s2: \(\) => import\('\./s2\.js'
 styles/stick-man/engine/facestyles/index.js :: const RETIRED = \{ kit: 's2' \}; :: const RETIRED = {};
 # the presenter's own likeness never ships
 styles/stick-man/engine/cast.js :: export const KAI = \{[^;]*\};\n :: 
-styles/stick-man/engine/play.js :: makeStick, KAI, TELLER :: makeStick, TELLER
+styles/stick-man/engine/play.js :: bareStick, KAI, TELLER :: bareStick, TELLER
 styles/stick-man/engine/play.js :: SPECS = \{ KAI, TELLER :: SPECS = { TELLER
 styles/stick-man/engine/play.js :: q\.who === 'kai' \|\| :: 
 # the hug pose comes from a CC0 capture
