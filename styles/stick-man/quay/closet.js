@@ -269,8 +269,9 @@ export async function mountCloset(root, Q) {
     return commit(patchOf(c, ui), 'thân mới'); };
   const typed = (id, raw) => { const c = ctrl(id); if (!c || (!c.live && M.busy)) return null; const { ui, note } = clampTyped(c, raw); M.note = note && { id, text: note };
     return c.live ? release(id, ui) : commit(patchOf(c, ui), 'thân mới'); };
-  const preset = id => { const p = PRESETS.find(q => q.id === id); return p && fig && !M.empty ? commit(replacePatch(look(), p.look), `mẫu ${p.label}`) : null; };
-  const openLook = text => { if (!fig || M.empty) return null; let L; try { L = parseLook(JSON.parse(text), CATALOG); } catch (e) { M.err = { title: 'Không mở được Look', field: e.field ?? 'file', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; paint(); return null; } return commit(replacePatch(look(), L), 'Look vừa mở'); };
+  // (a preset or an opened Look sets every control: a clamp line left from a typed value would describe a value no longer shown)
+  const preset = id => { const p = PRESETS.find(q => q.id === id); if (!p || !fig || M.empty) return null; M.note = null; return commit(replacePatch(look(), p.look), `mẫu ${p.label}`); };
+  const openLook = text => { if (!fig || M.empty) return null; let L; try { L = parseLook(JSON.parse(text), CATALOG); } catch (e) { M.err = { title: 'Không mở được Look', field: e.field ?? 'file', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; paint(); return null; } M.note = null; return commit(replacePatch(look(), L), 'Look vừa mở'); };
   const lookJson = () => JSON.stringify(look(), null, 1) + '\n';
   const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lookJson()], { type: 'application/json' })); a.download = `${look().name || 'look'}.look.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   // a tab hidden mid-drag (no more frames): the figure keeps the last value it took and the pane shows it again (the pane

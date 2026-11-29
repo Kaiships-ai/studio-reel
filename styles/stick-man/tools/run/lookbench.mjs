@@ -576,7 +576,10 @@ async function designLanes() {
     await p.waitForFunction(() => window.__state().look.body.headScale === 1.5 && !window.__state().busy, null, { timeout: 60000 });
     const note = await p.locator('.clampnote').textContent(), box = await num.inputValue(), d7 = await fresh(p); await shot(p, 'tk-range', { fullPage: false });
     await num.fill('abc'); await num.press('Enter'); await p.waitForTimeout(300); const s7 = await state(p), note2 = await p.locator('.clampnote').textContent();
-    lane('7 tk-range', box === '150' && /Đã kẹp: gõ 250, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 150/.test(note) && d7 === 0 && s7.look.body.headScale === 1.5 && !s7.err && /không phải số/.test(note2), { box, note, fresh: d7, notANumber: note2 });
+    // (the 0ff0 video: after a preset Cỡ đầu read 100 under the line "nên lấy 150"; a preset sets every control, so no line stays)
+    await p.locator('#pb [data-pre="start"]').click(); await p.waitForFunction(() => !window.__state().busy && window.__state().look.body.headScale == null, null, { timeout: 120000 });
+    const stale = await p.locator('.clampnote').count();
+    lane('7 tk-range', box === '150' && /Đã kẹp: gõ 250, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 150/.test(note) && d7 === 0 && s7.look.body.headScale === 1.5 && !s7.err && /không phải số/.test(note2) && stale === 0, { box, note, fresh: d7, notANumber: note2, lineAfterPreset: stale });
   });
   // lane 2: every live control dragged, on the dressed start (the colours) and on a bare figure (sizes are live there too)
   const live = [];
@@ -659,7 +662,7 @@ async function designVideo() {
   let video;
   await quayPage(dir, '', size, async p => {
     const hold = ms => p.waitForTimeout(ms), idle = () => p.waitForFunction(() => !window.__state().busy, null, { timeout: 120000 });
-    await p.evaluate(() => window.__thumbsIdle()); await hold(2000);
+    await p.evaluate(() => window.__thumbsIdle()); await hold(1200);
     await p.locator('[data-design]').first().click(); await hold(2200);
     await p.locator('#pb [data-pre="BRAM"]').click(); await idle(); await hold(2500);
     await dragSlider(p, 'hair.col', 0.7, { steps: 60 }); await hold(1800);
@@ -668,11 +671,11 @@ async function designVideo() {
     await dragSlider(p, 'body.girth', 0.25, { steps: 40 }); await idle(); await hold(2200);
     const num = p.locator('[data-num="body.headScale"]'); await num.scrollIntoViewIfNeeded(); await num.click(); await hold(400);
     await num.fill(''); for (const ch of '250') { await num.type(ch); await hold(250); } await num.press('Enter'); await idle(); await hold(3000);
-    await p.locator('#pb [data-pre="BOSS"]').click(); await idle(); await hold(2200);
+    await p.locator('#pb [data-pre="BOSS"]').click(); await idle(); await hold(1600);
     await p.locator('#pb [data-pre="start"]').click(); await idle(); await hold(1500);
     await dragSlider(p, 'hair.col', 0.4, { steps: 50 }); await hold(1500);
     const dl = p.waitForEvent('download'); await p.locator('[data-save]').click(); await dl; await hold(1800);
-    await p.locator('[data-design]').last().click(); await hold(2500);
+    await p.locator('[data-design]').last().click(); await hold(1500);
     video = p.video();
   }, { video: raw });
   const webm = await video.path(), mp4 = path.join(dir, 'Q2-review.mp4');
