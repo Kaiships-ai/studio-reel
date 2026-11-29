@@ -4,7 +4,7 @@
 // The limits below were committed, with their controls (stick-bodies-reads.test.mjs), before anything here was measured (26/11).
 import { pathToFileURL } from 'node:url';
 import * as THREE from 'three';
-import { rigStick, rigClip, onBody, clipLife } from '../../styles/stick-man/tools/gates/motionlib.mjs';
+import { rigStick, rigClip, onBody, clipLife, stickOf } from '../../styles/stick-man/tools/gates/motionlib.mjs';
 import { shapeAgainst, SHAPE_REL, SHAPE_CM, STILL_F, STILL_IN, STILL_CM, PX_PER_M, READ_PX } from '../../styles/stick-man/tools/gates/bodylife.mjs';
 import { serveRoot } from '../../styles/stick-man/tools/gates/cordjump.mjs';
 import { ALL } from '../../styles/stick-man/motion-lib/index.js';
@@ -73,8 +73,8 @@ export function coverFrom(head, meshes, az, { W, HA, HEAD_H, SHELL = 1.015, skip
 // the kit's grey hoodie, hood up, on a body standing
 export async function hoodCover(body, azs = [0, 45, 90]) {
   serveRoot();
-  const { toPose } = await rigStick(body), { makeStick, GUARD, W_M, HEAD_H } = await import('../../styles/stick-man/engine/cast.js'), { hoodie } = await import('../../styles/stick-man/kit/cast/hoodie.js');
-  const S = makeStick(bodySpec({ ...GUARD, hair: [] }, body)); hoodie(S);
+  const { toPose } = await rigStick(body), { GUARD, W_M, HEAD_H } = await import('../../styles/stick-man/engine/cast.js'), { hoodie } = await import('../../styles/stick-man/kit/cast/hoodie.js');
+  const S = stickOf(bodySpec({ ...GUARD, hair: [] }, body)); hoodie(S);
   const pose = toPose(flatten(stand(body, 0, { yaw: 0 })), BODIES[body].spec.scale ?? 1); for (let t = 0; t < 12; t++) { S.pose2(pose); S.face({ t }); }
   S.root.updateWorldMatrix(true, true);
   const meshes = []; S.root.traverse(o => { if (o.isMesh && !o.userData.over && (o.name === 'hood_cowl' || inHoodie(o))) meshes.push(o); });

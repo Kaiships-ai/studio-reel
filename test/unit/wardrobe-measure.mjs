@@ -44,7 +44,7 @@ export async function play(list, body, pose, { from = 0, to = null, each, q = nu
   for (let f = from; f <= last; f++) { const Q = at_(f); Q.propRest = plan.at(f); S.pose2(q ? q(Q, f) : Q); S.face({ t: f }); each?.(f, S, P); }
   return S;
 }
-export async function rigFigure(body, spec, make = null) { const R = await rigStick(body); if (make) return { ...R, S: make({ ...R.S.spec, ...spec }) }; return spec ? { ...R, S: await stickOf({ ...R.S.spec, ...spec }) } : R; }
+export async function rigFigure(body, spec, make = null) { const R = await rigStick(body); if (make) return { ...R, S: make({ ...R.S.spec, ...spec }) }; return spec ? { ...R, S: stickOf({ ...R.S.spec, ...spec }) } : R; }
 // a clip of the library and, for one that sits, its seat; its first 70 frames, or the whole of it
 export function clipPlace(name, body, whole = false) { const C = getClip(name, body), key = C.advance ? { f: 0, clip: name, body, to: [C.introTravel + C.outroTravel + 4 * C.advance, 0] } : { f: 0, clip: name, body, ...(C.loop && !whole ? { times: 2 } : {}) }, n = placeClip(key, { pos: [0, 0], yaw: 90 }).keys, end = n[n.length - 1].f, m = (C.needs?.marks || []).find(x => x.kind === 'seat'), sc = C.body ? 1 : (motionBodies[body].spec.scale ?? 1);
   return { key, f: whole ? end : Math.min(70, end), solids: m ? [{ name: 'seat', lo: [m.at[0] * sc, m.at[1] * sc - 0.36, 0], hi: [m.to[0] * sc, m.at[1] * sc + 0.36, m.to[2] * sc] }] : [] }; }

@@ -209,8 +209,8 @@ function propWorldBox(p) {
 // which held props stop on: cast.js headWear)
 const guard = cap => (cap ? RIG.cast.GUARD : { ...RIG.cast.GUARD, hair: [] });
 export async function rigStick(body = 'adult', cap = false) { const R = await rig(); return { S: R.stickOf(R.bodySpec(guard(cap), body)), PHYS: R.PHYS, toPose: R.toPose }; }
-// a spec's figure, built as rigStick builds its own: { ...spec, costume } dresses it
-export const stickOf = async spec => (await rig()).stickOf(spec);
+// a spec's figure, built as rigStick builds its own ({ ...spec, costume } dresses it), once rigStick has run
+export const stickOf = spec => RIG.stickOf(spec);
 export const GRIP_CM = 2, PROP_CM = 1;
 // props as scene objects (engine/propobj.js) and the balance solve, per frame (Hot Money ep01: a bag that jumped 20 cm as
 // it was set down, a crate that vanished, a pushing body that leapt 77 cm when a foot lifted):
