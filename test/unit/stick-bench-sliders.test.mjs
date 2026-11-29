@@ -1,3 +1,4 @@
+// tier: heavy
 // perf-slider (tools/run/lookbench.mjs) plays drag frames on the figure view's sliders and stops on any frame that is not a
 // live apply. The frames come from tools/run/sliders.js drag, the table the page reads too, so here, without a GPU, every frame
 // it plays on the bench's figure (afro, and girl: the most map pixels) plans live work and the figure ends as a fresh build of
