@@ -119,8 +119,9 @@ export async function mountTu(root, Q) {
     };
     setTimeout(step, 0);
   };
-  const imgOf = t => { const u = thumbs.get(thumbKey(t)); return u && u !== 'refused' ? `<img alt="" src="${u}" data-thumb="${esc(t.id)}">` : `<span class="ph${u === 'refused' ? ' no' : ''}" data-thumb="${esc(t.id)}">${u === 'refused' ? 'không mặc được' : ''}</span>`; };
-  const paintThumb = (t, url) => { for (const el of root.querySelectorAll(`[data-thumb="${CSS.escape(t.id)}"]`)) el.outerHTML = url === 'refused' ? `<span class="ph no" data-thumb="${esc(t.id)}">không mặc được</span>` : `<img alt="" src="${url}" data-thumb="${esc(t.id)}">`; };
+  const thumbHtml = (t, u) => (u && u !== 'refused' ? `<img alt="" src="${u}" data-thumb="${esc(t.id)}">` : `<span class="ph${u ? ' no' : ''}" data-thumb="${esc(t.id)}">${u ? 'không mặc được' : ''}</span>`);
+  const imgOf = t => thumbHtml(t, thumbs.get(thumbKey(t)));
+  const paintThumb = (t, url) => { for (const el of root.querySelectorAll(`[data-thumb="${CSS.escape(t.id)}"]`)) el.outerHTML = thumbHtml(t, url); };
 
   // ---- the parts of the page, each drawn from M
   const locked = () => !!M.opaque || M.empty || !M.ready;
