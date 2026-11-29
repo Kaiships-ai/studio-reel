@@ -21,11 +21,11 @@
 //     swap plus the next frame drawn, the budget's metric), `ms` (that plus a grab, what perf-rebuild-outfit times), `apply` (fig.apply alone),
 //     `programs` (GL programs the frame compiled) and `settles` (drape settle cache hits); exit 1 when a look's frame p95 is at or over
 //     kit/look-budgets.json swapP95Ms, or with --base when its ms median is over 1.1 x the rebuild's (a --root run on another checkout lists `over` and exits 0). --retire now: the page disposes the replaced
-//     figure in the commit (as a film does) instead of after the next frame
+//     figure in the commit (as a film does) instead of after the next frame; it reports, never fails
 //   node styles/stick-man/tools/run/lookbench.mjs drape-lanes --out <dir>   GPU: C5's live lanes 2-10 -> doctor.png, nurse.png, chef.png, dress.png,
 //     sweater-skirt.png (a warm swap beside a fresh uncached build), dress-heavy.png (the dress on the heavy body after the thin), dress-walk.png (the
 //     wardrobe sheet's dress walk cell drawn cold, then warm), memory.png (live geometries, textures, programs and the settle cache over 20 loops of
-//     the 15 outfits), cold-dress.png (a cold swap that shows "đang dựng" first), drape-lanes.json; exit 1 on a failed lane
+//     the 15 outfits), cold-dress-busy.png (a cold swap held on its "đang dựng" line), cold-dress.png (it finished), drape-lanes.json; exit 1 on a failed lane
 //   node styles/stick-man/tools/run/lookbench.mjs drape-video --out <dir>   GPU: C5-review.mp4, the figure view clicked through the five draped
 //     looks cold, then each warm from office, with the timing table (about 55 s; ffmpeg from kit/env.mjs)
 //   node styles/stick-man/tools/run/lookbench.mjs perf-rebuild-outfit --out <dir> [--root <checkout>] [--reps 3]   GPU: the swap view's full rebuild in each
@@ -269,7 +269,9 @@ async function perfOutfit() {
   fs.writeFileSync(path.join(dir, `perf-outfit-${rsha}${retire === 'now' ? '-retire-now' : ''}.json`), JSON.stringify(report, null, 1) + '\n');
   console.log(Object.entries(looks).map(([n, s]) => `${n.padEnd(16)} frame ${s.frame.median}/${s.frame.p95}  apply ${s.apply.median}  ms ${s.ms.median}  programs ${s.programs?.median ?? '-'}  settles ${s.settles?.median ?? '-'}`).join('\n'));
   console.log(JSON.stringify({ ...report, looks: undefined }));
-  process.exitCode = fs.realpathSync(root) === fs.realpathSync(ROOT) && (slower.length || over.length) ? 1 : 0;   // (another checkout, the trunk, is timed for the A/B: it reports, never fails)
+  // (another checkout, the trunk, is timed for the A/B, and --retire now times the film's disposal: both report, never fail. The
+  // rule judges the page as it ships)
+  process.exitCode = fs.realpathSync(root) === fs.realpathSync(ROOT) && retire !== 'now' && (slower.length || over.length) ? 1 : 0;
 }
 async function perfRebuildOutfit() {
   const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), ms = {};
@@ -322,8 +324,12 @@ async function drapeLanes() {
     lane('memory', flat && last.settle.bytes <= last.settle.budget, { geometries: g, textures: t, programs: ys.map(y => y.programs), settleBytes: last.settle.bytes, budget: last.settle.budget });
   });
   await page('hair=side', async p => {
-    const dress = await outfit(p, 'dress'), going = p.evaluate(x => window.__apply(x, { cold: true, show: true }), dress);
-    const seen = await p.waitForSelector('#busy', { timeout: 10000 }).then(() => true, () => false), r = await going; await shot(p, 'cold-dress');
+    // (held on its busy line: unheld, the line is up for two frames and a poll from here queues behind the cold build, so it
+    // read the page only after the line was gone)
+    const dress = await outfit(p, 'dress'), going = p.evaluate(x => window.__apply(x, { cold: true, show: true, hold: true }), dress);
+    const seen = await p.waitForFunction(() => !!window.__release && !!document.querySelector('#busy'), null, { timeout: 60000 }).then(() => true, () => false);
+    if (seen) await shot(p, 'cold-dress-busy');
+    await p.evaluate(() => window.__release?.()); const r = await going; await shot(p, 'cold-dress');
     lane('cold-dress', seen && r.shown && r.ok && r.cache === 'cold' && r.diff === 0, { seen, shown: r.shown, frameMs: r.frameMs, settles: r.settles, diff: r.diff });
   });
   fs.writeFileSync(path.join(dir, 'drape-lanes.json'), JSON.stringify({ sha: sha(), machine: os.hostname(), rows }, null, 1) + '\n');

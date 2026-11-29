@@ -49,12 +49,14 @@ pre.look { background: var(--card); border: 1px solid var(--line); border-radius
 //                              skips the fresh build) and returns the row (cache: the one the figure is on); window.__look() is the Look JSON; &two=1 puts a second figure with the same hair beside
 //                              it (window.__other() grabs it alone); &opaque=1 shows a spec with an untagged closure: read-only.
 //                              The replaced figure is disposed after the next frame is drawn (createFigure retire), so its GL
-//                              programs carry over; &retire=now disposes it in the commit, as a film does. A row's frameMs is the
+//                              programs carry over; &retire=now disposes it in the commit, as a film does. Every GL program the view
+//                              compiles stays compiled while it is open (pin), so a look worn three swaps back compiles nothing again. A row's frameMs is the
 //                              change plus the next frame drawn (red past kit/look-budgets.json swapP95Ms), programs the GL programs
 //                              that frame compiled, settles the drape settle cache's hits and misses (kit/cast/drape.js SETTLES); the
 //                              fresh build a row is compared to never reads that cache. A tile click shows "đang dựng" for a frame
 //                              first; window.__apply(patch, { show: true }) does the same, its row says whether the line was on screen at
-//                              the next frame (shown) and clickMs adds that wait to frameMs. Changes run one at a time
+//                              the next frame (shown) and clickMs adds that wait to frameMs; with hold: true it then waits on window.__release() before the work, so
+//                              a test can see and picture the line. Changes run one at a time
 const Q = new URLSearchParams(location.search), VIEW = Q.get('view') || 'bench';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const swapRow = pairs => { const bad = pairs.filter(p => !p.ok).length;
@@ -126,6 +128,10 @@ async function figureView() {
   const B = await bench3d(540, 960), { THREE, stage } = B, gl = stage.renderer.getContext();
   let compiled = 0; const createProgram = gl.createProgram.bind(gl); gl.createProgram = () => { compiled++; return createProgram(); };
   const retiring = [], retire = Q.get('retire') === 'now' ? undefined : d => retiring.push(d), flush = () => { while (retiring.length) retiring.shift()(); };
+  // three.js drops a program when the last material on it is disposed: the drape's two cloth programs went with the look before
+  // last, and doctor, chef and florist compiled them again on every swap (the looks over budget at b5cf791d). One extra use per
+  // program keeps it for the view's life; the set is the shader variants the looks use, a fixed handful
+  const pinned = new Set(), pin = () => { for (const pr of stage.renderer.info.programs) if (!pinned.has(pr)) { pinned.add(pr); pr.usedTimes++; } };
   // a figure built with the cache off (the fresh build a change is compared to)
   const uncached = f => { SETTLES.on = false; try { return f(); } finally { SETTLES.on = true; } };
   // an outfit tile's patch: every outfit slot emptied, then the outfit's layers in their slots, in the outfit's order
@@ -144,7 +150,7 @@ async function figureView() {
   else { fig = createFigure(look0, CATALOG, { retire }); stage.scene.add(fig.root); fig.S.pose2(POSE); }
   if (Q.get('two') === '1' && fig) { other = createFigure(fig.look, CATALOG); other.root.position.x = 0.9; stage.scene.add(other.root); other.S.pose2(POSE); }
   const S = () => (fig ? fig.S : S0), look = () => (fig ? fig.look : lookOf(S0.spec, CATALOG));
-  const render = () => { B.show(S(), true, other ? [other.S] : []); flush(); };
+  const render = () => { B.show(S(), true, other ? [other.S] : []); pin(); flush(); };
   const check = async () => {
     render(); const a = B.grab(), cache = new PartCache(), f = uncached(() => createFigure(fig.look, CATALOG, { cache }));
     fig.root.visible = false; stage.scene.add(f.root); uncached(() => { f.S.pose2(POSE); B.show(f.S, true, other ? [other.S] : []); }); const b = B.grab();
@@ -162,26 +168,26 @@ async function figureView() {
       return `<button data-patch='${esc(JSON.stringify(p))}' class="${on ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(n)}</button>`; }).join('');
     main.querySelector('#head').innerHTML = Object.values(CATALOG.parts).filter(P => P.slot !== 'hair' && !P.wear).map(P => `<button data-patch='${esc(JSON.stringify({ parts: { [P.slot]: { part: P.name } } }))}' class="${on(P.slot, P.name) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(P.label)}</button>`).join('')
       + `<button data-patch='${esc(JSON.stringify({ parts: { head: null, eyes: null } }))}' ${I.readOnly ? 'disabled' : ''}>bỏ mũ</button>`;
-    main.querySelector('#log').innerHTML = `<tr><th>đổi</th><th>plan</th><th>ms</th><th>ms + khung (≤ ${esc(BUDGETS.swapP95Ms)})</th><th>so với dựng mới</th></tr>` + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}${r.shown ? ` · đã hiện "đang dựng" (bấm → khung ${esc(r.clickMs)} ms)` : ''}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.frameMs >= BUDGETS.swapP95Ms ? `<span class="err">${esc(r.frameMs)}</span>` : esc(r.frameMs)}<div class="mono">${esc(r.cache)} · ${esc(r.programs)} chương trình GL · vải ${esc(r.settles?.hits)} trúng / ${esc(r.settles?.misses)} trượt</div></td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('')
+    main.querySelector('#log').innerHTML = `<tr><th>đổi</th><th>plan</th><th>ms</th><th>ms + khung (≤ ${esc(BUDGETS.swapP95Ms)})</th><th>so với dựng mới</th></tr>` + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}${r.shown ? ` · đã hiện "đang dựng"${r.clickMs == null ? '' : ` (bấm → khung ${esc(r.clickMs)} ms)`}` : ''}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.frameMs >= BUDGETS.swapP95Ms ? `<span class="err">${esc(r.frameMs)}</span>` : esc(r.frameMs)}<div class="mono">${esc(r.cache)} · ${esc(r.programs)} chương trình GL · vải ${esc(r.settles?.hits)} trúng / ${esc(r.settles?.misses)} trượt</div></td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('')
       + (busy ? `<tr id="busy"><td class="mono">${esc(busy)}</td><td colspan="4"><b>đang dựng…</b></td></tr>` : '');
     main.querySelector('#json').textContent = JSON.stringify(L, null, 1);
   };
   // one change at a time: a click while another waits on its frame runs after it (else they share the busy line and the clock)
   let queue = Promise.resolve();
   window.__apply = (patch, o) => (queue = queue.then(() => applyOne(patch, o), () => applyOne(patch, o)));
-  const applyOne = async (patch, { cold = false, compare = true, show = false } = {}) => {
+  const applyOne = async (patch, { cold = false, compare = true, show = false, hold = false } = {}) => {
     if (!fig) return { ok: false, error: 'read-only' };
     if (cold) { const keep = fig.look; fig.dispose(); flush(); coldCache?.clear(); coldCache = new PartCache(); SETTLES.clear(); fig = createFigure(keep, CATALOG, { cache: coldCache, retire }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); onCold = true; }
     // a slow change (a cold build) says so before it starts: the line is drawn, then a frame passes, then the work. frameMs (the
     // budget's) times the work and its frame, as perf-outfit does; clickMs adds the busy frame a click waits
     const c0 = performance.now(); let shown = false, row;
     try {
-      if (show) { busy = JSON.stringify(patch); draw(); await new Promise(ok => requestAnimationFrame(() => { shown = !!main.querySelector('#busy'); requestAnimationFrame(ok); })); }
+      if (show) { busy = JSON.stringify(patch); draw(); await new Promise(ok => requestAnimationFrame(() => { shown = !!main.querySelector('#busy'); requestAnimationFrame(ok); })); if (hold) await new Promise(ok => { window.__release = ok; }); window.__release = null; }
       const s0 = [SETTLES.hits, SETTLES.misses], p0 = compiled, t0 = performance.now();
       const r = fig.apply(patch); fig.S.pose2(POSE); render(); B.sync(); const t1 = performance.now(), frameMs = Math.round((t1 - t0) * 10) / 10;
       busy = null;
       row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, programs: compiled - p0,
-        settles: { hits: SETTLES.hits - s0[0], misses: SETTLES.misses - s0[1] }, ...(show && { shown, clickMs: Math.round((t1 - c0) * 10) / 10 }), diff: compare && r.ok && r.plan.steps.length ? await check() : null };
+        settles: { hits: SETTLES.hits - s0[0], misses: SETTLES.misses - s0[1] }, ...(show && { shown }), ...(show && !hold && { clickMs: Math.round((t1 - c0) * 10) / 10 }), diff: compare && r.ok && r.plan.steps.length ? await check() : null };
     } finally { busy = null; }
     log.push(row); draw(); return row;
   };
