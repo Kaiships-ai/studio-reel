@@ -61,3 +61,18 @@ target; a double-click lets go). Puppet writes the pose and the clip choice only
 - GPU, on the Mac Pro: `lookbench.mjs puppet-lanes --out <dir>` (Q3's lanes 1-9), `lookbench.mjs perf-quay-puppet --out <dir>`
   (a clip played while a dot is dragged; fails at a p95 frame over 16 ms; with `perf-idle` at trunk and head beside it),
   `lookbench.mjs puppet-video --out <dir>` (Q3-review.mp4).
+
+## Stage cost (all three tabs)
+
+The stage (`quay/stage.js`) poses a figure only when its pose or a body number changed (`poser()`: the same pose on the same
+figure is skipped), and draws its face unmeasured (`S.face({ measure: false })`: no dark-mouth count, no 512² read back; films
+and gates still measure). `engine/look.js` draws the sun's shadow map once a frame (the AO pass reuses it), and
+`engine/cast.js` reuses an ink hull already made from the same geometry, drawn from as many `Math.random` calls.
+
+- Numbers: `node --test test/unit/quay-stage.test.mjs test/unit/stick-hull-cache.test.mjs` (about 2 s): a still figure posed
+  once, a colour not posed, Cao, Cỡ đầu, a hair swap, a new pose and a new outfit posed again; an unmeasured face is the
+  measured drawing, nothing read back; a hull made again is the same hull, a new object, from as many random draws, with
+  controls (a moved vertex, another width, other groups).
+- GPU, on the Mac Pro: `node styles/stick-man/tools/run/stageprobe.mjs --out <dir>` (where a frame's time goes: every pass,
+  scene draw and shadow map alone, a timer query each, and one part left out at a time; idle and a Puppet walk, in the doctor's
+  coat and the office outfit), next to the three `perf-quay-*` benches at trunk and head in one job.

@@ -4,7 +4,8 @@
 //   st.show(S, Q?)                          S (a figure's fig.S) drawn standing, its whole body framed; with a pose Q (a
 //                                           Puppet clip frame) drawn in it, framed on where it stands at its standing height;
 //                                           the face is drawn at t 0 either way (faces.js redraws only on a new key, which holds
-//                                           no t: a t per frame would leave the eyes where an earlier frame put them)
+//                                           no t: a t per frame would leave the eyes where an earlier frame put them), unmeasured (the
+//                                           gates' face stats are not read here); a figure posed as last time is not posed again
 //   st.thumb(S, view, hide)                 S drawn alone ('head' or 'body' framing) while hide (the live figure's root) is
 //                                           hidden, as a small jpeg data URL
 //   st.sync()                               waits for the GPU to finish the frame (one pixel read back)
@@ -21,6 +22,14 @@ const GRADE = { exp: 1, lift: 0, sat: 1, haze: 0, sky: false, air: false };
 
 // the world box of S's head ball: the drawn sphere alone, not the hair, a hat or the face cards
 export const headBall = S => new THREE.Box3().setFromObject(S.parts.head.children.find(o => o.isMesh && o.geometry?.type === 'SphereGeometry'));
+
+// S.pose2(Q), unless S was last posed from the same Q and body numbers: that is the same pose, so it is not posed again (a still
+// figure, a colour dragged: 1.7-6.8 ms a frame, the doctor's coat laid again every time). The body's numbers and its worn hair
+// are what cast.js S.setBody and S.wearHair change in place; any other change to a figure builds a new S
+export function poser() {
+  const posedAs = new WeakMap(), key = (S, Q) => { const s = S.spec; return [Q, s.scale, s.headScale, s.legScale, s.kg, s.hair]; };
+  return (S, Q) => { const k = key(S, Q), was = posedAs.get(S); if (was && was.every((v, i) => v === k[i])) return false; S.pose2(Q); posedAs.set(S, k); return true; };
+}
 
 export async function openStage(host) {
   await useFaceStyle();
@@ -39,15 +48,16 @@ export async function openStage(host) {
   const headAt = S => { S.root.updateMatrixWorld(true); return S.parts.head.getWorldPosition(new THREE.Vector3()); };
   const tall = new WeakMap(), stand = S => { const head = headAt(S); tall.set(S, { y: head.y, h: heightOf(S, head) }); };
   const cost = {};   // the last draw's phases in ms (the perf bench reads them)
+  const pose = poser();
   const draw = (S, view, Q = null) => {
     const t0 = performance.now();
-    if (Q && !tall.has(S)) { S.pose2(POSE); stand(S); }   // (once a figure: its standing height, whatever it played before)
-    S.pose2(Q ?? POSE); if (!Q) stand(S); const at = headAt(S), t1 = performance.now();
+    if (Q && !tall.has(S)) { pose(S, POSE); stand(S); }   // (once a figure: its standing height, whatever it played before)
+    pose(S, Q ?? POSE); if (!Q) stand(S); const at = headAt(S), t1 = performance.now();
     const T = tall.get(S), head = Q ? S.root.getWorldPosition(new THREE.Vector3()).setY(T.y) : at, h = T.h;
     const aim = view === 'head' ? head.clone().setY(head.y + 0.02) : head.clone().setY(h * 0.53);
     const cam = aim.clone().addScaledVector(DIR, view === 'head' ? 1.05 : 1.15 * (h + 0.22) / (2 * TAN));
     stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(DIR.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
-    const t2 = performance.now(); S.face({ t: 0, expr: 'neutral', cam: toB(cam) }); const t3 = performance.now();
+    const t2 = performance.now(); S.face({ t: 0, expr: 'neutral', cam: toB(cam), measure: false }); const t3 = performance.now();
     stage.scene.updateMatrixWorld(true); stage.render({ grade: GRADE }); pin();
     Object.assign(cost, { poseMs: t1 - t0, lightMs: t2 - t1, faceMs: t3 - t2, renderMs: performance.now() - t3 });
   };

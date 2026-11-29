@@ -329,7 +329,7 @@ export async function mountCloset(root, Q) {
     x.drawImage(A, 0, 0); const pa = x.getImageData(0, 0, A.width, A.height).data; x.drawImage(B, 0, 0); const pb = x.getImageData(0, 0, A.width, A.height).data;
     let n = 0; for (let i = 0; i < pa.length; i += 4) if (pa[i] !== pb[i] || pa[i + 1] !== pb[i + 1] || pa[i + 2] !== pb[i + 2]) n++; return n; };
   Object.assign(window, {
-    __pick: id => pick(id), __clicks: clicks, __puppet: pup.lanes, __tab: () => M.tab,
+    __pick: id => pick(id), __clicks: clicks, __puppet: pup.lanes, __tab: () => M.tab, __stage: () => ({ st, S: fig ? fig.S : S0 }),
     __design: { controls: () => ctrls(), presets: () => PRESETS.map(p => ({ id: p.id, look: p.look })), slide, release, typed, preset, openLook, json: lookJson, frames,
       // n drag frames on control id, one value a frame from where it stands (a bounce between its ends), as the browser sends a
       // range input's events: each frame's work (the live apply and its draw, GPU synced) and the frame interval
