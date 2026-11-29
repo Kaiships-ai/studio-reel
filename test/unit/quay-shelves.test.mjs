@@ -12,7 +12,7 @@ const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
 const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { mergeLook, parseLook } = await S_('engine/figure/look.js');
 const { HAIR_DRAFTS } = await S_('kit/cast/hair.js'), { LOOKS } = await S_('kit/cast/sheetcells.js'), { BODY_NAMES } = await S_('motion-lib/bodies.js');
 const { BODIES: GOLDEN_BODIES } = await import('./look-fingerprint.mjs');
-const { shelves, count, tilePatch, worn, CLOSET_BODIES } = await S_('quay/closet.js');
+const { shelves, count, tilePatch, worn, firstPatches, CLOSET_BODIES } = await S_('quay/closet.js');
 const SH = shelves(CATALOG), shelf = id => SH.find(s => s.id === id), heads = Object.values(CATALOG.parts).filter(P => !P.wear);
 
 test('every shelf count is the catalog\'s count', () => {
@@ -28,6 +28,17 @@ test('every shelf count is the catalog\'s count', () => {
 test('the five bodies are the golden body cases, each a body type the motion library has', () => {
   assert.deepEqual([...CLOSET_BODIES].sort(), [...GOLDEN_BODIES].sort());
   for (const b of CLOSET_BODIES) assert.ok(BODY_NAMES.includes(b), b);
+});
+
+// the empty Tủ's first click: every body gets a figure, in the start's coat where the fits table lets it (not thin)
+test('every body can be the first figure from the empty closet', () => {
+  const start = mergeLook({ name: 't', body: {}, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }, shelf('outfit').groups[0].tiles[0].patch), shirt = [];
+  for (const t of shelf('body').groups[0].tiles) {
+    const [dressed, bare] = firstPatches(t, CATALOG); let f;
+    try { f = createFigure(mergeLook(start, dressed), CATALOG); } catch { shirt.push(t.value); f = createFigure(mergeLook(start, bare), CATALOG); }
+    assert.ok(worn(t, f.look), t.id); f.dispose();
+  }
+  assert.deepEqual(shirt, ['thin'], 'only thin starts in its shirt');
 });
 
 test('the draped outfits are the looks with a layer that hangs', () => {

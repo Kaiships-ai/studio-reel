@@ -44,6 +44,9 @@ export function tilePatch(t, look) {
   if (t.kind === 'part') return { parts: { [t.slot]: worn(t, look) && t.slot !== 'hair' ? null : { part: t.value } } };
   return t.patch;
 }
+// the first figure on a body (the empty Tủ's first click), as patches on the start tried in turn: the start's outfit on that
+// body, then, where the fits table refuses the pair (thin in the doctor's coat), the start in its shirt
+export const firstPatches = (t, cat) => [tilePatch(t, null), { ...tilePatch(t, null), parts: Object.fromEntries(outfitSlots(cat).map(s => [s, null])), layers: [] }];
 export function worn(t, L) {
   if (!L) return false;
   if (t.kind === 'body') return (L.body.motionBody ?? 'adult') === t.value;
@@ -184,7 +187,7 @@ export async function mountCloset(root, Q) {
   // stage line, the detail and the layers
   const mark = () => {
     for (const el of root.querySelectorAll('[data-pick]')) {
-      const t = byId[el.dataset.pick], on = !M.empty && worn(t, look()); el.classList.toggle('on', on); el.toggleAttribute('aria-pressed', on);
+      const t = byId[el.dataset.pick], on = !M.empty && worn(t, look()); el.classList.toggle('on', on); if (on) el.setAttribute('aria-pressed', 'true'); else el.removeAttribute('aria-pressed');
       el.classList.toggle('refused', M.err?.tile === t.id); el.classList.toggle('busy', M.busy?.tile === t.id);
     }
     const b = $('#bub'); b.innerHTML = bub(); b.className = `bub${M.err ? ' err' : ''}`; $('#busybar').hidden = !M.busy?.long; $('#det').innerHTML = detail(); $('#lay').innerHTML = layers();
@@ -195,7 +198,11 @@ export async function mountCloset(root, Q) {
     why: t.kind === 'draft' ? `${t.value} còn là nháp, chưa mở bán (kit/cast/hair.js HAIR_DRAFTS)` : r.field === 'body' ? `bảng phối chặn cặp này (kit/compat.json): ${r.error}` : r.error });
   async function pick(id, t0 = performance.now()) {
     const t = byId[id]; if (!t || M.busy || M.opaque || !M.ready) return null;
-    if (M.empty) { if (t.kind !== 'body') return null; M.empty = false; M.focus = id; M.busy = { text: 'Đang dựng nhân vật', long: true, tile: id }; paint(); await frame2(); build(mergeLook(START, tilePatch(t, null))); M.busy = null; paint(); pump(); return { ok: true, built: true }; }
+    if (M.empty) { if (t.kind !== 'body') return null; M.empty = false; M.focus = id; M.busy = { text: 'Đang dựng nhân vật', long: true, tile: id }; paint(); await frame2();
+      const [dressed, shirt] = firstPatches(t, CATALOG);
+      try { try { build(mergeLook(START, dressed)); } catch (e) { if (!(e instanceof LookError)) throw e; build(mergeLook(START, shirt)); } }
+      finally { M.busy = null; if (!fig) M.empty = true; paint(); pump(); }
+      return { ok: true, built: true }; }
     const patch = tilePatch(t, look()), L2 = mergeLook(look(), patch), slow = slowFor(L2);
     M.focus = id; M.err = null; M.ms = null;
     if (slow) { M.busy = { text: t.kind === 'body' ? `Đang may lại đồ cho dáng ${t.value}` : `Đang may ${t.label} lần đầu`, tile: id, long: true }; paint(); await frame2(); }
