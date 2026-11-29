@@ -55,12 +55,12 @@ export function definePart(def) {
 export const shapeKey = (P, p) => P.name + JSON.stringify(Object.keys(P.params).filter(k => P.params[k].shape).map(k => p[k]));
 
 // dressers: the outfit's put-on functions in the order they dress a figure ({ name, takes(item), put(S, items, { group }) }:
-// figure/outfit.js); expand: what turns a costume list's presets ('job:doctor') into its layers; lookOf(spec), specOf(look): between a makeStick spec and a Look of this catalog
-// (kit/cast/legacy.js), both or neither; specs: the makeStick specs a film's cast names by spec (engine/play.js castFigure)
+// figure/outfit.js); expand: what turns a costume list's presets ('job:doctor') into its layers; lookOf(spec), specOf(look): between a figure spec and a Look of this catalog
+// (kit/cast/legacy.js), both or neither; specs: the figure specs a film's cast names by spec (engine/play.js castFigure)
 export function defineCatalog({ slots, parts, cast = {}, check, dressers = [], expand, lookOf, specOf, specs = {} }) {
   for (const d of dressers) if (!(typeof d?.name === 'string' && typeof d.takes === 'function' && typeof d.put === 'function')) throw new Error(`defineCatalog: a dresser is { name, takes(item), put(S, items, o) }, not ${d?.name ?? d}`);
   if (!lookOf !== !specOf) throw new Error('defineCatalog: lookOf and specOf come together');
-  for (const [k, v] of Object.entries(specs)) if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`defineCatalog: specs.${k} is a makeStick spec`);
+  for (const [k, v] of Object.entries(specs)) if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`defineCatalog: specs.${k} is a figure spec`);
   const byName = {};
   for (const P of [...parts].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     if (byName[P.name]) throw new Error(`defineCatalog: two parts named ${P.name}`);

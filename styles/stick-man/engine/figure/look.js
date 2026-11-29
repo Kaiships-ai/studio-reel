@@ -1,7 +1,7 @@
 // A Look: one stick-man figure as plain JSON, what createFigure (engine/figure.js) builds and fig.apply changes.
 //   { v: 1, name: 'June', body: { shirt: [0.74, 0.94, 0.82], glasses: true, clothes: [...] },
 //     parts: { hair: { part: 'bun', params: { col: [0.16, 0.09, 0.05], tilt: 16 } } } }
-// body holds the makeStick spec fields no part owns yet. parts maps a catalog slot to the part worn there and its params
+// body holds the figure spec fields no part owns yet. parts maps a catalog slot to the part worn there and its params
 // (the hair, the hats, and each outfit layer in its own slot: one place on the body, a head's hat, a hip's holster). layers:
 // the outfit slots worn, in the order they go on (a costume list's order: a pocket's pens before or after its badge); a slot
 // it leaves out goes on last, in slot order, and a slot it names that wears nothing is dropped, so a patch that adds or

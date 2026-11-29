@@ -1,5 +1,5 @@
 // A stick-man figure built from a Look (engine/figure/look.js) and a catalog (kit/cast/catalog.js), and changed in place.
-//   const fig = createFigure(look, CATALOG)          fig.root goes in the scene; fig.S is the makeStick figure inside it (a
+//   const fig = createFigure(look, CATALOG)          fig.root goes in the scene; fig.S is the bare figure (bareStick) inside it (a
 //                                                     figure-cost apply builds a new one: read fig.S again after apply, never keep it)
 //   fig.apply({ parts: { hair: { params: { style: 'afro' } } } })   -> { ok, look, plan, ms } (ok false: error, field, allowed)
 //   fig.dispose()

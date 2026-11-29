@@ -1,5 +1,5 @@
 // Mac Pro jobs on pueue (docs/pro-queue.md):
-//   node tools/run/projob.mjs add --id <id> --kind gpu|cpu|light --sha <sha> --film <film> [--timeout <min>] [--by <who>] [--heavy] -- <cmd> [args, {out} = the job's out folder]
+//   node tools/run/projob.mjs add --id <id> --kind gpu|cpu|light|exclusive --sha <sha> --film <film> [--timeout <min>] [--by <who>] [--heavy] -- <cmd> [args, {out} = the job's out folder]
 //   node tools/run/projob.mjs status | setup
 //   exec <id> (the task) and done <task id> (the daemon's callback): pueued runs these
 import { spawn, spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { noGitEnv } from './git-env.mjs';
 import { proCheckout, proWorktrees } from './preflight.mjs';
 
-export const GROUPS = { gpu: { parallel: 2, timeout: 30 }, cpu: { parallel: 3, timeout: 60 }, light: { parallel: 2, timeout: 5 } };
+export const GROUPS = { gpu: { parallel: 2, timeout: 30 }, cpu: { parallel: 3, timeout: 60 }, light: { parallel: 2, timeout: 5 }, exclusive: { parallel: 1, timeout: 45 } };
 export const SLOTS = Object.entries(GROUPS).flatMap(([g, { parallel }]) => Array.from({ length: parallel }, (_, w) => `${g}-${w}`));
 const LINKS = ['films', 'node_modules', '.pixi'], SELF = fileURLToPath(import.meta.url), GRACE_MS = 15000;
 const index = repo => join(repo, 'films/_jobs'), jobDir = (repo, id) => join(index(repo), id);
@@ -110,6 +110,15 @@ export function group(pg) {
   const rows = (r.stdout || '').split('\n').map(l => l.trim().split(/\s+/)).filter(row => row.length === 3);
   return rows.filter(([p, g, s]) => Number(g) === pg && !s.startsWith('Z') && ![process.pid, process.ppid, r.pid].includes(Number(p))).map(([p]) => Number(p));
 }
+// exclusive (timing and perf jobs) runs alone: no gpu, cpu or other exclusive job beside it, and none starts beside it (docs/pro-queue.md).
+// pueue marks a task Running before its runner has looked, so two runners that start together would each wait on the other.
+// A runner waits on a running job that has started its command (job.json go) or has a lower task id, so the lower id goes first.
+const GATED = ['gpu', 'cpu', 'exclusive'];
+export function blockers(me, st, go) {
+  if (!GATED.includes(me.group)) return [];
+  return Object.values(st.tasks).filter(t => t.id !== me.id && stateOf(t) === 'Running' && GATED.includes(t.group)
+    && (me.group === 'exclusive' || t.group === 'exclusive') && (go(t) || t.id < me.id)).map(t => t.label ?? `#${t.id}`);
+}
 const signal = (pids, sig) => { for (const p of pids) try { process.kill(p, sig); } catch (e) { if (e.code !== 'ESRCH') throw e; } };
 
 async function exec(repo, id) {
@@ -134,11 +143,23 @@ async function exec(repo, id) {
   };
   process.on('SIGTERM', () => { if (ownTerms) ownTerms--; else stop('SIGTERM'); });
   setTimeout(() => stop(`timeout after ${job.timeout} min`), job.timeout * 60000).unref();
-  try { await resetSlot(slot, job.sha); linkSlot(repo, slot); } catch (e) {
+  try {
+    if (GATED.includes(job.kind)) {
+      let told = '';
+      for (;;) {
+        const st = daemon(), me = Object.values(st.tasks).find(t => t.label === id), wait = me ? blockers(me, st, t => { try { return !!load(repo, t.label).go; } catch { return false; } }) : [];
+        if (!wait.length || stopped) break;
+        if (told !== wait.join()) say(`waits for ${wait.join(', ')}: ${job.kind === 'exclusive' ? 'an exclusive job runs alone' : 'an exclusive job runs'}`);
+        told = wait.join(); await new Promise(r => setTimeout(r, 2000));
+      }
+      if (!stopped) save(dir, { ...load(repo, id), go: true });
+    }
+    await resetSlot(slot, job.sha); linkSlot(repo, slot);
+  } catch (e) {
     return finish(1, stopped ? `stopped during the slot reset: ${e.message}` : existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`);
   }
   if (stopped) return finish(1, 'stopped during the slot reset, the job did not start');
-  save(dir, { ...job, slot: slotName });
+  save(dir, { ...load(repo, id), slot: slotName });
   child = spawn(job.cmd[0], withOut(job.cmd.slice(1), job.out), { cwd: slot, env: { ...noGitEnv(), JOB_ID: id, JOB_OUT: job.out }, stdio: ['ignore', log, log] });
   if (FANNED.includes(job.kind)) fanLater('start', id, job.heavy);
   child.on('error', e => finish(127, `could not start: ${e.message}`));
