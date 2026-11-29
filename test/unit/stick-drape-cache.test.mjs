@@ -70,7 +70,7 @@ test('a seeded swap walk leaves every kept settle unchanged and each swap equals
 // a change of only a seat or only an arm (the guide is pushed off both, so its points move too): a miss, then the cloth an
 // uncached settle lays
 test('a seat moved 1 cm misses and lays the cloth an uncached settle lays', async () => {
-  const S = await play(look('dress'), 'adult', 'seated', { to: 0 }), d = S.wardrobe.drapes[0], move = k => { for (const b of [...S.obstacles, ...S.rest]) for (const v of [b.lo, b.hi]) v[0] += k; };
+  const S = await play(look('dress'), 'adult', 'seated', { to: 0 }), d = S.wardrobe.drapes[0], move = k => { for (const b of new Set([...S.obstacles, ...S.rest])) for (const v of [b.lo, b.hi]) v[0] += k; };   // (rest holds the same boxes: each moved once)
   const settle = t => { d.update(); d.step(t); return clothOf(S); };
   const here = settle(1000), m0 = SETTLES.misses; move(0.01);
   const moved = settle(2000), fresh = uncached(() => settle(3000));

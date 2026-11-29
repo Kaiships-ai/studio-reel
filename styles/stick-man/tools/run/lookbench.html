@@ -53,7 +53,8 @@ pre.look { background: var(--card); border: 1px solid var(--line); border-radius
 //                              change plus the next frame drawn (red past kit/look-budgets.json swapP95Ms), programs the GL programs
 //                              that frame compiled, settles the drape settle cache's hits and misses (kit/cast/drape.js SETTLES); the
 //                              fresh build a row is compared to never reads that cache. A tile click shows "đang dựng" for a frame
-//                              first; window.__apply(patch, { show: true }) does the same and its row says it was painted
+//                              first; window.__apply(patch, { show: true }) does the same, its row says whether the line was on screen at
+//                              the next frame (shown) and clickMs adds that wait to frameMs. Changes run one at a time
 const Q = new URLSearchParams(location.search), VIEW = Q.get('view') || 'bench';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const swapRow = pairs => { const bad = pairs.filter(p => !p.ok).length;
@@ -161,7 +162,7 @@ async function figureView() {
       return `<button data-patch='${esc(JSON.stringify(p))}' class="${on ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(n)}</button>`; }).join('');
     main.querySelector('#head').innerHTML = Object.values(CATALOG.parts).filter(P => P.slot !== 'hair' && !P.wear).map(P => `<button data-patch='${esc(JSON.stringify({ parts: { [P.slot]: { part: P.name } } }))}' class="${on(P.slot, P.name) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(P.label)}</button>`).join('')
       + `<button data-patch='${esc(JSON.stringify({ parts: { head: null, eyes: null } }))}' ${I.readOnly ? 'disabled' : ''}>bỏ mũ</button>`;
-    main.querySelector('#log').innerHTML = `<tr><th>đổi</th><th>plan</th><th>ms</th><th>ms + khung (≤ ${esc(BUDGETS.swapP95Ms)})</th><th>so với dựng mới</th></tr>` + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}${r.shown ? ' · đã hiện "đang dựng"' : ''}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.frameMs >= BUDGETS.swapP95Ms ? `<span class="err">${esc(r.frameMs)}</span>` : esc(r.frameMs)}<div class="mono">${esc(r.cache)} · ${esc(r.programs)} chương trình GL · vải ${esc(r.settles?.hits)} trúng / ${esc(r.settles?.misses)} trượt</div></td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('')
+    main.querySelector('#log').innerHTML = `<tr><th>đổi</th><th>plan</th><th>ms</th><th>ms + khung (≤ ${esc(BUDGETS.swapP95Ms)})</th><th>so với dựng mới</th></tr>` + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}${r.shown ? ` · đã hiện "đang dựng" (bấm → khung ${esc(r.clickMs)} ms)` : ''}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.frameMs >= BUDGETS.swapP95Ms ? `<span class="err">${esc(r.frameMs)}</span>` : esc(r.frameMs)}<div class="mono">${esc(r.cache)} · ${esc(r.programs)} chương trình GL · vải ${esc(r.settles?.hits)} trúng / ${esc(r.settles?.misses)} trượt</div></td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('')
       + (busy ? `<tr id="busy"><td class="mono">${esc(busy)}</td><td colspan="4"><b>đang dựng…</b></td></tr>` : '');
     main.querySelector('#json').textContent = JSON.stringify(L, null, 1);
   };
@@ -171,18 +172,21 @@ async function figureView() {
   const applyOne = async (patch, { cold = false, compare = true, show = false } = {}) => {
     if (!fig) return { ok: false, error: 'read-only' };
     if (cold) { const keep = fig.look; fig.dispose(); flush(); coldCache?.clear(); coldCache = new PartCache(); SETTLES.clear(); fig = createFigure(keep, CATALOG, { cache: coldCache, retire }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); onCold = true; }
-    // a slow change (a cold build) says so before it starts: the line is drawn, then a frame passes, then the work
-    // (t0 is taken before that frame, so frameMs is the wait the click gives)
-    const t0 = performance.now();
-    if (show) { busy = JSON.stringify(patch); draw(); await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))); }
-    const shown = show && !!main.querySelector('#busy'), s0 = [SETTLES.hits, SETTLES.misses], p0 = compiled;
-    const r = fig.apply(patch); fig.S.pose2(POSE); render(); B.sync(); const frameMs = Math.round((performance.now() - t0) * 10) / 10;
-    busy = null;
-    const row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, programs: compiled - p0,
-      settles: { hits: SETTLES.hits - s0[0], misses: SETTLES.misses - s0[1] }, ...(show && { shown }), diff: compare && r.ok && r.plan.steps.length ? await check() : null };
+    // a slow change (a cold build) says so before it starts: the line is drawn, then a frame passes, then the work. frameMs (the
+    // budget's) times the work and its frame, as perf-outfit does; clickMs adds the busy frame a click waits
+    const c0 = performance.now(); let shown = false, row;
+    try {
+      if (show) { busy = JSON.stringify(patch); draw(); await new Promise(ok => requestAnimationFrame(() => { shown = !!main.querySelector('#busy'); requestAnimationFrame(ok); })); }
+      const s0 = [SETTLES.hits, SETTLES.misses], p0 = compiled, t0 = performance.now();
+      const r = fig.apply(patch); fig.S.pose2(POSE); render(); B.sync(); const t1 = performance.now(), frameMs = Math.round((t1 - t0) * 10) / 10;
+      busy = null;
+      row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, programs: compiled - p0,
+        settles: { hits: SETTLES.hits - s0[0], misses: SETTLES.misses - s0[1] }, ...(show && { shown, clickMs: Math.round((t1 - c0) * 10) / 10 }), diff: compare && r.ok && r.plan.steps.length ? await check() : null };
+    } finally { busy = null; }
     log.push(row); draw(); return row;
   };
   window.__look = () => JSON.stringify(look());
+  window.__retireMode = retire ? 'next frame' : 'now';
   window.__outfit = list => outfitPatch(list);
   window.__settles = () => ({ entries: SETTLES.entries.size, bytes: SETTLES.bytes, budget: SETTLES.budget, hits: SETTLES.hits, misses: SETTLES.misses });
   window.__memory = () => ({ ...stage.renderer.info.memory, programs: stage.renderer.info.programs?.length ?? 0 });

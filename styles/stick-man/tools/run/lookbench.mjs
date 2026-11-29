@@ -240,7 +240,9 @@ async function orderCases() {
 async function perfOutfit() {
   const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), rows = {};
   const budget = JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/kit/look-budgets.json'), 'utf8')).swapP95Ms, retire = A.retire === 'now' ? 'now' : 'next frame';
+  let mode;   // what the page timed did (the trunk's page has no retire hook)
   await withPage(dir, `view=figure&hair=side${retire === 'now' ? '&retire=now' : ''}`, { width: 1200, height: 1000 }, async p => {
+    mode = await p.evaluate(() => window.__retireMode ?? 'now (the page has no retire hook: it disposes in the commit)');
     // warm: every look on once (the part cache and the drape settles filled, as after a first pass on the dashboard; a first-ever
     // draped look settles and shows "đang dựng"), ending on the last, so the first timed step is a real change
     for (const [, list] of LOOKS) await p.evaluate(async L => window.__apply(await window.__outfit(L), { compare: false }), list);
@@ -253,10 +255,12 @@ async function perfOutfit() {
   const of = (xs, k) => (xs[0][k] == null ? null : stats(xs.map(x => x[k])));
   const looks = Object.fromEntries(Object.entries(rows).map(([n, xs]) => [n, { ms: stats(xs.map(x => x.ms)), frame: stats(xs.map(x => x.frame)), apply: stats(xs.map(x => x.apply)), programs: of(xs, 'programs'), settles: of(xs, 'settles') }]));
   const base = typeof A.base === 'string' ? JSON.parse(fs.readFileSync(A.base, 'utf8')) : null;
-  const slower = base ? Object.entries(looks).filter(([n, s]) => s.ms.median > 1.1 * base.looks[n].median).map(([n, s]) => `${n} ${s.ms.median} ms > 1.1 x ${base.looks[n].median}`) : [];
+  // the base is a perf-rebuild-outfit run (looks[n].median) or another perf-outfit run (looks[n].ms.median); a look it lacks stops the run
+  const was = n => { const b = base.looks[n]?.ms?.median ?? base.looks[n]?.median; if (typeof b !== 'number') throw new Error(`--base ${A.base} has no ms for ${n}`); return b; };
+  const slower = base ? Object.entries(looks).filter(([n, s]) => s.ms.median > 1.1 * was(n)).map(([n, s]) => `${n} ${s.ms.median} ms > 1.1 x ${was(n)}`) : [];
   const over = Object.entries(looks).filter(([, s]) => s.frame.p95 >= budget).map(([n, s]) => `${n} frame p95 ${s.frame.p95} ms >= ${budget}`);
   const rsha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-  const report = { root, sha: rsha, bench: sha(), machine: os.hostname(), reps, retire, budget, looks, over, ...(base && { base: base.sha, slower }), rule: `every look's frame p95 under ${budget} ms (kit/look-budgets.json swapP95Ms)${base ? '; no look\'s ms median over 1.1 x the trunk rebuild (perf-rebuild-outfit)' : ''}` };
+  const report = { root, sha: rsha, bench: sha(), machine: os.hostname(), reps, retire: mode, budget, looks, over, ...(base && { base: base.sha, slower }), rule: `every look's frame p95 under ${budget} ms (kit/look-budgets.json swapP95Ms)${base ? '; no look\'s ms median over 1.1 x the trunk rebuild (perf-rebuild-outfit)' : ''}` };
   fs.writeFileSync(path.join(dir, `perf-outfit-${rsha}${retire === 'now' ? '-retire-now' : ''}.json`), JSON.stringify(report, null, 1) + '\n');
   console.log(Object.entries(looks).map(([n, s]) => `${n.padEnd(16)} frame ${s.frame.median}/${s.frame.p95}  apply ${s.apply.median}  ms ${s.ms.median}  programs ${s.programs?.median ?? '-'}  settles ${s.settles?.median ?? '-'}`).join('\n'));
   console.log(JSON.stringify({ ...report, looks: undefined }));
