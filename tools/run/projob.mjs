@@ -1,5 +1,5 @@
 // Mac Pro jobs on pueue (docs/pro-queue.md):
-//   node tools/run/projob.mjs add --id <id> --kind gpu|cpu|light --sha <sha> --film <film> [--timeout <min>] [--by <who>] -- <cmd> [args, {out} = the job's out folder]
+//   node tools/run/projob.mjs add --id <id> --kind gpu|cpu|light --sha <sha> --film <film> [--timeout <min>] [--by <who>] [--heavy] -- <cmd> [args, {out} = the job's out folder]
 //   node tools/run/projob.mjs status | setup
 //   exec <id> (the task) and done <task id> (the daemon's callback): pueued runs these
 import { spawn, spawnSync } from 'node:child_process';
@@ -40,7 +40,7 @@ export const withOut = (args, out) => args.map(a => a.replaceAll('{out}', out));
 export function parse(argv) {
   const at = argv.indexOf('--'), cmd = at < 0 ? [] : argv.slice(at + 1);
   const { values: v } = parseArgs({ args: at < 0 ? argv : argv.slice(0, at), strict: true,
-    options: Object.fromEntries(['id', 'kind', 'sha', 'film', 'timeout', 'by'].map(k => [k, { type: 'string' }])) });
+    options: { ...Object.fromEntries(['id', 'kind', 'sha', 'film', 'timeout', 'by'].map(k => [k, { type: 'string' }])), heavy: { type: 'boolean' } } });
   const timeout = v.timeout === undefined ? GROUPS[v.kind]?.timeout : Number(v.timeout);
   const bad = [
     !/^[a-z0-9][a-z0-9-]{0,39}$/.test(v.id ?? '') && '--id: [a-z0-9-], at most 40 characters, e.g. c3-hairswap-1405',
@@ -48,10 +48,11 @@ export function parse(argv) {
     !/^[0-9a-f]{40}$/.test(v.sha ?? '') && '--sha: the full commit (git rev-parse HEAD), pushed to origin',
     !/^(_pr\d+|_kit|[a-z0-9][a-z0-9-]*)$/.test(v.film ?? '') && '--film: a film folder name, _pr<n> or _kit',
     !(timeout > 0 && timeout <= 600) && '--timeout: minutes, over 0 and at most 600',
+    v.heavy && !['gpu', 'cpu'].includes(v.kind) && '--heavy: only for --kind gpu or cpu',
     !cmd.length && 'give the command after --',
   ].filter(Boolean);
   if (bad.length) throw new Error(bad.join('\n'));
-  return { id: v.id, kind: v.kind, sha: v.sha, film: v.film, timeout, by: v.by || userInfo().username, cmd };
+  return { id: v.id, kind: v.kind, sha: v.sha, film: v.film, timeout, by: v.by || userInfo().username, heavy: !!v.heavy, cmd };
 }
 
 export function claim(repo, job) {
@@ -139,16 +140,62 @@ async function exec(repo, id) {
   if (stopped) return finish(1, 'stopped during the slot reset, the job did not start');
   save(dir, { ...job, slot: slotName });
   child = spawn(job.cmd[0], withOut(job.cmd.slice(1), job.out), { cwd: slot, env: { ...noGitEnv(), JOB_ID: id, JOB_OUT: job.out }, stdio: ['ignore', log, log] });
+  if (FANNED.includes(job.kind)) fanLater('start', id, job.heavy);
   child.on('error', e => finish(127, `could not start: ${e.message}`));
   child.on('close', (code, sig) => finish(code ?? 128 + constants.signals[sig], `exit ${code ?? sig}`));
 }
 
-export function done(taskId, run = pueue) {
+// the fan (docs/pro-queue.md): on when a gpu or cpu job starts beside another or is --heavy, off when both groups are empty
+const FANNED = ['gpu', 'cpu'];
+export function fanNext({ event, running, heavy, last }) {
+  if (event === 'start') return (running >= 2 || heavy) && last !== 'on' ? 'on' : 'none';
+  return running === 0 && last !== 'off' ? 'off' : 'none';
+}
+export const fanned = (st, states) => Object.values(st.tasks).filter(t => FANNED.includes(t.group) && states(stateOf(t))).length;
+// a fan_error leaves the fan's state unknown, so the next step calls the hook again
+export const lastFan = file => { const m = [...tail(file, 1000, 1 << 18).matchAll(/"event":"fan_(on|off|error)"/g)].pop()?.[1]; return m === 'error' ? undefined : m; };
+const HOOK = join(homedir(), '.projob/fan');
+// its own process and process group: the job runner and the done callback never wait on the lock or the hook
+export function fanLater(event, job, heavy, hook = HOOK) {
+  if (existsSync(hook)) spawn(process.execPath, [SELF, 'fan', event, job, heavy ? 'heavy' : ''], { detached: true, stdio: 'ignore', env: noGitEnv() }).unref();
+}
+// one fan step at a time across runners and callbacks: read the state, call the hook, write the line.
+// A holder keeps the lock at most ~60 s (pueue status 30 s + hook 30 s), so a waiter waits 150 s and steals a lock over 120 s old.
+function locked(dir, f) {
+  const lock = join(dir, 'fan.lock'), me = `${process.pid}-${Date.now()}-${Math.random()}`, until = Date.now() + 150000;
+  for (;;) {
+    try { writeFileSync(lock, me, { flag: 'wx' }); break; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      if (Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()) > 120000) try { renameSync(lock, `${lock}.${me}`); rmSync(`${lock}.${me}`, { force: true }); continue; } catch { continue; }
+      if (Date.now() > until) throw new Error(`${lock} held over 150 s`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+  try { return f(); } finally { try { if (readFileSync(lock, 'utf8') === me) unlinkSync(lock); } catch { /* stolen */ } }
+}
+export function fan(repo, event, { heavy = false, job, reason, run = pueue, hook = HOOK } = {}) {
+  if (!existsSync(hook)) return 'none';
+  const dir = index(repo), file = join(dir, 'board.jsonl');
+  mkdirSync(dir, { recursive: true });
+  return locked(dir, () => {
+    const st = daemon(run), running = fanned(st, s => s === 'Running');
+    const waiting = event === 'start' ? 0 : Object.values(st.tasks).filter(t => FANNED.includes(t.group) && stateOf(t) === 'Queued' && st.groups[t.group]?.status !== 'Paused').length;
+    const next = fanNext({ event, running: running + waiting, heavy, last: lastFan(file) });
+    if (next === 'none') return next;
+    const r = spawnSync(hook, [next], { stdio: 'ignore', timeout: 30000 }), ok = r.status === 0;
+    writeFileSync(file, JSON.stringify({ ts: new Date().toISOString(), who: 'projob', event: ok ? `fan_${next}` : 'fan_error', job, reason: ok ? reason : `${hook} ${next}: ${r.error?.code ?? (r.signal ? `signal ${r.signal}` : `exit ${r.status}`)}` }) + '\n', { flag: 'a' });
+    return ok ? next : 'error';
+  });
+}
+
+export function done(taskId, run = pueue, hook = HOOK) {
   const t = daemon(run).tasks[taskId], checkout = t?.path;
-  if (!t?.label || !Object.hasOwn(GROUPS, t.group) || !existsSync(jobDir(checkout, t.label))) return;
-  const o = outcome(t), d = jobDir(checkout, t.label);
-  rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
-  writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
+  if (t?.label && Object.hasOwn(GROUPS, t.group) && existsSync(jobDir(checkout, t.label))) {
+    const o = outcome(t), d = jobDir(checkout, t.label);
+    rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
+    writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
+  }
+  if (FANNED.includes(t?.group)) fanLater('end', t.label ?? `#${taskId}`, false, hook);
 }
 
 export const drift = st => Object.entries(GROUPS).filter(([g, { parallel }]) => st.groups[g]?.parallel_tasks !== parallel)
@@ -189,7 +236,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
       const job = parse(rest);
       console.log(`${job.id} queued in ${job.kind}: ${add(repo, job)}`);
     },
-    exec: () => exec(repo, rest[0]), done: () => done(rest[0]), setup: () => setup(repo),
+    exec: () => exec(repo, rest[0]), done: () => done(rest[0]),
+    fan: () => fan(repo, rest[0], { job: rest[1], heavy: rest[2] === 'heavy', reason: `${rest[1]} ${rest[0] === 'start' ? `started${rest[2] === 'heavy' ? ' --heavy' : ''}` : 'ended'}` }), setup: () => setup(repo),
     status() {
       const st = daemon(), live = Object.values(st.tasks).filter(t => t.label && ['Running', 'Paused'].includes(stateOf(t)));
       console.log(unhooked() + drift(st) + board(st, Object.fromEntries(live.map(t => [t.label, jobInfo(repo, t.label)]))));
