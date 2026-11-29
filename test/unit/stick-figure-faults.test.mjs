@@ -141,8 +141,12 @@ test('a draft hair style is refused by hairShape too, unless draft is set', () =
   assert.ok(hairShape('bob', { draft: true }).scalp);
 });
 
-test('no part param costs live: nothing would update it in place', () => {
-  assert.throws(() => definePart({ name: 'p', slot: 'head', label: 'P', params: { n: { kind: 'number', label: 'N', min: 0, max: 1, default: 0, cost: 'live' } }, build: () => null, update() {} }), /cost is one of dress, figure, stage/);
+test('a live param needs the part\'s update, is never a shape param, and a part itself is never live', () => {
+  const n = { kind: 'number', label: 'N', min: 0, max: 1, default: 0, cost: 'live' };
+  assert.throws(() => definePart({ name: 'p', slot: 'head', label: 'P', params: { n }, build: () => null }), /a live param needs update/);
+  assert.throws(() => definePart({ name: 'p', slot: 'head', label: 'P', params: { n: { ...n, shape: true } }, shape: () => ({}), dress: () => null, update() {} }), /never live/);
+  assert.throws(() => definePart({ name: 'p', slot: 'head', label: 'P', cost: 'live', params: {}, build: () => null }), /cost is one of dress, figure, stage/);
+  assert.ok(definePart({ name: 'p', slot: 'head', label: 'P', params: { n }, build: () => null, update() {} }));
 });
 
 test('lookOf reads hair: null as no hair', () => {

@@ -196,23 +196,37 @@ function fieldShape(f) {
   return { geo: g, hull, shade, map: FIELD_MAP, flipY: true };
 }
 const once = f => { let v; return Object.assign(() => (v ??= f()), { bytes: () => v?.byteLength ?? 0 }); };   // bytes: what it holds (PartCache)
-// a mesh of a hair shape in one colour: its painted map (none headless, where tests stub the canvas), its toon material, its
+// a mesh of a hair shape in one colour: its painted map (one per shade in a dressed hair, in maps; none headless, where tests stub the canvas), its toon material, its
 // ink hull on the outline material every figure shares
-function dressMesh(sh, rgb) {
-  const map = paintMap(sh, rgb), m = new THREE.Mesh(sh.geo, toon(map ? [1, 1, 1] : rgb, { shade: [0.82, 0.79, 0.93], sheen: 0, rough: 1, rim: 0.12, map }));
+function dressMesh(sh, rgb, maps) {
+  const map = maps.get(sh.shade) ?? paintMap(sh, rgb), m = new THREE.Mesh(sh.geo, toon(map ? [1, 1, 1] : rgb, { shade: [0.82, 0.79, 0.93], sheen: 0, rough: 1, rim: 0.12, map }));
   m.castShadow = true; m.receiveShadow = false;
   const h = new THREE.Mesh(sh.hull, SHARED.hullMat); h.castShadow = false; h.receiveShadow = false; m.add(h);
-  m.userData.hairStyle = true; return m;
+  m.userData.hairStyle = true; maps.set(sh.shade, map); return m;
+}
+// a painted map -> its canvas's context and its shape: what hairRecolour paints again (in an ImageData of its own, made on
+// the first recolour: a film that never recolours keeps none)
+const PAINTED = new WeakMap();
+// a dressed toon hair -> the shape it was dressed on (its style's own colour)
+const DRESSED = new WeakMap();
+// a pixel is 255 * (rgb * k + h) per channel, k and h from its shade s; the clamped array clamps and rounds it. A slider
+// drag paints every frame, so the loop is unrolled (test/unit/stick-hair-fill.test.mjs: the bytes of the one-channel-at-a-time loop)
+function fill(im, sh, rgb) {
+  const px = sh.shade(), d = im.data, [r, g, b] = rgb;
+  for (let q = 0, o = 0; q < px.length; q++, o += 4) {
+    const s = px[q]; let k = 1 + 0.30 * s, h = 0;
+    if (s < 0) k = 1 + 0.45 * s; else if (s > 0) h = 0.06 * s;
+    d[o] = 255 * (r * k + h); d[o + 1] = 255 * (g * k + h); d[o + 2] = 255 * (b * k + h); d[o + 3] = 255;
+  }
 }
 function paintMap(sh, rgb) {
   const [cw, ch] = sh.map, cv = typeof document !== 'undefined' ? document.createElement('canvas') : null, x = cv?.getContext?.('2d');
   if (cv) { cv.width = cw; cv.height = ch; }
   const im = x?.createImageData?.(cw, ch); if (!im?.data) return null;
-  const px = sh.shade();
-  for (let q = 0; q < cw * ch; q++) { const s = px[q], k = s < 0 ? 1 + 0.45 * s : 1 + 0.30 * s, o = 4 * q;
-    for (let n = 0; n < 3; n++) im.data[o + n] = Math.min(255, 255 * (rgb[n] * k + (s > 0 ? 0.06 * s : 0))); im.data[o + 3] = 255; }
+  fill(im, sh, rgb);
   x.putImageData(im, 0, 0); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   if (!sh.flipY) map.flipY = false;
+  PAINTED.set(map, { x, sh });
   return map;
 }
 
@@ -282,6 +296,7 @@ export function hairShape(style, patch) {
     const d = new THREE.Vector3(...b.dir).normalize();
     return { ...fieldShape(bunField(b)), at: d.clone().multiplyScalar(headR(d) + b.out * W), turn: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d) };
   });
+  for (const b of buns) b.shade = buns[0].shade;   // a bun's shade reads no field of the bun (bunField): girl's two buns paint one map
   // the blend (cast.js skinToNeck): all head down to where the crown's mass ends (the bell's hem, or the hairline at the nape),
   // so nothing the crown covers ever leaves it, then all neck 0.45 W lower (a lock's top fixed to the neck opened 11-49 mm)
   const neck = st.neck ? { neckTop: ((st.hang ? Math.min(...st.hang.hem.map(h => h[1])) : table(st.lo, 180)) - 0.08) * W, neckRamp: 0.45 * W } : null;
@@ -290,15 +305,28 @@ export function hairShape(style, patch) {
 // a toon hair from its shape in one colour (the style's own when col is left out); a figure that writes the vertices
 // takes its own copy first (cast.js ownGeometry)
 export function hairDress(sh, col) {
-  const rgb = col || sh.col, g = new THREE.Group(); g.name = 'toonHair:' + sh.style; g.position.y = -HAT_LIFT;   // built on the head's own centre
-  g.add(dressMesh(sh.scalp, rgb));
-  for (const b of sh.buns) { const m = dressMesh(b, rgb); m.position.copy(b.at); m.quaternion.copy(b.turn); g.add(m); }
+  const rgb = col || sh.col, g = new THREE.Group(), maps = new Map(); g.name = 'toonHair:' + sh.style; g.position.y = -HAT_LIFT;   // built on the head's own centre
+  g.add(dressMesh(sh.scalp, rgb, maps));
+  for (const b of sh.buns) { const m = dressMesh(b, rgb, maps); m.position.copy(b.at); m.quaternion.copy(b.turn); g.add(m); }
   // sh.neck: the lengths are bound to the neck and the upper back, not the head (cast.js moves this group each pose: the
   // crown turns with the head, the lengths stay on the shoulders). Rigid both: no physics, no swing (Studio 26/11, option A)
   const lg = sh.neck ? Object.assign(new THREE.Group(), { name: 'toonHair:lengths' }) : g;
   if (sh.neck) { Object.assign(lg.userData, { neckBound: true, ...sh.neck }); g.add(lg); }
-  for (const L of sh.locks) lg.add(dressMesh(L, rgb));
+  for (const L of sh.locks) lg.add(dressMesh(L, rgb, maps));
+  DRESSED.set(g, sh);
   return g;
+}
+// a dressed toon hair in another colour (the style's own when col is null), in place: each map painted again from the shade
+// its shape keeps, the same pixels hairDress paints, and sent to the GPU again; nothing is built or let go
+export function hairRecolour(g, col) {
+  const rgb = col || DRESSED.get(g).col, done = new Set();
+  g.traverse(o => {
+    if (!o.userData.hairStyle) return;
+    const m = o.material, p = PAINTED.get(m.map);
+    if (!p) { m.color.setRGB(...rgb); return; }
+    if (done.has(m.map)) return; done.add(m.map);
+    p.im ??= p.x.createImageData(...p.sh.map); fill(p.im, p.sh, rgb); p.x.putImageData(p.im, 0, 0); m.map.needsUpdate = true;
+  });
 }
 // a style toonHair and hairShape build: a draft only with patch.draft
 function offered(style, patch) {

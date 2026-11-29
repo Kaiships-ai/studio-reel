@@ -26,6 +26,9 @@ canvas { display: block; }
 pre.look { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.4 ui-monospace, Menlo, monospace; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .ro { background: var(--newbg); color: var(--new); border: 1px solid var(--new); border-radius: 8px; padding: 8px 12px; font-weight: 700; margin: 8px 0; }
 .err { color: var(--bad); font-weight: 700; }
+.sl { display: grid; grid-template-columns: 9em 1fr 4.5em; gap: 8px; align-items: center; margin-top: 8px; } .sl input[type=number] { font: inherit; width: 4.5em; }
+.sl .cost { font-size: 11px; font-weight: 700; border-radius: 4px; padding: 0 5px; margin-left: 4px; color: var(--ok); background: var(--okbg); } .sl .cost.rel { color: var(--new); background: var(--newbg); }
+.hl { color: var(--mute); font-size: 12px; margin: 2px 0 0 9.5em; } .hl.clamp { color: var(--new); font-weight: 700; }
 @media (max-width: 900px) { .fig { grid-template-columns: 1fr; } }
 </style>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
@@ -45,9 +48,14 @@ pre.look { background: var(--card); border: 1px solid var(--line); border-radius
 //   ?view=figure[&look=<json>][&two=1][&opaque=1]   a figure built by createFigure (engine/figure.js) beside its Look JSON: a
 //                              tile per toon-hair style and per head part; a click applies it and logs the plan, the ms and
 //                              khớp / lệch against a fresh build of the new Look (pixel by pixel). window.__apply(patch, { cold })
-//                              applies a patch the same way (cold: a new part cache, every shape built again, and the figure stays on it; compare: false
+//                              applies a patch the same way (always: check against a fresh build even when it plans nothing; cold: a new part cache, every shape built again, and the figure stays on it; compare: false
 //                              skips the fresh build) and returns the row (cache: the one the figure is on); window.__look() is the Look JSON; &two=1 puts a second figure with the same hair beside
 //                              it (window.__other() grabs it alone); &opaque=1 shows a spec with an untagged closure: read-only.
+//                              Five sliders (Cao, Rộng vai, Cỡ đầu, Màu tóc, Màu da): one of cost live applies on every drag
+//                              frame, one of cost figure on release (figure/plan.js bodyCost, the part's param cost); a typed
+//                              number outside the range is clamped to it, said in one line under the slider. window.__slide(k, v)
+//                              moves slider k to v as one drag frame would (no log, no fresh build) and returns { ok, cost, applyMs, frameMs };
+//                              window.__drag(k, n) plays n drag frames from where slider k stands (tools/run/sliders.js drag) and returns a row each
 //                              The replaced figure is disposed after the next frame is drawn (createFigure retire), so its GL
 //                              programs carry over; &retire=now disposes it in the commit, as a film does. Every GL program the view
 //                              compiles stays compiled while it is open (pin), so a look worn three swaps back compiles nothing again. A row's frameMs is the
@@ -138,11 +146,11 @@ async function figureView() {
   const OUTFIT_SLOTS = [...new Set(Object.values(CATALOG.parts).filter(P => P.wear).map(P => P.slot))];
   const outfitPatch = list => { const L = CATALOG.lookOf({ costume: list }); return { parts: { ...Object.fromEntries(OUTFIT_SLOTS.map(s => [s, null])), ...L.parts }, layers: L.layers ?? [] }; };
   const outfitWorn = L => JSON.stringify((L.layers ?? []).map(s => [s, L.parts[s]]));
-  const base = { name: 'bench', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: Q.get('hair') || 'side' } } } };
+  const { benchLook, sliders, valueOf, drag } = await import('#tools/run/sliders.js'), base = benchLook(Q.get('hair'));
   const opaque = Q.get('opaque') === '1', log = [];
   let look0 = base; try { if (Q.get('look')) look0 = JSON.parse(Q.get('look')); } catch (e) { console.error('look: not JSON', e); }
   const main = document.createElement('main'); document.body.append(main);
-  main.innerHTML = `<h1>Look bench · figure</h1><div class="fig"><div id="cv"></div><div class="side"><div id="ro"></div><h2>Tóc</h2><div class="tiles" id="hair"></div><h2>Mũ</h2><div class="tiles" id="head"></div><h2>Đồ</h2><div class="tiles" id="outfit"></div>
+  main.innerHTML = `<h1>Look bench · figure</h1><div class="fig"><div id="cv"></div><div class="side"><div id="ro"></div><h2>Tóc</h2><div class="tiles" id="hair"></div><h2>Mũ</h2><div class="tiles" id="head"></div><h2>Đồ</h2><div class="tiles" id="outfit"></div><h2>Thanh kéo</h2><div id="sliders"></div>
     <h2>Lần đổi</h2><table id="log"><tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr></table><h2>Look JSON</h2><pre class="look" id="json"></pre></div></div>`;
   main.querySelector('#cv').append(stage.renderer.domElement);
   let fig = null, other = null, S0 = null, coldCache = null, onCold = false, busy = null;
@@ -157,7 +165,7 @@ async function figureView() {
     stage.scene.remove(f.root); f.dispose(); cache.clear(); fig.root.visible = true; render();
     return pixelDiff(a, b);
   };
-  const draw = () => {
+  let draw = () => {
     const L = look(), I = inspect(L, CATALOG), on = (slot, part, v) => L.parts[slot]?.part === part && (v == null || L.parts[slot].params.style === v);
     main.querySelector('#ro').innerHTML = (I.readOnly ? `<div class="ro">chỉ đọc: Look này dựng từ hàm không có nhãn (${esc(L.parts.hair?.params?.why)})</div>` : '') + I.problems.map(p => `<div class="ro">${esc(p)}</div>`).join('');
     main.querySelector('#hair').innerHTML = CATALOG.parts.toonHair.params.style.values.map(v => `<button data-patch='${esc(JSON.stringify({ parts: { hair: { part: 'toonHair', params: { style: v } } } }))}' class="${on('hair', 'toonHair', v) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(v)}</button>`).join('')
@@ -175,7 +183,7 @@ async function figureView() {
   // one change at a time: a click while another waits on its frame runs after it (else they share the busy line and the clock)
   let queue = Promise.resolve();
   window.__apply = (patch, o) => (queue = queue.then(() => applyOne(patch, o), () => applyOne(patch, o)));
-  const applyOne = async (patch, { cold = false, compare = true, show = false, hold = false } = {}) => {
+  const applyOne = async (patch, { cold = false, compare = true, show = false, hold = false, always = false } = {}) => {
     if (!fig) return { ok: false, error: 'read-only' };
     if (cold) { const keep = fig.look; fig.dispose(); flush(); coldCache?.clear(); coldCache = new PartCache(); SETTLES.clear(); fig = createFigure(keep, CATALOG, { cache: coldCache, retire }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); onCold = true; }
     // a slow change (a cold build) says so before it starts: the line is drawn, then a frame passes, then the work. frameMs (the
@@ -187,7 +195,7 @@ async function figureView() {
       const r = fig.apply(patch); fig.S.pose2(POSE); render(); B.sync(); const t1 = performance.now(), frameMs = Math.round((t1 - t0) * 10) / 10;
       busy = null;
       row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, programs: compiled - p0,
-        settles: { hits: SETTLES.hits - s0[0], misses: SETTLES.misses - s0[1] }, ...(show && { shown }), ...(show && !hold && { clickMs: Math.round((t1 - c0) * 10) / 10 }), diff: compare && r.ok && r.plan.steps.length ? await check() : null };
+        settles: { hits: SETTLES.hits - s0[0], misses: SETTLES.misses - s0[1] }, ...(show && { shown }), ...(show && !hold && { clickMs: Math.round((t1 - c0) * 10) / 10 }), diff: compare && r.ok && (r.plan.steps.length || always) ? await check() : null };
     } finally { busy = null; }
     log.push(row); draw(); return row;
   };
@@ -201,6 +209,34 @@ async function figureView() {
   window.__other = () => { if (!other) return null; fig.root.visible = false; B.show(other.S); const g = B.grab(); fig.root.visible = true; render(); return g; };
   window.__diff = pixelDiff;
   main.addEventListener('click', e => { const p = e.target.closest('button[data-patch]'); if (p && !p.disabled) window.__apply(JSON.parse(p.dataset.patch), { show: true }); });
+  // the sliders (tools/run/sliders.js): a slider of cost live moves the figure on every drag frame, one of cost figure on release
+  const SLIDERS = sliders(CATALOG), at = { mau: 0, da: 0 }, clamped = {};
+  const drawSliders = () => {
+    const L = look(), off = !fig || L.opaque;
+    main.querySelector('#sliders').innerHTML = SLIDERS.map(s => { const c = off ? null : s.cost(L), v = valueOf(s, L, at), n = clamped[s.k];
+      return `<label class="sl"><span>${esc(s.n)}${c ? `<span class="cost ${c === 'live' ? '' : 'rel'}">${c === 'live' ? 'đổi ngay' : 'áp khi thả'}</span>` : ''}</span>
+        <input type="range" min="${s.min}" max="${s.max}" value="${v}" data-sl="${s.k}" ${c ? '' : 'disabled'} aria-label="${esc(s.n)}"><input type="number" data-num="${s.k}" value="${v}" ${c ? '' : 'disabled'} aria-label="${esc(s.n)}, gõ số"></label>
+        <div class="hl ${n ? 'clamp' : ''}" role="status">${n ? `Đã kẹp: gõ ${esc(n.typed)}, ${esc(s.n)} chỉ nhận ${s.min} đến ${s.max}, nên lấy ${n.to}.` : esc(s.h)}</div>`; }).join('');
+  };
+  const slider = k => SLIDERS.find(s => s.k === k);
+  window.__slide = (k, v) => {
+    if (!fig) return { ok: false, error: 'read-only' };
+    const s = slider(k); at[k] = v; const t0 = performance.now(), r = fig.apply(s.patch(v)); fig.S.pose2(POSE); render(); B.sync();
+    return { ok: r.ok, error: r.error, cost: r.plan?.cost, applyMs: r.ms, frameMs: Math.round((performance.now() - t0) * 100) / 100 };
+  };
+  window.__drag = (k, n) => { const s = slider(k); return drag(s, valueOf(s, look(), at), n).map(v => ({ v, ...window.__slide(k, v) })); };
+  main.addEventListener('input', e => {
+    const k = e.target.dataset.sl; if (!k) return; const v = +e.target.value; delete clamped[k];
+    main.querySelector(`[data-num="${k}"]`).value = v; const hl = e.target.closest('.sl').nextElementSibling; hl.className = 'hl'; hl.textContent = slider(k).h;
+    if (slider(k).cost(look()) === 'live') window.__slide(k, v);
+  });
+  main.addEventListener('change', async e => {
+    const k = e.target.dataset.sl || e.target.dataset.num; if (!k) return; const s = slider(k);
+    let v = +e.target.value;
+    if (e.target.dataset.num) { const raw = e.target.value.trim(), c = Math.min(s.max, Math.max(s.min, Number.isFinite(+raw) && raw !== '' ? Math.round(+raw) : valueOf(s, look(), at))); if (c !== +raw) clamped[k] = { typed: raw || '(trống)', to: c }; else delete clamped[k]; v = c; }
+    at[k] = v; await window.__apply(s.patch(v), { always: true }); drawSliders();   // a live drag already moved it: its end is still checked against a fresh build
+  });
+  const draw0 = draw; draw = () => { draw0(); drawSliders(); };
   render(); draw();
   window.__ready = true;
 }

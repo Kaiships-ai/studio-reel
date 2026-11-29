@@ -4,14 +4,17 @@
 //   definePart({ name, slot, label, params, shape(p), dress(shape, p) })   shape: the costly colour-free geometry, kept in
 //     the PartCache by its `shape: true` params; dress: fresh materials on it for one figure (a figure that writes its
 //     vertices takes its own copy first, cast.js ownGeometry)
+//   definePart({ ..., update(d, p, keys) })   d (what build or dress returned, on the figure) changed in place to params p,
+//     only keys moved: what a param of cost live needs
 //   definePart({ ..., wear, read(item), item(p), cost: 'figure' })   an outfit layer: put on by the catalog's dresser named
 //     wear, from costume strings (read: 'shirt:office:sky' -> its params, or null when the string is not this part's;
 //     item: its params -> the string the dresser takes)
-// cost names the work a change of the param needs (figure/plan.js): dress (the part again), figure
+// cost names the work a change of the param needs (figure/plan.js): live (the part's update, on the figure as it is: a
+// slider's every frame), dress (the part again), figure
 // (the whole figure again), stage (every figure on the stage). A part's own cost is the work of putting it on or taking it off.
 import { COLOUR, checkParam, deepFreeze, parseLook } from './look.js';
 
-export const COSTS = ['dress', 'figure', 'stage'];
+export const COSTS = ['live', 'dress', 'figure', 'stage'];
 const KINDS = ['enum', 'number', 'colour', 'bool'];
 
 function param(part, k, d) {
@@ -34,12 +37,15 @@ export function definePart(def) {
   if (typeof label !== 'string' || !label) throw new Error(`${name}: a label`);
   const shaped = typeof def.shape === 'function';
   if (def.wear === undefined && (shaped ? typeof def.dress !== 'function' || def.build : typeof def.build !== 'function')) throw new Error(`${name}: either build(p), or shape(p) and dress(shape, p)`);
-  if (def.cost !== undefined && !COSTS.includes(def.cost)) throw new Error(`${name}: cost is one of ${COSTS.join(', ')}`);
+  if (def.cost !== undefined && !COSTS.slice(1).includes(def.cost)) throw new Error(`${name}: cost is one of ${COSTS.slice(1).join(', ')}`);
   if (def.wear !== undefined && !(typeof def.wear === 'string' && typeof def.read === 'function' && typeof def.item === 'function')) throw new Error(`${name}: an outfit layer names its dresser (wear) and has read(item) and item(p)`);
   if (def.wear !== undefined && def.cost !== 'figure') throw new Error(`${name}: an outfit layer costs figure (nothing worn comes off a figure)`);
   for (const [k, d] of Object.entries(params)) {
     param(name, k, d);
     if (d.shape && !shaped) throw new Error(`${name}.params.${k}: shape params need shape()`);
+    if (d.cost === 'live' && typeof def.update !== 'function') throw new Error(`${name}.params.${k}: a live param needs update(d, p, keys)`);
+    if (d.cost === 'live' && def.wear !== undefined) throw new Error(`${name}.params.${k}: an outfit layer's param is never live (nothing worn changes on a figure)`);
+    if (d.cost === 'live' && d.shape) throw new Error(`${name}.params.${k}: a shape param is never live (its shape comes from the cache)`);
   }
   return deepFreeze({ ...def, params: { ...params } });
 }

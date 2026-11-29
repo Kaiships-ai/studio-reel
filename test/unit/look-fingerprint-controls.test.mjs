@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { hashFigure } from './look-fingerprint.mjs';
+import { hashFigure, recordingDocument } from './look-fingerprint.mjs';
 import { toonify } from '../../styles/stick-man/engine/look.js';
 
 const figure = (edit = () => {}) => {
@@ -38,4 +38,16 @@ test('texture sampling and geometry groups move the hash', () => {
   assert.notEqual(tex(t => t.repeat.set(2, 2)), tex(() => {}));
   assert.notEqual(tex(t => { t.colorSpace = THREE.SRGBColorSpace; }), tex(() => {}));
   assert.notEqual(figure(({ mesh }) => mesh.geometry.clearGroups()), base);
+});
+
+test('a canvas is hashed as what it shows: painted over in full it equals one painted once, painted over in part it does not', () => {
+  const doc = recordingDocument(), painted = (...puts) => figure(({ m }) => {
+    const cv = doc.createElement('canvas'); cv.width = 4; cv.height = 2; const x = cv.getContext('2d');
+    for (const [v, at = [0, 0], w = 4] of puts) { const im = x.createImageData(w, 2); im.data.fill(v); x.putImageData(im, ...at); }
+    m.map = new THREE.CanvasTexture(cv);
+  });
+  assert.equal(painted([10], [200]), painted([200]));
+  assert.notEqual(painted([10]), painted([200]));
+  assert.notEqual(painted([10], [200, [1, 0]]), painted([200, [1, 0]]), 'a put away from the corner leaves what was there');
+  assert.notEqual(painted([10], [200, [0, 0], 2]), painted([200, [0, 0], 2]), 'a put smaller than the canvas leaves what was there');
 });

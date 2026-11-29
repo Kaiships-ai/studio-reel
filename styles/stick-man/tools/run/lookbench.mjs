@@ -31,6 +31,10 @@
 //     looks cold, then each warm from office, with the timing table (about 55 s; ffmpeg from kit/env.mjs)
 //   node styles/stick-man/tools/run/lookbench.mjs perf-rebuild-outfit --out <dir> [--root <checkout>] [--reps 3]   GPU: the swap view's full rebuild in each
 //     of the 15 outfits plus the frame read back, on any checkout's page -> perf-rebuild-outfit-<sha>.json
+//   node styles/stick-man/tools/run/lookbench.mjs perf-slider --out <dir> [--base <trunk checkout>] [--hair afro] [--rounds 3] [--frames 300]   GPU: a frame
+//     while the Màu tóc, Màu da and Cỡ đầu sliders are dragged (fig.apply, pose, render, the frame read back), and the idle frame at this
+//     checkout and, with --base, at trunk, the runs interleaved -> perf-slider.json (frame, and apply: fig.apply alone), perf-slider.png; exit 1 when a slider's p95 frame is over 16 ms
+//   node styles/stick-man/tools/run/lookbench.mjs perf-idle --out <dir> [--root <checkout>] [--hair afro] [--frames 300]   GPU: the idle frame alone, on any checkout -> perf-idle-<sha>.json
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
 import { execFileSync } from 'node:child_process';
@@ -39,6 +43,7 @@ import { serveFiles, launchGpu, seedRandom } from '../render/pageserver.mjs';
 import { APPROVALS, GOLDEN, fingerprintAll, judge, readJSON, stickBuilder } from '../../../../test/unit/look-fingerprint.mjs';
 import { SCORES } from './codescore.mjs';
 import { swapAll } from '../../../../test/unit/hair-swap.mjs';
+import { PERF_SLIDERS } from './sliders.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PAGE = 'styles/stick-man/tools/run/lookbench.html';
@@ -293,6 +298,35 @@ async function perfRebuildOutfit() {
   fs.writeFileSync(path.join(dir, `perf-rebuild-outfit-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
 }
 
+// a frame while a slider is dragged (sliders.js drag, played by the page's __drag: apply, pose, render, the frame read back) and the idle frame (an empty patch: no work),
+// in a toon hair (--hair: afro; girl paints the most map pixels, 1.6 M in three maps). The idle frame takes any checkout's figure view (--root, --base: trunk's)
+const FRAME = { width: 720, height: 1280 };
+const HAIR = () => (typeof A.hair === 'string' ? A.hair : 'afro');
+const idleFrames = (root, dir, frames) => withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, p => p.evaluate(async n => { const ms = []; for (let i = 0; i < n; i++) ms.push((await window.__apply({}, { compare: false })).frameMs); return ms; }, frames), { root });
+async function perfIdle() {
+  const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), ms = await idleFrames(root, dir, Number(A.frames || 300));
+  const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), idle: stats(ms) };
+  fs.writeFileSync(path.join(dir, `perf-idle-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+}
+async function perfSlider() {
+  const dir = out(), frames = Number(A.frames || 300), rounds = Number(A.rounds || 3), base = typeof A.base === 'string' ? path.resolve(A.base) : null, ms = { idle: [], ...(base && { trunkIdle: [] }) }, apply = {};
+  for (let r = 0; r < rounds; r++) {
+    if (base) ms.trunkIdle.push(...await idleFrames(base, dir, frames));
+    ms.idle.push(...await idleFrames(ROOT, dir, frames));
+    await withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, async p => {
+      for (const k of PERF_SLIDERS) for (const row of await p.evaluate(([key, n]) => window.__drag(key, n), [k, frames])) {
+        if (!row.ok || row.cost !== 'live') throw new Error(`${k} at ${row.v}: ${row.error || row.cost}`);
+        (ms[k] ||= []).push(row.frameMs); (apply[k] ||= []).push(row.applyMs);
+      }
+      if (r === rounds - 1) await p.screenshot({ path: path.join(dir, 'perf-slider.png'), fullPage: true });
+    });
+  }
+  const report = { sha: sha(), machine: os.hostname(), hair: HAIR(), frames, rounds, ...(base && { base: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: base, encoding: 'utf8' }).trim() }),
+    frame: Object.fromEntries(Object.entries(ms).map(([k, xs]) => [k, stats(xs)])), apply: Object.fromEntries(Object.entries(apply).map(([k, xs]) => [k, stats(xs)])), rule: 'every slider p95 frame <= 16 ms (apply, pose, render, the frame read back)' };
+  fs.writeFileSync(path.join(dir, 'perf-slider.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+  process.exitCode = PERF_SLIDERS.every(k => report.frame[k].p95 <= 16) ? 0 : 1;
+}
+
 // C5's live lanes 2-10 (plan "Cache the cloth drapes"): warm swaps to the draped looks against fresh uncached builds, a body change
 // under the dress, the sheet's dress walk cold and warm, the memory over 20 loops, and a cold swap's loading state
 async function drapeLanes() {
@@ -389,6 +423,6 @@ async function serve() {
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));
 }
 
-const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo };
+const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo, 'perf-idle': perfIdle, 'perf-slider': perfSlider };
 if (RUN[cmd]) await RUN[cmd]();
 else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }

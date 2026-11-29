@@ -1,8 +1,8 @@
 // The hair parts (slot hair). toonHair keeps its shape in the part cache: a style's mass and locks are built once and
-// dressed in each figure's colour; the older closures (curls, hairCap, bun) are built whole each time.
+// dressed in each figure's colour, and painted again in place when only the colour moves (a slider); the older closures (curls, hairCap, bun) are built whole each time.
 import { definePart } from '#engine/figure/part.js';
 import { curls, hairCap } from '#engine/cast.js';
-import { HAIR_STYLES, hairDress, hairShape, toonHair } from '../hair.js';
+import { HAIR_STYLES, hairDress, hairRecolour, hairShape, toonHair } from '../hair.js';
 import { bun } from '../extras.js';
 import { fromFactory } from '../legacy.js';
 
@@ -14,10 +14,11 @@ export const TOON_HAIR = definePart({
   name: 'toonHair', slot: 'hair', label: 'Tóc',
   params: {
     style: { kind: 'enum', label: 'Kiểu', values: [...HAIR_STYLES], default: 'side', cost: 'dress', shape: true, tile: true },
-    col: { ...colour, default: null, cost: 'dress' },
+    col: { ...colour, default: null, cost: 'live' },
   },
   shape: p => hairShape(p.style),
   dress: (sh, p) => hairDress(sh, p.col),
+  update: (d, p) => hairRecolour(d, p.col),
   tag: p => ({ hairStyle: p.style }),
   legacy: p => toonHair(p.style, p.col ?? undefined),
 });
