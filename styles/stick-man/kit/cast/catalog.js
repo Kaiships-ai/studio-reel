@@ -15,14 +15,16 @@ import { HEAD_PARTS } from './parts/head.js';
 import { COSTUME, COSTUME_PARTS } from './parts/costume.js';
 import { WARDROBE, WEAR_PARTS } from './parts/wear.js';
 import { OUTER_PARTS } from './parts/outer.js';
-import { hoodie } from './hoodie.js';
+import { hoodie, jerseyAt } from './hoodie.js';
 import { dressWords, outfitOf } from '#engine/figure/outfit.js';
 import { lookOf, specOf } from './legacy.js';
 import { LookError } from '#engine/figure/look.js';
 import { measured, pair, refused, shapeOf } from './compat.js';
 import { expand } from './jobs.js';
 
-const HOODIE = { name: 'hoodie', takes: it => String(it).startsWith('hoodie'), put: (S, items) => { for (const it of items) hoodie(S, { down: String(it).split(':')[2] === 'down' }); } };
+const isDown = it => String(it).split(':')[2] === 'down';
+const HOODIE = { name: 'hoodie', takes: it => String(it).startsWith('hoodie'), put: (S, items) => { for (const it of items) hoodie(S, { down: isDown(it) }); },
+  surface: items => (th, y) => jerseyAt(th, y, isDown(items[0])) };
 const PARTS = [...HAIR_PARTS, ...HEAD_PARTS, ...COSTUME_PARTS, ...WEAR_PARTS, ...OUTER_PARTS];
 export const SLOTS = [...new Set(PARTS.map(P => P.slot))];
 const BASE = { slots: SLOTS, parts: PARTS, dressers: [COSTUME, WARDROBE, HOODIE], expand };

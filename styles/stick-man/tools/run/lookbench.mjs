@@ -15,7 +15,8 @@
 //     plus the frame read back, on any checkout's page (trunk has no in-place apply: this is its end-to-end swap) -> perf-rebuild-<sha>.json
 //   node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>   GPU, 540x960: the golden cases a fixed dressing
 //     order moves (ORDER_CASES), each drawn by the trunk's import order (before) and by this checkout's catalog (after) -> before-<case>.png,
-//     after-<case>.png, pair-<case>.png, order-cases.json (what each side wore, and whether it drew the hoodie)
+//     after-<case>.png, pair-<case>.png, order-cases.json (what each side wore, and whether it drew the hoodie);
+//     --views front,34,side draws each case from those sides too (<case>-<view>.png), --only scarf keeps the cases whose wear names it
 //   node styles/stick-man/tools/run/lookbench.mjs perf-outfit --out <dir> [--root <checkout>] [--reps 3] [--retire now] [--base <perf-rebuild-outfit json>]   GPU:
 //     fig.apply of each of the 15 outfits (kit/cast/sheetcells.js LOOKS) on any checkout's page, warm -> perf-outfit-<sha>.json: per look `frame` (the
 //     swap plus the next frame drawn, the budget's metric), `ms` (that plus a grab, what perf-rebuild-outfit times), `apply` (fig.apply alone),
@@ -32,7 +33,7 @@
 //     of the 15 outfits plus the frame read back, on any checkout's page -> perf-rebuild-outfit-<sha>.json
 //   node styles/stick-man/tools/run/lookbench.mjs perf-slider --out <dir> [--base <trunk checkout>] [--hair afro] [--rounds 3] [--frames 300]   GPU: a frame
 //     while the Màu tóc, Màu da and Cỡ đầu sliders are dragged (fig.apply, pose, render, the frame read back), and the idle frame at this
-//     checkout and, with --base, at trunk, the runs interleaved -> perf-slider.json, perf-slider.png; exit 1 when a slider's p95 is over 16 ms
+//     checkout and, with --base, at trunk, the runs interleaved -> perf-slider.json (frame, and apply: fig.apply alone), perf-slider.png; exit 1 when a slider's p95 frame is over 16 ms
 //   node styles/stick-man/tools/run/lookbench.mjs perf-idle --out <dir> [--root <checkout>] [--hair afro] [--frames 300]   GPU: the idle frame alone, on any checkout -> perf-idle-<sha>.json
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
@@ -224,27 +225,30 @@ export const ORDER_CASES = [['hoodie + scarf', 'hw', ['hoodie:grey', 'scarf:must
 async function orderCases() {
   const dir = out(); if (typeof A.base !== 'string') { console.error('give --base <trunk checkout>'); process.exit(2); }
   const sides = { before: path.resolve(A.base), after: ROOT }, rows = [], browser = await launchGpu(), slug = (n, o) => `${n}@${o}`.replace(/[^a-z0-9@-]+/gi, '-');
+  const views = typeof A.views === 'string' ? A.views.split(',') : [null], only = typeof A.only === 'string' ? A.only : null;
   try {
-    for (const [name, order, wear] of ORDER_CASES) {
-      const row = { case: `${name}@${order}`, wear };
+    for (const [name, order, wear] of ORDER_CASES) for (const view of views) {
+      if (only && !wear.some(w => w.startsWith(only))) continue;
+      const row = { case: `${name}@${order}${view ? ' ' + view : ''}`, wear, view }, tag = view ? `${order}-${view}` : order;
       for (const [side, root] of Object.entries(sides)) {
         const server = await serveFiles(root, { mounts: { '/__page/': path.dirname(fileURLToPath(import.meta.url)) } });
         try {
           const p = await (await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 1 })).newPage();
-          await p.goto(`http://127.0.0.1:${server.address().port}/__page/ordercases.html?order=${order}&wear=${encodeURIComponent(wear.join(','))}`);
+          await p.goto(`http://127.0.0.1:${server.address().port}/__page/ordercases.html?order=${order}&wear=${encodeURIComponent(wear.join(','))}${view ? `&view=${view}` : ''}`);
           await p.waitForFunction(() => window.__ready === true || window.__ready === 'error', null, { timeout: 180000 });
           if ((await p.evaluate(() => window.__ready)) !== true) throw new Error(`${side} ${row.case}: ${await p.evaluate(() => document.body.textContent)}`);
-          row[side] = { sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), ...(await p.evaluate(() => window.__worn)), png: `${side}-${slug(name, order)}.png` };
+          row[side] = { sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), ...(await p.evaluate(() => window.__worn)), png: `${side}-${slug(name, tag)}.png` };
           await p.screenshot({ path: path.join(dir, row[side].png) });
         } finally { server.close(); }
       }
       const page = await (await browser.newContext({ viewport: { width: 1080, height: 1000 }, deviceScaleFactor: 1 })).newPage(), img = f => `data:image/png;base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
       await page.setContent(`<body style="margin:0;background:#1c1d20;color:#eee;font:16px ui-monospace,Menlo,monospace"><div style="display:flex">${['before', 'after'].map(s => `<figure style="margin:0"><img src="${img(row[s].png)}" width="540"><figcaption style="padding:8px">${s} ${row[s].sha} · ${row[s].via} · hoodie ${row[s].hoodie ? 'drawn' : 'NOT drawn'}</figcaption></figure>`).join('')}</div><div style="padding:0 8px">${row.case}: ${wear.join(', ')}</div></body>`);
-      row.pair = `pair-${slug(name, order)}.png`; await page.screenshot({ path: path.join(dir, row.pair) });
+      row.pair = `pair-${slug(name, tag)}.png`; await page.screenshot({ path: path.join(dir, row.pair) });
       rows.push(row); console.log(`${row.case}: before ${row.before.via} hoodie ${row.before.hoodie} · after ${row.after.via} hoodie ${row.after.hoodie}`);
     }
   } finally { await browser.close(); }
   fs.writeFileSync(path.join(dir, 'order-cases.json'), JSON.stringify({ machine: os.hostname(), rows }, null, 1) + '\n');
+  if (!rows.length) { console.error(`order-cases: no case wears ${A.only}`); process.exit(1); }
 }
 
 async function perfOutfit() {
@@ -292,6 +296,35 @@ async function perfRebuildOutfit() {
   } finally { await browser.close(); server.close(); }
   const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), reps, looks: Object.fromEntries(Object.entries(ms).map(([n, xs]) => [n, stats(xs)])) };
   fs.writeFileSync(path.join(dir, `perf-rebuild-outfit-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+}
+
+// a frame while a slider is dragged (sliders.js drag, played by the page's __drag: apply, pose, render, the frame read back) and the idle frame (an empty patch: no work),
+// in a toon hair (--hair: afro; girl paints the most map pixels, 1.6 M in three maps). The idle frame takes any checkout's figure view (--root, --base: trunk's)
+const FRAME = { width: 720, height: 1280 };
+const HAIR = () => (typeof A.hair === 'string' ? A.hair : 'afro');
+const idleFrames = (root, dir, frames) => withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, p => p.evaluate(async n => { const ms = []; for (let i = 0; i < n; i++) ms.push((await window.__apply({}, { compare: false })).frameMs); return ms; }, frames), { root });
+async function perfIdle() {
+  const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), ms = await idleFrames(root, dir, Number(A.frames || 300));
+  const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), idle: stats(ms) };
+  fs.writeFileSync(path.join(dir, `perf-idle-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+}
+async function perfSlider() {
+  const dir = out(), frames = Number(A.frames || 300), rounds = Number(A.rounds || 3), base = typeof A.base === 'string' ? path.resolve(A.base) : null, ms = { idle: [], ...(base && { trunkIdle: [] }) }, apply = {};
+  for (let r = 0; r < rounds; r++) {
+    if (base) ms.trunkIdle.push(...await idleFrames(base, dir, frames));
+    ms.idle.push(...await idleFrames(ROOT, dir, frames));
+    await withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, async p => {
+      for (const k of PERF_SLIDERS) for (const row of await p.evaluate(([key, n]) => window.__drag(key, n), [k, frames])) {
+        if (!row.ok || row.cost !== 'live') throw new Error(`${k} at ${row.v}: ${row.error || row.cost}`);
+        (ms[k] ||= []).push(row.frameMs); (apply[k] ||= []).push(row.applyMs);
+      }
+      if (r === rounds - 1) await p.screenshot({ path: path.join(dir, 'perf-slider.png'), fullPage: true });
+    });
+  }
+  const report = { sha: sha(), machine: os.hostname(), hair: HAIR(), frames, rounds, ...(base && { base: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: base, encoding: 'utf8' }).trim() }),
+    frame: Object.fromEntries(Object.entries(ms).map(([k, xs]) => [k, stats(xs)])), apply: Object.fromEntries(Object.entries(apply).map(([k, xs]) => [k, stats(xs)])), rule: 'every slider p95 frame <= 16 ms (apply, pose, render, the frame read back)' };
+  fs.writeFileSync(path.join(dir, 'perf-slider.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+  process.exitCode = PERF_SLIDERS.every(k => report.frame[k].p95 <= 16) ? 0 : 1;
 }
 
 // C5's live lanes 2-10 (plan "Cache the cloth drapes"): warm swaps to the draped looks against fresh uncached builds, a body change
@@ -360,32 +393,6 @@ async function drapeVideo() {
   const r = run('ffmpeg', ['-y', '-loglevel', 'error', '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', '-movflags', '+faststart', mp4]);
   if (r.status !== 0) { console.error(`ffmpeg failed (${r.status}) on ${webm}`); process.exitCode = 1; return; }
   console.log(`drape-video: ${mp4}`);
-}
-
-// a frame while a slider is dragged (sliders.js drag, played by the page's __drag: apply, pose, render, the frame read back) and the idle frame (an empty patch: no work),
-// in a toon hair (--hair: afro; girl paints the most map pixels, 1.6 M in three maps). The idle frame takes any checkout's figure view (--root, --base: trunk's)
-const FRAME = { width: 720, height: 1280 };
-const HAIR = () => (typeof A.hair === 'string' ? A.hair : 'afro');
-const idleFrames = (root, dir, frames) => withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, p => p.evaluate(async n => { const ms = []; for (let i = 0; i < n; i++) ms.push((await window.__apply({}, { compare: false })).frameMs); return ms; }, frames), { root });
-async function perfIdle() {
-  const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), ms = await idleFrames(root, dir, Number(A.frames || 300));
-  const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), idle: stats(ms) };
-  fs.writeFileSync(path.join(dir, `perf-idle-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
-}
-async function perfSlider() {
-  const dir = out(), frames = Number(A.frames || 300), rounds = Number(A.rounds || 3), base = typeof A.base === 'string' ? path.resolve(A.base) : null, ms = { idle: [], ...(base && { trunkIdle: [] }) };
-  for (let r = 0; r < rounds; r++) {
-    if (base) ms.trunkIdle.push(...await idleFrames(base, dir, frames));
-    ms.idle.push(...await idleFrames(ROOT, dir, frames));
-    await withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, async p => {
-      for (const k of PERF_SLIDERS) (ms[k] ||= []).push(...(await p.evaluate(([key, n]) => window.__drag(key, n), [k, frames])).map(row => { if (!row.ok || row.cost !== 'live') throw new Error(`${k} at ${row.v}: ${row.error || row.cost}`); return row.frameMs; }));
-      if (r === rounds - 1) await p.screenshot({ path: path.join(dir, 'perf-slider.png'), fullPage: true });
-    });
-  }
-  const report = { sha: sha(), machine: os.hostname(), hair: HAIR(), frames, rounds, ...(base && { base: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: base, encoding: 'utf8' }).trim() }),
-    frame: Object.fromEntries(Object.entries(ms).map(([k, xs]) => [k, stats(xs)])), rule: 'every slider p95 frame <= 16 ms (apply, pose, render, the frame read back)' };
-  fs.writeFileSync(path.join(dir, 'perf-slider.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
-  process.exitCode = PERF_SLIDERS.every(k => report.frame[k].p95 <= 16) ? 0 : 1;
 }
 
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });

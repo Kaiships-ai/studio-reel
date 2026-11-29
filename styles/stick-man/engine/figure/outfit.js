@@ -25,6 +25,9 @@ export function sortWords(list, cat) {
   return by;
 }
 
+// each dresser is also handed `over`: the surfaces of the layers the dressers after it put on (a dresser's surface(items),
+// (th, y) -> [x, z] of that layer's surface at the torso's angle th and height y, body metres), which a piece worn over everything (a scarf) lies on
 export function dressWords(S, list, cat, o) {
-  sortWords(list, cat).forEach((items, i) => { if (items.length) cat.dressers[i].put(S, items, o); });
+  const by = sortWords(list, cat);
+  by.forEach((items, i) => { if (items.length) cat.dressers[i].put(S, items, { ...o, over: cat.dressers.flatMap((d, j) => (j > i && by[j].length && d.surface ? [d.surface(by[j])] : [])) }); });
 }

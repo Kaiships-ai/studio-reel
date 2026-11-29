@@ -30,6 +30,21 @@
    "test/unit/stick-acting-rig.test.mjs"
   ]
  },
+ "test/unit/stick-bench-sliders.test.mjs": {
+  "secs": 23.2,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "styles/stick-man/tools/run",
+   "test/unit/hair-swap.mjs",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-bench-sliders.test.mjs"
+  ]
+ },
  "test/unit/stick-bible-check.test.mjs": {
   "secs": 9.4,
   "guards": [
@@ -410,6 +425,20 @@
    "styles/stick-man/kit/props",
    "styles/stick-man/tools/gates",
    "test/unit/stick-scalp-cover.test.mjs"
+  ]
+ },
+ "test/unit/stick-scarf-hoodie.test.mjs": {
+  "secs": 3.9,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-scarf-hoodie.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
   ]
  },
  "test/unit/stick-shared-materials.test.mjs": {

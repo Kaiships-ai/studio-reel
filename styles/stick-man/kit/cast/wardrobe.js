@@ -21,7 +21,7 @@ import { W_M } from '#engine/cast.js';
 import { css } from '#engine/look.js';
 import { PHYS } from '#engine/body.js';
 import { flyOff } from './costume.js';
-import { fitOf, thS, rider, wearMat, sleeve, thinHull, H_T, Y0 } from './wear.js';
+import { fitOf, thS, rider, wearMat, sleeve, thinHull, torsoR, H_T, Y0 } from './wear.js';
 import { drape, lapOut, limbLine, LAP_HAND, LAP_ARM } from './drape.js';
 import { PALETTES, UNIFORM, colourOf, mul } from './palette.js';
 import { GARMENTS, ITEMS, SKIRT_Y } from './garments.js';
@@ -65,7 +65,7 @@ function painter(F, old) {
 }
 
 // ---------------------------------------------------------------- one figure's wardrobe
-export function wardrobe(S, items, { group = null } = {}) {
+export function wardrobe(S, items, { group = null, over = [] } = {}) {
   const F = fitOf(S.spec), torso = S.parts.torso, body = torso.parent, head = S.parts.head.parent, root = S.root;
   const G = new THREE.Group(); G.name = 'wardrobe'; body.add(G);
   const R = rider(G), drapes = [], hats = [], sleeves = [], rings = []; let arm = null;
@@ -73,7 +73,9 @@ export function wardrobe(S, items, { group = null } = {}) {
   const openOf = p => { const o = GARMENTS[p.k]?.open; return typeof o === 'function' ? o(p.a) : o || null; };
   const garments = parsed.filter(p => GARMENTS[p.k]).sort((p, q) => GARMENTS[p.k].z - GARMENTS[q.k].z), outer = [...garments].reverse().find(openOf), opening = outer ? openOf(outer) : null;
   const closed = Math.max(0, ...garments.filter(p => !openOf(p)).map(p => GARMENTS[p.k].z));   // how far out the outermost closed garment is: nothing under it shows
-  const X = { F, S, has: k => parsed.some(p => p.k === k), opening, closed, pocket: null, top: null,
+  // lift(th, y): how far out of the torso the layers put on after the wardrobe come (the hoodie's jersey), for what is worn over them
+  const lift = over.length ? (th, y) => Math.max(0, ...over.map(f => Math.hypot(...f(th, y)) - torsoR(y) * Math.hypot(F.gx * Math.sin(th), F.gz * Math.cos(th)))) : null;
+  const X = { F, S, has: k => parsed.some(p => p.k === k), opening, closed, pocket: null, top: null, lift,
     add: m => R.add(m),
     // a trim of a layer under an outer garment shows only in its opening (a belt, a pocket: not at all)
     shows: (y, s) => !X.hidden && (!opening || (y > opening.yV && Math.abs(s) < opening.edge(y))),
