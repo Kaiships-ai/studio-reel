@@ -13,7 +13,10 @@
 // put on by the catalog's dressers in their fixed order (figure/outfit.js), on the new build before any pose: an outfit
 // change builds the figure again, as nothing worn can be taken off a figure. The catalog's check (cat.check)
 // refuses a Look as person() refuses its spec (kit/film.js) for the pairs the fits table measures, on create and on apply.
-// onStage(name), when given, is called as each stage starts: parse, check, shape, dress, costume, commit.
+// onStage(name), when given, is called as each stage starts: parse, check, shape, dress, costume, commit. retire(dispose), when
+// given, takes the disposal of what a commit replaced, to run it when the host has drawn the new figure: until then the old
+// figure's materials hold their GL programs, which the new figure's reuse instead of compiling 5 to 7 again (three.js drops a
+// program when the last material on it is disposed). It runs at once by default.
 import * as THREE from 'three';
 import { disposeTree, makeStick } from './cast.js';
 import { LookError, mergeLook, parseLook } from './figure/look.js';
@@ -24,7 +27,7 @@ import { dressWords, outfitOf } from './figure/outfit.js';
 
 const OPAQUE = 'this Look came from closures no part describes: it can be read, not built';
 
-export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
+export function createFigure(raw, cat, { cache = CACHE, onStage, retire = dispose => dispose() } = {}) {
   const stage = name => onStage?.(name);
   let look = parseLook(raw, cat);
   if (look.opaque) throw new LookError('opaque', OPAQUE);
@@ -41,7 +44,7 @@ export function createFigure(raw, cat, { cache = CACHE, onStage } = {}) {
   const drop = b => { if (b?.hair) S.dropHair(b.hair); else if (b) dropBuilt(b); };
   function commit(look2, hair, b) {
     if (b.hair) S.wearHair(b.hair);
-    else { carry(S, b.S); root.remove(S.root, group); dropBuilt({ S, group }); root.add(b.S.root, b.group); ({ S, group } = b); }
+    else { const old = { S, group }; carry(S, b.S); root.remove(S.root, group); retire(() => dropBuilt(old)); root.add(b.S.root, b.group); ({ S, group } = b); }
     release(cache, worn.keys); worn = hair; look = look2;
   }
 

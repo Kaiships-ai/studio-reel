@@ -21,6 +21,7 @@ import { css } from '#engine/look.js';
 import { PHYS } from '#engine/body.js';
 import { Cloth, bodyJump } from './cloth.js';
 import { at, wearMat, bendTorso, HULL_MAT, Y0 } from './wear.js';
+import BUDGETS from '../look-budgets.json' with { type: 'json' };
 
 const W = W_M, SUB = 5, ARM_FROM = 5, PRE = 10, LIMB_R = 0.046 * W / 2, HAND_R = 0.030;
 export const UNDER = 0.012, TUCK = 0.005, TUCK_FROM = 0.012, ARM_PUSH = 0.03, LAP_HAND = LIMB_R + 0.061, LAP_ARM = LIMB_R + 0.052, LEG_CLEAR = LIMB_R + 0.024, ARM_CLEAR = 0.027, HAND_CLEAR = HAND_R + 0.008, SOLID_CLEAR = 0.008, SIDE = 0.02, ON = 0.015, LEG_KEEP = LIMB_R + 0.011, LEG_KEEP_LAP = 0.004, SHIN_R = LIMB_R + 0.042;   // (the guide stands LEG_CLEAR off a leg; the simulation may come as near as LEG_KEEP)
@@ -136,6 +137,31 @@ export class Guide {
 }
 // how far (0..1) a shin is folded back (a kick, a run): it is let out under the hem, it carries no cloth
 const back = l => sstep(0.25, 1.0, -l.shin);
+// The settle (a fresh step: the cloth laid on the guide and simulated for PRE frames) is 45-84 ms of an outfit swap with a
+// drape, and a pure function of what it reads: the garment's rest shape, scale and cloth params, and the posed guide, limbs
+// and solids it starts in. SETTLES keeps each settled cloth by those inputs, every number exact (a girth 0.01 off moves the
+// cloth 1.9 mm, so no bucket), and hands it back only for the same inputs: a figure dressed again in the same pose (a swap on
+// the dashboard) skips the settle and draws exactly what it would have. A scarf's strip settles in a few ms and is not kept.
+// bytes: what its entries hold, dropped oldest first past `budget` (kit/look-budgets.json settleCacheBytes)
+export class SettleCache {
+  constructor(budget) { this.budget = budget; this.entries = new Map(); this.bytes = 0; this.on = true; this.hits = 0; this.misses = 0; }
+  get(input) {
+    const key = hashOf(input), e = this.entries.get(key);
+    if (!e || e.input.length !== input.length || e.input.some((v, i) => !Object.is(v, input[i]))) { this.misses++; return null; }
+    this.entries.delete(key); this.entries.set(key, e); this.hits++; return e;
+  }
+  put(input, x, p) {
+    const key = hashOf(input), was = this.entries.get(key); if (was) { this.entries.delete(key); this.bytes -= sizeOf(was); }
+    const e = Object.freeze({ input: input.slice(), x: x.slice(), p: p.slice() }), size = sizeOf(e); if (size > this.budget) return;   // (never kept: it alone is over)
+    for (const [k, old] of this.entries) { if (this.bytes + size <= this.budget) break; this.entries.delete(k); this.bytes -= sizeOf(old); }
+    this.entries.set(key, e); this.bytes += size;
+  }
+  clear() { this.entries.clear(); this.bytes = 0; }
+}
+const sizeOf = e => e.input.byteLength + e.x.byteLength + e.p.byteLength;
+function hashOf(a) { const u = new Uint32Array(a.buffer, a.byteOffset, a.length * 2); let h = 0x811c9dc5, g = 0x01000193; for (let i = 0; i < u.length; i++) { h = Math.imul(h ^ u[i], 0x01000193); g = Math.imul(g ^ u[i], 0x5bd1e995) ^ (g >>> 15); } return `${(h >>> 0).toString(36)}.${(g >>> 0).toString(36)}.${a.length}`; }
+export const SETTLES = new SettleCache(BUDGETS.settleCacheBytes);
+
 // a narrow strip lying down the chest (a scarf's end)
 export function stripRest(F, { th, y, len, width, rows = 8, d = 0.014, lean = 0 }) {
   const dAt = typeof d === 'function' ? d : () => d;   // d(th, y): its distance off the torso at each point (over a hoodie, off the jersey)
@@ -358,16 +384,28 @@ export function drape(S, part, o = {}) {
       if (!moved) break; }
     return on;
   }
+  // every number a settle reads (SETTLES): the cloth's constants and rest shape, then the pose it starts in
+  function settleIn(now) {
+    const a = [SC, C.damp, C.tether, C.reach, rows, cols, +wrap, n], put = v => a.push(v.x, v.y, v.z);
+    for (const list of [R0, now.world, now.out]) for (const q of list) put(q);
+    for (const L of [now.legs, now.arms]) { a.push(L.length); for (const [p, q, r] of L) { put(p); put(q); a.push(r); } }
+    a.push(now.solids.length); for (const b of now.solids) { put(b.lo); put(b.hi); }
+    return Float64Array.from(a);
+  }
   function step(t) {
     const now = ST.now; if (!now || t === ST.t) return;
     const c0 = now.world.slice(0, cols).reduce((a, q) => a.add(q), V()).divideScalar(cols); let fresh = ST.t == null || t !== ST.t + 1 || !ST.was;
     if (!fresh) { const d = c0.clone().sub(ST.was.c0); if (bodyJump(d, ST.dPrev, 0)) fresh = true; ST.dPrev = fresh ? null : d; } else ST.dPrev = null;
-    const was = fresh ? now : ST.was, tg = now.world.map(() => V()), out = [0, 0, 0];
-    if (fresh) for (let k = 0; k < n; k++) C.set(k, now.world[k].toArray());
-    for (let f = 0; f < (fresh ? PRE : 1); f++) for (let s = 0; s < SUB; s++) {
-      const u = fresh ? 1 : (s + 1) / SUB; for (let k = 0; k < n; k++) tg[k].lerpVectors(was.world[k], now.world[k], u);
-      C.keepOut = (p, i) => keepOut(p, i, now, u, was);
-      C.sub(1 / (30 * SUB), k => tg[k].toArray(out), [], []);
+    const was = fresh ? now : ST.was, tg = now.world.map(() => V()), out = [0, 0, 0], input = fresh && G && SETTLES.on ? settleIn(now) : null, kept = input && SETTLES.get(input);
+    if (kept) { C.x.set(kept.x); C.p.set(kept.p); }
+    else {
+      if (fresh) for (let k = 0; k < n; k++) C.set(k, now.world[k].toArray());
+      for (let f = 0; f < (fresh ? PRE : 1); f++) for (let s = 0; s < SUB; s++) {
+        const u = fresh ? 1 : (s + 1) / SUB; for (let k = 0; k < n; k++) tg[k].lerpVectors(was.world[k], now.world[k], u);
+        C.keepOut = (p, i) => keepOut(p, i, now, u, was);
+        C.sub(1 / (30 * SUB), k => tg[k].toArray(out), [], []);
+      }
+      if (input) SETTLES.put(input, C.x, C.p);
     }
     ST.was = { world: now.world, legs: now.legs, arms: now.arms, c0 }; ST.t = t; ST.stepped = true; ST.fresh = fresh;
     const Pd = Array.from({ length: n }, (_, k) => V(C.x[3 * k], C.x[3 * k + 1], C.x[3 * k + 2]).applyMatrix4(now.RWi)); if (G) G.eased({ P: Pd });   // (drawn eased as the guide is: a crease the sim leaves in one row is shared out)
