@@ -1,6 +1,7 @@
 // tier: heavy
 // Every stick-man look this checkout builds matches its golden fingerprint (test/golden/looks.json, locked at C1 before any
-// edit of the appearance path), built by makeStick and again by createFigure from its Look, unless Kai approved the change: a row { case, from, to, page, by: 'Kai' } in
+// edit of the appearance path), built by createFigure from its Look as a film's cast is, and again from that Look sent through
+// JSON, unless Kai approved the change: a row { case, from, to, page, by: 'Kai' } in
 // test/golden/approvals.json, `page` being the before|after he looked at. The control (one palette step on coral) must move
 // exactly the one look that wears coral, and an approval not signed by Kai must not let it through.
 import { test } from 'node:test';
@@ -9,7 +10,7 @@ import { APPROVALS, GOLDEN, fingerprintAll, judge, readJSON } from './look-finge
 
 const golden = readJSON(GOLDEN), approvals = readJSON(APPROVALS);
 // the control builds the reference order only: CI's checks job has a 10 minute budget
-const [head, coral, figure] = await Promise.all([fingerprintAll(), fingerprintAll({ mutate: 'coral', orders: ['wh'] }), fingerprintAll({ via: 'figure' })]);
+const [head, coral, json] = await Promise.all([fingerprintAll(), fingerprintAll({ mutate: 'coral', orders: ['wh'] }), fingerprintAll({ via: 'json' })]);
 
 test('every look matches the golden baseline or carries an approval by Kai', () => {
   assert.ok(Object.keys(golden.cases).length >= 60, 'the golden baseline holds every case');
@@ -17,9 +18,9 @@ test('every look matches the golden baseline or carries an approval by Kai', () 
   assert.deepEqual(judge(golden, approvals, head.cases), []);
 });
 
-test('every look built by createFigure from its Look matches the same golden case', () => {
-  assert.deepEqual(Object.keys(figure.cases).sort(), Object.keys(head.cases).sort());
-  assert.deepEqual(judge(golden, approvals, figure.cases), []);
+test('every look built again from its Look sent through JSON matches the same golden case', () => {
+  assert.deepEqual(Object.keys(json.cases).sort(), Object.keys(head.cases).sort());
+  assert.deepEqual(judge(golden, approvals, json.cases), []);
 });
 
 test('the cases cover 5 bodies, the s2 face on each, 11 hair styles, 15 looks, 3 walks, every spec, the hoodie in 3 import orders', () => {
