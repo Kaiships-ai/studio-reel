@@ -11,7 +11,8 @@
 //                             its drawn surface deepest in the torso shell or a limb, over HAIR_IN_MM (4, frozen 26/11) is blocked;
 //                             stick-hair-body*.test.mjs fails when a row is not what it measures now (either way)
 import * as THREE from 'three';
-import { pair, SHAPES, FACE_BODIES } from '#kit/cast/compat.js';
+import { pair, FACE_BODIES } from '#kit/cast/compat.js';
+import { WEAR_PARTS } from '#kit/cast/parts/wear.js';
 import { drawnSolid } from '#kit/props/drawn.js';
 
 import fs from 'node:fs';
@@ -31,8 +32,9 @@ export async function faces() {
   return rows;
 }
 
-// the garments a body wears as a kit part: every SHAPES layer and its shape words (no colour)
-export const garments = () => Object.entries(SHAPES).flatMap(([k, w]) => (k === 'hoodie' || k === 'belt' || k === 'holster' ? [] : [k, ...w.map(x => `${k}:${x}`)])).filter(g => !/^(cap|hat|hat:(cowboy|flat|bowler|top))$/.test(g));
+// the garments a body wears as a kit part: every wardrobe layer and each of its shape words (no colour); a cap or a hat only
+// with its style
+export const garments = () => [...new Set(WEAR_PARTS.flatMap(P => { const k = P.item({}).split(':')[0], ws = Object.values(P.params).filter(d => d.shape).flatMap(d => d.values); return [k, ...ws.map(w => `${k}:${w}`)]; }))].filter(g => !/^(cap|hat)$/.test(g));
 export async function outfits(bodies = ['adult', 'heavy', 'thin', 'elder', 'child'], list = garments()) {
   const M = await import('../../../../test/unit/wardrobe-measure.mjs'), { rigStick } = await import('./motionlib.mjs'), O = LIMITS.outfit, rows = [];
   // a piece that lies on another layer (a tie, a stethoscope, a backpack's straps) is measured over a plain shirt when alone it floats;

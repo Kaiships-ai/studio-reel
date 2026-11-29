@@ -8,9 +8,10 @@
 // figure without one is never affected. A sit is measured at each body's own girth up to 1.0; the gate does not check a sit on a
 // body broader than girth 1.0, though on one the sit is not clean either.
 import { expand } from './jobs.js';
+import { WEAR_PARTS } from './parts/wear.js';
 
-// the garments that hang as cloth below the waist (a scarf's ends are cloth too, and clean)
-export const HANGS = ['coat', 'skirt', 'dress', 'apron'];
+// the garments that hang as cloth below the waist (kit/cast/garments.js LAYER_ARGS: a scarf's ends are cloth too, and clean)
+export const HANGS = WEAR_PARTS.filter(P => P.hangs).map(P => P.item({}).split(':')[0]);
 export const hangs = list => expand([].concat(list || [])).filter(it => HANGS.includes(String(it).split(':')[0]));
 // a clip key's name as the library files it: no body, no version
 export const clipId = name => String(name).replace(/^(Adult|Heavy|Thin|Child|Elder|Teen|Toddler)_/, '').replace(/_v\d+$/, '');

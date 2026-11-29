@@ -12,20 +12,18 @@ import { HAIR_PARTS } from './parts/hair.js';
 import { HEAD_PARTS } from './parts/head.js';
 import { COSTUME, COSTUME_PARTS } from './parts/costume.js';
 import { WARDROBE, WEAR_PARTS } from './parts/wear.js';
-import { HOODIE, OUTER_PARTS } from './parts/outer.js';
+import { OUTER_PARTS } from './parts/outer.js';
+import { hoodie } from './hoodie.js';
 import { dressWords, outfitOf } from '#engine/figure/outfit.js';
-import { KNOWN } from './wardrobe.js';
 import { lookOf, specOf } from './legacy.js';
 import { LookError } from '#engine/figure/look.js';
 import { measured, pair, refused, shapeOf } from './compat.js';
 import { expand } from './jobs.js';
 
+const HOODIE = { name: 'hoodie', takes: it => String(it).startsWith('hoodie'), put: (S, items) => { for (const it of items) hoodie(S, { down: String(it).split(':')[2] === 'down' }); } };
 const PARTS = [...HAIR_PARTS, ...HEAD_PARTS, ...COSTUME_PARTS, ...WEAR_PARTS, ...OUTER_PARTS];
 export const SLOTS = [...new Set(PARTS.map(P => P.slot))];
-// known: a name a film registered in KNOWN for its own layer, never one an outfit part of the kit's is drawn by ('hat:cowbo'
-// is still no layer)
-const OWN = new Set(PARTS.filter(P => P.wear).map(P => P.item(Object.fromEntries(Object.keys(P.params).map(k => [k, null]))).split(':')[0]));
-const BASE = { slots: SLOTS, parts: PARTS, dressers: [COSTUME, WARDROBE, HOODIE], expand, known: k => KNOWN.has(k) && !OWN.has(k) };
+const BASE = { slots: SLOTS, parts: PARTS, dressers: [COSTUME, WARDROBE, HOODIE], expand };
 const parts = defineCatalog(BASE);
 
 export function check(look) {
@@ -38,5 +36,9 @@ export function check(look) {
     ...(look.parts.hair || look.parts.head || b.bald || hat ? [] : ['noHair: no hair, no cap or hat and no bald: true'])];
 }
 
-export const CATALOG = defineCatalog({ ...BASE, check, lookOf: spec => lookOf(spec, parts), specOf: look => specOf(look, parts), specs: CAST_SPECS, cast: Object.fromEntries(Object.entries(CAST_SPECS).map(([k, spec]) => [k, lookOf(spec, parts)])) });
+const WHOLE = { ...BASE, lookOf: spec => lookOf(spec, parts), specOf: look => specOf(look, parts), specs: CAST_SPECS, cast: Object.fromEntries(Object.entries(CAST_SPECS).map(([k, spec]) => [k, lookOf(spec, parts)])) };
+export const CATALOG = defineCatalog({ ...WHOLE, check });
+// the catalog without its check: for the tools that build what the fits table refuses, to draw or measure it (the sheets,
+// the measure harnesses: tools/gates/motionlib.mjs rigStick)
+export const MEASURE = defineCatalog(WHOLE);
 export const putOn = (S, list, o = {}) => dressWords(S, list, CATALOG, o);

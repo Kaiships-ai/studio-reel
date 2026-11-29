@@ -33,13 +33,8 @@ const TW = 1536, TH = 864;
 // ---------------------------------------------------------------- presets
 export { JOBS, expand } from './jobs.js';
 export const CAPS = ['police', 'pilot', 'scrub'], HATS = ['hard', 'toque'];
-// the layers this file draws (costume.js and hoodie.js draw the rest)
-export const LAYERS = [...Object.keys(GARMENTS), ...Object.keys(ITEMS), ...CAPS.map(x => 'cap:' + x), ...HATS.map(x => 'hat:' + x)];
 // the strings this file draws (the wardrobe dresser's, kit/cast/parts/wear.js)
 export const takes = it => { const [k, a] = String(it).split(':'); return k === 'hat' ? HATS.includes(a) : k === 'cap' ? CAPS.includes(a) : !!(GARMENTS[k] || ITEMS[k]); };
-// the names of a film's own costume layers: a film's HOOKS.costume wrapper adds its names here, and the kit's dresser then
-// leaves a string of that name to the film (engine/figure/outfit.js dressWords). The kit's own layers are its dressers'
-export const KNOWN = new Set();
 
 // ---------------------------------------------------------------- the torso's texture
 // (th, y) -> the torso texture's pixel (cast.js torsoGeo: the lathe's front at u 0.5, v = height / torso height); s = metres

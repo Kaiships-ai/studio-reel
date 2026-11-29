@@ -20,6 +20,8 @@ test('no score is worse than the recorded card', async () => {
 test('control: a fifth hand-kept garment list reads as worse', t => {
   const tmp = mkdtempSync(join(tmpdir(), 'codescore-')); t.after(() => rmSync(tmp, { recursive: true, force: true }));
   cpSync(join(ROOT, 'styles/stick-man/kit'), join(tmp, 'styles/stick-man/kit'), { recursive: true });
+  writeFileSync(join(tmp, 'styles/stick-man/kit/cast/worn.js'), "export const PAIRS = [{ wears: ['nametag', 'pens', 'scrubs'] }];\n");
+  assert.equal(garmentLists(tmp).length, recorded.card.garmentLists, 'what a measured pair wears is an outfit, not a list');
   writeFileSync(join(tmp, 'styles/stick-man/kit/cast/pockets.js'), "export const POCKETS = ['coat', 'jacket', 'apron'];\n");
   const n = garmentLists(tmp).length;
   assert.equal(n, recorded.card.garmentLists + 1);

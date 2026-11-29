@@ -1,7 +1,7 @@
 // Which kit parts go together: the reader of kit/compat.json (written by tools/gates/fits.mjs, never by hand). Browser and node.
 //   personKey({ body, girth, outfit })   'elder/g1/cardigan+shirt:office': kit parts only. Colours are dropped, the garments sorted, the words
-//                                        that change a garment's shape kept (SHAPES); scale, headScale, legScale too where they are
-//                                        not the body's own. outfit: a costume list ('job:…' is opened)
+//                                        that change a garment's shape kept (its outfit part's shape params); scale, headScale, legScale
+//                                        too where they are not the body's own. outfit: a costume list ('job:…' is opened)
 //   pair(kind, ...parts)                 the row's name: 'clip' (personKey, clip) · 'face' (age, body) · 'mark' (mark, hat) ·
 //                                        'hand' (prop, body, 'hand' | 'seat') · 'outfit' (garment, body) · 'light' (prop, light) ·
 //                                        'hair' (toon hair style, adult clip).
@@ -14,18 +14,27 @@ import T from '../compat.json' with { type: 'json' };
 import { BODIES } from '#motion-lib/bodies.js';
 import { expand } from './jobs.js';
 import { clipId } from './clothsafe.js';
+import { COSTUME_PARTS } from './parts/costume.js';
+import { WEAR_PARTS } from './parts/wear.js';
+import { OUTER_PARTS } from './parts/outer.js';
 
 export const USABLE = ['pass', 'accepted'], VERDICTS = [...USABLE, 'blocked', 'untested'];
-// a layer -> the words after it that change its shape; any other word of these layers is a colour
-export const SHAPES = {
-  shirt: ['office', 'police', 'work'], scrubs: [], coat: ['doctor', 'lab'], jacket: ['chef', 'pilot'], vest: ['hivis'], blazer: [], cardigan: [], sweater: [], dress: [], skirt: [], apron: ['low'], scarf: [],
-  tie: ['stripe'], stethoscope: [], nametag: [], pens: [], badge: ['police', 'id', 'wings', 'crest'], epaulettes: [], dutybelt: [], backpack: [], cap: ['police', 'pilot', 'scrub'], hat: ['hard', 'toque', 'cowboy', 'flat', 'bowler', 'top'],
-  hoodie: [], belt: [], holster: ['L'],
-};
-export const shapeOf = item => { const [k, ...w] = String(item).split(':'); return SHAPES[k] ? [k, ...w.filter(x => SHAPES[k].includes(x))].join(':') : String(item); };
-// the layers the table is measured on: kit/cast/wardrobe.js's own (a hoodie, a belt, a holster and the old hats are not)
-const OLD = /^(hoodie|belt|holster|hat:(cowboy|flat|bowler|top))(:|$)/;
-export const measured = list => expand([].concat(list || [])).filter(it => SHAPES[String(it).split(':')[0]] && !OLD.test(it));
+// a layer's key -> the words after it that change its shape: what its outfit parts fix in their string ('holster:L') and
+// their shape params' values; any other word of these layers is a colour. own: the keys and words the wardrobe draws, the
+// layers the table is measured on (a hoodie, a belt, a holster and costume.js's hats are not)
+const itemOf = (P, v) => P.item(Object.fromEntries(Object.entries(P.params).map(([k, d]) => [k, v(d)]))).split(':');
+const WORDS = new Map(), OWN = new Map();
+for (const P of [...COSTUME_PARTS, ...WEAR_PARTS, ...OUTER_PARTS]) {
+  const [k, ...bare] = itemOf(P, () => null), fixed = bare.filter(w => itemOf(P, d => d.default).includes(w));   // in its string whatever its params
+  const words = [...fixed, ...Object.values(P.params).filter(d => d.shape).flatMap(d => d.values)];
+  if (!WORDS.has(k)) WORDS.set(k, new Set());
+  for (const w of words) WORDS.get(k).add(w);
+  if (P.wear === 'wardrobe') { if (!OWN.has(k)) OWN.set(k, new Set()); for (const w of words) OWN.get(k).add(w); }
+}
+export const shapeOf = item => { const [k, ...w] = String(item).split(':'); return WORDS.has(k) ? [k, ...w.filter(x => WORDS.get(k).has(x))].join(':') : String(item); };
+// another dresser's layer under a key the wardrobe shares ('hat:cowboy' is costume.js's, 'hat:hard' the wardrobe's)
+const others = k => new Set([...WORDS.get(k)].filter(w => !OWN.get(k).has(w)));
+export const measured = list => expand([].concat(list || [])).filter(it => { const [k, w] = String(it).split(':'); return OWN.has(k) && !others(k).has(w); });
 
 export function personKey({ body = 'adult', girth, scale, headScale, legScale, outfit = [] } = {}) {
   const own = BODIES[body]?.spec; if (!own) throw new Error(`compat: no body "${body}" (${Object.keys(BODIES).join(', ')})`);
