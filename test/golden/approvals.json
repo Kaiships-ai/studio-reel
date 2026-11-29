@@ -1,1 +1,30 @@
-[]
+[
+ {
+  "case": "hoodie + scarf@h-w",
+  "from": "591cebfd74274bcc",
+  "to": "ba9bfa1115b35fc6",
+  "page": "https://claude.ai/artifact/CoaUJofdtiqVHoqNLk1DQ4",
+  "by": "Kai"
+ },
+ {
+  "case": "hoodie + scarf@hw",
+  "from": "eba3ec7ea626e3be",
+  "to": "ba9bfa1115b35fc6",
+  "page": "https://claude.ai/artifact/CoaUJofdtiqVHoqNLk1DQ4",
+  "by": "Kai"
+ },
+ {
+  "case": "hoodie down@h-w",
+  "from": "d49a8a6d451c836d",
+  "to": "829ec559a1060966",
+  "page": "https://claude.ai/artifact/CoaUJofdtiqVHoqNLk1DQ4",
+  "by": "Kai"
+ },
+ {
+  "case": "hoodie@h-w",
+  "from": "d49a8a6d451c836d",
+  "to": "872bad92a74e4224",
+  "page": "https://claude.ai/artifact/CoaUJofdtiqVHoqNLk1DQ4",
+  "by": "Kai"
+ }
+]

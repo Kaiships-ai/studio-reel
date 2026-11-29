@@ -5,7 +5,7 @@ import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSyn
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { add, board, call, claim, done, drift, group, linkSlot, outcome, parse, pgidOf, resetSlot, SLOTS, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
+import { add, board, fan, fanNext, call, claim, done, drift, group, linkSlot, outcome, parse, pgidOf, resetSlot, SLOTS, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -14,7 +14,7 @@ const tmp = () => mkdtempSync(join(tmpdir(), 'projob-unit-'));
 
 test('a job is the convention of pro-queue.md, its command kept as argv', () => {
   const job = parse(ok);
-  assert.deepEqual({ ...job, by: 'x' }, { id: 'c3-hairswap-1405', kind: 'gpu', sha: SHA, film: 'hm-ep01', timeout: 30, by: 'x', cmd: ['node', 'x.mjs', '--out', '{out}'] });
+  assert.deepEqual({ ...job, by: 'x' }, { id: 'c3-hairswap-1405', kind: 'gpu', sha: SHA, film: 'hm-ep01', timeout: 30, by: 'x', heavy: false, cmd: ['node', 'x.mjs', '--out', '{out}'] });
   assert.equal(parse(ok.map(a => a === 'gpu' ? 'cpu' : a)).timeout, 60, 'each kind has its default timeout');
   assert.equal(parse(['--timeout', '0.5', ...ok]).timeout, 0.5);
 });
@@ -24,7 +24,7 @@ test('a bad flag or value is refused, naming what is wrong', () => {
   for (const [args, why] of [
     [swap('--id', 'C3-Hair'), /--id/], [swap('--id', 'x'.repeat(41)), /--id/], [swap('--kind', 'gpux'), /--kind: one of gpu, cpu, light$/m], [swap('--kind', 'exclusive'), /--kind/],
     [swap('--kind', 'constructor'), /--kind/], [swap('--sha', 'abc1234'), /--sha/], [swap('--film', '_jobs'), /--film/], [swap('--film', '../x'), /--film/],
-    [['--timeout', '601', ...ok], /--timeout/], [['--timeout', 'soon', ...ok], /--timeout/], [ok.slice(0, ok.indexOf('--') + 1), /after --/],
+    [['--timeout', '601', ...ok], /--timeout/], [['--timeout', 'soon', ...ok], /--timeout/], [ok.slice(0, ok.indexOf('--') + 1), /after --/], [['--heavy', ...swap('--kind', 'light')], /--heavy/],
   ]) assert.throws(() => parse(args), why, args.join(' '));
   assert.throws(() => parse(['--slot', 'gpu-0', ...ok]), /Unknown option '--slot'/, 'an unknown flag is never ignored');
   assert.throws(() => parse(['stray', ...ok]), /Unexpected argument 'stray'/, 'the command goes after --');
@@ -191,13 +191,13 @@ test('done writes DONE or FAILED from the daemon\'s result, and only for a job o
   const repo = tmp();
   try {
     const job = parse(ok), dir = claim(repo, job);
-    done('4', () => ended(4, 'gpu', job.id, repo));
+    done('4', () => ended(4, 'gpu', job.id, repo), join(repo, 'no-hook'));
     assert.equal(readFileSync(join(dir, 'DONE'), 'utf8'), 'exit 0 · 5s\n');
-    for (const [id, g, label] of [[5, 'ctl', job.id], [6, 'gpu', undefined], [7, 'gpu', 'not-a-job']]) done(String(id), () => ended(id, g, label, repo));
+    for (const [id, g, label] of [[5, 'ctl', job.id], [6, 'gpu', undefined], [7, 'gpu', 'not-a-job']]) done(String(id), () => ended(id, g, label, repo), join(repo, 'no-hook'));
     assert.deepEqual(readdirSync(dir).sort(), ['DONE', 'job.json', 'out']);
-    done('8', () => ended(8, 'gpu', job.id, repo, { Failed: 2 }));
+    done('8', () => ended(8, 'gpu', job.id, repo, { Failed: 2 }), join(repo, 'no-hook'));
     assert.deepEqual(readdirSync(dir).sort(), ['FAILED', 'job.json', 'out'], 'a restarted job keeps one end file, the last');
-    done('9', () => ended(9, 'gpu', job.id, repo));
+    done('9', () => ended(9, 'gpu', job.id, repo), join(repo, 'no-hook'));
     assert.deepEqual(readdirSync(dir).sort(), ['DONE', 'job.json', 'out']);
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
@@ -274,4 +274,39 @@ test('a SIGTERM during the slot reset kills its git and ends the job 143; a work
     assert.ok(!alive(fetchPid), 'the git fetch is dead');
     assert.match(log('mid-fetch'), /SIGTERM: SIGTERM to the job's process group[\s\S]*stopped during the slot reset: git fetch -q origin b{40}/);
   } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+test('the fan: on when a gpu/cpu job starts beside another or --heavy, off when both groups are empty, never twice in a row', () => {
+  for (const [args, want] of [
+    [{ event: 'start', running: 1, heavy: false }, 'none'], [{ event: 'start', running: 2, heavy: false }, 'on'], [{ event: 'start', running: 1, heavy: true }, 'on'],
+    [{ event: 'start', running: 3, heavy: true, last: 'on' }, 'none'], [{ event: 'start', running: 2, last: 'off' }, 'on'],
+    [{ event: 'end', running: 0, last: 'on' }, 'off'], [{ event: 'end', running: 0 }, 'off'], [{ event: 'end', running: 0, last: 'off' }, 'none'], [{ event: 'end', running: 1, last: 'on' }, 'none'],
+  ]) assert.equal(fanNext(args), want, JSON.stringify(args));
+});
+
+test('the fan hook: missing does nothing; a call is one board line; the same state is not called again; a failing hook logs fan_error', () => {
+  const repo = tmp(), hook = join(repo, 'fan'), calls = join(repo, 'calls'), file = join(repo, 'films/_jobs/board.jsonl');
+  const st = n => () => JSON.stringify({ tasks: Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { id: i, group: 'gpu', status: 'Running' }])), groups: {} });
+  try {
+    mkdirSync(join(repo, 'films/_jobs'), { recursive: true });
+    assert.equal(fan(repo, 'start', { heavy: true, hook, run: st(1) }), 'none', 'no hook file: nothing');
+    assert.ok(!existsSync(file));
+    writeFileSync(hook, `#!/bin/sh\necho "$1" >> ${calls}\n`); chmodSync(hook, 0o755);
+    assert.equal(fan(repo, 'start', { job: 'a', reason: 'r', hook, run: st(2) }), 'on');
+    assert.equal(fan(repo, 'start', { job: 'b', hook, run: st(3) }), 'none');
+    assert.equal(fan(repo, 'end', { job: 'b', reason: 'r', hook, run: st(0) }), 'off');
+    assert.equal(readFileSync(calls, 'utf8'), 'on\noff\n');
+    const lines = readFileSync(file, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    assert.deepEqual(lines.map(l => [Object.keys(l).join(), l.event, l.job]), [['ts,who,event,job,reason', 'fan_on', 'a'], ['ts,who,event,job,reason', 'fan_off', 'b']]);
+    writeFileSync(hook, '#!/bin/sh\nexit 1\n');
+    assert.equal(fan(repo, 'start', { job: 'c', heavy: true, hook, run: st(1) }), 'error');
+    assert.match(readFileSync(file, 'utf8').trim().split('\n').pop(), /"event":"fan_error".*exit 1/);
+    writeFileSync(hook, `#!/bin/sh\necho "$1" >> ${calls}\n`);
+    assert.equal(fan(repo, 'end', { job: 'c', hook, run: st(0) }), 'off', 'after a fan_error the state is unknown: off is sent again');
+    writeFileSync(hook, `#!/bin/sh\necho "$1" >> ${calls}\n`);
+    assert.equal(fan(repo, 'start', { job: 'd', heavy: true, hook, run: st(1) }), 'on');
+    const queued = paused => () => JSON.stringify({ tasks: { 0: { id: 0, group: 'cpu', status: 'Queued' } }, groups: { cpu: { status: paused ? 'Paused' : 'Running' } } });
+    assert.equal(fan(repo, 'end', { job: 'd', hook, run: queued(false) }), 'none', 'a waiting cpu job keeps the fan on');
+    assert.equal(fan(repo, 'end', { job: 'd', hook, run: queued(true) }), 'off', 'a job waiting in a paused group does not');
+  } finally { rmSync(repo, { recursive: true, force: true }); }
 });

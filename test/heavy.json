@@ -16,7 +16,7 @@
   "guards": "always"
  },
  "test/unit/stick-acting-rig.test.mjs": {
-  "secs": 31.5,
+  "secs": 13,
   "guards": [
    "kit",
    "pixi.lock",
@@ -118,6 +118,50 @@
   "secs": 6.5,
   "guards": "always"
  },
+ "test/unit/stick-drape-cache.test.mjs": {
+  "secs": 27.4,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-drape-cache.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
+  ]
+ },
+ "test/unit/stick-figure-apply.test.mjs": {
+  "secs": 2.5,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/figure-tx.mjs",
+   "test/unit/hair-swap.mjs",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-figure-apply.test.mjs"
+  ]
+ },
+ "test/unit/stick-figure-faults.test.mjs": {
+  "secs": 3.7,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "styles/stick-man/tools/run",
+   "test/unit/hair-swap.mjs",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-figure-faults.test.mjs"
+  ]
+ },
  "test/unit/stick-fits.test.mjs": {
   "secs": 36.2,
   "guards": "always"
@@ -135,7 +179,7 @@
   ]
  },
  "test/unit/stick-hair-face.test.mjs": {
-  "secs": 9,
+  "secs": 4.7,
   "guards": [
    "kit",
    "styles/stick-man/engine",
@@ -208,7 +252,7 @@
   ]
  },
  "test/unit/stick-kituse.test.mjs": {
-  "secs": 14.7,
+  "secs": 8.8,
   "guards": [
    "kit",
    "styles/stick-man/bench",
@@ -256,7 +300,7 @@
   ]
  },
  "test/unit/stick-motionlib.test.mjs": {
-  "secs": 168.1,
+  "secs": 69.4,
   "guards": [
    "kit",
    "styles/stick-man/docs",
@@ -323,7 +367,7 @@
   ]
  },
  "test/unit/stick-propswap.test.mjs": {
-  "secs": 5.5,
+  "secs": 2.9,
   "guards": [
    "kit",
    "styles/stick-man/engine",
@@ -358,7 +402,7 @@
   "guards": "always"
  },
  "test/unit/stick-scalp-cover.test.mjs": {
-  "secs": 13.5,
+  "secs": 7.4,
   "guards": [
    "styles/stick-man/engine",
    "styles/stick-man/kit/cast",
