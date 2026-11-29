@@ -1,16 +1,17 @@
 // tier: heavy
 // The stick-man appearance path's codebase scorecard (styles/stick-man/tools/run/codescore.mjs) is no worse at this head than
 // the card recorded in test/golden/codescore.json, and meets the C7 targets: 1 garment list, no HOOKS.costume writer, no file
-// outside engine/ that imports or calls makeStick, 17 of 17 specs JSON safe, import order changes nothing, under 14 engine to
-// kit imports. The controls: a fifth hand-kept garment list in a copy of the kit, a kit file importing makeStick, and a spec
-// rebuilt from its Look without its first hair item, must read as worse.
+// outside engine/ that imports or calls makeStick (or its engine name bareStick), no engine module that exports makeStick, 17
+// of 17 specs JSON safe, import order changes nothing, under 14 engine to kit imports. The controls: a fifth hand-kept garment
+// list in a copy of the kit, a kit file importing makeStick or bareStick, an engine module exporting makeStick again, and a
+// spec rebuilt from its Look without its first hair item, must read as worse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { CARD, ROOT, SCORES, garmentLists, makeStickFiles, measure, specsJsonSafe, worse } from '../../styles/stick-man/tools/run/codescore.mjs';
+import { CARD, ROOT, SCORES, garmentLists, makeStickExported, makeStickFiles, measure, specsJsonSafe, worse } from '../../styles/stick-man/tools/run/codescore.mjs';
 
 const recorded = JSON.parse(readFileSync(CARD, 'utf8'));
 
@@ -18,18 +19,31 @@ test('no score is worse than the recorded card', async () => {
   const { card } = await measure(ROOT);
   for (const k of Object.keys(SCORES)) assert.equal(typeof card[k], 'number', `${k} is measured`);
   assert.deepEqual(worse(recorded.card, card), []);
-  const { garmentLists: g, costumeHookWriters: h, makeStickFiles: m, specsJsonSafe: j, importOrderMatters: o, engineKitImports: e } = card;
-  assert.deepEqual({ g, h, m, j, o, under14: e < 14 }, { g: 1, h: 0, m: 0, j: 17, o: 0, under14: true }, 'the C7 targets');
+  const { garmentLists: g, costumeHookWriters: h, makeStickFiles: m, makeStickExported: x, specsJsonSafe: j, importOrderMatters: o, engineKitImports: e } = card;
+  assert.deepEqual({ g, h, m, x, j, o, under14: e < 14 }, { g: 1, h: 0, m: 0, x: 0, j: 17, o: 0, under14: true }, 'the C7 targets');
   assert.deepEqual(recorded.drillC7.hand, ['styles/stick-man/kit/cast/hats.js'], 'the C7 drill: one file edited by hand, the rest written by a tool');
 });
 
-test('control: a kit file that imports makeStick is counted, and one that only names it in a comment is not', t => {
+test('control: a kit file that imports makeStick or bareStick is counted, and one that only names it in a comment is not', t => {
   const tmp = mkdtempSync(join(tmpdir(), 'codescore-')); t.after(() => rmSync(tmp, { recursive: true, force: true }));
   mkdirSync(join(tmp, 'styles/stick-man/kit'), { recursive: true });
   writeFileSync(join(tmp, 'styles/stick-man/kit/a.js'), "import { makeStick } from '#engine/cast.js';\nexport const S = 1;\n");
   writeFileSync(join(tmp, 'styles/stick-man/kit/b.js'), '// built once with makeStick\nexport const T = 2;\n');
+  writeFileSync(join(tmp, 'styles/stick-man/kit/c.js'), "import { bareStick } from '#engine/cast.js';\nexport const U = 3;\n");
   execFileSync('git', ['init', '-q'], { cwd: tmp }); execFileSync('git', ['add', '.'], { cwd: tmp });
-  assert.deepEqual(makeStickFiles(tmp), ['styles/stick-man/kit/a.js']);
+  assert.deepEqual(makeStickFiles(tmp), ['styles/stick-man/kit/a.js', 'styles/stick-man/kit/c.js']);
+});
+
+test('control: an engine module that exports makeStick again reads as worse, in each export form', t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'codescore-')); t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const E = join(tmp, 'styles/stick-man/engine'); mkdirSync(E, { recursive: true });
+  writeFileSync(join(E, 'a.js'), 'export function makeStick() {}\n');
+  writeFileSync(join(E, 'b.js'), 'function makeStick() {}\nexport { makeStick };\n');
+  writeFileSync(join(E, 'c.js'), 'export const makeStick = () => {};\n');
+  writeFileSync(join(E, 'd.js'), 'function makeStick() {}\nexport { makeStick as bareStick };\n');
+  const x = makeStickExported(tmp);
+  assert.deepEqual(x, ['styles/stick-man/engine/a.js', 'styles/stick-man/engine/b.js', 'styles/stick-man/engine/c.js']);
+  assert.equal(worse(recorded.card, { makeStickExported: x.length }).length, 1);
 });
 
 test('control: a fifth hand-kept garment list reads as worse', t => {

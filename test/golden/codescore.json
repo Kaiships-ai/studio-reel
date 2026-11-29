@@ -5,6 +5,7 @@
   "costumeHookWriters": 0,
   "engineKitImports": 13,
   "makeStickFiles": 0,
+  "makeStickExported": 0,
   "longestCastFn": 569,
   "longestCastFnName": "makeStick",
   "specsJsonSafe": 17,
@@ -32,6 +33,7 @@
    "styles/stick-man/engine/verbs_fx.js:9"
   ],
   "makeStickFiles": [],
+  "makeStickExported": [],
   "longestCastFn": "makeStick at engine/cast.js:640",
   "specsJsonSafe": "all",
   "importOrderMatters": []

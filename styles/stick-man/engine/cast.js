@@ -690,7 +690,10 @@ function setBody(spec, b) {
   for (const [k, v] of Object.entries(b)) { if (!SET_BODY.includes(k)) throw new Error(`setBody: ${k} is built in, not set (${SET_BODY.join(', ')})`); if (v == null) delete out[k]; else out[k] = v; }
   return out;
 }
-export function makeStick(spec) {
+// engine-only under its own name: outside engine/ a figure is built with createFigure (engine/figure.js); codescore.mjs
+// makeStickFiles and makeStickExported keep it so
+export { makeStick as bareStick };
+function makeStick(spec) {
   const root = new THREE.Group(); root.name = spec.name || 'stick'; root.userData.stick = true;   // look.js: no screen ink (own hull)
   const body = new THREE.Group(); root.add(body);
   // flat like the reference (judge t1: our glossy lavender-blue body vs flat off-white / cream heads): a hard 2-step cel
