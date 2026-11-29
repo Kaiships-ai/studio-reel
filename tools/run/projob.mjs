@@ -140,7 +140,7 @@ async function exec(repo, id) {
   if (stopped) return finish(1, 'stopped during the slot reset, the job did not start');
   save(dir, { ...job, slot: slotName });
   child = spawn(job.cmd[0], withOut(job.cmd.slice(1), job.out), { cwd: slot, env: { ...noGitEnv(), JOB_ID: id, JOB_OUT: job.out }, stdio: ['ignore', log, log] });
-  if (FANNED.includes(job.kind)) try { fan(repo, 'start', { heavy: job.heavy, job: id, reason: `${id} started${job.heavy ? ' --heavy' : ''}` }); } catch (e) { say(`fan: ${e.message}`); }
+  if (FANNED.includes(job.kind)) fanLater('start', id, job.heavy);
   child.on('error', e => finish(127, `could not start: ${e.message}`));
   child.on('close', (code, sig) => finish(code ?? 128 + constants.signals[sig], `exit ${code ?? sig}`));
 }
@@ -152,7 +152,13 @@ export function fanNext({ event, running, heavy, last }) {
   return running === 0 && last !== 'off' ? 'off' : 'none';
 }
 export const fanned = (st, states) => Object.values(st.tasks).filter(t => FANNED.includes(t.group) && states(stateOf(t))).length;
-export const lastFan = file => { const m = [...tail(file, 1000, 1 << 18).matchAll(/"event":"fan_(on|off)"/g)].pop(); return m ? m[1] : undefined; };
+// a fan_error leaves the fan's state unknown, so the next step calls the hook again
+export const lastFan = file => { const m = [...tail(file, 1000, 1 << 18).matchAll(/"event":"fan_(on|off|error)"/g)].pop()?.[1]; return m === 'error' ? undefined : m; };
+const HOOK = join(homedir(), '.projob/fan');
+// its own process and process group: the job runner and the done callback never wait on the lock or the hook
+export function fanLater(event, job, heavy, hook = HOOK) {
+  if (existsSync(hook)) spawn(process.execPath, [SELF, 'fan', event, job, heavy ? 'heavy' : ''], { detached: true, stdio: 'ignore', env: noGitEnv() }).unref();
+}
 // one fan step at a time across runners and callbacks: read the state, call the hook, write the line.
 // A holder keeps the lock at most ~60 s (pueue status 30 s + hook 30 s), so a waiter waits 150 s and steals a lock over 120 s old.
 function locked(dir, f) {
@@ -167,12 +173,12 @@ function locked(dir, f) {
   }
   try { return f(); } finally { try { if (readFileSync(lock, 'utf8') === me) unlinkSync(lock); } catch { /* stolen */ } }
 }
-export function fan(repo, event, { heavy = false, job, reason, run = pueue, hook = join(homedir(), '.projob/fan') } = {}) {
+export function fan(repo, event, { heavy = false, job, reason, run = pueue, hook = HOOK } = {}) {
   if (!existsSync(hook)) return 'none';
   const dir = index(repo), file = join(dir, 'board.jsonl');
   mkdirSync(dir, { recursive: true });
   return locked(dir, () => {
-    const st = daemon(run), running = fanned(st, s => ['Running', 'Paused'].includes(s));
+    const st = daemon(run), running = fanned(st, s => s === 'Running');
     const waiting = event === 'start' ? 0 : Object.values(st.tasks).filter(t => FANNED.includes(t.group) && stateOf(t) === 'Queued' && st.groups[t.group]?.status !== 'Paused').length;
     const next = fanNext({ event, running: running + waiting, heavy, last: lastFan(file) });
     if (next === 'none') return next;
@@ -182,13 +188,14 @@ export function fan(repo, event, { heavy = false, job, reason, run = pueue, hook
   });
 }
 
-export function done(taskId, run = pueue, repo = proCheckout()) {
+export function done(taskId, run = pueue, hook = HOOK) {
   const t = daemon(run).tasks[taskId], checkout = t?.path;
-  if (FANNED.includes(t?.group)) try { fan(repo, 'end', { job: t.label ?? `#${taskId}`, reason: `${t.label ?? `#${taskId}`} ended, gpu and cpu empty`, run }); } catch (e) { console.error(`projob fan: ${e.message}`); }
-  if (!t?.label || !Object.hasOwn(GROUPS, t.group) || !existsSync(jobDir(checkout, t.label))) return;
-  const o = outcome(t), d = jobDir(checkout, t.label);
-  rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
-  writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
+  if (t?.label && Object.hasOwn(GROUPS, t.group) && existsSync(jobDir(checkout, t.label))) {
+    const o = outcome(t), d = jobDir(checkout, t.label);
+    rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
+    writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
+  }
+  if (FANNED.includes(t?.group)) fanLater('end', t.label ?? `#${taskId}`, false, hook);
 }
 
 export const drift = st => Object.entries(GROUPS).filter(([g, { parallel }]) => st.groups[g]?.parallel_tasks !== parallel)
@@ -229,7 +236,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
       const job = parse(rest);
       console.log(`${job.id} queued in ${job.kind}: ${add(repo, job)}`);
     },
-    exec: () => exec(repo, rest[0]), done: () => done(rest[0], pueue, repo), setup: () => setup(repo),
+    exec: () => exec(repo, rest[0]), done: () => done(rest[0]),
+    fan: () => fan(repo, rest[0], { job: rest[1], heavy: rest[2] === 'heavy', reason: `${rest[1]} ${rest[0] === 'start' ? `started${rest[2] === 'heavy' ? ' --heavy' : ''}` : 'ended'}` }), setup: () => setup(repo),
     status() {
       const st = daemon(), live = Object.values(st.tasks).filter(t => t.label && ['Running', 'Paused'].includes(stateOf(t)));
       console.log(unhooked() + drift(st) + board(st, Object.fromEntries(live.map(t => [t.label, jobInfo(repo, t.label)]))));

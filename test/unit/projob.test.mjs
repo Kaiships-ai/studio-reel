@@ -191,13 +191,13 @@ test('done writes DONE or FAILED from the daemon\'s result, and only for a job o
   const repo = tmp();
   try {
     const job = parse(ok), dir = claim(repo, job);
-    done('4', () => ended(4, 'gpu', job.id, repo));
+    done('4', () => ended(4, 'gpu', job.id, repo), join(repo, 'no-hook'));
     assert.equal(readFileSync(join(dir, 'DONE'), 'utf8'), 'exit 0 · 5s\n');
-    for (const [id, g, label] of [[5, 'ctl', job.id], [6, 'gpu', undefined], [7, 'gpu', 'not-a-job']]) done(String(id), () => ended(id, g, label, repo));
+    for (const [id, g, label] of [[5, 'ctl', job.id], [6, 'gpu', undefined], [7, 'gpu', 'not-a-job']]) done(String(id), () => ended(id, g, label, repo), join(repo, 'no-hook'));
     assert.deepEqual(readdirSync(dir).sort(), ['DONE', 'job.json', 'out']);
-    done('8', () => ended(8, 'gpu', job.id, repo, { Failed: 2 }));
+    done('8', () => ended(8, 'gpu', job.id, repo, { Failed: 2 }), join(repo, 'no-hook'));
     assert.deepEqual(readdirSync(dir).sort(), ['FAILED', 'job.json', 'out'], 'a restarted job keeps one end file, the last');
-    done('9', () => ended(9, 'gpu', job.id, repo));
+    done('9', () => ended(9, 'gpu', job.id, repo), join(repo, 'no-hook'));
     assert.deepEqual(readdirSync(dir).sort(), ['DONE', 'job.json', 'out']);
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
@@ -301,6 +301,8 @@ test('the fan hook: missing does nothing; a call is one board line; the same sta
     writeFileSync(hook, '#!/bin/sh\nexit 1\n');
     assert.equal(fan(repo, 'start', { job: 'c', heavy: true, hook, run: st(1) }), 'error');
     assert.match(readFileSync(file, 'utf8').trim().split('\n').pop(), /"event":"fan_error".*exit 1/);
+    writeFileSync(hook, `#!/bin/sh\necho "$1" >> ${calls}\n`);
+    assert.equal(fan(repo, 'end', { job: 'c', hook, run: st(0) }), 'off', 'after a fan_error the state is unknown: off is sent again');
     writeFileSync(hook, `#!/bin/sh\necho "$1" >> ${calls}\n`);
     assert.equal(fan(repo, 'start', { job: 'd', heavy: true, hook, run: st(1) }), 'on');
     const queued = paused => () => JSON.stringify({ tasks: { 0: { id: 0, group: 'cpu', status: 'Queued' } }, groups: { cpu: { status: paused ? 'Paused' : 'Running' } } });
