@@ -209,10 +209,15 @@ function dressMesh(sh, rgb) {
 const PAINTED = new WeakMap();
 // a dressed toon hair -> the shape it was dressed on (its style's own colour)
 const DRESSED = new WeakMap();
+// a pixel is 255 * (rgb * k + h) per channel, k and h from its shade s; the clamped array clamps and rounds it. A slider
+// drag paints every frame, so the loop is unrolled (test/unit/stick-hair-fill.test.mjs: the bytes of the one-channel-at-a-time loop)
 function fill(im, sh, rgb) {
-  const px = sh.shade();
-  for (let q = 0; q < px.length; q++) { const s = px[q], k = s < 0 ? 1 + 0.45 * s : 1 + 0.30 * s, o = 4 * q;
-    for (let n = 0; n < 3; n++) im.data[o + n] = Math.min(255, 255 * (rgb[n] * k + (s > 0 ? 0.06 * s : 0))); im.data[o + 3] = 255; }
+  const px = sh.shade(), d = im.data, [r, g, b] = rgb;
+  for (let q = 0, o = 0; q < px.length; q++, o += 4) {
+    const s = px[q]; let k = 1 + 0.30 * s, h = 0;
+    if (s < 0) k = 1 + 0.45 * s; else if (s > 0) h = 0.06 * s;
+    d[o] = 255 * (r * k + h); d[o + 1] = 255 * (g * k + h); d[o + 2] = 255 * (b * k + h); d[o + 3] = 255;
+  }
 }
 function paintMap(sh, rgb) {
   const [cw, ch] = sh.map, cv = typeof document !== 'undefined' ? document.createElement('canvas') : null, x = cv?.getContext?.('2d');

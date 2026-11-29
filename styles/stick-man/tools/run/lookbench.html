@@ -54,7 +54,7 @@ pre.look { background: var(--card); border: 1px solid var(--line); border-radius
 //                              Five sliders (Cao, Rộng vai, Cỡ đầu, Màu tóc, Màu da): one of cost live applies on every drag
 //                              frame, one of cost figure on release (figure/plan.js bodyCost, the part's param cost); a typed
 //                              number outside the range is clamped to it, said in one line under the slider. window.__slide(k, v)
-//                              moves slider k to v as one drag frame would (no log, no fresh build) and returns { ok, cost, frameMs };
+//                              moves slider k to v as one drag frame would (no log, no fresh build) and returns { ok, cost, applyMs, frameMs };
 //                              window.__drag(k, n) plays n drag frames from where slider k stands (tools/run/sliders.js drag) and returns a row each
 const Q = new URLSearchParams(location.search), VIEW = Q.get('view') || 'bench';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -187,7 +187,7 @@ async function figureView() {
   window.__slide = (k, v) => {
     if (!fig) return { ok: false, error: 'read-only' };
     const s = slider(k); at[k] = v; const t0 = performance.now(), r = fig.apply(s.patch(v)); fig.S.pose2(POSE); render(); B.sync();
-    return { ok: r.ok, error: r.error, cost: r.plan?.cost, frameMs: Math.round((performance.now() - t0) * 100) / 100 };
+    return { ok: r.ok, error: r.error, cost: r.plan?.cost, applyMs: r.ms, frameMs: Math.round((performance.now() - t0) * 100) / 100 };
   };
   window.__drag = (k, n) => { const s = slider(k); return drag(s, valueOf(s, look(), at), n).map(v => ({ v, ...window.__slide(k, v) })); };
   main.addEventListener('input', e => {

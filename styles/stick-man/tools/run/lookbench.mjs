@@ -22,7 +22,7 @@
 //     of the 15 outfits plus the frame read back, on any checkout's page -> perf-rebuild-outfit-<sha>.json
 //   node styles/stick-man/tools/run/lookbench.mjs perf-slider --out <dir> [--base <trunk checkout>] [--hair afro] [--rounds 3] [--frames 300]   GPU: a frame
 //     while the Màu tóc, Màu da and Cỡ đầu sliders are dragged (fig.apply, pose, render, the frame read back), and the idle frame at this
-//     checkout and, with --base, at trunk, the runs interleaved -> perf-slider.json, perf-slider.png; exit 1 when a slider's p95 is over 16 ms
+//     checkout and, with --base, at trunk, the runs interleaved -> perf-slider.json (frame, and apply: fig.apply alone), perf-slider.png; exit 1 when a slider's p95 frame is over 16 ms
 //   node styles/stick-man/tools/run/lookbench.mjs perf-idle --out <dir> [--root <checkout>] [--hair afro] [--frames 300]   GPU: the idle frame alone, on any checkout -> perf-idle-<sha>.json
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
@@ -277,17 +277,20 @@ async function perfIdle() {
   fs.writeFileSync(path.join(dir, `perf-idle-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
 }
 async function perfSlider() {
-  const dir = out(), frames = Number(A.frames || 300), rounds = Number(A.rounds || 3), base = typeof A.base === 'string' ? path.resolve(A.base) : null, ms = { idle: [], ...(base && { trunkIdle: [] }) };
+  const dir = out(), frames = Number(A.frames || 300), rounds = Number(A.rounds || 3), base = typeof A.base === 'string' ? path.resolve(A.base) : null, ms = { idle: [], ...(base && { trunkIdle: [] }) }, apply = {};
   for (let r = 0; r < rounds; r++) {
     if (base) ms.trunkIdle.push(...await idleFrames(base, dir, frames));
     ms.idle.push(...await idleFrames(ROOT, dir, frames));
     await withPage(dir, `view=figure&hair=${HAIR()}`, FRAME, async p => {
-      for (const k of PERF_SLIDERS) (ms[k] ||= []).push(...(await p.evaluate(([key, n]) => window.__drag(key, n), [k, frames])).map(row => { if (!row.ok || row.cost !== 'live') throw new Error(`${k} at ${row.v}: ${row.error || row.cost}`); return row.frameMs; }));
+      for (const k of PERF_SLIDERS) for (const row of await p.evaluate(([key, n]) => window.__drag(key, n), [k, frames])) {
+        if (!row.ok || row.cost !== 'live') throw new Error(`${k} at ${row.v}: ${row.error || row.cost}`);
+        (ms[k] ||= []).push(row.frameMs); (apply[k] ||= []).push(row.applyMs);
+      }
       if (r === rounds - 1) await p.screenshot({ path: path.join(dir, 'perf-slider.png'), fullPage: true });
     });
   }
   const report = { sha: sha(), machine: os.hostname(), hair: HAIR(), frames, rounds, ...(base && { base: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: base, encoding: 'utf8' }).trim() }),
-    frame: Object.fromEntries(Object.entries(ms).map(([k, xs]) => [k, stats(xs)])), rule: 'every slider p95 frame <= 16 ms (apply, pose, render, the frame read back)' };
+    frame: Object.fromEntries(Object.entries(ms).map(([k, xs]) => [k, stats(xs)])), apply: Object.fromEntries(Object.entries(apply).map(([k, xs]) => [k, stats(xs)])), rule: 'every slider p95 frame <= 16 ms (apply, pose, render, the frame read back)' };
   fs.writeFileSync(path.join(dir, 'perf-slider.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
   process.exitCode = PERF_SLIDERS.every(k => report.frame[k].p95 <= 16) ? 0 : 1;
 }
