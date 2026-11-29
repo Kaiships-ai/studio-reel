@@ -20,6 +20,7 @@ test('no score is worse than the recorded card', async () => {
   assert.deepEqual(worse(recorded.card, card), []);
   const { garmentLists: g, costumeHookWriters: h, makeStickFiles: m, specsJsonSafe: j, importOrderMatters: o, engineKitImports: e } = card;
   assert.deepEqual({ g, h, m, j, o, under14: e < 14 }, { g: 1, h: 0, m: 0, j: 17, o: 0, under14: true }, 'the C7 targets');
+  assert.deepEqual(recorded.drillC7.hand, ['styles/stick-man/kit/cast/hats.js'], 'the C7 drill: one file edited by hand, the rest written by a tool');
 });
 
 test('control: a kit file that imports makeStick is counted, and one that only names it in a comment is not', t => {

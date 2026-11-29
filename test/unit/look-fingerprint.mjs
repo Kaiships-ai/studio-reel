@@ -118,20 +118,22 @@ export function hashFigure(S, group) {
 
 // the one place these harnesses build a figure (a recording document first, so its canvases are hashed), from the engine of
 // any checkout: the fingerprint, the in-place swaps (hair-swap.mjs), the rebake test, the bench's perf probe. A spec's figure
-// as a film's cast is built (kit/cast/catalog.js measureFigure); a checkout from before it is built by its own harness's
-// stickBuilder, as it built its figures then. { fresh: true }: a cache of its own, so a timed build misses it
-export async function stickBuilder(root = ROOT) {
+// as a film's cast is built (kit/cast/catalog.js measureFigure); a checkout from before it (C2 to C6) is built by its own
+// harness's stickBuilder, as it built its figures then, its part cache (C3 on) emptied before a fresh build. A checkout from
+// before C2 has no builder here: its numbers are the ones recorded then (codescore.json). { fresh: true }: a cold cache, so
+// a timed build misses it. o.fallback: this is an older checkout's call, which must not fall back again
+export async function stickBuilder(root = ROOT, o = {}) {
   globalThis.document ??= recordingDocument();
   const S_ = p => import(pathToFileURL(join(root, 'styles/stick-man', p)).href);
   (await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
-  const { measureFigure } = existsSync(join(root, 'styles/stick-man/kit/cast/catalog.js')) ? await S_('kit/cast/catalog.js') : {};
-  if (!measureFigure) {
-    const own = (await import(pathToFileURL(join(root, 'test/unit/look-fingerprint.mjs')).href)).stickBuilder;
-    if (!own) throw new Error(`stickBuilder: ${root} has neither measureFigure nor a stickBuilder of its own to build its figures with`);
-    return own(root);
-  }
-  const { PartCache } = await S_('engine/figure/cache.js');
-  return (spec, { fresh = false } = {}) => measureFigure(spec, fresh ? { cache: new PartCache() } : undefined);
+  const has = p => existsSync(join(root, p));
+  const { measureFigure } = has('styles/stick-man/kit/cast/catalog.js') ? await S_('kit/cast/catalog.js') : {};
+  const { CACHE, PartCache } = has('styles/stick-man/engine/figure/cache.js') ? await S_('engine/figure/cache.js') : {};
+  if (measureFigure) return (spec, { fresh = false } = {}) => measureFigure(spec, fresh ? { cache: new PartCache() } : undefined);
+  const own = !o.fallback && has('test/unit/look-fingerprint.mjs') && (await import(pathToFileURL(join(root, 'test/unit/look-fingerprint.mjs')).href)).stickBuilder;
+  if (!own) throw new Error(`stickBuilder: ${root} is from before C2: it has neither measureFigure nor a stickBuilder of its own`);
+  const make = await own(root, { fallback: true });
+  return (spec, { fresh = false } = {}) => { if (fresh) CACHE?.entries.clear(); return make(spec); };
 }
 
 // every case on this checkout under one import order, in this process (the import order is module state: one per process)

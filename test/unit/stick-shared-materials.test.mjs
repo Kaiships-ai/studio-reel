@@ -21,6 +21,7 @@ test('each swap frees everything the old hair owned, and never a shared material
   assert.ok(head.pairs.every(p => p.owned > 0), 'each old hair owned something to free');
   assert.deepEqual(head.pairs.filter(p => p.kept.length).map(p => `${p.from}>${p.to}: ${p.kept.join(',')}`), [], 'left undisposed');
   assert.deepEqual(head.runs.flatMap(r => r.sharedFreed), [], 'shared materials disposed');
+  for (const r of head.runs) assert.equal(r.cache[1], r.cache[0], `part ${r.part}: the swaps took or let go of a part cache hold`);
 });
 
 test('the shared materials and uniforms keep their values, and the figure beside keeps its fingerprint', () => {

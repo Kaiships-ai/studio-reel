@@ -16,7 +16,8 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
 - The costume sheet: `styles/stick-man/wardrobe.html` draws the cells of `kit/cast/sheetcells.js`, one figure a frame on a plain
   backdrop (90 cells: each look front, 3/4 and up close, four looks on each other body, walkers, sitters; then front and 3/4 of each
   hat in `kit/cast/hats.js` no job wears):
-  `node styles/stick-man/tools/render/shot.mjs --page styles/stick-man/wardrobe.html --frames 0-89 --w 540 --h 960 --out films/<name>/frames/c_%d.png`.
+  `node styles/stick-man/tools/render/shot.mjs --page styles/stick-man/wardrobe.html --frames 0-89 --w 540 --h 960 --out films/<name>/frames/c_%d.png`
+  (the pixel baseline holds 0-89; a hat's cells past them: `--frames 90-<CELLS.length - 1>`).
   A cell is the same alone or with the others. A head, hat or foot out of frame prints `[sheet]`.
 - Numbers: `node --test test/unit/stick-wardrobe.test.mjs` (about 3 min): every look on every body, every frame. Trims on the
   shell through a 60 and an 80 deg bend (4.5 mm); cloth through a stand, a walk, a whole sit and a floor reach against the limbs

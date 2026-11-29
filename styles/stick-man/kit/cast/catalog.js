@@ -47,10 +47,12 @@ export const MEASURE = defineCatalog(WHOLE);
 // Hair no part describes (a draft style, a measure's patch) makes the Look opaque: the figure is built bare headed and that
 // hair baked on, as makeStick would have built it. o goes to createFigure ({ cache }: a timing that must miss the cache)
 export function measureFigure(spec, o) {
-  const look = MEASURE.lookOf(spec);
-  if (!look.opaque || !spec.hair?.length) return createFigure(look, MEASURE, o).S;
-  const S = createFigure(MEASURE.lookOf({ ...spec, hair: [] }), MEASURE, o).S;
-  S.bakeHair(spec.hair);
+  const look = MEASURE.lookOf(spec), hair = [].concat(spec.hair ?? []);
+  if (!look.opaque) return createFigure(look, MEASURE, o).S;
+  const bare = hair.length ? MEASURE.lookOf({ ...spec, hair: [] }) : look;
+  if (bare.opaque) throw new LookError('opaque', `measureFigure: ${Object.values(bare.parts)[0].params.why}`);
+  const S = createFigure(bare, MEASURE, o).S;
+  S.bakeHair(hair);
   return S;
 }
 export const putOn = (S, list, o = {}) => dressWords(S, list, CATALOG, o);

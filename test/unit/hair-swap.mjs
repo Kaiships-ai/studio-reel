@@ -29,7 +29,8 @@ export const sharedHash = SHARED => sha(JSON.stringify(Object.entries(SHARED).ma
   : Object.entries(v.value !== undefined ? { value: v } : v).map(([u, x]) => [u, x.value?.toArray?.() ?? x.value])])));
 
 // the geometries, materials and textures a hair group owns (what a swap must free): SHARED's materials and the part cache's
-// shapes left out (engine/figure/cache.js frees those, once no figure wears them)
+// shapes left out (engine/figure/cache.js frees those, once no figure wears them; the walk checks a swap neither takes nor
+// lets go of a cache hold: the cache's holds are the same before and after it)
 const ownedBy = (group, shared) => {
   const out = new Set();
   group.traverse(o => { if (o.geometry && !o.geometry.userData.cached) out.add(o.geometry);
@@ -41,16 +42,17 @@ export async function walkPart({ part = [0, 1], control = false } = {}) {
   globalThis.document = recordingDocument();
   const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
   const { rigStick } = await S_('tools/gates/motionlib.mjs'), { S: base } = await rigStick('adult');
+  const { CACHE } = await S_('engine/figure/cache.js'), holds = () => [...CACHE.entries].map(([k, e]) => `${k}:${e.refs}`).join(' ');
   const { SHARED } = await S_('engine/cast.js'), { toonHair, HAIR_STYLES } = await S_('kit/cast/hair.js'), stick = await stickBuilder();
-  const build = st => { const S = stick({ ...base.spec, hair: [toonHair(st)] }); S.pose2(POSE); return S; };
+  const build = (st, o) => { const S = stick({ ...base.spec, hair: [toonHair(st)] }, o); S.pose2(POSE); return S; };
   const look = S => ({ hash: hashFigure(S).hash, shell: shellHash(S.wornShell) });
   const walk = circuit(HAIR_STYLES), edges = walk.slice(1).map((to, i) => [walk[i], to]);
   const mine = control ? edges.slice(0, 1) : edges.filter((_, i) => Math.floor(i * part[1] / edges.length) === part[0]);
-  const fresh = new Map(), want = st => { if (!fresh.has(st)) fresh.set(st, look(build(st))); return fresh.get(st); };
+  const fresh = new Map(), want = st => { if (!fresh.has(st)) fresh.set(st, look(build(st, { fresh: true }))); return fresh.get(st); };
   const bystander = build('afro'), by0 = look(bystander).hash, shared0 = sharedHash(SHARED);
   const sharedMats = Object.values(SHARED).filter(v => v.isMaterial), freed = new Set(), sharedFreed = [];
   for (const m of sharedMats) m.addEventListener('dispose', () => sharedFreed.push(m.type));
-  const S = build(mine[0][0]), pairs = [];
+  const S = build(mine[0][0]), pairs = [], held = holds();
   for (const [from, to] of mine) {
     const owned = ownedBy(S.parts.hair, sharedMats);
     for (const x of owned) x.addEventListener('dispose', () => freed.add(x));
@@ -60,7 +62,7 @@ export async function walkPart({ part = [0, 1], control = false } = {}) {
   }
   const shared1 = sharedHash(SHARED), hull = bystander.parts.head.children.find(o => o.material === SHARED.hullMat), hullBefore = hull?.material.color.getHexString();
   if (control) S.parts.hair.traverse(o => { if (o.material === SHARED.hullMat) o.material.color.set('#aa503f'); });
-  return { part, control, pairs, sharedFreed, shared: [shared0, shared1, sharedHash(SHARED)], bystander: [by0, look(bystander).hash], hull: [hullBefore, hull?.material.color.getHexString()] };
+  return { part, control, pairs, sharedFreed, cache: [held, holds()], shared: [shared0, shared1, sharedHash(SHARED)], bystander: [by0, look(bystander).hash], hull: [hullBefore, hull?.material.color.getHexString()] };
 }
 
 export async function swapAll({ control = false, parts = PARTS } = {}) {

@@ -62,5 +62,20 @@
   ],
   "left": "stick-hair-body stamp test red until fits.mjs --hair (about 30 min) re-measures 550 hair rows"
  },
- "review": "~/.claude/orchestrate/engine-dashboard/media/codescore-review-C1.md (thermo-nuclear, Sonnet medium, code only): 22 findings, 3 critical, 6 high, 7 medium, 6 low"
+ "review": "~/.claude/orchestrate/engine-dashboard/media/codescore-review-C1.md (thermo-nuclear, Sonnet medium, code only): 22 findings, 3 critical, 6 high, 7 medium, 6 low",
+ "drillC7": {
+  "part": "the same beret",
+  "base": "5a5e1ed6",
+  "by": "a fresh agent that did not run the C1 drill, Opus medium, throwaway worktree (deleted)",
+  "files": 2,
+  "added": 23,
+  "removed": 0,
+  "hand": [
+   "styles/stick-man/kit/cast/hats.js"
+  ],
+  "tool": {
+   "styles/stick-man/kit/compat.json": "fits.mjs --kinds (17 hat:beret rows)"
+  },
+  "patch": "~/.claude/orchestrate/engine-dashboard/handoff/kit-c7-beret-drill2.patch"
+ }
 }
