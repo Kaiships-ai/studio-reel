@@ -628,6 +628,15 @@ function dressedSince(S, holders) {
 }
 // the torso and its ink shell back at their rest positions (the copies pose2 took before bending them)
 const restBent = bent => { for (const b of bent || []) { const P = b.g.attributes.position, N = b.g.attributes.normal; P.array.set(b.p); N.array.set(b.n); P.needsUpdate = N.needsUpdate = true; b.g.computeBoundingSphere(); } };
+// S.setBody(fields): body fields changed in place, as a fresh build of the spec with them would have them (null: the field
+// left out); the next pose places them, as every pose reads them. Only what no build step reads: the skin, the mass and, on
+// a figure no outfit was cut for (figure/plan.js bodyCost), the sizes. This is the spec it leaves
+const SET_BODY = ['skin', 'scale', 'headScale', 'legScale', 'kg'];
+function setBody(spec, b) {
+  const out = { ...spec };
+  for (const [k, v] of Object.entries(b)) { if (!SET_BODY.includes(k)) throw new Error(`setBody: ${k} is built in, not set (${SET_BODY.join(', ')})`); if (v == null) delete out[k]; else out[k] = v; }
+  return out;
+}
 export function makeStick(spec) {
   const root = new THREE.Group(); root.name = spec.name || 'stick'; root.userData.stick = true;   // look.js: no screen ink (own hull)
   const body = new THREE.Group(); root.add(body);
@@ -640,8 +649,7 @@ export function makeStick(spec) {
   // body proportions (motion v2, styles/stick-man/motion-lib/bodies.js): scale = the whole figure from its soles; headScale =
   // the head (and its contact volume) larger than the body, on the same neck; legScale = shorter legs, the hip lowered with
   // them (feet stay where they are keyed); kg = the body's mass (a carried load's share of the centre of mass)
-  const SC = spec.scale ?? 1, HK = spec.headScale ?? 1, LK = spec.legScale ?? 1, LT = LIMB.thigh * LK, DROP = (1 - LK) * 2 * LIMB.thigh, KG = spec.kg ?? 70;
-  if (SC !== 1) root.scale.setScalar(SC);
+  let SC = spec.scale ?? 1, HK = spec.headScale ?? 1, LK = spec.legScale ?? 1, LT = LIMB.thigh * LK, DROP = (1 - LK) * 2 * LIMB.thigh, KG = spec.kg ?? 70; root.scale.setScalar(SC);
   const torso = solid(torsoGeo(), toon([1, 1, 1], { map: clothesCanvas(spec), sheen: 0, rough: 1, rim: 0, soft: 0, shade: [0.78, 0.78, 0.86], char: 1, rimCool: rc }));
   const restTorso = () => { torso.scale.set(girth, 1, 0.9 + 0.1 * girth); torso.position.set(0, (TORSO.cy - TORSO.h / 2 - HIP_V) * W, 0); }; restTorso(); body.add(torso);
 
@@ -698,6 +706,7 @@ export function makeStick(spec) {
   const S = { root, spec, yaw: 0, hand: {}, parts: { head: headSolid, torso, toes, ankles, hands, face, marks: FR.group, hair: hairG, limbs: Object.fromEntries(Object.entries(limbs).map(([k, t]) => [k, t.mesh])) }, xmarks: [], props: {}, wornShell: first.wornShell };
   S.stageHair = fns => stageHair(hairG, fns); S.dropHair = st => disposeTree(st.group); S.bakeHair = fns => S.wearHair(S.stageHair(fns));
   S.wearHair = st => { wearHair(hairG, st); S.wornShell = st.wornShell; neckBound = st.neckBound; S.spec = { ...S.spec, hair: st.fns }; delete S.neckLm; };
+  S.setBody = b => { S.spec = setBody(S.spec, b); ({ scale: SC = 1, headScale: HK = 1, legScale: LK = 1, kg: KG = 70 } = S.spec); LT = LIMB.thigh * LK; DROP = (1 - LK) * 2 * LIMB.thigh; if ('scale' in b) root.scale.setScalar(SC); skin0.copy(lin(...(S.spec.skin || HEAD_FLAT))); headSolid.material.color.copy(skin0); };
   const inv = new THREE.Matrix4();
 
   // pos (Blender metres), and either yaw (deg, 0 = facing Blender -Y) or face (a Blender point to turn toward)

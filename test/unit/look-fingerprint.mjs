@@ -37,7 +37,8 @@ export function recordingDocument() {
       measureText: () => ({ width: 10 }),
       createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
       getImageData: (x, y, w, h) => { cv.__log.push(['getImageData', [x, y, w, h]]); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; },
-      putImageData: (im, ...a) => cv.__log.push(['putImageData', [im.width, im.height, sha(bytes(im.data)), ...a]]),
+      // pixels put over the whole canvas leave nothing drawn before them to see (a hair map painted again in another colour)
+      putImageData: (im, ...a) => { if (a.length === 2 && !a[0] && !a[1] && im.width >= cv.width && im.height >= cv.height) cv.__log = cv.__log.filter(([k]) => k.startsWith('=')); cv.__log.push(['putImageData', [im.width, im.height, sha(bytes(im.data)), ...a]]); },
     };
     const ctx = new Proxy(base, {
       get: (t, k) => (k in t ? t[k] : (t[k] = /^create(Linear|Radial|Conic)Gradient$|^createPattern$/.test(String(k))
