@@ -1,0 +1,6 @@
+{
+  "why": "Frozen before the first measurement (plan C5, 29/11). A live change on the Quầy dashboard must keep up with the hand: a slider drag redraws each frame inside one 60 Hz frame, an outfit or hair swap with the next frame drawn lands under 100 ms. Never loosened to pass a run.",
+  "sliderP95Ms": 16,
+  "swapP95Ms": 100,
+  "settleCacheBytes": 8000000
+}
