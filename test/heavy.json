@@ -368,6 +368,20 @@
    "test/unit/stick-scalp-cover.test.mjs"
   ]
  },
+ "test/unit/stick-scarf-hoodie.test.mjs": {
+  "secs": 3.3,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-scarf-hoodie.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
+  ]
+ },
  "test/unit/stick-shared-materials.test.mjs": {
   "secs": 27.6,
   "guards": [

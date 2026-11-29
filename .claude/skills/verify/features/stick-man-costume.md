@@ -10,6 +10,10 @@ costume renders exactly as before.
 - `hoodie:grey`: garment, hood shell from `styles/stick-man/assets/costume/hoodie_grey.glb`, face rim, cowl, two cords.
 - `hoodie:grey:down`: garment, rolled collar, the folded hood pad and the hood bunched round the back of the neck (a
   roll, thickest at the nape); a cap from the spec's `hair` sits on the head.
+- A scarf worn with the hoodie (`['hoodie:grey', 'scarf:mustard']`) lies over it: the wardrobe is handed the hoodie dresser's
+  `surface` (`jerseyAt` in `kit/cast/hoodie.js`) through `dressWords`' `over`, and the scarf's band, knot and ends sit
+  `SCARF_OVER` off the jersey; the cords hang under its ends. Check: `node --test test/unit/stick-scarf-hoodie.test.mjs`
+  (no scarf point inside the jersey, no cord point in front of an end).
 - A spec's own `costume` is worn by default (`engine/play.js` `castFigure`: `c.costume ?? own.costume`, `own` from `SPECS`, else the catalog's `specs`).
 - `?hoodstats` in the page query logs `HOODIE {pen, p99, lag, cord, rimOff, cordPen, cordFly, cordV, ...}` per frame (hood
   up only).
@@ -41,6 +45,7 @@ than the hood's clearance).
 - Dressing order: `node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>` renders the four
   hoodie cases whose import order used to change the picture (`hoodie + scarf@hw`, `hoodie@h-w`, `hoodie down@h-w`,
   `hoodie + scarf@h-w`), before (the trunk, order as imported) beside after (the catalog: costume, wardrobe, hoodie), 540x960.
+  `--views front,34,side` draws each from those sides too, `--only scarf` keeps the scarf cases.
 - A sheet: a film with six static figures (hood up at yaw 0/45/90/180, hood down with a red `flatCap`), one direct shot per
   frame, then `node styles/stick-man/tools/render/shot.mjs --film films/<name> --frames 0-5 --w 540 --h 960 --out f_%d.png`.
 - Numbers: add `--query hoodstats=1` on a moving shot and read the `HOODIE` lines: `pen` 0 (m into the body), `p99`

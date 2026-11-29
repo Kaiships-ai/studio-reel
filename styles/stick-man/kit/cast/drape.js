@@ -138,7 +138,8 @@ export class Guide {
 const back = l => sstep(0.25, 1.0, -l.shin);
 // a narrow strip lying down the chest (a scarf's end)
 export function stripRest(F, { th, y, len, width, rows = 8, d = 0.014, lean = 0 }) {
-  const P = [], v = V(); for (let i = 0; i < rows; i++) { const yy = y - len * i / (rows - 1); for (const s of [-0.5, 0, 0.5]) { at(F, th + lean * i / rows + s * width / (0.17 * F.gx), yy, d, v); P.push(v.clone()); } }
+  const dAt = typeof d === 'function' ? d : () => d;   // d(th, y): its distance off the torso at each point (over a hoodie, off the jersey)
+  const P = [], v = V(); for (let i = 0; i < rows; i++) { const yy = y - len * i / (rows - 1); for (const s of [-0.5, 0, 0.5]) { const t = th + lean * i / rows + s * width / (0.17 * F.gx); at(F, t, yy, dAt(t, yy), v); P.push(v.clone()); } }
   return { P, rows, cols: 3 };
 }
 

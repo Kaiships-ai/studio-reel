@@ -401,6 +401,10 @@ function garmentR(th, y, down = false) {
   if (y > SH_TOP) return 0; const r0 = y < BAND[1] ? RB : shellR(y); return r0 * garmentK(th, y, r0, down ? null : SEAM, down);
 }
 
+// the jersey's surface at angle th (0 = front) and body height y (metres from the hip, kit/cast/wear.js): its [x, z], what a
+// scarf worn over the hoodie lies on
+export const jerseyAt = (th, y, down = false) => { const r = garmentR(th, y + HIP_V * W, down); return [r * Math.sin(th), DEPTH * r * Math.cos(th)]; };
+
 export function hoodie(S, { down = false } = {}) {
   const root = S.root, torso = S.parts.torso, body = torso.parent, head = S.parts.head.parent;
   torso.visible = false;                                            // the garment is the body's surface now
