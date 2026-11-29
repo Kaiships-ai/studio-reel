@@ -26,6 +26,8 @@
 //     sweater-skirt.png (a warm swap beside a fresh uncached build), dress-heavy.png (the dress on the heavy body after the thin), dress-walk.png (the
 //     wardrobe sheet's dress walk cell drawn cold, then warm), memory.png (live geometries, textures, programs and the settle cache over 20 loops of
 //     the 15 outfits), cold-dress.png (a cold swap that shows "đang dựng" first), drape-lanes.json; exit 1 on a failed lane
+//   node styles/stick-man/tools/run/lookbench.mjs drape-video --out <dir>   GPU: C5-review.mp4, the figure view clicked through the five draped
+//     looks cold, then each warm from office, with the timing table (about 55 s; ffmpeg from kit/env.mjs)
 //   node styles/stick-man/tools/run/lookbench.mjs perf-rebuild-outfit --out <dir> [--root <checkout>] [--reps 3]   GPU: the swap view's full rebuild in each
 //     of the 15 outfits plus the frame read back, on any checkout's page -> perf-rebuild-outfit-<sha>.json
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
@@ -40,6 +42,7 @@ import { swapAll } from '../../../../test/unit/hair-swap.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PAGE = 'styles/stick-man/tools/run/lookbench.html';
 import { PRO_HOST } from '../../../../tools/run/preflight.mjs';
+import { run } from '../../../../kit/env.mjs';
 export { PRO_HOST };
 const [cmd, ...rest] = process.argv.slice(2), A = {};
 for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) A[rest[i].slice(2)] = rest[i + 1]?.startsWith('--') || rest[i + 1] == null ? true : rest[++i];
@@ -47,10 +50,12 @@ const sha = () => execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: R
 const out = () => { if (!A.out || A.out === true) { console.error('give --out <dir>'); process.exit(2); } const d = path.resolve(A.out); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // every page seeded the same: a lane may compare two loads (figure-lanes roundtrip), and the stage's ao noise is random
-async function withPage(dir, query, size, fn, { root = ROOT, page = PAGE } = {}) {
+async function withPage(dir, query, size, fn, { root = ROOT, page = PAGE, video } = {}) {
   const server = await serveFiles(root, { mounts: { '/__bench/': dir } }), browser = await launchGpu();
+  let ctx;   // (closed before the browser: a recorded video is written when its context closes)
   try {
-    const p = await (await browser.newContext({ viewport: size, deviceScaleFactor: 1 })).newPage(), errors = [];
+    ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 1, ...(video && { recordVideo: { dir: video, size } }) });
+    const p = await ctx.newPage(), errors = [];
     await p.addInitScript(seedRandom, 1);
     p.on('pageerror', e => errors.push(e.message));
     p.on('console', m => { if (A.console || m.type() === 'error') console.error(`console ${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
@@ -58,7 +63,7 @@ async function withPage(dir, query, size, fn, { root = ROOT, page = PAGE } = {})
     await p.waitForFunction(() => window.__ready === true || window.__ready === 'error', null, { timeout: 180000 });
     if (errors.length || (await p.evaluate(() => window.__ready)) !== true) throw new Error(`the bench page failed: ${errors.join(' | ')}`);
     return await fn(p);
-  } finally { await browser.close(); server.close(); }
+  } finally { await ctx?.close(); await browser.close(); server.close(); }
 }
 
 async function golden() {
@@ -325,6 +330,27 @@ async function drapeLanes() {
   process.exitCode = rows.every(r => r.ok) ? 0 : 1;
 }
 
+// C5's review video: the bench's figure view clicked through the five draped looks, first cold (each settles once and shows
+// "đang dựng"), then each warm from the office look, the timing table beside the figure -> C5-review.mp4 (about 55 s)
+async function drapeVideo() {
+  const dir = out(), raw = path.join(dir, 'video-raw'), DRAPED = ['doctor', 'nurse', 'chef', 'dress', 'sweater + skirt'];
+  let video;
+  await withPage(dir, 'view=figure&hair=side', { width: 1280, height: 1080 }, async p => {
+    const click = async n => {
+      await p.locator('#outfit').getByRole('button', { name: n, exact: true }).click();
+      await p.waitForTimeout(400); await p.evaluate(() => document.querySelector('#log tr:last-child')?.scrollIntoView({ block: 'end' })); await p.waitForTimeout(3100);
+    };
+    await p.waitForTimeout(1500);
+    for (const n of DRAPED) await click(n);
+    for (const n of DRAPED) { await click('office'); await click(n); }
+    video = p.video();
+  }, { video: raw });
+  const webm = await video.path(), mp4 = path.join(dir, 'C5-review.mp4');
+  const r = run('ffmpeg', ['-y', '-loglevel', 'error', '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', '-movflags', '+faststart', mp4]);
+  if (r.status !== 0) { console.error(`ffmpeg failed (${r.status}) on ${webm}`); process.exitCode = 1; return; }
+  console.log(`drape-video: ${mp4}`);
+}
+
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });
 async function doctor() {
   if (A.base === true) { console.error('doctor --base needs the baseline dir: --base <dir>'); process.exit(2); }
@@ -353,6 +379,6 @@ async function serve() {
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));
 }
 
-const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes };
+const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo };
 if (RUN[cmd]) await RUN[cmd]();
 else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }
