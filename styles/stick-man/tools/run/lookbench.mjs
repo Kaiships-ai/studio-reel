@@ -36,9 +36,9 @@
 //     checkout and, with --base, at trunk, the runs interleaved -> perf-slider.json (frame, and apply: fig.apply alone), perf-slider.png; exit 1 when a slider's p95 frame is over 16 ms
 //   node styles/stick-man/tools/run/lookbench.mjs perf-idle --out <dir> [--root <checkout>] [--hair afro] [--frames 300]   GPU: the idle frame alone, on any checkout -> perf-idle-<sha>.json
 //   node styles/stick-man/tools/run/lookbench.mjs quay-lanes --out <dir>   GPU: the Quầy's Tủ (styles/stick-man/quay/index.html), Q1's live lanes 1-9 ->
-//     tu-open.png, bodies.png, tu-hair.png, tu-outfits.png, counts.png, cold.png, error.png, shelf.png, narrow.png, quay-lanes.json; exit 1 on a failed lane
-//   node styles/stick-man/tools/run/lookbench.mjs perf-quay-tu --out <dir> [--reps 3]   GPU: a real click on every Tóc and Quần áo tile of the Tủ to
-//     the next frame, warm (every tile clicked once, the thumbnails done) -> perf-quay-tu.json; exit 1 when the click p95 is 100 ms or more
+//     closet-open.png, bodies.png, closet-hair.png, closet-outfits.png, counts.png, cold.png, error.png, shelf.png, narrow.png, quay-lanes.json; exit 1 on a failed lane
+//   node styles/stick-man/tools/run/lookbench.mjs perf-quay-closet --out <dir> [--reps 3] [--trace]   GPU: a real click on every Tóc and Quần áo tile of the Tủ to
+//     the next frame, warm (every tile clicked once, the thumbnails done) -> perf-quay-closet.json; exit 1 when the click p95 is 100 ms or more
 //   node styles/stick-man/tools/run/lookbench.mjs quay-video --out <dir>   GPU: Q1-review.mp4, Kai's flow through the Tủ (about 50 s)
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
@@ -424,22 +424,22 @@ async function quayLanes() {
   await quayPage(dir, '', DESK, async p => {
     await p.evaluate(() => window.__thumbsIdle());
     const s = await state(p), sh = await p.evaluate(() => window.__shelves());
-    await shot(p, 'tu-open');
-    lane('1 tu-open', !!s.look && !s.err && !s.busy && (await p.locator('#gl').isVisible()), { trunk: 'trunk has no Tủ (styles/stick-man/quay/ is new)', hair: s.look?.parts.hair?.params?.style, outfit: s.look?.layers });
+    await shot(p, 'closet-open');
+    lane('1 closet-open', !!s.look && !s.err && !s.busy && (await p.locator('#gl').isVisible()), { trunk: 'trunk has no Tủ (styles/stick-man/quay/ is new)', hair: s.look?.parts.hair?.params?.style, outfit: s.look?.layers });
     // the catalog's counts, counted in the page from the parts, against the tabs it shows
     const want = await p.evaluate(async () => { const { CATALOG } = await import('#kit/cast/catalog.js'), { HAIR_DRAFTS } = await import('#kit/cast/hair.js'), { LOOKS } = await import('#kit/cast/sheetcells.js');
-      return { dang: 5, toc: CATALOG.parts.toonHair.params.style.values.length + HAIR_DRAFTS.length + Object.values(CATALOG.parts).filter(P => !P.wear && P.name !== 'toonHair').length, quanao: LOOKS.length }; });
+      return { body: 5, hair: CATALOG.parts.toonHair.params.style.values.length + HAIR_DRAFTS.length + Object.values(CATALOG.parts).filter(P => !P.wear && P.name !== 'toonHair').length, outfit: LOOKS.length }; });
     await p.locator('.phd').screenshot({ path: path.join(dir, 'counts.png') });
     lane('5 counts', Object.entries(want).every(([k, n]) => s.counts[k] === n && sh.find(x => x.id === k).count === n), { shown: s.counts, catalog: want });
-    const toc = sh.find(x => x.id === 'toc').tiles.filter(id => !id.startsWith('draft:'));
-    const hair = await sweep(p, toc); await collage(path.join(dir, 'tu-hair.png'), `Kệ Tóc: ${toc.length} ô bấm trên nhân vật thật, mỗi ô so với dựng mới`, hair);
-    lane('3 tu-hair', hair.every(h => h.ok), { tiles: hair.map(h => `${h.id} ${h.ok ? 'khớp' : h.diff ?? h.error}`), worstMs: Math.max(...hair.map(h => h.frameMs ?? 0)) });
-    await p.locator('[data-shelf="quanao"]').click();
-    const outfits = await sweep(p, sh.find(x => x.id === 'quanao').tiles); await collage(path.join(dir, 'tu-outfits.png'), 'Kệ Quần áo: 15 bộ trên nhân vật thật, mỗi bộ so với dựng mới', outfits);
-    lane('4 tu-outfits', outfits.every(h => h.ok), { tiles: outfits.map(h => `${h.id} ${h.ok ? 'khớp' : h.diff ?? h.error}`), worstMs: Math.max(...outfits.map(h => h.frameMs ?? 0)) });
+    const hairIds = sh.find(x => x.id === 'hair').tiles.filter(id => !id.startsWith('draft:'));
+    const hair = await sweep(p, hairIds); await collage(path.join(dir, 'closet-hair.png'), `Kệ Tóc: ${hairIds.length} ô bấm trên nhân vật thật, mỗi ô so với dựng mới`, hair);
+    lane('3 closet-hair', hair.every(h => h.ok), { tiles: hair.map(h => `${h.id} ${h.ok ? 'khớp' : h.diff ?? h.error}`), worstMs: Math.max(...hair.map(h => h.frameMs ?? 0)) });
+    await p.locator('[data-shelf="outfit"]').click();
+    const outfits = await sweep(p, sh.find(x => x.id === 'outfit').tiles); await collage(path.join(dir, 'closet-outfits.png'), 'Kệ Quần áo: 15 bộ trên nhân vật thật, mỗi bộ so với dựng mới', outfits);
+    lane('4 closet-outfits', outfits.every(h => h.ok), { tiles: outfits.map(h => `${h.id} ${h.ok ? 'khớp' : h.diff ?? h.error}`), worstMs: Math.max(...outfits.map(h => h.frameMs ?? 0)) });
     // the bodies on an outfit every body can wear (the golden body cases wear none; thin in the doctor's coat is refused: lane 7)
     await pick(p, 'outfit:office');
-    const bodies = await sweep(p, sh.find(x => x.id === 'dang').tiles), fields = await p.evaluate(async () => { const { bodySpec } = await import('#motion-lib/bodies.js'); return Object.fromEntries(['adult', 'heavy', 'thin', 'child', 'elder'].map(b => [b, bodySpec({}, b)])); });
+    const bodies = await sweep(p, sh.find(x => x.id === 'body').tiles), fields = await p.evaluate(async () => { const { bodySpec } = await import('#motion-lib/bodies.js'); return Object.fromEntries(['adult', 'heavy', 'thin', 'child', 'elder'].map(b => [b, bodySpec({}, b)])); });
     await pick(p, 'body:heavy'); const heavy = (await state(p)).look.body;
     await collage(path.join(dir, 'bodies.png'), '5 dáng: bấm trên thanh dáng, mỗi dáng so với dựng mới', bodies);
     lane('2 bodies', bodies.every(b => b.ok) && Object.entries(fields.heavy).every(([k, v]) => heavy[k] === v), { tiles: bodies.map(b => `${b.id} ${b.ok ? 'khớp' : b.diff ?? b.error}`), heavyBody: heavy });
@@ -462,11 +462,11 @@ async function quayLanes() {
   await quayPage(dir, '', DESK, async p => {
     await p.evaluate(() => window.__thumbsIdle());
     const res = {};
-    for (const id of ['toc', 'quanao', 'dang']) {
+    for (const id of ['hair', 'outfit', 'body']) {
       await p.locator(`[data-shelf="${id}"]`).click(); await p.locator('[data-sheet]').click();
       await p.waitForFunction(() => [...document.querySelectorAll('#ov .sheet img')].every(i => i.complete));
       res[id] = await p.evaluate(() => ({ tiles: document.querySelectorAll('#ov .sheet button').length, thumbs: [...document.querySelectorAll('#ov .sheet img')].filter(i => i.naturalWidth > 0).length, missing: [...document.querySelectorAll('#ov .sheet button')].filter(b => !b.querySelector('img')).map(b => b.dataset.pick) }));
-      if (id === 'toc') await shot(p, 'shelf', { fullPage: false });
+      if (id === 'hair') await shot(p, 'shelf', { fullPage: false });
       await p.locator('[data-close]').click();
     }
     lane('8 shelf', Object.values(res).every(r => r.tiles && r.thumbs === r.tiles), res);
@@ -479,9 +479,9 @@ async function quayLanes() {
   fs.writeFileSync(path.join(dir, 'quay-lanes.json'), JSON.stringify({ sha: sha(), machine: os.hostname(), rows }, null, 1) + '\n');
   process.exitCode = rows.every(r => r.ok) ? 0 : 1;
 }
-// a real click on a tile, timed by the page from the click event to the next frame (tu.js pick), warm: every tile clicked
+// a real click on a tile, timed by the page from the click event to the next frame (closet.js pick), warm: every tile clicked
 // once before, and the page's thumbnails done before each click (they draw between clicks, as on Kai's screen after a pause)
-async function perfQuayTu() {
+async function perfQuayCloset() {
   const dir = out(), reps = Number(A.reps || 3), rows = [];
   await quayPage(dir, '', DESK, async p => {
     const sh = await p.evaluate(() => window.__shelves()), ids = s => sh.find(x => x.id === s).tiles.filter(id => !id.startsWith('draft:'));
@@ -490,16 +490,22 @@ async function perfQuayTu() {
       await p.locator(`#pb [data-pick="${id}"]`).click(); await p.waitForFunction(k => window.__clicks.length > k, n);
       return p.evaluate(() => window.__clicks.at(-1));
     };
-    for (let r = -1; r < reps; r++) for (const shelf of ['toc', 'quanao']) {
-      await p.locator(`[data-shelf="${shelf}"]`).click();
-      for (const id of ids(shelf)) { const c = await click(shelf, id); if (r >= 0) rows.push({ shelf, ...c }); }
+    // --trace: the first timed rep under a Chrome trace (trace.json: what the main thread did between a click and its frame)
+    const tracer = A.trace && p.context().browser();
+    for (let r = -1; r < reps; r++) {
+      if (tracer && r === 0) await tracer.startTracing(p, { path: path.join(dir, 'trace.json'), categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'blink', 'gpu', 'cc', 'viz'] });
+      for (const shelf of ['hair', 'outfit']) {
+        await p.locator(`[data-shelf="${shelf}"]`).click();
+        for (const id of ids(shelf)) { const c = await click(shelf, id); if (r >= 0) rows.push({ shelf, ...c }); }
+      }
+      if (tracer && r === 0) await tracer.stopTracing();
     }
   });
   const bad = rows.filter(r => !r.ok), all = stats(rows.map(r => r.frameMs)), by = k => stats(rows.filter(r => r.shelf === k).map(r => r.frameMs));
-  const report = { sha: sha(), machine: os.hostname(), reps, metric: 'click event to the next frame (tu.js pick: fig.apply, the stage drawn, the GPU synced, the page marked)', click: all, toc: by('toc'), quanao: by('quanao'),
+  const report = { sha: sha(), machine: os.hostname(), reps, metric: 'click event to the next frame (closet.js pick: fig.apply, the stage drawn, the GPU synced, the page marked)', click: all, hair: by('hair'), outfit: by('outfit'),
     parts: Object.fromEntries(['wait', 'apply', 'draw', 'page', 'toFrame'].map(k => [k, stats(rows.map(r => r.parts[k]))])),
     worst: [...rows].sort((a, b) => b.frameMs - a.frameMs).slice(0, 8).map(r => `${r.id} ${r.frameMs} ms ${JSON.stringify(r.parts)}`), refused: bad.map(r => `${r.id}: ${r.error}`), rule: 'click p95 under 100 ms' };
-  fs.writeFileSync(path.join(dir, 'perf-quay-tu.json'), JSON.stringify({ ...report, rows }, null, 1) + '\n'); console.log(JSON.stringify(report));
+  fs.writeFileSync(path.join(dir, 'perf-quay-closet.json'), JSON.stringify({ ...report, rows }, null, 1) + '\n'); console.log(JSON.stringify(report));
   process.exitCode = all.p95 < 100 && !bad.length ? 0 : 1;
 }
 // Q1's review video: Kai's flow in the Tủ, the clicks real, about 50 s
@@ -507,10 +513,10 @@ async function quayVideo() {
   const dir = out(), raw = path.join(dir, 'video-raw'), size = { width: 1280, height: 800 };
   let video;
   await quayPage(dir, '', size, async p => {
-    const hold = ms => p.waitForTimeout(ms), tap = async (sel, ms = 2600) => { await p.locator(sel).first().scrollIntoViewIfNeeded(); await p.locator(sel).first().click(); await hold(ms); };
+    const hold = ms => p.waitForTimeout(ms), tap = async (sel, ms = 2200) => { await p.locator(sel).first().scrollIntoViewIfNeeded(); await p.locator(sel).first().click(); await hold(ms); };
     await p.evaluate(() => window.__thumbsIdle()); await hold(2500);
     for (const id of ['style:curly', 'style:afro', 'style:pompadour', 'part:flatCap', 'part:flatCap', 'draft:mullet']) await tap(`#pb [data-pick="${id}"]`);
-    await tap('[data-shelf="quanao"]', 1500);
+    await tap('[data-shelf="outfit"]', 1500);
     for (const id of ['outfit:dress', 'outfit:chef', 'outfit:police']) await tap(`#pb [data-pick="${id}"]`);
     for (const id of ['body:heavy', 'body:child', 'body:elder', 'body:adult']) await tap(`#sw [data-pick="${id}"]`);
     await tap('[data-sheet]', 3000); await tap('#ov [data-pick="outfit:florist"]', 2600);
@@ -550,6 +556,6 @@ async function serve() {
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));
 }
 
-const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo, 'perf-idle': perfIdle, 'perf-slider': perfSlider, 'quay-lanes': quayLanes, 'perf-quay-tu': perfQuayTu, 'quay-video': quayVideo };
+const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo, 'perf-idle': perfIdle, 'perf-slider': perfSlider, 'quay-lanes': quayLanes, 'perf-quay-closet': perfQuayCloset, 'quay-video': quayVideo };
 if (RUN[cmd]) await RUN[cmd]();
 else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }

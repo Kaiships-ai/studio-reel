@@ -4,7 +4,7 @@ The Quầy is Kai's engine dashboard (dev only, never ships). Its Tủ (`styles/
 stick-man figure and the shelves of the catalog (`kit/cast/catalog.js`): Dáng (Kai's five bodies), Tóc (the toon styles, the
 older hair parts, every hat and glasses part, the draft styles) and Quần áo (the costume sheet's 15 looks). A tile click is one
 `fig.apply(patch)` (`engine/figure.js`) on the live figure, drawn on the next frame; no shelf count is typed, `shelves(CATALOG)`
-(`quay/tu.js`) reads them all.
+(`quay/closet.js`) reads them all.
 
 ## How to get to it (user POV)
 
@@ -23,7 +23,7 @@ older hair parts, every hat and glasses part, the draft styles) and Quần áo (
   click; refused ones listed exactly, the Look unchanged).
 - GPU, on the Mac Pro: `lookbench.mjs quay-lanes --out <dir>` (Q1's lanes 1-9: open, bodies, every hair and outfit tile against
   a fresh build pixel by pixel, counts, cold open, refused patch, every shelf's thumbnails, phone width),
-  `lookbench.mjs perf-quay-tu --out <dir>` (a real click to the next frame, warm; fails at a p95 of 100 ms or more),
+  `lookbench.mjs perf-quay-closet --out <dir>` (a real click to the next frame, warm; fails at a p95 of 100 ms or more),
   `lookbench.mjs quay-video --out <dir>` (the review video).
 - The Thiết kế, Puppet and Cỡ & khung buttons are there but off until Q2 and Q3; the Mặt, Chuyển động, Đồ vật, Bối cảnh and
   Tiếng shelves are off and show no count.

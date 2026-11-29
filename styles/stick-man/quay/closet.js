@@ -1,7 +1,7 @@
 // The Tủ (the Quầy's wardrobe): every shelf is read from the catalog, a tile click is one fig.apply on the live figure.
 //   shelves(CATALOG)        the shelves the Tủ shows: [{ id, label, groups: [{ id, label, dot, tiles }] }]; a tile is
 //                           { id, kind, value, label, sub?, view, slot?, badge? } and tilePatch(tile, look) the patch it applies
-//   mountTu(root, query)    the page (quay/index.html): the live figure, the body switcher, the shelves, every state
+//   mountCloset(root, query)    the page (quay/index.html): the live figure, the body switcher, the shelves, every state
 // The kinds of tile: body (a body type), style (a toon hair style), draft (a draft hair style: the catalog refuses it, so a
 // click shows the refused state), part (a hair or head part), outfit (a look of the costume sheet)
 import { HAIR_DRAFTS } from '#kit/cast/hair.js';
@@ -9,7 +9,7 @@ import { LOOKS } from '#kit/cast/sheetcells.js';
 import { BODIES, bodySpec } from '#motion-lib/bodies.js';
 
 // Kai 28/11: the five bodies the Tủ switches between (the golden body cases, test/golden/looks.json)
-export const TU_BODIES = ['adult', 'heavy', 'thin', 'child', 'elder'];
+export const CLOSET_BODIES = ['adult', 'heavy', 'thin', 'child', 'elder'];
 // the hair styles Kai ticked in the v5 Quầy
 export const APPROVED = ['side', 'crop', 'curly', 'elder', 'woman', 'girl'];
 // a body type's own fields: switching body sets these and clears the ones the new body does not name
@@ -22,15 +22,15 @@ export function shelves(cat) {
   const looks = LOOKS.map(([name, list]) => ({ name, look: cat.lookOf({ costume: list }) }));
   const parts = slot => Object.values(cat.parts).filter(P => P.slot === slot && !P.wear && P.name !== 'toonHair');
   const tile = (kind, value, label, more = {}) => ({ id: `${kind}:${value}`, kind, value, label, view: 'head', ...more });
-  const body = { id: 'dang', label: 'Dáng', groups: [{ id: 'bodies', label: 'Dáng người', dot: 'g', tiles: TU_BODIES.map(b => tile('body', b, b, { view: 'body' })) }] };
-  const hair = { id: 'toc', label: 'Tóc', groups: [
+  const body = { id: 'body', label: 'Dáng', groups: [{ id: 'bodies', label: 'Dáng người', dot: 'g', tiles: CLOSET_BODIES.map(b => tile('body', b, b, { view: 'body' })) }] };
+  const hair = { id: 'hair', label: 'Tóc', groups: [
     { id: 'open', label: 'Đang mở bán', dot: 'g', tiles: cat.parts.toonHair.params.style.values.map(v => tile('style', v, v, APPROVED.includes(v) ? { badge: 'anh ✓' } : {})) },
     { id: 'built', label: 'Tóc dựng sẵn', dot: 'g', tiles: parts('hair').map(P => tile('part', P.name, P.name, { slot: 'hair', sub: P.label })) },
     ...cat.slots.filter(s => s !== 'hair' && parts(s).length).map(s => ({ id: s, label: { head: 'Mũ', eyes: 'Kính' }[s] ?? s, dot: 'n', tiles: parts(s).map(P => tile('part', P.name, P.name, { slot: s, sub: P.label })) })),
     { id: 'drafts', label: 'Nháp, chưa mở bán', dot: 'r', tiles: HAIR_DRAFTS.map(v => tile('draft', v, v, { badge: 'nháp' })) },
   ] };
   const draped = L => Object.values(L.parts).some(r => cat.parts[r.part].hangs);
-  const outfit = { id: 'quanao', label: 'Quần áo', groups: [{ id: 'looks', label: 'Đồng phục & áo', dot: 'g',
+  const outfit = { id: 'outfit', label: 'Quần áo', groups: [{ id: 'looks', label: 'Đồng phục & áo', dot: 'g',
     tiles: looks.map(({ name, look }) => tile('outfit', name, name, { view: 'body', key: outfitKey(look), draped: draped(look), patch: { parts: { ...Object.fromEntries(outfitSlots(cat).map(s => [s, null])), ...look.parts }, layers: look.layers ?? [] } })) }] };
   return [body, hair, outfit];
 }
@@ -58,10 +58,10 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const frame2 = () => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
 const SRC = { style: 'kit/cast/hair.js', draft: 'kit/cast/hair.js', outfit: 'kit/cast/sheetcells.js', body: 'motion-lib/bodies.js' };
 // the shelf tabs in the v5 order: a string is a shelf not wired yet (no count: nothing in the catalog says it)
-const TABS = [['Nhân vật', ['dang', 'Mặt', 'toc', 'quanao', 'Chuyển động']], ['Thế giới', ['Đồ vật', 'Bối cảnh', 'Tiếng']]];
+const TABS = [['Nhân vật', ['body', 'Mặt', 'hair', 'outfit', 'Chuyển động']], ['Thế giới', ['Đồ vật', 'Bối cảnh', 'Tiếng']]];
 const TITLE = { body: 'Không đổi được dáng', style: 'Không đổi được tóc', draft: 'Không đổi được tóc', part: 'Không đội được', outfit: 'Không mặc được đồ này' };
 
-export async function mountTu(root, Q) {
+export async function mountCloset(root, Q) {
   const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js');
   const { mergeLook } = await import('#engine/figure/look.js'), { CATALOG, measureFigure } = await import('#kit/cast/catalog.js');
   const { lookOf } = await import('#kit/cast/legacy.js'), { SETTLES } = await import('#kit/cast/drape.js'), { openStage } = await import('./stage.js');
@@ -69,7 +69,7 @@ export async function mountTu(root, Q) {
   const SH = shelves(CATALOG), tiles = SH.flatMap(s => s.groups.flatMap(g => g.tiles)), byId = Object.fromEntries(tiles.map(t => [t.id, t]));
   const START = mergeLook({ name: 'Spoony', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }, byId['outfit:doctor'].patch);
   const $ = s => root.querySelector(s);
-  const M = { look: null, shelf: 'toc', focus: null, busy: { text: 'Đang dựng nhân vật', long: true }, err: null, ms: null, opaque: null, empty: Q.get('empty') === '1', ov: false, ready: false };
+  const M = { look: null, shelf: 'hair', focus: null, busy: { text: 'Đang dựng nhân vật', long: true }, err: null, ms: null, opaque: null, empty: Q.get('empty') === '1', ov: false, ready: false };
   const thumbs = new Map(), clicks = [], sewn = new Set();
   let fig = null, S0 = null, st = null;
   const look = () => M.look, liveRoot = () => fig?.root ?? S0?.root.parent ?? null;
@@ -126,7 +126,7 @@ export async function mountTu(root, Q) {
   // ---- the parts of the page, each drawn from M
   const locked = () => !!M.opaque || M.empty || !M.ready;
   const side = () => `<div class="brand">Tủ của Spoony</div><div class="grp first">Quán</div>${['Tổng quan quán', 'Thực đơn', 'Công thức'].map(n => `<button class="nav" disabled title="chưa nối">${n}</button>`).join('')}<button class="nav on" aria-current="page">Tủ nguyên liệu<span class="c">${tiles.length} món</span></button>`;
-  const switcher = () => byShelf('dang').groups[0].tiles.map(t => { const on = !M.empty && worn(t, look()); return `<button class="swc ${on ? 'on' : ''}" data-pick="${esc(t.id)}" ${on ? 'aria-pressed="true"' : ''} ${M.opaque || !M.ready || M.busy ? 'disabled' : ''}>${imgOf(t)}<span>${esc(t.label)}</span></button>`; }).join('');
+  const switcher = () => byShelf('body').groups[0].tiles.map(t => { const on = !M.empty && worn(t, look()); return `<button class="swc ${on ? 'on' : ''}" data-pick="${esc(t.id)}" ${on ? 'aria-pressed="true"' : ''} ${M.opaque || !M.ready || M.busy ? 'disabled' : ''}>${imgOf(t)}<span>${esc(t.label)}</span></button>`; }).join('');
   const byShelf = id => SH.find(s => s.id === id);
   const bub = () => M.busy ? `${esc(M.busy.text)}…` : M.err ? 'bị từ chối · nhân vật giữ nguyên' : M.opaque ? 'chỉ xem' : M.ms != null ? `✓ đổi trong ${M.ms} ms` : '';
   const tools = () => `<button class="btn" disabled title="Q2: chưa nối">✎ Thiết kế</button><button class="btn" disabled title="Q3: chưa nối">◎ Puppet</button><button class="btn" data-sheet ${M.ready ? '' : 'disabled'}>Xem cả kệ</button><button class="btn" disabled title="chưa nối">Cỡ &amp; khung</button>`;
@@ -144,7 +144,7 @@ export async function mountTu(root, Q) {
     return `<div class="detail"><h4>${esc(t.label)} ${badge}</h4>${row('Trạng thái', what)}${row('File nguồn', `<code>${SRC[t.kind]}</code>`)}${t.draped ? row('Vải rủ', 'có · lần đầu mặc cho một dáng phải may, lần sau lấy từ kho') : ''}${ms}</div>`;
   };
   const layers = () => {
-    const L = M.empty ? null : look(), mu = '<span class="mu">chưa chọn</span>', o = L && byShelf('quanao').groups[0].tiles.find(t => worn(t, L));
+    const L = M.empty ? null : look(), mu = '<span class="mu">chưa chọn</span>', o = L && byShelf('outfit').groups[0].tiles.find(t => worn(t, L));
     const head = L && ['head', 'eyes'].map(s => L.parts[s] && CATALOG.parts[L.parts[s].part]?.label).filter(Boolean).join(', ');
     const hair = L?.parts.hair ? (L.parts.hair.part === 'toonHair' ? L.parts.hair.params.style : CATALOG.parts[L.parts.hair.part]?.label ?? L.parts.hair.part) : null;
     const rows = [['Dáng', L && (L.body.motionBody ?? 'adult'), 'motion-lib/bodies.js'], ['Tuổi mặt', L && (L.body.faceAge ?? 'adult'), ''], ['Tóc', M.opaque ? '<code>legacy:closure</code>' : hair && esc(hair), 'kit/cast/parts/hair.js'],
@@ -164,9 +164,9 @@ export async function mountTu(root, Q) {
   const shelfBody = () => {
     const s = byShelf(M.shelf), all = count(s), messy = s.groups.filter(g => g.dot === 'r').reduce((n, g) => n + g.tiles.length, 0), tidy = Math.round((all - messy) / all * 100);
     const lock = M.opaque ? `<div class="why"><b>Chỉ xem.</b> «${esc(M.opaque)}» mở từ phim cũ, tóc là hàm chưa gắn thẻ. Các ô bị khoá để không làm hỏng nhân vật.</div>` : M.empty ? '<div class="why">Chọn một dáng ở bên trái trước, rồi bấm ô để mặc thử.</div>' : '';
-    const draped = s.id === 'quanao' ? s.groups[0].tiles.filter(t => t.draped).map(t => t.label) : [];
-    const note = s.id === 'toc' ? '<div class="pnote"><b>Rối là gì?</b> Rối = kiểu tóc nháp, chưa mở bán (bấm vào sẽ bị từ chối).</div>'
-      : s.id === 'quanao' ? `<div class="pnote"><b>Vải rủ ở ${draped.length} món:</b> ${esc(draped.join(', '))}. Lần đầu mặc cho một dáng phải may (chờ lâu), lần sau lấy từ kho.</div>` : '';
+    const draped = s.id === 'outfit' ? s.groups[0].tiles.filter(t => t.draped).map(t => t.label) : [];
+    const note = s.id === 'hair' ? '<div class="pnote"><b>Rối là gì?</b> Rối = kiểu tóc nháp, chưa mở bán (bấm vào sẽ bị từ chối).</div>'
+      : s.id === 'outfit' ? `<div class="pnote"><b>Vải rủ ở ${draped.length} món:</b> ${esc(draped.join(', '))}. Lần đầu mặc cho một dáng phải may (chờ lâu), lần sau lấy từ kho.</div>` : '';
     return `<div class="pmeta"><b>${all} món</b><span class="bar sm"><i style="width:${tidy}%;background:var(--${tidy === 100 ? 'ok' : 'warn'})"></i></span>gọn ${tidy}%</div>${note}${LEG}${lock}`
       + s.groups.map(g => `<div class="gh2"><span class="dot ${g.dot}"></span>${esc(g.label)} · ${g.tiles.length}</div><div class="tgrid">${g.tiles.map(tl).join('')}</div>`).join('');
   };
@@ -233,7 +233,7 @@ export async function mountTu(root, Q) {
   } else if (!M.empty) build(START);
   show(); M.busy = null; M.ready = true; paint(); pump();
 
-  // ---- what the lanes read (tools/run/lookbench.mjs quay-lanes, perf-quay-tu)
+  // ---- what the lanes read (tools/run/lookbench.mjs quay-lanes, perf-quay-closet)
   const imgData = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
   const diff = async (a, b) => { const [A, B] = await Promise.all([imgData(a), imgData(b)]), c = document.createElement('canvas'); c.width = A.width; c.height = A.height; const x = c.getContext('2d');
     x.drawImage(A, 0, 0); const pa = x.getImageData(0, 0, A.width, A.height).data; x.drawImage(B, 0, 0); const pb = x.getImageData(0, 0, A.width, A.height).data;

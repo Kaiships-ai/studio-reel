@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quầy · Tủ</title>
-<!-- The Quầy's Tủ on the live stick-man figure (quay/tu.js). ?empty=1 opens with no figure, ?opaque=1 a read-only Look from
+<!-- The Quầy's Tủ on the live stick-man figure (quay/closet.js). ?empty=1 opens with no figure, ?opaque=1 a read-only Look from
      an old film, ?hold=1 waits on window.__release() before the figure is built (the cold-open state held for a screenshot).
      Served from the repo root: node styles/stick-man/tools/run/lookbench.mjs serve -->
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
@@ -366,9 +366,9 @@ a.lnk:hover,.lnk:hover{color:var(--acc)}
 <div id="top"><button id="burger">☰ Tủ</button><b style="font-family:Mali">Tủ của Spoony</b></div>
 <div id="app"></div>
 <script type="module">
-import { mountTu } from './tu.js';
+import { mountCloset } from './closet.js';
 document.querySelector('#burger').onclick = () => document.querySelector('#side')?.classList.toggle('open');
-mountTu(document.querySelector('#app'), new URLSearchParams(location.search)).catch(e => { console.error(e); document.body.insertAdjacentHTML('afterbegin', `<pre style="color:var(--bad);padding:16px">${String(e?.stack || e)}</pre>`); window.__ready = 'error'; });
+mountCloset(document.querySelector('#app'), new URLSearchParams(location.search)).catch(e => { console.error(e); document.body.insertAdjacentHTML('afterbegin', `<pre style="color:var(--bad);padding:16px">${String(e?.stack || e)}</pre>`); window.__ready = 'error'; });
 </script>
 </body>
 </html>
