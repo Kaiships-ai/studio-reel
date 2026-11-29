@@ -116,13 +116,14 @@ export function hashFigure(S, group) {
 }
 
 // the one place these harnesses build a figure (a recording document first, so its canvases are hashed), from the engine of
-// any checkout since the catalog had MEASURE: the fingerprint, the in-place swaps (hair-swap.mjs), the rebake test, the bench's
-// perf probe. A spec's figure as a film's cast is built, its Look through the catalog with nothing refused, its costume put on
+// any checkout since createFigure (C3): the fingerprint, the in-place swaps (hair-swap.mjs), the rebake test, the bench's
+// perf probe. A spec's figure as a film's cast is built, its Look through the catalog with nothing refused (MEASURE; an older
+// catalog has no check to leave out), its costume put on
 export async function stickBuilder(root = ROOT) {
   globalThis.document ??= recordingDocument();
   (await import(pathToFileURL(join(root, 'styles/stick-man/tools/gates/cordjump.mjs')).href)).serveRoot();   // the hoodie's .glb
   const { createFigure } = await import(pathToFileURL(join(root, 'styles/stick-man/engine/figure.js')).href);
-  const { MEASURE } = await import(pathToFileURL(join(root, 'styles/stick-man/kit/cast/catalog.js')).href);
+  const { CATALOG, MEASURE = CATALOG } = await import(pathToFileURL(join(root, 'styles/stick-man/kit/cast/catalog.js')).href);
   return spec => createFigure(MEASURE.lookOf(spec), MEASURE).S;
 }
 

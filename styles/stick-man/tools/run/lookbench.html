@@ -128,7 +128,7 @@ async function pixelDiff(a, b) {
 
 async function figureView() {
   const { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js'), { inspect } = await import('#engine/figure/inspect.js');
-  const { CATALOG } = await import('#kit/cast/catalog.js'), { lookOf } = await import('#kit/cast/legacy.js'), { makeStick, KAI } = await import('#engine/cast.js');
+  const { CATALOG } = await import('#kit/cast/catalog.js'), { lookOf } = await import('#kit/cast/legacy.js'), { KAI } = await import('#engine/cast.js');
   const { LOOKS } = await import('#kit/cast/sheetcells.js'), { SETTLES } = await import('#kit/cast/drape.js');
   const BUDGETS = await (await fetch('/styles/stick-man/kit/look-budgets.json')).json();
   const POSE = { neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, armR: { raise: 30 } };
@@ -153,7 +153,7 @@ async function figureView() {
     <h2>Lần đổi</h2><table id="log"><tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr></table><h2>Look JSON</h2><pre class="look" id="json"></pre></div></div>`;
   main.querySelector('#cv').append(stage.renderer.domElement);
   let fig = null, other = null, S0 = null, coldCache = null, onCold = false, busy = null;
-  if (opaque) { S0 = makeStick({ ...KAI, hair: [...KAI.hair, Object.assign(() => new THREE.Group())] }); stage.scene.add(S0.root); S0.pose2(POSE); }
+  if (opaque) { const f0 = createFigure(CATALOG.lookOf(KAI), CATALOG); S0 = f0.S; S0.bakeHair([...S0.spec.hair, () => new THREE.Group()]); stage.scene.add(f0.root); S0.pose2(POSE); }
   else { fig = createFigure(look0, CATALOG, { retire }); stage.scene.add(fig.root); fig.S.pose2(POSE); }
   if (Q.get('two') === '1' && fig) { other = createFigure(fig.look, CATALOG); other.root.position.x = 0.9; stage.scene.add(other.root); other.S.pose2(POSE); }
   const S = () => (fig ? fig.S : S0), look = () => (fig ? fig.look : lookOf(S0.spec, CATALOG));
@@ -254,10 +254,10 @@ async function figureView() {
 }
 
 async function swap() {
-  const THREE = await import('three'), { makeStick } = await import('#engine/cast.js'), { createStage, lin } = await import('#engine/look.js');
+  const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { createStage, lin } = await import('#engine/look.js');
   const { useFaceStyle } = await import('#engine/facestyles/index.js'), { bodySpec } = await import('#motion-lib/bodies.js'), { toonHair } = await import('#kit/cast/hair.js');
   await import('#kit/cast/wardrobe.js'); const { loadCatalog } = await import('#engine/play.js');   // as trunk drew: the hoodie's load off the page's Math.random (wardrobe.html)
-  const { putOn } = await loadCatalog(() => import('#kit/cast/catalog.js'));
+  const { MEASURE } = await loadCatalog(() => import('#kit/cast/catalog.js'));
   await useFaceStyle();
   const W = innerWidth, H = innerHeight, toB = v => [v.x, -v.z, v.y];
   const BODY = Q.get('body') || 'adult', WEAR = (Q.get('wear') ?? 'sweater:coral').split(',').filter(Boolean), CLOSE = Q.get('frame') !== 'body';
@@ -276,12 +276,10 @@ async function swap() {
   };
   // a figure built from scratch with this hair and girth (the old one disposed): what an in-place change must look like
   window.__fresh = (style, girth) => {
-    if (now) { stage.scene.remove(now.group); now.group.traverse(o => o.geometry?.dispose?.()); }
-    const group = new THREE.Group(); stage.scene.add(group);
+    now?.fig.dispose();
     const spec = bodySpec({ name: 'swap', shirt: [0.62, 0.62, 0.66], hair: style ? [toonHair(style)] : [] }, BODY);
-    const S = makeStick(girth == null ? spec : { ...spec, girth }); group.add(S.root);
-    if (WEAR.length) putOn(S, WEAR, { group });
-    S.pose2(POSE); now = { group, S }; show();
+    const fig = createFigure(MEASURE.lookOf({ ...spec, ...(girth != null && { girth }), ...(WEAR.length && { costume: WEAR }) }), MEASURE); stage.scene.add(fig.root);
+    fig.S.pose2(POSE); now = { fig, S: fig.S }; show();
   };
   window.__swap = style => { const t0 = performance.now(); now.S.bakeHair(style ? [toonHair(style)] : []); now.S.pose2(POSE); const ms = performance.now() - t0; show(); return Math.round(ms); };
   window.__girth = g => { now.S.setGirth(g); now.S.pose2(POSE); show(); };
