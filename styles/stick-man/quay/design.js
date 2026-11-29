@@ -66,7 +66,7 @@ export function clampTyped(c, raw) {
   const s = String(raw ?? '').trim(), n = s === '' ? NaN : Number(s);
   if (!Number.isFinite(n)) return { ui: c.value, note: `Đã giữ ${c.value}: «${s || '(trống)'}» không phải số, ${c.label} nhận ${c.min} đến ${c.max}.` };
   const ui = Math.min(c.max, Math.max(c.min, Math.round(n)));
-  return { ui, note: ui === n ? null : `Đã kẹp: gõ ${s}, ${c.label} chỉ nhận ${c.min} đến ${c.max}, nên lấy ${ui}.` };
+  return { ui, note: n >= c.min && n <= c.max ? null : `Đã kẹp: gõ ${s}, ${c.label} chỉ nhận ${c.min} đến ${c.max}, nên lấy ${ui}.` };
 }
 
 export const presets = (cat, start) => [{ id: 'start', label: 'Mặc định', look: start }, ...Object.entries(cat.cast).filter(([, L]) => !L.opaque).map(([id, look]) => ({ id, label: id, look }))];

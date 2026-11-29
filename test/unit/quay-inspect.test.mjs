@@ -71,6 +71,7 @@ test('a typed value out of range is clamped with one line; in range it is taken 
   assert.deepEqual(clampTyped(head, '250'), { ui: 150, note: 'Đã kẹp: gõ 250, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 150.' });
   assert.deepEqual(clampTyped(head, '10'), { ui: 70, note: 'Đã kẹp: gõ 10, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 70.' });
   assert.deepEqual(clampTyped(head, ' 120 '), { ui: 120, note: null });
+  assert.deepEqual(clampTyped(head, '120.5'), { ui: 121, note: null }, 'in range: rounded, not called clamped');
   assert.equal(clampTyped(head, 'abc').ui, 100, 'not a number: the value stays');
   const fig = createFigure(START, CATALOG), r = fig.apply(patchOf(head, clampTyped(head, '250').ui));
   assert.ok(r.ok && fig.look.body.headScale === 1.5, 'the clamped value builds');

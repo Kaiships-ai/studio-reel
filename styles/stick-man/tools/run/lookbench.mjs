@@ -576,7 +576,7 @@ async function designLanes() {
     await p.waitForFunction(() => window.__state().look.body.headScale === 1.5 && !window.__state().busy, null, { timeout: 60000 });
     const note = await p.locator('.clampnote').textContent(), box = await num.inputValue(), d7 = await fresh(p); await shot(p, 'tk-range', { fullPage: false });
     await num.fill('abc'); await num.press('Enter'); await p.waitForTimeout(300); const s7 = await state(p), note2 = await p.locator('.clampnote').textContent();
-    lane('7 tk-range', box === '150' && /Đã kẹp: gõ 250, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 150/.test(note) && d7 === 0 && s7.look.body.headScale === 1.5 && !s7.err, { box, note, fresh: d7, notANumber: note2 });
+    lane('7 tk-range', box === '150' && /Đã kẹp: gõ 250, Cỡ đầu chỉ nhận 70 đến 150, nên lấy 150/.test(note) && d7 === 0 && s7.look.body.headScale === 1.5 && !s7.err && /không phải số/.test(note2), { box, note, fresh: d7, notANumber: note2 });
   });
   // lane 2: every live control dragged, on the dressed start (the colours) and on a bare figure (sizes are live there too)
   const live = [];

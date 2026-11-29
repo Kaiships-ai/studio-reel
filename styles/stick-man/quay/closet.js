@@ -238,7 +238,7 @@ export async function mountCloset(root, Q) {
   const liveFrame = () => {
     raf = 0; if (!live.size || !fig) return;
     const t0 = performance.now();
-    for (const [id, { c, ui }] of live) { const r = fig.apply(patchOf(c, ui)); if (r.ok) M.look = fig.look; else console.error(`design ${id}=${ui}`, r.error); }
+    for (const [id, { c, ui }] of live) { const r = fig.apply(patchOf(c, ui)); if (r.ok) M.look = fig.look; else M.err = { title: 'Không đổi được', field: `${id} = ${ui}`, allowed: Array.isArray(r.allowed) ? r.allowed.join(', ') : r.allowed ?? '', why: r.error }; }
     const t1 = performance.now(); live.clear(); st.show(fig.S); flush(); frames.push({ apply: t1 - t0, draw: performance.now() - t1 });
   };
   const flushLive = () => { if (raf) cancelAnimationFrame(raf); liveFrame(); };
@@ -260,17 +260,17 @@ export async function mountCloset(root, Q) {
   // the control a drag holds, read once at its first input (each later input would read the Look the last frame changed);
   // after a hidden tab the inputs are let go until the next press on the page
   let held = null, letGo = false;
-  root.addEventListener('pointerdown', () => { letGo = false; held = null; });
+  for (const ev of ['pointerdown', 'keydown']) root.addEventListener(ev, () => { letGo = false; held = null; });
   const slide = (id, ui) => { if (letGo) return; const c = held?.id === id ? held.c : (held = { id, c: ctrl(id) }).c; if (!c || c.readOnly || M.empty || M.busy) return; if (c.live) { live.set(id, { c, ui }); if (!raf) raf = requestAnimationFrame(liveFrame); }
     M.drag = { label: c.label, live: c.live }; M.done = null; M.note = null; quiet = performance.now() + 400; if (M.err) { M.err = null; $('#det').innerHTML = detail(); }
     const n = root.querySelector(`[data-num="${CSS.escape(id)}"]`); if (n) n.value = ui; const b = $('#bub'); b.innerHTML = bub(); b.className = 'bub'; };
   const release = (id, ui) => { if (letGo) return null; held = null; const c = ctrl(id); if (!c || c.readOnly || M.empty) return null; M.drag = null;
-    if (c.live) { live.set(id, { c, ui }); flushLive(); M.done = `${c.label}: ${ui}`; paint(); return Promise.resolve({ ok: true, cost: 'live' }); }
+    if (c.live) { M.err = null; live.set(id, { c, ui }); flushLive(); if (!M.err) M.done = `${c.label}: ${ui}`; paint(); return Promise.resolve({ ok: !M.err, cost: 'live' }); }
     return commit(patchOf(c, ui), 'thân mới'); };
   const typed = (id, raw) => { const c = ctrl(id); if (!c) return null; const { ui, note } = clampTyped(c, raw); M.note = note && { id, text: note };
     return c.live ? release(id, ui) : commit(patchOf(c, ui), 'thân mới'); };
-  const preset = id => { const p = PRESETS.find(q => q.id === id); return p ? commit(replacePatch(look(), p.look), `mẫu ${p.label}`) : null; };
-  const openLook = text => { let L; try { L = parseLook(JSON.parse(text), CATALOG); } catch (e) { M.err = { title: 'Không mở được Look', field: e.field ?? 'file', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; paint(); return null; } return commit(replacePatch(look(), L), 'Look vừa mở'); };
+  const preset = id => { const p = PRESETS.find(q => q.id === id); return p && fig && !M.empty ? commit(replacePatch(look(), p.look), `mẫu ${p.label}`) : null; };
+  const openLook = text => { if (!fig || M.empty) return null; let L; try { L = parseLook(JSON.parse(text), CATALOG); } catch (e) { M.err = { title: 'Không mở được Look', field: e.field ?? 'file', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; paint(); return null; } return commit(replacePatch(look(), L), 'Look vừa mở'); };
   const lookJson = () => JSON.stringify(look(), null, 1) + '\n';
   const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lookJson()], { type: 'application/json' })); a.download = `${look().name || 'look'}.look.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   // a tab hidden mid-drag (no more frames): the figure keeps the last value it took and the pane shows it again (the pane
