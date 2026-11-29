@@ -57,7 +57,8 @@ export function worn(t, L) {
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const frame2 = () => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
 const SRC = { style: 'kit/cast/hair.js', draft: 'kit/cast/hair.js', outfit: 'kit/cast/sheetcells.js', body: 'motion-lib/bodies.js' };
-const UNWIRED = [['Nhân vật', ['Mặt', 'Chuyển động']], ['Thế giới', ['Đồ vật', 'Bối cảnh', 'Tiếng']]];
+// the shelf tabs in the v5 order: a string is a shelf not wired yet (no count: nothing in the catalog says it)
+const TABS = [['Nhân vật', ['dang', 'Mặt', 'toc', 'quanao', 'Chuyển động']], ['Thế giới', ['Đồ vật', 'Bối cảnh', 'Tiếng']]];
 const TITLE = { body: 'Không đổi được dáng', style: 'Không đổi được tóc', draft: 'Không đổi được tóc', part: 'Không đội được', outfit: 'Không mặc được đồ này' };
 
 export async function mountTu(root, Q) {
@@ -85,11 +86,11 @@ export async function mountTu(root, Q) {
   // ---- thumbnails: one tile's figure built off the live one, drawn between frames, its key the Look it shows
   const bare = L => mergeLook(L, { parts: { ...Object.fromEntries(outfitSlots(CATALOG).map(s => [s, null])), head: null, eyes: null }, layers: [] });
   const thumbLook = t => {
-    const L = look() ?? START;
+    const L = (M.opaque ? null : look()) ?? START;
     if (t.kind === 'style' || t.kind === 'draft') return mergeLook(bare(L), tilePatch(t, null));
-    if (t.kind === 'part') return mergeLook(t.slot === 'hair' ? bare(L) : mergeLook(bare(L), { parts: { head: null, eyes: null } }), { parts: { [t.slot]: { part: t.value } } });
+    if (t.kind === 'part') return mergeLook(bare(L), { parts: { [t.slot]: { part: t.value } } });
     if (t.kind === 'body') return mergeLook(bare(START), tilePatch(t, null));
-    return mergeLook({ ...L, parts: { hair: L.parts.hair ?? null }, layers: [] }, t.patch);
+    return mergeLook({ ...L, parts: L.parts.hair ? { hair: L.parts.hair } : {}, layers: [] }, t.patch);
   };
   const thumbKey = t => { const L = thumbLook(t); return t.kind === 'outfit' ? `${t.id}|${JSON.stringify(L.body)}` : `${t.id}|${JSON.stringify(L)}`; };
   // (a draft style no part describes: its figure is built bare headed and the draft hair baked on, as the sheets draw it)
@@ -151,7 +152,8 @@ export async function mountTu(root, Q) {
     return `<div class="lh">Đang mặc gì · ${n}/${rows.length + 3} lớp</div><div class="gh2">Nhân vật</div><div class="lays">${rows.map(([k, v, src]) => `<div class="lay"><span class="k">${k}</span><span class="v">${v || mu}</span>${v && src ? `<code>${src}</code>` : ''}</div>`).join('')}</div>
       <div class="gh2">Thế giới</div><div class="lays">${['Đồ vật', 'Bối cảnh', 'Tiếng'].map(k => `<div class="lay"><span class="k">${k}</span><span class="v">${mu}</span></div>`).join('')}</div>`;
   };
-  const tabs = () => UNWIRED.map(([gn, off], gi) => `<div class="tg"><div class="tgl">${gn}</div><div class="tabs" role="tablist">${(gi ? [] : SH).map(s => `<button class="tb ${s.id === M.shelf ? 'on' : ''}" data-shelf="${s.id}" role="tab" aria-selected="${s.id === M.shelf}">${esc(s.label)}<small data-count="${s.id}">${count(s)}</small></button>`).join('')}${off.map(n => `<button class="tb" disabled title="chưa nối">${n}<small>·</small></button>`).join('')}</div></div>`).join('');
+  const tab = id => { const s = byShelf(id); return s ? `<button class="tb ${s.id === M.shelf ? 'on' : ''}" data-shelf="${s.id}" role="tab" aria-selected="${s.id === M.shelf}">${esc(s.label)}<small data-count="${s.id}">${count(s)}</small></button>` : `<button class="tb" disabled title="chưa nối">${id}<small>·</small></button>`; };
+  const tabs = () => TABS.map(([gn, ids]) => `<div class="tg"><div class="tgl">${gn}</div><div class="tabs" role="tablist">${ids.map(tab).join('')}</div></div>`).join('');
   const LEG = '<div class="legend"><span><span class="dot g"></span>gọn</span><span><span class="dot o"></span>hơi rối</span><span><span class="dot r"></span>rối</span><span><span class="dot n"></span>chưa đo</span></div>';
   const tl = t => {
     const on = !M.empty && worn(t, look()), busy = M.busy?.tile === t.id, refused = M.err?.tile === t.id;
@@ -218,7 +220,7 @@ export async function mountTu(root, Q) {
     if (b.dataset.shelf) { M.shelf = b.dataset.shelf; M.err = null; paint(); pump(); }
     else if ('sheet' in b.dataset) { M.ov = true; paint(); }
     else if ('close' in b.dataset) { M.ov = false; paint(); }
-    else { const inOv = !!b.closest('#ov'); if (inOv) { M.ov = false; } pick(b.dataset.pick, e.timeStamp).then(r => { if (r) clicks.push(r); }); }
+    else { if (b.closest('#ov')) { M.ov = false; $('#ov').classList.remove('open'); $('#ov').innerHTML = ''; } pick(b.dataset.pick, e.timeStamp).then(r => { if (r) clicks.push(r); }); }
   });
   if (Q.get('hold') === '1') await new Promise(ok => { window.__release = ok; });
   st = await openStage($('#stage'));
