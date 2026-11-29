@@ -1,11 +1,11 @@
 // The head marks and the face ages are opt-in (reel.js headMarks: 'bold'; a cast spec's faceAge), and so are a pose's head_yaw and a spec's tidyFeet (cast.js): a film that asks for
-// none of them re-renders exactly as it did before kit faces v4. Proven by hash, not by eye: real figures (cast.js makeStick on
+// none of them re-renders exactly as it did before kit faces v4. Proven by hash, not by eye: real figures (engine/figure.js createFigure on
 // the adult, child and elder bodies, no faceAge) draw every mark over a range of frames and ages (the card drawings, every
 // card's place and size with its pop-in) and every s2 face, posed by beats and by a keyed clip, poses films already use as
-// compilePose hands them on, and the catalogue faces once expressions.js is loaded; the numbers below are the same harness run on commit a27faf07:
-//   d=$(mktemp -d); git archive a27faf07 | tar -x -C $d; ln -s $PWD/node_modules $d/node_modules
-//   STICK_ROOT=$d node test/unit/stick-head-marks.test.mjs --print
-// (--print on this tree prints what it draws now: the two must be the same). Not covered here: play.js buildAct itself
+// compilePose hands them on, and the catalogue faces once expressions.js is loaded; the numbers below are this harness run on
+// commit a27faf07, which built its figures with cast.js makeStick (there it was: d=$(mktemp -d); git archive a27faf07 | tar -x -C
+// $d; ln -s $PWD/node_modules $d/node_modules; STICK_ROOT=$d node test/unit/stick-head-marks.test.mjs --print, with makeStick for
+// figure below). --print on this tree prints what it draws now: the two must be the same. Not covered here: play.js buildAct itself
 // (a browser page); its pieces are: checkMark, markOwner with the null until() of a beat with no markFace, the add keys
 // compilePose hands it (head_yaw among them)
 import { test } from 'node:test';
@@ -16,6 +16,11 @@ import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath, 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = process.env.STICK_ROOT || HERE, PRINT = process.argv.includes('--print');
 const imp = p => import(pathToFileURL(path.join(ROOT, 'styles/stick-man', p)).href);
+// a bare figure of a spec (no hair, no costume), built from its Look by a catalog of no parts
+const figureOf = async () => {
+  const { createFigure } = await imp('engine/figure.js'), { defineCatalog } = await imp('engine/figure/part.js'), cat = defineCatalog({ slots: [], parts: [] });
+  return ({ name, hair: _, ...body }) => createFigure({ v: 1, name, body, parts: {} }, cat).S;
+};
 const EXPECT_A27FAF07 = {
   adult: { rig: '3382bba741aae3b7', marks: '45fc6cb36607c9c0', cards: 'bd92e24691f44c77', v21: '4e7a7055c45b1543', faces: '6446fe3607ef7892', rig2: 'a027b6313e90732e', facesExpr: '9e13d0fb2dd0e84f' },
   child: { rig: 'e03ee29de0094a51', marks: 'b8881f05de1f9609', cards: 'bd92e24691f44c77', v21: '0ce3592e52a0551c', faces: '6897b3fc968e9011', rig2: 'a0caa7ed401c1597', facesExpr: '974c7f780e0b83f0' },
@@ -51,7 +56,7 @@ async function measure() {
     // (play.js boot's next step, with a reel.js that names no set; a27faf07 has no such file)
     if (fs.existsSync(path.join(ROOT, 'styles/stick-man/engine/headmarks.js'))) (await imp('engine/headmarks.js')).useHeadMarks(undefined);
     const { markOwner } = await imp('engine/acting.js');
-    const { makeStick, MARK_NAMES, EXPR } = await imp('engine/cast.js');
+    const { MARK_NAMES, EXPR } = await imp('engine/cast.js'), makeFigure = await figureOf();
     const { bodySpec } = await imp('motion-lib/bodies.js');
     const { DESIGNS } = await imp('engine/facestyles/s2.js');
     const faceAt = (S, n, c, blink) => { const fc = made.filter(x => x.width === 512); for (const x of fc) x.log.length = 0;
@@ -64,7 +69,7 @@ async function measure() {
     const ALL = Object.keys(DESIGNS).filter(n => !/^e_/.test(n)).sort();
     const out = {}, figs = {};
     for (const body of ['adult', 'child', 'elder']) {
-      const S = makeStick(bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, body)), cam = [0, -3, 1.4];
+      const S = makeFigure(bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, body)), cam = [0, -3, 1.4];
       const cards = () => { const l = []; S.parts.marks.traverse(m => { if (m !== S.parts.marks) l.push(m); }); return l; };
       const rowsOf = () => cards().map(m => m.visible ? [m.position.toArray(), m.scale.x, m.quaternion.toArray(), m.material.alphaTest, m.renderOrder].flat().map(num).join(',') : '-').join(';');
       const rows = [];
@@ -111,7 +116,7 @@ async function measure() {
     // expression loads it (a27faf07 has no such file: there the faces draw as before)
     if (fs.existsSync(path.join(ROOT, 'styles/stick-man/engine/expressions.js'))) await imp('engine/expressions.js');
     for (const [body, { cam }] of Object.entries(figs)) {
-      const S = makeStick(bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, body)), l = []; for (const n of ALL) for (const c of [cam, [2, -2.2, 1.4], [0, -3, 2.6]]) for (const blink of [0, 0.5]) l.push(faceAt(S, n, c, blink));
+      const S = makeFigure(bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, body)), l = []; for (const n of ALL) for (const c of [cam, [2, -2.2, 1.4], [0, -3, 2.6]]) for (const blink of [0, 0.5]) l.push(faceAt(S, n, c, blink));
       out[body].facesExpr = sha(l.join('\n'));
     }
     return out;
@@ -129,7 +134,7 @@ else {
   test('no head_yaw pose, no tidyFeet: the figure (head, torso, limbs, feet, foot shadow) stands as in a27faf07 on every body', () => {
     for (const b of BODIES) assert.equal(now[b].rig, E[b].rig, b);
   });
-  test('no faceAge: every V2.1 and catalogue face draws as in a27faf07 on an adult, a child and an elder body (makeStick)', () => {
+  test('no faceAge: every V2.1 and catalogue face draws as in a27faf07 on an adult, a child and an elder body', () => {
     for (const b of BODIES) { assert.equal(now[b].v21, E[b].v21, `${b}: the 27 V2.1 faces`); assert.equal(now[b].faces, E[b].faces, `${b}: every s2 face`); }
   });
   test('a keyed clip (S.pose2, legs and heels keyed) with no tidyFeet moves every mesh as in a27faf07 on every body', () => {
@@ -169,9 +174,9 @@ if (!PRINT) {
 test('tidyFeet: a figure posed by beats (S.pose) and then by keys (S.pose2) shows its heels again, mesh for mesh as without tidyFeet', async () => {
   const prev = globalThis.document; globalThis.document = { createElement: () => canvas() };
   try {
-    const { makeStick } = await imp('engine/cast.js'), { bodySpec } = await imp('motion-lib/bodies.js');
+    const makeFigure = await figureOf(), { bodySpec } = await imp('motion-lib/bodies.js');
     const P2 = { pos: [0, 0, 0], yaw: 0, expr: 'neutral' };
-    const shown = tidyFeet => { const S = makeStick({ ...bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, 'adult'), tidyFeet });
+    const shown = tidyFeet => { const S = makeFigure({ ...bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, 'adult'), tidyFeet });
       const v = () => { const l = []; S.root.traverse(m => { if (m.isMesh) l.push(m.visible); }); return l; };
       S.pose(P2); const a = v(); S.pose2({ ...P2, legR: { foot: [0.2, 0.05, 0.1], pitch: -15 } }); const b = v(); S.pose(P2); return [a, b, v()]; };
     const [tA, tB, tC] = shown(true), [pA, pB, pC] = shown(false);
