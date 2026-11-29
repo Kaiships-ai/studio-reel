@@ -151,10 +151,9 @@ test('lookOf reads hair: null as no hair', () => {
 
 test('a catalog refuses an outfit layer whose dresser it does not hold; a Look wearing a costume list in body wears it in its slots', () => {
   assert.throws(() => defineCatalog({ ...CATALOG, parts: Object.values(CATALOG.parts), dressers: CATALOG.dressers.filter(d => d.name !== 'hoodie') }), /hoodie is put on by hoodie, not one of costume, wardrobe/);
-  const fig = createFigure({ ...side(), body: { ...BODY, costume: ['cap:police'] } }, CATALOG);
-  assert.deepEqual([fig.look.body.costume, fig.look.parts.hat.part, fig.look.layers], [undefined, 'cap', ['hat']]);
-  fig.dispose();
-  assert.throws(() => createFigure({ ...side({ ...BODY, costume: ['cap:police'] }), body: { ...BODY, costume: ['hat:flat'] } }, CATALOG), e => e instanceof LookError && e.field === 'parts.hat');
+  const look = parseLook({ ...side(), body: { ...BODY, costume: ['cap:police'] } }, CATALOG);
+  assert.deepEqual([look.body.costume, look.parts.hat.part, look.layers], [undefined, 'cap', ['hat']]);
+  assert.throws(() => parseLook({ ...side({ ...BODY, costume: ['cap:police'] }), body: { ...BODY, costume: ['hat:flat'] } }, CATALOG), e => e instanceof LookError && e.field === 'parts.hat');
 });
 
 test('the perf-swap schedule: every step a real change, warm on the warm cache, cold on a new one', async () => {
