@@ -1,7 +1,10 @@
 // The Tủ's stage: one GL canvas that draws the live figure, and the tile thumbnails between its frames (the same renderer,
 // so a thumbnail compiles nothing the figure did not and the figure's next frame is drawn before the browser paints).
 //   const st = await openStage(host)        the canvas goes in host, drawn at W x H and scaled by css
-//   st.show(S)                              S (a figure's fig.S) drawn standing, its whole body framed
+//   st.show(S, Q?)                          S (a figure's fig.S) drawn standing, its whole body framed; with a pose Q (a
+//                                           Puppet clip frame) drawn in it, framed on where it stands at its standing height;
+//                                           the face is drawn at t 0 either way (faces.js redraws only on a new key, which holds
+//                                           no t: a t per frame would leave the eyes where an earlier frame put them)
 //   st.thumb(S, view, hide)                 S drawn alone ('head' or 'body' framing) while hide (the live figure's root) is
 //                                           hidden, as a small jpeg data URL
 //   st.sync()                               waits for the GPU to finish the frame (one pixel read back)
@@ -11,7 +14,8 @@ import { createStage, lin } from '#engine/look.js';
 import { useFaceStyle } from '#engine/facestyles/index.js';
 
 export const W = 720, H = 480, THUMB = 132;
-export const POSE = { neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, armR: { raise: 30 } };
+// (pos and yaw put the figure back where it stands after a Puppet clip walked or turned it)
+export const POSE = { pos: [0, 0, 0], yaw: 0, neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, armR: { raise: 30 } };
 const toB = v => [v.x, -v.z, v.y], DIR = new THREE.Vector3(0.35, 0.05, 1).normalize(), TAN = 18 / 50;   // (setCamera's 50 mm lens on a 36 mm tall sensor: tan of half the vertical view)
 const GRADE = { exp: 1, lift: 0, sat: 1, haze: 0, sky: false, air: false };
 
@@ -28,23 +32,30 @@ export async function openStage(host) {
   // would take the programs the next outfit needs with it. One extra use per program keeps it while the Tủ is open
   const pinned = new Set(), pin = () => { for (const p of stage.renderer.info.programs) if (!pinned.has(p)) { pinned.add(p); p.usedTimes++; } };
   // the camera framed on S: the whole body (its head's height decides how far back) or the head alone
-  const draw = (S, view) => {
-    S.pose2(POSE); S.root.updateMatrixWorld(true);
-    const head = S.parts.head.getWorldPosition(new THREE.Vector3());
-    // h: the height framed, the head's centre plus what a head larger than the default puts above it (its ball's extra radius,
-    // 1.6x for the hair on it), so Thiết kế's Cỡ đầu 150 is not cut by the frame's top; a default head frames as before
-    const hk = S.spec?.headScale ?? 1, h = head.y + (hk > 1 ? 1.6 * (headBall(S).max.y - head.y) * (1 - 1 / hk) : 0);
+  // (a clip's pose is framed on the figure's place at its standing height: a body sitting or lying keeps the camera still)
+  // h: the height framed, the head's centre plus what a head larger than the default puts above it (its ball's extra radius,
+  // 1.6x for the hair on it), so Thiết kế's Cỡ đầu 150 is not cut by the frame's top; a default head frames as before
+  const heightOf = (S, head) => { const hk = S.spec?.headScale ?? 1; return head.y + (hk > 1 ? 1.6 * (headBall(S).max.y - head.y) * (1 - 1 / hk) : 0); };
+  const headAt = S => { S.root.updateMatrixWorld(true); return S.parts.head.getWorldPosition(new THREE.Vector3()); };
+  const tall = new WeakMap(), stand = S => { const head = headAt(S); tall.set(S, { y: head.y, h: heightOf(S, head) }); };
+  const cost = {};   // the last draw's phases in ms (the perf bench reads them)
+  const draw = (S, view, Q = null) => {
+    const t0 = performance.now();
+    if (Q && !tall.has(S)) { S.pose2(POSE); stand(S); }   // (once a figure: its standing height, whatever it played before)
+    S.pose2(Q ?? POSE); if (!Q) stand(S); const at = headAt(S), t1 = performance.now();
+    const T = tall.get(S), head = Q ? S.root.getWorldPosition(new THREE.Vector3()).setY(T.y) : at, h = T.h;
     const aim = view === 'head' ? head.clone().setY(head.y + 0.02) : head.clone().setY(h * 0.53);
     const cam = aim.clone().addScaledVector(DIR, view === 'head' ? 1.05 : 1.15 * (h + 0.22) / (2 * TAN));
     stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(DIR.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
-    S.face({ t: 0, expr: 'neutral', cam: toB(cam) });
+    const t2 = performance.now(); S.face({ t: 0, expr: 'neutral', cam: toB(cam) }); const t3 = performance.now();
     stage.scene.updateMatrixWorld(true); stage.render({ grade: GRADE }); pin();
+    Object.assign(cost, { poseMs: t1 - t0, lightMs: t2 - t1, faceMs: t3 - t2, renderMs: performance.now() - t3 });
   };
   const small = document.createElement('canvas'); small.width = small.height = THUMB;
   return {
-    stage, canvas,
+    stage, canvas, cost,
     add: o => stage.scene.add(o),
-    show: S => draw(S, 'body'),
+    show: (S, Q) => draw(S, 'body', Q),
     thumb(S, view, hide) {
       if (hide) hide.visible = false;
       try {

@@ -47,6 +47,7 @@
 //     (a range input's events, one value a frame): the frame's work (the live apply, the stage drawn, the GPU synced) on the dressed start and
 //     on a bare figure -> perf-quay-design.json; exit 1 when a control's p95 is over 16 ms or a frame applied nothing
 //   node styles/stick-man/tools/run/lookbench.mjs design-video --out <dir>   GPU: Q2-review.mp4, Kai designing one character from a preset (about 45 s)
+//   node styles/stick-man/tools/run/lookbench.mjs puppet-lanes | perf-quay-puppet | puppet-video --out <dir>   GPU: the Quầy's Puppet (tools/run/puppetlanes.mjs says what each writes)
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
 import { execFileSync } from 'node:child_process';
@@ -56,6 +57,7 @@ import { APPROVALS, GOLDEN, fingerprintAll, judge, readJSON, stickBuilder } from
 import { SCORES } from './codescore.mjs';
 import { swapAll } from '../../../../test/unit/hair-swap.mjs';
 import { PERF_SLIDERS } from './sliders.js';
+import { puppetRuns } from './puppetlanes.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PAGE = 'styles/stick-man/tools/run/lookbench.html';
@@ -714,6 +716,6 @@ async function serve() {
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));
 }
 
-const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo, 'perf-idle': perfIdle, 'perf-slider': perfSlider, 'quay-lanes': quayLanes, 'perf-quay-closet': perfQuayCloset, 'quay-video': quayVideo, 'design-lanes': designLanes, 'perf-quay-design': perfQuayDesign, 'design-video': designVideo };
+const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes, 'drape-video': drapeVideo, 'perf-idle': perfIdle, 'perf-slider': perfSlider, 'quay-lanes': quayLanes, 'perf-quay-closet': perfQuayCloset, 'quay-video': quayVideo, 'design-lanes': designLanes, 'perf-quay-design': perfQuayDesign, 'design-video': designVideo, ...puppetRuns({ withPage, out, A, sha, ROOT, stats, run }) };
 if (RUN[cmd]) await RUN[cmd]();
 else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }

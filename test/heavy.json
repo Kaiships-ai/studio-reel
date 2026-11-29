@@ -136,6 +136,20 @@
   "secs": 5.5,
   "guards": "always"
  },
+ "test/unit/stick-curls-cache.test.mjs": {
+  "secs": 3.6,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/hair-swap.mjs",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-curls-cache.test.mjs"
+  ]
+ },
  "test/unit/stick-drape-cache.test.mjs": {
   "secs": 7.1,
   "guards": [

@@ -3,7 +3,7 @@
 //   shelves(CATALOG)        the shelves the Tủ shows: [{ id, label, groups: [{ id, label, dot, tiles }] }]; a tile is
 //                           { id, kind, value, label, sub?, view, slot?, badge? } and tilePatch(tile, look) the patch it applies
 //   mountCloset(root, query)    the page (quay/index.html): the live figure, the body switcher, the shelves, the design pane,
-//                               every state
+//                               every state; its ◎ Puppet button opens the Puppet pane (quay/puppet.js) on the same figure
 // The kinds of tile: body (a body type), style (a toon hair style), draft (a draft hair style: the catalog refuses it, so a
 // click shows the refused state), part (a hair or head part), outfit (a look of the costume sheet)
 import { HAIR_DRAFTS } from '#kit/cast/hair.js';
@@ -71,20 +71,21 @@ export async function mountCloset(root, Q) {
   const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js');
   const { mergeLook, LookError } = await import('#engine/figure/look.js'), { CATALOG, measureFigure } = await import('#kit/cast/catalog.js');
   const { lookOf } = await import('#kit/cast/legacy.js'), { SETTLES } = await import('#kit/cast/drape.js'), { openStage, headBall } = await import('./stage.js');
-  const { toonHair } = await import('#kit/cast/hair.js'), { disposeTree } = await import('#engine/cast.js'), { inspect } = await import('#engine/figure/inspect.js');
+  const { toonHair } = await import('#kit/cast/hair.js'), { disposeTree } = await import('#engine/cast.js'), { inspect } = await import('#engine/figure/inspect.js'), { mountPuppet } = await import('./puppet.js');
   const { parseLook } = await import('#engine/figure/look.js');
   const SH = shelves(CATALOG), tiles = SH.flatMap(s => s.groups.flatMap(g => g.tiles)), byId = Object.fromEntries(tiles.map(t => [t.id, t]));
   const START = mergeLook({ name: 'Spoony', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }, byId['outfit:doctor'].patch);
   const $ = s => root.querySelector(s);
   const PRESETS = presets(CATALOG, parseLook(START, CATALOG));
-  const M = { look: null, tab: Q.get('tab') === 'design' ? 'design' : 'closet', drag: null, done: null, note: null, shelf: 'hair', focus: null, busy: { text: 'Đang dựng nhân vật', long: true }, err: null, ms: null, opaque: null, empty: Q.get('empty') === '1', ov: false, ready: false };
+  const M = { look: null, tab: ['design', 'puppet'].includes(Q.get('tab')) ? Q.get('tab') : 'closet', drag: null, done: null, note: null, shelf: 'hair', focus: null, busy: { text: 'Đang dựng nhân vật', long: true }, err: null, ms: null, opaque: null, empty: Q.get('empty') === '1', ov: false, ready: false };
   const thumbs = new Map(), clicks = [], sewn = new Set();
-  let fig = null, S0 = null, st = null;
+  let fig = null, S0 = null, st = null, pup = null;
   const look = () => M.look, liveRoot = () => fig?.root ?? S0?.root.parent ?? null;
 
   // ---- the live figure
   const retiring = [], retire = d => retiring.push(d), flush = () => { while (retiring.length) retiring.shift()(); };
-  const show = () => { if (fig || S0) { st.show(fig ? fig.S : S0); flush(); } };
+  const drawLive = () => (pup?.on ? pup.draw() : st.show(fig ? fig.S : S0));
+  const show = () => { if (fig || S0) { drawLive(); flush(); } };
   const build = L => { fig = createFigure(L, CATALOG, { retire }); st.add(fig.root); M.look = fig.look; show(); };
   // a draped outfit is cut and settled once per body and girth (kit/cast/drape.js SETTLES): the first time this session
   // it is slow, so the click shows the long state first
@@ -114,7 +115,8 @@ export async function mountCloset(root, Q) {
     finally { S.root.removeFromParent(); drop(); const k = drapeKey(L); if (k) sewn.add(k); show(); }
   };
   let pumping = false, quiet = 0, idle = [];
-  const pending = () => { const first = SH.find(s => s.id === M.shelf), order = [...(first ? [first] : []), ...SH.filter(s => s !== first)];
+  // (while a clip plays only the body switcher's five: a thumbnail drawn between its frames stalls one)
+  const pending = () => { const first = SH.find(s => s.id === (M.tab === 'puppet' ? 'body' : M.shelf)), order = M.tab === 'puppet' ? [first] : [...(first ? [first] : []), ...SH.filter(s => s !== first)];
     return order.flatMap(s => s.groups.flatMap(g => g.tiles)).filter(t => !thumbs.has(thumbKey(t))); };
   const pump = () => {
     if (pumping || !M.ready) return; pumping = true;
@@ -137,14 +139,15 @@ export async function mountCloset(root, Q) {
   const side = () => `<div class="brand">Tủ của Spoony</div><div class="grp first">Quán</div>${['Tổng quan quán', 'Thực đơn', 'Công thức'].map(n => `<button class="nav" disabled title="chưa nối">${n}</button>`).join('')}<button class="nav on" aria-current="page">Tủ nguyên liệu<span class="c">${tiles.length} món</span></button>`;
   const switcher = () => byShelf('body').groups[0].tiles.map(t => { const on = !M.empty && worn(t, look()); return `<button class="swc ${on ? 'on' : ''}" data-pick="${esc(t.id)}" ${on ? 'aria-pressed="true"' : ''} ${M.opaque || !M.ready || M.busy ? 'disabled' : ''}>${imgOf(t)}<span>${esc(t.label)}</span></button>`; }).join('');
   const byShelf = id => SH.find(s => s.id === id);
-  const bub = () => M.busy ? `${esc(M.busy.text)}…` : M.err ? 'bị từ chối · nhân vật giữ nguyên' : M.opaque ? 'chỉ xem'
+  const bub = () => M.busy ? `${esc(M.busy.text)}…` : M.err ? 'bị từ chối · nhân vật giữ nguyên' : pup?.on ? pup.bubble() : M.opaque ? 'chỉ xem'
     : M.drag ? (M.drag.live ? `đang kéo ${esc(M.drag.label)} · đổi từng khung` : `đang kéo ${esc(M.drag.label)} · áp khi thả chuột`) : M.done ? `✓ ${esc(M.done)}` : M.ms != null ? `✓ đổi trong ${M.ms} ms` : '';
-  const tools = () => `<button class="btn ${M.tab === 'design' ? 'on' : ''}" data-design aria-pressed="${M.tab === 'design'}" ${M.ready && !M.busy ? '' : 'disabled'}>✎ Thiết kế</button><button class="btn" disabled title="Q3: chưa nối">◎ Puppet</button><button class="btn" data-sheet ${M.ready ? '' : 'disabled'}>Xem cả kệ</button><button class="btn" disabled title="chưa nối">Cỡ &amp; khung</button>`;
+  const tools = () => `<button class="btn ${M.tab === 'design' ? 'on' : ''}" data-design aria-pressed="${M.tab === 'design'}" ${M.ready && !M.busy ? '' : 'disabled'}>✎ Thiết kế</button><button class="btn ${M.tab === 'puppet' ? 'on' : ''}" data-puppet aria-pressed="${M.tab === 'puppet'}" ${M.ready && !M.empty && !M.busy ? '' : 'disabled'}>◎ Puppet</button><button class="btn" data-sheet ${M.ready ? '' : 'disabled'}>Xem cả kệ</button><button class="btn" disabled title="chưa nối">Cỡ &amp; khung</button>`;
   const row = (k, v) => `<div><span class="k">${k}</span><span>${v}</span></div>`;
   const detail = () => {
     if (M.err) { const e = M.err; return `<div class="detail err"><h4>${esc(e.title)} <span class="st miss">bị từ chối</span></h4>${row('Trường', `<code>${esc(e.field)}</code>`)}${row('Cho phép', esc(e.allowed))}${row('Vì sao', esc(e.why))}${row('Nhân vật', 'giữ như cũ, chưa đổi gì')}</div>`; }
     if (M.empty) return `<div class="detail"><h4>Chọn một dáng ở trên</h4><div class="mu">Tủ cần một nhân vật để mặc thử. Bấm một dáng (adult, heavy…) là bắt đầu.</div></div>`;
     if (M.opaque) return `<div class="detail"><h4>«${esc(M.opaque)}» <span class="ro">🔒 chỉ xem</span></h4>${row('Mở từ', 'phim cũ, trước khi có danh mục')}${row('Vì sao khoá', 'tóc là một hàm chưa gắn thẻ (<code>legacy:closure</code>), Quầy không biết đổi nó thế nào')}${row('Muốn sửa', 'dựng lại nhân vật từ các món trong tủ')}</div>`;
+    if (pup?.on) return pup.detail();
     const t = byId[M.focus];
     if (!t) return `<div class="detail"><h4>Bấm một ô trong kệ</h4><div class="mu">Nhân vật mặc ngay, không cần bấm lưu. Ở đây sẽ hiện trạng thái, file nguồn và món nào đang dùng.</div></div>`;
     const P = t.kind === 'part' ? CATALOG.parts[t.value] : null, ms = M.ms != null ? row('Vừa đổi', `${M.ms} ms, từ bấm tới khung kế`) : '';
@@ -158,7 +161,7 @@ export async function mountCloset(root, Q) {
     const head = L && ['head', 'eyes'].map(s => L.parts[s] && CATALOG.parts[L.parts[s].part]?.label).filter(Boolean).join(', ');
     const hair = L?.parts.hair ? (L.parts.hair.part === 'toonHair' ? L.parts.hair.params.style : CATALOG.parts[L.parts.hair.part]?.label ?? L.parts.hair.part) : null;
     const rows = [['Dáng', L && (L.body.motionBody ?? 'adult'), 'motion-lib/bodies.js'], ['Tuổi mặt', L && (L.body.faceAge ?? 'adult'), ''], ['Tóc', M.opaque ? '<code>legacy:closure</code>' : hair && esc(hair), 'kit/cast/parts/hair.js'],
-      ['Mũ', head && esc(head), 'kit/cast/parts/head.js'], ['Quần áo', L && (o ? esc(o.label) : (L.layers ?? []).length ? esc(L.layers.join(', ')) : null), 'kit/cast/catalog.js'], ['Chuyển động', null, '']];
+      ['Mũ', head && esc(head), 'kit/cast/parts/head.js'], ['Quần áo', L && (o ? esc(o.label) : (L.layers ?? []).length ? esc(L.layers.join(', ')) : null), 'kit/cast/catalog.js'], ['Chuyển động', L && pup?.clipName() && esc(pup.clipName()), 'motion-lib/']];
     const n = rows.filter(r => r[1]).length;
     return `<div class="lh">Đang mặc gì · ${n}/${rows.length + 3} lớp</div><div class="gh2">Nhân vật</div><div class="lays">${rows.map(([k, v, src]) => `<div class="lay"><span class="k">${k}</span><span class="v">${v || mu}</span>${v && src ? `<code>${src}</code>` : ''}</div>`).join('')}</div>
       <div class="gh2">Thế giới</div><div class="lays">${['Đồ vật', 'Bối cảnh', 'Tiếng'].map(k => `<div class="lay"><span class="k">${k}</span><span class="v">${mu}</span></div>`).join('')}</div>`;
@@ -183,7 +186,8 @@ export async function mountCloset(root, Q) {
   const sheet = () => { const s = byShelf(M.shelf); return `<div class="box"><div class="hd"><h3>Kệ ${esc(s.label)} · ${count(s)} món</h3><button class="btn" data-close>✕ Đóng</button></div><div class="sheet">${s.groups.flatMap(g => g.tiles).map(t => `<button data-pick="${esc(t.id)}" ${locked() || M.busy ? 'disabled' : ''}>${imgOf(t)}<span>${esc(t.label)}</span></button>`).join('')}</div></div>`; };
   const paint = () => {
     $('#side').innerHTML = side(); $('#sw').innerHTML = switcher(); $('#tools').innerHTML = tools(); $('#det').innerHTML = detail(); $('#lay').innerHTML = layers();
-    $('#ph').innerHTML = M.tab === 'design' ? designHead() : tabs(); const pb = $('#pb'), sc = pb.scrollTop; pb.innerHTML = M.tab === 'design' ? designBody() : shelfBody(); pb.scrollTop = sc;
+    $('#ph').innerHTML = M.tab === 'design' ? designHead() : pup?.on ? pup.head() : tabs(); const pb = $('#pb'), sc = pb.scrollTop; pb.innerHTML = M.tab === 'design' ? designBody() : pup?.on ? pup.body() : shelfBody(); pb.scrollTop = sc;
+    $('#tport').innerHTML = pup?.on ? pup.transport() : '';
     const b = $('#bub'); b.innerHTML = bub(); b.className = `bub${M.err ? ' err' : ''}`;
     $('#busybar').hidden = !M.busy?.long; $('#empty').hidden = !M.empty; $('#gl')?.toggleAttribute('hidden', M.empty);
     const ov = $('#ov'); ov.classList.toggle('open', M.ov); ov.innerHTML = M.ov ? sheet() : '';
@@ -213,7 +217,7 @@ export async function mountCloset(root, Q) {
     const patch = tilePatch(t, look()), L2 = mergeLook(look(), patch), slow = slowFor(L2);
     M.focus = id; M.err = null; M.ms = null;
     if (slow) { M.busy = { text: t.kind === 'body' ? `Đang may lại đồ cho dáng ${t.value}` : `Đang may ${t.label} lần đầu`, tile: id, long: true }; paint(); await frame2(); }
-    const s0 = performance.now(), r = fig.apply(patch), s1 = performance.now(); if (fig) { st.show(fig.S); st.sync(); }
+    const s0 = performance.now(), r = fig.apply(patch), s1 = performance.now(); if (fig) { drawLive(); st.sync(); }
     const s2 = performance.now();
     M.busy = null; quiet = performance.now() + 400;
     if (r.ok) { M.look = fig.look; const k = drapeKey(fig.look); if (k) sewn.add(k); } else M.err = errOf(r, t);
@@ -282,12 +286,13 @@ export async function mountCloset(root, Q) {
   root.innerHTML = `<nav id="side"></nav><main id="main"><h1>Tủ nguyên liệu</h1><p class="sub0">Một nhân vật, mọi món trong tủ.</p>
     <div class="stu"><div class="stu-l"><div class="sw" id="sw" role="group" aria-label="Đổi dáng nhân vật"></div>
       <div id="stgw"><div class="stage" id="stage"><div class="empty" id="empty" hidden><b>Chưa có nhân vật</b><span>Chọn một dáng ở trên</span></div><span class="bub" id="bub"></span><div class="busybar" id="busybar" hidden><i></i></div></div></div>
-      <div class="stage-tools" id="tools"></div><div id="det"></div><div class="layers" id="lay"></div></div>
+      <div id="tport"></div><div class="stage-tools" id="tools"></div><div id="det"></div><div class="layers" id="lay"></div></div>
       <div class="pan"><div class="phd" id="ph"></div><div class="pbody" id="pb"></div></div></div></main><div id="ov"></div>`;
   paint();
   root.addEventListener('click', e => {
-    const b = e.target.closest('[data-pick],[data-shelf],[data-sheet],[data-close],[data-design],[data-pre],[data-save]'); if (!b || b.disabled) return;
-    if ('design' in b.dataset) { flushLive(); M.tab = M.tab === 'design' ? 'closet' : 'design'; M.err = null; M.note = null; M.drag = null; paint(); pump(); }
+    const b = e.target.closest('[data-pick],[data-shelf],[data-sheet],[data-close],[data-design],[data-pre],[data-save],[data-puppet]'); if (!b || b.disabled) return;
+    if ('design' in b.dataset) { flushLive(); if (pup.on) pup.close(); M.tab = M.tab === 'design' ? 'closet' : 'design'; M.err = null; M.note = null; M.drag = null; paint(); show(); pump(); }
+    else if ('puppet' in b.dataset) { flushLive(); M.tab = M.tab === 'puppet' ? 'closet' : 'puppet'; M.err = null; M.note = null; M.drag = null; if (M.tab === 'puppet') pup.open(); else pup.close(); paint(); show(); pump(); }
     else if (b.dataset.pre) preset(b.dataset.pre);
     else if ('save' in b.dataset) save();
     else if (b.dataset.shelf) { M.shelf = b.dataset.shelf; M.err = null; paint(); pump(); }
@@ -312,7 +317,11 @@ export async function mountCloset(root, Q) {
     if (Q.get('look')) try { L0 = parseLook(JSON.parse(Q.get('look')), CATALOG); } catch (e) { console.error('look: not a Look', e); M.err = { title: 'Không mở được Look', field: e.field ?? 'look', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; }
     build(L0);
   }
-  show(); M.busy = null; M.ready = true; paint(); pump();
+  pup = await mountPuppet({ root, st, THREE, cat: CATALOG, query: Q, S: () => (fig ? fig.S : S0), look, opaque: () => !!M.opaque, locked: () => !M.ready || M.empty || !!M.busy,
+    shelfLabel: () => byShelf(M.shelf).label, repaint: () => paint() });
+  M.busy = null; M.ready = true;
+  if (M.tab === 'puppet') { if (M.empty) M.tab = 'closet'; else pup.open(); }
+  show(); paint(); pump();
 
   // ---- what the lanes read (tools/run/lookbench.mjs quay-lanes, perf-quay-closet)
   const imgData = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
@@ -320,7 +329,7 @@ export async function mountCloset(root, Q) {
     x.drawImage(A, 0, 0); const pa = x.getImageData(0, 0, A.width, A.height).data; x.drawImage(B, 0, 0); const pb = x.getImageData(0, 0, A.width, A.height).data;
     let n = 0; for (let i = 0; i < pa.length; i += 4) if (pa[i] !== pb[i] || pa[i + 1] !== pb[i + 1] || pa[i + 2] !== pb[i + 2]) n++; return n; };
   Object.assign(window, {
-    __pick: id => pick(id), __clicks: clicks,
+    __pick: id => pick(id), __clicks: clicks, __puppet: pup.lanes, __tab: () => M.tab,
     __design: { controls: () => ctrls(), presets: () => PRESETS.map(p => ({ id: p.id, look: p.look })), slide, release, typed, preset, openLook, json: lookJson, frames,
       // n drag frames on control id, one value a frame from where it stands (a bounce between its ends), as the browser sends a
       // range input's events: each frame's work (the live apply and its draw, GPU synced) and the frame interval
@@ -342,12 +351,16 @@ export async function mountCloset(root, Q) {
       counts: Object.fromEntries([...root.querySelectorAll('[data-count]')].map(el => [el.dataset.count, +el.textContent])) }),
     __shelves: () => SH.map(s => ({ id: s.id, count: count(s), tiles: s.groups.flatMap(g => g.tiles.map(t => t.id)) })),
     __thumbsIdle: () => new Promise(ok => { if (!pumping && !pending().length) ok(); else { idle.push(ok); pump(); } }),
-    // the live figure beside a fresh build of its Look: no part cache shared, no drape settle read (pixels that differ)
+    // the live figure beside a fresh build of its Look (in the Puppet's pose while it is open): no part cache shared, no drape
+    // settle read (pixels that differ)
     __fresh: async (pics = false) => {
       const a = window.__grab(), cache = new PartCache(); let f;
+      const faceOf = S => ({ key: S.faceStats?.key, slide: S.faceSlide, roll: S.faceRoll, head: S.parts.head.matrixWorld.elements.map(x => +x.toFixed(5)).join() });
+      const fa = faceOf(fig.S);
       SETTLES.on = false;
-      try { f = createFigure(look(), CATALOG, { cache }); st.add(f.root); fig.root.visible = false; st.show(f.S); } finally { SETTLES.on = true; }
-      const b = st.grab(); f.root.removeFromParent(); f.dispose(); cache.clear(); fig.root.visible = true; show();
+      try { f = createFigure(look(), CATALOG, { cache }); st.add(f.root); fig.root.visible = false; if (pup.on) pup.draw(f.S); else st.show(f.S); } finally { SETTLES.on = true; }
+      const b = st.grab(), fb = faceOf(f.S); f.root.removeFromParent(); f.dispose(); cache.clear(); fig.root.visible = true; show();
+      window.__freshPair = [a, b]; window.__freshFace = [fa, fb];
       return pics ? { n: await diff(a, b), a, b } : diff(a, b);
     },
   });
