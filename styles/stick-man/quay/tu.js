@@ -198,15 +198,17 @@ export async function mountTu(root, Q) {
     const patch = tilePatch(t, look()), L2 = mergeLook(look(), patch), slow = slowFor(L2);
     M.focus = id; M.err = null; M.ms = null;
     if (slow) { M.busy = { text: t.kind === 'body' ? `Đang may lại đồ cho dáng ${t.value}` : `Đang may ${t.label} lần đầu`, tile: id, long: true }; paint(); await frame2(); }
-    const s0 = performance.now(), r = fig.apply(patch); show(); st.sync();
-    const applyMs = Math.round((performance.now() - s0) * 10) / 10;
+    const s0 = performance.now(), r = fig.apply(patch), s1 = performance.now(); if (fig) { st.show(fig.S); st.sync(); }
+    const s2 = performance.now();
     M.busy = null; quiet = performance.now() + 400;
     if (r.ok) { M.look = fig.look; const k = drapeKey(fig.look); if (k) sewn.add(k); } else M.err = errOf(r, t);
     if (slow) paint(); else mark();
-    const frameMs = await new Promise(ok => requestAnimationFrame(() => ok(Math.round((performance.now() - t0) * 10) / 10)));
+    const s3 = performance.now(), s4 = await new Promise(ok => requestAnimationFrame(() => ok(performance.now()))), ms = x => Math.round(x * 10) / 10, frameMs = ms(s4 - t0);
+    // (the figure an outfit replaced is disposed after the frame that drew its successor: createFigure retire)
+    flush();
     if (r.ok) { M.ms = frameMs; $('#bub').innerHTML = bub(); $('#det').innerHTML = detail(); }
     pump();
-    return { id, ok: r.ok, error: r.error, field: r.field, plan: r.plan && { cost: r.plan.cost, steps: r.plan.steps.length }, slow, applyMs, frameMs };
+    return { id, ok: r.ok, error: r.error, field: r.field, plan: r.plan && { cost: r.plan.cost, steps: r.plan.steps.length }, slow, frameMs, parts: { wait: ms(s0 - t0), apply: ms(s1 - s0), draw: ms(s2 - s1), page: ms(s3 - s2), toFrame: ms(s4 - s3) } };
   }
 
   // ---- the frame of the page, then the stage

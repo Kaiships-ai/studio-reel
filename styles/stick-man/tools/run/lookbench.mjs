@@ -497,7 +497,8 @@ async function perfQuayTu() {
   });
   const bad = rows.filter(r => !r.ok), all = stats(rows.map(r => r.frameMs)), by = k => stats(rows.filter(r => r.shelf === k).map(r => r.frameMs));
   const report = { sha: sha(), machine: os.hostname(), reps, metric: 'click event to the next frame (tu.js pick: fig.apply, the stage drawn, the GPU synced, the page marked)', click: all, toc: by('toc'), quanao: by('quanao'),
-    worst: [...rows].sort((a, b) => b.frameMs - a.frameMs).slice(0, 5).map(r => `${r.id} ${r.frameMs} ms (apply ${r.applyMs})`), refused: bad.map(r => `${r.id}: ${r.error}`), rule: 'click p95 under 100 ms' };
+    parts: Object.fromEntries(['wait', 'apply', 'draw', 'page', 'toFrame'].map(k => [k, stats(rows.map(r => r.parts[k]))])),
+    worst: [...rows].sort((a, b) => b.frameMs - a.frameMs).slice(0, 8).map(r => `${r.id} ${r.frameMs} ms ${JSON.stringify(r.parts)}`), refused: bad.map(r => `${r.id}: ${r.error}`), rule: 'click p95 under 100 ms' };
   fs.writeFileSync(path.join(dir, 'perf-quay-tu.json'), JSON.stringify({ ...report, rows }, null, 1) + '\n'); console.log(JSON.stringify(report));
   process.exitCode = all.p95 < 100 && !bad.length ? 0 : 1;
 }
