@@ -781,8 +781,7 @@ export function makeStick(spec) {
   // face only (expression cell, blink, eye slide): the reel runtime sets it after every prop has moved this frame
   // Extra keys: t (frame), age (frames since this expression began), cam (camera, Blender metres: mark cards face it),
   // marks ([[kind, age]] on top of the expression's own; verbs add them through the pose keys x_mark_<kind> = age + 1).
-  // state (acting.js faceStateAt): a continuous face (in-betweened change, visemes, hold drift) drawn instead of expr;
-  // measure: false leaves S.faceStats' mouth and stretch unmeasured (null), as a page that runs no gate does (faces.js)
+  // state (acting.js faceStateAt): a continuous face (in-betweened change, visemes, hold drift) drawn instead of expr; measure: false (faces.js)
   S.face = (P = {}) => {
     const e = EXPR[P.expr] ? P.expr : 'neutral', E = EXPR[e], t = P.t || 0, age = P.age ?? 99;
     const marks = (E.marks || []).filter(([, life]) => !life || age < life).map(([k]) => [k, age]);
