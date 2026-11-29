@@ -12,7 +12,7 @@ import { useFaceStyle } from '#engine/facestyles/index.js';
 
 export const W = 720, H = 480, THUMB = 132;
 export const POSE = { neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, armR: { raise: 30 } };
-const toB = v => [v.x, -v.z, v.y], DIR = new THREE.Vector3(0.35, 0.05, 1).normalize(), TAN = Math.tan(25 * Math.PI / 180);
+const toB = v => [v.x, -v.z, v.y], DIR = new THREE.Vector3(0.35, 0.05, 1).normalize(), TAN = 18 / 50;   // (setCamera's 50 mm lens on a 36 mm tall sensor: tan of half the vertical view)
 const GRADE = { exp: 1, lift: 0, sat: 1, haze: 0, sky: false, air: false };
 
 export async function openStage(host) {
@@ -20,7 +20,7 @@ export async function openStage(host) {
   const stage = createStage({ width: W, height: H, faceInk: true, ao: 0.5, aoRadius: 0.4, shadowRadius: 2, sat: 1.0, con: 1.05, vig: 0, bloom: 0.04, hot: 0.1, ink: 2.4, shafts: 0 });
   stage.scene.background = lin(0.36, 0.38, 0.41); stage.hemi.intensity = 0.5; stage.fill.intensity = 0.4; stage.sun.intensity = 3.0;
   const canvas = stage.renderer.domElement, gl = stage.renderer.getContext(), px = new Uint8Array(4);
-  canvas.id = 'gl'; host.prepend(canvas);
+  canvas.id = 'gl'; canvas.style.width = canvas.style.height = '100%'; host.prepend(canvas);   // (setSize wrote its pixel size inline: the css fits it to the stage)
   // three.js drops a program when the last material on it is disposed: a thumbnail's figure or the figure an outfit replaced
   // would take the programs the next outfit needs with it. One extra use per program keeps it while the Tủ is open
   const pinned = new Set(), pin = () => { for (const p of stage.renderer.info.programs) if (!pinned.has(p)) { pinned.add(p); p.usedTimes++; } };
@@ -28,8 +28,8 @@ export async function openStage(host) {
   const draw = (S, view) => {
     S.pose2(POSE); S.root.updateMatrixWorld(true);
     const head = S.parts.head.getWorldPosition(new THREE.Vector3());
-    const aim = view === 'head' ? head.clone().setY(head.y - 0.03) : head.clone().setY(head.y * 0.53);
-    const cam = aim.clone().addScaledVector(DIR, view === 'head' ? 0.78 : 1.2 * (head.y + 0.22) / (2 * TAN));
+    const aim = view === 'head' ? head.clone().setY(head.y + 0.02) : head.clone().setY(head.y * 0.53);
+    const cam = aim.clone().addScaledVector(DIR, view === 'head' ? 1.05 : 1.15 * (head.y + 0.22) / (2 * TAN));
     stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(DIR.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
     S.face({ t: 0, expr: 'neutral', cam: toB(cam) });
     stage.scene.updateMatrixWorld(true); stage.render({ grade: GRADE }); pin();
