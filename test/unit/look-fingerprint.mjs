@@ -8,15 +8,16 @@
 // --all: every case, the three orders and the reference order's parts each in its own process; --order: the import order of
 // costume.js / hoodie.js / wardrobe.js (only the hoodie cases differ by it, so the other two orders build only those);
 // every case is built by createFigure (engine/figure.js) from its spec's Look, its costume in the Look, as a film's cast is;
-// --via json: built again from that figure's Look sent through JSON; --part k/n: every n-th case from k; --only <regex>: the cases it names; --mutate coral: PALETTES.coral.main[0] += 0.01 (the
+// --via json: built again from that figure's Look sent through JSON; --via cast: only the spec cases, each cast as a film's act
+// casts it (engine/play.js castFigure: makeStick, then HOOKS.costume on the kit's catalog); --part k/n: every n-th case from k; --only <regex>: the cases it names; --mutate coral: PALETTES.coral.main[0] += 0.01 (the
 // test's control); --write: add cases missing from test/golden/looks.json (never rewrites a recorded hash: a changed look
 // needs Kai's row in approvals.json)
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ShaderLib } from 'three';
+import { Group, ShaderLib } from 'three';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const GOLDEN = join(ROOT, 'test/golden/looks.json'), APPROVALS = join(ROOT, 'test/golden/approvals.json');
@@ -116,19 +117,27 @@ export function hashFigure(S, group) {
 }
 
 // the one place these harnesses build a figure (a recording document first, so its canvases are hashed), from the engine of
-// any checkout since createFigure (C3): the fingerprint, the in-place swaps (hair-swap.mjs), the rebake test, the bench's
-// perf probe. A spec's figure as a film's cast is built, its Look through the catalog with nothing refused (MEASURE; an older
-// catalog has no check to leave out), its costume put on
+// any checkout: the fingerprint, the in-place swaps (hair-swap.mjs), the rebake test, the bench's perf probe. A spec's figure
+// as a film's cast is built (kit/cast/catalog.js measureFigure); a checkout from before it builds makeStick and puts the
+// costume on through its catalog's putOn when it has one. { fresh: true }: a cache of its own, so a timed build misses it
 export async function stickBuilder(root = ROOT) {
   globalThis.document ??= recordingDocument();
-  (await import(pathToFileURL(join(root, 'styles/stick-man/tools/gates/cordjump.mjs')).href)).serveRoot();   // the hoodie's .glb
-  const { createFigure } = await import(pathToFileURL(join(root, 'styles/stick-man/engine/figure.js')).href);
-  const { CATALOG, MEASURE = CATALOG } = await import(pathToFileURL(join(root, 'styles/stick-man/kit/cast/catalog.js')).href);
-  return spec => createFigure(MEASURE.lookOf(spec), MEASURE).S;
+  const S_ = p => import(pathToFileURL(join(root, 'styles/stick-man', p)).href);
+  (await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
+  const catalog = existsSync(join(root, 'styles/stick-man/kit/cast/catalog.js')) ? await S_('kit/cast/catalog.js') : {};
+  if (catalog.measureFigure) {
+    const { PartCache } = await S_('engine/figure/cache.js');
+    return (spec, { fresh = false } = {}) => catalog.measureFigure(spec, fresh ? { cache: new PartCache() } : undefined);
+  }
+  const { makeStick } = await S_('engine/cast.js');
+  return spec => {
+    if (!catalog.putOn || !spec.costume?.length) return makeStick(spec);
+    const { costume, ...bare } = spec, S = makeStick(bare); catalog.putOn(S, costume, { group: new Group() }); return S;
+  };
 }
 
 // every case on this checkout under one import order, in this process (the import order is module state: one per process)
-export const VIAS = ['figure', 'json'];
+export const VIAS = ['figure', 'json', 'cast'];
 export async function fingerprintCases({ order = 'wh', part = [0, 1], only = null, mutate = null, via = 'figure' } = {}) {
   if (!VIAS.includes(via)) throw new Error(`--via: one of ${VIAS.join(', ')}`);
   if (!ORDERS.includes(order)) throw new Error(`--order: one of ${ORDERS.join(', ')}`);
@@ -141,7 +150,7 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
   else if (order === 'hw') { await S_('kit/cast/costume.js'); await S_('kit/cast/hoodie.js'); await S_('kit/cast/wardrobe.js'); }
   else { await S_('kit/cast/hoodie.js'); await S_('kit/cast/wardrobe.js'); }
   await S_('kit/cast/rail.js');
-  const { SPECS } = await S_('engine/play.js');
+  const PLAY = await S_('engine/play.js'), { SPECS } = PLAY;
   const { toonHair, HAIR_STYLES } = await S_('kit/cast/hair.js'), { LOOKS } = await S_('kit/cast/sheetcells.js');
   const { EXPRESSION_NAMES } = await S_('engine/expressions.js'), { useFaceStyle } = await S_('engine/facestyles/index.js');
   const { play } = await import(pathToFileURL(join(ROOT, 'test/unit/wardrobe-measure.mjs')).href);
@@ -155,7 +164,12 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
     return { S: fig.S, group: fig.group };
   };
   const dressed = make, rigged = async b => make((await rigStick(b)).S.spec).S;
-  const todo = order !== 'wh' ? [] : [
+  const cast = n => {
+    const kit = PLAY.HOOKS.catalog; PLAY.HOOKS.catalog = CATALOG;
+    // the act's group holds the figure and what its costume put beside it; the fingerprint takes that second part alone
+    try { const group = new Group(), S = PLAY.castFigure(n, { spec: n }, {}, group); group.remove(S.root); return { S, group }; } finally { PLAY.HOOKS.catalog = kit; }
+  };
+  const todo = order !== 'wh' ? [] : via === 'cast' ? Object.keys(CATALOG.cast).map(n => [`spec:${n}`, () => cast(n)]) : [
     ...BODIES.map(b => [`body:${b}`, () => rigged(b)]),
     ...BODIES.map(b => [`face:${b}`, async () => {
       const S = await rigged(b);
@@ -167,7 +181,7 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
     ...LOOKS.slice(0, 3).map(([n, list]) => [`look:${n}@walk`, () => play(list, 'adult', 'walk', { to: 12, make })]),
     ...Object.keys(CATALOG.cast).map(n => [`spec:${n}`, () => { const spec = SPECS[n] ?? EXTRAS[n]; return dressed(spec, spec.costume); }]),
   ];
-  todo.push(...HOODIES.map(([n, list]) => [`${n}@${order}`, () => play(list, 'adult', 'stand', { to: 4, make })]));
+  if (via !== 'cast') todo.push(...HOODIES.map(([n, list]) => [`${n}@${order}`, () => play(list, 'adult', 'stand', { to: 4, make })]));
   const cases = {}, ms = {};
   for (const [i, [name, build]] of todo.entries()) {
     if (i % part[1] !== part[0] || (only && !only.test(name))) continue;

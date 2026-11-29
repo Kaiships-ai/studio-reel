@@ -28,10 +28,11 @@ export const sharedHash = SHARED => sha(JSON.stringify(Object.entries(SHARED).ma
   ? [v.color.getHexString(), v.side, v.opacity, v.transparent, v.visible, v.version]
   : Object.entries(v.value !== undefined ? { value: v } : v).map(([u, x]) => [u, x.value?.toArray?.() ?? x.value])])));
 
-// the geometries, materials and textures a hair group owns (what a swap must free), SHARED's materials left out
+// the geometries, materials and textures a hair group owns (what a swap must free): SHARED's materials and the part cache's
+// shapes left out (engine/figure/cache.js frees those, once no figure wears them)
 const ownedBy = (group, shared) => {
   const out = new Set();
-  group.traverse(o => { if (o.geometry) out.add(o.geometry);
+  group.traverse(o => { if (o.geometry && !o.geometry.userData.cached) out.add(o.geometry);
     for (const m of [o.material].flat()) if (m && !shared.includes(m)) { out.add(m); for (const v of Object.values(m)) if (v?.isTexture) out.add(v); } });
   return [...out];
 };

@@ -193,9 +193,8 @@ async function rig() {
   const cast = await import('#engine/cast.js'), body = await import('#engine/body.js'), { toPose } = await import('#engine/motion.js');
   await import('#motion-lib/props.js'); const { bodySpec } = await import('#motion-lib/bodies.js'), { propPlan } = await import('#engine/propobj.js');
   (await import('./cordjump.mjs')).serveRoot();   // the hoodie's .glb, which the catalog loads
-  const { createFigure } = await import('#engine/figure.js'), { MEASURE } = await import('#kit/cast/catalog.js');
-  // a spec's figure as a film's cast is built (its Look through the catalog), with nothing refused: these harnesses measure the pairs the fits table holds
-  const stickOf = spec => createFigure(MEASURE.lookOf(spec), MEASURE).S;
+  // a spec's figure as a film's cast is built, with nothing refused: these harnesses measure the pairs the fits table holds
+  const { measureFigure: stickOf } = await import('#kit/cast/catalog.js');
   return (RIG = { cast, stickOf, PHYS: body.PHYS, toPose, bodySpec, propPlan, THREE: await import('three') });
 }
 // a prop's drawn extent in the world (Blender metres): its solid meshes (not a torch's transparent cone)
@@ -210,7 +209,7 @@ function propWorldBox(p) {
 const guard = cap => (cap ? RIG.cast.GUARD : { ...RIG.cast.GUARD, hair: [] });
 export async function rigStick(body = 'adult', cap = false) { const R = await rig(); return { S: R.stickOf(R.bodySpec(guard(cap), body)), PHYS: R.PHYS, toPose: R.toPose }; }
 // a spec's figure, built as rigStick builds its own ({ ...spec, costume } dresses it), once rigStick has run
-export const stickOf = spec => RIG.stickOf(spec);
+export const stickOf = spec => { if (!RIG) throw new Error("stickOf: await rigStick() first (it loads the rig)"); return RIG.stickOf(spec); };
 export const GRIP_CM = 2, PROP_CM = 1;
 // props as scene objects (engine/propobj.js) and the balance solve, per frame (Hot Money ep01: a bag that jumped 20 cm as
 // it was set down, a crate that vanished, a pushing body that leapt 77 cm when a foot lifted):

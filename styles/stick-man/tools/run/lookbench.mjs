@@ -6,7 +6,7 @@
 //   node styles/stick-man/tools/run/lookbench.mjs hair-swap --out <dir>    the 110 in-place hair swaps against fresh builds (headless) -> swaps.json, hair-swap-110.png; exit 1 on a lệch pair
 //   node styles/stick-man/tools/run/lookbench.mjs hairswap --out <dir> [--styles side,afro] [--loops 50]   one figure on the GPU, its toon hair swapped in place to each style in turn -> hair-<style>.png, hairswap.json (with --loops: the live geometry count after each loop)
 //   node styles/stick-man/tools/run/lookbench.mjs lanes --out <dir>      GPU: an in-place change beside a fresh build, pixel by pixel -> hat-afro.png, child-hair.png, elder-hair.png, girth-bent.png, and swap-50.png (live geometries over 50 loops), lanes.json; exit 1 on a lệch lane
-//   node styles/stick-man/tools/run/lookbench.mjs perf-build [--root <checkout>] [--reps 3]   headless: build ms (createFigure) for each toon hair (median, p95), and an in-place swap's when the checkout has S.bakeHair; JSON on the last line
+//   node styles/stick-man/tools/run/lookbench.mjs perf-build [--root <checkout>] [--reps 3]   headless: build ms (createFigure, a cache of its own each time: no build is a cache hit) for each toon hair (median, p95), and an in-place swap's when the checkout has S.bakeHair; JSON on the last line
 //   node styles/stick-man/tools/run/lookbench.mjs figure-lanes --out <dir>   GPU: the figure view (createFigure, fig.apply) lanes ->
 //     hair-tiles.png, idempotent.png, bad-patch.png, roundtrip.png, two-figures.png, hair-null.png, head-parts.png, opaque.png, figure-lanes.json; exit 1 on a failed lane
 //   node styles/stick-man/tools/run/lookbench.mjs perf-swap --out <dir> [--reps 3]   GPU: fig.apply of each toon hair plus the next frame, the part cache warm and
@@ -114,7 +114,7 @@ async function perfBuild() {
   const q = (xs, p) => { const a = [...xs].sort((x, y) => x - y); return Math.round(a[Math.min(a.length - 1, Math.floor(p * a.length))] * 10) / 10; };
   const build = [], swap = [];
   for (let r = 0; r < reps; r++) for (const st of HAIR_STYLES) {
-    const t0 = performance.now(), S = stick({ ...base.spec, hair: [toonHair(st)] }); build.push(performance.now() - t0);
+    const t0 = performance.now(), S = stick({ ...base.spec, hair: [toonHair(st)] }, { fresh: true }); build.push(performance.now() - t0);
     if (S.bakeHair) { const next = HAIR_STYLES[(HAIR_STYLES.indexOf(st) + 1) % HAIR_STYLES.length], t1 = performance.now(); S.bakeHair([toonHair(next)]); swap.push(performance.now() - t1); }
   }
   console.log(JSON.stringify({ root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), n: build.length, build: { median: q(build, 0.5), p95: q(build, 0.95) }, ...(swap.length ? { swap: { median: q(swap, 0.5), p95: q(swap, 0.95) } } : {}) }));
