@@ -630,7 +630,7 @@ async function designLanes() {
     await p.mouse.up(); await p2.close(); await p.bringToFront();
     await p.evaluate(() => { delete document.hidden; }); await p.waitForTimeout(300);
     const s = await state(p), c = await ctl(p, 'hair.col'), g = await ctl(p, 'body.girth'), d = await fresh(p); await shot(p, 'tk-tab', { fullPage: false });
-    lane('9 tk-tab', c.value === last && d === 0 && !s.busy, { realHidden: hidden, hairAt: c.value, lastDragged: last, girth: s.look.body.girth ?? 1, girthShown: g.value, fresh: d });
+    lane('9 tk-tab', c.value === last && d === 0 && !s.busy && (s.look.body.girth ?? 1) === 1 && g.value === 100, { realHidden: hidden, hairAt: c.value, lastDragged: last, girth: s.look.body.girth ?? 1, girthShown: g.value, fresh: d });
   });
   fs.writeFileSync(path.join(dir, 'design-lanes.json'), JSON.stringify({ sha: sha(), machine: os.hostname(), rows }, null, 1) + '\n');
   process.exitCode = rows.every(r => r.ok) ? 0 : 1;

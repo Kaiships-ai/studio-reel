@@ -227,7 +227,9 @@ export async function mountCloset(root, Q) {
   }
 
   // ---- the Thiết kế pane: its controls read from the Look the figure wears (the start's, locked, while the Tủ is empty)
-  const ctrls = () => controls(inspect(M.empty || !look() ? PRESETS[0].look : look(), CATALOG)), ctrl = id => ctrls().find(c => c.id === id);
+  // (read once a Look: a drag's inputs outnumber its frames, and inspect runs the catalog's check)
+  let read = { L: null, C: [] };
+  const ctrls = () => { const L = M.empty || !look() ? PRESETS[0].look : look(); if (read.L !== L) read = { L, C: controls(inspect(L, CATALOG)) }; return read.C; }, ctrl = id => ctrls().find(c => c.id === id);
   const designHead = () => `<div class="dsg"><b>Thiết kế nhân vật</b>${M.opaque ? '<span class="ro">🔒 chỉ xem</span>' : ''}<button class="btn" data-design>✕ Đóng, về kệ ${esc(byShelf(M.shelf).label)}</button></div>`;
   const designBody = () => designHtml(ctrls(), { off: !M.ready || M.empty || !!M.opaque, readOnly: !!M.opaque, empty: M.empty, busy: M.busy, note: M.note }, PRESETS);
   const paintDesign = () => { if (M.tab !== 'design') return; const pb = $('#pb'), sc = pb.scrollTop; pb.innerHTML = designBody(); pb.scrollTop = sc; };
@@ -236,7 +238,7 @@ export async function mountCloset(root, Q) {
   const liveFrame = () => {
     raf = 0; if (!live.size || !fig) return;
     const t0 = performance.now();
-    for (const [id, ui] of live) { const r = fig.apply(patchOf(ctrl(id), ui)); if (r.ok) M.look = fig.look; else console.error(`design ${id}=${ui}`, r.error); }
+    for (const [id, { c, ui }] of live) { const r = fig.apply(patchOf(c, ui)); if (r.ok) M.look = fig.look; else console.error(`design ${id}=${ui}`, r.error); }
     live.clear(); st.show(fig.S); flush(); frames.push(performance.now() - t0);
   };
   const flushLive = () => { if (raf) cancelAnimationFrame(raf); liveFrame(); };
@@ -255,10 +257,11 @@ export async function mountCloset(root, Q) {
     paint(); flush();
     return { ok: r.ok, error: r.error, cost: r.plan?.cost, ms, slow };
   }
-  const slide = (id, ui) => { const c = ctrl(id); if (!c || c.readOnly || M.empty) return; if (c.live) { live.set(id, ui); if (!raf) raf = requestAnimationFrame(liveFrame); } M.drag = { label: c.label, live: c.live }; M.done = null; M.note = null; quiet = performance.now() + 400;
+  const slide = (id, ui) => { const c = ctrl(id); if (!c || c.readOnly || M.empty || M.busy) return; if (c.live) { live.set(id, { c, ui }); if (!raf) raf = requestAnimationFrame(liveFrame); }
+    M.drag = { label: c.label, live: c.live }; M.done = null; M.note = null; quiet = performance.now() + 400; if (M.err) { M.err = null; $('#det').innerHTML = detail(); }
     const n = root.querySelector(`[data-num="${CSS.escape(id)}"]`); if (n) n.value = ui; const b = $('#bub'); b.innerHTML = bub(); b.className = 'bub'; };
   const release = (id, ui) => { const c = ctrl(id); if (!c || c.readOnly || M.empty) return null; M.drag = null;
-    if (c.live) { live.set(id, ui); flushLive(); M.done = `${c.label}: ${ui}`; paint(); return Promise.resolve({ ok: true, cost: 'live' }); }
+    if (c.live) { live.set(id, { c, ui }); flushLive(); M.done = `${c.label}: ${ui}`; paint(); return Promise.resolve({ ok: true, cost: 'live' }); }
     return commit(patchOf(c, ui), 'thân mới'); };
   const typed = (id, raw) => { const c = ctrl(id); if (!c) return null; const { ui, note } = clampTyped(c, raw); M.note = note && { id, text: note };
     return c.live ? release(id, ui) : commit(patchOf(c, ui), 'thân mới'); };
@@ -266,7 +269,8 @@ export async function mountCloset(root, Q) {
   const openLook = text => { let L; try { L = parseLook(JSON.parse(text), CATALOG); } catch (e) { M.err = { title: 'Không mở được Look', field: e.field ?? 'file', allowed: 'một Look JSON lưu từ Quầy', why: e.message }; paint(); return null; } return commit(replacePatch(look(), L), 'Look vừa mở'); };
   const lookJson = () => JSON.stringify(look(), null, 1) + '\n';
   const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lookJson()], { type: 'application/json' })); a.download = `${look().name || 'look'}.look.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-  // a tab hidden mid-drag (no more frames): the figure keeps the last value it took, the pane shows it again
+  // a tab hidden mid-drag (no more frames): the figure keeps the last value it took and the pane shows it again (the pane
+  // drawn anew lets go of the dragged input: a size not yet released is not applied)
   document.addEventListener('visibilitychange', () => { if (!document.hidden || M.tab !== 'design') return; flushLive(); M.drag = null; paint(); });
 
   // ---- the frame of the page, then the stage
