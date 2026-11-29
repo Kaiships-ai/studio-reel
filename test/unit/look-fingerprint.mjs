@@ -118,22 +118,20 @@ export function hashFigure(S, group) {
 
 // the one place these harnesses build a figure (a recording document first, so its canvases are hashed), from the engine of
 // any checkout: the fingerprint, the in-place swaps (hair-swap.mjs), the rebake test, the bench's perf probe. A spec's figure
-// as a film's cast is built (kit/cast/catalog.js measureFigure); a checkout from before it builds makeStick and puts the
-// costume on through its catalog's putOn when it has one. { fresh: true }: a cache of its own, so a timed build misses it
+// as a film's cast is built (kit/cast/catalog.js measureFigure); a checkout from before it is built by its own harness's
+// stickBuilder, as it built its figures then. { fresh: true }: a cache of its own, so a timed build misses it
 export async function stickBuilder(root = ROOT) {
   globalThis.document ??= recordingDocument();
   const S_ = p => import(pathToFileURL(join(root, 'styles/stick-man', p)).href);
   (await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
-  const catalog = existsSync(join(root, 'styles/stick-man/kit/cast/catalog.js')) ? await S_('kit/cast/catalog.js') : {};
-  if (catalog.measureFigure) {
-    const { PartCache } = await S_('engine/figure/cache.js');
-    return (spec, { fresh = false } = {}) => catalog.measureFigure(spec, fresh ? { cache: new PartCache() } : undefined);
+  const { measureFigure } = existsSync(join(root, 'styles/stick-man/kit/cast/catalog.js')) ? await S_('kit/cast/catalog.js') : {};
+  if (!measureFigure) {
+    const own = (await import(pathToFileURL(join(root, 'test/unit/look-fingerprint.mjs')).href)).stickBuilder;
+    if (!own) throw new Error(`stickBuilder: ${root} has neither measureFigure nor a stickBuilder of its own to build its figures with`);
+    return own(root);
   }
-  const { makeStick } = await S_('engine/cast.js');
-  return spec => {
-    if (!catalog.putOn || !spec.costume?.length) return makeStick(spec);
-    const { costume, ...bare } = spec, S = makeStick(bare); catalog.putOn(S, costume, { group: new Group() }); return S;
-  };
+  const { PartCache } = await S_('engine/figure/cache.js');
+  return (spec, { fresh = false } = {}) => measureFigure(spec, fresh ? { cache: new PartCache() } : undefined);
 }
 
 // every case on this checkout under one import order, in this process (the import order is module state: one per process)
