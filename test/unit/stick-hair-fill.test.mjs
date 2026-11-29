@@ -2,7 +2,8 @@
 // k = 1 + 0.45 s under 0 and 1 + 0.30 s above, capped at 255 and stored in a clamped byte. A hair's every map, dressed in its
 // own colour and in others (white, over 1), and painted again in place by hairRecolour, gets exactly those bytes: the map the
 // canvas receives is hashed here, as the golden fingerprint hashes it. The hairs: side (a real style; each costs seconds to
-// shape) and one whose shade is every pixel value a map can hold (-1 to 1, 0, the ends, half a million at random).
+// shape) and one whose shade is every pixel value a map can hold (-1 to 1, 0, the ends, half a million at random). girl's two
+// buns share one shade, so they wear one map and a slider drag paints it once.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -38,4 +39,15 @@ test('every toon hair map is painted, and painted again in place, with trunk\'s 
     const g = hairDress(sh, null);
     for (const col of [...COLOURS.slice(1), null]) { hairRecolour(g, col); assert.deepEqual(painted(g), want(sh, col || sh.col), `${style} recoloured to ${col}`); }
   }
+});
+
+test('girl\'s two buns wear one painted map: a recolour paints each map once, in trunk\'s bytes', () => {
+  const sh = hairShape('girl'), g = hairDress(sh, null), maps = new Set(), col = [0.3721, 0.2104, 0.0917];
+  g.traverse(o => { if (o.userData.hairStyle) maps.add(o.material.map); });
+  assert.equal(maps.size, 2, 'the scalp\'s map and one map both buns wear');
+  let puts = 0;
+  for (const m of maps) { const x = m.image.getContext('2d'), put = x.putImageData.bind(x); x.putImageData = (...a) => (puts++, put(...a)); }
+  hairRecolour(g, col);
+  assert.equal(puts, 2, 'each map painted once');
+  assert.deepEqual(painted(g), want(sh, col));
 });
