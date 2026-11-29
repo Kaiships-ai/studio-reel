@@ -1,6 +1,6 @@
-// Extra cast for the street: three passers-by, a police officer, Kai dyed red. Specs for makeStick() from
-// engine/cast.js as it is; the new hats are built here the same way cast.js builds its own (solid + ink hull).
-//   const S = makeStick(PASSERS[0]);  dye(S, k) recolours a live figure (head first, then body, then limbs: engine/dye.js).
+// Extra cast for the street: three passers-by, a police officer, Kai dyed red. Specs for createFigure
+// (through CATALOG.lookOf); the new hats are built here the same way cast.js builds its own (solid + ink hull).
+//   const { S } = createFigure(CATALOG.lookOf(PASSERS[0]), CATALOG);  dye(S, k) recolours a live figure (head first, then body, then limbs: engine/dye.js).
 import * as THREE from 'three';
 import { toon, lin } from '#engine/look.js';
 import { W_M, HEAD_H, hairCap, guardCap, flatCap, solid as inkSolid, lathe } from '#engine/cast.js';

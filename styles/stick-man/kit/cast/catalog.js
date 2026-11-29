@@ -1,7 +1,8 @@
 // The stick-man catalog: every part a figure can wear and every cast Look, as one value handed to createFigure
 // (engine/figure.js). Built here, explicitly; no part module registers itself on import. The outfit slots come after the
 // hair and hats, and their dressers put them on in today's order: costume.js's layers, the wardrobe, the hoodie.
-//   putOn(S, ['job:doctor'], { group })   a costume list straight onto a makeStick figure, as a film's cast is dressed
+//   putOn(S, ['job:doctor'], { group })   a costume list straight onto a live figure (fig.S), as a film's cast is dressed
+// MEASURE is the same catalog without check, for the sheets and measures that build blocked pairs on purpose
 // check(look) is what person() checks (kit/film.js), for a Look: every pair it names (its face age on its body, each layer it wears) the fits table
 // (kit/compat.json) holds usable, or a LookError. What it returns are the problems fits.mjs would report: a figure with no
 // hair, no cap or hat and no bald: true, and a body wearing the adult face because it names no face age (the kit's own
