@@ -221,7 +221,8 @@ async function figureView() {
 async function swap() {
   const THREE = await import('three'), { makeStick } = await import('#engine/cast.js'), { createStage, lin } = await import('#engine/look.js');
   const { useFaceStyle } = await import('#engine/facestyles/index.js'), { bodySpec } = await import('#motion-lib/bodies.js'), { toonHair } = await import('#kit/cast/hair.js');
-  const { putOn } = await import('#kit/cast/catalog.js');
+  await import('#kit/cast/wardrobe.js'); const { loadCatalog } = await import('#engine/play.js');   // as trunk drew: the hoodie's load off the page's Math.random (wardrobe.html)
+  const { putOn } = await loadCatalog(() => import('#kit/cast/catalog.js'));
   await useFaceStyle();
   const W = innerWidth, H = innerHeight, toB = v => [v.x, -v.z, v.y];
   const BODY = Q.get('body') || 'adult', WEAR = (Q.get('wear') ?? 'sweater:coral').split(',').filter(Boolean), CLOSE = Q.get('frame') !== 'body';
