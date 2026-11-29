@@ -301,7 +301,10 @@ test('the fan hook: missing does nothing; a call is one board line; the same sta
     writeFileSync(hook, '#!/bin/sh\nexit 1\n');
     assert.equal(fan(repo, 'start', { job: 'c', heavy: true, hook, run: st(1) }), 'error');
     assert.match(readFileSync(file, 'utf8').trim().split('\n').pop(), /"event":"fan_error".*exit 1/);
-    const queued = () => JSON.stringify({ tasks: { 0: { id: 0, group: 'cpu', status: 'Queued' } }, groups: {} });
-    assert.equal(fan(repo, 'end', { job: 'c', hook, run: queued }), 'none', 'a waiting cpu job keeps the fan on');
+    writeFileSync(hook, `#!/bin/sh\necho "$1" >> ${calls}\n`);
+    assert.equal(fan(repo, 'start', { job: 'd', heavy: true, hook, run: st(1) }), 'on');
+    const queued = paused => () => JSON.stringify({ tasks: { 0: { id: 0, group: 'cpu', status: 'Queued' } }, groups: { cpu: { status: paused ? 'Paused' : 'Running' } } });
+    assert.equal(fan(repo, 'end', { job: 'd', hook, run: queued(false) }), 'none', 'a waiting cpu job keeps the fan on');
+    assert.equal(fan(repo, 'end', { job: 'd', hook, run: queued(true) }), 'off', 'a job waiting in a paused group does not');
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });

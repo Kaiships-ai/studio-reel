@@ -153,26 +153,28 @@ export function fanNext({ event, running, heavy, last }) {
 }
 export const fanned = (st, states) => Object.values(st.tasks).filter(t => FANNED.includes(t.group) && states(stateOf(t))).length;
 export const lastFan = file => { const m = [...tail(file, 1000, 1 << 18).matchAll(/"event":"fan_(on|off)"/g)].pop(); return m ? m[1] : undefined; };
-// one fan step at a time across runners and callbacks: read the state, call the hook, write the line
+// one fan step at a time across runners and callbacks: read the state, call the hook, write the line.
+// A holder keeps the lock at most ~60 s (pueue status 30 s + hook 30 s), so a waiter waits 150 s and steals a lock over 120 s old.
 function locked(dir, f) {
-  const lock = join(dir, 'fan.lock'), until = Date.now() + 45000;
+  const lock = join(dir, 'fan.lock'), me = `${process.pid}-${Date.now()}-${Math.random()}`, until = Date.now() + 150000;
   for (;;) {
-    try { mkdirSync(lock); break; } catch (e) {
+    try { writeFileSync(lock, me, { flag: 'wx' }); break; } catch (e) {
       if (e.code !== 'EEXIST') throw e;
-      if (Date.now() - statSync(lock, { throwIfNoEntry: false })?.mtimeMs > 60000) { rmSync(lock, { recursive: true, force: true }); continue; }
-      if (Date.now() > until) throw new Error(`${lock} held over 45 s`);
+      if (Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()) > 120000) try { renameSync(lock, `${lock}.${me}`); rmSync(`${lock}.${me}`, { force: true }); continue; } catch { continue; }
+      if (Date.now() > until) throw new Error(`${lock} held over 150 s`);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
     }
   }
-  try { return f(); } finally { rmSync(lock, { recursive: true, force: true }); }
+  try { return f(); } finally { try { if (readFileSync(lock, 'utf8') === me) unlinkSync(lock); } catch { /* stolen */ } }
 }
 export function fan(repo, event, { heavy = false, job, reason, run = pueue, hook = join(homedir(), '.projob/fan') } = {}) {
   if (!existsSync(hook)) return 'none';
   const dir = index(repo), file = join(dir, 'board.jsonl');
   mkdirSync(dir, { recursive: true });
   return locked(dir, () => {
-    const running = fanned(daemon(run), event === 'start' ? s => ['Running', 'Paused'].includes(s) : s => s !== 'Done');
-    const next = fanNext({ event, running, heavy, last: lastFan(file) });
+    const st = daemon(run), running = fanned(st, s => ['Running', 'Paused'].includes(s));
+    const waiting = event === 'start' ? 0 : Object.values(st.tasks).filter(t => FANNED.includes(t.group) && stateOf(t) === 'Queued' && st.groups[t.group]?.status !== 'Paused').length;
+    const next = fanNext({ event, running: running + waiting, heavy, last: lastFan(file) });
     if (next === 'none') return next;
     const r = spawnSync(hook, [next], { stdio: 'ignore', timeout: 30000 }), ok = r.status === 0;
     writeFileSync(file, JSON.stringify({ ts: new Date().toISOString(), who: 'projob', event: ok ? `fan_${next}` : 'fan_error', job, reason: ok ? reason : `${hook} ${next}: ${r.error?.code ?? (r.signal ? `signal ${r.signal}` : `exit ${r.status}`)}` }) + '\n', { flag: 'a' });
@@ -180,13 +182,13 @@ export function fan(repo, event, { heavy = false, job, reason, run = pueue, hook
   });
 }
 
-export function done(taskId, run = pueue) {
+export function done(taskId, run = pueue, repo = proCheckout()) {
   const t = daemon(run).tasks[taskId], checkout = t?.path;
+  if (FANNED.includes(t?.group)) try { fan(repo, 'end', { job: t.label ?? `#${taskId}`, reason: `${t.label ?? `#${taskId}`} ended, gpu and cpu empty`, run }); } catch (e) { console.error(`projob fan: ${e.message}`); }
   if (!t?.label || !Object.hasOwn(GROUPS, t.group) || !existsSync(jobDir(checkout, t.label))) return;
   const o = outcome(t), d = jobDir(checkout, t.label);
   rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
   writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
-  if (FANNED.includes(t.group)) try { fan(checkout, 'end', { job: t.label, reason: `${t.label} ended, gpu and cpu empty`, run }); } catch (e) { console.error(`projob fan: ${e.message}`); }
 }
 
 export const drift = st => Object.entries(GROUPS).filter(([g, { parallel }]) => st.groups[g]?.parallel_tasks !== parallel)
@@ -227,7 +229,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
       const job = parse(rest);
       console.log(`${job.id} queued in ${job.kind}: ${add(repo, job)}`);
     },
-    exec: () => exec(repo, rest[0]), done: () => done(rest[0]), setup: () => setup(repo),
+    exec: () => exec(repo, rest[0]), done: () => done(rest[0], pueue, repo), setup: () => setup(repo),
     status() {
       const st = daemon(), live = Object.values(st.tasks).filter(t => t.label && ['Running', 'Paused'].includes(stateOf(t)));
       console.log(unhooked() + drift(st) + board(st, Object.fromEntries(live.map(t => [t.label, jobInfo(repo, t.label)]))));
