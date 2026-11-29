@@ -1,5 +1,5 @@
 {
- "sha": "056a69c3",
+ "sha": "46133dbd",
  "card": {
   "garmentLists": 1,
   "costumeHookWriters": 0,
@@ -34,7 +34,7 @@
   ],
   "makeStickFiles": [],
   "makeStickExported": [],
-  "longestCastFn": "makeStick at engine/cast.js:640",
+  "longestCastFn": "makeStick at engine/cast.js:696",
   "specsJsonSafe": "all",
   "importOrderMatters": []
  },

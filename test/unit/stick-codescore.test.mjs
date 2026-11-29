@@ -41,8 +41,14 @@ test('control: an engine module that exports makeStick again reads as worse, in 
   writeFileSync(join(E, 'b.js'), 'function makeStick() {}\nexport { makeStick };\n');
   writeFileSync(join(E, 'c.js'), 'export const makeStick = () => {};\n');
   writeFileSync(join(E, 'd.js'), 'function makeStick() {}\nexport { makeStick as bareStick };\n');
+  writeFileSync(join(E, 'e.js'), "export { makeStick } from './cast.js';\n");
+  writeFileSync(join(E, 'f.js'), 'function build() {}\nexport { build as makeStick };\n');
+  writeFileSync(join(E, 'g.js'), 'function makeStick() {}\nexport default makeStick;\n');
+  writeFileSync(join(E, 'h.js'), 'export default function makeStick() {}\n');
+  writeFileSync(join(E, 'i.js'), 'function makeStick() {}\nexport { makeStick as default };\n');
+  writeFileSync(join(E, 'j.js'), 'function build() {}\nexport default build;\n');
   const x = makeStickExported(tmp);
-  assert.deepEqual(x, ['styles/stick-man/engine/a.js', 'styles/stick-man/engine/b.js', 'styles/stick-man/engine/c.js']);
+  assert.deepEqual(x, 'abcefghi'.split('').map(c => `styles/stick-man/engine/${c}.js`), 'd (an alias bareStick) and j (another name as default) are not counted');
   assert.equal(worse(recorded.card, { makeStickExported: x.length }).length, 1);
 });
 

@@ -5,7 +5,7 @@ import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSyn
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { add, board, fan, fanNext, call, claim, done, drift, group, linkSlot, outcome, parse, pgidOf, resetSlot, SLOTS, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
+import { add, blockers, board, fan, fanNext, call, claim, done, drift, group, linkSlot, outcome, parse, pgidOf, resetSlot, SLOTS, tail, tookOf, withOut } from '../../tools/run/projob.mjs';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -22,7 +22,7 @@ test('a job is the convention of pro-queue.md, its command kept as argv', () => 
 test('a bad flag or value is refused, naming what is wrong', () => {
   const swap = (k, v) => ok.map((a, i) => ok[i - 1] === k ? v : a);
   for (const [args, why] of [
-    [swap('--id', 'C3-Hair'), /--id/], [swap('--id', 'x'.repeat(41)), /--id/], [swap('--kind', 'gpux'), /--kind: one of gpu, cpu, light$/m], [swap('--kind', 'exclusive'), /--kind/],
+    [swap('--id', 'C3-Hair'), /--id/], [swap('--id', 'x'.repeat(41)), /--id/], [swap('--kind', 'gpux'), /--kind: one of gpu, cpu, light, exclusive$/m],
     [swap('--kind', 'constructor'), /--kind/], [swap('--sha', 'abc1234'), /--sha/], [swap('--film', '_jobs'), /--film/], [swap('--film', '../x'), /--film/],
     [['--timeout', '601', ...ok], /--timeout/], [['--timeout', 'soon', ...ok], /--timeout/], [ok.slice(0, ok.indexOf('--') + 1), /after --/], [['--heavy', ...swap('--kind', 'light')], /--heavy/],
   ]) assert.throws(() => parse(args), why, args.join(' '));
@@ -70,8 +70,8 @@ test('a refused pueue add gives the id back, one that timed out keeps it', () =>
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
 
-test('seven slots, one per worker: gpu 2, cpu 3, light 2', () => {
-  assert.deepEqual(SLOTS, ['gpu-0', 'gpu-1', 'cpu-0', 'cpu-1', 'cpu-2', 'light-0', 'light-1']);
+test('eight slots, one per worker: gpu 2, cpu 3, light 2, exclusive 1', () => {
+  assert.deepEqual(SLOTS, ['gpu-0', 'gpu-1', 'cpu-0', 'cpu-1', 'cpu-2', 'light-0', 'light-1', 'exclusive-0']);
 });
 
 test('took is the run time, or - for a task killed before it started', () => {
@@ -95,12 +95,28 @@ test('{out} becomes the out folder in every argument, nothing else changes', () 
 });
 
 const task = (id, group, state) => ({ id, group, label: `j${id}`, status: { [state]: { enqueued_at: '2026-11-29T10:00:00+07:00', start: '2026-11-29T10:00:01+07:00' } } });
-const st = (tasks, paused = []) => ({ tasks: Object.fromEntries(tasks.map(t => [t.id, t])), groups: Object.fromEntries(['gpu', 'cpu', 'light', 'ctl'].map(g => [g, { status: paused.includes(g) ? 'Paused' : 'Running', parallel_tasks: 2 }])) });
+const st = (tasks, paused = []) => ({ tasks: Object.fromEntries(tasks.map(t => [t.id, t])), groups: Object.fromEntries(['gpu', 'cpu', 'light', 'exclusive', 'ctl'].map(g => [g, { status: paused.includes(g) ? 'Paused' : 'Running', parallel_tasks: g === 'exclusive' ? 1 : 2 }])) });
+
+test('an exclusive job waits while a gpu job runs, a gpu job waits while an exclusive job runs, light never waits', () => {
+  const running = (id, group) => task(id, group, 'Running'), none = () => false, all = () => true;
+  const gpu = running(1, 'gpu'), ex = running(2, 'exclusive');
+  assert.deepEqual(blockers(ex, st([gpu, ex]), all), ['j1'], 'exclusive waits on the gpu job that started');
+  assert.deepEqual(blockers(gpu, st([gpu, ex]), all), ['j2'], 'gpu waits on the exclusive job that started');
+  assert.deepEqual(blockers(ex, st([running(3, 'cpu'), ex]), all), ['j3'], 'a cpu job counts too');
+  assert.deepEqual(blockers(gpu, st([gpu, running(4, 'gpu')]), all), [], 'gpu beside gpu is fine');
+  assert.deepEqual(blockers(running(5, 'light'), st([gpu, ex]), all), [], 'light is never gated by blockers (a light job never waits)');
+  assert.deepEqual(blockers(ex, st([task(1, 'gpu', 'Queued'), task(3, 'gpu', 'Done'), ex]), all), [], 'only a running job blocks');
+  // two runners that start together: the lower task id goes first, the other waits, never both and never neither
+  const a = running(7, 'exclusive'), b = running(8, 'gpu');
+  assert.deepEqual(blockers(a, st([a, b]), none), [], 'the lower id does not wait on one that has not started');
+  assert.deepEqual(blockers(b, st([a, b]), none), ['j7'], 'the higher id waits');
+  assert.deepEqual(blockers(a, st([a, b]), t => t.id === 8), ['j8'], 'the lower id waits on one that already started');
+});
 
 test('status warns when pueue runs a group at another limit than GROUPS, or lacks it', () => {
   assert.equal(drift(st([])), 'WARNING: pueue runs cpu 2 at a time, GROUPS in projob.mjs says 3: run node tools/run/projob.mjs setup\n');
-  assert.equal(drift({ groups: { gpu: { parallel_tasks: 2 }, cpu: { parallel_tasks: 3 } } }), 'WARNING: pueue has no group light, GROUPS in projob.mjs says 2: run node tools/run/projob.mjs setup\n');
-  assert.equal(drift({ groups: { gpu: { parallel_tasks: 2 }, cpu: { parallel_tasks: 3 }, light: { parallel_tasks: 2 } } }), '');
+  assert.equal(drift({ groups: { gpu: { parallel_tasks: 2 }, cpu: { parallel_tasks: 3 } } }), 'WARNING: pueue has no group light, GROUPS in projob.mjs says 2: run node tools/run/projob.mjs setup\nWARNING: pueue has no group exclusive, GROUPS in projob.mjs says 1: run node tools/run/projob.mjs setup\n');
+  assert.equal(drift({ groups: { gpu: { parallel_tasks: 2 }, cpu: { parallel_tasks: 3 }, light: { parallel_tasks: 2 }, exclusive: { parallel_tasks: 1 } } }), '');
 });
 
 test('add runs only from the checkout\'s own tools/run, never from a slot or another copy', () => {
@@ -125,7 +141,7 @@ test('the board is the daemon\'s state: running, queue, finished; other groups l
   const now = Date.parse('2026-11-29T10:05:01+07:00'), end = (t, result) => ({ ...t, status: { Done: { ...t.status.Done, end: '2026-11-29T10:00:01+07:00', result } } });
   const lines = board(st([task(1, 'gpu', 'Running'), task(2, 'gpu', 'Queued'), task(3, 'cpu', 'Queued'), task(4, 'gpu', 'Queued'), end(task(5, 'cpu', 'Done'), { Failed: 3 }), end(task(6, 'gpu', 'Done'), 'Killed'), task(7, 'ctl', 'Running')], ['light']),
     { j1: { slot: 'gpu-0', last: 'hair 4/11', logAge: '3s' } }, now).split('\n');
-  assert.equal(lines[0], 'groups  gpu 1/2 · cpu 0/2 · light 0/2 paused');
+  assert.equal(lines[0], 'groups  gpu 1/2 · cpu 0/2 · light 0/2 paused · exclusive 0/1');
   assert.ok(lines.includes('  j1  gpu  gpu-0  5m0s  log 3s ago  hair 4/11'), lines.join('\n'));
   assert.deepEqual(lines.filter(l => /^ {2}\d\./.test(l)), ['  1. j2  gpu', '  1. j3  cpu', '  2. j4  gpu'], 'each group\'s queue in order');
   assert.ok(lines.includes('  j5  cpu  FAILED exit 3  5m0s ago'));
@@ -262,7 +278,7 @@ test('a SIGTERM during the slot reset kills its git and ends the job 143; a work
     const log = id => readFileSync(join(repo, 'films/_kit/jobs', id, 'run.log'), 'utf8');
     const stray = run('no-slot', 7);
     assert.equal(await stray.code, 1);
-    assert.match(log('no-slot'), /worker light-7 has no slot \(GROUPS gives gpu-0 .* light-1\): pueue's limits differ/);
+    assert.match(log('no-slot'), /worker light-7 has no slot \(GROUPS gives gpu-0 .* exclusive-0\): pueue's limits differ/);
     const job = run('mid-fetch', 0);
     for (let i = 0; i < 100 && !existsSync(pidFile); i++) await new Promise(r => setTimeout(r, 50));
     const fetchPid = Number(readFileSync(pidFile, 'utf8'));

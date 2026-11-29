@@ -1,4 +1,4 @@
-// Live dye: recolour a figure made by makeStick, the `dye` key of a reel (engine/play.js).
+// Live dye: recolour a figure made by bareStick, the `dye` key of a reel (engine/play.js).
 // dye(S, k): k 0..1. Head and hair go red first (k 0..0.5), then the torso (0.3..0.8), then limbs (0.6..1.0).
 // Works on the figure's own toon materials; limbs get their own material the first time (the ink one is shared).
 import { lin, INK_RGB } from './look.js';

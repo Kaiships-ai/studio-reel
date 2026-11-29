@@ -139,7 +139,7 @@ test('two places share one set: one COLLIDE, one kit', async () => {
   const A = F.place('street', { light: 'night', props: [] }), B = F.place('misc', { light: 'night', props: [], collide: A.COLLIDE }); assert.equal(A.COLLIDE, B.COLLIDE);
 });
 test('film.js hands out no raw figure, clip, body or look', () => {
-  for (const k of ['SPECS', 'HOOKS', 'makeStick', 'bodySpec', 'BODIES', 'placeClip', 'expandClips', 'getClip', 'CLIPS', 'ALL', 'createStage', 'setQuality', 'propKit', 'glbKit', 'BUILT', 'builtGroup', 'BUILD', 'makeHandProp', 'pieceGroup', 'boot', 'lookup', 'usable', 'table', 'wardrobe', 'expressionBeats', 'sunHat', 'guardCap', 'flatCap']) assert.ok(!(k in F), k);
+  for (const k of ['SPECS', 'HOOKS', 'makeStick', 'bareStick', 'bodySpec', 'BODIES', 'placeClip', 'expandClips', 'getClip', 'CLIPS', 'ALL', 'createStage', 'setQuality', 'propKit', 'glbKit', 'BUILT', 'builtGroup', 'BUILD', 'makeHandProp', 'pieceGroup', 'boot', 'lookup', 'usable', 'table', 'wardrobe', 'expressionBeats', 'sunHat', 'guardCap', 'flatCap']) assert.ok(!(k in F), k);
   for (const k of ['person', 'place', 'waivers', 'flyCam', 'faceCam', 'createKit', 'room', 'SURF', 'tex', 'lightBar', 'hold', 'polishAt', 'STYLE_PRESETS', 'hairCap', 'bun', 'curls', 'solid', 'lathe', 'outfit']) assert.ok(k in F, k);
 });
 test('person() with no hair, no cap or hat and no bald: true is marked for fits.mjs, and still loads (Kai 24/11)', () => {

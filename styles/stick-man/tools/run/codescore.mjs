@@ -92,9 +92,13 @@ export function makeStickFiles(root) {
     return hit;
   })).sort();
 }
+// a name makeStick leaves the module: declared with export, listed (also `export { x as makeStick }` and `export { makeStick } from`),
+// or the default export (`export default makeStick`, `export default function makeStick`, `export { x as default }` of it)
+const exportsMakeStick = n => n.type === 'ExportDefaultDeclaration' ? (n.declaration.id?.name ?? n.declaration.name) === 'makeStick'
+  : n.type === 'ExportNamedDeclaration' && (n.declaration?.id?.name === 'makeStick' || n.declaration?.declarations?.some(d => d.id.name === 'makeStick')
+    || n.specifiers.some(s => (s.exported.name ?? s.exported.value) === 'makeStick' || ((s.exported.name ?? s.exported.value) === 'default' && s.local.name === 'makeStick')));
 export function makeStickExported(root) {
-  return jsFiles(join(root, 'styles/stick-man/engine')).filter(f => asts(f).some(ast => ast.body.some(n => n.type === 'ExportNamedDeclaration'
-    && (n.declaration?.id?.name === 'makeStick' || n.declaration?.declarations?.some(d => d.id.name === 'makeStick') || n.specifiers.some(s => (s.exported.name ?? s.exported.value) === 'makeStick')))))
+  return jsFiles(join(root, 'styles/stick-man/engine')).filter(f => asts(f).some(ast => ast.body.some(exportsMakeStick)))
     .map(f => relative(root, f)).sort();
 }
 export function longestCastFn(root) {
