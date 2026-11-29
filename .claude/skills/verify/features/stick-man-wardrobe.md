@@ -72,6 +72,15 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   `stick-catalog-order.test.mjs` (5 import orders, the same catalog and fingerprints). On the GPU:
   `lookbench.mjs figure-lanes --out <dir>` (the bench's figure view `?view=figure`: hair tiles, khớp against a fresh build)
   and `perf-swap` (warm p95 under 100 ms) / `perf-rebuild --root <trunk>`.
+- Outfit swaps under 100 ms (C5): a drape's settle (the fresh step: the cloth laid on its guide and simulated 10 frames, 45 to
+  84 ms of a draped swap) is kept in `SETTLES` (`kit/cast/drape.js`) by every number it reads (the garment's rest shape, scale and
+  cloth params, the posed guide, its ways out, the limbs and the solids), exact, never bucketed: a figure dressed again in the
+  same pose takes the settled cloth and draws what an uncached build draws. `createFigure(look, cat, { retire })` lets a host
+  dispose the replaced figure after it has drawn the new one, so the GL programs carry over (the bench does; a film disposes in
+  the commit). Budgets frozen in `styles/stick-man/kit/look-budgets.json`. Proof, headless: `node --test test/unit/stick-drape-cache.test.mjs`
+  (about 9 s: the five draped looks on two bodies, a walk after a cached settle, a seeded swap walk with the kept settles hashed
+  before and after, a seat moved 1 cm, an arm pressed in, a girth 0.01 apart, the retire hook). On the GPU: `lookbench.mjs drape-lanes`
+  and `perf-outfit` (the stick-man verify skill's Drive table).
 
 ## Gotchas
 

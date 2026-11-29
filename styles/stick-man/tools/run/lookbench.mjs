@@ -16,8 +16,16 @@
 //   node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>   GPU, 540x960: the golden cases a fixed dressing
 //     order moves (ORDER_CASES), each drawn by the trunk's import order (before) and by this checkout's catalog (after) -> before-<case>.png,
 //     after-<case>.png, pair-<case>.png, order-cases.json (what each side wore, and whether it drew the hoodie)
-//   node styles/stick-man/tools/run/lookbench.mjs perf-outfit --out <dir> [--reps 3] [--base <perf-rebuild-outfit json>]   GPU: fig.apply of each of the 15
-//     outfits (kit/cast/sheetcells.js LOOKS) plus the frame read back, warm -> perf-outfit.json; with --base, exit 1 when a look is over 10 % slower than it
+//   node styles/stick-man/tools/run/lookbench.mjs perf-outfit --out <dir> [--root <checkout>] [--reps 3] [--retire now] [--base <perf-rebuild-outfit json>]   GPU:
+//     fig.apply of each of the 15 outfits (kit/cast/sheetcells.js LOOKS) on any checkout's page, warm -> perf-outfit-<sha>.json: per look `frame` (the
+//     swap plus the next frame drawn, the budget's metric), `ms` (that plus a grab, what perf-rebuild-outfit times), `apply` (fig.apply alone),
+//     `programs` (GL programs the frame compiled) and `settles` (drape settle cache hits); exit 1 when a look's frame p95 is at or over
+//     kit/look-budgets.json swapP95Ms, or with --base when its ms median is over 1.1 x the rebuild's. --retire now: the page disposes the replaced
+//     figure in the commit (as a film does) instead of after the next frame
+//   node styles/stick-man/tools/run/lookbench.mjs drape-lanes --out <dir>   GPU: C5's live lanes 2-10 -> doctor.png, nurse.png, chef.png, dress.png,
+//     sweater-skirt.png (a warm swap beside a fresh uncached build), dress-heavy.png (the dress on the heavy body after the thin), dress-walk.png (the
+//     wardrobe sheet's dress walk cell drawn cold, then warm), memory.png (live geometries, textures, programs and the settle cache over 20 loops of
+//     the 15 outfits), cold-dress.png (a cold swap that shows "đang dựng" first), drape-lanes.json; exit 1 on a failed lane
 //   node styles/stick-man/tools/run/lookbench.mjs perf-rebuild-outfit --out <dir> [--root <checkout>] [--reps 3]   GPU: the swap view's full rebuild in each
 //     of the 15 outfits plus the frame read back, on any checkout's page -> perf-rebuild-outfit-<sha>.json
 // --console prints the page's console. GPU scenarios (hairswap) belong on the Mac Pro; golden draws only HTML tiles.
@@ -39,14 +47,14 @@ const sha = () => execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: R
 const out = () => { if (!A.out || A.out === true) { console.error('give --out <dir>'); process.exit(2); } const d = path.resolve(A.out); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // every page seeded the same: a lane may compare two loads (figure-lanes roundtrip), and the stage's ao noise is random
-async function withPage(dir, query, size, fn) {
-  const server = await serveFiles(ROOT, { mounts: { '/__bench/': dir } }), browser = await launchGpu();
+async function withPage(dir, query, size, fn, { root = ROOT, page = PAGE } = {}) {
+  const server = await serveFiles(root, { mounts: { '/__bench/': dir } }), browser = await launchGpu();
   try {
     const p = await (await browser.newContext({ viewport: size, deviceScaleFactor: 1 })).newPage(), errors = [];
     await p.addInitScript(seedRandom, 1);
     p.on('pageerror', e => errors.push(e.message));
     p.on('console', m => { if (A.console || m.type() === 'error') console.error(`console ${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
-    await p.goto(`http://127.0.0.1:${server.address().port}/${PAGE}?${query}`);
+    await p.goto(`http://127.0.0.1:${server.address().port}/${page}?${query}`);
     await p.waitForFunction(() => window.__ready === true || window.__ready === 'error', null, { timeout: 180000 });
     if (errors.length || (await p.evaluate(() => window.__ready)) !== true) throw new Error(`the bench page failed: ${errors.join(' | ')}`);
     return await fn(p);
@@ -230,20 +238,27 @@ async function orderCases() {
 }
 
 async function perfOutfit() {
-  const dir = out(), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), ms = {};
-  await withPage(dir, 'view=figure&hair=side', { width: 1200, height: 1000 }, async p => {
+  const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), rows = {};
+  const budget = JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/kit/look-budgets.json'), 'utf8')).swapP95Ms, retire = A.retire === 'now' ? 'now' : 'next frame';
+  await withPage(dir, `view=figure&hair=side${retire === 'now' ? '&retire=now' : ''}`, { width: 1200, height: 1000 }, async p => {
     await p.evaluate(async L => window.__apply(await window.__outfit(L), { compare: false }), LOOKS[LOOKS.length - 1][1]);   // warm: the last look on, so the first step is a real change
-    for (let r = 0; r < reps; r++) for (const [name, list] of LOOKS) (ms[name] ||= []).push(await p.evaluate(async L => {
+    for (let r = 0; r < reps; r++) for (const [name, list] of LOOKS) (rows[name] ||= []).push(await p.evaluate(async L => {
       const patch = await window.__outfit(L), t0 = performance.now(), row = await window.__apply(patch, { compare: false }); window.__grab();
       if (!row.ok || row.plan.cost !== 'figure') throw new Error(`${row.patch}: ${row.error || row.plan.cost}`);
-      return performance.now() - t0;
+      return { ms: performance.now() - t0, frame: row.frameMs, apply: row.ms, programs: row.programs ?? null, settles: row.settles?.hits ?? null };
     }, list));
-  });
-  const base = typeof A.base === 'string' ? JSON.parse(fs.readFileSync(A.base, 'utf8')) : null, looks = Object.fromEntries(Object.entries(ms).map(([n, xs]) => [n, stats(xs)]));
-  const slower = base ? Object.entries(looks).filter(([n, s]) => s.median > 1.1 * base.looks[n].median).map(([n, s]) => `${n} ${s.median} ms > 1.1 x ${base.looks[n].median}`) : [];
-  const report = { sha: sha(), machine: os.hostname(), reps, looks, ...(base && { base: base.sha, slower }), rule: 'no look over 10 % slower than the trunk rebuild (perf-rebuild-outfit)' };
-  fs.writeFileSync(path.join(dir, 'perf-outfit.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
-  process.exitCode = slower.length ? 1 : 0;
+  }, { root });
+  const of = (xs, k) => (xs[0][k] == null ? null : stats(xs.map(x => x[k])));
+  const looks = Object.fromEntries(Object.entries(rows).map(([n, xs]) => [n, { ms: stats(xs.map(x => x.ms)), frame: stats(xs.map(x => x.frame)), apply: stats(xs.map(x => x.apply)), programs: of(xs, 'programs'), settles: of(xs, 'settles') }]));
+  const base = typeof A.base === 'string' ? JSON.parse(fs.readFileSync(A.base, 'utf8')) : null;
+  const slower = base ? Object.entries(looks).filter(([n, s]) => s.ms.median > 1.1 * base.looks[n].median).map(([n, s]) => `${n} ${s.ms.median} ms > 1.1 x ${base.looks[n].median}`) : [];
+  const over = Object.entries(looks).filter(([, s]) => s.frame.p95 >= budget).map(([n, s]) => `${n} frame p95 ${s.frame.p95} ms >= ${budget}`);
+  const rsha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const report = { root, sha: rsha, bench: sha(), machine: os.hostname(), reps, retire, budget, looks, over, ...(base && { base: base.sha, slower }), rule: `every look's frame p95 under ${budget} ms (kit/look-budgets.json swapP95Ms)${base ? '; no look\'s ms median over 1.1 x the trunk rebuild (perf-rebuild-outfit)' : ''}` };
+  fs.writeFileSync(path.join(dir, `perf-outfit-${rsha}${retire === 'now' ? '-retire-now' : ''}.json`), JSON.stringify(report, null, 1) + '\n');
+  console.log(Object.entries(looks).map(([n, s]) => `${n.padEnd(16)} frame ${s.frame.median}/${s.frame.p95}  apply ${s.apply.median}  ms ${s.ms.median}  programs ${s.programs?.median ?? '-'}  settles ${s.settles?.median ?? '-'}`).join('\n'));
+  console.log(JSON.stringify({ ...report, looks: undefined }));
+  process.exitCode = slower.length || over.length ? 1 : 0;
 }
 async function perfRebuildOutfit() {
   const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), ms = {};
@@ -259,6 +274,48 @@ async function perfRebuildOutfit() {
   } finally { await browser.close(); server.close(); }
   const report = { root, sha: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), machine: os.hostname(), reps, looks: Object.fromEntries(Object.entries(ms).map(([n, xs]) => [n, stats(xs)])) };
   fs.writeFileSync(path.join(dir, `perf-rebuild-outfit-${report.sha}.json`), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
+}
+
+// C5's live lanes 2-10 (plan "Cache the cloth drapes"): warm swaps to the draped looks against fresh uncached builds, a body change
+// under the dress, the sheet's dress walk cold and warm, the memory over 20 loops, and a cold swap's loading state
+async function drapeLanes() {
+  const dir = out(), rows = [], { LOOKS, CELLS } = await import('#kit/cast/sheetcells.js'), wear = n => LOOKS.find(l => l[0] === n)[1];
+  const lane = (name, ok, more = {}) => { rows.push({ lane: name, ok, ...more }); console.log(`${name}: ${ok ? 'pass' : 'FAIL'} ${JSON.stringify(more)}`); };
+  const page = (query, fn) => withPage(dir, `view=figure&${query}`, { width: 1200, height: 1000 }, fn);
+  const shot = (p, name) => p.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
+  const apply = (p, patch, o = {}) => p.evaluate(([x, y]) => window.__apply(x, y), [patch, o]), outfit = (p, n) => p.evaluate(L => window.__outfit(L), wear(n));
+  for (const [n, slug] of [['doctor', 'doctor'], ['nurse', 'nurse'], ['chef', 'chef'], ['dress', 'dress'], ['sweater + skirt', 'sweater-skirt']]) await page('hair=side', async p => {
+    await apply(p, await outfit(p, n), { compare: false }); await apply(p, await outfit(p, 'office'), { compare: false });
+    const r = await apply(p, await outfit(p, n)); await shot(p, slug);
+    lane(slug, r.ok && r.diff === 0, { diff: r.diff, frameMs: r.frameMs, settles: r.settles, programs: r.programs });
+  });
+  await page('hair=side', async p => {
+    const dress = await outfit(p, 'dress'); await apply(p, { ...dress, body: { girth: 0.6 } });
+    const r = await apply(p, { body: { girth: 1.9 } }); await shot(p, 'dress-heavy');
+    lane('dress-heavy', r.ok && r.plan.cost === 'figure' && r.diff === 0, { diff: r.diff, settles: r.settles });
+  });
+  const cell = CELLS.findIndex(c => c.body === 'adult' && c.label === 'dress' && c.pose === 'walk');
+  await withPage(dir, '', { width: 540, height: 960 }, async p => {
+    const grab = () => p.evaluate(i => { window.__frame(i); return document.querySelector('canvas').toDataURL('image/png'); }, cell), cold = await grab(), warm = await grab();
+    const { diff, png } = await p.evaluate(([a, b]) => new Promise(ok => { const im = [new Image(), new Image()]; let n = 0; im.forEach((x, k) => { x.onload = () => { if (++n < 2) return; const w = x.width, h = x.height, cv = document.createElement('canvas'); cv.width = 2 * w; cv.height = h + 40; const c = cv.getContext('2d'); c.drawImage(im[0], 0, 40); c.drawImage(im[1], w, 40);
+      const A = c.getImageData(0, 40, w, h).data, B = c.getImageData(w, 40, w, h).data; let d = 0; for (let i = 0; i < A.length; i += 4) if (A[i] !== B[i] || A[i + 1] !== B[i + 1] || A[i + 2] !== B[i + 2]) d++;
+      c.fillStyle = '#fff'; c.fillRect(0, 0, 2 * w, 40); c.fillStyle = '#111'; c.font = '18px system-ui'; c.fillText('váy đi bộ: lần đầu (tính vải)', 10, 26); c.fillText('lần hai (vải từ kho)', w + 10, 26); c.fillStyle = d ? '#b3261e' : '#1d7a46'; c.fillText(d ? `${d} px lệch` : 'khớp', 2 * w - 110, 26); ok({ diff: d, png: cv.toDataURL('image/png') }); }; x.src = k ? b : a; }); }), [cold, warm]);
+    savePng(path.join(dir, 'dress-walk.png'), png); lane('dress-walk', diff === 0, { cell, diff });
+  }, { page: 'styles/stick-man/wardrobe.html' });
+  await page('hair=side', async p => {
+    const pats = []; for (const [n] of LOOKS) pats.push(await outfit(p, n));
+    const ys = []; for (let k = 0; k < 20; k++) { for (const x of pats) await apply(p, x, { compare: false }); ys.push({ ...(await p.evaluate(() => window.__memory())), settle: await p.evaluate(() => window.__settles()) }); }
+    const g = ys.map(y => y.geometries), t = ys.map(y => y.textures), last = ys.at(-1), flat = g.at(-1) === g[1] && t.at(-1) === t[1];
+    savePng(path.join(dir, 'memory.png'), await p.evaluate(([y, ti]) => window.__chart(y, ti), [g, `live geometries over 20 loops of 15 outfits: ${g[0]} -> ${g.at(-1)} · textures ${t[0]} -> ${t.at(-1)} · programs ${last.programs} · vải kho ${(last.settle.bytes / 1e6).toFixed(2)} / ${last.settle.budget / 1e6} MB`]));
+    lane('memory', flat && last.settle.bytes <= last.settle.budget, { geometries: g, textures: t, programs: ys.map(y => y.programs), settleBytes: last.settle.bytes, budget: last.settle.budget });
+  });
+  await page('hair=side', async p => {
+    const dress = await outfit(p, 'dress'), going = p.evaluate(x => window.__apply(x, { cold: true, show: true }), dress);
+    const seen = await p.waitForSelector('#busy', { timeout: 10000 }).then(() => true, () => false), r = await going; await shot(p, 'cold-dress');
+    lane('cold-dress', seen && r.shown && r.ok && r.cache === 'cold' && r.diff === 0, { seen, shown: r.shown, frameMs: r.frameMs, settles: r.settles, diff: r.diff });
+  });
+  fs.writeFileSync(path.join(dir, 'drape-lanes.json'), JSON.stringify({ sha: sha(), machine: os.hostname(), rows }, null, 1) + '\n');
+  process.exitCode = rows.every(r => r.ok) ? 0 : 1;
 }
 
 const portFree = port => new Promise(ok => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });
@@ -289,6 +346,6 @@ async function serve() {
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.close(() => process.exit(0)));
 }
 
-const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit };
+const RUN = { serve, doctor, golden, hairswap, 'hair-swap': hairSwap110, 'perf-build': perfBuild, lanes, 'figure-lanes': figureLanes, 'perf-swap': perfSwap, 'perf-rebuild': perfRebuild, 'order-cases': orderCases, 'perf-outfit': perfOutfit, 'perf-rebuild-outfit': perfRebuildOutfit, 'drape-lanes': drapeLanes };
 if (RUN[cmd]) await RUN[cmd]();
 else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\n(?!\/\/)/)[0].replace(/^\/\/ ?/gm, '')); process.exitCode = cmd ? 2 : 0; }

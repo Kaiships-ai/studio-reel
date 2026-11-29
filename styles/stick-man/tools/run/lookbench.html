@@ -47,7 +47,13 @@ pre.look { background: var(--card); border: 1px solid var(--line); border-radius
 //                              khớp / lệch against a fresh build of the new Look (pixel by pixel). window.__apply(patch, { cold })
 //                              applies a patch the same way (cold: a new part cache, every shape built again, and the figure stays on it; compare: false
 //                              skips the fresh build) and returns the row (cache: the one the figure is on); window.__look() is the Look JSON; &two=1 puts a second figure with the same hair beside
-//                              it (window.__other() grabs it alone); &opaque=1 shows a spec with an untagged closure: read-only
+//                              it (window.__other() grabs it alone); &opaque=1 shows a spec with an untagged closure: read-only.
+//                              The replaced figure is disposed after the next frame is drawn (createFigure retire), so its GL
+//                              programs carry over; &retire=now disposes it in the commit, as a film does. A row's frameMs is the
+//                              change plus the next frame drawn (red past kit/look-budgets.json swapP95Ms), programs the GL programs
+//                              that frame compiled, settles the drape settle cache's hits and misses (kit/cast/drape.js SETTLES); the
+//                              fresh build a row is compared to never reads that cache. A tile click shows "đang dựng" for a frame
+//                              first; window.__apply(patch, { show: true }) does the same and its row says it was painted
 const Q = new URLSearchParams(location.search), VIEW = Q.get('view') || 'bench';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const swapRow = pairs => { const bad = pairs.filter(p => !p.ok).length;
@@ -113,9 +119,14 @@ async function pixelDiff(a, b) {
 async function figureView() {
   const { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js'), { inspect } = await import('#engine/figure/inspect.js');
   const { CATALOG } = await import('#kit/cast/catalog.js'), { lookOf } = await import('#kit/cast/legacy.js'), { makeStick, KAI } = await import('#engine/cast.js');
-  const { LOOKS } = await import('#kit/cast/sheetcells.js');
+  const { LOOKS } = await import('#kit/cast/sheetcells.js'), { SETTLES } = await import('#kit/cast/drape.js');
+  const BUDGETS = await (await fetch('/styles/stick-man/kit/look-budgets.json')).json();
   const POSE = { neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, armR: { raise: 30 } };
-  const B = await bench3d(540, 960), { THREE, stage } = B;
+  const B = await bench3d(540, 960), { THREE, stage } = B, gl = stage.renderer.getContext();
+  let compiled = 0; const createProgram = gl.createProgram.bind(gl); gl.createProgram = () => { compiled++; return createProgram(); };
+  const retiring = [], retire = Q.get('retire') === 'now' ? undefined : d => retiring.push(d), flush = () => { while (retiring.length) retiring.shift()(); };
+  // a figure built with the cache off (the fresh build a change is compared to)
+  const uncached = f => { SETTLES.on = false; try { return f(); } finally { SETTLES.on = true; } };
   // an outfit tile's patch: every outfit slot emptied, then the outfit's layers in their slots, in the outfit's order
   const OUTFIT_SLOTS = [...new Set(Object.values(CATALOG.parts).filter(P => P.wear).map(P => P.slot))];
   const outfitPatch = list => { const L = CATALOG.lookOf({ costume: list }); return { parts: { ...Object.fromEntries(OUTFIT_SLOTS.map(s => [s, null])), ...L.parts }, layers: L.layers ?? [] }; };
@@ -127,15 +138,15 @@ async function figureView() {
   main.innerHTML = `<h1>Look bench · figure</h1><div class="fig"><div id="cv"></div><div class="side"><div id="ro"></div><h2>Tóc</h2><div class="tiles" id="hair"></div><h2>Mũ</h2><div class="tiles" id="head"></div><h2>Đồ</h2><div class="tiles" id="outfit"></div>
     <h2>Lần đổi</h2><table id="log"><tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr></table><h2>Look JSON</h2><pre class="look" id="json"></pre></div></div>`;
   main.querySelector('#cv').append(stage.renderer.domElement);
-  let fig = null, other = null, S0 = null, coldCache = null, onCold = false;
+  let fig = null, other = null, S0 = null, coldCache = null, onCold = false, busy = null;
   if (opaque) { S0 = makeStick({ ...KAI, hair: [...KAI.hair, Object.assign(() => new THREE.Group())] }); stage.scene.add(S0.root); S0.pose2(POSE); }
-  else { fig = createFigure(look0, CATALOG); stage.scene.add(fig.root); fig.S.pose2(POSE); }
+  else { fig = createFigure(look0, CATALOG, { retire }); stage.scene.add(fig.root); fig.S.pose2(POSE); }
   if (Q.get('two') === '1' && fig) { other = createFigure(fig.look, CATALOG); other.root.position.x = 0.9; stage.scene.add(other.root); other.S.pose2(POSE); }
   const S = () => (fig ? fig.S : S0), look = () => (fig ? fig.look : lookOf(S0.spec, CATALOG));
-  const render = () => B.show(S(), true, other ? [other.S] : []);
+  const render = () => { B.show(S(), true, other ? [other.S] : []); flush(); };
   const check = async () => {
-    render(); const a = B.grab(), cache = new PartCache(), f = createFigure(fig.look, CATALOG, { cache });
-    fig.root.visible = false; stage.scene.add(f.root); f.S.pose2(POSE); B.show(f.S, true, other ? [other.S] : []); const b = B.grab();
+    render(); const a = B.grab(), cache = new PartCache(), f = uncached(() => createFigure(fig.look, CATALOG, { cache }));
+    fig.root.visible = false; stage.scene.add(f.root); uncached(() => { f.S.pose2(POSE); B.show(f.S, true, other ? [other.S] : []); }); const b = B.grab();
     stage.scene.remove(f.root); f.dispose(); cache.clear(); fig.root.visible = true; render();
     return pixelDiff(a, b);
   };
@@ -150,22 +161,31 @@ async function figureView() {
       return `<button data-patch='${esc(JSON.stringify(p))}' class="${on ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(n)}</button>`; }).join('');
     main.querySelector('#head').innerHTML = Object.values(CATALOG.parts).filter(P => P.slot !== 'hair' && !P.wear).map(P => `<button data-patch='${esc(JSON.stringify({ parts: { [P.slot]: { part: P.name } } }))}' class="${on(P.slot, P.name) ? 'on' : ''}" ${I.readOnly ? 'disabled' : ''}>${esc(P.label)}</button>`).join('')
       + `<button data-patch='${esc(JSON.stringify({ parts: { head: null, eyes: null } }))}' ${I.readOnly ? 'disabled' : ''}>bỏ mũ</button>`;
-    main.querySelector('#log').innerHTML = '<tr><th>đổi</th><th>plan</th><th>ms</th><th>so với dựng mới</th></tr>' + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('');
+    main.querySelector('#log').innerHTML = `<tr><th>đổi</th><th>plan</th><th>ms</th><th>ms + khung (≤ ${esc(BUDGETS.swapP95Ms)})</th><th>so với dựng mới</th></tr>` + log.map(r => `<tr><td class="mono">${esc(r.patch)}</td><td>${r.ok ? esc(r.plan.cost + (r.plan.steps.length ? ': ' + r.plan.steps.map(s => `${s.slot} ${s.keys.join(',')}`).join(' · ') : ' (không có việc)')) : `<span class="err">${esc(r.error)}</span>`}${r.shown ? ' · đã hiện "đang dựng"' : ''}</td><td class="v">${esc(r.ms)}</td><td class="v">${r.frameMs >= BUDGETS.swapP95Ms ? `<span class="err">${esc(r.frameMs)}</span>` : esc(r.frameMs)}<div class="mono">${esc(r.cache)} · ${esc(r.programs)} chương trình GL · vải ${esc(r.settles?.hits)} trúng / ${esc(r.settles?.misses)} trượt</div></td><td class="v">${r.diff == null ? '' : r.diff ? `<span class="err">lệch ${esc(r.diff)} px</span>` : 'khớp'}</td></tr>`).join('')
+      + (busy ? `<tr id="busy"><td class="mono">${esc(busy)}</td><td colspan="4"><b>đang dựng…</b></td></tr>` : '');
     main.querySelector('#json').textContent = JSON.stringify(L, null, 1);
   };
-  window.__apply = async (patch, { cold = false, compare = true } = {}) => {
+  window.__apply = async (patch, { cold = false, compare = true, show = false } = {}) => {
     if (!fig) return { ok: false, error: 'read-only' };
-    if (cold) { const keep = fig.look; fig.dispose(); coldCache?.clear(); coldCache = new PartCache(); fig = createFigure(keep, CATALOG, { cache: coldCache }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); onCold = true; }
+    if (cold) { const keep = fig.look; fig.dispose(); flush(); coldCache?.clear(); coldCache = new PartCache(); SETTLES.clear(); fig = createFigure(keep, CATALOG, { cache: coldCache, retire }); stage.scene.add(fig.root); fig.S.pose2(POSE); render(); onCold = true; }
+    // a slow change (a cold build) says so before it starts: the line is drawn, then a frame passes, then the work
+    if (show) { busy = JSON.stringify(patch); draw(); await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))); }
+    const shown = show && !!main.querySelector('#busy'), s0 = [SETTLES.hits, SETTLES.misses], p0 = compiled;
     const t0 = performance.now(), r = fig.apply(patch); fig.S.pose2(POSE); render(); B.sync(); const frameMs = Math.round((performance.now() - t0) * 10) / 10;
-    const row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, diff: compare && r.ok && r.plan.steps.length ? await check() : null };
+    busy = null;
+    const row = { patch: JSON.stringify(patch), cache: onCold ? 'cold' : 'warm', ok: r.ok, error: r.error, field: r.field, allowed: r.allowed, plan: r.plan, ms: r.ms, frameMs, programs: compiled - p0,
+      settles: { hits: SETTLES.hits - s0[0], misses: SETTLES.misses - s0[1] }, ...(show && { shown }), diff: compare && r.ok && r.plan.steps.length ? await check() : null };
     log.push(row); draw(); return row;
   };
   window.__look = () => JSON.stringify(look());
   window.__outfit = list => outfitPatch(list);
+  window.__settles = () => ({ entries: SETTLES.entries.size, bytes: SETTLES.bytes, budget: SETTLES.budget, hits: SETTLES.hits, misses: SETTLES.misses });
+  window.__memory = () => ({ ...stage.renderer.info.memory, programs: stage.renderer.info.programs?.length ?? 0 });
+  window.__budgets = () => BUDGETS;
   window.__grab = () => { render(); return B.grab(); };
   window.__other = () => { if (!other) return null; fig.root.visible = false; B.show(other.S); const g = B.grab(); fig.root.visible = true; render(); return g; };
   window.__diff = pixelDiff;
-  main.addEventListener('click', e => { const p = e.target.closest('button[data-patch]'); if (p && !p.disabled) window.__apply(JSON.parse(p.dataset.patch)); });
+  main.addEventListener('click', e => { const p = e.target.closest('button[data-patch]'); if (p && !p.disabled) window.__apply(JSON.parse(p.dataset.patch), { show: true }); });
   render(); draw();
   window.__ready = true;
 }
