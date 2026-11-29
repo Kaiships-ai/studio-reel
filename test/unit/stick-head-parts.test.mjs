@@ -8,7 +8,9 @@ import { recordingDocument } from './look-fingerprint.mjs';
 globalThis.document ??= recordingDocument();
 const MODULES = { 'engine/cast.js': null, 'kit/cast/extras.js': null, 'kit/cast/rail.js': null, 'kit/cast/hair.js': null };
 for (const p of Object.keys(MODULES)) MODULES[p] = await import(`../../styles/stick-man/${p}`);
-const { SPECS } = await import('../../styles/stick-man/engine/play.js');
+const { SPECS: ENGINE } = await import('../../styles/stick-man/engine/play.js');
+// every cast spec of the repo: the engine's, the rail's (registered into it) and the extras' (the catalog's cast)
+const SPECS = { ...ENGINE, ...Object.fromEntries(Object.entries(MODULES['kit/cast/extras.js']).filter(([, v]) => v?.name && v.shirt)) };
 
 const plain = v => v == null || ['number', 'string', 'boolean'].includes(typeof v) || (Array.isArray(v) ? v.every(plain) : Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every(plain));
 const untagged = fns => fns.filter(f => typeof f.part !== 'string' || f.params?.constructor !== Object || !plain(f.params)).map(f => f.name || String(f).slice(0, 40));
@@ -26,7 +28,7 @@ test('every head factory the modules export returns a builder tagged with its ow
 });
 
 test('every hair entry of every cast spec carries its tag', () => {
-  assert.ok(Object.keys(SPECS).length >= 17, 'the rail and extras specs are registered');
+  assert.ok(Object.keys(SPECS).length >= 17, 'the engine, rail and extras specs');
   for (const [n, spec] of Object.entries(SPECS)) assert.deepEqual(untagged(spec.hair || []), [], n);
 });
 

@@ -36,13 +36,14 @@ globalThis.document = { createElement: canvas, createElementNS: canvas };
 
 const { useFaceStyle } = await imp('engine/facestyles/index.js'); await useFaceStyle(undefined);
 const { makeStick } = await imp('engine/cast.js'), { bodySpec } = await imp('motion-lib/bodies.js'), { useHeadMarks, BOLD_MARKS } = await imp('engine/headmarks.js');
-const { HOOKS } = await imp('engine/play.js');
-if (fs.existsSync(path.join(ROOT, 'styles/stick-man/kit/cast/wardrobe.js'))) await imp('kit/cast/wardrobe.js');   // (main has none: the plain figure is the same with it loaded)
+// the catalog dresses a figure (main 0704de3e has none: only its plain figures are hashed)
+let putOn = null;
+if (fs.existsSync(path.join(ROOT, 'styles/stick-man/kit/cast/catalog.js'))) { (await imp('tools/gates/cordjump.mjs')).serveRoot(); ({ putOn } = await imp('kit/cast/catalog.js')); }
 const CAM = [0, -3, 1.4], P0 = { pos: [0, 0, 0], yaw: 0, expr: 'neutral' };
 // a figure of one spec; opts are its own switches (faceAge, tidyFeet), wear its costume; o.face = what its face canvas draws
 const build = (body, opts = {}, wear = null) => {
   made = []; const spec = { ...bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, body), ...opts }, S = makeStick(spec), fc = made.filter(c => c.width === 512);
-  if (wear) HOOKS.costume(S, wear, { group: new THREE.Group() });
+  if (wear) putOn(S, wear, { group: new THREE.Group() });
   const face = (expr, cam = CAM) => { for (const c of fc) c.log.length = 0; S.face({ expr, t: 8, age: 40, cam, blink: 0 }); return sha(fc.map(c => c.log.join('\n')).join('\n--\n')); };
   return { S, spec, face };
 };

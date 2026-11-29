@@ -12,9 +12,11 @@ import { bodyJump } from '#kit/cast/cloth.js';
 import { rigStick } from './motionlib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-// hoodie.js loads its mesh from the page's root ('/styles/...'): headless, that path is read from the repository
+// hoodie.js loads its mesh from the page's root ('/styles/...'): headless, that path is read from this checkout. Another
+// checkout's serveRoot in the same process (a trunk beside the head, look-fingerprint.mjs stickBuilder) serves from its own
+// files until this one is called again
 export function serveRoot() {
-  if (globalThis.__cordjumpRoot) return; globalThis.__cordjumpRoot = true;
+  if (globalThis.__cordjumpRoot === ROOT) return; globalThis.__cordjumpRoot = ROOT;
   const R0 = globalThis.Request, F0 = globalThis.fetch, local = 'http://local';
   globalThis.Request = class extends R0 { constructor(u, o) { super(typeof u === 'string' && u.startsWith('/') ? local + u : u, o); } };
   globalThis.fetch = async (u, o) => { const s = String(u?.url ?? u); return s.startsWith(local + '/') ? new Response(fs.readFileSync(path.join(ROOT, s.slice(local.length)))) : F0(u, o); };

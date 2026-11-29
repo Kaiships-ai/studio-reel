@@ -8,7 +8,8 @@ import { compileTrack, playActor } from '../../styles/stick-man/engine/motion.js
 
 await rigStick('adult');   // (the headless canvas the figure and the cloth paint on)
 const { propPlan } = await import('../../styles/stick-man/engine/propobj.js');
-await import('../../styles/stick-man/kit/cast/wardrobe.js'); const { HOOKS } = await import('../../styles/stick-man/engine/play.js');
+(await import('../../styles/stick-man/tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
+const { putOn } = await import('../../styles/stick-man/kit/cast/catalog.js');
 const { LOOKS, PLACE_OF } = await import('../../styles/stick-man/kit/cast/sheetcells.js');
 const { H_T, Y0, torsoR } = await import('../../styles/stick-man/kit/cast/wear.js'), { makeStick } = await import('../../styles/stick-man/engine/cast.js');
 
@@ -32,11 +33,11 @@ export const TRIM_MM = 4.5, ARM_MM = 1, STRETCH = 0.15, BENT = 0.22, AREA = [0.6
 export const TORSO_MM = 4, ARM_IN = 4, HAND_IN = 10, MODES = { walk: { stretch: STRETCH, edge: 0.25, kink: 45, hem: 60, acc: 6 }, fast: { stretch: BENT, edge: 0.30, kink: 60, hem: 60, acc: 10 }, sit: { stretch: BENT, edge: 0.30, kink: 75, hem: 75, acc: 5 } };
 export const v3 = (A, i) => new THREE.Vector3().fromBufferAttribute(A, i);
 export const look = n => LOOKS.find(l => l[0] === n)[1];
-export const wears = (S, list) => { HOOKS.costume(S, list, { group: new THREE.Group() }); return S.wardrobe; };
+export const wears = (S, list) => { putOn(S, list, { group: new THREE.Group() }); return S.wardrobe; };
 
 // plays a pose's clip (or any clip of the library: { clip, whole, motion }) on a dressed figure; each(f, S, place) on every frame
 // from `from`. spec: fields over the body's own (a girth); motion: the body whose clip it plays (the body's own by default);
-// make(spec, list): builds the figure dressed in the list instead of makeStick and the costume hook (look-fingerprint.mjs --via)
+// make(spec, list): builds the figure dressed in the list instead of makeStick and the catalog's putOn (look-fingerprint.mjs --via)
 export async function play(list, body, pose, { from = 0, to = null, each, q = null, spec = null, make = null } = {}) {
   const { S, toPose } = await rigFigure(body, spec, make && (sp => make(sp, list).S)), P = typeof pose === 'string' ? PLACE_OF({ body, pose }) : clipPlace(pose.clip, pose.motion || body, pose.whole), last = to ?? P.f; S.obstacles = P.solids; S.rest = [...P.solids]; if (!make) wears(S, list);
   const keys = placeClip(P.key, { pos: [0, 0], yaw: 90 }).keys, tr = compileTrack(keys, {}, { pos: [0, 0], yaw: 90 }, 'kaiships'), fr = playActor(tr, 0, Math.max(last, keys[keys.length - 1].f) + 2), at_ = f => toPose(fr[Math.min(fr.length - 1, f)], S.root.scale.x), plan = propPlan(tr, at_, S);

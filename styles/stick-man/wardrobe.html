@@ -15,13 +15,12 @@ import { createStage, lin } from '#engine/look.js';
 import { useFaceStyle } from '#engine/facestyles/index.js';
 import { faceStateAt } from '#engine/acting.js';
 import { mixFace } from '#engine/faces.js';
-import { HOOKS } from '#engine/play.js';
 import { compileTrack, playActor, toPose } from '#engine/motion.js';
 import { propPlan } from '#engine/propobj.js';
 import { ALL, placeClip } from '#motion-lib/index.js';
 import { BODIES, bodySpec } from '#motion-lib/bodies.js';
 import '#motion-lib/props.js';
-import '#kit/cast/wardrobe.js';
+import { putOn } from '#kit/cast/catalog.js';
 import { CELLS, PLACE_OF } from '#kit/cast/sheetcells.js';
 
 await useFaceStyle();
@@ -40,7 +39,7 @@ function build(c) {
   const group = new THREE.Group(); stage.scene.add(group);
   const S = makeStick(bodySpec({ name: c.label, shirt: [0.62, 0.62, 0.66], hair: [] }, c.body)); group.add(S.root);
   const P = PLACE_OF(c); S.obstacles = P.solids; S.rest = [...P.solids, { name: 'floor', lo: [-20, -20, -0.1], hi: [20, 20, 0] }];
-  HOOKS.costume(S, c.wear, { group }); now = { group, S, c, P };
+  putOn(S, c.wear, { group }); now = { group, S, c, P };
 }
 window.__frame = i => {
   const c = CELLS[i]; build(c); const { S, P } = now, t0 = performance.now();

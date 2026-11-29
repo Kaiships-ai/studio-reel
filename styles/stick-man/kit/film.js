@@ -21,6 +21,7 @@ import { seatTop, getClip, expandClips } from '#motion-lib/index.js';
 import { bodySpec } from '#motion-lib/bodies.js';
 import { propSwap } from '#motion-lib/props.js';
 import { BUILD } from './cast/handprops.js';
+import { CAST_SPECS } from './cast/castspecs.js';
 import { expand } from './cast/wardrobe.js';
 import { personKey, pair, refused, shapeOf } from './cast/compat.js';
 import { propKit, propNames, resolveProp } from './props/catalog.js';
@@ -68,7 +69,7 @@ export function person(def) {
   const { name, body = 'adult', age, face, girth, hair = [], bald = false, shirt, skin, waivers: given = [] } = def, outfit = list(def.outfit), props = list(def.prop), clips = list(def.clips), faces = list(face);
   for (const h of hair) if (HAIR_DRAFTS.includes(h?.hairStyle)) throw new Error(`person ${name}: hair '${h.hairStyle}' is not offered yet (long styles are still being fitted); pick one of: ${HAIR_STYLES.join(', ')}`);
   const sig = JSON.stringify({ ...def, hair: hair.length });
-  if (name in SPECS && OURS.get(name) !== sig) throw new Error(`${where}: the name is taken (${OURS.has(name) ? 'another person of this film' : "the kit's own"})`);
+  if ((name in SPECS || name in CAST_SPECS) && OURS.get(name) !== sig) throw new Error(`${where}: the name is taken (${OURS.has(name) ? 'another person of this film' : "the kit's own"})`);
   const ws = checkWaivers(where, given), key = personKey({ body, girth, outfit }), worn = expand(outfit).map(shapeOf), hats = worn.filter(g => /^(cap|hat):/.test(g));
   const hoodie = worn.find(g => g.startsWith('hoodie')); if (hoodie) throw new Error(`${where}: ${hoodie} is not a wardrobe layer (kit/cast/hoodie.js loads its own cloth model; film.js does not)`);
 

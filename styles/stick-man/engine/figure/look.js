@@ -1,16 +1,20 @@
 // A Look: one stick-man figure as plain JSON, what createFigure (engine/figure.js) builds and fig.apply changes.
 //   { v: 1, name: 'June', body: { shirt: [0.74, 0.94, 0.82], glasses: true, clothes: [...] },
 //     parts: { hair: { part: 'bun', params: { col: [0.16, 0.09, 0.05], tilt: 16 } } } }
-// body holds the makeStick spec fields no part owns yet (the outfits among them). parts maps a catalog slot to the
-// part worn there and its params. A Look that came from closures no part describes is opaque: it can be read, not built.
+// body holds the makeStick spec fields no part owns yet. parts maps a catalog slot to the part worn there and its params
+// (the hair, the hats, and each outfit layer in its own slot: one place on the body, a head's hat, a hip's holster). layers:
+// the outfit slots worn, in the order they go on (a costume list's order: a pocket's pens before or after its badge); a slot
+// it leaves out goes on last, in slot order, and a slot it names that wears nothing is dropped, so a patch that adds or
+// removes a layer need not restate it. An older Look's body.costume (a costume list) is read into those slots. A Look that
+// came from closures no part describes is opaque: it can be read, not built.
 // parseLook is the one boundary: everything past it trusts the Look it returns (deep frozen, params complete and ordered).
 
 /** @typedef {null | boolean | number | string | Json[] | { [k: string]: Json }} Json */
 /** @typedef {{ part: string, params: Record<string, Json> }} PartRef */
-/** @typedef {{ v: 1, name?: string, body: Record<string, Json>, parts: Record<string, PartRef>, opaque?: true }} Look */
+/** @typedef {{ v: 1, name?: string, body: Record<string, Json>, parts: Record<string, PartRef>, layers?: string[], opaque?: true }} Look */
 
 export const LEGACY_CLOSURE = 'legacy:closure';
-const TOP = ['v', 'name', 'body', 'parts', 'opaque'];
+const TOP = ['v', 'name', 'body', 'parts', 'layers', 'opaque'];
 
 export class LookError extends Error {
   constructor(field, message, allowed) { super(`${field}: ${message}`); this.name = 'LookError'; this.field = field; if (allowed) this.allowed = allowed; }
@@ -32,12 +36,17 @@ function json(x, field) {
   throw new LookError(field, `${typeof x === 'function' ? 'a function' : String(x)} is not JSON`);
 }
 
-const HEX = /^#[0-9a-f]{6}$/i;
+const HEX = /^#[0-9a-f]{6}$/i, HEX6 = /^[0-9a-f]{6}$/i;
 const isRgb = v => Array.isArray(v) && v.length === 3 && v.every(c => typeof c === 'number' && c >= 0 && c <= 1);
-// a colour param's one form, the form its factory takes: [r, g, b] (rgb) or '#rrggbb' (hex)
-export const COLOUR = { rgb: [isRgb, '[r, g, b] from 0 to 1'], hex: [v => typeof v === 'string' && HEX.test(v), "'#rrggbb'"] };
+// a colour param's one form, the form its factory takes: [r, g, b] (rgb), '#rrggbb' (hex) or 'rrggbb' (costume.js's)
+export const COLOUR = { rgb: [isRgb, '[r, g, b] from 0 to 1'], hex: [v => typeof v === 'string' && HEX.test(v), "'#rrggbb'"], rrggbb: [v => typeof v === 'string' && HEX6.test(v), "'rrggbb'"] };
+// an enum takes its values, then what it also names (an outfit layer's colour names), then any 'rrggbb' when it says hex
+const inEnum = (def, v) => def.values.includes(v) || def.also?.includes(v) || (def.hex && typeof v === 'string' && HEX6.test(v)) || (v === null && def.default === null);
 export function checkParam(def, v, field) {
-  if (def.kind === 'enum') { if (!def.values.includes(v)) throw new LookError(field, `${JSON.stringify(v)} is not one of ${list(def.values)}`, def.values); return v; }
+  if (def.kind === 'enum') {
+    if (!inEnum(def, v)) { const ok = [...def.values, ...(def.also || [])]; throw new LookError(field, `${JSON.stringify(v)} is not one of ${list(ok)}${def.hex ? ", or 'rrggbb'" : ''}`, ok); }
+    return v;
+  }
   if (def.kind === 'number') {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < def.min || v > def.max) throw new LookError(field, `${JSON.stringify(v)} is not a number from ${def.min} to ${def.max}`, [def.min, def.max]);
     return v;
@@ -78,12 +87,60 @@ export function parseLook(raw, cat) {
   if (!isPlain(body)) throw new LookError('body', 'body is an object');
   if ('hair' in body) throw new LookError('body.hair', `hair is worn in parts: ${list(cat.slots)}`, cat.slots);
   if ('name' in body) throw new LookError('body.name', 'the name is the Look\'s own field');
-  const given = raw.parts ?? {};
+  let given = raw.parts ?? {}, order = raw.layers;
   if (!isPlain(given)) throw new LookError('parts', 'parts is an object');
+  if (order !== undefined && !Array.isArray(order)) throw new LookError('layers', 'layers is a list of outfit slots');
+  // an older Look's body.costume is its whole outfit: it replaces the outfit slots parts names
+  if ('costume' in body) {
+    const worn = outfitParts(body.costume, cat), outfit = s => Object.values(cat.parts).some(P => P.slot === s && P.wear);
+    delete body.costume; given = { ...Object.fromEntries(Object.entries(given).filter(([s]) => !outfit(s))), ...worn.parts }; order = worn.layers;
+  }
   for (const k of Object.keys(given)) if (!cat.slots.includes(k)) throw new LookError(`parts.${k}`, `no slot ${k}: ${list(cat.slots)}`, cat.slots);
   const parts = {};
   for (const slot of cat.slots) if (given[slot] != null) parts[slot] = parsePart(slot, given[slot], cat, raw.opaque === true);
-  return deepFreeze({ v: 1, ...(raw.name !== undefined && { name: raw.name }), body, parts, ...(raw.opaque && { opaque: true }) });
+  const layers = layersOf(order, parts, cat);
+  return deepFreeze({ v: 1, ...(raw.name !== undefined && { name: raw.name }), body, parts, ...(layers.length && { layers }), ...(raw.opaque && { opaque: true }) });
+}
+
+// the LookError a layer's read params give, or null when each is one its param takes
+function fault(P, item) {
+  try { for (const [k, v] of Object.entries(P.read(item))) checkParam(P.params[k], v, `body.costume "${item}" ${k}`); return null; }
+  catch (e) { if (e instanceof LookError) return e; throw e; }
+}
+
+// a costume list ('shirt:office:sky', presets expanded) -> [{ P, item }] in its own order, each string read by the first
+// outfit part whose params take it; an unknown layer, value or preset is a LookError
+export function readOutfit(list, cat) {
+  const layers = Object.values(cat.parts).filter(P => P.wear);
+  let items;
+  try { items = (cat.expand ? cat.expand([].concat(list)) : [].concat(list)).map(String); } catch (e) { throw e instanceof LookError ? e : new LookError('body.costume', e.message); }
+  return items.map(item => {
+    const fits = layers.filter(q => q.read(item)), errors = fits.map(P => fault(P, item)), at = errors.indexOf(null);
+    if (at >= 0) return { P: fits[at], item };
+    if (errors.length) throw errors[0];
+    throw new LookError('body.costume', `costume "${item}": no such layer (${layers.map(q => q.name).join(', ')})`, layers.map(q => q.name));
+  });
+}
+
+// a costume list as a Look's fields: each layer in its part's slot, layers in the list's order. Two layers in one slot (two
+// hats on a head) are refused: a slot is one place on the body
+export function outfitParts(list, cat) {
+  const parts = {}, layers = [], items = {};
+  for (const { P, item } of readOutfit(list, cat)) {
+    if (parts[P.slot]) throw new LookError('body.costume', `"${items[P.slot]}" and "${item}" both go in the ${P.slot} slot: a figure wears one layer there`);
+    parts[P.slot] = { part: P.name, params: P.read(item) }; layers.push(P.slot); items[P.slot] = item;
+  }
+  return { parts, layers };
+}
+
+function layersOf(given = [], parts, cat) {
+  const outfit = cat.slots.filter(s => cat.parts[parts[s]?.part]?.wear);
+  if (!Array.isArray(given)) throw new LookError('layers', 'layers is a list of outfit slots');
+  given.forEach((s, i) => {
+    if (!cat.slots.includes(s) || !Object.values(cat.parts).some(P => P.slot === s && P.wear)) throw new LookError(`layers[${i}]`, `${JSON.stringify(s)} is not an outfit slot`);
+    if (given.indexOf(s) !== i) throw new LookError(`layers[${i}]`, `${JSON.stringify(s)} is listed twice`);
+  });
+  return [...given.filter(s => outfit.includes(s)), ...outfit.filter(s => !given.includes(s))];
 }
 
 // a JSON merge patch (RFC 7396) of a Look: objects merge key by key, null removes, anything else replaces. One rule on top:

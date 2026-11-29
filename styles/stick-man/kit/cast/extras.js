@@ -1,8 +1,8 @@
 // Extra cast for the street: three passers-by, a police officer, Kai dyed red. Specs for makeStick() from
 // engine/cast.js as it is; the new hats are built here the same way cast.js builds its own (solid + ink hull).
-//   const S = makeStick(PASSERS[0]);  dye(S, k) recolours a live figure (head first, then body, then limbs).
+//   const S = makeStick(PASSERS[0]);
 import * as THREE from 'three';
-import { toon, lin, INK_RGB } from '#engine/look.js';
+import { toon, lin } from '#engine/look.js';
 import { W_M, HEAD_H, hairCap, guardCap, flatCap, solid as inkSolid, lathe } from '#engine/cast.js';
 import { DEG } from '#engine/mathx.js';
 import { canvasTex } from '#kit/sets/canvas.js';
@@ -68,35 +68,6 @@ export const BRAM = { name: 'Bram', shirt: [0.17, 0.18, 0.24],   // black reads 
 export const WARREN = { name: 'Warren', shirt: [1, 1, 1], glasses: true, hair: [hairCap([0.58, 0.58, 0.60])], clothes: [{ tie: [0.42, 0.08, 0.10], stripe: [0.70, 0.30, 0.30] }] };
 export const OFFICER = { name: 'Officer', shirt: [0.44, 0.60, 0.90], hair: [guardCap([0.04, 0.06, 0.16])],
   clothes: [{ tie: [0.04, 0.06, 0.16], stripe: [0.04, 0.06, 0.16] }, { uniform: { seam: [0.16, 0.26, 0.52] } }] };
-// ---------------------------------------------------------------- live dye: recolour a figure made by makeStick
-// dye(S, k): k 0..1. Head and hair go red first (k 0..0.5), then the torso (0.3..0.8), then limbs (0.6..1.0).
-// Works on the figure's own toon materials; limbs get their own material the first time (the ink one is shared).
-const DYE_TINT = [1.0, 0.10, 0.09], LIMB_RED = [0.36, 0.01, 0.02];
-const ease = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
-export function dye(S, k) {
-  let D = S.root.userData.dye;
-  if (!D) {
-    D = S.root.userData.dye = { head: [], torso: [], limbs: [] };
-    const headGroup = S.parts.head.parent, seen = new Set();
-    S.root.traverse(o => {
-      if (!o.isMesh || !o.material?.userData?.toon || seen.has(o.material)) return;
-      seen.add(o.material);
-      let p = o, inHead = false; while (p) { if (p === headGroup) { inHead = true; break; } p = p.parent; }
-      (inHead ? D.head : D.torso).push({ m: o.material, c0: o.material.color.clone() });
-    });
-    const ink = lin(...INK_RGB);
-    for (const o of S.root.children) {
-      if (!o.isMesh || !o.material?.isMeshBasicMaterial || o.material.transparent || !o.material.color.equals(ink)) continue;
-      if (!D.limbMat) D.limbMat = o.material.clone();
-      o.material = D.limbMat;
-    }
-  }
-  const tint = (list, kk) => { for (const e of list) e.m.color.setRGB(e.c0.r * (1 + (DYE_TINT[0] - 1) * kk), e.c0.g * (1 + (DYE_TINT[1] - 1) * kk), e.c0.b * (1 + (DYE_TINT[2] - 1) * kk)); };
-  tint(D.head, ease(k / 0.5)); tint(D.torso, ease((k - 0.3) / 0.5));
-  if (D.limbMat) D.limbMat.color.copy(lin(...INK_RGB)).lerp(lin(...LIMB_RED), ease((k - 0.6) / 0.4));
-  return S;
-}
-
 // ---------------------------------------------------------------- hand props (origin at the grip; caller marks them with stage.prop)
 // folded newspaper held by its bottom edge, front page facing +z
 export function newspaper() {

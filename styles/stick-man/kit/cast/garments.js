@@ -192,3 +192,15 @@ export const ITEMS = {
     X.add(inked(plate(F, 0, [[0.240, -0.104, 0.104], [0.222, -0.106, 0.106]], 0.013, 0.019, 10), wearMat(dk), INK.small)); X.add(inked(plate(F, 0, [[0.246, -0.018, 0.018], [0.216, -0.018, 0.018]], 0.019, 0.026, 3), wearMat(UNIFORM.dark), INK.small));
     X.add(inked(conform(F, new THREE.BoxGeometry(0.25, 0.29, 0.10, 8, 8, 2).translate(0, 0, 0.050), PI, 0.225, 0), wearMat(c), 0.016, { shadow: true })); X.add(inked(plate(F, PI, [[0.376, -0.122, 0.122], [0.27, -0.118, 0.118], [0.252, -0.09, 0.09]], 0.101, 0.108, 8), wearMat(dk), INK.mid)); X.add(inked(plate(F, PI, [[0.205, -0.085, 0.085], [0.105, -0.085, 0.085]], 0.101, 0.118, 8), wearMat(mul(c, 0.72)), INK.mid)); },
 };
+
+// what each layer is called and what its string takes after its name ('shirt:office:sky': a style, then a colour), for
+// the catalog's outfit parts (kit/cast/parts/wear.js). any: the layer's own words and any colour (a palette or uniform
+// name, or rrggbb); only: its own words
+const any = (...values) => ({ values, colours: true }), only = (...values) => ({ values });
+export const LAYER_ARGS = {
+  shirt: ['Áo sơ mi', any('office', 'police', 'work'), any()], scrubs: ['Đồ phẫu thuật', any()], coat: ['Áo khoác dài', any('doctor', 'lab'), any()],
+  jacket: ['Áo khoác', only('chef', 'pilot')], vest: ['Áo gi-lê', any('hivis'), any()], blazer: ['Áo vest', any()], cardigan: ['Áo len cài', any()],
+  sweater: ['Áo len', any()], dress: ['Váy liền', any()], skirt: ['Chân váy', any()], apron: ['Tạp dề', any(), only('low')], scarf: ['Khăn quàng', any()],
+  tie: ['Cà vạt', any('stripe')], stethoscope: ['Ống nghe'], nametag: ['Bảng tên'], badge: ['Huy hiệu', only('police', 'id', 'wings', 'crest')], pens: ['Bút'],
+  epaulettes: ['Cầu vai', any()], dutybelt: ['Thắt lưng công vụ'], backpack: ['Ba lô', any()],
+};
