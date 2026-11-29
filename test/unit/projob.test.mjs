@@ -24,7 +24,7 @@ test('a bad flag or value is refused, naming what is wrong', () => {
   for (const [args, why] of [
     [swap('--id', 'C3-Hair'), /--id/], [swap('--id', 'x'.repeat(41)), /--id/], [swap('--kind', 'gpux'), /--kind: one of gpu, cpu, light$/m], [swap('--kind', 'exclusive'), /--kind/],
     [swap('--kind', 'constructor'), /--kind/], [swap('--sha', 'abc1234'), /--sha/], [swap('--film', '_jobs'), /--film/], [swap('--film', '../x'), /--film/],
-    [['--timeout', '601', ...ok], /--timeout/], [['--timeout', 'soon', ...ok], /--timeout/], [ok.slice(0, ok.indexOf('--') + 1), /after --/],
+    [['--timeout', '601', ...ok], /--timeout/], [['--timeout', 'soon', ...ok], /--timeout/], [ok.slice(0, ok.indexOf('--') + 1), /after --/], [['--heavy', ...swap('--kind', 'light')], /--heavy/],
   ]) assert.throws(() => parse(args), why, args.join(' '));
   assert.throws(() => parse(['--slot', 'gpu-0', ...ok]), /Unknown option '--slot'/, 'an unknown flag is never ignored');
   assert.throws(() => parse(['stray', ...ok]), /Unexpected argument 'stray'/, 'the command goes after --');
@@ -301,5 +301,7 @@ test('the fan hook: missing does nothing; a call is one board line; the same sta
     writeFileSync(hook, '#!/bin/sh\nexit 1\n');
     assert.equal(fan(repo, 'start', { job: 'c', heavy: true, hook, run: st(1) }), 'error');
     assert.match(readFileSync(file, 'utf8').trim().split('\n').pop(), /"event":"fan_error".*exit 1/);
+    const queued = () => JSON.stringify({ tasks: { 0: { id: 0, group: 'cpu', status: 'Queued' } }, groups: {} });
+    assert.equal(fan(repo, 'end', { job: 'c', hook, run: queued }), 'none', 'a waiting cpu job keeps the fan on');
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });

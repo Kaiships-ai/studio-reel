@@ -48,6 +48,7 @@ export function parse(argv) {
     !/^[0-9a-f]{40}$/.test(v.sha ?? '') && '--sha: the full commit (git rev-parse HEAD), pushed to origin',
     !/^(_pr\d+|_kit|[a-z0-9][a-z0-9-]*)$/.test(v.film ?? '') && '--film: a film folder name, _pr<n> or _kit',
     !(timeout > 0 && timeout <= 600) && '--timeout: minutes, over 0 and at most 600',
+    v.heavy && !['gpu', 'cpu'].includes(v.kind) && '--heavy: only for --kind gpu or cpu',
     !cmd.length && 'give the command after --',
   ].filter(Boolean);
   if (bad.length) throw new Error(bad.join('\n'));
@@ -150,17 +151,33 @@ export function fanNext({ event, running, heavy, last }) {
   if (event === 'start') return (running >= 2 || heavy) && last !== 'on' ? 'on' : 'none';
   return running === 0 && last !== 'off' ? 'off' : 'none';
 }
-export const fanned = (st, states) => Object.values(st.tasks).filter(t => FANNED.includes(t.group) && states.includes(stateOf(t))).length;
-export const lastFan = file => { const m = existsSync(file) && [...readFileSync(file, 'utf8').matchAll(/"event":"fan_(on|off)"/g)].pop(); return m ? m[1] : undefined; };
+export const fanned = (st, states) => Object.values(st.tasks).filter(t => FANNED.includes(t.group) && states(stateOf(t))).length;
+export const lastFan = file => { const m = [...tail(file, 1000, 1 << 18).matchAll(/"event":"fan_(on|off)"/g)].pop(); return m ? m[1] : undefined; };
+// one fan step at a time across runners and callbacks: read the state, call the hook, write the line
+function locked(dir, f) {
+  const lock = join(dir, 'fan.lock'), until = Date.now() + 45000;
+  for (;;) {
+    try { mkdirSync(lock); break; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      if (Date.now() - statSync(lock, { throwIfNoEntry: false })?.mtimeMs > 60000) { rmSync(lock, { recursive: true, force: true }); continue; }
+      if (Date.now() > until) throw new Error(`${lock} held over 45 s`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+  try { return f(); } finally { rmSync(lock, { recursive: true, force: true }); }
+}
 export function fan(repo, event, { heavy = false, job, reason, run = pueue, hook = join(homedir(), '.projob/fan') } = {}) {
   if (!existsSync(hook)) return 'none';
-  const st = daemon(run), file = join(index(repo), 'board.jsonl');
-  const running = fanned(st, event === 'start' ? ['Running', 'Paused'] : ['Running', 'Paused', 'Queued']);
-  const next = fanNext({ event, running, heavy, last: lastFan(file) });
-  if (next === 'none') return next;
-  const r = call(hook, [next]), ok = r.status === 0;
-  writeFileSync(file, JSON.stringify({ ts: new Date().toISOString(), who: 'projob', event: ok ? `fan_${next}` : 'fan_error', job, reason: ok ? reason : `${hook} ${next}: exit ${r.status ?? r.error?.code}` }) + '\n', { flag: 'a' });
-  return ok ? next : 'error';
+  const dir = index(repo), file = join(dir, 'board.jsonl');
+  mkdirSync(dir, { recursive: true });
+  return locked(dir, () => {
+    const running = fanned(daemon(run), event === 'start' ? s => ['Running', 'Paused'].includes(s) : s => s !== 'Done');
+    const next = fanNext({ event, running, heavy, last: lastFan(file) });
+    if (next === 'none') return next;
+    const r = spawnSync(hook, [next], { stdio: 'ignore', timeout: 30000 }), ok = r.status === 0;
+    writeFileSync(file, JSON.stringify({ ts: new Date().toISOString(), who: 'projob', event: ok ? `fan_${next}` : 'fan_error', job, reason: ok ? reason : `${hook} ${next}: ${r.error?.code ?? (r.signal ? `signal ${r.signal}` : `exit ${r.status}`)}` }) + '\n', { flag: 'a' });
+    return ok ? next : 'error';
+  });
 }
 
 export function done(taskId, run = pueue) {
@@ -169,7 +186,7 @@ export function done(taskId, run = pueue) {
   const o = outcome(t), d = jobDir(checkout, t.label);
   rmSync(join(d, o.file === 'DONE' ? 'FAILED' : 'DONE'), { force: true });
   writeFileSync(join(d, o.file), `${o.text} · ${tookOf(t.status.Done)}\n`);
-  if (FANNED.includes(t.group)) fan(checkout, 'end', { job: t.label, reason: `${t.label} ended, gpu and cpu empty`, run });
+  if (FANNED.includes(t.group)) try { fan(checkout, 'end', { job: t.label, reason: `${t.label} ended, gpu and cpu empty`, run }); } catch (e) { console.error(`projob fan: ${e.message}`); }
 }
 
 export const drift = st => Object.entries(GROUPS).filter(([g, { parallel }]) => st.groups[g]?.parallel_tasks !== parallel)
