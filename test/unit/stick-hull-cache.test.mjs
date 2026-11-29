@@ -27,4 +27,8 @@ test('the same source gives the same hull, a new object each time, from as many 
   assert.notEqual(dump(hullGeo(moved, INK_T)), dump(a), 'control: a moved vertex is another hull');
   assert.notEqual(dump(hullGeo(src, INK_T * 0.7)), dump(a), 'control: another width is another hull');
   const grouped = src.clone(); grouped.clearGroups(); assert.notEqual(dump(hullGeo(grouped, INK_T)), dump(a), 'control: other groups');
+  assert.equal(b.userData, src.userData, 'its source\'s userData, the same object, as a fresh hull has it'); assert.equal(a.userData, src.userData);
+  const other = src.clone(); other.userData = { k: 2, f: () => 1 }; other.name = 'other'; const c = hullGeo(other, INK_T);
+  assert.equal(c.userData, other.userData, 'the same arrays from another source: that source\'s userData'); assert.equal(c.name, 'other');
+  const circ = src.clone(); circ.userData = {}; circ.userData.self = circ.userData; assert.equal(hullGeo(circ, INK_T).userData, circ.userData, 'a userData JSON cannot write is no trouble');
 });

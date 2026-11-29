@@ -222,7 +222,7 @@ export async function mountPuppet(ctx) {
     lanes: {
       pick, groups: () => groups().map(g => ({ id: g.id, clips: g.clips.map(c => c.id) })),
       state: () => ({ on: P.on, clip: P.clip, n: P.C?.n ?? null, f: Math.floor(P.f), playing: P.playing, pins: P.pins, busy: P.busy, err: P.err, body: P.body }),
-      step: () => { P.playing = false; P.f = (P.f + 1) % P.C.n; draw(); },   // (one clip frame on, drawn: tools/run/stageprobe.mjs)
+      step: () => { P.playing = false; P.f = (P.f + 1) % (P.C?.n ?? 1); draw(); },   // (one clip frame on, drawn: tools/run/stageprobe.mjs)
       seek: f => { P.playing = false; P.f = Math.max(0, Math.min((P.C?.n ?? 1) - 1, f)); dirty = true; draw(); shown = Math.floor(P.f); paint(); },
       play: on => { P.playing = on; paint(); },
       pin: (h, x, y) => { pinAt(h, x, y); draw(); },

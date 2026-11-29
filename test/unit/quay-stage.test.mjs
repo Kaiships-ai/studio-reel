@@ -24,6 +24,7 @@ test('a still figure is posed once; a body number, a hair swap, a new pose or a 
   S.pose2(POSE); assert.equal(hashFigure(S, f.root).hash, kept, 'and posing it again would have changed nothing');
   const Q = { ...POSE, armR: { raise: 60 } }; pose(S, Q); pose(S, Q); pose(S, POSE);
   assert.equal(S.poses, 4, 'a new pose, then back to the standing one');
+  S.pose2(Q); pose(S, POSE); assert.equal(S.poses, 6, 'posed by someone else in between: posed again');
   const b = createFigure(BARE, CATALOG), T = counted(b.S); pose(T, POSE);
   b.apply({ body: { scale: 1.2 } }); pose(T, POSE);
   b.apply({ body: { headScale: 1.3 } }); pose(T, POSE);

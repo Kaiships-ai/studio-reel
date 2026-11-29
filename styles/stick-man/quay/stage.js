@@ -25,10 +25,12 @@ export const headBall = S => new THREE.Box3().setFromObject(S.parts.head.childre
 
 // S.pose2(Q), unless S was last posed from the same Q and body numbers: that is the same pose, so it is not posed again (a still
 // figure, a colour dragged: 1.7-6.8 ms a frame, the doctor's coat laid again every time). The body's numbers and its worn hair
-// are what cast.js S.setBody and S.wearHair change in place; any other change to a figure builds a new S
+// are what cast.js S.setBody and S.wearHair change in place; any other change to a figure builds a new S. S.pose2 called by
+// anyone else (the Puppet bench) forgets what S was posed from. A Q handed to it is never changed after (Puppet builds a new one)
 export function poser() {
-  const posedAs = new WeakMap(), key = (S, Q) => { const s = S.spec; return [Q, s.scale, s.headScale, s.legScale, s.kg, s.hair]; };
-  return (S, Q) => { const k = key(S, Q), was = posedAs.get(S); if (was && was.every((v, i) => v === k[i])) return false; S.pose2(Q); posedAs.set(S, k); return true; };
+  const posedAs = new WeakMap(), watched = new WeakMap(), key = (S, Q) => { const s = S.spec; return [Q, s.scale, s.headScale, s.legScale, s.kg, s.hair]; };
+  const watch = S => { if (watched.get(S) === S.pose2) return; const p2 = S.pose2, w = (...a) => { posedAs.delete(S); return p2(...a); }; watched.set(S, w); S.pose2 = w; };
+  return (S, Q) => { watch(S); const k = key(S, Q), was = posedAs.get(S); if (was && was.every((v, i) => v === k[i])) return false; S.pose2(Q); posedAs.set(S, k); return true; };
 }
 
 export async function openStage(host) {

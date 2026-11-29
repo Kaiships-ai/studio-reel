@@ -56,39 +56,37 @@ export const disposeTree = top => top.traverse(o => {
 });
 
 // ------------------------------------------------------------------ outline
-// A hull depends only on its source's positions, index, groups, name and userData, and t: the same again (an outfit's figure
-// built again, a Tủ click) is rebuilt from the arrays kept from the first, not merged and given normals again (~25 % of an
-// outfit's build), the oldest dropped past HULL_FLOATS. A rebuild draws as many uuids from Math.random as making it does (two
-// geometries): a page's later draws, its AO noise among them, stay where they were
+// A hull's arrays depend only on its source's positions, index and t: the same again (an outfit's figure built again, a Tủ
+// click) is rebuilt from the arrays kept from the first, not merged and given normals again (~25 % of an outfit's build), the
+// oldest dropped past HULL_FLOATS. The rest is the source's, as geo.clone() gives it: its class (quay/stage.js headBall and
+// engine/solids.js read it), type, parameters, groups, draw range, name, bounds and its userData (the same object). A rebuild
+// draws as many uuids from Math.random as making it does (two clones): a page's later draws, its AO noise among them, stay put
 const HULLS = new Map(), HULL_FLOATS = 6e6; let hullFloats = 0;
-const hullKey = (pos, idx, meta, t) => { let h = 2166136261; const w = new Uint32Array(pos.buffer, pos.byteOffset, pos.length);
+const hullKey = (pos, idx, t) => { let h = 2166136261; const w = new Uint32Array(pos.buffer, pos.byteOffset, pos.length);
   for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w[i], 16777619); if (idx) for (let i = 0; i < idx.length; i++) h = Math.imul(h ^ idx[i], 16777619);
-  return `${t}|${pos.length}|${idx?.length ?? -1}|${h >>> 0}|${meta}`; };
+  return `${t}|${pos.length}|${idx?.length ?? -1}|${h >>> 0}`; };
 const same = (a, b) => { if (a === b) return true; if (!a || !b || a.length !== b.length || a.constructor !== b.constructor) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
-const kept = g => ({ attrs: Object.entries(g.attributes).map(([k, a]) => [k, a.array.slice(), a.itemSize, a.normalized]), index: g.index && g.index.array.slice(),
-  groups: g.groups.map(x => ({ ...x })), drawRange: { ...g.drawRange }, name: g.name, userData: JSON.stringify(g.userData),
-  ctor: g.constructor, type: g.type, parameters: g.parameters && JSON.stringify(g.parameters), box: g.boundingBox?.clone() ?? null, sphere: g.boundingSphere?.clone() ?? null });
-// (the hull is its source's class, as clone() makes it: a SphereGeometry's hull is a SphereGeometry, which quay/stage.js headBall
-// and engine/solids.js read; only BufferGeometry's constructor runs, its type and parameters copied as SphereGeometry.copy does)
-function rebuilt(k) {
-  const g = Reflect.construct(THREE.BufferGeometry, [], k.ctor); THREE.MathUtils.generateUUID();
-  g.type = k.type; if (k.parameters) g.parameters = JSON.parse(k.parameters);
-  g.boundingBox = k.box && k.box.clone(); g.boundingSphere = k.sphere && k.sphere.clone();
+const kept = g => ({ attrs: Object.entries(g.attributes).map(([k, a]) => [k, a.array.slice(), a.itemSize, a.normalized]), index: g.index && g.index.array.slice() });
+function rebuilt(geo, k) {
+  const g = Reflect.construct(THREE.BufferGeometry, [], geo.constructor); THREE.MathUtils.generateUUID();
+  g.type = geo.type; if (geo.parameters) g.parameters = Object.assign({}, geo.parameters);
+  g.name = geo.name; g.userData = geo.userData; g.morphTargetsRelative = geo.morphTargetsRelative;
+  g.boundingBox = geo.boundingBox && geo.boundingBox.clone(); g.boundingSphere = geo.boundingSphere && geo.boundingSphere.clone();
   for (const [n, a, size, norm] of k.attrs) g.setAttribute(n, new THREE.BufferAttribute(a.slice(), size, norm));
   if (k.index) g.setIndex(new THREE.BufferAttribute(k.index.slice(), 1));
-  for (const x of k.groups) g.addGroup(x.start, x.count, x.materialIndex);
-  g.setDrawRange(k.drawRange.start, k.drawRange.count); g.name = k.name; g.userData = JSON.parse(k.userData);
+  for (const x of geo.groups) g.addGroup(x.start, x.count, x.materialIndex);
+  g.setDrawRange(geo.drawRange.start, geo.drawRange.count);
   return g;
 }
 export function hullGeo(geo, t) {
-  const pos = geo.attributes.position.array, idx = geo.index?.array ?? null;
-  if (!(pos instanceof Float32Array) || geo.morphAttributes.position?.length) return makeHull(geo, t);
-  const meta = JSON.stringify([geo.groups, geo.drawRange, geo.name, geo.userData]), k = hullKey(pos, idx, meta, t), list = HULLS.get(k) || [];
-  const hit = list.find(e => e.meta === meta && same(e.pos, pos) && same(e.idx, idx));
+  const P = geo.attributes.position, pos = P.array, idx = geo.index?.array ?? null;
+  if (P.isInterleavedBufferAttribute || !(pos instanceof Float32Array) || geo.morphAttributes.position?.length) return makeHull(geo, t);
+  const k = hullKey(pos, idx, t), list = HULLS.get(k) || [];
+  const hit = list.find(e => same(e.pos, pos) && same(e.idx, idx));
   HULLS.delete(k); HULLS.set(k, list);
-  if (hit) return rebuilt(hit.hull);
-  const hull = makeHull(geo, t), K = kept(hull), n = pos.length + K.attrs.reduce((a, [, x]) => a + x.length, 0);
-  list.push({ pos: pos.slice(), idx: idx && idx.slice(), meta, hull: K, n }); hullFloats += n;
+  if (hit) return rebuilt(geo, hit.hull);
+  const hull = makeHull(geo, t), K = kept(hull), n = pos.length + (idx?.length ?? 0) + K.attrs.reduce((a, [, x]) => a + x.length, 0) + (K.index?.length ?? 0);
+  list.push({ pos: pos.slice(), idx: idx && idx.slice(), hull: K, n }); hullFloats += n;
   for (const [key, l] of HULLS) { if (hullFloats <= HULL_FLOATS || key === k) break; for (const e of l) hullFloats -= e.n; HULLS.delete(key); }
   return hull;
 }

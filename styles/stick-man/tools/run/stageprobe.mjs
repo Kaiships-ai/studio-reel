@@ -54,8 +54,8 @@ async function probe([mode, n]) {
   if (!TQ) delete VARIANTS.gpu;
   const grade = stg.passes.grade;
   const frame = async (fn, v) => { await new Promise(ok => requestAnimationFrame(ok));
-    rec = { v, seg: [], q: [], gpu: v === 'gpu', split: v === 'alone', skip: new Set(VARIANTS[v]) }; if (v === 'toCanvas0') grade.renderToScreen = false;
-    const t0 = performance.now(); fn(); st.sync(); const t1 = performance.now(); grade.renderToScreen = true;
+    rec = { v, seg: [], q: [], gpu: v === 'gpu', split: v === 'alone', skip: new Set(VARIANTS[v]) }; const toScreen = grade.renderToScreen; if (v === 'toCanvas0') grade.renderToScreen = false;
+    const t0 = performance.now(); fn(); st.sync(); const t1 = performance.now(); grade.renderToScreen = toScreen; rec.finishAt ??= t1;
     const r = { v, seg: rec.seg, total: t1 - t0, cost: { ...st.cost, renderCpuMs: rec.finishAt - rec.r0, renderWaitMs: t1 - rec.finishAt } }; if (rec.q.length) gpuMs.push(rec.q); rec = null; return r; };
   const out = { meshes: meshes(), frames: [] }, V = Object.keys(VARIANTS);
   for (let i = 0; i < V.length * n; i++) out.frames.push(await frame(mode === 'idle' ? () => st.show(S()) : () => window.__puppet.step(), V[i % V.length]));
