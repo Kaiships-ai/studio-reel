@@ -239,7 +239,7 @@ export async function mountCloset(root, Q) {
     raf = 0; if (!live.size || !fig) return;
     const t0 = performance.now();
     for (const [id, { c, ui }] of live) { const r = fig.apply(patchOf(c, ui)); if (r.ok) M.look = fig.look; else console.error(`design ${id}=${ui}`, r.error); }
-    live.clear(); st.show(fig.S); flush(); frames.push(performance.now() - t0);
+    const t1 = performance.now(); live.clear(); st.show(fig.S); flush(); frames.push({ apply: t1 - t0, draw: performance.now() - t1 });
   };
   const flushLive = () => { if (raf) cancelAnimationFrame(raf); liveFrame(); };
   // a change that is not live (a size on a dressed figure, a preset, an opened Look, a typed value): one apply, the long
@@ -257,10 +257,14 @@ export async function mountCloset(root, Q) {
     paint(); flush();
     return { ok: r.ok, error: r.error, cost: r.plan?.cost, ms, slow };
   }
-  const slide = (id, ui) => { const c = ctrl(id); if (!c || c.readOnly || M.empty || M.busy) return; if (c.live) { live.set(id, { c, ui }); if (!raf) raf = requestAnimationFrame(liveFrame); }
+  // the control a drag holds, read once at its first input (each later input would read the Look the last frame changed);
+  // after a hidden tab the inputs are let go until the next press on the page
+  let held = null, letGo = false;
+  root.addEventListener('pointerdown', () => { letGo = false; held = null; });
+  const slide = (id, ui) => { if (letGo) return; const c = held?.id === id ? held.c : (held = { id, c: ctrl(id) }).c; if (!c || c.readOnly || M.empty || M.busy) return; if (c.live) { live.set(id, { c, ui }); if (!raf) raf = requestAnimationFrame(liveFrame); }
     M.drag = { label: c.label, live: c.live }; M.done = null; M.note = null; quiet = performance.now() + 400; if (M.err) { M.err = null; $('#det').innerHTML = detail(); }
     const n = root.querySelector(`[data-num="${CSS.escape(id)}"]`); if (n) n.value = ui; const b = $('#bub'); b.innerHTML = bub(); b.className = 'bub'; };
-  const release = (id, ui) => { const c = ctrl(id); if (!c || c.readOnly || M.empty) return null; M.drag = null;
+  const release = (id, ui) => { if (letGo) return null; held = null; const c = ctrl(id); if (!c || c.readOnly || M.empty) return null; M.drag = null;
     if (c.live) { live.set(id, { c, ui }); flushLive(); M.done = `${c.label}: ${ui}`; paint(); return Promise.resolve({ ok: true, cost: 'live' }); }
     return commit(patchOf(c, ui), 'thân mới'); };
   const typed = (id, raw) => { const c = ctrl(id); if (!c) return null; const { ui, note } = clampTyped(c, raw); M.note = note && { id, text: note };
@@ -271,7 +275,7 @@ export async function mountCloset(root, Q) {
   const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lookJson()], { type: 'application/json' })); a.download = `${look().name || 'look'}.look.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   // a tab hidden mid-drag (no more frames): the figure keeps the last value it took and the pane shows it again (the pane
   // drawn anew lets go of the dragged input: a size not yet released is not applied)
-  document.addEventListener('visibilitychange', () => { if (!document.hidden || M.tab !== 'design') return; flushLive(); M.drag = null; paint(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden || M.tab !== 'design') return; flushLive(); M.drag = null; held = null; letGo = true; paint(); });
 
   // ---- the frame of the page, then the stage
   root.innerHTML = `<nav id="side"></nav><main id="main"><h1>Tủ nguyên liệu</h1><p class="sub0">Một nhân vật, mọi món trong tủ.</p>
@@ -323,8 +327,8 @@ export async function mountCloset(root, Q) {
         for (let i = 0; i < n; i++) { const q = ((c.value - c.min + i + 1) % (2 * span) + 2 * span) % (2 * span), ui = c.min + (q <= span ? q : 2 * span - q);
           const el = root.querySelector(`[data-sl="${CSS.escape(id)}"]`); el.value = ui; el.dispatchEvent(new Event('input', { bubbles: true }));
           const f0 = frames.length, [syncMs, at] = await new Promise(ok => requestAnimationFrame(() => { const t0 = performance.now(); st.sync(); ok([performance.now() - t0, t0]); }));
-          const applied = frames.length > f0;   // (the live frame the input asked for ran first in this frame)
-          out.push({ ui, applied, workMs: Math.round(((applied ? frames.at(-1) : 0) + syncMs) * 100) / 100, gapMs: Math.round((at - last) * 100) / 100 }); last = at; }
+          const applied = frames.length > f0, w = applied ? frames.at(-1) : { apply: 0, draw: 0 }, r2 = x => Math.round(x * 100) / 100;   // (the live frame the input asked for ran first in this frame)
+          out.push({ ui, applied, workMs: r2(w.apply + w.draw + syncMs), applyMs: r2(w.apply), drawMs: r2(w.draw), syncMs: r2(syncMs), gapMs: r2(at - last) }); last = at; }
         return out; } }, __grab: () => { show(); return st.grab(); }, __diff: diff,
     __state: () => ({ look: look(), shelf: M.shelf, focus: M.focus, busy: M.busy, err: M.err, opaque: M.opaque, empty: M.empty, ms: M.ms,
       counts: Object.fromEntries([...root.querySelectorAll('[data-count]')].map(el => [el.dataset.count, +el.textContent])) }),

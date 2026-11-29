@@ -621,7 +621,7 @@ async function designLanes() {
   await quayPage(dir, 'tab=design', DESK, async p => {
     const f = await design(p, 'drag', 'hair.col', 600), gaps = f.slice(1).map(r => r.gapMs), work = f.map(r => r.workMs);
     await shot(p, 'tk-fast', { fullPage: false });
-    lane('8 tk-fast', f.every(r => r.applied) && Math.max(...gaps) < 50 && stats(work).p95 <= 16, { frames: f.length, gap: stats(gaps), work: stats(work), worstGap: Math.max(...gaps) });
+    lane('8 tk-fast', f.every(r => r.applied) && Math.max(...gaps) < 50 && stats(work).p95 <= 16, { frames: f.length, gap: stats(gaps), work: stats(work), apply: stats(f.map(r => r.applyMs)), draw: stats(f.map(r => r.drawMs)), sync: stats(f.map(r => r.syncMs)), worstGap: Math.max(...gaps) });
   });
   // lane 9: a tab switch mid-drag (Màu tóc live, Rộng vai not released): the figure keeps the last value it took
   await quayPage(dir, 'tab=design', DESK, async p => {
@@ -639,15 +639,15 @@ async function designLanes() {
   process.exitCode = rows.every(r => r.ok) ? 0 : 1;
 }
 async function perfQuayDesign() {
-  const dir = out(), rounds = Number(A.rounds || 3), frames = Number(A.frames || 300), work = {}, gaps = {}, miss = [];
+  const dir = out(), rounds = Number(A.rounds || 3), frames = Number(A.frames || 300), work = {}, gaps = {}, parts = {}, miss = [];
   for (let r = 0; r < rounds; r++) for (const [name, q] of [['doctor', 'tab=design'], ['bare', `tab=design&look=${BARE}`]]) await quayPage(dir, q, DESK, async p => {
     for (const c of (await design(p, 'controls')).filter(x => x.live)) {
       const f = await design(p, 'drag', c.id, frames), k = `${name} ${c.id}`;
-      (work[k] ||= []).push(...f.map(x => x.workMs)); (gaps[k] ||= []).push(...f.slice(1).map(x => x.gapMs)); miss.push(...f.filter(x => !x.applied).map(x => `${k} at ${x.ui}`));
+      (work[k] ||= []).push(...f.map(x => x.workMs)); for (const j of ['applyMs', 'drawMs', 'syncMs']) ((parts[k] ||= {})[j] ||= []).push(...f.map(x => x[j])); (gaps[k] ||= []).push(...f.slice(1).map(x => x.gapMs)); miss.push(...f.filter(x => !x.applied).map(x => `${k} at ${x.ui}`));
     }
   });
   const report = { sha: sha(), machine: os.hostname(), rounds, frames, metric: 'a drag frame\'s work: the live fig.apply, the stage drawn, the GPU synced (design.js drag)',
-    work: Object.fromEntries(Object.entries(work).map(([k, xs]) => [k, stats(xs)])), gap: Object.fromEntries(Object.entries(gaps).map(([k, xs]) => [k, stats(xs)])), missed: miss.slice(0, 20), rule: 'every live control p95 <= 16 ms, every frame applied' };
+    work: Object.fromEntries(Object.entries(work).map(([k, xs]) => [k, stats(xs)])), parts: Object.fromEntries(Object.entries(parts).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([j, xs]) => [j, stats(xs).p95]))])), gap: Object.fromEntries(Object.entries(gaps).map(([k, xs]) => [k, stats(xs)])), missed: miss.slice(0, 20), rule: 'every live control p95 <= 16 ms, every frame applied' };
   fs.writeFileSync(path.join(dir, 'perf-quay-design.json'), JSON.stringify(report, null, 1) + '\n'); console.log(JSON.stringify(report));
   process.exitCode = Object.values(report.work).every(s => s.p95 <= 16) && !miss.length ? 0 : 1;
 }
