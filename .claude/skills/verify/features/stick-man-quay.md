@@ -40,5 +40,24 @@ older hair parts, every hat and glasses part, the draft styles) and Quần áo (
 - GPU, on the Mac Pro: `lookbench.mjs design-lanes --out <dir>` (Q2's lanes 1-9), `lookbench.mjs perf-quay-design --out <dir>`
   (a drag frame's work for every live control; fails at a p95 over 16 ms or a frame that applied nothing), `lookbench.mjs
   design-video --out <dir>` (Q2-review.mp4).
-- The Puppet and Cỡ & khung buttons are there but off until Q3; the Mặt, Chuyển động, Đồ vật, Bối cảnh and Tiếng shelves are off
+- The Cỡ & khung button is there but off; the Mặt, Chuyển động, Đồ vật, Bối cảnh and Tiếng shelves are off
   and show no count.
+
+## Puppet (Q3)
+
+`◎ Puppet` (`quay/puppet.js`) plays a clip of the motion library on the live figure in the outfit it wears: the 54 Mixamo
+captures first (`motion-lib/ref/mixamo`, `breathing_idle` plays on open), then the library's own clips for its body. The
+transport plays, pauses and scrubs; four dots on the hands and feet pin them (a pinned hand is an ik target, a foot a foot
+target; a double-click lets go). Puppet writes the pose and the clip choice only, never the Look. `?tab=puppet` opens on it,
+`&clip=<id>` (`mixamo:<name>`, `kit:<clip>`) or `&clip=none`.
+
+- States: playing (the default clip); dragging a dot ("đang kéo tay phải"); a long capture read the first time ("Đang nạp …
+  lần đầu"); a clip the fits table blocks for this hair or outfit (`kit/compat.json`: red card, the old clip keeps playing);
+  no clip (the figure stands, the scrub off); read-only Look (`?opaque=1`: the clip still plays). A library clip a hanging
+  garment is not clean in shows clothsafe's note, as clothgate does.
+- Numbers: `node --test test/unit/quay-puppet.test.mjs` (about 3 s): the Mixamo list against the folder, the figure's
+  fingerprint and Look the same after clips, frames and pins (with a control that a figure left where a clip took it fails),
+  pins on target, a blocked pair refused.
+- GPU, on the Mac Pro: `lookbench.mjs puppet-lanes --out <dir>` (Q3's lanes 1-9), `lookbench.mjs perf-quay-puppet --out <dir>`
+  (a clip played while a dot is dragged; fails at a p95 frame over 16 ms; with `perf-idle` at trunk and head beside it),
+  `lookbench.mjs puppet-video --out <dir>` (Q3-review.mp4).

@@ -9,6 +9,7 @@
      state held for a screenshot), ?look=<Look JSON> starts on that Look, ?tab=design opens on Thiết kế.
      Served from the repo root: node styles/stick-man/tools/run/lookbench.mjs serve -->
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
+<!-- Puppet (quay/puppet.js): ?tab=puppet opens on it, &clip=<id> (mixamo:<name> or kit:<clip>) plays that clip first, &clip=none none -->
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Mali:wght@400;600&display=swap');
 :root{--bg:#faf7f2;--panel:#fff;--side:#f1ece3;--ink:#2b2724;--mute:#6f665d;--line:#e2dbcf;--acc:#2f5fd0;--accbg:#e9effc;--ok:#2f9e5a;--warn:#b88300;--bad:#d63031;--sk:#2b2724;--shadow:0 8px 30px rgba(0,0,0,.15);--r:14px;--rs:10px;--pad:16px;--gap:12px;--sec:24px}
@@ -366,6 +367,13 @@ a.lnk:hover,.lnk:hover{color:var(--acc)}
 .btn.file{display:inline-flex;align-items:center}
 .btn.file.dis{opacity:.45;cursor:not-allowed}
 @media (max-width:700px){.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.pbody{max-height:none}}
+/* ---- Puppet (quay/puppet.js): the handles over the stage, the clip tiles ---- */
+.hdls{position:absolute;inset:0;pointer-events:none}
+.hdl{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--panel);border:2.5px solid var(--acc);pointer-events:auto;cursor:grab;touch-action:none;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.hdl::before{content:"";position:absolute;inset:-11px;border-radius:50%}
+.hdl.pin{background:var(--acc)}.hdl.hot{cursor:grabbing;width:26px;height:26px;margin:-13px 0 0 -13px}
+.tl .pclip{display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:26px;color:var(--mute)}
+#tport:empty{display:none}
 </style>
 </head>
 <body>
