@@ -33,8 +33,8 @@ for (const P of [...COSTUME_PARTS, ...WEAR_PARTS, ...OUTER_PARTS]) {
 }
 export const shapeOf = item => { const [k, ...w] = String(item).split(':'); return WORDS.has(k) ? [k, ...w.filter(x => WORDS.get(k).has(x))].join(':') : String(item); };
 // another dresser's layer under a key the wardrobe shares ('hat:cowboy' is costume.js's, 'hat:hard' the wardrobe's)
-const others = k => new Set([...WORDS.get(k)].filter(w => !OWN.get(k).has(w)));
-export const measured = list => expand([].concat(list || [])).filter(it => { const [k, w] = String(it).split(':'); return OWN.has(k) && !others(k).has(w); });
+const OTHERS = new Map([...OWN].map(([k, own]) => [k, new Set([...WORDS.get(k)].filter(w => !own.has(w)))]));
+export const measured = list => expand([].concat(list || [])).filter(it => { const [k, w] = String(it).split(':'); return OWN.has(k) && !OTHERS.get(k).has(w); });
 
 export function personKey({ body = 'adult', girth, scale, headScale, legScale, outfit = [] } = {}) {
   const own = BODIES[body]?.spec; if (!own) throw new Error(`compat: no body "${body}" (${Object.keys(BODIES).join(', ')})`);
