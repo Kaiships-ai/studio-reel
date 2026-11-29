@@ -50,13 +50,13 @@ export function reachesKit(HOOKS, it) {
 // one reel as its own page, in this process: { people: [{ who, spec, person, faceAge, clips, baked }] }
 async function readReel(dir, reel) {
   const page = path.join(path.relative(ROOT, dir), path.dirname(reel)); globalThis.location = new URL(`http://localhost/?film=${encodeURIComponent(page).replaceAll('%2F', '/')}`);
-  const { loadReel } = await import('#tools/render/reel_load.mjs'), { HOOKS, SPECS } = await import('#engine/play.js'), { CATALOG } = await import('#kit/cast/catalog.js');
+  const { loadReel } = await import('#tools/render/reel_load.mjs'), { HOOKS, SPECS } = await import('#engine/play.js'), { CATALOG } = await import('#kit/cast/catalog.js'), { castSpec } = await import('#kit/cast/castspecs.js');
   const { EXPRESSIONS, marksOf } = await import('#engine/expressions.js'), { getClip } = await import('#motion-lib/index.js');
   const faultOf = costumeFault(CATALOG);
   const R = await loadReel(dir, reel), acts = R?.acts || [R]; if (!acts.every(a => a && typeof a === 'object' && a.cast)) throw new Error('no cast in this reel');
   const people = [];
   for (const a of acts) for (const [who, c] of Object.entries(a.cast)) {
-    const s = SPECS[c.spec] ?? CATALOG.specs[c.spec]; if (!s) throw new Error(`${who}: unknown cast spec ${c.spec}`);
+    const s = castSpec(SPECS, c.spec); if (!s) throw new Error(`${who}: unknown cast spec ${c.spec}`);
     const listed = [].concat(c.costume ?? s.costume ?? []).map(String).flatMap(it => { const kit = reachesKit(HOOKS, it); return kit.length ? kit : [`film:${it}`]; }), faults = listed.map(it => (it.startsWith('film:') ? null : faultOf(it)));
     const outfit = listed.filter((_, i) => !faults[i]), costume = faults.filter(Boolean);
     const keys = a.anim?.[who] || [], clips = [...keys.filter(k => k.clip).map(k => ({ clip: k.clip, body: k.body || 'adult', at: `f${k.f}` })), ...(c.clips || []).map(x => ({ body: s.motionBody || 'adult', ...(typeof x === 'string' ? { clip: x } : x), at: 'clips' }))];

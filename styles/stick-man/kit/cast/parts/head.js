@@ -1,7 +1,7 @@
 // The head parts: hats and caps (slot head) and the monocle (slot eyes), each one of today's factories built whole.
 import { bandana, flatCap, guardCap, visor } from '#engine/cast.js';
 import { beanie, sunHat } from '../extras.js';
-import { bowler, monocle, railCap, topHat } from '../rail.js';
+import { bowler, monocle, railCap, topHat } from '../railspecs.js';
 import { fromFactory } from '../legacy.js';
 
 const colour = (label = 'Màu') => ({ kind: 'colour', form: 'rgb', label, swatches: [[0.10, 0.15, 0.32], [0.70, 0.12, 0.10]] });

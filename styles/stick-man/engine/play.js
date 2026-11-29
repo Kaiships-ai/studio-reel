@@ -64,7 +64,7 @@ export function resolveBeatFrame(b, words, fps) {
 export const HOOKS = {
   catalog: null,
   costume: (S, list, o) => {
-    if (!HOOKS.catalog) throw new Error(`cast ${o?.name}: a costume needs the kit's catalog: boot({ film, catalog }) (reel.html passes kit/cast/catalog.js)`);
+    if (!HOOKS.catalog) throw new Error(`cast ${o?.name}: a costume needs the kit's catalog: boot({ film, catalog }) (reel.html passes the kit's own)`);
     dressWords(S, list, HOOKS.catalog, o);
   },
 };
@@ -940,12 +940,17 @@ export async function loadCatalog(catalog) {
   try { return await catalog(); } finally { Math.random = page; }
 }
 
-// catalog: what the kit's dresser puts a cast's costume on from (HOOKS.catalog, loadCatalog above)
+// whether a film's cast needs the catalog: an entry that wears a costume (its own or its spec's) or names a spec SPECS does
+// not hold (the extras). A film with neither never loads it (the hoodie fetches its .glb on import)
+export const needsCatalog = acts => acts.some(d => Object.values(d.cast || {}).some(c => c.costume || !SPECS[c.spec] || SPECS[c.spec].costume));
+
+// catalog: what the kit's dresser puts a cast's costume on from (HOOKS.catalog, loadCatalog above), a function loaded only
+// when the film's cast needs it
 export async function boot({ film, width, height, catalog = null }) {
   const R1 = (await import(`/${film}/reel.js`)).default;
   let R2 = null;
   try { R2 = (await import(`/${film}/reel2.js`)).default; } catch (e) { if (e instanceof SyntaxError || !/fetch|module|404/i.test(String(e))) throw e; }
-  if (catalog) HOOKS.catalog = await loadCatalog(catalog);
+  if (catalog && (typeof catalog !== 'function' || needsCatalog([R1, ...(R2?.acts || [])]))) HOOKS.catalog = await loadCatalog(catalog);
   const words = (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
   if (!words) throw new Error(`no words.json in ${film}/vo or ${film}`);
   const fps = R1.fps || 30, F0 = R1.frames[0], F1 = R2 ? R2.frames[1] : R1.frames[1];
