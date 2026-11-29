@@ -21,7 +21,7 @@ export const SCORES = {
   costumeHookWriters: { better: 'lower', what: 'files that assign HOOKS.costume' },
   engineKitImports: { better: 'lower', what: 'static and dynamic imports from engine/ into kit/' },
   specsJsonSafe: { better: 'higher', what: 'repo specs that build the same fingerprint again from their Look sent through JSON', of: 'specs' },
-  makeStickFiles: { better: 'lower', what: 'tracked files outside engine/ that call makeStick' },
+  makeStickFiles: { better: 'lower', what: 'tracked files outside engine/ that import or call makeStick' },
   longestCastFn: { better: 'lower', what: 'lines of the longest function in engine/cast.js', name: 'longestCastFnName' },
   importOrderMatters: { better: 'lower', what: 'hoodie looks whose fingerprint differs across the three import orders' },
 };
@@ -83,7 +83,10 @@ export function engineKitImports(root) {
 export function makeStickFiles(root) {
   return tracked(root, '*.js', '*.mjs', '*.html').filter(f => !f.startsWith('styles/stick-man/engine/')).filter(f => asts(join(root, f)).some(ast => {
     let hit = false;
-    simple(ast, { CallExpression(n) { const c = n.callee; if (c.name === 'makeStick' || (c.type === 'MemberExpression' && (c.property.name === 'makeStick'))) hit = true; } });
+    simple(ast, {
+      CallExpression(n) { const c = n.callee; if (c.name === 'makeStick' || (c.type === 'MemberExpression' && (c.property.name === 'makeStick'))) hit = true; },
+      ImportSpecifier(n) { if (n.imported.name === 'makeStick') hit = true; },
+    });
     return hit;
   })).sort();
 }

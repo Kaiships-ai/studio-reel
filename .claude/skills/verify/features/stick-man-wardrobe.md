@@ -66,7 +66,7 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   hair's shape is built once and shared through the part cache (`engine/figure/cache.js`); each figure dresses it in its
   own materials, and a figure under a wardrobe hat gets its own copy. `lookOf(spec)` / `specOf(look)`
   (`kit/cast/legacy.js`) go between today's specs and Looks; all 17 repo specs give a Look with no `opaque` flag. Proof,
-  headless: the golden runs every case through makeStick and through createFigure; `test/unit/stick-parts-contract.test.mjs`
+  headless: the golden runs every case through createFigure, and again from its Look sent through JSON; outside `engine/` nothing imports or calls makeStick (`makeStickFiles` in `tools/run/codescore.mjs`, 0 in `test/unit/stick-codescore.test.mjs`); `test/unit/stick-parts-contract.test.mjs`
   (about 20 s: every part, every param value, apply equals a fresh build after a pose; the two-figure cache),
   `stick-look-roundtrip.test.mjs` (every golden case rebuilt from its Look sent through JSON),
   `stick-catalog-order.test.mjs` (5 import orders, the same catalog and fingerprints). On the GPU:
@@ -84,7 +84,7 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
 - Live sliders (C6): a param or body field of cost `live` changes the figure as it is, with nothing built or let go: a toon
   hair's `col` (its maps painted again from the shade its cached shape keeps, `kit/cast/hair.js` `hairRecolour`), the body's
   `skin` and `kg`, and on a figure with no outfit layer its `scale`, `headScale`, `legScale` (`engine/figure/plan.js`
-  `bodyCost`; in an outfit they build the figure again, as the outfit was cut to them; `girth` always does). `makeStick`'s
+  `bodyCost`; in an outfit they build the figure again, as the outfit was cut to them; `girth` always does). The figure's
   `S.setBody(fields)` sets them; the next pose places them. Proof, headless: `stick-parts-contract.test.mjs` (a live change
   plans only live steps, keeps every object, equals a fresh build, on side, afro and ponytail; two figures sharing an afro
   and SHARED unchanged after a 30-frame drag; an undo patch back to the start fingerprint). On the GPU: the figure view's

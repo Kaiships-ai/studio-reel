@@ -1,10 +1,10 @@
 {
- "sha": "be3503ba",
+ "sha": "056a69c3",
  "card": {
-  "garmentLists": 3,
+  "garmentLists": 1,
   "costumeHookWriters": 0,
   "engineKitImports": 13,
-  "makeStickFiles": 12,
+  "makeStickFiles": 0,
   "longestCastFn": 569,
   "longestCastFnName": "makeStick",
   "specsJsonSafe": 17,
@@ -13,8 +13,6 @@
  },
  "detail": {
   "garmentLists": [
-   "styles/stick-man/kit/cast/clothsafe.js",
-   "styles/stick-man/kit/cast/compat.js",
    "styles/stick-man/kit/cast/garments.js"
   ],
   "costumeHookWriters": [],
@@ -23,31 +21,18 @@
    "styles/stick-man/engine/cast.js:9",
    "styles/stick-man/engine/grip.js:8",
    "styles/stick-man/engine/look.js:19",
-   "styles/stick-man/engine/play.js:142",
+   "styles/stick-man/engine/play.js:145",
+   "styles/stick-man/engine/play.js:32",
    "styles/stick-man/engine/play.js:33",
    "styles/stick-man/engine/play.js:34",
    "styles/stick-man/engine/play.js:35",
-   "styles/stick-man/engine/play.js:36",
-   "styles/stick-man/engine/play.js:555",
+   "styles/stick-man/engine/play.js:558",
    "styles/stick-man/engine/verbs_fx.js:7",
    "styles/stick-man/engine/verbs_fx.js:8",
    "styles/stick-man/engine/verbs_fx.js:9"
   ],
-  "makeStickFiles": [
-   "styles/stick-man/tools/gates/motionlib.mjs",
-   "styles/stick-man/tools/run/hairsheet.html",
-   "styles/stick-man/tools/run/lookbench.html",
-   "styles/stick-man/wardrobe.html",
-   "test/unit/bodies-measure.mjs",
-   "test/unit/look-fingerprint.mjs",
-   "test/unit/stick-bodies-age.test.mjs",
-   "test/unit/stick-film-wayin.test.mjs",
-   "test/unit/stick-head-marks.test.mjs",
-   "test/unit/stick-wardrobe-age.test.mjs",
-   "test/unit/stick-wardrobe.test.mjs",
-   "test/unit/wardrobe-measure.mjs"
-  ],
-  "longestCastFn": "makeStick at engine/cast.js:631",
+  "makeStickFiles": [],
+  "longestCastFn": "makeStick at engine/cast.js:640",
   "specsJsonSafe": "all",
   "importOrderMatters": []
  },
