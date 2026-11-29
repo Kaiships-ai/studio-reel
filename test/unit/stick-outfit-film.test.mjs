@@ -1,7 +1,7 @@
 // tier: heavy
 // A film's cast is dressed as trunk dressed it (PR #227 review 3 and the hm-ep01 render diff): every string goes to the
 // dresser that takes it as the reel gives it, so whatever trunk drew draws the same figure; a string no dresser takes (a
-// typo) or a preset no job names throws, unless a film registered its name in KNOWN; a costume with no catalog throws; the
+// typo) or a preset no job names throws, a film's own layer taken out by its wrapper first; a costume with no catalog throws; the
 // stick-man pack's catalog names the extras; and loading the catalog never draws from the page's Math.random, so a seeded
 // render of a film is the same to the byte. TRUNK: fingerprints of 0fa277aa (makeStick(GUARD), then its HOOKS.costume
 // chain: wardrobe.js then hoodie.js loaded, or costume.js then hoodie.js as hm-ep01 loads them for the hat shorthands), unposed.
@@ -18,7 +18,6 @@ globalThis.document = recordingDocument();
 const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
 (await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
 const play = await S_('engine/play.js'), { CATALOG } = await S_('kit/cast/catalog.js'), { COSTUME_CATALOG } = await S_('kit/cast/parts/costume.js');
-const W = await S_('kit/cast/wardrobe.js');
 
 const TRUNK = {
   'nametag:navy': '2a7bb6c954ab4636', 'cardigan:navy:mustard': '0d0aaaca7c333ee9', 'scarf:mustard:x': '1696b38fa50abdc3', 'hat:flat:aa3300': '4c271d09b5dc472d',
@@ -34,13 +33,12 @@ test('every string trunk drew draws the same figure on a film: the hat shorthand
   for (const it of ['nametag:navy', 'cardigan:navy:mustard', 'scarf:mustard:x', 'hat:flat:aa3300', 'hat', 'hat:aa3300']) assert.equal(cast({ costume: [it] }), TRUNK[it], it);
 });
 
-test('a string no dresser takes and a preset no job names throw on a film, after the film took its own; a name a film registered in KNOWN is the film\'s', () => {
+test('a string no dresser takes and a preset no job names throw on a film, after the film took its own; a film\'s wrapper takes its own layer out first', () => {
   for (const it of ['hat:cowbo', 'shrit:office', 'cap', 'star']) assert.throws(() => cast({ costume: ['hoodie:grey:down', it] }), new RegExp(`costume "${it}": no such layer`), it);
   assert.throws(() => cast({ costume: ['job:nobody'] }), /job:nobody: no such job/);
-  W.KNOWN.add('star');
-  try { assert.equal(cast({ costume: ['star', 'belt'] }), cast({ costume: ['belt'] }), 'star is left to the film\'s wrapper'); } finally { W.KNOWN.delete('star'); }
-  W.KNOWN.add('hat');
-  try { assert.throws(() => cast({ costume: ['hat:cowbo'] }), /no such layer/, 'a film that registers a kit name takes no kit layer\'s typo'); } finally { W.KNOWN.delete('hat'); }
+  const kit = play.HOOKS.costume;
+  play.HOOKS.costume = (S, list, o) => kit(S, list.filter(x => x !== 'star'), o);
+  try { assert.equal(cast({ costume: ['star', 'belt'] }), cast({ costume: ['belt'] }), 'star is the film\'s wrapper\'s'); } finally { play.HOOKS.costume = kit; }
 });
 
 test('a costume with no catalog throws; a cast entry with none builds', () => {

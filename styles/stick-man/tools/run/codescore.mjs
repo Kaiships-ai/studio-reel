@@ -8,7 +8,7 @@ import { dirname, join, relative, posix, sep } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as acorn from 'acorn';
-import { simple, full } from 'acorn-walk';
+import { simple, fullAncestor } from 'acorn-walk';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 export const CARD = join(ROOT, 'test/golden/codescore.json');
@@ -21,7 +21,7 @@ export const SCORES = {
   costumeHookWriters: { better: 'lower', what: 'files that assign HOOKS.costume' },
   engineKitImports: { better: 'lower', what: 'static and dynamic imports from engine/ into kit/' },
   specsJsonSafe: { better: 'higher', what: 'repo specs that build the same fingerprint again from their Look sent through JSON', of: 'specs' },
-  makeStickFiles: { better: 'lower', what: 'tracked files outside engine/ that call makeStick' },
+  makeStickFiles: { better: 'lower', what: 'tracked files outside engine/ that import or call makeStick' },
   longestCastFn: { better: 'lower', what: 'lines of the longest function in engine/cast.js', name: 'longestCastFnName' },
   importOrderMatters: { better: 'lower', what: 'hoodie looks whose fingerprint differs across the three import orders' },
 };
@@ -33,8 +33,11 @@ const scripts = (file, src) => (file.endsWith('.html') ? [...src.matchAll(/<scri
 const asts = file => { const src = readFileSync(file, 'utf8'); return scripts(file, src).flatMap(s => { try { return [parse(s)]; } catch { return []; } }); };
 
 // a literal that names three layer words or more: an array of bare names, an object's keys, or a regex's alternatives
-// (an outfit such as ['coat:doctor', 'stethoscope', ...] is a preset, not a list of layers)
-function namesLayers(node) {
+// (an outfit such as ['coat:doctor', 'stethoscope', ...] is a preset, not a list of layers, and so is what a measured pair
+// wears: { wears: ['nametag', 'pens', 'scrubs'] })
+function namesLayers(node, ancestors) {
+  const up = ancestors[ancestors.length - 2];
+  if (up?.type === 'Property' && (up.key.name ?? up.key.value) === 'wears') return false;
   if (node.type === 'ArrayExpression' && node.elements.some(e => typeof e?.value === 'string' && e.value.includes(':'))) return false;
   const words = node.type === 'ArrayExpression' ? node.elements.filter(e => e?.type === 'Literal').map(e => e.value)
     : node.type === 'ObjectExpression' ? node.properties.filter(p => p.type === 'Property' && !p.computed).map(p => p.key.name ?? p.key.value)
@@ -44,7 +47,7 @@ function namesLayers(node) {
 export function garmentLists(root) {
   const S = join(root, 'styles/stick-man');
   return [...jsFiles(join(S, 'kit')), ...jsFiles(join(S, 'engine'))].filter(f => asts(f).some(ast => {
-    let hit = false; full(ast, n => { if (!hit && (n.type === 'ArrayExpression' || n.type === 'ObjectExpression' || n.regex) && namesLayers(n)) hit = true; }); return hit;
+    let hit = false; fullAncestor(ast, (n, _, up) => { if (!hit && (n.type === 'ArrayExpression' || n.type === 'ObjectExpression' || n.regex) && namesLayers(n, up)) hit = true; }); return hit;
   })).map(f => relative(root, f)).sort();
 }
 export function costumeHookWriters(root) {
@@ -80,7 +83,10 @@ export function engineKitImports(root) {
 export function makeStickFiles(root) {
   return tracked(root, '*.js', '*.mjs', '*.html').filter(f => !f.startsWith('styles/stick-man/engine/')).filter(f => asts(join(root, f)).some(ast => {
     let hit = false;
-    simple(ast, { CallExpression(n) { const c = n.callee; if (c.name === 'makeStick' || (c.type === 'MemberExpression' && (c.property.name === 'makeStick'))) hit = true; } });
+    simple(ast, {
+      CallExpression(n) { const c = n.callee; if (c.name === 'makeStick' || (c.type === 'MemberExpression' && (c.property.name === 'makeStick'))) hit = true; },
+      ImportSpecifier(n) { if (n.imported.name === 'makeStick') hit = true; },
+    });
     return hit;
   })).sort();
 }

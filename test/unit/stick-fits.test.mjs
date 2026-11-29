@@ -26,11 +26,12 @@ test('a person key is kit parts only: body, girth and garment shapes; never a na
   assert.equal(C.personKey({ body: 'adult', scale: 0.7, headScale: 1.24, legScale: 0.84 }), 'adult/g1,s0.7,h1.24,l0.84/plain'); assert.equal(C.personKey({ body: 'child', scale: 0.62, headScale: 1.3, legScale: 0.8 }), 'child/g1/plain');
   assert.equal(C.personKey({ outfit: ['mystery:a:b'] }), 'adult/g1/mystery:a:b', 'a layer nobody knows keeps every word: it can only be untested'); assert.throws(() => C.personKey({ body: 'giant' }), /body/);
 });
-test('every wardrobe layer is in the key table, and a shape word of one is never dropped as a colour', async () => {
-  await import('./wardrobe-measure.mjs'); const { LAYERS, PALETTES, UNIFORM } = await import('../../styles/stick-man/kit/cast/wardrobe.js');
-  for (const l of LAYERS) { const [k, a] = l.split(':'); assert.ok(C.SHAPES[k], l); if (a) assert.ok(C.SHAPES[k].includes(a), l); }
-  const src = fs.readFileSync(path.join(KIT, 'cast/garments.js'), 'utf8'); for (const m of src.matchAll(/X\.variant === '(\w+)'|oneOf\('[^)]*?\[([^\]]+)\]/g)) for (const w of (m[1] || m[2]).match(/\w+/g)) assert.ok(Object.values(C.SHAPES).some(l => l.includes(w)), `${w} changes a garment's shape`);
-  for (const c of Object.keys(PALETTES)) for (const l of Object.values(C.SHAPES)) assert.ok(!l.includes(c), c); assert.ok(UNIFORM);
+test('a wardrobe layer keeps the words that change its shape and drops its colours', async () => {
+  await import('./wardrobe-measure.mjs'); const { WEAR_PARTS } = await import('../../styles/stick-man/kit/cast/parts/wear.js'), { PALETTES } = await import('../../styles/stick-man/kit/cast/palette.js');
+  const keyOf = P => P.item({}).split(':')[0], words = P => Object.values(P.params).filter(d => d.shape).flatMap(d => d.values);
+  for (const P of WEAR_PARTS) for (const w of words(P)) assert.equal(C.shapeOf(`${keyOf(P)}:${w}`), `${keyOf(P)}:${w}`, P.name);
+  const src = fs.readFileSync(path.join(KIT, 'cast/garments.js'), 'utf8'); for (const m of src.matchAll(/X\.variant === '(\w+)'|oneOf\('[^)]*?\[([^\]]+)\]/g)) for (const w of (m[1] || m[2]).match(/\w+/g)) assert.ok(WEAR_PARTS.some(P => words(P).includes(w)), `${w} changes a garment's shape`);
+  for (const c of Object.keys(PALETTES)) for (const P of WEAR_PARTS) assert.equal(C.shapeOf(`${keyOf(P)}:${c}`), keyOf(P), `${P.name}:${c}`);
 });
 test('pair strings: five kinds and the clip, a clip by its library id; an unknown kind or a missing part throws', () => {
   const who = C.personKey({ outfit: ['job:doctor'] }); assert.equal(C.pair('clip', who, 'Adult_Idle_Stand_Loop_v01'), `clip|${who}|Idle_Stand_Loop`);

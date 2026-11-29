@@ -2,7 +2,7 @@
 // on each frame. Used by stick-wardrobe.test.mjs and by any sweep of it (a girth, a clip), so a number in a table is the test's own.
 import * as THREE from 'three';
 import { ALL, getClip, placeClip } from '../../styles/stick-man/motion-lib/index.js';
-import { rigStick } from '../../styles/stick-man/tools/gates/motionlib.mjs';
+import { rigStick, stickOf } from '../../styles/stick-man/tools/gates/motionlib.mjs';
 import { BODIES as motionBodies } from '../../styles/stick-man/motion-lib/bodies.js';
 import { compileTrack, playActor } from '../../styles/stick-man/engine/motion.js';
 
@@ -11,7 +11,7 @@ const { propPlan } = await import('../../styles/stick-man/engine/propobj.js');
 (await import('../../styles/stick-man/tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
 const { putOn } = await import('../../styles/stick-man/kit/cast/catalog.js');
 const { LOOKS, PLACE_OF } = await import('../../styles/stick-man/kit/cast/sheetcells.js');
-const { H_T, Y0, torsoR } = await import('../../styles/stick-man/kit/cast/wear.js'), { makeStick } = await import('../../styles/stick-man/engine/cast.js');
+const { H_T, Y0, torsoR } = await import('../../styles/stick-man/kit/cast/wear.js');
 
 export const BODIES = ['adult', 'heavy', 'thin', 'elder', 'child'], LIMB_R = 0.046 * 0.6 / 2, HAND_R = 0.030;
 // STRETCH: the 99th edge of 100, walking; BENT: over the knees as a figure folds down onto a seat
@@ -37,14 +37,14 @@ export const wears = (S, list) => { putOn(S, list, { group: new THREE.Group() })
 
 // plays a pose's clip (or any clip of the library: { clip, whole, motion }) on a dressed figure; each(f, S, place) on every frame
 // from `from`. spec: fields over the body's own (a girth); motion: the body whose clip it plays (the body's own by default);
-// make(spec, list): builds the figure dressed in the list instead of makeStick and the catalog's putOn (look-fingerprint.mjs --via)
+// make(spec, list): builds the figure dressed in the list instead of rigStick's figure and the catalog's putOn (look-fingerprint.mjs)
 export async function play(list, body, pose, { from = 0, to = null, each, q = null, spec = null, make = null } = {}) {
   const { S, toPose } = await rigFigure(body, spec, make && (sp => make(sp, list).S)), P = typeof pose === 'string' ? PLACE_OF({ body, pose }) : clipPlace(pose.clip, pose.motion || body, pose.whole), last = to ?? P.f; S.obstacles = P.solids; S.rest = [...P.solids]; if (!make) wears(S, list);
   const keys = placeClip(P.key, { pos: [0, 0], yaw: 90 }).keys, tr = compileTrack(keys, {}, { pos: [0, 0], yaw: 90 }, 'kaiships'), fr = playActor(tr, 0, Math.max(last, keys[keys.length - 1].f) + 2), at_ = f => toPose(fr[Math.min(fr.length - 1, f)], S.root.scale.x), plan = propPlan(tr, at_, S);
   for (let f = from; f <= last; f++) { const Q = at_(f); Q.propRest = plan.at(f); S.pose2(q ? q(Q, f) : Q); S.face({ t: f }); each?.(f, S, P); }
   return S;
 }
-export async function rigFigure(body, spec, make = null) { const R = await rigStick(body); if (make) return { ...R, S: make({ ...R.S.spec, ...spec }) }; return spec ? { ...R, S: makeStick({ ...R.S.spec, ...spec }) } : R; }
+export async function rigFigure(body, spec, make = null) { const R = await rigStick(body); if (make) return { ...R, S: make({ ...R.S.spec, ...spec }) }; return spec ? { ...R, S: stickOf({ ...R.S.spec, ...spec }) } : R; }
 // a clip of the library and, for one that sits, its seat; its first 70 frames, or the whole of it
 export function clipPlace(name, body, whole = false) { const C = getClip(name, body), key = C.advance ? { f: 0, clip: name, body, to: [C.introTravel + C.outroTravel + 4 * C.advance, 0] } : { f: 0, clip: name, body, ...(C.loop && !whole ? { times: 2 } : {}) }, n = placeClip(key, { pos: [0, 0], yaw: 90 }).keys, end = n[n.length - 1].f, m = (C.needs?.marks || []).find(x => x.kind === 'seat'), sc = C.body ? 1 : (motionBodies[body].spec.scale ?? 1);
   return { key, f: whole ? end : Math.min(70, end), solids: m ? [{ name: 'seat', lo: [m.at[0] * sc, m.at[1] * sc - 0.36, 0], hi: [m.to[0] * sc, m.at[1] * sc + 0.36, m.to[2] * sc] }] : [] }; }

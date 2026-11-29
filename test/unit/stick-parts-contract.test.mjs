@@ -1,7 +1,7 @@
 // tier: heavy
 // The part contract, generated from the catalog (kit/cast/catalog.js): for every part and every param, each value the
 // param can take at its edges (its default, min and max, each enum value, two swatches), fig.apply on a posed figure gives
-// what a fresh makeStick build of that Look gives after the same pose: the same fingerprint and the same worn shell. Then
+// what a fresh createFigure build of that Look gives after the same pose: the same fingerprint and the same worn shell. Then
 // apply's own rules: the same patch twice plans nothing, a bad patch changes nothing and names the field, a part that
 // throws leaves the figure as it was, the part cache shares a shape between two figures and gives a figure that writes its
 // hair (a wardrobe hat tucks it) its own copy, and a swap on one figure leaves the other as it was. A live change (a toon

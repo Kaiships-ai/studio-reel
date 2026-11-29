@@ -5,17 +5,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { rigStick, rigClip, clipLife, onBody, bodyFails } from '../../styles/stick-man/tools/gates/motionlib.mjs';
+import { rigStick, rigClip, clipLife, onBody, bodyFails, stickOf } from '../../styles/stick-man/tools/gates/motionlib.mjs';
 import { BODY_LIFE, lifeAgainst } from '../../styles/stick-man/tools/gates/bodylife.mjs';
 import { scanClip, serveRoot } from '../../styles/stick-man/tools/gates/cordjump.mjs';
 import { ALL, getClip } from '../../styles/stick-man/motion-lib/index.js';
 import { BODIES, bodySpec } from '../../styles/stick-man/motion-lib/bodies.js';
 import { stand, gaitLoop } from '../../styles/stick-man/motion-lib/base.js';
 import { compileTrack, playActor, flatten } from '../../styles/stick-man/engine/motion.js';
-const { makeStick, GUARD, HEAD_H, LIMB, W_M } = await (rigStick(), import('../../styles/stick-man/engine/cast.js'));
+const { GUARD, HEAD_H, LIMB, W_M } = await (rigStick(), import('../../styles/stick-man/engine/cast.js'));
+await rigStick();
 
 const sc = b => BODIES[b].spec.scale ?? 1, hk = b => BODIES[b].spec.headScale ?? 1, lk = b => BODIES[b].spec.legScale ?? 1;
-const figure = b => makeStick(bodySpec({ ...GUARD, hair: [] }, b));
+const figure = b => stickOf(bodySpec({ ...GUARD, hair: [] }, b));
 // a figure as it is built, nothing posed: its crown (the head's top, no ink) over the floor, its head, its legs (hip joint to ankle)
 const size = b => { const S = figure(b); S.pose2({ yaw: 0 }); const w = S.rigWorld(), head = HEAD_H * W_M * sc(b) * hk(b);
   return { height: w.skel.head[2] + head / 2, head, leg: 2 * LIMB.thigh * lk(b) * W_M * sc(b) }; };
@@ -76,7 +77,7 @@ test('teen: a little slouch, well under the elder\'s stoop', async () => {
 // a figure nobody posed with stand() (S.pose2 with nothing named, the beat-posed S.pose) stood upright on every body. Opt-in:
 // bodySpec(spec, body, { posture: true }); without it nothing changes
 test('posture: a spec that opts in stands in its body\'s posture where a pose names no channel; without it nothing changes', () => {
-  const at = (b, o, Q, fn = 'pose2') => { const S = makeStick(bodySpec({ ...GUARD, hair: [] }, b, o)); S[fn]({ yaw: 0, ...Q }); return S.rigWorld(); };
+  const at = (b, o, Q, fn = 'pose2') => { const S = stickOf(bodySpec({ ...GUARD, hair: [] }, b, o)); S[fn]({ yaw: 0, ...Q }); return S.rigWorld(); };
   assert.deepEqual(bodySpec(GUARD, 'elder'), bodySpec(GUARD, 'elder', {})); assert.ok(!('posture' in bodySpec(GUARD, 'elder')));
   for (const b of Object.keys(BODIES)) assert.equal(at(b, {}, {}).torsoLean, 0, b);
   const e = at('elder', { posture: true }, {}); assert.ok(e.torsoLean >= STOOP_DEG && 100 * (own(0)(e.skel.head)[1] - own(0)(e.skel.pelvis)[1]) >= STOOP_CM, JSON.stringify(e.skel));

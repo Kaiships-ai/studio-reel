@@ -192,7 +192,10 @@ async function rig() {
   }
   const cast = await import('#engine/cast.js'), body = await import('#engine/body.js'), { toPose } = await import('#engine/motion.js');
   await import('#motion-lib/props.js'); const { bodySpec } = await import('#motion-lib/bodies.js'), { propPlan } = await import('#engine/propobj.js');
-  return (RIG = { cast, PHYS: body.PHYS, toPose, bodySpec, propPlan, THREE: await import('three') });
+  (await import('./cordjump.mjs')).serveRoot();   // the hoodie's .glb, which the catalog loads
+  // a spec's figure as a film's cast is built, with nothing refused: these harnesses measure the pairs the fits table holds
+  const { measureFigure: stickOf } = await import('#kit/cast/catalog.js');
+  return (RIG = { cast, stickOf, PHYS: body.PHYS, toPose, bodySpec, propPlan, THREE: await import('three') });
 }
 // a prop's drawn extent in the world (Blender metres): its solid meshes (not a torch's transparent cone)
 function propWorldBox(p) {
@@ -204,7 +207,9 @@ function propWorldBox(p) {
 // (bare headed, as most films' casts are; a clip made for a capped figure (needs.cap: Hot Money's cop) wears the guard's cap,
 // which held props stop on: cast.js headWear)
 const guard = cap => (cap ? RIG.cast.GUARD : { ...RIG.cast.GUARD, hair: [] });
-export async function rigStick(body = 'adult', cap = false) { const R = await rig(); return { S: R.cast.makeStick(R.bodySpec(guard(cap), body)), PHYS: R.PHYS, toPose: R.toPose }; }
+export async function rigStick(body = 'adult', cap = false) { const R = await rig(); return { S: R.stickOf(R.bodySpec(guard(cap), body)), PHYS: R.PHYS, toPose: R.toPose }; }
+// a spec's figure, built as rigStick builds its own ({ ...spec, costume } dresses it), once rigStick has run
+export const stickOf = spec => { if (!RIG) throw new Error("stickOf: await rigStick() first (it loads the rig)"); return RIG.stickOf(spec); };
 export const GRIP_CM = 2, PROP_CM = 1;
 // props as scene objects (engine/propobj.js) and the balance solve, per frame (Hot Money ep01: a bag that jumped 20 cm as
 // it was set down, a crate that vanished, a pushing body that leapt 77 cm when a foot lifted):
@@ -227,7 +232,7 @@ const FACE_OUT = 0.17;
 // inside the body after the solve ((i)), per frame; and the props, the balance shift and the load frame to frame
 // obstacles: more set pieces ([{ name, lo, hi }], Blender metres, clip space): a film's own (a counter beside the actor, a wall)
 export async function rigClip(C, body = C.body || 'adult', { phys = true, obstacles = [], rest = null, each = null } = {}) {
-  const R = await rig(), S = R.cast.makeStick(R.bodySpec(guard(C.needs?.cap), body)), was = R.PHYS.on; R.PHYS.on = phys;
+  const R = await rig(), S = R.stickOf(R.bodySpec(guard(C.needs?.cap), body)), was = R.PHYS.on; R.PHYS.on = phys;
   S.obstacles = [...markColliders(C.needs?.marks, C.body ? 1 : (BODIES[body]?.spec.scale ?? 1)), ...obstacles];   // the clip's set pieces: hands stop on them
   if (rest) S.rest = [...S.obstacles, ...rest];   // what a prop let go lands on: a set's solids as engine/solids.js reads them
   const key = { ...(C.advance ? { f: 0, clip: C.clip, body, to: [C.introTravel + C.outroTravel + 2 * C.advance, 0] } : { f: 0, clip: C.clip, body, ...(C.loop ? { times: 2 } : {}) }), ...fitOf(C) };

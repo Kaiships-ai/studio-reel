@@ -1,9 +1,9 @@
 // tier: heavy
 // The wardrobe (kit/cast/wardrobe.js) and kit faces v4 (#204: faceAge, tidyFeet, head_yaw, headMarks) on the same figure: both
 // hook engine/cast.js makeStick, so a merge that keeps one side's lines drops the other's. Headless, on the real rig.
-// PLAIN_0704DE3E: what main 0704de3e draws for figures with no costume, hashed by this harness run on a copy of it:
-//   d=$(mktemp -d); git archive 0704de3e | tar -x -C $d; ln -s $PWD/node_modules $d/node_modules
-//   STICK_ROOT=$d node test/unit/stick-wardrobe-age.test.mjs --print
+// PLAIN_0704DE3E: what main 0704de3e draws for figures with no costume, hashed by this harness run on a copy of it, which
+// built them with makeStick (d=$(mktemp -d); git archive 0704de3e | tar -x -C $d; ln -s $PWD/node_modules $d/node_modules;
+// STICK_ROOT=$d node test/unit/stick-wardrobe-age.test.mjs --print, makeStick for makeFigure below)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -35,14 +35,16 @@ function canvas() {
 globalThis.document = { createElement: canvas, createElementNS: canvas };
 
 const { useFaceStyle } = await imp('engine/facestyles/index.js'); await useFaceStyle(undefined);
-const { makeStick } = await imp('engine/cast.js'), { bodySpec } = await imp('motion-lib/bodies.js'), { useHeadMarks, BOLD_MARKS } = await imp('engine/headmarks.js');
+const { createFigure } = await imp('engine/figure.js'), { defineCatalog } = await imp('engine/figure/part.js'), { bodySpec } = await imp('motion-lib/bodies.js'), { useHeadMarks, BOLD_MARKS } = await imp('engine/headmarks.js');
+// a spec's bare figure (no hair), built from its Look by a catalog of no parts; wear goes on after, as the catalog's putOn dresses one
+const BARE = defineCatalog({ slots: [], parts: [] }), makeFigure = ({ name, hair: _, ...body }) => createFigure({ v: 1, name, body, parts: {} }, BARE).S;
 // the catalog dresses a figure (main 0704de3e has none: only its plain figures are hashed)
 let putOn = null;
 if (fs.existsSync(path.join(ROOT, 'styles/stick-man/kit/cast/catalog.js'))) { (await imp('tools/gates/cordjump.mjs')).serveRoot(); ({ putOn } = await imp('kit/cast/catalog.js')); }
 const CAM = [0, -3, 1.4], P0 = { pos: [0, 0, 0], yaw: 0, expr: 'neutral' };
 // a figure of one spec; opts are its own switches (faceAge, tidyFeet), wear its costume; o.face = what its face canvas draws
 const build = (body, opts = {}, wear = null) => {
-  made = []; const spec = { ...bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, body), ...opts }, S = makeStick(spec), fc = made.filter(c => c.width === 512);
+  made = []; const spec = { ...bodySpec({ name: 'T', shirt: [0.6, 0.6, 0.6], hair: [] }, body), ...opts }, S = makeFigure(spec), fc = made.filter(c => c.width === 512);
   if (wear) putOn(S, wear, { group: new THREE.Group() });
   const face = (expr, cam = CAM) => { for (const c of fc) c.log.length = 0; S.face({ expr, t: 8, age: 40, cam, blink: 0 }); return sha(fc.map(c => c.log.join('\n')).join('\n--\n')); };
   return { S, spec, face };

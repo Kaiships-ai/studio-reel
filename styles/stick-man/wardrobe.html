@@ -10,7 +10,7 @@
 // feet or hat leave the frame is reported ([sheet] console error).
 //   node styles/stick-man/tools/render/shot.mjs --page styles/stick-man/wardrobe.html --frames 0,5 --w 540 --h 960 --out <dir>/c_%d.png [--query clean=1]
 import * as THREE from 'three';
-import { makeStick } from '#engine/cast.js';
+import { createFigure } from '#engine/figure.js';
 import { createStage, lin } from '#engine/look.js';
 import { useFaceStyle } from '#engine/facestyles/index.js';
 import { faceStateAt } from '#engine/acting.js';
@@ -26,7 +26,7 @@ import { CELLS, PLACE_OF } from '#kit/cast/sheetcells.js';
 
 // the stage's AO noise comes from the page's Math.random, so a sheet keeps the C1 baseline's draws before it: play.js and
 // wardrobe.js on it, as that page loaded them; the rest of the catalog (the hoodie's .glb) outside it
-const { putOn } = await loadCatalog(() => import('#kit/cast/catalog.js'));
+const { MEASURE } = await loadCatalog(() => import('#kit/cast/catalog.js'));   // (a sheet draws the pairs the fits table refuses too)
 await useFaceStyle();
 const W = innerWidth, H = innerHeight;
 const stage = createStage({ width: W, height: H, faceInk: true, ao: 0.5, aoRadius: 0.4, shadowRadius: 2, sat: 1.0, con: 1.05, vig: 0, bloom: 0.04, hot: 0.1, ink: 2.4, shafts: 0 });
@@ -39,11 +39,10 @@ const seat = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStanda
 
 let now = null;
 function build(c) {
-  if (now) { stage.scene.remove(now.group); now.group.traverse(o => o.geometry?.dispose?.()); }
-  const group = new THREE.Group(); stage.scene.add(group);
-  const S = makeStick(bodySpec({ name: c.label, shirt: [0.62, 0.62, 0.66], hair: [] }, c.body)); group.add(S.root);
+  now?.fig.dispose();
+  const fig = createFigure(MEASURE.lookOf({ ...bodySpec({ name: c.label, shirt: [0.62, 0.62, 0.66], hair: [] }, c.body), costume: c.wear }), MEASURE), { S } = fig; stage.scene.add(fig.root);
   const P = PLACE_OF(c); S.obstacles = P.solids; S.rest = [...P.solids, { name: 'floor', lo: [-20, -20, -0.1], hi: [20, 20, 0] }];
-  putOn(S, c.wear, { group }); now = { group, S, c, P };
+  now = { fig, S, c, P };
 }
 window.__frame = i => {
   const c = CELLS[i]; build(c); const { S, P } = now, t0 = performance.now();

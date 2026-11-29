@@ -14,7 +14,7 @@ const arg = ({ values, colours }, i) => ({
   name: values.length ? (i ? 'cut' : 'style') : 'colour', label: values.length ? (i ? 'Dáng' : 'Kiểu') : 'Màu',
   values, ...(colours && { also: COLOURS }), default: colours || i ? null : values[0], ...(!colours && !i && { required: true }),
 });
-const layer = k => { const [label, ...args] = LAYER_ARGS[k]; return fromItem({ name: k, slot: k, label, wear: WARDROBE.name, args: args.map(arg) }); };
+const layer = k => { const [head, ...args] = LAYER_ARGS[k], { label, hangs } = typeof head === 'string' ? { label: head } : head; return fromItem({ name: k, slot: k, label, hangs, wear: WARDROBE.name, args: args.map(arg) }); };
 
 export const WEAR_PARTS = [
   ...[...Object.keys(GARMENTS), ...Object.keys(ITEMS)].map(layer),

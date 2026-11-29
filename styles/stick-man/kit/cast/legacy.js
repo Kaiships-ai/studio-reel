@@ -6,7 +6,8 @@
 //                       engine/figure/outfit.js dressWords) or two layers in one slot.
 //   specOf(look, cat)   the spec makeStick builds that Look from, through the same factories
 //   fromFactory(...)    a part from one of today's hair or hat factories: its defaults are the factory's own
-//   fromItem(...)       an outfit layer from a costume string ('key:arg:arg'): each arg a param of cost figure
+//   fromItem(...)       an outfit layer from a costume string ('key:arg:arg'): each arg a param of cost figure, an arg of
+//                       the layer's own words (values) a shape param
 import { definePart } from '#engine/figure/part.js';
 import { LEGACY_CLOSURE, LookError, outfitParts, parseLook } from '#engine/figure/look.js';
 import { outfitOf } from '#engine/figure/outfit.js';
@@ -25,13 +26,13 @@ export function fromFactory({ name, slot, label, factory, params }) {
 // form, any other an enum (also: the colour names it takes besides its values, and any rrggbb); a required arg left out of the
 // string is refused (a bare 'badge' names no badge). strict: the part owns only the strings whose first arg is one of its
 // values (two parts share the key 'hat', and a bare 'cap' is no layer). alias(item): the string a shorthand stands for, read
-// in its place (costume.js draws a bare 'hat' as 'hat:cowboy')
-export function fromItem({ name, slot, label, wear, key = name, args = [], strict = false, alias = it => it }) {
+// in its place (costume.js draws a bare 'hat' as 'hat:cowboy'); hangs: cloth below the waist (kit/cast/clothsafe.js)
+export function fromItem({ name, slot, label, wear, key = name, args = [], strict = false, alias = it => it, hangs }) {
   const params = Object.fromEntries(args.map(a => [a.name, a.form
     ? { kind: 'colour', form: a.form, label: a.label, default: null, cost: 'figure' }
-    : { kind: 'enum', label: a.label, values: a.values, ...(a.also && { also: a.also, hex: true, swatches: a.also.slice(0, 2) }), default: a.default ?? null, cost: 'figure' }]));
+    : { kind: 'enum', label: a.label, values: a.values, ...(a.values.length && { shape: true }), ...(a.also && { also: a.also, hex: true, swatches: a.also.slice(0, 2) }), default: a.default ?? null, cost: 'figure' }]));
   return definePart({
-    name, slot, label, wear, params, cost: 'figure',
+    name, slot, label, wear, params, cost: 'figure', ...(hangs && { hangs }),
     read: item => {
       const [k, ...given] = alias(String(item)).split(':');
       if (k !== key || given.length > args.length || (strict && !args[0].values.includes(given[0]))) return null;

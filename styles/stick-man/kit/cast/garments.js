@@ -197,12 +197,12 @@ export const ITEMS = {
 
 // what each layer is called and what its string takes after its name ('shirt:office:sky': a style, then a colour), for
 // the catalog's outfit parts (kit/cast/parts/wear.js). any: the layer's own words and any colour (a palette or uniform
-// name, or rrggbb); only: its own words
-const any = (...values) => ({ values, colours: true }), only = (...values) => ({ values });
+// name, or rrggbb); only: its own words; hang: a layer that hangs as cloth below the waist (kit/cast/clothsafe.js)
+const any = (...values) => ({ values, colours: true }), only = (...values) => ({ values }), hang = label => ({ label, hangs: true });
 export const LAYER_ARGS = {
-  shirt: ['Áo sơ mi', any('office', 'police', 'work'), any()], scrubs: ['Đồ phẫu thuật', any()], coat: ['Áo khoác dài', any('doctor', 'lab'), any()],
+  shirt: ['Áo sơ mi', any('office', 'police', 'work'), any()], scrubs: ['Đồ phẫu thuật', any()], coat: [hang('Áo khoác dài'), any('doctor', 'lab'), any()],
   jacket: ['Áo khoác', only('chef', 'pilot')], vest: ['Áo gi-lê', any('hivis'), any()], blazer: ['Áo vest', any()], cardigan: ['Áo len cài', any()],
-  sweater: ['Áo len', any()], dress: ['Váy liền', any()], skirt: ['Chân váy', any()], apron: ['Tạp dề', any(), only('low')], scarf: ['Khăn quàng', any()],
+  sweater: ['Áo len', any()], dress: [hang('Váy liền'), any()], skirt: [hang('Chân váy'), any()], apron: [hang('Tạp dề'), any(), only('low')], scarf: ['Khăn quàng', any()],
   tie: ['Cà vạt', any('stripe')], stethoscope: ['Ống nghe'], nametag: ['Bảng tên'], badge: ['Huy hiệu', only('police', 'id', 'wings', 'crest')], pens: ['Bút'],
   epaulettes: ['Cầu vai', any()], dutybelt: ['Thắt lưng công vụ'], backpack: ['Ba lô', any()],
 };

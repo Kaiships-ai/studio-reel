@@ -8,7 +8,8 @@
 //     only keys moved: what a param of cost live needs
 //   definePart({ ..., wear, read(item), item(p), cost: 'figure' })   an outfit layer: put on by the catalog's dresser named
 //     wear, from costume strings (read: 'shirt:office:sky' -> its params, or null when the string is not this part's;
-//     item: its params -> the string the dresser takes)
+//     item: its params -> the string the dresser takes); its `shape: true` params are the words that change its cut (a
+//     colour never does): what the fits table keys a garment by (kit/cast/compat.js)
 // cost names the work a change of the param needs (figure/plan.js): live (the part's update, on the figure as it is: a
 // slider's every frame), dress (the part again), figure
 // (the whole figure again), stage (every figure on the stage). A part's own cost is the work of putting it on or taking it off.
@@ -42,7 +43,7 @@ export function definePart(def) {
   if (def.wear !== undefined && def.cost !== 'figure') throw new Error(`${name}: an outfit layer costs figure (nothing worn comes off a figure)`);
   for (const [k, d] of Object.entries(params)) {
     param(name, k, d);
-    if (d.shape && !shaped) throw new Error(`${name}.params.${k}: shape params need shape()`);
+    if (d.shape && !shaped && def.wear === undefined) throw new Error(`${name}.params.${k}: shape params need shape()`);
     if (d.cost === 'live' && typeof def.update !== 'function') throw new Error(`${name}.params.${k}: a live param needs update(d, p, keys)`);
     if (d.cost === 'live' && def.wear !== undefined) throw new Error(`${name}.params.${k}: an outfit layer's param is never live (nothing worn changes on a figure)`);
     if (d.cost === 'live' && d.shape) throw new Error(`${name}.params.${k}: a shape param is never live (its shape comes from the cache)`);
@@ -54,10 +55,9 @@ export function definePart(def) {
 export const shapeKey = (P, p) => P.name + JSON.stringify(Object.keys(P.params).filter(k => P.params[k].shape).map(k => p[k]));
 
 // dressers: the outfit's put-on functions in the order they dress a figure ({ name, takes(item), put(S, items, { group }) }:
-// figure/outfit.js); expand: what turns a costume list's presets ('job:doctor') into its layers; known(name): a
-// costume name a film draws itself; lookOf(spec), specOf(look): between a makeStick spec and a Look of this catalog
+// figure/outfit.js); expand: what turns a costume list's presets ('job:doctor') into its layers; lookOf(spec), specOf(look): between a makeStick spec and a Look of this catalog
 // (kit/cast/legacy.js), both or neither; specs: the makeStick specs a film's cast names by spec (engine/play.js castFigure)
-export function defineCatalog({ slots, parts, cast = {}, check, dressers = [], expand, known, lookOf, specOf, specs = {} }) {
+export function defineCatalog({ slots, parts, cast = {}, check, dressers = [], expand, lookOf, specOf, specs = {} }) {
   for (const d of dressers) if (!(typeof d?.name === 'string' && typeof d.takes === 'function' && typeof d.put === 'function')) throw new Error(`defineCatalog: a dresser is { name, takes(item), put(S, items, o) }, not ${d?.name ?? d}`);
   if (!lookOf !== !specOf) throw new Error('defineCatalog: lookOf and specOf come together');
   for (const [k, v] of Object.entries(specs)) if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`defineCatalog: specs.${k} is a makeStick spec`);
@@ -68,6 +68,6 @@ export function defineCatalog({ slots, parts, cast = {}, check, dressers = [], e
     if (P.wear !== undefined && !dressers.some(d => d.name === P.wear)) throw new Error(`defineCatalog: ${P.name} is put on by ${P.wear}, not one of ${dressers.map(d => d.name).join(', ') || 'no dresser'}`);
     byName[P.name] = P;
   }
-  const cat = { slots: Object.freeze([...slots]), parts: Object.freeze(byName), dressers: Object.freeze([...dressers]), ...(expand && { expand }), ...(known && { known }) };
+  const cat = { slots: Object.freeze([...slots]), parts: Object.freeze(byName), dressers: Object.freeze([...dressers]), ...(expand && { expand }) };
   return Object.freeze({ ...cat, ...(check && { check }), ...(lookOf && { lookOf, specOf }), specs: Object.freeze({ ...specs }), cast: Object.freeze(Object.fromEntries(Object.entries(cast).map(([k, look]) => [k, parseLook(look, cat)]))) });
 }

@@ -13,7 +13,7 @@
 //             vertex by vertex every frame (wear.js), no sim
 //   sleeves   a thin coloured tube on each drawn arm line, its cuff at the wrist, the black mitt left as the hand (wear.js)
 //   cloth     only what moves: a coat's skirts, a skirt, an apron, a scarf's ends (drape.js on cloth.js)
-//   hats      rigid on the head (Kai hates wobble): cap:police, cap:pilot, cap:scrub, hat:hard, hat:toque (hats.js)
+//   hats      rigid on the head (Kai hates wobble): cap:<kind> and hat:<kind>, every kind in hats.js HAT_KINDS
 // Colours are linear (as everywhere in the kit; a :rrggbb is read as costume.js reads it). No garment is a flat near-white:
 // the white coats are a cool off-white (a warm one reads as a trench coat), shaded by the cel ramp and folds (valuegate's blown object).
 import * as THREE from 'three';
@@ -25,21 +25,17 @@ import { fitOf, thS, rider, wearMat, sleeve, thinHull, torsoR, H_T, Y0 } from '.
 import { drape, lapOut, limbLine, LAP_HAND, LAP_ARM } from './drape.js';
 import { PALETTES, UNIFORM, colourOf, mul } from './palette.js';
 import { GARMENTS, ITEMS, SKIRT_Y } from './garments.js';
-import { hatOf, tuckHair } from './hats.js';
+import { HAT_KINDS, hatOf, tuckHair } from './hats.js';
 
 export { PALETTES, PALETTE_ORDER, UNIFORM, outfit } from './palette.js';
 const TW = 1536, TH = 864;
 
 // ---------------------------------------------------------------- presets
 export { JOBS, expand } from './jobs.js';
-export const CAPS = ['police', 'pilot', 'scrub'], HATS = ['hard', 'toque'];
-// the layers this file draws (costume.js and hoodie.js draw the rest)
-export const LAYERS = [...Object.keys(GARMENTS), ...Object.keys(ITEMS), ...CAPS.map(x => 'cap:' + x), ...HATS.map(x => 'hat:' + x)];
+const hatsBy = word => Object.keys(HAT_KINDS).filter(k => HAT_KINDS[k].word === word);
+export const CAPS = hatsBy('cap'), HATS = hatsBy('hat');
 // the strings this file draws (the wardrobe dresser's, kit/cast/parts/wear.js)
 export const takes = it => { const [k, a] = String(it).split(':'); return k === 'hat' ? HATS.includes(a) : k === 'cap' ? CAPS.includes(a) : !!(GARMENTS[k] || ITEMS[k]); };
-// the names of a film's own costume layers: a film's HOOKS.costume wrapper adds its names here, and the kit's dresser then
-// leaves a string of that name to the film (engine/figure/outfit.js dressWords). The kit's own layers are its dressers'
-export const KNOWN = new Set();
 
 // ---------------------------------------------------------------- the torso's texture
 // (th, y) -> the torso texture's pixel (cast.js torsoGeo: the lathe's front at u 0.5, v = height / torso height); s = metres

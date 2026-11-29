@@ -14,8 +14,10 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
 ## Driving it
 
 - The costume sheet: `styles/stick-man/wardrobe.html` draws the cells of `kit/cast/sheetcells.js`, one figure a frame on a plain
-  backdrop (90 cells: each look front, 3/4 and up close, four looks on each other body, walkers, sitters):
-  `node styles/stick-man/tools/render/shot.mjs --page styles/stick-man/wardrobe.html --frames 0-89 --w 540 --h 960 --out films/<name>/frames/c_%d.png`.
+  backdrop (90 cells: each look front, 3/4 and up close, four looks on each other body, walkers, sitters; then front and 3/4 of each
+  hat in `kit/cast/hats.js` no job wears):
+  `node styles/stick-man/tools/render/shot.mjs --page styles/stick-man/wardrobe.html --frames 0-89 --w 540 --h 960 --out films/<name>/frames/c_%d.png`
+  (the pixel baseline holds 0-89; a hat's cells past them: `--frames 90-<CELLS.length - 1>`).
   A cell is the same alone or with the others. A head, hat or foot out of frame prints `[sheet]`.
 - Numbers: `node --test test/unit/stick-wardrobe.test.mjs` (about 3 min): every look on every body, every frame. Trims on the
   shell through a 60 and an 80 deg bend (4.5 mm); cloth through a stand, a walk, a whole sit and a floor reach against the limbs
@@ -66,22 +68,12 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   hair's shape is built once and shared through the part cache (`engine/figure/cache.js`); each figure dresses it in its
   own materials, and a figure under a wardrobe hat gets its own copy. `lookOf(spec)` / `specOf(look)`
   (`kit/cast/legacy.js`) go between today's specs and Looks; all 17 repo specs give a Look with no `opaque` flag. Proof,
-  headless: the golden runs every case through makeStick and through createFigure; `test/unit/stick-parts-contract.test.mjs`
+  headless: the golden runs every case through createFigure, and again from its Look sent through JSON; outside `engine/` nothing imports or calls makeStick (`makeStickFiles` in `tools/run/codescore.mjs`, 0 in `test/unit/stick-codescore.test.mjs`); `test/unit/stick-parts-contract.test.mjs`
   (about 20 s: every part, every param value, apply equals a fresh build after a pose; the two-figure cache),
   `stick-look-roundtrip.test.mjs` (every golden case rebuilt from its Look sent through JSON),
   `stick-catalog-order.test.mjs` (5 import orders, the same catalog and fingerprints). On the GPU:
   `lookbench.mjs figure-lanes --out <dir>` (the bench's figure view `?view=figure`: hair tiles, khớp against a fresh build)
   and `perf-swap` (warm p95 under 100 ms) / `perf-rebuild --root <trunk>`.
-- Live sliders (C6): a param or body field of cost `live` changes the figure as it is, with nothing built or let go: a toon
-  hair's `col` (its maps painted again from the shade its cached shape keeps, `kit/cast/hair.js` `hairRecolour`), the body's
-  `skin` and `kg`, and on a figure with no outfit layer its `scale`, `headScale`, `legScale` (`engine/figure/plan.js`
-  `bodyCost`; in an outfit they build the figure again, as the outfit was cut to them; `girth` always does). `makeStick`'s
-  `S.setBody(fields)` sets them; the next pose places them. Proof, headless: `stick-parts-contract.test.mjs` (a live change
-  plans only live steps, keeps every object, equals a fresh build, on side, afro and ponytail; two figures sharing an afro
-  and SHARED unchanged after a 30-frame drag; an undo patch back to the start fingerprint). On the GPU: the figure view's
-  five sliders (Cao, Rộng vai, Cỡ đầu, Màu tóc, Màu da; `window.__slide(k, v)` is one drag frame) and
-  `lookbench.mjs perf-slider --out <dir> --base <trunk>` (a slider frame's p95 at most 16 ms, the idle frame at trunk and
-  head interleaved; `--hair girl` paints the most map pixels).
 - Outfit swaps under 100 ms (C5): a drape's settle (the fresh step: the cloth laid on its guide and simulated 10 frames, 45 to
   84 ms of a draped swap) is kept in `SETTLES` (`kit/cast/drape.js`) by every number it reads (the garment's rest shape, scale and
   cloth params, the posed guide, its ways out, the limbs and the solids), exact, never bucketed: a figure dressed again in the
@@ -91,6 +83,16 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   (about 9 s: the five draped looks on two bodies, a walk after a cached settle, a seeded swap walk with the kept settles hashed
   before and after, a seat moved 1 cm, an arm pressed in, a girth 0.01 apart, the retire hook). On the GPU: `lookbench.mjs drape-lanes`
   and `perf-outfit` (the stick-man verify skill's Drive table).
+- Live sliders (C6): a param or body field of cost `live` changes the figure as it is, with nothing built or let go: a toon
+  hair's `col` (its maps painted again from the shade its cached shape keeps, `kit/cast/hair.js` `hairRecolour`), the body's
+  `skin` and `kg`, and on a figure with no outfit layer its `scale`, `headScale`, `legScale` (`engine/figure/plan.js`
+  `bodyCost`; in an outfit they build the figure again, as the outfit was cut to them; `girth` always does). The figure's
+  `S.setBody(fields)` sets them; the next pose places them. Proof, headless: `stick-parts-contract.test.mjs` (a live change
+  plans only live steps, keeps every object, equals a fresh build, on side, afro and ponytail; two figures sharing an afro
+  and SHARED unchanged after a 30-frame drag; an undo patch back to the start fingerprint). On the GPU: the figure view's
+  five sliders (Cao, Rộng vai, Cỡ đầu, Màu tóc, Màu da; `window.__slide(k, v)` is one drag frame) and
+  `lookbench.mjs perf-slider --out <dir> --base <trunk>` (a slider frame's p95 at most 16 ms, the idle frame at trunk and
+  head interleaved; `--hair girl` paints the most map pixels).
 
 ## Gotchas
 
