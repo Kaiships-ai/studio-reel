@@ -63,7 +63,7 @@ const TITLE = { body: 'Không đổi được dáng', style: 'Không đổi đư
 
 export async function mountCloset(root, Q) {
   const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js');
-  const { mergeLook } = await import('#engine/figure/look.js'), { CATALOG, measureFigure } = await import('#kit/cast/catalog.js');
+  const { mergeLook, LookError } = await import('#engine/figure/look.js'), { CATALOG, measureFigure } = await import('#kit/cast/catalog.js');
   const { lookOf } = await import('#kit/cast/legacy.js'), { SETTLES } = await import('#kit/cast/drape.js'), { openStage } = await import('./stage.js');
   const { toonHair } = await import('#kit/cast/hair.js'), { disposeTree } = await import('#engine/cast.js');
   const SH = shelves(CATALOG), tiles = SH.flatMap(s => s.groups.flatMap(g => g.tiles)), byId = Object.fromEntries(tiles.map(t => [t.id, t]));
@@ -90,9 +90,9 @@ export async function mountCloset(root, Q) {
     if (t.kind === 'style' || t.kind === 'draft') return mergeLook(bare(L), tilePatch(t, null));
     if (t.kind === 'part') return mergeLook(bare(L), { parts: { [t.slot]: { part: t.value } } });
     if (t.kind === 'body') return mergeLook(bare(START), tilePatch(t, null));
-    return mergeLook({ ...L, parts: L.parts.hair ? { hair: L.parts.hair } : {}, layers: [] }, t.patch);
+    return mergeLook({ ...L, parts: { hair: START.parts.hair }, layers: [] }, t.patch);   // (an outfit on the start's hair: a hair click redraws no outfit)
   };
-  const thumbKey = t => { const L = thumbLook(t); return t.kind === 'outfit' ? `${t.id}|${JSON.stringify(L.body)}` : `${t.id}|${JSON.stringify(L)}`; };
+  const thumbKey = t => `${t.id}|${JSON.stringify(thumbLook(t))}`;
   // (a draft style no part describes: its figure is built bare headed and the draft hair baked on, as the sheets draw it)
   const drawThumb = t => {
     const L = thumbLook(t);
@@ -100,7 +100,7 @@ export async function mountCloset(root, Q) {
     try {
       if (t.kind === 'draft') { S = measureFigure({ ...CATALOG.specOf(mergeLook(L, { parts: { hair: null } })), hair: [toonHair(t.value, undefined, { draft: true })] }); drop = () => disposeTree(S.root); }
       else { const f = createFigure(L, CATALOG); S = f.S; drop = () => f.dispose(); st.add(f.root); }
-    } catch { return 'refused'; }
+    } catch (e) { if (!(e instanceof LookError)) console.error(`thumbnail ${t.id}`, e); return 'refused'; }
     if (!S.root.parent) st.add(S.root);
     try { return st.thumb(S, t.view, liveRoot()); }
     finally { S.root.removeFromParent(); drop(); const k = drapeKey(L); if (k) sewn.add(k); show(); }
@@ -114,7 +114,8 @@ export async function mountCloset(root, Q) {
       if (M.busy || performance.now() < quiet) { setTimeout(step, 120); return; }
       const t = pending()[0];
       if (!t) { pumping = false; const w = idle; idle = []; w.forEach(f => f()); return; }
-      const k = thumbKey(t), url = drawThumb(t); thumbs.set(k, url); paintThumb(t, url);
+      let url; try { url = drawThumb(t); } catch (e) { console.error(`thumbnail ${t.id}`, e); url = 'refused'; }   // (one bad tile never stops the pump)
+      thumbs.set(thumbKey(t), url); paintThumb(t, url);
       setTimeout(step, 0);
     };
     setTimeout(step, 0);

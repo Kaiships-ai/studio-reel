@@ -9,7 +9,7 @@ import { ROOT, recordingDocument } from './look-fingerprint.mjs';
 globalThis.document = recordingDocument();
 const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
 (await S_('tools/gates/cordjump.mjs')).serveRoot();   // the hoodie's .glb
-const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { mergeLook } = await S_('engine/figure/look.js');
+const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { mergeLook, parseLook } = await S_('engine/figure/look.js');
 const { HAIR_DRAFTS } = await S_('kit/cast/hair.js'), { LOOKS } = await S_('kit/cast/sheetcells.js'), { BODY_NAMES } = await S_('motion-lib/bodies.js');
 const { BODIES: GOLDEN_BODIES } = await import('./look-fingerprint.mjs');
 const { shelves, count, tilePatch, worn, CLOSET_BODIES } = await S_('quay/closet.js');
@@ -36,11 +36,16 @@ test('the draped outfits are the looks with a layer that hangs', () => {
 });
 
 // one figure, every tile clicked in turn: an open tile is worn after its apply; a draft, and the thin body in the doctor's
-// coat (the fits table blocks its stethoscope on that body), are refused with their field and change nothing
+// coat (the fits table blocks its stethoscope on that body), are refused with their field and change nothing. The open toon
+// styles past the first share one patch shape and differ only in the style's value: their Looks are read by the catalog
+// (the same check apply runs) instead of built, as building each one's shape is 4 s here (lane 3 builds them all on the GPU)
 test('a tile click wears what the tile names, a refused one says its field and leaves the figure as it was', () => {
   const start = mergeLook({ name: 't', body: { shirt: [0.62, 0.62, 0.66] }, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }, shelf('outfit').groups[0].tiles[0].patch);
-  const fig = createFigure(start, CATALOG), bodies = shelf('body').groups[0].tiles;
-  const tiles = [...bodies.slice(1), bodies[0], ...shelf('hair').groups.flatMap(g => g.tiles), ...shelf('outfit').groups[0].tiles], refused = [];
+  const fig = createFigure(start, CATALOG), bodies = shelf('body').groups[0].tiles, [first, ...styles] = shelf('hair').groups.find(g => g.id === 'open').tiles;
+  for (const t of styles) { const L = mergeLook(fig.look, tilePatch(t, fig.look)); assert.doesNotThrow(() => parseLook(L, CATALOG), t.id); assert.ok(worn(t, L), t.id); }
+  const draft = shelf('hair').groups.find(g => g.id === 'drafts').tiles[0];
+  assert.throws(() => parseLook(mergeLook(fig.look, tilePatch(draft, fig.look)), CATALOG), /style/, 'control: the same read refuses a draft');
+  const tiles = [...bodies.slice(1), bodies[0], first, ...shelf('hair').groups.filter(g => g.id !== 'open').flatMap(g => g.tiles), ...shelf('outfit').groups[0].tiles], refused = [];
   try {
     for (const t of tiles) {
       const before = JSON.stringify(fig.look), r = fig.apply(tilePatch(t, fig.look));
