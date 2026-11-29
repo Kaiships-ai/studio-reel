@@ -275,12 +275,13 @@
   "guards": [
    "kit",
    "styles/stick-man",
+   "test/unit/hair-measure.mjs",
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-outfit-film.test.mjs"
   ]
  },
  "test/unit/stick-outfit-trunk.test.mjs": {
-  "secs": 5.1,
+  "secs": 4.7,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",

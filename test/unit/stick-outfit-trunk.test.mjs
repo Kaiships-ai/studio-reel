@@ -82,8 +82,11 @@ test('a holster on each hip is one Look; two hats on one head are refused as a L
   const want = TRUNK['holster,holster:L'];
   assert.deepEqual(await hashes(['holster', 'holster:L']), { putOn: want, figure: want, json: want });
   assert.deepEqual(CATALOG.lookOf({ costume: ['holster', 'holster:L'] }).layers, ['holster', 'holsterL']);
-  assert.throws(() => CATALOG.lookOf({ costume: ['hat:flat', 'cap:police'] }), { name: 'LookError', field: 'body.costume', message: /"hat:flat" and "cap:police" both go in the hat slot/ });
-  assert.throws(() => CATALOG.lookOf({ costume: ['holster', 'holster:R'] }), /both go in the holster slot/);
+  assert.throws(() => parseLook({ body: { costume: ['hat:flat', 'cap:police'] } }, CATALOG), { name: 'LookError', field: 'body.costume', message: /"hat:flat" and "cap:police" both go in the hat slot/ });
+  for (const [list, why] of [[['hat:flat', 'cap:police'], /both go in the hat slot/], [['holster', 'holster:R'], /both go in the holster slot/]]) {
+    const look = CATALOG.lookOf({ costume: list });
+    assert.ok(look.opaque && why.test(look.parts.hair.params.why), `a spec wearing ${list} gives an opaque Look: read, never built`);
+  }
   assert.equal(hashFigure(await posed(['hat:flat', 'cap:police'], 'adult', 'stand', { to: 4 })).hash, TRUNK['hat:flat,cap:police']);
 });
 
@@ -101,7 +104,8 @@ test("'holster:R' is the right holster trunk drew; a bare cap, jacket or badge t
   assert.deepEqual(await hashes(['holster:R']), { putOn: want, figure: want, json: want });
   for (const it of ['cap', 'jacket', 'badge']) {
     assert.throws(() => putOn(createFigure(CATALOG.lookOf({ name: 'bare', shirt: [1, 1, 1] }), CATALOG).S, [it]), /costume/, it);
-    assert.throws(() => CATALOG.lookOf({ costume: [it] }), LookError, it);
+    assert.throws(() => parseLook({ body: { costume: [it] } }, CATALOG), LookError, it);
+    assert.ok(CATALOG.lookOf({ costume: [it] }).opaque, it);
   }
 });
 

@@ -50,7 +50,8 @@ export const message = (film, x) => `${film}: ${x.who} (${x.wears}) plays ${x.cl
 export async function filmCloth(dir) {
   const acts = []; for (const r of ['reel.js', 'reel2.js']) if (fs.existsSync(path.join(dir, r))) { const R = await loadReel(dir, r); acts.push(...(R.acts ? [R, ...R.acts] : [R])); }
   if (!acts.some(a => a.cast)) return clothGate([]);
-  let specs = {}; try { ({ SPECS: specs } = await import('#engine/play.js')); } catch { /* (a cast entry's own costume is still read) */ }
+  // the kit's cast specs (the extras are no longer in SPECS: kit/cast/castspecs.js), then the engine's and the film's
+  let specs = {}; try { const { SPECS } = await import('#engine/play.js'), { CAST_SPECS } = await import('#kit/cast/castspecs.js'); specs = { ...CAST_SPECS, ...SPECS }; } catch { /* (a cast entry's own costume is still read) */ }
   return clothGate(acts.filter(a => a.cast), specs);
 }
 

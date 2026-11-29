@@ -83,3 +83,10 @@ test('a Look\'s outfit goes to the dresser its part names: every outfit part\'s 
     for (const v of values) { const it = P.item({ ...Object.fromEntries(Object.entries(P.params).map(([k, d]) => [k, d.default])), ...(first && { [first[0]]: v }) }); assert.equal(owner(it), P.wear, `${P.name}: ${it}`); }
   }
 });
+
+test('fits.mjs checks the strings a film\'s wrapper hands the kit, not the film\'s own word', async () => {
+  const { reachesKit, costumeFault } = await S_('tools/gates/fits.mjs'), prev = play.HOOKS.costume;
+  play.HOOKS.costume = (S, l, o) => { const rest = l.filter(x => x !== 'star').map(x => (x === 'cop' ? 'job:police' : x)); if (rest.length) prev(S, rest, o); };
+  try { assert.deepEqual([reachesKit(play.HOOKS, 'cop'), reachesKit(play.HOOKS, 'star')], [['job:police'], []]); } finally { play.HOOKS.costume = prev; }
+  assert.equal(costumeFault(CATALOG)('job:police'), null);
+});

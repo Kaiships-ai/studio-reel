@@ -2,7 +2,8 @@
 //   lookOf(spec, cat)   a spec's Look: its hair closures by their tags ({ part, params }, cast.js Object.assign), each layer
 //                       of its costume in its outfit slot (layers: the list's order), the rest of the spec as body. What no
 //                       part describes (an untagged closure, a param no part takes, hair in an order the slots cannot keep)
-//                       makes the Look opaque: readable, never built. A costume layer no part is, or two in one slot, throws.
+//                       makes the Look opaque: readable, never built; so does a costume no outfit part reads (a film still draws it,
+//                       engine/figure/outfit.js dressWords) or two layers in one slot.
 //   specOf(look, cat)   the spec makeStick builds that Look from, through the same factories
 //   fromFactory(...)    a part from one of today's hair or hat factories: its defaults are the factory's own
 //   fromItem(...)       an outfit layer from a costume string ('key:arg:arg'): each arg a param of cost figure
@@ -57,7 +58,9 @@ export function lookOf(spec, cat) {
     parts[P.slot] = { part: P.name, params: Object.fromEntries(Object.entries(fn.params || {}).filter(([, v]) => v !== undefined)) };
     at = slot;
   }
-  if (costume?.length) { const worn = outfitParts(costume, cat); Object.assign(parts, worn.parts); layers.push(...worn.layers); }
+  if (costume?.length) {
+    try { const worn = outfitParts(costume, cat); Object.assign(parts, worn.parts); layers.push(...worn.layers); } catch (e) { if (e instanceof LookError) return parseLook(opaque(cat, spec, body, e.message), cat); throw e; }
+  }
   try { return parseLook(raw, cat); } catch (e) { if (e instanceof LookError) return parseLook(opaque(cat, spec, body, e.message), cat); throw e; }
 }
 

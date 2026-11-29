@@ -10,7 +10,7 @@ costume renders exactly as before.
 - `hoodie:grey`: garment, hood shell from `styles/stick-man/assets/costume/hoodie_grey.glb`, face rim, cowl, two cords.
 - `hoodie:grey:down`: garment, rolled collar, the folded hood pad and the hood bunched round the back of the neck (a
   roll, thickest at the nape); a cap from the spec's `hair` sits on the head.
-- A spec's own `costume` is worn by default (`engine/play.js`: `c.costume ?? SPECS[c.spec].costume`).
+- A spec's own `costume` is worn by default (`engine/play.js` `castFigure`: `c.costume ?? own.costume`, `own` from `SPECS`, else the catalog's `specs`).
 - `?hoodstats` in the page query logs `HOODIE {pen, p99, lag, cord, rimOff, cordPen, cordFly, cordV, ...}` per frame (hood
   up only).
 - The face opening turns with the face (twist weight 0.75 at the skirt, 1 from the cheeks up, less at the throat): the
