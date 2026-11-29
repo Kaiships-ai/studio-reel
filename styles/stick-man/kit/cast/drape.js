@@ -152,8 +152,9 @@ export class SettleCache {
   }
   put(input, x, p) {
     const key = hashOf(input), was = this.entries.get(key); if (was) { this.entries.delete(key); this.bytes -= sizeOf(was); }
-    const e = Object.freeze({ input: input.slice(), x: x.slice(), p: p.slice() }); this.entries.set(key, e); this.bytes += sizeOf(e);
-    for (const [k, old] of this.entries) { if (this.bytes <= this.budget || old === e) break; this.entries.delete(k); this.bytes -= sizeOf(old); }
+    const e = Object.freeze({ input: input.slice(), x: x.slice(), p: p.slice() }), size = sizeOf(e); if (size > this.budget) return;   // (never kept: it alone is over)
+    for (const [k, old] of this.entries) { if (this.bytes + size <= this.budget) break; this.entries.delete(k); this.bytes -= sizeOf(old); }
+    this.entries.set(key, e); this.bytes += size;
   }
   clear() { this.entries.clear(); this.bytes = 0; }
 }

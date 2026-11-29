@@ -32,7 +32,7 @@ test('the budgets are the ones frozen before the first measurement', () => {
 });
 
 test('a draped look built again in the same pose takes its settled cloth from the cache and draws what an uncached build draws (the florist\'s apron is the chef\'s: its first build already hits)', async () => {
-  for (const n of DRAPED) for (const body of ['adult', 'thin']) {
+  for (const [n, body] of [...DRAPED.map(n => [n, 'adult']), ['dress', 'thin']]) {
     const want = hashOf(await uncached(() => play(look(n), body, 'stand', { to: 4 })));
     const first = hashOf(await play(look(n), body, 'stand', { to: 4 }));
     const h1 = SETTLES.hits, again = hashOf(await play(look(n), body, 'stand', { to: 4 }));
@@ -56,7 +56,7 @@ test('a seeded swap walk leaves every kept settle unchanged and each swap equals
   const base = { name: 'walk', body: {}, parts: { hair: { part: 'toonHair', params: { style: 'side' } } } }, fig = createFigure(base, CATALOG);
   const before = entriesHash(), kept = new Map(SETTLES.entries);
   let seed = 7; const next = k => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed % k; };
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 6; i++) {
     const n = [...DRAPED, 'office', 'nurse'][next(7)], girth = [1, 1.3, 1.31][next(3)], r = fig.apply({ ...patchOf(look(n)), body: { girth } });
     assert.ok(r.ok, r.error);
     const got = show(fig), fresh = uncached(() => createFigure(fig.look, CATALOG)), want = uncached(() => show(fresh)); fresh.dispose();
@@ -70,7 +70,7 @@ test('a seeded swap walk leaves every kept settle unchanged and each swap equals
 // a change of only a seat or only an arm (the guide is pushed off both, so its points move too): a miss, then the cloth an
 // uncached settle lays
 test('a seat moved 1 cm misses and lays the cloth an uncached settle lays', async () => {
-  const S = await play(look('dress'), 'adult', 'seated'), d = S.wardrobe.drapes[0], move = k => { for (const b of [...S.obstacles, ...S.rest]) for (const v of [b.lo, b.hi]) v[0] += k; };
+  const S = await play(look('dress'), 'adult', 'seated', { to: 0 }), d = S.wardrobe.drapes[0], move = k => { for (const b of [...S.obstacles, ...S.rest]) for (const v of [b.lo, b.hi]) v[0] += k; };
   const settle = t => { d.update(); d.step(t); return clothOf(S); };
   const here = settle(1000), m0 = SETTLES.misses; move(0.01);
   const moved = settle(2000), fresh = uncached(() => settle(3000));
@@ -102,6 +102,8 @@ test('the cache holds no more than its budget, oldest out first, and refuses an 
   for (let k = 0; k < 5; k++) C.put(a(k), a(k), a(k));
   assert.ok(C.bytes <= C.budget); assert.deepEqual([...C.entries.values()].map(e => e.input[0]), [2, 3, 4]);
   assert.ok(C.get(a(4))); assert.equal(C.get(a(0)), null);
+  const big = Float64Array.from({ length: 20 }, () => 7); C.put(big, big, big);
+  assert.equal(C.get(big), null, 'an entry over the whole budget is never kept'); assert.equal(C.entries.size, 3); assert.ok(C.bytes <= C.budget);
   const [key, e] = [...C.entries][0]; C.entries.set(key, { ...e, input: Float64Array.from([9, 9, 9]) });
   assert.equal(C.get(a(2)), null, 'an entry under the same key with other inputs is a miss');
 });

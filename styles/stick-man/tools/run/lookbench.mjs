@@ -20,7 +20,7 @@
 //     fig.apply of each of the 15 outfits (kit/cast/sheetcells.js LOOKS) on any checkout's page, warm -> perf-outfit-<sha>.json: per look `frame` (the
 //     swap plus the next frame drawn, the budget's metric), `ms` (that plus a grab, what perf-rebuild-outfit times), `apply` (fig.apply alone),
 //     `programs` (GL programs the frame compiled) and `settles` (drape settle cache hits); exit 1 when a look's frame p95 is at or over
-//     kit/look-budgets.json swapP95Ms, or with --base when its ms median is over 1.1 x the rebuild's. --retire now: the page disposes the replaced
+//     kit/look-budgets.json swapP95Ms, or with --base when its ms median is over 1.1 x the rebuild's (a --root run on another checkout lists `over` and exits 0). --retire now: the page disposes the replaced
 //     figure in the commit (as a film does) instead of after the next frame
 //   node styles/stick-man/tools/run/lookbench.mjs drape-lanes --out <dir>   GPU: C5's live lanes 2-10 -> doctor.png, nurse.png, chef.png, dress.png,
 //     sweater-skirt.png (a warm swap beside a fresh uncached build), dress-heavy.png (the dress on the heavy body after the thin), dress-walk.png (the
@@ -258,7 +258,7 @@ async function perfOutfit() {
   fs.writeFileSync(path.join(dir, `perf-outfit-${rsha}${retire === 'now' ? '-retire-now' : ''}.json`), JSON.stringify(report, null, 1) + '\n');
   console.log(Object.entries(looks).map(([n, s]) => `${n.padEnd(16)} frame ${s.frame.median}/${s.frame.p95}  apply ${s.apply.median}  ms ${s.ms.median}  programs ${s.programs?.median ?? '-'}  settles ${s.settles?.median ?? '-'}`).join('\n'));
   console.log(JSON.stringify({ ...report, looks: undefined }));
-  process.exitCode = slower.length || over.length ? 1 : 0;
+  process.exitCode = root === ROOT && (slower.length || over.length) ? 1 : 0;   // (another checkout, the trunk, is timed for the A/B: it reports, never fails)
 }
 async function perfRebuildOutfit() {
   const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), { LOOKS } = await import('#kit/cast/sheetcells.js'), ms = {};
@@ -296,11 +296,12 @@ async function drapeLanes() {
   });
   const cell = CELLS.findIndex(c => c.body === 'adult' && c.label === 'dress' && c.pose === 'walk');
   await withPage(dir, '', { width: 540, height: 960 }, async p => {
-    const grab = () => p.evaluate(i => { window.__frame(i); return document.querySelector('canvas').toDataURL('image/png'); }, cell), cold = await grab(), warm = await grab();
+    const hits = () => p.evaluate(async () => (await import('/styles/stick-man/kit/cast/drape.js')).SETTLES.hits);   // (the page's own module: one URL)
+    const grab = () => p.evaluate(i => { window.__frame(i); return document.querySelector('canvas').toDataURL('image/png'); }, cell), cold = await grab(), h0 = await hits(), warm = await grab(), hit = (await hits()) > h0;
     const { diff, png } = await p.evaluate(([a, b]) => new Promise(ok => { const im = [new Image(), new Image()]; let n = 0; im.forEach((x, k) => { x.onload = () => { if (++n < 2) return; const w = x.width, h = x.height, cv = document.createElement('canvas'); cv.width = 2 * w; cv.height = h + 40; const c = cv.getContext('2d'); c.drawImage(im[0], 0, 40); c.drawImage(im[1], w, 40);
       const A = c.getImageData(0, 40, w, h).data, B = c.getImageData(w, 40, w, h).data; let d = 0; for (let i = 0; i < A.length; i += 4) if (A[i] !== B[i] || A[i + 1] !== B[i + 1] || A[i + 2] !== B[i + 2]) d++;
       c.fillStyle = '#fff'; c.fillRect(0, 0, 2 * w, 40); c.fillStyle = '#111'; c.font = '18px system-ui'; c.fillText('váy đi bộ: lần đầu (tính vải)', 10, 26); c.fillText('lần hai (vải từ kho)', w + 10, 26); c.fillStyle = d ? '#b3261e' : '#1d7a46'; c.fillText(d ? `${d} px lệch` : 'khớp', 2 * w - 110, 26); ok({ diff: d, png: cv.toDataURL('image/png') }); }; x.src = k ? b : a; }); }), [cold, warm]);
-    savePng(path.join(dir, 'dress-walk.png'), png); lane('dress-walk', diff === 0, { cell, diff });
+    savePng(path.join(dir, 'dress-walk.png'), png); lane('dress-walk', diff === 0 && hit, { cell, diff, hit });
   }, { page: 'styles/stick-man/wardrobe.html' });
   await page('hair=side', async p => {
     const pats = []; for (const [n] of LOOKS) pats.push(await outfit(p, n));
