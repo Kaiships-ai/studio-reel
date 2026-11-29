@@ -16,7 +16,7 @@
   "guards": "always"
  },
  "test/unit/stick-acting-rig.test.mjs": {
-  "secs": 31.5,
+  "secs": 13,
   "guards": [
    "kit",
    "pixi.lock",
@@ -135,7 +135,7 @@
   ]
  },
  "test/unit/stick-hair-face.test.mjs": {
-  "secs": 9,
+  "secs": 4.7,
   "guards": [
    "kit",
    "styles/stick-man/engine",
@@ -208,7 +208,7 @@
   ]
  },
  "test/unit/stick-kituse.test.mjs": {
-  "secs": 14.7,
+  "secs": 8.8,
   "guards": [
    "kit",
    "styles/stick-man/bench",
@@ -256,7 +256,7 @@
   ]
  },
  "test/unit/stick-motionlib.test.mjs": {
-  "secs": 168.1,
+  "secs": 69.4,
   "guards": [
    "kit",
    "styles/stick-man/docs",
@@ -323,7 +323,7 @@
   ]
  },
  "test/unit/stick-propswap.test.mjs": {
-  "secs": 5.5,
+  "secs": 2.9,
   "guards": [
    "kit",
    "styles/stick-man/engine",
@@ -358,7 +358,7 @@
   "guards": "always"
  },
  "test/unit/stick-scalp-cover.test.mjs": {
-  "secs": 13.5,
+  "secs": 7.4,
   "guards": [
    "styles/stick-man/engine",
    "styles/stick-man/kit/cast",
