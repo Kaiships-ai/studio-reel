@@ -13,7 +13,8 @@
 //   python styles/stick-man/tools/run/hairsheet_compose.py <dir> docs/hair-sheet/hair-sheet.jpg   (the sheet kept for review; docs/hair-sheet/cells is ignored)
 //   a type's sheet: add --query type=mw (frames 0-109: 11 rows) and pass the type: hairsheet_compose.py <dir> docs/hair-sheet/hair-sheet-mw.jpg mw
 import * as THREE from 'three';
-import { makeStick, hairCap, HEAD_H, W_M } from '#engine/cast.js';
+import { hairCap, HEAD_H, W_M } from '#engine/cast.js';
+import { createFigure } from '#engine/figure.js';
 import { createStage, lin } from '#engine/look.js';
 import { useFaceStyle } from '#engine/facestyles/index.js';
 import { faceStateAt } from '#engine/acting.js';
@@ -28,7 +29,7 @@ import { toonHair, HAIR_DRAFTS } from '#kit/cast/hair.js';
 
 // the stage's AO noise comes from the page's Math.random, so a sheet keeps the C1 baseline's draws before it: play.js and
 // wardrobe.js on it, as that page loaded them; the rest of the catalog (the hoodie's .glb) outside it
-const { putOn } = await loadCatalog(() => import('#kit/cast/catalog.js'));
+const { MEASURE } = await loadCatalog(() => import('#kit/cast/catalog.js'));
 await useFaceStyle();
 const RUN = new URLSearchParams(location.search).get('run');
 // ?type=: one sheet a type of style, each on its own body (hairsheet_compose.py takes the same type); none: the first six beside today's caps
@@ -56,12 +57,15 @@ const toB = v => [v.x, -v.z, v.y];
 
 function figure(row, x) {
   const group = new THREE.Group(); stage.scene.add(group);
-  const S = makeStick({ ...bodySpec({ name: row.n, shirt: [0.62, 0.62, 0.66], hair: [row.f] }, row.b), ...(FACE_TURN ? { faceTurn: FACE_TURN } : {}) }); group.add(S.root);
-  S.rest = [{ name: 'floor', lo: [-20, -20, -0.1], hi: [20, 20, 0] }]; putOn(S, ['sweater:coral'], { group });
+  // a row's hair goes on in its Look; one no part describes (the zone's stand-ins, a draft style's patch) goes on the built figure
+  const spec = { ...bodySpec({ name: row.n, shirt: [0.62, 0.62, 0.66], hair: [row.f] }, row.b), ...(FACE_TURN ? { faceTurn: FACE_TURN } : {}), costume: ['sweater:coral'] };
+  const look = MEASURE.lookOf(spec), fig = createFigure(look.opaque ? MEASURE.lookOf({ ...spec, hair: [] }) : look, MEASURE), { S } = fig; group.add(fig.root);
+  if (look.opaque) S.bakeHair([row.f]);
+  S.rest = [{ name: 'floor', lo: [-20, -20, -0.1], hi: [20, 20, 0] }];
   const name = (() => { for (const n of [...(RUN ? ['Adult_Idle_LookAround_Loop'] : []), 'Idle_Breath_Loop', 'Adult_Idle_Stand_Loop']) { try { getClip(n, row.b); return n; } catch { /* next */ } } })();
   const keys = placeClip({ f: 0, clip: name, body: row.b, times: 3 }, { pos: [x, 0], yaw: 90 }).keys, track = compileTrack(keys, {}, { pos: [x, 0], yaw: 90 }, 'kaiships');
   const fr = playActor(track, 0, keys[keys.length - 1].f + 2);
-  return { group, S, at: f => toPose(fr[Math.min(fr.length - 1, f)], S.root.scale.x) };
+  return { group, fig, S, at: f => toPose(fr[Math.min(fr.length - 1, f)], S.root.scale.x) };
 }
 const pose = (F, f) => { for (let k = F.done ?? 0; k <= f; k++) { F.S.pose2(F.at(k)); F.S.face({ t: k, expr: 'neutral' }); } F.done = f + 1; };
 const face = (F, f, cam) => { const state = faceStateAt([{ f: -1e9, expr: 'neutral' }], 400, 7, null); F.S.face({ t: f, expr: 'neutral', state, mix: mixFace(state), blink: 0, age: 400, cam: toB(cam) }); };
@@ -80,7 +84,7 @@ window.__frame = i => {
     stage.setSun(toB(dir.clone().multiplyScalar(-0.8).setY(-0.5)), toB(mid), 4); for (const F of crowd) face(F, i, cam);
   } else {
     const row = ROWS[Math.floor(i / COLS.length)], col = COLS[i % COLS.length];
-    if (now) { stage.scene.remove(now.group); now.group.traverse(o => o.geometry?.dispose?.()); }
+    if (now) { stage.scene.remove(now.group); now.fig.dispose(); }
     now = figure(row, 0); pose(now, 24); const S = now.S;
     if (col.nod) { const p = now.at(24); S.pose2({ ...p, neck: { ...(p.neck || {}), nod: (p.neck?.nod || 0) + col.nod } }); S.face({ t: 24, expr: 'neutral' });
       S.root.updateMatrixWorld(true); const hq = new THREE.Quaternion(); S.parts.head.getWorldQuaternion(hq); const up = new THREE.Vector3(0, 1, 0).applyQuaternion(hq);
