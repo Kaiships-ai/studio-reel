@@ -70,7 +70,7 @@ const TITLE = { body: 'Không đổi được dáng', style: 'Không đổi đư
 export async function mountCloset(root, Q) {
   const THREE = await import('three'), { createFigure } = await import('#engine/figure.js'), { PartCache } = await import('#engine/figure/cache.js');
   const { mergeLook, LookError } = await import('#engine/figure/look.js'), { CATALOG, measureFigure } = await import('#kit/cast/catalog.js');
-  const { lookOf } = await import('#kit/cast/legacy.js'), { SETTLES } = await import('#kit/cast/drape.js'), { openStage } = await import('./stage.js');
+  const { lookOf } = await import('#kit/cast/legacy.js'), { SETTLES } = await import('#kit/cast/drape.js'), { openStage, headBall } = await import('./stage.js');
   const { toonHair } = await import('#kit/cast/hair.js'), { disposeTree } = await import('#engine/cast.js'), { inspect } = await import('#engine/figure/inspect.js');
   const { parseLook } = await import('#engine/figure/look.js');
   const SH = shelves(CATALOG), tiles = SH.flatMap(s => s.groups.flatMap(g => g.tiles)), byId = Object.fromEntries(tiles.map(t => [t.id, t]));
@@ -333,7 +333,7 @@ export async function mountCloset(root, Q) {
         return out; },
       // n frames with nothing changed: the stage drawn and synced alone (what a drag frame costs before its apply), and the frame interval
       // the head ball's top on the stage canvas, 0 at its top edge (under 0: cut by the frame); the drawn sphere alone, not hair or hats
-      headTop: () => { const ball = fig.S.parts.head.children.find(o => o.isMesh && o.geometry?.type === 'SphereGeometry'), b = new THREE.Box3().setFromObject(ball);
+      headTop: () => { const b = headBall(fig.S);
         const v = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2).project(st.stage.camera); return Math.round((1 - v.y) / 2 * st.canvas.height); },
       idle: async n => { const out = []; let last = performance.now();
         for (let i = 0; i < n; i++) { const at = await new Promise(ok => requestAnimationFrame(ok)), t0 = performance.now(); st.show(fig.S); st.sync(); out.push({ workMs: Math.round((performance.now() - t0) * 100) / 100, gapMs: Math.round((at - last) * 100) / 100 }); last = at; }

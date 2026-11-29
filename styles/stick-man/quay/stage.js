@@ -15,6 +15,9 @@ export const POSE = { neck: { nod: 6, turn: 12 }, spine: { bend: 8, twist: 6 }, 
 const toB = v => [v.x, -v.z, v.y], DIR = new THREE.Vector3(0.35, 0.05, 1).normalize(), TAN = 18 / 50;   // (setCamera's 50 mm lens on a 36 mm tall sensor: tan of half the vertical view)
 const GRADE = { exp: 1, lift: 0, sat: 1, haze: 0, sky: false, air: false };
 
+// the world box of S's head ball: the drawn sphere alone, not the hair, a hat or the face cards
+export const headBall = S => new THREE.Box3().setFromObject(S.parts.head.children.find(o => o.isMesh && o.geometry?.type === 'SphereGeometry'));
+
 export async function openStage(host) {
   await useFaceStyle();
   const stage = createStage({ width: W, height: H, faceInk: true, ao: 0.5, aoRadius: 0.4, shadowRadius: 2, sat: 1.0, con: 1.05, vig: 0, bloom: 0.04, hot: 0.1, ink: 2.4, shafts: 0 });
@@ -28,10 +31,11 @@ export async function openStage(host) {
   const draw = (S, view) => {
     S.pose2(POSE); S.root.updateMatrixWorld(true);
     const head = S.parts.head.getWorldPosition(new THREE.Vector3());
-    const aim = view === 'head' ? head.clone().setY(head.y + 0.02) : head.clone().setY(head.y * 0.53);
-    // (0.22: the room over the head's centre a default head needs; it grows with the head, so Thiết kế's Cỡ đầu 150 is not cut)
-    const room = 0.22 * (S.spec?.headScale ?? 1) * (S.spec?.scale ?? 1);
-    const cam = aim.clone().addScaledVector(DIR, view === 'head' ? 1.05 : 1.15 * (head.y + room) / (2 * TAN));
+    // h: the height framed, the head's centre plus what a head larger than the default puts above it (its ball's extra radius,
+    // 1.6x for the hair on it), so Thiết kế's Cỡ đầu 150 is not cut by the frame's top; a default head frames as before
+    const hk = S.spec?.headScale ?? 1, h = head.y + (hk > 1 ? 1.6 * (headBall(S).max.y - head.y) * (1 - 1 / hk) : 0);
+    const aim = view === 'head' ? head.clone().setY(head.y + 0.02) : head.clone().setY(h * 0.53);
+    const cam = aim.clone().addScaledVector(DIR, view === 'head' ? 1.05 : 1.15 * (h + 0.22) / (2 * TAN));
     stage.setCamera(toB(cam), toB(aim), 50); stage.setSun(toB(DIR.clone().multiplyScalar(-0.8).setY(-0.5)), toB(head), 2.2);
     S.face({ t: 0, expr: 'neutral', cam: toB(cam) });
     stage.scene.updateMatrixWorld(true); stage.render({ grade: GRADE }); pin();
