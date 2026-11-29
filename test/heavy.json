@@ -118,6 +118,20 @@
   "secs": 6.5,
   "guards": "always"
  },
+ "test/unit/stick-drape-cache.test.mjs": {
+  "secs": 27.4,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-drape-cache.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
+  ]
+ },
  "test/unit/stick-figure-faults.test.mjs": {
   "secs": 3.7,
   "guards": [
