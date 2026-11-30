@@ -17,6 +17,8 @@ export const MEASURES = Object.freeze({
   faceLag: Object.freeze(['engine/faces.js']),
   faceRoll: Object.freeze(['engine/cast.js']),
   faceVis: Object.freeze(['engine/cast.js']),
+  // text: each overlay word and caption box with its contrast `cr` (overlays.js boxes(), captions.js boxAt())
+  text: Object.freeze(['engine/overlays.js', 'engine/captions.js']),
 });
 
 const resolve = (spec, from) => {

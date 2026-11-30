@@ -16,7 +16,7 @@ test('T1: a word held in the bottom band fails; a shorter flash does not', () =>
   const low = word('DECIDES EPISODE 2', [0.09, 0.77, 0.84, 0.83]);
   const R = textgate(rows(HOLD, () => ({ text: [low] })));
   assert.equal(R.ok, false); assert.deepEqual(ids(R), ['T1', 'T2']);
-  assert.equal(textgate(rows(HOLD - 1, () => ({ text: [low] }))).ok, true);
+  assert.notEqual(textgate(rows(HOLD - 1, () => ({ text: [low] }))).state, 'FAIL', 'a shorter flash is no fault');
 });
 
 test('T1: a word under the right-hand buttons fails', () => {
@@ -39,9 +39,9 @@ test('T4: two cards from different overlays stacked fail; the parts of one overl
 });
 
 test('T2 alone is a warning: the gate passes and lists it', () => {
-  const top = word('4:00', [0.3, 0.09, 0.7, 0.2]);
+  const top = { ...word('4:00', [0.3, 0.09, 0.7, 0.2]), cr: 12 };
   const R = textgate(rows(HOLD, () => ({ text: [top] })));
-  assert.equal(R.ok, true); assert.deepEqual(ids(R), ['T2']);
+  assert.equal(R.ok, true); assert.equal(R.state, 'PASS'); assert.deepEqual(ids(R), ['T2']);
 });
 
 test('T5: a middle dot fails on a single frame', () => {
@@ -49,10 +49,10 @@ test('T5: a middle dot fails on a single frame', () => {
   assert.equal(R.ok, false); assert.deepEqual(ids(R), ['T5']);
 });
 
-test('the CLI: PASS on clean rows (T6 contrast measured), PARTIAL (exit 1) on rows from an older kit with no text field', () => {
+test('the CLI: PASS on clean rows (T6 contrast measured), UNMEASURED (exit 2) on rows from an older kit with no text field', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'textgate-')), f = path.join(dir, 'rows.jsonl');
   fs.writeFileSync(f, rows(20, () => ({ text: [{ ...word('MOM', [0.3, 0.3, 0.7, 0.4]), cr: 12 }] })).map(r => JSON.stringify(r)).join('\n'));
   let p = run('node', [GATE, '--rows', f], { capture: true }); assert.equal(p.status, 0, p.stdout); assert.match(p.stdout, /textgate PASS/);
   fs.writeFileSync(f, rows(5, () => ({})).map(r => JSON.stringify(r)).join('\n'));
-  p = run('node', [GATE, '--rows', f], { capture: true }); assert.equal(p.status, 1); assert.match(p.stdout, /PARTIAL/);
+  p = run('node', [GATE, '--rows', f], { capture: true }); assert.equal(p.status, 2); assert.match(p.stdout, /UNMEASURED/);
 });

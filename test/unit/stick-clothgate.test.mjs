@@ -34,11 +34,11 @@ test('a film that baked its clips (keys with no clip name) is read by how fast t
   assert.deepEqual(bakedRuns(Array.from({ length: 20 }, (_, f) => ({ f, pos: [f * 0.5, 0, 0], bob: -0.55 }))), [], 'seated in a car'); assert.deepEqual(bakedRuns([{ f: 0, pos: [0, 0] }, { f: 10, pos: [9, 0], ease: 'snap' }, { f: 40, pos: [9, 0] }]), [], 'a cut');
   const r = clothGate(act({ amy: { spec: 'KAI', costume: ['job:chef'] } }, { amy: baked('Move_Run_Fwd_Loop') })); assert.match(r.findings[0].clip, /no clip name that travel/);
 });
-test('the tool on a film: names the film, the figure and the clip, exit 1; a film with no wardrobe item passes, exit 0', () => {
+test('the tool on a film: names the film, the figure and the clip, exit 1; a film with no wardrobe item has nothing to judge (NOTHING), exit 0', () => {
   const body = costume => ({ name: 'street', cast: { amy: { spec: 'KAI', at: [0, 0], ...(costume ? { costume } : {}) } }, anim: { amy: [key('Move_Run_Fwd_Loop', { to: [8, 0] })] } });
   const bad = film(body(['sweater:sky', 'skirt:plum'])), p = run('node', [TOOL, bad], { capture: true }); assert.equal(p.status, 1, p.stdout + p.stderr);
   assert.match(p.stdout, new RegExp(`${path.basename(bad)}: amy \\(skirt:plum\\) plays Move_Run_Fwd_Loop at f10 in street: cloth in a run is not clean`)); assert.match(fs.readFileSync(path.join(bad, 'review/clothgate.md'), 'utf8'), /\*\*FAIL\*\*: 1 figure/);
-  const ok = run('node', [TOOL, film(body(null))], { capture: true }); assert.equal(ok.status, 0, ok.stdout + ok.stderr); assert.match(ok.stdout, /clothgate PASS \(0 dressed, 0 finding/);
+  const ok = run('node', [TOOL, film(body(null))], { capture: true }); assert.equal(ok.status, 0, ok.stdout + ok.stderr); assert.match(ok.stdout, /clothgate NOTHING \(0 dressed, 0 finding/);
   assert.match(message('f', { who: 'a', wears: 'w', clip: 'c', f: 1, act: 'x', why: 'y' }), /^f: a \(w\) plays c at f1 in x: y$/);
 });
 test('reel2.js acts are read too', async () => { const d = film({ name: 'a', cast: {} }); fs.writeFileSync(path.join(d, 'reel2.js'), `export default ${JSON.stringify({ acts: act({ amy: { spec: 'KAI', costume: ['dress:coral'] } }, { amy: [key('Act_Jump_Once')] }) })};\n`); assert.deepEqual((await filmCloth(d)).findings.map(x => x.clip), ['Act_Jump_Once']); });

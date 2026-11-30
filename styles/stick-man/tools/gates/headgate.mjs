@@ -9,7 +9,7 @@
 //   node styles/stick-man/tools/gates/headgate.mjs films/<slug>          (review/shot-rows.jsonl -> review/headgate.md)
 //   node styles/stick-man/tools/gates/headgate.mjs --rows <rows.jsonl> [--json 1]
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
-import { defineGate, runGate, cli } from './lib/gate.mjs';
+import { defineGate, cli } from './lib/gate.mjs';
 
 export const VIS = 0.25, MIN_H = 0.05, HOLD = 60, GAP = 8;
 export const LIMIT = { id: 'H1', what: `the lead on screen and readable with its back to the lens (faceVis under ${VIS}) for ${HOLD / 30} s or more`,
