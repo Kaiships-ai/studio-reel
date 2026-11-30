@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { createKit, rng, B, tex, SURF, room, windowY } from '/styles/stick-man/kit/sets/kit.js';
 import { pieceGroup, signTex } from '/styles/stick-man/kit/sets/dress.js';
 import { propKit } from '/styles/stick-man/kit/props/catalog.js';
-import { farStage, inked } from '/styles/stick-man/kit/sets/street.js';
+import { farStage } from '/styles/stick-man/kit/sets/street.js';
 import { WORLDS } from '/styles/stick-man/kit/templates/worlds.js';
 
 export const SUN_DIR = [0.3, 0.8, -0.5], SUN_CENTER = [3, 2, 0.5], SUN_HALF = 18, PLACES = {}, MARKS = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-40, -30], [60, 30]]], COLLIDE = [];
