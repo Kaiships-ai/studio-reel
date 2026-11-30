@@ -34,7 +34,7 @@ export function scaleFault(id, size) {
 // Real heights of the kit's set props (kit/props/catalog.js: the CC0 .glb props and the code-built ones), metres, by kind:
 // the range the real things of that kind stand in, as the prop stands (a phone upright, a chair to the top of its back).
 // Every prop is in exactly one kind (the test fails on none or two), so a new prop brings its range with it. A kind is
-// narrow: a prop twice or half its size falls out of it, but for what
+// narrow: a prop twice or half its size falls out of it (review 2: 34 of 166 passed at 2x, 66 at 0.5x), but for what
 // really comes in any size.
 export const ANY_SIZE = 'comes in any size: a present, a basket, a box, a plant, a tea set on its tray';
 export const PROP_HEIGHT = [

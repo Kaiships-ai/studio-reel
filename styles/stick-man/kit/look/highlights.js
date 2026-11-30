@@ -25,7 +25,7 @@ export const EXP_GAMMA = 2.2;
 
 // a mesh is part of a stick figure (its own HDR cap in the toon shader) only if no prop sits between it and the figure's
 // root: a hand prop (kit/cast/handprops.js names it hp_<kind>) or a held scene prop is parented under the figure, and it is a
-// prop
+// prop (the money bag in a hand is the bag Kai saw blow out)
 export function isFigurePart(o, propLayer = null) {
   if (propLayer != null && o.layers?.isEnabled(propLayer)) return false;
   for (let p = o; p; p = p.parent) {

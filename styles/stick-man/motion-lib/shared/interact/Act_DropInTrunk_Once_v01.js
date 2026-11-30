@@ -20,6 +20,7 @@
 import { stand, carry, K, merge, CARRY_KG } from '../../base.js';
 import { BAG as KIT } from '../../props.js';
 
+// (Hot Money ep01's one-hand duffel: 0.36 across, 0.62 long, 0.30 tall, its handle's top 0.415 over its bottom)
 export const EP01_BAG = { w: 0.36, l: 0.62, h: 0.30, grip: 0.415 };
 // elbows out and down (explicit poles): the wanted elbow already clears the body, so the solver never has to swing it
 // round to the other side between two frames

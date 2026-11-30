@@ -72,7 +72,7 @@ const fitOf = C => {
 };
 // A clip as a film's key plays it, for the gate: { swap?, pos?, yaw?, ...fit } (a swap value is a prop kind or a prop's
 // contract, props.js heldProp). The kit's own clip plays only the kit's props in the open; a film's swapped prop or its
-// placing beside a set piece is checked only this way.
+// placing beside a set piece is checked only this way (Hot Money ep01 SH245: the kit said PASS, the film's hand was 40 cm off).
 export function keyed(C, { swap, pos, yaw, body, collide, ...fit } = {}) {
   const F = Object.keys(fit).length ? fitClip(C, fit) : C;
   return swap || pos || yaw != null ? { ...F, keyed: { ...(swap ? { swap: propSwap(swap) } : {}), ...(pos ? { pos } : {}), ...(yaw != null ? { yaw } : {}) } } : F;
@@ -336,7 +336,7 @@ function jointGate(r, name, g, g0) {
 }
 // a swapped prop lies the way the kit prop it stands in for does: its longest side along the same axis of the prop's own
 // frame (a phone's up, a pistol's along the forearm). A film's desk handset modelled long side across put its ends in the
-// head at the ear
+// head at the ear (Hot Money ep01 SH245: 15.7 cm in, the hand 40 cm off)
 export function contractFails(F) {
   const out = [], long = d => { const v = [d.w, d.h, d.l]; return v.indexOf(Math.max(...v)); };
   for (const [from, to] of Object.entries(F.keyed?.swap || {})) {

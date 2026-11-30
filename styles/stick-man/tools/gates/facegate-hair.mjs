@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Face-visibility gate for toon hair.
+// Face-visibility gate for toon hair (Studio 27/11: the long styles curtained the face, a narrow slot between two walls of hair).
 // The head and the style, rendered headless the way scalpgate.mjs renders them, from the sheet's front, 3/4 and low front views;
 // the face is the head's front where the face is drawn (FACE below, the head's centre frame, W). Its share still in sight with the
 // hair on, against the same view bald, must be at least FACE_MIN in every view.
@@ -23,6 +23,7 @@ const TURN = 0.8;
 // each mark as it lands on the head (faces.js LAYOUT: the eyes at the head's middle, the mouth 0.175 W below; the eyes measured
 // +-0.09-0.12 W apart on the sheet's renders, so +-0.105), as an ellipse
 // [cx, cy, rx, ry] (W) on the face card, a little wider than the eye and mouth drawn; each must stay FEATURE_MIN in sight
+// (Studio 27/11: a slab across the far eye passed the whole-face 85 %)
 export const FEATURE_MIN = 0.95;
 export const FEATURES = { eyeL: [-0.105, 0, 0.055, 0.065], eyeR: [0.105, 0, 0.055, 0.065], mouth: [0, -0.175, 0.12, 0.05] };
 const onCard = (HP, o, [yaw, el, turn = TURN]) => { const x = HP[3 * o] / W_M, y = HP[3 * o + 1] / W_M, z = HP[3 * o + 2] / W_M, r = Math.hypot(x, z), lon = Math.atan2(x, z) - (1 - turn) * yaw * Math.PI / 180;

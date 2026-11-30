@@ -1,7 +1,7 @@
-// Colour gate (◇5) on the final render, against the film's colour script.
+// Colour gate (◇5) on the final render, against the film's colour script (colour-script.json, Kai-approved at [1.7]).
 // A look the script declares passes; a colour change the script does not motivate fails. Every range comes from the
 // script: brightness is per scene (a scene's `luma`), never a film-wide floor, so a night film can be dark where the
-// script says so.
+// script says so (Kai 22/11, Hot Money ep01: a mean-luma >= 100 floor pulled every new look back to the old one).
 // The script's look is made in the acts' light and grade at render time, never by a grade on the rendered picture.
 //   node styles/stick-man/tools/gates/colourgate.mjs films/<slug>   -> review/colourgate.md + review/colour.json, exit 1 unless PASS
 //   node styles/stick-man/tools/gates/colourgate.mjs --mp4 <file> --script <colour-script.json> [--decisions <json>] [--json 1]

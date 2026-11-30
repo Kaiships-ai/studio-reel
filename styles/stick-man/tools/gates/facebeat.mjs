@@ -8,7 +8,7 @@
 //   (2) a face that keeps coming back: one character's face (neutral ones excepted) taken up more than REPEAT_MAX times
 //       (a face held on across cuts is one take).
 //   (3) a face design (an expression and the numbers it draws with) that is not on the face sheet Kai approved
-// or on the kit face sheet (tools/series/kitfaces).
+//       (review/faces-approved.json, tools/series/facesheet.mjs --approve) or on the kit face sheet (tools/series/kitfaces).
 // All three are visible faults (a face on screen 0.5 s or more; a film-wide repeat), so either fails (exit 1). A story with no
 // shots, or faces none of its shots cover, is PARTIAL (exit 1): nothing was judged, so it never passes.
 //   node styles/stick-man/tools/gates/facebeat.mjs films/<slug> [--rows review/shot-rows.jsonl] [--h 1920] [--story films/<slug>] [--out <dir>]

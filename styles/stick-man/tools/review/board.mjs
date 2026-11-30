@@ -6,7 +6,7 @@
 //                                                                            -> review/board-verdict.json (shown = majority)
 //   node styles/stick-man/tools/review/board.mjs films/<slug> --prompt 1           print the ready reviewer prompt (absolute path)
 //   options: --dbg <jsonl> (reuse __dbg; default review/board-dbg.jsonl when newer than the reel data), --plan 1 (adds the
-//   storyboard "see" line, for Kai only), --render 0, --tag r1 (verdict file suffix)
+//   storyboard "see" line, for Kai only), --render 0 (judge the existing board.jpg), --tag r1 (verdict file suffix)
 import { chromium } from 'playwright-core';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { fileURLToPath } from 'node:url';

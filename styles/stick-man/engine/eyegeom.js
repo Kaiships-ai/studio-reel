@@ -1,7 +1,7 @@
 // The open eye's proportions, shared by the drawing (facestyles/s2.js eye4) and the creepy-eyes check
 // (tools/gates/eyegate.mjs, test/unit/stick-eyes.test.mjs), so the check measures exactly what is drawn.
 //
-// Why: a small
+// Why (Kai 22/11, Hot Money ep01 A v9: "mắt nhìn creepy" on the hero in all four camera tiles, and on the tellers): a small
 // dot pupil floating in a tall white almond, white showing above and below it, reads as a fixed stare. Animation practice
 // draws the opposite: a pupil/iris that fills most of the eye's width, the upper lid resting on (or over) its top edge, and
 // white above the pupil only for a moment of fear or shock (Preston Blair, Cartoon Animation, the eye construction pages;

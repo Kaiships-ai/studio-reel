@@ -398,9 +398,9 @@ export const FACE_TIMING = {
 };
 export const TAKE = { antic: 5, accent: 4, hold: 3, settle: 8, over: 0.20 }, SMALL_TAKE = { accent: 4, total: 10, over: 0.10 };
 // tense faces blink fast (5 f, 3 of them past half shut): a long or regular blink on a frightened face read as sleepy
-//. A name counts without a film prefix (h_worried = worried). The kit's own faces keep their
+// (Hot Money r5 faces review). A name counts without a film prefix (h_worried = worried). The kit's own faces keep their
 // older, shorter list (ANXIOUS) and the 60 f forced-blink gap; under a face style (faces.js FACE_STYLE) the gap is 150 f:
-// with turn blinks too the eyes blinked 40-50 a minute
+// with turn blinks too the eyes blinked 40-50 a minute (Hot Money r5)
 export const TENSE = new Set(['nervous', 'worried', 'angry', 'furious', 'panic', 'scream', 'shock', 'pain', 'scared', 'fear', 'strain']);
 const ANXIOUS = new Set(['nervous', 'worried', 'angry', 'furious', 'panic', 'scream', 'shock', 'pain']);
 export const isTense = e => FACE_STYLE.name ? TENSE.has(String(e || '').replace(/_[oO]$/, '').replace(/^[a-z]_/, '')) : ANXIOUS.has(String(e).replace(/_[oO]$/, ''));

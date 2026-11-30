@@ -219,7 +219,7 @@ export function makeShock(stage, { size = 3, n = 18, color = [0.78, 0.70, 0.58],
 }
 
 // ---------------------------------------------------------------- meter: a real instrument standing in the set
-// style 'db' (sound level meter on a tripod: dial + needle + LCD), 'gauge',
+// style 'db' (sound level meter on a tripod: dial + needle + LCD), 'gauge' (round pressure dial on a post),
 // 'lcd' (a digital timer box), 'thermo' (a tall wall thermometer). build { max, unit, label, scale, red (share of the
 // dial in the red) }. set({ show 0..1 (rises out of the ground / pops on its post), n (the reading) })
 export function makeMeter(stage, { style = 'db', max = 180, unit = 'dB', label = 'SOUND LEVEL', scale = 1, red = 0.3, h = 1.2 } = {}) {

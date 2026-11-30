@@ -2,7 +2,7 @@
 // and a cause (DIAGNOSE.md), not a feeling.
 //   node styles/stick-man/tools/series/retention.mjs films/<slug> --csv review/retention-24h.csv [--label 24h]
 // CSV: one row per point, "t,pct" (seconds from start, % of viewers still watching), read off the platform's analytics
-//. Writes review/retention.md (appends a section per label).
+// (Kai's screenshot transcribed, or an export). Writes review/retention.md (appends a section per label).
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadFilm } from '#tools/run/shotlist.mjs';
