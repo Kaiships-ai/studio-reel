@@ -1,24 +1,30 @@
 {
  "format": "what-if",
- "todo": "beats are a first cut from content-types/ and the P0 reel; replace them with the beat research in ~/.claude/orchestrate/dream-studio/p1/beats/what-if.md (real top reels) when it lands",
- "what": "A second-person thought experiment: 'What if <premise>?' played out on one person, escalating from the fun of it to its cost, ending on a twist question.",
- "length": { "seconds": [28, 40], "lines": [8, 11], "words": [80, 110] },
+ "source": "p1/beats/what-if.md (3 reels; A and B are the high-view core, 33.6 M and 14.5 M views)",
+ "what": "A second-person thought experiment: 'What if <premise>?' tried on one person called 'you': it seems to work, fails for a reason, gets scaled up, costs something worse, and ends on that consequence.",
+ "length": { "seconds": [30, 40], "lines": [8, 12], "words": [85, 115] },
  "voice": { "who": "nar", "speaker": "Achird", "style_prefix": "fast" },
- "music": { "moods": ["eerie", "sad", "upbeat"], "default": "eerie", "rule": "eerie or sad once the premise turns against the viewer; upbeat only for a premise that stays fun" },
- "hook": "Line 1 asks the question itself in the first 2 s, under 14 words; the picture shows the premise already true (never a title card).",
- "caption": "One spoken phrase at a time, burnt in from the voice; no extra on-screen text.",
- "camera": "Eye level, never above the head of a lone figure. The hook opens wide (WS or EWS) to show the premise; feelings go close (MCU, CU); a promised object or light gets a shot that holds it and the figure together (FS or WS). One shot per line.",
- "ending": "The last line is a twist question that flips the premise; its picture is the twist itself (a light, a figure, an object), held for the last word.",
+ "music": { "moods": ["eerie", "sad", "upbeat"], "default": "eerie", "rule": "upbeat while the premise is fun or comic; eerie or sad once its cost is real" },
+ "hook": "Line 1 says the premise in the conditional ('What if you...'), under 14 words, inside the first 2 s. Its picture is the premise already happening to the figure, mid-action: never a title card, never a figure standing still.",
+ "caption": "Bottom centre, 1-3 words at a time from the voice, white, no colour highlight; numbers belong in the picture, not only in the caption.",
+ "camera": "Shot sizes alternate: a close shot (MCU, CU) and a wide shot (WS, EWS) every 1-3 lines, never three lines at one size. The lead 'you' is in every shot. Eye level.",
+ "ending": "The last line is a consequence, not a summary or a question to the viewer; its picture is that consequence, held to the last word. No call to action: it ends hard so it loops.",
  "beats": [
-  { "id": "hook", "share": 0.10, "lines": 1, "show": "the premise already true, the figure in it, wide" },
-  { "id": "fun", "share": 0.25, "lines": [2, 3], "show": "the upside: the figure enjoying what the premise gives" },
-  { "id": "turn", "share": 0.15, "lines": [1, 2], "show": "the first cost: something stops working, a visible change in the world" },
-  { "id": "cost", "share": 0.30, "lines": [2, 3], "show": "the cost grows: the figure alone with it, closer shots, every promised object on screen" },
-  { "id": "twist", "share": 0.20, "lines": [1, 2], "show": "the twist the last line names, on screen when the word is said" }
+  { "id": "premise", "share": 0.06, "lines": 1, "show": "the impossible change happening to the figure right now, in motion" },
+  { "id": "question", "share": 0.19, "lines": [1, 2], "show": "the figure in the new state; the line asks the question the viewer will wait for" },
+  { "id": "it-works", "share": 0.10, "lines": 1, "show": "the naive payoff: the figure enjoying it, a big happy action (jump, clap, run)" },
+  { "id": "twist-1", "share": 0.15, "lines": [1, 2], "show": "why it fails: the first visible change for the worse, a reaction on the figure" },
+  { "id": "escalation", "share": 0.25, "lines": [2, 3], "show": "the premise scaled up: more of it, everywhere, the figure small in a wide shot" },
+  { "id": "twist-2", "share": 0.17, "lines": [1, 2], "show": "the worse side effect, close on the figure's face or on the thing that breaks" },
+  { "id": "final-image", "share": 0.08, "lines": 1, "show": "the consequence as one calm or comic image, held; no card after it" }
  ],
  "rules": [
   "Every line's picture shows what the words say: if a line names a thing (a chair, a light going out, a window lighting up) list it in must_show, and pick only things the catalog can show.",
-  "One lead figure, called 'you'.",
-  "Day lines come before night lines."
- ]
+  "One lead figure, called 'you'; the viewer projects into it.",
+  "Twist, then escalate, then a second twist: the premise works first, then fails, then is pushed further, then costs more.",
+  "Say one concrete number in the escalation (how many, how far, how long).",
+  "Day lines come before night lines.",
+  "(optional) Comic tone: the last image may be absurd rather than sad."
+ ],
+ "gaps": ["G1", "G2", "G3", "G4", "G6"]
 }

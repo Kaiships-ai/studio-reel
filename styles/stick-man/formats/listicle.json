@@ -1,0 +1,26 @@
+{
+ "format": "listicle",
+ "source": "p1/beats/listicle.md (3 countdown reels, 7.9-15.4 M views)",
+ "what": "A countdown of N things about one topic ('5 things that...'): the count up front, one equal slot per item counting down, the biggest item last, ending on its payoff.",
+ "length": { "seconds": [30, 45], "lines": [9, 13], "words": [85, 125] },
+ "voice": { "who": "nar", "speaker": "Achird", "style_prefix": "fast" },
+ "music": { "moods": ["upbeat", "eerie", "sad"], "default": "upbeat", "rule": "upbeat for a fun or useful list; eerie for a list of dangers or mysteries" },
+ "hook": "Line 1 names the list and says the count (a number from 3 to 5) in the first 2 s; its picture is the most striking moment of the whole list (a teaser of #1), the figure already moving, never a title card.",
+ "caption": "1-2 words at a time from the voice; the item number is said aloud at the start of every item.",
+ "camera": "Every item opens on a new size (alternate WS and MCU between items); a held item line goes closer than the one before it. Eye level.",
+ "ending": "The last line closes item #1 with its payoff; nothing after it (no outro, no 'follow for more'), so the video loops.",
+ "beats": [
+  { "id": "hook", "share": 0.10, "lines": 1, "show": "a teaser of the #1 item: the figure mid-action in the strongest picture of the list" },
+  { "id": "items", "share": 0.70, "lines": [6, 9], "show": "one item per 1-2 lines, counting down from the count to #2; each item's first line opens 'Number N' and shows the exact thing it names" },
+  { "id": "number-1", "share": 0.20, "lines": [2, 3], "show": "#1, the biggest, funniest or darkest picture of the video, held longest; its last line is the payoff" }
+ ],
+ "rules": [
+  "Every line's picture shows what the words say: if a line names a thing (a chair, a bench, a light going out, a window lighting up) list it in must_show, and pick only things the catalog can show.",
+  "Each item opens with a fixed spoken marker: 'Number five', 'Number four', ... 'Number one'. Count down, high to 1.",
+  "Item slots are near equal in length; #1 gets the longest slot.",
+  "Every item is something the one lead can do or meet on the street: pick items the catalog can show, rewrite the item otherwise.",
+  "Day lines come before night lines.",
+  "(optional) The hook can be a question ('Did you know...') instead of a claim."
+ ],
+ "gaps": ["G1", "G2", "G5", "G7", "G8"]
+}
