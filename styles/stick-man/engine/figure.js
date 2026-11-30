@@ -1,14 +1,16 @@
 // A stick-man figure built from a Look (engine/figure/look.js) and a catalog (kit/cast/catalog.js), and changed in place.
 //   const fig = createFigure(look, CATALOG)          fig.root goes in the scene; fig.S is the bare figure (bareStick) inside it (a
 //                                                     figure-cost apply builds a new one: read fig.S again after apply, never keep it)
-//   fig.apply({ parts: { hair: { params: { style: 'afro' } } } })   -> { ok, look, plan, ms } (ok false: error, field, allowed)
+//   fig.apply({ parts: { hair: { params: { style: 'afro' } } } })   -> { ok, look, plan, ms, retired? } (ok false: error, field, allowed)
 //   fig.dispose()
 // apply takes a JSON merge patch and never throws. It is a transaction: it plans (the patch parsed and checked, the work from
 // what changed), builds the next state off the figure (a dress plan stages the hair slots again on shapes from the part
 // cache, a figure plan builds a new fig.S with its costume; a live plan builds nothing: a slider's colour or size is changed
-// on the figure as it is, at commit), then commits it in one swap. Only the commit touches the live
-// figure and the cache's counts: it lets go of the old shapes and disposes the old objects. Any failure before it disposes
-// what was built, lets go of what was taken from the cache, and returns ok false with the figure and its Look as they were.
+// on the figure as it is, at commit), then commits it in one swap. The swap moves references only (cast.js S.swapHair, or
+// the new fig.S in the old one's place), so nothing can stop it half way; what it replaced is retired after it: the old
+// objects disposed, the old shapes' counts let go (a throw there is returned as `retired`, ok true: the new Look stands).
+// Any failure before the swap, whatever is thrown, disposes what was built, lets go of what was taken from the cache, and
+// returns ok false with the figure and its Look as they were (test/unit/stick-look-swap.test.mjs throws at every call).
 // The same patch again plans nothing. The next pose places the change (S.pose2), as it would a fresh build; a new fig.S takes
 // over what the old one was doing (CARRY: its place, the set's solids, its held props, its last face). The outfit slots are
 // put on by the catalog's dressers in their fixed order (figure/outfit.js), on the new build before any pose: an outfit
@@ -42,7 +44,6 @@ export function createFigure(raw, cat, { cache = CACHE, onStage, retire = dispos
     if (p.cost === 'dress') { stage('dress'); return { hair: S.stageHair(hair.fns) }; }
     return build(look2, hair.fns, cat, stage);
   }
-  const drop = b => { if (b?.hair) S.dropHair(b.hair); else if (b?.S) dropBuilt(b); };
   // the live steps of a plan, from one Look to another, on the figure as it is: the body's fields, and a slot's part through
   // its update on what it put in the hair group, its builder (S.spec.hair) taking the new params. The hair it wears and its
   // cache hold stay. Run back from `to` to `from` when a step throws, so the figure is left as it was
@@ -55,11 +56,24 @@ export function createFigure(raw, cat, { cache = CACHE, onStage, retire = dispos
       P.update(d, ref.params, st.keys); Object.assign(fn, { params: ref.params, ...P.tag?.(ref.params) });
     }
   }
+  // the swap: references only (no part, no cache count, no dispose), so it cannot stop half way; the figure's own state
+  // (S, worn, look) changes after S.swapHair has returned. It hands back what it replaced, retired after the swap stands:
+  // the old hair or figure disposed (retire), the old shapes' counts let go, each whatever the other throws
   function commit(look2, p, hair, b) {
-    if (p.cost === 'live') { look = look2; return; }
-    if (b.hair) S.wearHair(b.hair);
-    else { const old = { S, group }; carry(S, b.S); root.remove(S.root, group); retire(() => dropBuilt(old)); root.add(b.S.root, b.group); ({ S, group } = b); }
-    release(cache, worn.keys); worn = hair; look = look2;
+    if (p.cost === 'live') { look = look2; return []; }
+    const keys = worn.keys;
+    let old;
+    if (b.hair) old = { hair: S.swapHair(b.hair) };
+    else { old = { S, group }; carry(S, b.S); root.remove(S.root, group); root.add(b.S.root, b.group); ({ S, group } = b); }
+    worn = hair; look = look2;
+    return [() => (old.hair ? disposeTree(old.hair) : retire(() => dropBuilt(old))), ...keys.map(k => () => cache.release(k))];
+  }
+  // what a refused apply built or took, given back; each part on its own, so a throw in one never keeps the others (the
+  // apply already failed: the first error is the one reported)
+  function undo(built, hair) {
+    if (built?.hair) quietly(() => disposeTree(built.hair.group));
+    else if (built?.S) quietly(() => dropBuilt(built));
+    for (const k of hair?.keys ?? []) quietly(() => cache.release(k));
   }
 
   return {
@@ -69,7 +83,7 @@ export function createFigure(raw, cat, { cache = CACHE, onStage, retire = dispos
     get look() { return look; },
     apply(patch) {
       const t0 = performance.now(), ms = () => Math.round((performance.now() - t0) * 10) / 10;
-      let p = null, hair = null, built = null, look2, lived = false;
+      let p = null, hair = null, built = null, look2, lived = false, retiring;
       try {
         stage('parse'); look2 = parseLook(mergeLook(look, patch), cat);
         if (look2.opaque) throw new LookError('opaque', OPAQUE);
@@ -80,13 +94,16 @@ export function createFigure(raw, cat, { cache = CACHE, onStage, retire = dispos
         if (p.cost !== 'live') { stage('shape'); hair = hairOf(look2, cat, cache); built = buildNext(p, look2, hair); }
         stage('commit');
         if (p.cost === 'live' || p.cost === 'dress') { lived = true; live(look, look2, p.steps); }
+        retiring = commit(look2, p, hair, built);
       } catch (e) {
-        if (lived) try { live(look2, look, p.steps); } catch { /* best effort: the step that threw may throw again */ }
-        drop(built); if (hair) release(cache, hair.keys);
-        return { ok: false, error: e?.message ?? String(e), ...(e instanceof LookError && { field: e.field, allowed: e.allowed }), look, plan: p, ms: ms() };
+        if (lived) quietly(() => live(look2, look, p.steps));   // best effort: the step that threw may throw again
+        undo(built, hair);
+        return { ok: false, error: errorText(e), ...(e instanceof LookError && { field: e.field, allowed: e.allowed }), look, plan: p, ms: ms() };
       }
-      commit(look2, p, hair, built);
-      return { ok: true, look, plan: p, ms: ms() };
+      // the new Look stands: a throw now only keeps an old object or count, reported as retired
+      let retired;
+      for (const f of retiring) try { f(); } catch (e) { retired ??= errorText(e); }
+      return { ok: true, look, plan: p, ms: ms(), ...(retired && { retired }) };
     },
     dispose() { root.removeFromParent(); dropBuilt({ S, group }); release(cache, worn.keys); worn = { fns: [], keys: [] }; },
   };
@@ -136,3 +153,6 @@ function carry(from, to) {
 }
 
 const release = (cache, keys) => { for (const k of keys) cache.release(k); };
+const quietly = f => { try { f(); } catch { /* cleanup after a failure already reported */ } };
+// a thrown value as text, whatever was thrown (an Error, a string, undefined, an object with no toString)
+const errorText = e => { if (typeof e?.message === 'string') return e.message; try { return `threw ${String(e)}`; } catch { return 'threw a value with no text'; } };

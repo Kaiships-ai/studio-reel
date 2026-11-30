@@ -39,7 +39,11 @@ export class PartCache {
 
   bytes() { let n = 0; for (const e of this.entries.values()) n += bytesOf(e.shape); return n; }
 
-  trim() {
+  // never throws, so acquire and release always leave the count they took or gave (engine/figure.js counts on it): a
+  // dispose that throws here only keeps the GPU memory of an entry no figure wears, already out of the cache
+  trim() { try { this.drop(); } catch { /* see above */ } }
+
+  drop() {
     let held = this.bytes();
     for (const [key, e] of this.entries) {
       if (this.entries.size <= this.keep && held <= this.budget) return;
