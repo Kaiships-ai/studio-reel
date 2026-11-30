@@ -9,7 +9,7 @@
 // prop (a catalog prop beside the lead). `word` (dark, light): the word the change lands on.
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as H2 from '../../kit/templates/h2.js';
+import * as H2 from '#kit/templates/h2.js';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 

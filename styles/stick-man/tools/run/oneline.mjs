@@ -17,7 +17,7 @@ import { run } from '../../../../kit/env.mjs';
 import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
-import { LAYERS } from '../../kit/templates/h2.js';
+import { LAYERS } from '#kit/templates/h2.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
