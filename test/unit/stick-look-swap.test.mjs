@@ -24,8 +24,9 @@ const S_ = p => import(pathToFileURL(join(ROOT, 'styles/stick-man', p)).href);
 const { CATALOG } = await S_('kit/cast/catalog.js'), { createFigure } = await S_('engine/figure.js'), { PartCache } = await S_('engine/figure/cache.js');
 const { definePart, defineCatalog } = await S_('engine/figure/part.js');
 
-// the calls apply makes, by name; armed: the index of the one that throws; double: after it, the next dispose or cache
-// release throws too
+// the calls apply makes, by name; armed: the index of the one that throws; double: after it, the next dispose, cache
+// release or scene graph move (add, remove, updateMatrixWorld) throws too; double 'object': only the next scene graph move
+// (what a restore after a throw in the swap would call)
 // (the clean-up after a failure, or the retire after a swap, meets a second fault)
 const R = { on: false, calls: [], armed: -1, double: false };
 const THROWN = [k => new TypeError(`boom ${k}`), k => `boom ${k}`, () => undefined, () => Object.create(null)];
@@ -34,7 +35,7 @@ function tick(name) {
   if (!R.on) return;
   const k = R.calls.length; R.calls.push(name);
   if (k === R.armed) { R.on = R.double; R.hit = name; throw THROWN[k % THROWN.length](k); }
-  if (R.hit && R.double && (name.endsWith('.dispose') || name === 'cache.release')) { R.on = false; R.hit2 = name; throw THROWN[(k + 1) % THROWN.length](k); }
+  if (R.hit && R.double && (name.startsWith('object.') || (R.double !== 'object' && (name.endsWith('.dispose') || name === 'cache.release')))) { R.on = false; R.hit2 = name; throw THROWN[(k + 1) % THROWN.length](k); }
 }
 const seam = (name, f) => function (...a) { tick(name); return f.apply(this, a); };
 const wrapFns = (o, prefix) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'function' ? seam(`${prefix}.${k}`, v) : v]));
@@ -123,7 +124,7 @@ function run(create, patch, armed, want, double = false, sib = want?.sib) {
 const steps = calls => calls.map((c, k) => k).filter(k => (process.env.LOOK_SWAP_ALL && !calls[k].startsWith('object.')) || calls.indexOf(calls[k]) === k || calls.lastIndexOf(calls[k]) === k);
 
 // the clean apply (the call list and what 'after' must equal), then one run per call, alone and with a second throw at the
-// next dispose or release after it; a sibling figure on the same shapes lives through the whole sweep
+// next dispose, release or scene graph move after it; a sibling figure on the same shapes lives through the whole sweep
 function sweep(create, plans = Object.keys(PATCHES)) {
   const rows = [];
   canon();
@@ -137,7 +138,7 @@ function sweep(create, plans = Object.keys(PATCHES)) {
     const want = { calls: clean.calls, counts: JSON.stringify(counts()), fp0: FP0, sib };
     fig.dispose();
     const fresh = createFigure(clean.r.look, CAT, { cache }); hold(fresh.S); want.fp = seen(fresh.S); fresh.dispose();
-    for (const k of steps(clean.calls)) for (const double of [false, true]) {
+    for (const k of steps(clean.calls)) for (const double of [false, true, ...(clean.calls[k].startsWith('object.') ? ['object'] : [])]) {
       const e = run(create, patch, k, want, double);
       if (double && !e.second) continue;   // no dispose after the first throw: the same run as the single one
       if (JSON.stringify(counts()) !== JSON.stringify(base)) e.bad.push('cache counts not back after dispose');
@@ -197,6 +198,19 @@ test('control: the same sweep (a hair swap; LOOK_SWAP_ALL=1 every plan) on figur
   if (process.env.LOOK_SWAP_PROOF) writeFileSync(process.env.LOOK_SWAP_PROOF.replace(/(\.\w+)?$/, '-control$1'), table(rows) + '\n');
   t.diagnostic(`old path: ${failed.length} of ${rows.length} calls end half changed or thrown, e.g. ${failed.slice(0, 3).map(r => `${r.what} #${r.k} ${r.call}: ${r.bad[0]}`).join(' | ')}`);
   assert.ok(failed.length > 0, 'the old in-place path must fail the sweep');
+});
+
+test('review 2 probe: root.add throws on its first and second call during a figure rebuild; the old figure stays, prop held', () => {
+  const fig = createFigure(LOOK, CAT, { cache }), S = fig.S, prop = hold(S), kids = [...fig.root.children], fp = seen(S);
+  const add = fig.root.add; let n = 0;
+  fig.root.add = function (...os) { if (++n <= 2) throw new Error(`root.add ${n}`); return add.apply(this, os); };
+  const r = fig.apply(PATCHES['shirt (figure)']);
+  delete fig.root.add;
+  assert.equal(r.ok, false); assert.ok(n >= 1, 'root.add threw');
+  const state = { oldRootInScene: S.root.parent === fig.root, sameS: fig.S === S, children: fig.root.children.length, inPlace: kids.every((o, i) => fig.root.children[i] === o), propHeld: prop.parent === S.root && S.props.tin === prop };
+  assert.deepEqual(state, { oldRootInScene: true, sameS: true, children: kids.length, inPlace: true, propHeld: true });
+  assert.equal(seen(S), fp);
+  fig.dispose();
 });
 
 test('a cached hair shape two figures share is unchanged when one of them changes its look (a hat tucks, a style swaps)', () => {

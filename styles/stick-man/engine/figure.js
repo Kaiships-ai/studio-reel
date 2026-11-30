@@ -21,7 +21,7 @@
 // figure's materials hold their GL programs, which the new figure's reuse instead of compiling 5 to 7 again (three.js drops a
 // program when the last material on it is disposed). It runs at once by default.
 import * as THREE from 'three';
-import { bareStick, disposeTree } from './cast.js';
+import { bareStick, disposeTree, reparent } from './cast.js';
 import { LookError, mergeLook, parseLook } from './figure/look.js';
 import { plan } from './figure/plan.js';
 import { CACHE } from './figure/cache.js';
@@ -65,8 +65,14 @@ export function createFigure(raw, cat, { cache = CACHE, onStage, retire = dispos
     let old;
     if (b.hair) old = { hair: S.swapHair(b.hair) };
     else {
-      const back = carry(S, b.S);
-      try { root.remove(S.root, group); root.add(b.S.root, b.group); } catch (e) { root.remove(b.S.root, b.group); root.add(S.root, group); back(); throw e; }
+      const back = carry(S, b.S), kids = [...root.children];
+      try { root.remove(S.root, group); root.add(b.S.root, b.group); } catch (e) {
+        // each step on its own and by reparent (cast.js), so a root.add or remove that throws again cannot stop it
+        quietly(back);
+        for (const o of [b.S.root, b.group]) quietly(() => { if (o.parent === root) reparent(o, null); });
+        kids.forEach((o, i) => quietly(() => reparent(o, root, i)));
+        throw e;
+      }
       old = { S, group }; ({ S, group } = b);
     }
     worn = hair; look = look2;
@@ -152,7 +158,7 @@ const CARRY = ['yaw', 'obstacles', 'rest', 'xmarks', 'hand', 'carryKg', 'propSta
 // dropped by the caller); it returns what puts them back, for a throw after it
 function carry(from, to) {
   const a = from.root, b = to.root, moved = [];
-  const back = () => { for (const [o, p, i] of moved.reverse()) { p.add(o); p.children.splice(p.children.indexOf(o), 1); p.children.splice(i, 0, o); } moved.length = 0; };
+  const back = () => { for (const [o, p, i] of moved.reverse()) reparent(o, p, i); moved.length = 0; };
   try {
     b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.visible = a.visible;   // its scale is the new spec's own
     for (const k of CARRY) if (k in from) to[k] = from[k];

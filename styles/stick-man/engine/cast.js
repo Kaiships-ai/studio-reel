@@ -669,6 +669,12 @@ function stageHair(hairG, fns) {
     const I = o.geometry.index; for (let i = 0; i < (I ? I.count : P.count); i += 3) sheets.push([0, 1, 2].map(j => at(I ? I.getX(i + j) : i + j))); });
   return { group, fns, wornShell: headWear(crown, sheets, HA, HB, { grid }), neckBound };
 }
+// o put under p at index i (null p: taken out) by the parent and children fields alone: no add or remove, no events, nothing
+// that can throw. What a restore uses, so the scene graph's methods whose throw it undoes cannot stop it (engine/figure.js)
+export function reparent(o, p, i = p?.children.length) {
+  const q = o.parent; if (q) { const j = q.children.indexOf(o); if (j >= 0) q.children.splice(j, 1); }
+  o.parent = p ?? null; if (p) p.children.splice(Math.min(i, p.children.length), 0, o);
+}
 // the staged hair moved onto hairG and the old moved off into a group of its own, references only (nothing disposed, no
 // builder called): the caller disposes what it returns once the swap stands (engine/figure.js retires it after its commit).
 // All or nothing: a throw on the way puts every child back where it was (hairG's in their order, the staged group's)
@@ -678,7 +684,7 @@ function swapHair(hairG, staged) {
     for (const o of was) old.add(o);
     for (const o of next) hairG.add(o);
     hairG.updateMatrixWorld(true);
-  } catch (e) { for (const o of next) staged.group.add(o); for (const o of was) hairG.add(o); throw e; }
+  } catch (e) { next.forEach((o, i) => reparent(o, staged.group, i)); was.forEach((o, i) => reparent(o, hairG, i)); throw e; }
   return old;
 }
 // from the end of a build on: a repainted torso, or anything on the figure but a hand prop, is a costume put on it. A costume
