@@ -163,7 +163,7 @@ test('hero layer (opt-in): the named prop at real size (a small one on a crate),
   const TB = buildFilm(T, words(T), 'w', 30, ['light', 'frame', 'camera', 'world', 'hero']), lamp = TB.promises.find(p => p.kind === 'prop'), D = TB.data[0].direct.find(d => d.at.f === lamp.frames[1] - 1);
   const half = D.cam.pos[1] < D.cam.aim[1] ? (D.cam.aim[1] - D.cam.pos[1]) / 2 : 0;
   assert.ok(D.cam.aim[2] - half * 0.8 <= lamp.h / 2 && D.cam.aim[2] + half >= lamp.h * 0.9, 'the lamp from its middle to its top');
-  // a light line: the lead and the lamp that comes on, the camera half way between them
+  // a light line: the lead and the lamp that comes on, the camera aimed between them
   const LL = TB.promises.find(p => p.kind === 'light'), LD = TB.data.flatMap(d => d.direct).find(d => d.at.f === LL.f);
-  assert.ok(Math.abs(LD.cam.pos[0] - LD.cam.aim[0]) < 1e-9 && LD.cam.aim[0] > 0 && LD.cam.aim[0] < LL.at[0]);
+  assert.ok(LD.cam.pos[0] < LD.cam.aim[0] && LD.cam.aim[0] > 0 && LD.cam.aim[0] < LL.at[0] && LD.cam.lens === 30);
 });

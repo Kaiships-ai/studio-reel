@@ -221,7 +221,9 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     // world layer: a walk or run is followed (the camera starts on the lead and ends on where the lead stops), never a fixed
     // frame the lead runs out of (round 2 office run: the lead left the frame at WS)
     const track = WL && move && T.has('camera') && !w && !p ? camera(size, [pos.x, pos.y], { framing, side }) : null;
-    const cam = lightAt && !move ? { pos: [r2((at[0] + lightAt[0]) / 2), r2(at[1] - 5.2), 1.35], aim: [r2((at[0] + lightAt[0]) / 2), 4.0, 1.4], lens: 24 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
+    // from near the lead's side, aimed 0.6 of the way to the lamp, lens 30: both inside (the lead ~13 deg off the axis, the half width 18 deg)
+    // and the lamp 1.56x the area of a lens 24 (round 3: 0.457 % at lens 24 from the middle)
+    const dl = lightAt ? lightAt[0] - at[0] : 0, cam = lightAt && !move ? { pos: [r2(at[0] + 0.12 * dl), r2(at[1] - 5.2), 1.35], aim: [r2(at[0] + 0.6 * dl), 4.0, 1.4], lens: 30 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
     direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
