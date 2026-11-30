@@ -216,11 +216,13 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
       continue;
     }
     if (wo) wo.seen = true;
+    const lightAt = HL && shows.some(m => m.kind === 'light') ? wo.win : null;   // hero layer: the lead and the lamp that comes on both well inside (round 3: the lamp at the edge read 0.43 %)
     const size = move && ['MCU', 'CU', 'MS'].includes(lsz) ? 'FS' : WL && HIDES_FACE.has(l.action) && ['MS', 'MCU', 'CU'].includes(lsz) ? 'FS' : WL && darkLine && ['MCU', 'CU'].includes(lsz) ? 'MS' : lsz;
     // world layer: a walk or run is followed (the camera starts on the lead and ends on where the lead stops), never a fixed
     // frame the lead runs out of (round 2 office run: the lead left the frame at WS)
     const track = WL && move && T.has('camera') && !w && !p ? camera(size, [pos.x, pos.y], { framing, side }) : null;
-    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam: camera(size, track ? at : subj, { win: w, prop: p, framing, side }) });
+    const cam = lightAt && !move ? { pos: [r2((at[0] + lightAt[0]) / 2), r2(at[1] - 5.2), 1.35], aim: [r2((at[0] + lightAt[0]) / 2), 4.0, 1.4], lens: 24 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
+    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
@@ -306,7 +308,9 @@ function heroShots(l, a, b, at, hero, first, others) {
   const est = { pos: [r2(at[0] + 0.6), r2(at[1] - 5.6), 1.75], aim: [r2(at[0] - 0.7), r2(at[1] + 1.2), 1.2], lens: 26 };
   // the insert frames at most the top metre of a tall prop (a fridge, a street light) from <= 2 m, a phone from 0.45 m (a third of the
   // frame); the camera stands on the prop's far side from the lead, so the lead never comes between (round 3: a hat filled the fridge's insert)
-  const [hx, hy, hz] = hero.at, part = Math.min(hero.h, 1.0), cz = hz + hero.h - part / 2, dist = Math.max(0.45, part / 0.5, Math.min(hero.w, 1.0) / 0.5);
+  // a prop over 1.8 m (a street lamp) is framed from its middle to its top, so its middle stays on screen (what pictures.mjs measures)
+  const [hx, hy, hz] = hero.at, tall = hero.h > 1.8, part = Math.min(hero.h, 1.0);
+  const cz = hz + (tall ? 0.75 * hero.h : hero.h - part / 2), dist = tall ? 0.7 * hero.h : Math.max(0.45, part / 0.5, Math.min(hero.w, 1.0) / 0.5);
   const ins = { pos: [r2(hx - 0.3 * dist), r2(hy - hero.d / 2 - dist), r2(cz + 0.12 + 0.08 * dist)], aim: [r2(hx), r2(hy), r2(cz)], lens: 35 };
   let t = a;
   if (first && n >= 70) { out.push({ a: t, cam: est, intent: 'establish' }); t = a + Math.round(Math.min(50, n * 0.35)); }

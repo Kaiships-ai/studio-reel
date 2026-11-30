@@ -158,4 +158,12 @@ test('hero layer (opt-in): the named prop at real size (a small one on a crate),
   const W2 = buildFilm(P, words(P), 'w', 30, ['light', 'frame', 'camera', 'world']);
   assert.ok(!W2.data[0].setOpts.heroes && !W2.promises.some(p => p.kind === 'prop' && p.name === 'misc/phone'), 'without the hero layer nothing changes');
   assert.doesNotMatch(prompt('What if?', F, { worlds: true }), /hero/);
+  // a tall hero (a street lamp, 3.9 m): its insert keeps the prop's middle on screen (pictures.mjs measures it there)
+  const T = plan(); T.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = 'street-lamp'; l.insert = true; l.expr = 'calm'; delete l.size; });
+  const TB = buildFilm(T, words(T), 'w', 30, ['light', 'frame', 'camera', 'world', 'hero']), lamp = TB.promises.find(p => p.kind === 'prop'), D = TB.data[0].direct.find(d => d.at.f === lamp.frames[1] - 1);
+  const half = D.cam.pos[1] < D.cam.aim[1] ? (D.cam.aim[1] - D.cam.pos[1]) / 2 : 0;
+  assert.ok(D.cam.aim[2] - half * 0.8 <= lamp.h / 2 && D.cam.aim[2] + half >= lamp.h * 0.9, 'the lamp from its middle to its top');
+  // a light line: the lead and the lamp that comes on, the camera half way between them
+  const LL = TB.promises.find(p => p.kind === 'light'), LD = TB.data.flatMap(d => d.direct).find(d => d.at.f === LL.f);
+  assert.ok(Math.abs(LD.cam.pos[0] - LD.cam.aim[0]) < 1e-9 && LD.cam.aim[0] > 0 && LD.cam.aim[0] < LL.at[0]);
 });
