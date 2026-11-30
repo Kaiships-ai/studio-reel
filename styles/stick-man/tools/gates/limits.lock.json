@@ -1,0 +1,329 @@
+{
+ "note": "Written by ledger.mjs --write, never by hand (each entry carries a sha). A tighter value passes; a looser one needs a row by Kai in limits.approvals.json.",
+ "files": [
+  "styles/stick-man/tools/gates/handgrip.limits.json",
+  "styles/stick-man/kit/compat-limits.json"
+ ],
+ "limits": {
+  "compat-limits.json#/accepted/clips/Move_CarryBag_Walk_Loop/body": {
+   "looser": "any",
+   "value": "adult",
+   "sha": "a11560f637d0"
+  },
+  "compat-limits.json#/accepted/clips/Move_CarryBag_Walk_Loop/cm": {
+   "looser": "any",
+   "value": 6.4,
+   "sha": "0bfd7f84987f"
+  },
+  "compat-limits.json#/accepted/clips/Move_CarryBag_Walk_Loop/frames": {
+   "looser": "any",
+   "value": 1,
+   "sha": "b8cfba58fb43"
+  },
+  "compat-limits.json#/accepted/clips/Move_Walk_Fwd_Loop/body": {
+   "looser": "any",
+   "value": "adult",
+   "sha": "ab639c6dd07a"
+  },
+  "compat-limits.json#/accepted/clips/Move_Walk_Fwd_Loop/cm": {
+   "looser": "any",
+   "value": 7.3,
+   "sha": "2048c32b2157"
+  },
+  "compat-limits.json#/accepted/clips/Move_Walk_Fwd_Loop/frames": {
+   "looser": "any",
+   "value": 9,
+   "sha": "a05f8474f6cc"
+  },
+  "compat-limits.json#/accepted/fault": {
+   "looser": "any",
+   "value": "jerks",
+   "sha": "c55d4dc1e536"
+  },
+  "compat-limits.json#/clip/AREA/0": {
+   "looser": "lower",
+   "value": 0.65,
+   "sha": "27177b52ac17"
+  },
+  "compat-limits.json#/clip/AREA/1": {
+   "looser": "higher",
+   "value": 1.15,
+   "sha": "17f36817fa45"
+  },
+  "compat-limits.json#/clip/ARM_IN": {
+   "looser": "higher",
+   "value": 4,
+   "sha": "7f513d094ed2"
+  },
+  "compat-limits.json#/clip/ARM_MM": {
+   "looser": "higher",
+   "value": 1,
+   "sha": "12087ab40e60"
+  },
+  "compat-limits.json#/clip/BENT": {
+   "looser": "any",
+   "value": 0.22,
+   "sha": "2140cdc7e911"
+  },
+  "compat-limits.json#/clip/FOLD": {
+   "looser": "higher",
+   "value": 0.03,
+   "sha": "02b73c59bd70"
+  },
+  "compat-limits.json#/clip/HAND_IN": {
+   "looser": "any",
+   "value": 10,
+   "sha": "b5031da2abb8"
+  },
+  "compat-limits.json#/clip/MODES/fast/acc": {
+   "looser": "any",
+   "value": 10,
+   "sha": "1758c3050339"
+  },
+  "compat-limits.json#/clip/MODES/fast/edge": {
+   "looser": "any",
+   "value": 0.3,
+   "sha": "14634a2a6f1c"
+  },
+  "compat-limits.json#/clip/MODES/fast/hem": {
+   "looser": "any",
+   "value": 60,
+   "sha": "3f3289c5ad5b"
+  },
+  "compat-limits.json#/clip/MODES/fast/kink": {
+   "looser": "any",
+   "value": 60,
+   "sha": "66564c22bae9"
+  },
+  "compat-limits.json#/clip/MODES/fast/stretch": {
+   "looser": "any",
+   "value": 0.22,
+   "sha": "104b39ea5d2f"
+  },
+  "compat-limits.json#/clip/MODES/sit/acc": {
+   "looser": "any",
+   "value": 5,
+   "sha": "03c483db3a22"
+  },
+  "compat-limits.json#/clip/MODES/sit/edge": {
+   "looser": "any",
+   "value": 0.3,
+   "sha": "51912aae09e3"
+  },
+  "compat-limits.json#/clip/MODES/sit/hem": {
+   "looser": "any",
+   "value": 75,
+   "sha": "79d0292cbc8b"
+  },
+  "compat-limits.json#/clip/MODES/sit/kink": {
+   "looser": "any",
+   "value": 75,
+   "sha": "373f0c839955"
+  },
+  "compat-limits.json#/clip/MODES/sit/stretch": {
+   "looser": "any",
+   "value": 0.22,
+   "sha": "285e259daa3e"
+  },
+  "compat-limits.json#/clip/MODES/walk/acc": {
+   "looser": "any",
+   "value": 6,
+   "sha": "f402394d13ee"
+  },
+  "compat-limits.json#/clip/MODES/walk/edge": {
+   "looser": "any",
+   "value": 0.25,
+   "sha": "0664caaea330"
+  },
+  "compat-limits.json#/clip/MODES/walk/hem": {
+   "looser": "any",
+   "value": 60,
+   "sha": "8c362fb75c8d"
+  },
+  "compat-limits.json#/clip/MODES/walk/kink": {
+   "looser": "any",
+   "value": 45,
+   "sha": "7b3de82176e7"
+  },
+  "compat-limits.json#/clip/MODES/walk/stretch": {
+   "looser": "any",
+   "value": 0.15,
+   "sha": "8d04661c8d0b"
+  },
+  "compat-limits.json#/clip/MOVE_M": {
+   "looser": "any",
+   "value": 0.01,
+   "sha": "0603acf92436"
+  },
+  "compat-limits.json#/clip/SOLID_MM": {
+   "looser": "higher",
+   "value": 2,
+   "sha": "2b5d298eab77"
+  },
+  "compat-limits.json#/clip/STRETCH": {
+   "looser": "any",
+   "value": 0.15,
+   "sha": "08720afd974d"
+  },
+  "compat-limits.json#/clip/TORSO_MM": {
+   "looser": "higher",
+   "value": 4,
+   "sha": "bc6e43875b29"
+  },
+  "compat-limits.json#/clip/TOUCH_MM": {
+   "looser": "any",
+   "value": 3,
+   "sha": "c0f767114af8"
+  },
+  "compat-limits.json#/clip/TRIM_MM": {
+   "looser": "any",
+   "value": 4.5,
+   "sha": "0641ec957be6"
+  },
+  "compat-limits.json#/controls/bad/0/clip": {
+   "looser": "any",
+   "value": "React_SitDisbelief_Once",
+   "sha": "4c90b7b611a7"
+  },
+  "compat-limits.json#/controls/bad/0/must": {
+   "looser": "any",
+   "value": "blocked",
+   "sha": "e47d5940427b"
+  },
+  "compat-limits.json#/controls/bad/0/person/body": {
+   "looser": "any",
+   "value": "adult",
+   "sha": "0bdb14b6e1ec"
+  },
+  "compat-limits.json#/controls/bad/0/person/outfit/0": {
+   "looser": "any",
+   "value": "job:doctor",
+   "sha": "1bb9229b5b06"
+  },
+  "compat-limits.json#/controls/copy/0/bodies/0": {
+   "looser": "any",
+   "value": "elder",
+   "sha": "20c91dcb7fc7"
+  },
+  "compat-limits.json#/controls/copy/0/bodies/1": {
+   "looser": "any",
+   "value": "heavy",
+   "sha": "97ac59c473ed"
+  },
+  "compat-limits.json#/controls/copy/0/bodies/2": {
+   "looser": "any",
+   "value": "thin",
+   "sha": "71f720df6d58"
+  },
+  "compat-limits.json#/controls/copy/0/clip": {
+   "looser": "any",
+   "value": "Gest_Yawn_Once",
+   "sha": "f7f255a1bd49"
+  },
+  "compat-limits.json#/controls/copy/0/must": {
+   "looser": "any",
+   "value": "blocked",
+   "sha": "af8314a961ef"
+  },
+  "compat-limits.json#/controls/copy/0/of": {
+   "looser": "any",
+   "value": "adult",
+   "sha": "27b3242a726f"
+  },
+  "compat-limits.json#/controls/good/0/clip": {
+   "looser": "any",
+   "value": "Idle_Stand_Loop",
+   "sha": "77c2a0628183"
+  },
+  "compat-limits.json#/controls/good/0/must": {
+   "looser": "any",
+   "value": "pass",
+   "sha": "91b7716b0c20"
+  },
+  "compat-limits.json#/controls/good/0/person/body": {
+   "looser": "any",
+   "value": "adult",
+   "sha": "852e0f4911eb"
+  },
+  "compat-limits.json#/controls/good/0/person/outfit/0": {
+   "looser": "any",
+   "value": "job:doctor",
+   "sha": "d2112fb5b4e9"
+  },
+  "compat-limits.json#/copy/SHAPE_C": {
+   "looser": "any",
+   "value": 0.85,
+   "sha": "9724be6c63d9"
+  },
+  "compat-limits.json#/copy/SHAPE_CM": {
+   "looser": "any",
+   "value": 1.4,
+   "sha": "e4066199fe6f"
+  },
+  "compat-limits.json#/face/approved/0": {
+   "looser": "any",
+   "value": "elder",
+   "sha": "686a8ffcc7fb"
+  },
+  "compat-limits.json#/face/approved/1": {
+   "looser": "any",
+   "value": "adult",
+   "sha": "78701ed2c91a"
+  },
+  "compat-limits.json#/face/approved/2": {
+   "looser": "any",
+   "value": "child",
+   "sha": "a05521f32772"
+  },
+  "compat-limits.json#/face/waits/0": {
+   "looser": "any",
+   "value": "teen",
+   "sha": "dd213b426d8a"
+  },
+  "compat-limits.json#/face/waits/1": {
+   "looser": "any",
+   "value": "toddler",
+   "sha": "2f32061b3e9a"
+  },
+  "compat-limits.json#/mark/cover": {
+   "looser": "higher",
+   "value": 0,
+   "sha": "e625e2a4a6e3"
+  },
+  "compat-limits.json#/outfit/TOUCH_MM": {
+   "looser": "any",
+   "value": 3,
+   "sha": "4d9944df7674"
+  },
+  "compat-limits.json#/outfit/TRIM_MM": {
+   "looser": "any",
+   "value": 4.5,
+   "sha": "08aa9d8fc828"
+  },
+  "compat-limits.json#/outfit/ring_mm": {
+   "looser": "any",
+   "value": 14,
+   "sha": "ef2052cd640a"
+  },
+  "compat-limits.json#/version": {
+   "looser": "any",
+   "value": 1,
+   "sha": "8605b9fba534"
+  },
+  "handgrip.limits.json#/GAP_CM": {
+   "looser": "higher",
+   "value": 1.5,
+   "sha": "e40393651085"
+  },
+  "handgrip.limits.json#/control/move_cm": {
+   "looser": "higher",
+   "value": 5,
+   "sha": "52f2bb5dd9ee"
+  },
+  "handgrip.limits.json#/control/must": {
+   "looser": "any",
+   "value": "fail",
+   "sha": "b88402903b94"
+  }
+ }
+}
