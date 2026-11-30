@@ -1,5 +1,5 @@
 // Face style s2, the rubber face.
-// The default face style and, since 25/11, the only one the studio draws: play.js loads this module and calls use() before the stage is
+// The default face style and the only one the studio draws: play.js loads this module and calls use() before the stage is
 // built. Its designs (EXPR entries with style 's2') are drawn here on the figure's face canvas (faces.js STYLE_DRAW); their
 // standard numbers (eye radii, lid, white, brow, mouth width, gaze) mean what they mean in faces.js, so the engine's change
 // clocks, anticipation, blinks and face gates read them; `x` carries what only s2 draws:

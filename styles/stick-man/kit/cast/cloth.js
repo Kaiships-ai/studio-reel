@@ -99,7 +99,7 @@ const _v = new THREE.Vector3(), _ab = new THREE.Vector3(), _av = new THREE.Vecto
 // a step of where it was.
 // Measured (tools/gates/cordjump.mjs, every motion-lib clip on every body it plays on, the real rig in the real hoodie): the
 // most a clip travels in a frame is 0.23 m, its largest change of travel 0.16 m, its largest turn 17.8 deg; the cuts it
-// must catch moved the wearer 2.67-3.51 m (s4 f816, s5 f1210, s6 f1633, f1662). Hot Money ep01 r2 s6: the
+// must catch moved the wearer 2.67-3.51 m (s4 f816, s5 f1210, s6 f1633, f1662). A case: the
 // bank cuts moved the wearer 3.5 m between two frames; eased across in 8 sub-steps, the cord was flung sideways and shook
 // for 15 frames. A cut that moves the wearer less than JUMP_D is eased across, as a move is.
 export const JUMP_D = 1.0, JUMP_M = 0.5, JUMP_FAR = 1.5, JUMP_TURN = Math.PI / 2;

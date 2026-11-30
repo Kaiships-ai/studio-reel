@@ -29,7 +29,7 @@ export const MOTION_POSES = {};
 // life: the moving hold (acting.js holdLife), 0 = off, 0.5 = holdLife as written, 1 = twice that (up to 2). The default 0.75 is
 // the lowest dose a blind panel picked over a statue hold in 6 of 6 pairs with no jitter call (30 f at 30 fps)
 export const STYLE = { exaggeration: 0.5, timing: 0.5, squash: 0.5, anticipation: 0.5, followThrough: 0.5, slowInOut: 0.5, arcs: 0.5, secondary: 0.5, life: 0.75 };
-// named doses. kaiships: the dose Kai chose for the stick-man films (stage 2 · 2.0b, 2026-11-12): strong exaggeration for
+// named doses. kaiships: the dose chosen for the stick-man films: strong exaggeration for
 // a phone screen, smooth on ones, crisp ends, a clean frame. real / verse: the two ends it was compared against.
 export const STYLE_PRESETS = {
   kaiships: { exaggeration: 0.75, timing: 0.60, squash: 0.50, anticipation: 0.70, followThrough: 0.55, slowInOut: 0.45, arcs: 0.70, secondary: 0.35 },

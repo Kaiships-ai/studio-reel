@@ -95,7 +95,7 @@ const STYLES = {
 export const HAIR_DRAFTS = ['bob', 'long', 'braids', 'lob', 'mullet'];
 export const HAIR_STYLES = Object.keys(STYLES).filter(s => !HAIR_DRAFTS.includes(s));
 export const styleOf = style => STYLES[style];
-// where a style shows its scalp by design: only what it declares (st.bare); a parting is never declared skin
+// where a style shows its scalp by design: only what it declares (st.bare); a parting is never declared skin: a groove cut to the white head reads as a seam on a bowed head
 export const bareOf = st => [...(st.bare || [])];
 // a style's scalp field (d -> { r, k }, k = 1 where hair grows, less on its hairline wall, which tucks under the skin): for measures
 export const scalpField = (style, patch) => scalp({ ...STYLES[style], ...patch });

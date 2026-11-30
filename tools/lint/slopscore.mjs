@@ -45,5 +45,9 @@ for (const f of mine) {
 }
 const counts = Object.fromEntries(Object.entries(hits).map(([k, v]) => [k, v.length]));
 const list = process.argv.indexOf('--list');
-if (list > 0) console.log(hits[process.argv[list + 1]].join('\n'));
+if (list > 0) {
+  const rows = hits[process.argv[list + 1]];
+  if (!rows) { console.error(`--list needs one of: ${Object.keys(hits).join(', ')}`); process.exit(2); }
+  console.log(rows.join('\n'));
+}
 else console.log(JSON.stringify({ files: mine.length, ...counts, total: Object.values(counts).reduce((a, b) => a + b, 0) }, null, 1));

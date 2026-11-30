@@ -806,7 +806,7 @@ async function buildAct(R, X) {
       if (h) out.cross.push({ what: k, through: h.object.name || h.object.parent?.name || 'set', d: +d.toFixed(3), at: toB(h.point).map(x => +x.toFixed(3)) });
     }
     crossPrev = { f, pts: now, where };
-    // lights within 4 m of a figure. `carried`:
+    // lights within 4 m of a figure (valuegate 'light rides a figure'). `carried`:
     // the light sits on a visible object (a hand prop, a car, a gun's flash, a lamp fixture: a group between it and the act's
     // group that holds a visible mesh); a light hung straight off the act with nothing to show for it is an invisible key
     out.px = [width, height];

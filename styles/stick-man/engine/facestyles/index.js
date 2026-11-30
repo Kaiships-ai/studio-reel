@@ -1,5 +1,5 @@
 // The film's face style (reel.js faceStyle). s2, the rubber face, is the kit's default,
-// and since 25/11 the only one this studio draws: every face is in the H2 V2.1 style, no dot eyes. 'kit' (the old dot-eye
+// and the only one this studio draws: every face is in the H2 V2.1 style, no dot eyes. 'kit' (the old dot-eye
 // faces) is retired here and draws s2 with a warning, so a posted film that named it still renders; the buyer pack keeps
 // the dot faces (kit.manifest [stick_edit] empties RETIRED there).
 const STYLES = { kit: null, s2: () => import('./s2.js') };

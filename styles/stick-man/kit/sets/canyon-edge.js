@@ -3,7 +3,7 @@
 // the rival's PURPLE line (x = RX, tight rails, no gaps, purple sleepers) on the lip side, then the drop into the canyon:
 // when the purple line buckles it has nowhere to go but over the lip. Blender metres. Look: EDGE_LOOK (the approved
 // "canyon colour": afternoon sun, blue sky, saturated red-orange wall, violet shade); heat reads through the props.
-// setOpts.sky: 'day' (default, the approved look) | 'noon' | 'flat'
+// setOpts.sky: 'day' (default, the approved look) | 'noon' | 'flat' (alternates kept for other reels)
 // Story props (K.anim; keys via `set` beats):
 //   joint   hero joint on the blue right rail at y = 0: gap 0..1 (1 = 4 cm, 0 = touching), heat 0..1, light 0..1 (warm fill under a train)
 //   rtrack  the purple line: buckle 0..1 (a sideways snake, 1.4 m at 1 over 22 m round y = BK), heat 0..1
