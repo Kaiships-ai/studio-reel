@@ -157,7 +157,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
         ...(m.kind === 'light' ? { at: win, ...(held ? { held } : {}) } : {}), frames: [a, b] });
     }
     const side = T.has('frame') ? H2.SIDE : 0;
-    direct.push({ at: { f: a }, b, intent: l.size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam: camera(move && ['MCU', 'CU', 'MS'].includes(l.size) ? 'FS' : l.size, subj, { win: w, prop: p, framing, side }) });
+    const at0 = promises.filter(q => q.line === l.id && (q.kind === 'dark' || q.kind === 'light') && q.f != null).map(q => q.f), still = at0.length ? Math.min(...at0) - 3 : 0;   // the camera is still by then
+    direct.push({ at: { f: a }, b, still, intent: l.size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam: camera(move && ['MCU', 'CU', 'MS'].includes(l.size) ? 'FS' : l.size, subj, { win: w, prop: p, framing, side }) });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
@@ -166,10 +167,10 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0) : [];
   const setOpts = A => ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
-  // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b` was only for the flight
+  // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b`, `still` are only for the flight
   const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
-    if (!T.has('camera')) return ds.map(({ b, ...d }) => d);
-    return H2.flight(ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam })), A.frames[0], A.frames[1]); };
+    if (!T.has('camera')) return ds.map(({ b, still, ...d }) => d);
+    return H2.flight(ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still })), A.frames[0], A.frames[1]); };
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,

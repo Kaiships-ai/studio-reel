@@ -35,16 +35,19 @@ export const SIDE = 0.3;   // the camera's sideways offset per metre of distance
 
 // one camera per act: each line's framing eases in from where the last line's push ended (a glide of `glide` frames, no
 // overshoot: a smoothstep blend of position, aim and lens, never a spline that swings past either end), then pushes in by
-// `push` of the way to the aim until the line ends. shots: [{ a, b, cam }] in frame order, cam = { pos, aim, lens }.
+// `push` of the way to the aim until the line ends. shots: [{ a, b, cam, still? }] in frame order, cam = { pos, aim, lens }.
+// still: the frame a line's promised change lands on (lights out, a window on): the glide ends by it and the camera holds
+// still through the line (no push), so the change
+// reads as the picture changing, not the camera (the words-have-pictures gate measured a pushing camera as lights coming on).
 // One `direct` entry a frame, cut: 'cut' on each (as flyCam writes them): the picture never jumps inside an act.
 const ease = u => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
 const mix3 = (p, q, u) => p.map((v, k) => +(v + (q[k] - v) * u).toFixed(4));
 export function flight(shots, F0, F1, { push = 0.1, glide = 20 } = {}) {
-  const end = s => ({ pos: mix3(s.cam.pos, s.cam.aim, push), aim: s.cam.aim, lens: s.cam.lens }), out = [];
+  const end = s => ({ pos: s.still ? s.cam.pos : mix3(s.cam.pos, s.cam.aim, push), aim: s.cam.aim, lens: s.cam.lens }), out = [];
   for (let f = F0; f <= F1; f++) {
     let i = shots.findIndex((s, k) => f >= s.a && (k + 1 === shots.length || f < shots[k + 1].a)); if (i < 0) i = 0;
     const s = shots[i], b = i + 1 < shots.length ? shots[i + 1].a : F1 + 1, from = i ? end(shots[i - 1]) : s.cam, to = end(s);
-    const g = i ? Math.min(glide, (b - s.a) / 2) : 0, u = f - s.a < g ? ease((f - s.a) / g) : 1, w = ease((f - s.a) / Math.max(1, b - 1 - s.a));
+    const g = i ? Math.max(1, Math.min(glide, (b - s.a) / 2, s.still ? s.still - s.a : 1e9)) : 0, u = f - s.a < g ? ease((f - s.a) / g) : 1, w = s.still ? 0 : ease((f - s.a) / Math.max(1, b - 1 - s.a));
     const at = { pos: mix3(s.cam.pos, to.pos, w), aim: s.cam.aim, lens: s.cam.lens }, cam = u < 1 ? { pos: mix3(from.pos, at.pos, u), aim: mix3(from.aim, at.aim, u), lens: +(from.lens + (at.lens - from.lens) * u).toFixed(3) } : at;
     out.push({ at: { f }, intent: 'flight', why: 'h2 template: one camera through the act', cut: 'cut', drift: 0, cam });
   }
