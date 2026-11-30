@@ -8,13 +8,14 @@ import { ledgerFaults, codeFaults, current, relock, shaOf, LOCK, APPROVALS } fro
 
 const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8')), approvals = JSON.parse(fs.readFileSync(APPROVALS, 'utf8')), cur = current();
 const GAP = 'handgrip.limits.json#/GAP_CM', page = 'https://claude.ai/artifact/example';
-const with_ = (id, v) => ({ ...cur, [id]: v });
+// the cases start from the pinned values, so they hold on a branch that tightened a limit
+const pinned = Object.fromEntries(Object.entries(lock.limits).map(([k, e]) => [k, e.value]));
+const with_ = (id, v) => ({ ...pinned, [id]: v });
 const ids = fs => fs.map(f => f.limit);
 
 test('the repo: every limit is pinned, none looser, the gates read their limits from their files', async () => {
   assert.deepEqual(ledgerFaults(lock, cur, approvals), []);
   assert.deepEqual(await codeFaults(cur), []);
-  assert.equal(lock.limits[GAP].value, 1.5);
   assert.deepEqual(Object.keys(lock.limits).sort(), Object.keys(cur).sort(), 'the lock covers every limit leaf');
 });
 
@@ -49,17 +50,17 @@ test('the lock edited by hand fails, its value or its direction', () => {
 });
 
 test('a dropped limit, a new accepted clip and an unpinned limit fail; --write pins what passes', () => {
-  const { [GAP]: _, ...dropped } = cur;
+  const { [GAP]: _, ...dropped } = pinned;
   assert.match(ledgerFaults(lock, dropped, approvals)[0].why, /dropped \(was 1\.5\)/);
   assert.deepEqual(ledgerFaults(lock, dropped, [{ limit: GAP, from: 1.5, to: null, page, by: 'Kai' }]), []);
   const acc = 'compat-limits.json#/accepted/clips/Move_Run_Loop/cm';
   assert.match(ledgerFaults(lock, with_(acc, 9), approvals)[0].why, /lets more pass/);
   assert.match(ledgerFaults(lock, with_('compat-limits.json#/clip/NEW_MM', 1), approvals)[0].why, /not in the ledger/);
   assert.deepEqual(ledgerFaults(relock(with_(GAP, 1.2)), with_(GAP, 1.2), []), [], 'relocked at the tighter value');
-  assert.deepEqual(ids(ledgerFaults(relock(with_(GAP, 1.2)), cur, [])), [GAP], 'back to 1.5 from a pinned 1.2 is a loosening');
+  assert.deepEqual(ids(ledgerFaults(relock(with_(GAP, 1.2)), with_(GAP, 1.5), [])), [GAP], 'back to 1.5 from a pinned 1.2 is a loosening');
 });
 
 test('a gate whose in-code limit is not its file\'s fails', async () => {
-  const f = await codeFaults(with_(GAP, 1.2));
-  assert.equal(f.length, 3); assert.match(f[0].why, /handgrip\.mjs GAP_CM is 1\.5, the file says 1\.2/);
+  const f = await codeFaults({ ...cur, [GAP]: cur[GAP] + 0.9 });
+  assert.equal(f.length, 3); assert.match(f[0].why, /handgrip\.mjs GAP_CM is [\d.]+, the file says [\d.]+: a gate reads its limits/);
 });
