@@ -173,7 +173,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
       if (m.kind === 'prop') { p = [r2(pos.x + (placed.length % 2 ? -1.0 : 1.0)), r2(pos.y - 0.1), 0]; placed.push([m.name, p[0], p[1], 0, l.id]); }
       promises.push({ line: l.id, kind: m.kind, ...(m.word ? { word: m.word, f } : {}), ...(m.kind === 'prop' ? { name: m.name, at: [p[0], p[1], 0], h: PROP_H[m.name] } : {}),
         ...(m.kind === 'light' ? { at: wo ? wo.win : win, ...(held ? { held } : {}) } : {}),
-        ...(wo && m.kind === 'dark' ? { src: Wd.practicals, srcR: 0.7 } : {}), ...(wo && m.kind === 'light' ? { src: [[wo.win[0], wo.win[1], wo.win[2] + 0.2]], srcR: 0.6 } : {}), frames: [a, b] });
+        ...(wo && m.kind === 'dark' ? { src: Wd.practicals, srcR: Wd.srcR ?? 0.7 } : {}), ...(wo && m.kind === 'light' ? { src: [[wo.win[0], wo.win[1], wo.win[2] + 0.2]], srcR: 0.6 } : {}), frames: [a, b] });
     }
     const side = T.has('frame') ? H2.SIDE : 0;
     const at0 = promises.filter(q => q.line === l.id && (q.kind === 'dark' || q.kind === 'light') && q.f != null).map(q => q.f), still = at0.length ? Math.min(...at0) - 3 : 0;   // the camera is still by then
