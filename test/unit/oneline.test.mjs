@@ -118,3 +118,21 @@ test('template h2: no layers is the plain street; all layers fly one camera an a
   const L9 = h2.promises.find(q => q.kind === 'light'), D9 = acts[1].direct.filter(d => d.at.f >= L9.f - 1 && d.at.f <= L9.f + 15);
   assert.ok(D9.every(d => JSON.stringify(d.cam) === JSON.stringify(D9[0].cam)), 'the camera holds still while the window lights');
 });
+
+test('world layer: an act per world, a dissolve between, the lead restarts at x 0, a dark promise names its lamps, no world comes back', async () => {
+  const { WORLDS } = await import('../../styles/stick-man/kit/templates/worlds.js');
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.people = i === 0 ? 2 : 0; });
+  assert.deepEqual(validate(P, F, { worlds: true }), []);
+  const B = buildFilm(P, words(P), 'w', 30, ['light', 'frame', 'camera', 'world']);
+  assert.deepEqual(B.acts.map(a => a.state), ['city', 'home', 'hall']);
+  assert.equal(B.data[1].show[0].dissolve, 10); assert.equal(B.data[1].setModule, '/styles/stick-man/kit/sets/worlds.js'); assert.equal(B.data[1].setOpts.world, 'home');
+  assert.equal(B.data[1].anim.you[0].pos[0], 0);
+  assert.ok(B.data[0].cast.p1 && B.data[0].cast.p2 && !B.data[1].cast.p1);
+  const dark = B.promises.find(p => p.kind === 'dark'); assert.deepEqual(dark.src, WORLDS.home.practicals); assert.equal(B.data[1].setOpts.blackoutF, dark.f);
+  const light = B.promises.find(p => p.kind === 'light'); assert.equal(light.src.length, 1); assert.deepEqual(B.data[2].setOpts.win, light.at);
+  const back = plan(); back.lines.forEach((l, i) => { l.world = i % 2 ? 'city' : 'home'; });
+  assert.ok(validate(back, F, { worlds: true }).some(e => /comes back/.test(e)));
+  const nat = plan(); nat.lines.forEach(l => { l.world = 'nature'; });
+  assert.ok(validate(nat, F, { worlds: true }).some(e => /needs a world that allows it/.test(e)));
+  assert.ok(!B.files['reel.js'].includes('street.js') && B.files['reel.js'].includes('templates/worlds.js'));
+});

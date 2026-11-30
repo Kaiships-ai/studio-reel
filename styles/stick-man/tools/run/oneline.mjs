@@ -28,6 +28,7 @@ const { format: F, error } = readFormat(A.format);
 if (A.template && A.template !== 'h2') { console.error(`no template "${A.template}" (h2)`); process.exit(2); }
 const TPL = A.layers != null ? A.layers.split(',').filter(Boolean) : A.template ? LAYERS : [];
 if (TPL.some(l => !LAYERS.includes(l))) { console.error(`--layers: ${LAYERS.join(', ')}`); process.exit(2); }
+const WO = { worlds: TPL.includes('world') };   // the world layer: a place per beat, picked by the one model call
 const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
 
@@ -61,13 +62,13 @@ function ask(text) {
 }
 const plan = stage('script', () => {
   if (A.plan) return JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8'));
-  const P = prompt(LINE, F); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
+  const P = prompt(LINE, F, WO); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
   let reply = ask(P), plan = null, faults;
-  try { plan = parseReply(reply); faults = validate(plan, F); } catch (e) { faults = [`the reply is not JSON: ${e.message}`]; }
+  try { plan = parseReply(reply); faults = validate(plan, F, WO); } catch (e) { faults = [`the reply is not JSON: ${e.message}`]; }
   if (faults.length) {   // one repair call, never more
     console.log(`[oneline] plan faults, one repair call:\n  ${faults.join('\n  ')}`); LOG.repair = faults;
     reply = ask(`${P}\n\nYour last reply:\n${reply}\n\nIt has these faults; fix every one and reply with the whole JSON again:\n- ${faults.join('\n- ')}`);
-    plan = parseReply(reply); faults = validate(plan, F);
+    plan = parseReply(reply); faults = validate(plan, F, WO);
     if (faults.length) throw new Error(`the plan still has faults after one repair:\n  ${faults.join('\n  ')}`);
   }
   return plan;

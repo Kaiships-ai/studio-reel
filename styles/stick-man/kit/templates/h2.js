@@ -16,7 +16,7 @@
 //           cafe table, a manhole, puddles), so the background reads detailed like H2's lot and the rick clips
 // Pure data and functions (no three): oneline-plan.mjs imports it in node, a film's reel.js imports LOOKS in the page.
 
-export const LAYERS = ['light', 'frame', 'camera', 'set'];
+export const LAYERS = ['light', 'frame', 'camera', 'set', 'world'];   // world: a place per beat (kit/templates/worlds.js), round 2
 
 const FINISH = { ao: 0.7, aoRadius: 0.6, shadowRadius: 1.2, sat: 1.15, con: 1.1, vig: 0.2, bloom: 0.45, hot: 0.3, ink: 2.1, shafts: 0, mblur: { px: 34, k: 0.45 } };
 export const LOOKS = {

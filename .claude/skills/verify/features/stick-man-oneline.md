@@ -13,6 +13,10 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - Template h2 (`--template h2`, `--layers light,frame,camera,set` for an A|B, `--size 360x640`): `kit/templates/h2.js`, the
   light, framing, one-camera-an-act glide and street dressing taken from Hot Money Ep1 H2 V2.1; without the flag the draft is
   the plain street, byte for byte. Its sun travels down (`light.sunDir`); the street's own `SUN_DIR` points up (no sunlight).
+- World layer (`--template h2` includes `world`): one place per story beat from `kit/templates/worlds.js` (home, city,
+  office, nature, hall, ruins, rooftop: own palette, practical lights, props), built by `kit/sets/worlds.js`; the model picks
+  `world` and `people` per line; the lead restarts at x 0 in each world, worlds change by a 10-frame dissolve, a dark or light
+  promise carries `src` (the world's lamps) and `pictures.mjs` reads those pixels, not the frame's warm share.
 - Beside the rick clips: `tools/gates/rickbar.py <mp4...> --bar <rows of the refs>` measures luma, colour, detail, cuts and
   colour script and says in / low / high against the rick clips' band (a measure, not a stagegate gate).
 - Music: `tools/run/bed.py` (eerie / sad / upbeat at -26 LUFS); `mix.py --music-stem` brings a stem off -26 +-2 LUFS to -26.
