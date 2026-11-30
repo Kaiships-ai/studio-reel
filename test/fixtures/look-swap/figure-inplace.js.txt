@@ -1,4 +1,4 @@
-// engine/figure.js as it was at a4eb4e01, before the swap (PR8): its commit wore the new hair in place (S.wearHair disposes
+// engine/figure.js as it was (kept as .txt: not a module of the repo, codescore makeStickFiles) at a4eb4e01, before the swap (PR8): its commit wore the new hair in place (S.wearHair disposes
 // the old hair as it goes) and its catch could throw. stick-look-swap.test.mjs runs its fault sweep on this copy as the control.
 // A stick-man figure built from a Look (engine/figure/look.js) and a catalog (kit/cast/catalog.js), and changed in place.
 //   const fig = createFigure(look, CATALOG)          fig.root goes in the scene; fig.S is the bare figure (bareStick) inside it (a

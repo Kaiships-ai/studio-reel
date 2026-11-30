@@ -7,7 +7,7 @@
 //   before: ok false; the same fig.S, objects, hair, Look and fingerprint, the cache counts as they were, nothing live disposed
 //   after:  ok true; the fingerprint of a fresh build of the new Look, the cache counts of a clean apply, nothing of it disposed
 // and the cache counts back to where they started once the figure is disposed. The control runs the same sweep on figure.js
-// as it was before the swap (test/fixtures/look-swap/figure-inplace.js): it must fail. LOOK_SWAP_PROOF=<file> writes the table.
+// as it was before the swap (test/fixtures/look-swap/figure-inplace.js.txt): it must fail. LOOK_SWAP_PROOF=<file> writes the table.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -146,7 +146,7 @@ test('a throw at every call a look change makes leaves the figure as it was, or 
 test('control: the same sweep (a hair swap; LOOK_SWAP_ALL=1 every plan) on figure.js as it was, hair worn in place at commit, fails', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'look-swap-'));
   const engine = pathToFileURL(join(ROOT, 'styles/stick-man/engine/')).href;
-  const src = readFileSync(join(ROOT, 'test/fixtures/look-swap/figure-inplace.js'), 'utf8')
+  const src = readFileSync(join(ROOT, 'test/fixtures/look-swap/figure-inplace.js.txt'), 'utf8')
     .replace(/from '\.\/([^']+)'/g, (_, p) => `from '${engine}${p}'`).replace("from 'three'", `from '${import.meta.resolve('three')}'`);
   writeFileSync(join(dir, 'figure.mjs'), src);
   const old = await import(pathToFileURL(join(dir, 'figure.mjs')).href);

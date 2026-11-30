@@ -350,7 +350,7 @@
   ]
  },
  "test/unit/stick-look-swap.test.mjs": {
-  "secs": 4.4,
+  "secs": 4.1,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
@@ -358,7 +358,7 @@
    "styles/stick-man/kit",
    "styles/stick-man/motion-lib",
    "styles/stick-man/tools/gates",
-   "test/fixtures/look-swap/figure-inplace.js",
+   "test/fixtures/look-swap/figure-inplace.js.txt",
    "test/unit/hair-swap.mjs",
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-look-swap.test.mjs"

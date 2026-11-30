@@ -766,8 +766,7 @@ function makeStick(spec) {
   // (spec: the build a costume layer sizes itself from, kit/cast/wardrobe.js; parts.limbs: the drawn limb lines, root metres)
   const S = { root, spec, yaw: 0, hand: {}, parts: { head: headSolid, torso, toes, ankles, hands, face, marks: FR.group, hair: hairG, limbs: Object.fromEntries(Object.entries(limbs).map(([k, t]) => [k, t.mesh])) }, xmarks: [], props: {}, wornShell: first.wornShell };
   S.stageHair = fns => stageHair(hairG, fns); S.dropHair = st => disposeTree(st.group); S.bakeHair = fns => S.wearHair(S.stageHair(fns));
-  S.swapHair = st => { const old = swapHair(hairG, st); S.wornShell = st.wornShell; neckBound = st.neckBound; S.spec = { ...S.spec, hair: st.fns }; delete S.neckLm; return old; };
-  S.wearHair = st => disposeTree(S.swapHair(st));
+  S.swapHair = st => { const old = swapHair(hairG, st); S.wornShell = st.wornShell; neckBound = st.neckBound; S.spec = { ...S.spec, hair: st.fns }; delete S.neckLm; return old; }; S.wearHair = st => disposeTree(S.swapHair(st));
   S.setBody = b => { S.spec = setBody(S.spec, b); ({ scale: SC = 1, headScale: HK = 1, legScale: LK = 1, kg: KG = 70 } = S.spec); LT = LIMB.thigh * LK; DROP = (1 - LK) * 2 * LIMB.thigh; if ('scale' in b) root.scale.setScalar(SC); skin0.copy(lin(...(S.spec.skin || HEAD_FLAT))); headSolid.material.color.copy(skin0); };
   const inv = new THREE.Matrix4();
 
