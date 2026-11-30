@@ -188,7 +188,7 @@ export async function build(stage, o = {}) {
     const srcX = [...W.practicals, ...(W.lightAt ? [W.lightAt] : []), ...(o.win ? [o.win] : [])].map(p => p[0]);
     const clear = (x, y, r, tall) => keep.every(([kx, ky, kr]) => Math.hypot(x - kx, y - ky) > r + kr) && (!tall || srcX.every(px => Math.abs(px - x) > 0.9));
     const one = (n, x, y, deg) => n.startsWith('piece:') ? piece(n.slice(6), [x, y, 0], deg, { s: 0.55 + 0.4 * q() }) : put(n, [x, y, 0], deg, { shadow: true });
-    for (const [band, list, y0, y1, step, tall] of [['fore', D.fore, -2.5, -1.5, 1.1, false], ['mid', D.mid, 1.2, 2.5, 1.3, true], ['back', D.back, 2.6, D.backY, 1.6, true]])
+    for (const [band, list, y0, y1, step, tall] of [['fore', D.fore, -2.5, -1.5, 0.8, false], ['mid', D.mid, 1.2, 2.5, 0.9, true], ['back', D.back, 2.6, D.backY, 1.1, true]])
       for (let x = -7.5 + q(); x < 14; x += step * (0.8 + 0.5 * q())) { const y = y0 + (y1 - y0) * q(), n = pick(list);
         if (clear(x, y, band === 'fore' ? 0.5 : 0.7, tall)) one(n, x, y, band === 'fore' ? q() * 360 : (q() - 0.5) * 50); }
   }

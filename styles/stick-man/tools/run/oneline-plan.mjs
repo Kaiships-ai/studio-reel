@@ -338,15 +338,17 @@ function heroShots(l, a, b, at, hero, first, others, SH = null) {
   if (SH) {   // beat layer: a view type a view, never the one before (a wide from above, a close-up, a high or low angle, a top-down insert)
     const view = (list, k) => { let v = list[SH[k] % list.length]; if (v === SH.prev) v = list[++SH[k] % list.length]; SH[k]++; SH.prev = v; return v; };
     if (first && n >= 70) { out.push({ a: t, cam: { pos: [r2(at[0] + 0.8), r2(at[1] - 5.4), 3.8], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 0.6], lens: 24 }, intent: 'wide' }); SH.prev = 'wide'; t = a + Math.round(Math.min(50, n * 0.35)); }
-    // a jump or startle: the high view from 3 m (its head stays in); the high wide establish is 24 deg down (cutgate C5: an eye-level
-    // establish made four takes in five one angle family, round 4 what-if)
-    const big = HERO_BIG.has(l.action), lv = big ? (SH.prev = 'high') : view(LEAD_VIEWS.filter(v => !(others && v === 'cu')), 'lead');
-    out.push({ a: t, cam: lv === 'mcu' ? mcu : leadCam(lv, ax, at[1], others, big || !!others), intent: lv });
+    // a jump or startle: the low view from 3.4 m (its head stays in, and a hat's brim never hides the face as it did from above: round 4
+    // pov "pops"); the high wide establish is 24 deg down (cutgate C5: an eye-level establish made four takes in five one family)
+    const big = HERO_BIG.has(l.action), lv = big ? (SH.prev = 'low') : view(LEAD_VIEWS.filter(v => !(others && v === 'cu')), 'lead');
+    out.push({ a: t, cam: lv === 'mcu' ? mcu : leadCam(lv, ax, at[1], others, !!others, big), intent: lv });
     const insA = b - Math.max(32, Math.round(n * 0.4));
     // top-down only on a small thing (a phone, a radio, flowers): a bench or a fridge from above is a flat slab (round 4)
     if (l.insert !== false && insA - t >= 26) { const iv = hero.h > 1.0 || Math.max(hero.w, hero.d) > 0.8 ? 'side' : view(INSERT_VIEWS, 'ins');
       const top = { pos: [r2(hx - 0.1 * dist), r2(hy - hero.d / 2 - 0.45 * dist), r2(hz + hero.h + 0.85 * dist)], aim: [r2(hx), r2(hy), r2(hz + 0.6 * hero.h)], lens: 35 };
-      out.push({ a: insA, cam: iv === 'top' ? top : ins, intent: `insert ${iv}`, insert: true }); SH.prev = iv; }
+      // a big thing (a fridge, a bench) whole with what is round it, never its top metre filling the frame (round 4: a blank fridge door)
+      const D2 = Math.max(1.5 * hero.h, 1.2 * hero.w), whole = !tall && iv === 'side' && (hero.h > 1.0 || Math.max(hero.w, hero.d) > 0.8) ? { pos: [r2(hx - 0.3 * D2), r2(hy - hero.d / 2 - D2), r2(hz + 0.55 * hero.h + 0.1)], aim: [r2(hx), r2(hy), r2(hz + 0.5 * hero.h)], lens: 35 } : null;
+      out.push({ a: insA, cam: iv === 'top' ? top : whole || ins, intent: `insert ${iv}`, insert: true }); SH.prev = iv; }
     return out.map((s, i) => ({ ...s, b: i + 1 < out.length ? out[i + 1].a : b }));
   }
   if (first && n >= 70) { out.push({ a: t, cam: est, intent: 'establish' }); t = a + Math.round(Math.min(50, n * 0.35)); }
@@ -362,12 +364,12 @@ export const INSERT_VIEWS = ['top', 'side'];
 /** the lead's camera for a view type: cu (the head ~22 % of the frame, at eye level), high (24 deg down, the floor in frame), low (from
  *  knee height up at the face); with people beside the lead the camera looks straight on (round 3: cutgate C4) and the high view
  *  stands back (round 4: from 2.1 m the heads of the people behind the lead sat on the top edge for 62 frames, cutgate C6) */
-export function leadCam(kind, ax, y, others = 0, wide = !!others) {
+export function leadCam(kind, ax, y, others = 0, wide = !!others, far = false) {
   const off = others ? 0 : 1;
   if (kind === 'cu') return { pos: [r2(ax + 0.2), r2(y - 1.7), 1.48], aim: [r2(ax), y, 1.46], lens: 38 };   // aimed above the head's centre: a hat's top stays in
   // 24 deg down at the head: steeper and a hat's crown hides the face (round 4: 40 deg showed only the beanie)
   if (kind === 'high') return wide ? { pos: [r2(ax), r2(y - 3.0), 2.55], aim: [r2(ax), y, 1.4], lens: 28 } : { pos: [r2(ax + 0.35 * off), r2(y - 2.1), 2.2], aim: [r2(ax), y, 1.25], lens: 30 };
-  if (kind === 'low') return { pos: [r2(ax + 0.3 * off), r2(y - (others ? 2.4 : 1.8)), 0.8], aim: [r2(ax), y, 1.3], lens: 28 };
+  if (kind === 'low') return { pos: [r2(ax + 0.3 * off), r2(y - (far ? 3.4 : others ? 2.4 : 1.8)), 0.8], aim: [r2(ax), y, far ? 1.45 : 1.3], lens: 28 };
   throw new Error(`no lead view "${kind}"`);
 }
 // a lead the plan leaves standing acts the line's face instead (stock-face standing beats under 25 %): points at the hero, reacts
