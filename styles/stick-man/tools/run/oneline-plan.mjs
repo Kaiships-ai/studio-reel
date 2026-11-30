@@ -220,10 +220,14 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     const size = move && ['MCU', 'CU', 'MS'].includes(lsz) ? 'FS' : WL && HIDES_FACE.has(l.action) && ['MS', 'MCU', 'CU'].includes(lsz) ? 'FS' : WL && darkLine && ['MCU', 'CU'].includes(lsz) ? 'MS' : lsz;
     // world layer: a walk or run is followed (the camera starts on the lead and ends on where the lead stops), never a fixed
     // frame the lead runs out of (round 2 office run: the lead left the frame at WS)
-    const track = WL && move && T.has('camera') && !w && !p ? camera(size, [pos.x, pos.y], { framing, side }) : null;
+    const track = WL && !HL && move && T.has('camera') && !w && !p ? camera(size, [pos.x, pos.y], { framing, side }) : null;
     // from near the lead's side, aimed 0.6 of the way to the lamp, lens 30: both inside (the lead ~13 deg off the axis, the half width 18 deg)
     // and the lamp 1.56x the area of a lens 24 (round 3: 0.457 % at lens 24 from the middle)
-    const dl = lightAt ? lightAt[0] - at[0] : 0, cam = lightAt && !move ? { pos: [r2(at[0] + 0.12 * dl), r2(at[1] - 5.2), 1.35], aim: [r2(at[0] + 0.6 * dl), 4.0, 1.4], lens: 30 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
+    // hero layer: a walk or run is framed whole from its middle (lens 28: the frame is 0.7 of the distance wide, the path + 1.4 m):
+    // the engine starts a walk ~1.3 s late and spreads it over the line, so a camera paced at 1.4 m/s ran ahead and lost the lead
+    // for 1 s (round 3 listicle, cutgate C4)
+    const moveCam = HL && move && !lightAt ? (D => ({ pos: [r2(subj[0] + 0.2 * D), r2(subj[1] - D), 1.45], aim: [r2(subj[0]), subj[1], 1.0], lens: 28 }))((move + 1.4) / 0.7) : null;
+    const dl = lightAt ? lightAt[0] - at[0] : 0, cam = moveCam ? moveCam : lightAt && !move ? { pos: [r2(at[0] + 0.12 * dl), r2(at[1] - 5.2), 1.35], aim: [r2(at[0] + 0.6 * dl), 4.0, 1.4], lens: 30 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
     direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
@@ -306,7 +310,9 @@ export const HERO_BIG = new Set(['Act_Jump_Once', 'React_Startle_Once']);
 /** the views of one still line: [{ a, b, cam, intent, insert? }] (rick: ~1.5-2 s a view; the flight glides between them) */
 function heroShots(l, a, b, at, hero, first, others) {
   const n = b - a, out = [], ax = at[0] + (others === 1 ? 0.25 : others ? 0.1 : 0), M = HERO_MCU, d = HERO_BIG.has(l.action) ? 3.4 : M.d;   // the people of the world in frame with the lead
-  const mcu = { pos: [r2(ax + 0.25 * d), r2(at[1] - d), M.z], aim: [r2(ax), at[1], M.aimZ], lens: M.lens };
+  // with people the camera looks straight on (no side offset): the offset turned the axis 14 deg off a reactor straight ahead of the
+  // camera, and its head sat on the frame edge for 1.3 s (round 3 listicle, cutgate C4)
+  const mcu = { pos: [r2(ax + (others ? 0.05 : 0.25) * d), r2(at[1] - d), M.z], aim: [r2(ax), at[1], M.aimZ], lens: M.lens };
   const est = { pos: [r2(at[0] + 0.6), r2(at[1] - 5.6), 1.75], aim: [r2(at[0] - 0.7), r2(at[1] + 1.2), 1.2], lens: 26 };
   // the insert frames at most the top metre of a tall prop (a fridge, a street light) from <= 2 m, a phone from 0.45 m (a third of the
   // frame); the camera stands on the prop's far side from the lead, so the lead never comes between (round 3: a hat filled the fridge's insert)
