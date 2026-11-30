@@ -121,8 +121,9 @@ function runTest(cwd, file, secs) {
   });
 }
 
-// A file whose every test skips (no ffmpeg, no browser) passes whatever the gate does: it is not used.
-const count = (out, k) => +(out.match(new RegExp(`^ℹ ${k} (\\d+)$`, 'm'))?.[1] ?? 0);
+// A file whose every test skips (no ffmpeg, no browser) passes whatever the gate does: it is not used. The summary
+// starts with ℹ (spec reporter) or # (tap, which older node picks when stdout is not a terminal).
+const count = (out, k) => +(out.match(new RegExp(`^(?:ℹ|#) ${k} (\\d+)$`, 'm'))?.[1] ?? 0);
 function baseline(b) {
   const tests = count(b.out, 'tests'), skipped = count(b.out, 'skipped') + count(b.out, 'todo');
   const state = b.timedOut ? 'slow' : b.code !== 0 ? 'fail' : tests && skipped >= tests ? 'skipped' : 'pass';
