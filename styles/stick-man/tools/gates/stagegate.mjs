@@ -35,17 +35,22 @@ const approvals = fs.existsSync(F('review/approvals.json')) ? JSON.parse(fs.read
 const mtime = p => fs.existsSync(F(p)) ? fs.statSync(F(p)).mtimeMs : 0;
 const TOUCH = Object.fromEntries((SPEC.touchpoints || []).map(t => [t.id, t]));
 const INDEPENDENT = /^(agent|person):/i;
-// tools on the gate contract, loaded once: a tool that imports defineGate -> its default export must be a defineGate gate
+// tools on the gate contract (a tool that imports defineGate: its default export must be a defineGate gate), loaded on
+// first use: a gate's module can be heavy (a reel loader, the face engine), and a stage runs only its own gates
 const GATE_OF = new Map();
-for (const r of Object.values(SPEC.gates).flatMap(g => g.run || []).concat(Object.values(local).flatMap(g => g.run || []))) {
-  const file = path.join(ROOT, 'styles/stick-man', r.tool);
-  if (GATE_OF.has(file) || !fs.existsSync(file) || !DEFINES_GATE.test(fs.readFileSync(file, 'utf8'))) continue;
-  const def = (await import(pathToFileURL(file).href)).default;
-  if (!isGate(def)) throw new Error(`${r.tool} imports defineGate but its default export is not a defineGate gate`);
-  GATE_OF.set(file, def);
+async function gateOf(file) {
+  if (!GATE_OF.has(file)) {
+    let def = null;
+    if (fs.existsSync(file) && DEFINES_GATE.test(fs.readFileSync(file, 'utf8'))) {
+      def = (await import(pathToFileURL(file).href)).default;
+      if (!isGate(def)) throw new Error(`${path.relative(path.join(ROOT, 'styles/stick-man'), file)} imports defineGate but its default export is not a defineGate gate`);
+    }
+    GATE_OF.set(file, def);
+  }
+  return GATE_OF.get(file);
 }
 async function runTool(r, args) {
-  const file = path.join(ROOT, 'styles/stick-man', r.tool), def = GATE_OF.get(file);
+  const file = path.join(ROOT, 'styles/stick-man', r.tool), def = await gateOf(file);
   if (!def) {
     const p = spawnSync(process.execPath, [file, ...args], { encoding: 'utf8' });
     const last = (p.stdout || p.stderr || '').trim().split('\n').at(-1) || '';
