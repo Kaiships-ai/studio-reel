@@ -34,6 +34,7 @@ test('the pre-push hook under git -c core.hooksPath=/abs fails preflight; contro
     mkdirSync(join(box, 'test'));
     const stub = f => `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(f)}, JSON.stringify(Object.keys(process.env).filter(k => k.startsWith('GIT_'))));`;
     writeFileSync(join(box, 'test/tier.mjs'), stub(seen)); writeFileSync(join(box, 'test/look-check.mjs'), stub(seenLook));
+    mkdirSync(join(box, 'styles/stick-man/tools/gates'), { recursive: true }); writeFileSync(join(box, 'styles/stick-man/tools/gates/ledger.mjs'), '');   // the limit ledger step: a stub that passes
     spawnSync('git', ['init', '-q'], { cwd: box, env: clean }); spawnSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: box, env: clean });
     const push = cfg => spawnSync(process.execPath, ['.githooks/pre-push'], { cwd: box, encoding: 'utf8', input: `refs/heads/x ${'1'.repeat(40)} refs/heads/x ${'0'.repeat(40)}\n`,
       env: { ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_DIR: join(box, '.git'), GIT_CONFIG_PARAMETERS: cfg } });
