@@ -101,4 +101,4 @@ export default gate;
 // rows -> the Verdict (lib/gate.mjs): { state, ok, nothing, faults, checked, unmeasured, gaps, limits, versions }
 export const handgrip = (rows, opts) => runGate(gate, rows, opts);
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) process.exit(cli(gate, process.argv.slice(2)));
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) process.exit(await cli(gate, process.argv.slice(2)));

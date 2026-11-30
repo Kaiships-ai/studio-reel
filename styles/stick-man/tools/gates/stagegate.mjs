@@ -44,14 +44,14 @@ for (const r of Object.values(SPEC.gates).flatMap(g => g.run || []).concat(Objec
   if (!isGate(def)) throw new Error(`${r.tool} imports defineGate but its default export is not a defineGate gate`);
   GATE_OF.set(file, def);
 }
-function runTool(r, args) {
+async function runTool(r, args) {
   const file = path.join(ROOT, 'styles/stick-man', r.tool), def = GATE_OF.get(file);
   if (!def) {
     const p = spawnSync(process.execPath, [file, ...args], { encoding: 'utf8' });
     const last = (p.stdout || p.stderr || '').trim().split('\n').at(-1) || '';
     return { ok: p.status === 0, why: p.status === 0 ? last : `exit ${p.status}: ${last}`, verdict: p.status === 0 ? null : last.match(/\b(FAIL|PARTIAL)\b/)?.[1] };   // printed text: tools not on the contract yet
   }
-  const e = evaluate(def, args);
+  const e = await evaluate(def, args);
   if (!e.verdict) return { ok: false, why: `UNMEASURED: ${(e.error || e.usage).split('\n')[0]}`, verdict: 'UNMEASURED' };
   const v = e.verdict;
   return { ok: v.ok, why: `${v.state}: ${def.summary(v)}${v.gaps.length ? ` (${v.gaps.length} frames with a stale measure version)` : ''}`, verdict: v.ok ? null : v.state };
@@ -80,13 +80,13 @@ try { book = bookText ? JSON.parse(bookText) : {}; if (!book || typeof book !== 
 catch (e) { console.warn(`! review/.fresh.json is unreadable (${e.message}): treated as no record, rewritten on this run`); book = {}; }
 const front = txt => Object.fromEntries((txt.match(/^(?:[a-z]+: .*\n)+/i)?.[0] || '').trim().split('\n').filter(Boolean).map(l => [l.split(':')[0].trim(), l.slice(l.indexOf(':') + 1).trim()]));
 
-function checkGate(id) {
+async function checkGate(id) {
   const g = SPEC.gates[id]; if (!g) throw new Error(`no gate ${id} in GATES.json`);
   const ev = [...(g.evidence || []), ...(local[id]?.evidence || [])], runs = [...(g.run || []), ...(local[id]?.run || [])];
   const rows = [];
   for (const r of runs) {
     const args = r.args.map(a => a.replace('{film}', DIR));
-    const t = runTool(r, args), what = `${path.basename(r.tool)} ${r.args.slice(1).join(' ')}`.trim();
+    const t = await runTool(r, args), what = `${path.basename(r.tool)} ${r.args.slice(1).join(' ')}`.trim();
     rows.push(r.advisory ? { kind: 'advisory', what, ok: true, why: `${t.ok ? 'PASS' : 'advisory only'}: ${t.why}`, verdict: t.verdict } : { kind: 'measured', what, ok: t.ok, why: t.why, verdict: t.verdict });
   }
   // the film's run logs only grow (logline.mjs): one written over fails every gate until its lines are back
@@ -110,7 +110,7 @@ function checkGate(id) {
 }
 
 const ids = which === 'all' ? (SPEC.order || Object.keys(SPEC.gates)) : [which];
-const res = ids.map(checkGate);
+const res = []; for (const id of ids) res.push(await checkGate(id));
 fs.mkdirSync(F('review'), { recursive: true });
 const bookOut = JSON.stringify(book, null, 1) + '\n';
 if (bookOut !== bookText && (bookText || Object.keys(book).length)) fs.writeFileSync(BOOK, bookOut);
