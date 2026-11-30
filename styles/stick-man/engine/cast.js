@@ -644,7 +644,8 @@ function armDirs(a, sg) {
 // builder that throws takes the staged group down with it; wearHair puts a staged group on, the old hair disposed. On a
 // figure (makeStick), the hair and hats swapped as a fresh build with spec.hair = fns would have them, the next pose placing
 // them: S.stageHair(fns) builds them off the figure (a wardrobe tucks them there), S.wearHair(staged) puts them on and cannot
-// fail, S.dropHair(staged) lets them go, S.bakeHair(fns) is the two in one
+// fail (S.swapHair(staged) the same, handing back the old hair undisposed), S.dropHair(staged) lets them go, S.bakeHair(fns)
+// is the two in one
 // a part-cache geometry (never written: cast.js ownGeometry) -> its crown bins at the head-space matrix it was last staged at:
 // a hair worn again is not binned again (a toon hair's 0.1-0.3 M vertices, 30 ms of a click on the Tủ)
 const CROWNS = new WeakMap(), _cv = new THREE.Vector3();
@@ -668,10 +669,23 @@ function stageHair(hairG, fns) {
     const I = o.geometry.index; for (let i = 0; i < (I ? I.count : P.count); i += 3) sheets.push([0, 1, 2].map(j => at(I ? I.getX(i + j) : i + j))); });
   return { group, fns, wornShell: headWear(crown, sheets, HA, HB, { grid }), neckBound };
 }
-function wearHair(hairG, staged) {
-  for (const o of [...hairG.children]) { hairG.remove(o); disposeTree(o); }
-  for (const o of [...staged.group.children]) hairG.add(o);
-  hairG.updateMatrixWorld(true);
+// o put under p at index i (null p: taken out) by the parent and children fields alone: no add or remove, no events, nothing
+// that can throw. What a restore uses, so the scene graph's methods whose throw it undoes cannot stop it (engine/figure.js)
+export function reparent(o, p, i = p?.children.length) {
+  const q = o.parent; if (q) { const j = q.children.indexOf(o); if (j >= 0) q.children.splice(j, 1); }
+  o.parent = p ?? null; if (p) p.children.splice(Math.min(i, p.children.length), 0, o);
+}
+// the staged hair moved onto hairG and the old moved off into a group of its own, references only (nothing disposed, no
+// builder called): the caller disposes what it returns once the swap stands (engine/figure.js retires it after its commit).
+// All or nothing: a throw on the way puts every child back where it was (hairG's in their order, the staged group's)
+function swapHair(hairG, staged) {
+  const old = new THREE.Group(), was = [...hairG.children], next = [...staged.group.children];
+  try {
+    for (const o of was) old.add(o);
+    for (const o of next) hairG.add(o);
+    hairG.updateMatrixWorld(true);
+  } catch (e) { next.forEach((o, i) => reparent(o, staged.group, i)); was.forEach((o, i) => reparent(o, hairG, i)); throw e; }
+  return old;
 }
 // from the end of a build on: a repainted torso, or anything on the figure but a hand prop, is a costume put on it. A costume
 // keeps the girth it was put on at and is never taken off, so setGirth refuses a dressed figure (build it again instead)
@@ -738,7 +752,7 @@ function makeStick(spec) {
   // hair and hats: one group fixed to the head
   const hairG = new THREE.Group(); head.add(hairG);
   hairG.position.y = HAT_LIFT; hairG.updateMatrix(); hairG.matrixAutoUpdate = false;
-  let first; try { first = stageHair(hairG, spec.hair || []); } catch (e) { disposeTree(root); throw e; } wearHair(hairG, first); let neckBound = first.neckBound;
+  let first; try { first = stageHair(hairG, spec.hair || []); } catch (e) { disposeTree(root); throw e; } swapHair(hairG, first); let neckBound = first.neckBound;
 
   const limbs = { armL: new Tube(16, LIMB_R), armR: new Tube(16, LIMB_R), legL: new Tube(18, LIMB_R), legR: new Tube(18, LIMB_R) };
   // hand mitt: reference hands are ~0.10 W across, about twice the arm line
@@ -761,7 +775,7 @@ function makeStick(spec) {
   // (spec: the build a costume layer sizes itself from, kit/cast/wardrobe.js; parts.limbs: the drawn limb lines, root metres)
   const S = { root, spec, yaw: 0, hand: {}, parts: { head: headSolid, torso, toes, ankles, hands, face, marks: FR.group, hair: hairG, limbs: Object.fromEntries(Object.entries(limbs).map(([k, t]) => [k, t.mesh])) }, xmarks: [], props: {}, wornShell: first.wornShell };
   S.stageHair = fns => stageHair(hairG, fns); S.dropHair = st => disposeTree(st.group); S.bakeHair = fns => S.wearHair(S.stageHair(fns));
-  S.wearHair = st => { wearHair(hairG, st); S.wornShell = st.wornShell; neckBound = st.neckBound; S.spec = { ...S.spec, hair: st.fns }; delete S.neckLm; };
+  S.swapHair = st => { const old = swapHair(hairG, st); S.wornShell = st.wornShell; neckBound = st.neckBound; S.spec = { ...S.spec, hair: st.fns }; delete S.neckLm; return old; }; S.wearHair = st => disposeTree(S.swapHair(st));
   S.setBody = b => { S.spec = setBody(S.spec, b); ({ scale: SC = 1, headScale: HK = 1, legScale: LK = 1, kg: KG = 70 } = S.spec); LT = LIMB.thigh * LK; DROP = (1 - LK) * 2 * LIMB.thigh; if ('scale' in b) root.scale.setScalar(SC); skin0.copy(lin(...(S.spec.skin || HEAD_FLAT))); headSolid.material.color.copy(skin0); };
   const inv = new THREE.Matrix4();
 
