@@ -11,6 +11,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as H2 from '#kit/templates/h2.js';
 import { WORLDS, WORLD_NAMES, EXTRAS } from '#kit/templates/worlds.js';
+import { propNames, resolveProp } from '#kit/props/catalog.js';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -43,7 +44,9 @@ export function readFormat(name) {
 }
 
 /** the catalog as the model sees it: names it may use and one line on each */
-export function catalog({ worlds = false } = {}) {
+export function catalog({ worlds = false, hero = false } = {}) {
+  if (hero) return { worlds: Object.fromEntries(WORLD_NAMES.map(k => [k, WORLDS[k].about + (WORLDS[k].dark ? '' : ' (no dark/light)')])), actions: Object.keys(HERO_CLIPS), expr: HERO_EXPRS,
+    hero: propNames().map(n => n.split('/')[1]), must_show: { figure: SHOWS.figure, dark: 'every lamp and sign in the world goes out', light: 'one warm lamp comes on' }, leads: SPECS, moods: MOODS };
   if (worlds) return { worlds: Object.fromEntries(WORLD_NAMES.map(k => [k, WORLDS[k].about + (WORLDS[k].dark ? '' : ' (no dark or light promises here)')])), actions: CLIPS, expr: EXPRS, sizes: SIZES,
     must_show: { ...SHOWS, dark: 'every lamp, sign and window in the world goes out', light: 'one warm lamp comes on beside the lead' }, props: PROPS, leads: SPECS, moods: MOODS, people: '0-3 other people in the world (0 when the line says the lead is alone)' };
   return { set: 'street (an autumn suburb: a road, houses both sides; time day or night)', actions: CLIPS, expr: EXPRS, sizes: SIZES,
@@ -51,7 +54,8 @@ export function catalog({ worlds = false } = {}) {
 }
 
 /** the one prompt: the format, the catalog, the line, the JSON shape. No process docs. */
-export function prompt(line, F, { worlds = false } = {}) {
+export function prompt(line, F, { worlds = false, hero = false } = {}) {
+  if (hero) return heroPrompt(line, F);
   const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
     ...(worlds ? { world: WORLD_NAMES.join('|'), people: 0 } : { time: 'day|night' }), action: Object.keys(CLIPS)[0], expr: EXPRS[0], size: SIZES[1], see: 'what the picture shows, one sentence', must_show: [{ kind: 'figure' }] }] };
   return [`Write a vertical stick-figure reel for this idea: "${line}"`, '',
@@ -67,6 +71,22 @@ export function prompt(line, F, { worlds = false } = {}) {
     `Reply with JSON only, no prose, this shape: ${JSON.stringify(shape)}`].join('\n');
 }
 
+// round 3 (hero layer): each line shows the thing its words name, big (a catalog prop at real size, a close insert on it), the
+// lead's face acting it (approved expressions only), and the people the line implies beside the lead
+function heroPrompt(line, F) {
+  const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
+    world: WORLD_NAMES.join('|'), hero: 'laptop', insert: true, expr: 'shock', others: 0, action: Object.keys(HERO_CLIPS)[0] }] };
+  // the catalog and the rules first, the format and the line last: drafts share the prompt's head, so it is read from the cache
+  return [`KIT CATALOG (use only these names): ${JSON.stringify(catalog({ hero: true }))}`, '',
+    'Every story beat happens in its OWN world: the lines of one beat share it, the next beat moves on. At least 3 worlds, at most 3 lines in one, never come back to a world you left.',
+    'hero: the one object the line names or implies, from hero (the closest one). insert: true when the picture should cut close on it (most lines).',
+    'expr: the face that fits the line. others: 0-2 people beside the lead when the line implies people (0 when alone). style: at most 4 words after the prefix.',
+    'A line saying the lights go out adds "must_show":[{"kind":"dark","word":"<word>"}], a light coming on [{"kind":"light","word":"<word>"}], only in a world that allows it; other lines leave must_show out.',
+    'Word counts: stay inside length.words. Reply with JSON only, no prose, in the shape below.', '',
+    `FORMAT (${F.format}): ${JSON.stringify({ what: F.what, length: F.length, music: F.music, hook: F.hook, ending: F.ending, beats: F.beats, rules: F.rules || [] })}`, '',
+    `SHAPE: ${JSON.stringify(shape)}`, '', `Write a vertical stick-figure reel for this idea: "${line}"`].join('\n');
+}
+
 /** the JSON object in a model reply (it may wrap it in a fence) */
 export function parseReply(text) {
   const s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
@@ -75,7 +95,8 @@ export function parseReply(text) {
 }
 
 /** the plan against the catalog and the format: [] or the faults, one line each */
-export function validate(plan, F, { worlds = false } = {}) {
+export function validate(plan, F, { worlds = false, hero = false } = {}) {
+  if (hero) { worlds = true; heroNorm(plan); }
   const E = [], L = plan?.lines;
   if (!Array.isArray(L) || !L.length) return ['no lines'];
   if (worlds && new Set(L.map(l => l.world)).size < 3) E.push('fewer than 3 worlds');
@@ -92,17 +113,18 @@ export function validate(plan, F, { worlds = false } = {}) {
     if (worlds) { if (!WORLDS[l.world]) E.push(`${at}: world "${l.world}" is not one of ${WORLD_NAMES.join(', ')}`);
       else if (i && l.world !== L[i - 1].world && L.slice(0, i - 1).some(q => q.world === l.world)) E.push(`${at}: world "${l.world}" comes back after another world (one run per world)`);
       else if (i >= WORLD_RUN && L.slice(i - WORLD_RUN, i).every(q => q.world === l.world)) E.push(`${at}: more than ${WORLD_RUN} lines in world "${l.world}" (each beat moves to a new place)`);
-      if (l.people != null && !(Number.isInteger(l.people) && l.people >= 0 && l.people <= 3)) E.push(`${at}: people must be 0-3`); }
+      if (l.people != null && !(Number.isInteger(l.people) && l.people >= 0 && l.people <= 3)) E.push(`${at}: people must be 0-3`);
+      if (hero && l.others != null && !(Number.isInteger(l.others) && l.others >= 0 && l.others <= 2)) E.push(`${at}: others must be 0-2`); }
     else { if (!['day', 'night'].includes(l.time)) E.push(`${at}: time "${l.time}" is not day or night`);
       if (l.time === 'night') night = true; else if (night) E.push(`${at}: a day line after a night line (day lines come first)`); }
-    if (!CLIPS[l.action]) E.push(`${at}: action "${l.action}" is not in the catalog`);
-    if (!EXPRS.includes(l.expr)) E.push(`${at}: expr "${l.expr}" is not one of ${EXPRS.join(', ')}`);
-    if (!SIZES.includes(l.size)) E.push(`${at}: size "${l.size}" is not one of ${SIZES.join(', ')}`);
+    if (!(hero ? HERO_CLIPS : CLIPS)[l.action]) E.push(`${at}: action "${l.action}" is not in the catalog`);
+    if (!(hero ? HERO_EXPRS : EXPRS).includes(l.expr)) E.push(`${at}: expr "${l.expr}" is not one of ${(hero ? HERO_EXPRS : EXPRS).join(', ')}`);
+    if (!hero && !SIZES.includes(l.size)) E.push(`${at}: size "${l.size}" is not one of ${SIZES.join(', ')}`);
     if (!Array.isArray(l.must_show) || !l.must_show.length) { E.push(`${at}: must_show is empty`); return; }
     for (const m of l.must_show) {
       if (!SHOWS[m?.kind]) E.push(`${at}: must_show kind "${m?.kind}" is not one of ${Object.keys(SHOWS).join(', ')}`);
       if ((m?.kind === 'dark' || m?.kind === 'light') && (worlds ? !WORLDS[l.world]?.dark : l.time !== 'night')) E.push(`${at}: ${m.kind} needs ${worlds ? 'a world that allows it' : 'a night line'}`);
-      if (m?.kind === 'prop' && !PROPS[m.name]) E.push(`${at}: prop "${m.name}" is not one of ${Object.keys(PROPS).join(', ')}`);
+      if (m?.kind === 'prop' && !hero && !PROPS[m.name]) E.push(`${at}: prop "${m.name}" is not one of ${Object.keys(PROPS).join(', ')}`);
       if (m?.word != null && !norm(l.text).split(' ').includes(norm(m.word))) E.push(`${at}: word "${m.word}" is not in the line`);
     }
   });
@@ -147,7 +169,11 @@ export function wordFrame(words, id, word, a, fps = 30) {
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
 export function buildFilm(plan, words, slug, fps = 30, layers = []) {
-  const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, WL = T.has('world');
+  const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL;
+  if (HL) heroNorm(plan);
+  const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
+  for (const l of plan.lines) worldOthers[l.world] = Math.max(worldOthers[l.world] || 0, Math.min(2, l.others || 0));
+  const heroes = [];   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
   const ws = {};   // world layer: per world { blackoutF, lightF, win }; the lead starts each world at x 0
   const { lines: LF, end } = lineFrames(plan, words, fps);
   const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [];
@@ -162,6 +188,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
     const subj = move ? [(at[0] + pos.x) / 2, pos.y] : at, shows = l.must_show || [];
+    const hero = HL ? placeHero(l, at, wo, heroes) : null;
     let w = null, p = null;
     for (const m of shows) {
       const f = Math.max(wordFrame(words, l.id, m.word, a, fps), a + 9);   // a change lands inside its own shot, never on the cut
@@ -179,8 +206,17 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     const at0 = promises.filter(q => q.line === l.id && (q.kind === 'dark' || q.kind === 'light') && q.f != null).map(q => q.f), still = at0.length ? Math.min(...at0) - 3 : 0;   // the camera is still by then
     // a clip that bows or turns the head never in a close shot; a line whose lights go out shows them (round 2: a CU on the face
     // in the city kept the neon out of frame, 0.40 % fell where the gate wants 0.5)
-    const darkLine = shows.some(m => m.kind === 'dark');
-    const size = move && ['MCU', 'CU', 'MS'].includes(l.size) ? 'FS' : WL && HIDES_FACE.has(l.action) && ['MS', 'MCU', 'CU'].includes(l.size) ? 'FS' : WL && darkLine && ['MCU', 'CU'].includes(l.size) ? 'MS' : l.size;
+    const darkLine = shows.some(m => m.kind === 'dark'), lsz = l.size ?? 'MS';
+    if (HL && !move && !shows.some(m => m.kind === 'dark' || m.kind === 'light')) {   // the hero grammar: establish (a world's first line) -> the lead MCU -> insert on the hero
+      const first = !wo.seen; wo.seen = true;
+      for (const s of heroShots(l, a, b, at, hero, first, worldOthers[l.world] || 0)) {
+        if (s.insert) promises.push({ line: l.id, kind: 'prop', name: hero.name, at: hero.at, h: hero.h, frames: [s.a, b] });
+        direct.push({ at: { f: s.a }, b: s.b, still: 0, intent: s.intent, why: `${l.id} · ${s.intent} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 80)}`, cut: 'cut', cam: s.cam });
+      }
+      continue;
+    }
+    if (wo) wo.seen = true;
+    const size = move && ['MCU', 'CU', 'MS'].includes(lsz) ? 'FS' : WL && HIDES_FACE.has(l.action) && ['MS', 'MCU', 'CU'].includes(lsz) ? 'FS' : WL && darkLine && ['MCU', 'CU'].includes(lsz) ? 'MS' : lsz;
     // world layer: a walk or run is followed (the camera starts on the lead and ends on where the lead stops), never a fixed
     // frame the lead runs out of (round 2 office run: the lead left the frame at WS)
     const track = WL && move && T.has('camera') && !w && !p ? camera(size, [pos.x, pos.y], { framing, side }) : null;
@@ -188,10 +224,10 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
-  for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, WL ? l.people || 0 : 0); }
+  for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
   const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
-  const setOpts = A => WL ? { world: A.state, ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
+  const setOpts = A => WL ? { world: A.state, ...(HL && heroes.some(q => A.lines.includes(q[5])) ? { heroes: heroes.filter(q => A.lines.includes(q[5])).map(q => q.slice(0, 5)) } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b`, `still` are only for the flight
   const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
@@ -206,9 +242,15 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   };
   const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
-  const extras = A => { const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
+  const extras = A => { if (HL) return reactors(A); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
     for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: others[k % others.length], at: [x, y], yaw, expr: 'neutral' };
       anim[id] = [{ f: A.frames[0], clip: k % 2 ? 'Gest_Talk_Loop' : 'Idle_Stand_Loop', body: 'adult', pos: [x, y], yaw, expr: k % 2 ? 'happy' : 'neutral' }]; }
+    return { cast, anim }; };
+  // hero layer: the people the line implies stand just behind the lead's right shoulder, faces to the camera, and react to each line
+  const reactors = A => { const cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead), y0 = -0.6;
+    for (let k = 0; k < Math.min(A.people || 0, REACT_AT.length); k++) { const [x, dy, yaw] = REACT_AT[k], id = `p${k + 1}`, at = [x, r2(y0 + dy)];
+      cast[id] = { spec: others[k % others.length], at, yaw, expr: 'neutral' };
+      anim[id] = plan.lines.filter(l => A.lines.includes(l.id)).map(l => { const [clip, expr] = reactTo(l.expr); return { f: LF[l.id][0], clip, body: 'adult', pos: at, yaw, expr }; }); }
     return { cast, anim }; };
   const look = A => `...LOOKS.${A.state}`, LOOKS_FROM = WL ? '/styles/stick-man/kit/templates/worlds.js' : T.has('light') ? '/styles/stick-man/kit/templates/h2.js' : '/styles/stick-man/kit/sets/street.js';
   const files = {};
@@ -223,9 +265,71 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   return { files, storyboard, ambience, promises, end, acts: acts.map(A => ({ state: A.state, frames: A.frames, lines: A.lines })), data: acts.map(actData) };
 }
 export const PROP_H = { chair: 0.92, bench: 0.5 };
+
+// ---- hero layer (round 3) ----
+// faces the kit's face sheet approved (tools/series/kitfaces/review/faces-approved.json) that engine/faces.js draws
+export const HERO_EXPRS = ['neutral', 'calm', 'happy', 'grin', 'laugh', 'excited', 'proud', 'sad', 'cry', 'worried', 'nervous', 'shock', 'panic', 'scream',
+  'angry', 'furious', 'confused', 'smug', 'sly', 'stern', 'bored', 'deadpan', 'suspicious', 'skeptic', 'dizzy', 'pain', 'disgust'];
+export const HERO_SIGN = 'supermarket/standing-chalkboard';   // a noun the catalog lacks: a text-free sign, never nothing
+export const STAND = 'misc/crate';   // a small hero stands on a crate (0.6 m), never on the floor
+/** hero layer: every line shows the lead (the model lists only dark and light, to keep the reply short) */
+export function heroNorm(plan) { for (const l of plan?.lines || []) if (!l.must_show?.some(m => m?.kind === 'figure')) l.must_show = [{ kind: 'figure' }, ...(Array.isArray(l.must_show) ? l.must_show : [])]; return plan; }
+/** the catalog prop a line's hero names: the name itself, else one whose slug holds the word (or the word the slug), else the sign */
+export function heroOf(name) {
+  const n = String(name || '').toLowerCase().trim(), all = propNames();
+  if (all.includes(n)) return n;
+  const w = n.split('/').pop().replace(/[^a-z0-9-]/g, ''), slug = k => k.split('/')[1];
+  const hit = w && (all.find(k => slug(k) === w) || all.find(k => slug(k).includes(w) || (slug(k).length > 3 && w.includes(slug(k)))));
+  return hit || HERO_SIGN;
+}
+/** [w, d, h] in metres: a .glb prop's box (the importer scaled it to metres), a built one's own size */
+export function propDims(name) { const r = resolveProp(name); return r.source === 'glb' ? r.entry.hi.map((h, i) => +(h - r.entry.lo[i]).toFixed(3)) : r.entry.size.slice(0, 3); }
+/** place a line's hero to the lead's left (0.9 m clear: the glide to its insert passes >= 1.5 m from the lead's head), front edge level
+ *  with the lead, each next one further left (wo.left): { name, at, h, w, d } */
+function placeHero(l, at, wo, heroes) {
+  const name = heroOf(l.hero), [w, d, h] = propDims(name), small = h < 0.45, sw = Math.max(w, small ? 0.6 : 0), sd = Math.max(d, small ? 0.6 : 0);
+  const right = Math.min(wo.left ?? Infinity, at[0] - 0.9), x = r2(right - sw / 2), y = r2(at[1] - 0.25 + sd / 2), z = small ? 0.6 : 0;
+  wo.left = x - sw / 2 - 0.3;
+  if (small) heroes.push([STAND, x, y, 0, 0, l.id]);
+  heroes.push([name, x, y, z, 0, l.id]);
+  return { name, at: [x, y, z], h, w, d };
+}
+// the lead's MCU: the head >= ~14 % of the frame height (lens 35: the frame is as tall as the camera is far, 2.5 m; heads ~0.35 m),
+// the camera at the head's height (round 3: from 1.42 m a wide hat brim hid the face when the head bowed)
+export const HERO_MCU = { d: 2.5, lens: 35, z: 1.3, aimZ: 1.32 };
+// clips whose head leaves an MCU (a jump, a startle back): framed from 3.4 m (round 3: a jump filled the frame with the hat)
+export const HERO_BIG = new Set(['Act_Jump_Once', 'React_Startle_Once']);
+/** the views of one still line: [{ a, b, cam, intent, insert? }] (rick: ~1.5-2 s a view; the flight glides between them) */
+function heroShots(l, a, b, at, hero, first, others) {
+  const n = b - a, out = [], ax = at[0] + (others === 1 ? 0.25 : others ? 0.1 : 0), M = HERO_MCU, d = HERO_BIG.has(l.action) ? 3.4 : M.d;   // the people of the world in frame with the lead
+  const mcu = { pos: [r2(ax + 0.25 * d), r2(at[1] - d), M.z], aim: [r2(ax), at[1], M.aimZ], lens: M.lens };
+  const est = { pos: [r2(at[0] + 0.6), r2(at[1] - 5.6), 1.75], aim: [r2(at[0] - 0.7), r2(at[1] + 1.2), 1.2], lens: 26 };
+  // the insert frames at most the top metre of a tall prop (a fridge, a street light) from <= 2 m, a phone from 0.45 m (a third of the
+  // frame); the camera stands on the prop's far side from the lead, so the lead never comes between (round 3: a hat filled the fridge's insert)
+  const [hx, hy, hz] = hero.at, part = Math.min(hero.h, 1.0), cz = hz + hero.h - part / 2, dist = Math.max(0.45, part / 0.5, Math.min(hero.w, 1.0) / 0.5);
+  const ins = { pos: [r2(hx - 0.3 * dist), r2(hy - hero.d / 2 - dist), r2(cz + 0.12 + 0.08 * dist)], aim: [r2(hx), r2(hy), r2(cz)], lens: 35 };
+  let t = a;
+  if (first && n >= 70) { out.push({ a: t, cam: est, intent: 'establish' }); t = a + Math.round(Math.min(50, n * 0.35)); }
+  out.push({ a: t, cam: mcu, intent: 'mcu' });
+  const insA = b - Math.max(32, Math.round(n * 0.4));
+  if (l.insert !== false && insA - t >= 26) out.push({ a: insA, cam: ins, intent: 'insert', insert: true });
+  return out.map((s, i) => ({ ...s, b: i + 1 < out.length ? out[i + 1].a : b }));
+}
+// where the people a line implies stand: [x, y from the lead's line, yaw] (yaw 0 faces the camera, -90 faces -x)
+export const REACT_AT = [[0.75, 0.9, -25], [-0.55, 1.4, 25]];   // both inside the lead's close shot (round 3: one at 1.6 m was cut by the frame edge)
+/** a reactor's clip and face for the lead's expression (approved faces only) */
+export function reactTo(expr) {
+  if (['shock', 'panic', 'scream', 'worried', 'nervous', 'pain', 'dizzy'].includes(expr)) return ['React_Surprise_Once', 'shock'];
+  if (['happy', 'grin', 'laugh', 'excited', 'proud', 'calm'].includes(expr)) return ['Gest_Clap_Loop', 'happy'];
+  if (['sad', 'cry'].includes(expr)) return ['Idle_Stand_Loop', 'sad'];
+  if (['angry', 'furious', 'stern', 'disgust'].includes(expr)) return ['Gest_ShakeNo_Once', 'angry'];
+  return ['Gest_Talk_Loop', 'confused'];
+}
 export const WORLD_RUN = 3;   // rick clips hold a place 4-7 s (1-2 lines); 3 lines at most
 // clips that bow or turn the head away (round 1: the cap filled a close frame on "starts to", "GOES DARK"): never MCU/CU with the world layer
 export const HIDES_FACE = new Set(['React_Defeated_Once', 'Gest_LookBack_Once', 'React_Cry_Loop', 'React_Terrified_Once', 'Gest_Yawn_Once']);
+// the hero layer's clips: the face stays on camera (no bow, no turn), so the face carries the line
+export const HERO_CLIPS = Object.fromEntries(Object.entries(CLIPS).filter(([k]) => !HIDES_FACE.has(k)));
 // the window that lights: street.js windowNear (that module loads three and the page's paths, so it is mirrored here;
 // test/unit/oneline.test.mjs keeps the two equal)
 const HOUSE_X = Array.from({ length: 13 }, (_, k) => -66 + 13.5 * k);

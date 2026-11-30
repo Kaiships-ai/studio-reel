@@ -4,7 +4,7 @@
 // --plan: skip the model and build from a plan you have (a test, or a rerun of oneline.json's plan).
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
 // --template h2: the light, framing, camera and set dressing of Hot Money Ep1 H2 V2.1 (kit/templates/h2.js); --layers a,b picks
-// some of its layers (light, frame, camera, set) for an A|B. --size WxH: the render size (default 270x480).
+// some of its layers (light, frame, camera, set, world; hero only when named) for an A|B. --size WxH: the render size (default 270x480).
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
 // file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · build (reel.js,
 // reel2.js, storyboard.json with each line's must_show, ambience) · music (bed.py by the plan's mood) · mix (mix.py) ·
@@ -27,8 +27,9 @@ if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <n
 const { format: F, error } = readFormat(A.format);
 if (A.template && A.template !== 'h2') { console.error(`no template "${A.template}" (h2)`); process.exit(2); }
 const TPL = A.layers != null ? A.layers.split(',').filter(Boolean) : A.template ? LAYERS : [];
-if (TPL.some(l => !LAYERS.includes(l))) { console.error(`--layers: ${LAYERS.join(', ')}`); process.exit(2); }
-const WO = { worlds: TPL.includes('world') };   // the world layer: a place per beat, picked by the one model call
+const ALL = [...LAYERS, 'hero'];   // hero (round 3): opt-in only (--layers ...,hero), so --template h2 stays the round-2 draft
+if (TPL.some(l => !ALL.includes(l))) { console.error(`--layers: ${ALL.join(', ')}`); process.exit(2); }
+const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero') };   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
 const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
 
@@ -50,8 +51,8 @@ const node = (args, t = 300000) => must(run('node', args, { capture: true, timeo
 stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]); if (!fs.existsSync(path.join(ROOT, '.env'))) throw new Error('no .env with GOOGLE_API_KEY in the library root (copy it from the main checkout)'); });
 
 // ---- script + shot list: the one model call
-function ask(text) {
-  const r = spawnSync('claude', ['-p', '--model', 'sonnet', '--output-format', 'json', '--tools', '', '--system-prompt', 'You write short-video scripts and shot lists. Reply with one JSON object only.',
+function ask(text) {   // the hero layer asks at low effort: its longer plan cost $0.058 a draft at the default (round 3, the listicle)
+  const r = spawnSync('claude', ['-p', '--model', 'sonnet', ...(WO.hero ? ['--effort', 'low'] : []), '--output-format', 'json', '--tools', '', '--system-prompt', 'You write short-video scripts and shot lists. Reply with one JSON object only.',
     '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', text], { cwd: os.tmpdir(), encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 << 20 });
   if (r.error || r.status) throw new Error(`claude -p: ${r.error?.message || r.stderr?.slice(-400)} (exit ${r.status})`);
   const J = JSON.parse(r.stdout), u = J.usage || {};

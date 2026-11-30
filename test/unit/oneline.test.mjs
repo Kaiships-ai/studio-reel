@@ -139,3 +139,23 @@ test('world layer: an act per world, a dissolve between, the lead restarts at x 
   assert.ok(validate(nat, F, { worlds: true }).some(e => /needs a world that allows it/.test(e)));
   assert.ok(!B.files['reel.js'].includes('street.js') && B.files['reel.js'].includes('templates/worlds.js'));
 });
+
+test('hero layer (opt-in): the named prop at real size (a small one on a crate), an insert on it, approved faces, people beside the lead', async () => {
+  const { heroOf, HERO_EXPRS, HERO_SIGN, HERO_CLIPS, HIDES_FACE, STAND } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const ap = JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/series/kitfaces/review/faces-approved.json'), 'utf8')).designs.map(d => d.expr);
+  assert.ok(HERO_EXPRS.every(e => ap.includes(e)), 'only faces the kit face sheet approved');
+  assert.ok(Object.keys(HERO_CLIPS).every(c => !HIDES_FACE.has(c)), 'no clip that bows or turns the face away');
+  assert.equal(heroOf('misc/phone'), 'misc/phone'); assert.equal(heroOf('bench-2'), 'street/bench-2'); assert.equal(heroOf('phone'), 'misc/phone'); assert.equal(heroOf('laptop'), 'office/laptop'); assert.equal(heroOf('a unicorn'), HERO_SIGN); assert.equal(heroOf(''), HERO_SIGN);
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = i === 2 ? 'misc/phone' : 'street/bench'; l.insert = true; l.others = i === 2 ? 1 : 0; l.expr = 'shock'; delete l.size; });
+  assert.deepEqual(validate(P, F, { hero: true }), []);
+  assert.ok(validate({ ...P, lines: P.lines.map(l => ({ ...l, expr: 'fear' })) }, F, { hero: true }).some(e => /expr "fear"/.test(e)), 'a face not approved is refused');
+  const B = buildFilm(P, words(P), 'w', 30, ['light', 'frame', 'camera', 'world', 'hero']);
+  const H = B.data[0].setOpts.heroes, phone = H.find(h => h[0] === 'misc/phone'), crate = H.find(h => h[0] === STAND && h[1] === phone[1]);
+  assert.ok(crate && phone[3] === 0.6, 'a small prop stands on a crate');
+  const ins = B.promises.filter(p => p.kind === 'prop');
+  assert.ok(ins.length >= 3 && ins.every(p => p.h > 0), 'still lines promise their hero in an insert');
+  assert.ok(B.data[0].cast.p1 && B.data[0].anim.p1.length === 3, 'a reactor beside the lead reacts to each line of its world');
+  const W2 = buildFilm(P, words(P), 'w', 30, ['light', 'frame', 'camera', 'world']);
+  assert.ok(!W2.data[0].setOpts.heroes && !W2.promises.some(p => p.kind === 'prop' && p.name === 'misc/phone'), 'without the hero layer nothing changes');
+  assert.doesNotMatch(prompt('What if?', F, { worlds: true }), /hero/);
+});

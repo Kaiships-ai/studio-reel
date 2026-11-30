@@ -1,5 +1,5 @@
 // Worlds: the place of one story beat in a one-line draft (kit/templates/worlds.js has the names, looks and light spots).
-// setOpts: { world: <name>, blackoutF?, lightF?, win? [x, y, z], props? [[kind, x, y, yaw, opts]] }
+// setOpts: { world: <name>, blackoutF?, lightF?, win? [x, y, z], props? [[kind, x, y, yaw, opts]], heroes? [[catalog name, x, y, z, yaw]] }
 //   blackoutF: every practical (lamps, signs, windows) goes out at that frame; lightF + win: one warm source comes on there.
 // Each world: its own palette, practical lights in frame (glowing shades, neon, chandeliers, fire), textured surfaces and
 // props in the mid and far ground from the kit (dress.js pieces) and the CC0 catalog (kit/props/catalog.js). Nothing is
@@ -148,6 +148,10 @@ export async function build(stage, o = {}) {
   };
   await B_[name]();
   for (const [kind, x, y, yaw = 0, po] of o.props || []) piece(kind, [x, y, 0], yaw, po || {});   // promised props in their own colours (the street's are red)
+  if (o.heroes?.length) {   // hero layer: the props the lines name, catalog items at real size (a small one on a crate)
+    await loadP([...new Set(o.heroes.map(h => h[0]))]);
+    for (const [n, x, y, z = 0, yaw = 0] of o.heroes) put(n, [x, y, z], yaw, { shadow: z === 0 });
+  }
   const out = o.dark ? -100 : o.blackoutF ?? 1e9, on = o.lightF ?? 1e9, ramp = (f, at, n) => Math.min(1, Math.max(0, (f - at) / n));
   let src = null;
   if (o.win) {   // the source that comes on: a warm shade on a stand (its glow and a light on what is round it)

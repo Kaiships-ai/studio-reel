@@ -19,6 +19,12 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   promise carries `src` (the world's lamps) and `pictures.mjs` reads those pixels, not the frame's warm share.
 - Beside the rick clips: `tools/gates/rickbar.py <mp4...> --bar <rows of the refs>` measures luma, colour, detail, cuts and
   colour script and says in / low / high against the rick clips' band (a measure, not a stagegate gate).
+- Hero layer (opt-in, `--layers light,frame,camera,set,world,hero`; `--template h2` alone stays the world draft): the one
+  model call (low effort) also returns per line `hero` (a catalog prop name; an unknown noun falls back to a slug match, else
+  a text-free sign), `insert`, `expr` (faces the kit face sheet approved only) and `others` (0-2). The hero stands at real size
+  0.9 m left of the lead (a prop under 0.45 m on a crate); a still line glides establish (a world's first line) -> the lead's
+  MCU (lens 35 at 2.4 m) -> an insert on the hero (its top metre at most, from the side away from the lead), and promises the
+  hero's size on screen in that insert; the people stand behind the lead's right shoulder and react to each line's face.
 - Music: `tools/run/bed.py` (eerie / sad / upbeat at -26 LUFS); `mix.py --music-stem` brings a stem off -26 +-2 LUFS to -26.
 - Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size,
   bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
@@ -28,3 +34,4 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
 - A real run: `oneline.mjs "What if you were the last human on Earth ?" --format what-if`; look at `renders/contact.jpg`.
 - The template: the same with `--template h2 --size 360x640`, then `rickbar.py` on its mp4 with `--bar`.
+- The hero layer: the same with `--layers light,frame,camera,set,world,hero`; look at an insert frame per line (the named thing big).
