@@ -260,6 +260,15 @@
      "source": "Ep1 v15 rows: 4 runs, 14 s; H2 V2 re-cut the first to show his face"
     },
     {
+     "tool": "tools/gates/handgrip.mjs",
+     "args": [
+      "{film}"
+     ],
+     "advisory": true,
+     "why": "advisory until it is trusted on a full film: a held prop or a gripping hand more than GAP_CM (1.5 cm) off its hand, a stand-in, or a gripping hand on nothing. On the gate contract: stagegate reads its verdict, and rows from an older grip.js are UNMEASURED",
+     "source": "whatif1 v5 26/11 (#208): a tin on the label, a bundle beside the arms, a photo with no hand, every gate passed"
+    },
+    {
      "tool": "tools/gates/shotgate.mjs",
      "args": [
       "{film}"

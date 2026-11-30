@@ -33,6 +33,7 @@ import { resolveTier, sceneFrames } from './tiers.mjs';
 import * as cache from './cache.mjs';
 import { muxArgs, framesLost } from './mux.mjs';
 import { acquire, freeGB } from './lock.mjs';
+import { measureVersions } from '#tools/gates/lib/measures.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../../..');                     // repo root: serves the page and node_modules/three
@@ -135,7 +136,9 @@ if (A.speed && !REEL) {
   const tags = await p.evaluate(g => g.map(x => window.__vis(x.F, [{ actor: x.actor, pts: x.pts }])[0]), items);
   fs.writeFileSync(A.vis, JSON.stringify(tags)); console.log(`${A.vis}  ${tags.length} faults tagged`);
 } else if (A.dbg) {
-  const rows = await dbgAll();
+  // each row carries the version of the code that measured it (lib/measures.mjs): a gate on the contract reads a row
+  // from older measuring code as unmeasured
+  const mv = measureVersions(), rows = (await dbgAll()).map(r => ({ ...r, mv }));
   fs.mkdirSync(path.dirname(A.dbg), { recursive: true });
   fs.writeFileSync(A.dbg, rows.map(r => JSON.stringify(r)).join('\n') + '\n');
   console.log(`${A.dbg}  ${rows.length} frames`);
