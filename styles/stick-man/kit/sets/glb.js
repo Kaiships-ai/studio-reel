@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { B, toon } from '#engine/look.js';
+import { addOnly } from './addonly.js';
 
 export const ASSETS = '/styles/stick-man/assets';
 const SCENES = new Map();                                       // url -> Promise<THREE.Group> (parsed once per page)
@@ -54,9 +55,8 @@ export function bodyBox(obj, band) {
   return Number.isFinite(lo[0]) ? { lo: lo.map(v => +v.toFixed(3)), hi: hi.map(v => +v.toFixed(3)) } : null;
 }
 
-export function glbKit(stage, pack, collide = []) {
-  const { scene, prop, glow } = stage, src = {}, count = {};
-  collide.length = 0;                                           // a rebuild starts clean
+export function glbKit(stage, pack, list = []) {
+  const { scene, prop, glow } = stage, src = {}, count = {}, collide = addOnly(list);   // the film's COLLIDE: pushed to, never emptied (#200)
   return {
     collide,
     async load(names) { await Promise.all(names.map(async n => { src[n] = await loadGlb(`${ASSETS}/${pack}/${n}.glb`); })); },

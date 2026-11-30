@@ -28,6 +28,7 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
+import { rng, filmRng, withRandom } from './rng.js';
 import { dressWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
 import { STORY } from '#kit/props/story.js';
@@ -930,14 +931,13 @@ const BANK = new Set(['slide', 'thud', 'rustle', 'ting', 'ding', 'whoosh', 'step
   'clunk', 'blip', 'ping', 'sizzle', 'slide_whistle_up', 'flutter', 'wah', 'siren', 'sting',
   'saw', 'chug', 'whistle', 'clack', 'groan', 'boom', 'crowd', 'crank']);   // = tools/run/sound_bank.py BANK (test/unit/stick-sound-bank.test.mjs)
 
-// the kit's catalog, a value or a function that loads one (reel.html: kit/cast/catalog.js), loaded after the film's own
-// modules and outside the page's Math.random: the film's modules run in the order they did before the kit had a catalog and
-// draw the same numbers, so a seeded render (tools/render/shot.mjs STICK_SEED) stays the same to the byte
-export async function loadCatalog(catalog) {
+// the kit's catalog, a value or a function that loads one (reel.html: kit/cast/catalog.js), loaded on its own stream (engine/rng.js
+// fork('catalog')), never the page's Math.random: what it draws (three's uuids for the hoodie .glb) moves no later draw, so a
+// seeded render (tools/render/shot.mjs STICK_SEED) is the same to the byte whether the catalog loads first or last (#227).
+// r: the stream, by default rng(1) (the generator this function always used)
+export async function loadCatalog(catalog, r = rng(1)) {
   if (typeof catalog !== 'function') return catalog;
-  const page = Math.random; let s = 1;
-  Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-  try { return await catalog(); } finally { Math.random = page; }
+  return withRandom(r, catalog);
 }
 
 // whether a film's cast needs the catalog: an entry that wears a costume (its own or its spec's) or names a spec SPECS does
@@ -950,7 +950,7 @@ export async function boot({ film, width, height, catalog = null }) {
   const R1 = (await import(`/${film}/reel.js`)).default;
   let R2 = null;
   try { R2 = (await import(`/${film}/reel2.js`)).default; } catch (e) { if (e instanceof SyntaxError || !/fetch|module|404/i.test(String(e))) throw e; }
-  if (catalog && (typeof catalog !== 'function' || needsCatalog([R1, ...(R2?.acts || [])]))) HOOKS.catalog = await loadCatalog(catalog);
+  if (catalog && (typeof catalog !== 'function' || needsCatalog([R1, ...(R2?.acts || [])]))) HOOKS.catalog = await loadCatalog(catalog, filmRng(film).fork('catalog'));
   const words = (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
   if (!words) throw new Error(`no words.json in ${film}/vo or ${film}`);
   const fps = R1.fps || 30, F0 = R1.frames[0], F1 = R2 ? R2.frames[1] : R1.frames[1];

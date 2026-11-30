@@ -57,7 +57,7 @@ test('propKit: the COLLIDE of the film keeps what others put into it, whatever i
   q.place('street/bench', [-3, 0, 0]); const m = C.length; assert.ok(m > n, 'a second kit adds its own');
   const r = propKit(stage(), C); await r.load(['street/bench', 'hospital/iv-stand']); r.place('street/bench', [2, 1, 0]); r.place('hospital/iv-stand', [4, 1, 0]);
   assert.equal(C.length, m, 'a rebuild that places the same props adds none twice');
-  const D = [wall]; glbKit(S, 'props', D); assert.equal(D.length, 0, 'glbKit itself is unchanged (a film that shares COLLIDE creates it before it places props)');
+  const D = [wall]; glbKit(S, 'props', D); assert.deepEqual(D, [wall], 'glbKit keeps what is in the COLLIDE it is given (kit/sets/addonly.js)');
 });
 
 test('propKit: load and place a glb and a built prop; unknown name, place before load', async () => {
