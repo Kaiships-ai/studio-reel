@@ -7,6 +7,7 @@
 //   filmRng(film)          the film's root stream, seeded by its name
 //   withRandom(r, fn)      runs fn (sync or async) with Math.random drawing from r, then gives the page's back: only for
 //                          third-party code that calls Math.random itself (three's generateUUID while a catalog loads)
+//   withRandomSync(r, fn)  the same for a synchronous fn (engine/look.js builds three's GTAOPass, whose noise is Math.random)
 const fnv = (seed, label) => { let h = (2166136261 ^ seed) >>> 0; for (const c of String(label)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
 
 export function rng(seed) {
@@ -23,4 +24,10 @@ export async function withRandom(r, fn) {
   const page = Math.random;
   Math.random = r;
   try { return await fn(); } finally { Math.random = page; }
+}
+
+export function withRandomSync(r, fn) {
+  const page = Math.random;
+  Math.random = r;
+  try { return fn(); } finally { Math.random = page; }
 }
