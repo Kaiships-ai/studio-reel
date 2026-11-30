@@ -1,3 +1,4 @@
+// tier: heavy
 // A look change never leaves a figure half changed (PR #221 closed on it: a throw after the hair was swapped in place
 // corrupted the part cache's counts). The sweep runs fig.apply once to list every call it makes into what it does not own
 // (the part cache, each part and dresser of the catalog, the figure's hair and body methods, retire, every geometry,
@@ -52,7 +53,7 @@ for (const [name, proto] of [['geometry', THREE.BufferGeometry.prototype], ['mat
 const outfit = list => CATALOG.lookOf({ costume: list }).parts;
 const LOOK = { name: 'swap', body: CATALOG.cast.GUARD.body, parts: { hair: { part: 'toonHair', params: { style: 'side' } }, ...outfit(['cap:police']) } };
 const PATCHES = {
-  'hair style (dress)': { parts: { hair: { params: { style: 'crop' } } } },
+  'hair part (dress)': { parts: { hair: { part: 'curls', params: { tilt: 10 } } } },   // curls: its shape builds in 45 ms, a toon hair's in 150
   'shirt (figure)': { body: { shirt: [0.2, 0.3, 0.4] } },
   'hair colour (live)': { parts: { hair: { params: { col: [0.62, 0.44, 0.26] } } } },
   'skin and hair colour (live)': { body: { skin: [0.2542, 0.1022, 0.0437] }, parts: { hair: { params: { col: [0.62, 0.44, 0.26] } } } },
@@ -138,7 +139,7 @@ test('a throw at every call a look change makes leaves the figure as it was, or 
   const failed = rows.filter(r => r.bad.length);
   t.diagnostic(`${rows.length} calls: ${rows.filter(r => r.st === 'before').length} before, ${rows.filter(r => r.st === 'after').length} after, ${failed.length} faults`);
   if (process.env.LOOK_SWAP_PROOF) writeFileSync(process.env.LOOK_SWAP_PROOF, table(rows) + '\n');
-  assert.ok(['cache.acquire', 'toonHair.shape', 'S.stageHair', 'S.swapHair', 'retire', 'dresser wardrobe.put', 'S.setBody', 'toonHair.update'].every(c => rows.some(r => r.call === c)), 'the sweep reaches the build, the swap and the retire of each plan');
+  assert.ok(['cache.acquire', 'curls.shape', 'curls.dress', 'S.stageHair', 'S.swapHair', 'retire', 'dresser wardrobe.put', 'S.setBody', 'toonHair.update'].every(c => rows.some(r => r.call === c)), 'the sweep reaches the build, the swap and the retire of each plan');
   assert.deepEqual(failed.map(r => `${r.what} #${r.k} ${r.call}: ${r.bad.join('; ')}`), []);
 });
 
@@ -149,7 +150,7 @@ test('control: the same sweep (a hair swap; LOOK_SWAP_ALL=1 every plan) on figur
     .replace(/from '\.\/([^']+)'/g, (_, p) => `from '${engine}${p}'`).replace("from 'three'", `from '${import.meta.resolve('three')}'`);
   writeFileSync(join(dir, 'figure.mjs'), src);
   const old = await import(pathToFileURL(join(dir, 'figure.mjs')).href);
-  const rows = sweep(old.createFigure, process.env.LOOK_SWAP_ALL ? undefined : ['hair style (dress)']);
+  const rows = sweep(old.createFigure, process.env.LOOK_SWAP_ALL ? undefined : ['hair part (dress)']);
   for (const e of cache.entries.values()) e.refs = 0;   // the counts the old path leaked, given back for the tests after it
   const failed = rows.filter(r => r.bad.length);
   if (process.env.LOOK_SWAP_PROOF) writeFileSync(process.env.LOOK_SWAP_PROOF.replace(/(\.\w+)?$/, '-control$1'), table(rows) + '\n');

@@ -349,6 +349,21 @@
    "test/unit/wardrobe-measure.mjs"
   ]
  },
+ "test/unit/stick-look-swap.test.mjs": {
+  "secs": 4.4,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/fixtures/look-swap/figure-inplace.js",
+   "test/unit/hair-swap.mjs",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/stick-look-swap.test.mjs"
+  ]
+ },
  "test/unit/stick-motionlib.test.mjs": {
   "secs": 104.8,
   "guards": [
