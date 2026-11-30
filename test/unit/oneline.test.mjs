@@ -167,3 +167,28 @@ test('hero layer (opt-in): the named prop at real size (a small one on a crate),
   const LL = TB.promises.find(p => p.kind === 'light'), LD = TB.data.flatMap(d => d.direct).find(d => d.at.f === LL.f);
   assert.ok(LD.cam.pos[0] < LD.cam.aim[0] && LD.cam.aim[0] > 0 && LD.cam.aim[0] < LL.at[0] && LD.cam.lens === 30);
 });
+
+test('beat layer (opt-in, with hero): a view type a shot never twice in a row, a standing lead acts, the hero drops into its insert, dressing kept clear, a whip that snaps', async () => {
+  const { actOf, STANDING, LEAD_VIEWS } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.others = 0; l.expr = i % 2 ? 'calm' : 'shock'; l.action = 'Idle_Stand_Loop'; delete l.size; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero'], B = buildFilm(P, words(P), 'w', 30, [...L, 'beat']), H = buildFilm(P, words(P), 'w', 30, L);
+  // a standing lead acts the line instead (under 25 % of beats stand)
+  const clips = B.data.flatMap(d => d.anim.you.map(k => k.clip));
+  assert.ok(clips.filter(c => STANDING.has(c)).length / clips.length < 0.25, 'standing beats under 25 %');
+  assert.equal(actOf({ action: 'Idle_Stand_Loop', expr: 'calm' }), 'Gest_Point_Once'); assert.equal(actOf({ action: 'Move_Walk_Fwd_Loop', expr: 'calm' }), 'Move_Walk_Fwd_Loop');
+  assert.ok(B.data.flatMap(d => d.anim.you).filter(k => k.clip === 'Gest_Point_Once').every(k => k.yaw < 0), 'a point turns to the hero on the lead\'s left');
+  // the views: never the same type twice in a row, never two eye-level mediums in a row; low at most 1 in 6 lead views
+  assert.equal(LEAD_VIEWS.filter(v => v === 'low').length, 1); assert.equal(LEAD_VIEWS.filter(v => v === 'mcu').length, 1);
+  const P2 = plan(); P2.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.others = 0; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; });
+  const B2 = buildFilm(P2, words(P2), 'w', 30, [...L.filter(x => x !== 'camera'), 'beat']), fl = B2.data.flatMap(d => d.direct.map(x => x.intent));
+  assert.ok(fl.length >= 6 && fl.every((v, i) => !i || v !== fl[i - 1]), `no view twice in a row: ${fl.join(' ')}`);
+  assert.ok(new Set(fl).size >= 4, 'at least 4 view types');
+  // the hero drops into its insert; the dressing keeps clear of the lead, the heroes and every camera
+  const hs = B.data[0].setOpts.heroes; assert.ok(hs.some(h => h[5]?.drop > 0), 'a hero drops in');
+  const keep = B.data[0].setOpts.dense.keep; assert.ok(keep.some(([x, y]) => x === 0 && y === -0.6), 'the lead\'s spot is kept clear');
+  assert.ok(B2.data.every(d => d.direct.every(c => d.setOpts.dense.keep.some(([x, y, r]) => Math.hypot(c.cam.pos[0] - x, c.cam.pos[1] - y) < 0.01 && r >= 0.8))), 'every camera spot is kept clear');
+  // a whip that switches at its peak between worlds; without the layer nothing changes
+  assert.deepEqual(B.data[1].show[0].whip, 8); assert.equal(B.data[1].show[0].snap, true);
+  assert.equal(H.data[1].show[0].dissolve, 10); assert.ok(!H.data[0].setOpts.dense && H.data[0].setOpts.heroes.every(h => h.length === 5), 'without the beat layer nothing changes');
+  assert.deepEqual(H.data.flatMap(d => d.anim.you.map(k => k.clip)), P.lines.map(() => 'Idle_Stand_Loop'));
+});

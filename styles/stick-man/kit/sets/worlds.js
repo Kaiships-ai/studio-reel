@@ -14,6 +14,31 @@ import { WORLDS } from '/styles/stick-man/kit/templates/worlds.js';
 
 export const SUN_DIR = [0.3, 0.8, -0.5], SUN_CENTER = [3, 2, 0.5], SUN_HALF = 18, PLACES = {}, MARKS = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-40, -30], [60, 30]]], COLLIDE = [];
 
+// beat layer: each world's dressing by band (catalog names, or piece:<kind> from dress.js); fore: low things (<= 0.65 m) on the
+// camera side, mid: behind the lead's line, back: up to backY (in front of the world's back wall or skyline)
+const DENSE = {
+  home: { backY: 4.0, fore: ['misc/books', 'misc/cardboard-box', 'kitchen-home/wicker-basket-2', 'office/houseplant', 'misc/backpack', 'misc/present'],
+    mid: ['care-home/lamp-round-floor', 'kitchen-home/chair', 'care-home/armchair', 'office/houseplant', 'care-home/rockingchair', 'misc/cardboard-boxes', 'kitchen-home/tv', 'care-home/night-stand'],
+    back: ['office/bookcase-open', 'kitchen-home/kitchen-fridge', 'care-home/lamp-round-floor', 'office/coat-rack-standing'] },
+  office: { backY: 5.4, fore: ['misc/cardboard-box', 'office/houseplant', 'misc/briefcase', 'misc/backpack', 'office/printer', 'misc/books'],
+    mid: ['office/office-chair', 'office/coat-rack-standing', 'office/whiteboard', 'hospital/wet-floor-sign', 'office/houseplant', 'misc/hand-truck', 'office/desk-chair'],
+    back: ['office/bookcase-open', 'supermarket/steel-frame-shelves', 'office/cubicle', 'lab/bio-cabinet'] },
+  nature: { backY: 7.0, fore: ['piece:rock', 'piece:flowerbed', 'piece:bush', 'street/flowers'],
+    mid: ['piece:bush', 'piece:rock', 'street/bench-2', 'piece:tree', 'misc/backpack', 'piece:pine'],
+    back: ['piece:tree', 'piece:pine', 'piece:bush', 'piece:rock'] },
+  city: { backY: 6.6, fore: ['street/traffic-cone', 'piece:cone', 'misc/cardboard-box', 'supermarket/fruit-crate'],
+    mid: ['street/trashcan-large', 'street/barrier-single', 'street/fire-hydrant', 'street/ad-board', 'piece:bollard', 'street/construction-barrier'],
+    back: ['street/dumpster', 'piece:kiosk', 'street/market-stand', 'street/cart', 'piece:crates'] },
+  hall: { backY: 6.2, fore: ['misc/briefcase', 'misc/suit-case', 'misc/present', 'misc/books'],
+    mid: ['office/houseplant', 'street/bench', 'supermarket/glass-cabinet', 'misc/safe', 'care-home/lamp-round-floor', 'care-home/lounge-chair'],
+    back: ['supermarket/counter-straight', 'office/bookcase-open', 'supermarket/glass-cabinet'] },
+  ruins: { backY: 7.5, fore: ['piece:rock', 'piece:tyres', 'street/traffic-cone', 'misc/crate', 'misc/cardboard-box'],
+    mid: ['street/barrier-single', 'street/construction-barrier', 'piece:barrel', 'misc/cardboard-boxes', 'street/trashcan-large', 'piece:tyres', 'piece:pallet'],
+    back: ['street/dumpster', 'street/scaffolding', 'piece:crates', 'piece:barrel'] },
+  rooftop: { backY: 5.5, fore: ['misc/crate', 'piece:pot', 'misc/cardboard-box', 'lab/propane-tank'],
+    mid: ['kitchen-home/chair', 'piece:acunit', 'office/houseplant', 'street/trashcan-large', 'care-home/lounge-chair', 'piece:pot'],
+    back: ['piece:acunit', 'misc/crate', 'piece:crates', 'office/houseplant'] },
+};
 const winGrid = (seed, warm = 0.5, base = '#2a2238') => tex(256, 512, (g, w, h) => { const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
   for (let y = 12; y < h - 20; y += 34) for (let x = 12; x < w - 20; x += 30) { const v = r(); g.fillStyle = v < warm ? (r() < 0.7 ? '#ffc979' : '#ff9d6a') : v < warm + 0.12 ? '#7fe0ff' : '#151020'; g.fillRect(x, y, 18, 22); } });
 const cityView = (day, seed = 3) => tex(512, 512, (g, w, h) => { const r = rng(seed), q = g.createLinearGradient(0, 0, 0, h);
@@ -147,10 +172,25 @@ export async function build(stage, o = {}) {
     },
   };
   await B_[name]();
+  if (o.dense) await dense(name, o.dense);
   for (const [kind, x, y, yaw = 0, po] of o.props || []) piece(kind, [x, y, 0], yaw, po || {});   // promised props in their own colours (the street's are red)
+  const drops = [];   // beat layer: a hero that drops into its insert (hidden before, falls 1.3 m in 7 frames, squashes, settles)
   if (o.heroes?.length) {   // hero layer: the props the lines name, catalog items at real size (a small one on a crate)
     await loadP([...new Set(o.heroes.map(h => h[0]))]);
-    for (const [n, x, y, z = 0, yaw = 0] of o.heroes) put(n, [x, y, z], yaw, { shadow: z === 0 });
+    for (const [n, x, y, z = 0, yaw = 0, ev] of o.heroes) { const g = put(n, [x, y, z], yaw, { shadow: z === 0 }); if (g && ev?.drop != null) drops.push({ g, f: ev.drop, y0: g.position.y, s: g.scale.clone() }); }
+  }
+  // beat layer (round 4): every shot layered fore, mid and back with the world's own dressing, a seeded scatter that keeps
+  // clear of where the lead stands, the heroes, the cameras and the practicals the pictures gate reads
+  async function dense(world, { keep = [], seed = 7 } = {}) {
+    const D = DENSE[world]; if (!D) return;
+    const q = rng(seed), pick = a => a[Math.floor(q() * a.length)];
+    await loadP([...new Set([...D.fore, ...D.mid, ...D.back].filter(n => n.includes('/')))]);
+    const srcX = [...W.practicals, ...(W.lightAt ? [W.lightAt] : []), ...(o.win ? [o.win] : [])].map(p => p[0]);
+    const clear = (x, y, r, tall) => keep.every(([kx, ky, kr]) => Math.hypot(x - kx, y - ky) > r + kr) && (!tall || srcX.every(px => Math.abs(px - x) > 0.9));
+    const one = (n, x, y, deg) => n.startsWith('piece:') ? piece(n.slice(6), [x, y, 0], deg, { s: 0.55 + 0.4 * q() }) : put(n, [x, y, 0], deg, { shadow: true });
+    for (const [band, list, y0, y1, step, tall] of [['fore', D.fore, -2.5, -1.5, 1.1, false], ['mid', D.mid, 1.2, 2.5, 1.3, true], ['back', D.back, 2.6, D.backY, 1.6, true]])
+      for (let x = -7.5 + q(); x < 14; x += step * (0.8 + 0.5 * q())) { const y = y0 + (y1 - y0) * q(), n = pick(list);
+        if (clear(x, y, band === 'fore' ? 0.5 : 0.7, tall)) one(n, x, y, band === 'fore' ? q() * 360 : (q() - 0.5) * 50); }
   }
   const out = o.dark ? -100 : o.blackoutF ?? 1e9, on = o.lightF ?? 1e9, ramp = (f, at, n) => Math.min(1, Math.max(0, (f - at) / n));
   let src = null;
@@ -160,6 +200,9 @@ export async function build(stage, o = {}) {
     src = { m, l: K.point([x, y - 0.5, z + 0.1], [1.0, 0.72, 0.42], 0, 7) };
   }
   K.anim('world', K.group([0, 0, 0]), f => {
+    for (const { g, f: f0, y0, s } of drops) { const t = f - f0; g.visible = t >= 0; if (t < 0) continue;
+      const fall = Math.min(1, t / 7), sq = t >= 7 && t < 15 ? Math.sin((t - 7) / 8 * Math.PI) * (1 - (t - 7) / 8) : 0;
+      g.position.y = y0 + 1.3 * (1 - fall * fall); g.scale.set(s.x * (1 + 0.14 * sq), s.y * (1 - 0.22 * sq), s.z * (1 + 0.14 * sq)); }
     const d = ramp(f, out, 6), k = ramp(f, on, 6);
     for (const { l, base } of lamps) l.intensity = base * (1 - d);
     for (const { m, base } of glows) m.color.copy(base).multiplyScalar(1 - 0.94 * d);

@@ -983,15 +983,16 @@ export async function boot({ film, width, height, catalog = null }) {
   const fr = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);
   // place changes dissolve (the reference cross-dissolves, median ~9 f, almost never hard-cuts)
   // `whip: n` instead of `dissolve`: an n-frame whip pan (a horizontal smear peaking mid-transition, then the cross-fade)
-  const wins = acts.flatMap((A, k) => defs[k].show.map(w => ({ A, a: fr(w.from), whip: w.whip ? (w.dir ?? 1) : 0, n: w.whip ?? w.dissolve ?? (A === acts[0] && w.from === F0 ? 0 : 9) }))).sort((x, y) => x.a - y.a);
+  // `snap: true` with a whip: the place switches in one frame at the smear's peak, never a cross-fade (no frame holds two places)
+  const wins = acts.flatMap((A, k) => defs[k].show.map(w => ({ A, a: fr(w.from), whip: w.whip ? (w.dir ?? 1) : 0, snap: !!(w.whip && w.snap), n: w.whip ?? w.dissolve ?? (A === acts[0] && w.from === F0 ? 0 : 9) }))).sort((x, y) => x.a - y.a);
   const at = f => {
-    for (let k = 1; k < wins.length; k++) { const w = wins[k], h = w.n / 2; if (w.n && f >= w.a - h && f < w.a + h) return { cur: w.A, prev: wins[k - 1].A, u: (f - (w.a - h) + 0.5) / w.n, whip: w.whip }; }
+    for (let k = 1; k < wins.length; k++) { const w = wins[k], h = w.n / 2; if (w.n && f >= w.a - h && f < w.a + h) return { cur: w.A, prev: wins[k - 1].A, u: (f - (w.a - h) + 0.5) / w.n, whip: w.whip, snap: w.snap }; }
     let k = 0; while (k + 1 < wins.length && wins[k + 1].a <= f) k++; return { cur: wins[k].A };
   };
   const show = A => { for (const x of acts) x.group.visible = x === A; stage.scene.background = A.background ?? bg0; stage.scene.fog = A.fog || null; };
   function frame(f) {
     const s = at(f); let ms = 0;
-    const wp = s.whip ? 0.22 * s.whip * Math.sin(Math.PI * s.u) : 0, wu = s.whip ? Math.min(1, Math.max(0, (s.u - 0.3) / 0.4)) : s.u;
+    const wp = s.whip ? 0.22 * s.whip * Math.sin(Math.PI * s.u) : 0, wu = s.snap ? +(s.u >= 0.5) : s.whip ? Math.min(1, Math.max(0, (s.u - 0.3) / 0.4)) : s.u;
     if (s.prev) { show(s.prev); s.prev.update(f); ms += stage.render({ flash: s.prev.flash(f), grade: s.prev.grade, whip: wp }); stage.grab(); }
     const sm = s.prev ? null : s.cur.shotMix(f);                   // a shot dissolve inside the act: the outgoing camera first
     const sw = sm?.whip ? 0.22 * sm.whip * Math.sin(Math.PI * (sm.ws ?? sm.u)) : 0;   // a whip between two shots of one place (kit/acting/director.js)

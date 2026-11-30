@@ -25,6 +25,13 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   0.9 m left of the lead (a prop under 0.45 m on a crate); a still line glides establish (a world's first line) -> the lead's
   MCU (lens 35 at 2.4 m) -> an insert on the hero (its top metre at most, from the side away from the lead), and promises the
   hero's size on screen in that insert; the people stand behind the lead's right shoulder and react to each line's face.
+- Beat layer (opt-in, with hero: `--layers light,frame,camera,set,world,hero,beat`): every world gets a seeded scatter of its own
+  dressing in three bands (fore: low things on the camera side, mid: behind the lead's line, back: to the back wall), kept clear
+  of the lead's spots, the people, the heroes, every camera and the practicals; each still line's views take turns (a wide from
+  above on a world's first line, then cu / high / low / mcu for the lead, top / side for the insert), never one type twice in a
+  row; a lead the plan leaves standing acts instead (points at the hero, reacts, claps, shakes no); the hero drops into its
+  insert (hidden before, falls in 7 frames, squashes); worlds change on an 8-frame whip that switches at its peak (`snap`, no
+  frame holds two places). A walk or run is tracked from 2.6 m up.
 - Music: `tools/run/bed.py` (eerie / sad / upbeat at -26 LUFS); `mix.py --music-stem` brings a stem off -26 +-2 LUFS to -26.
 - Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size,
   bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
@@ -35,3 +42,5 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - A real run: `oneline.mjs "What if you were the last human on Earth ?" --format what-if`; look at `renders/contact.jpg`.
 - The template: the same with `--template h2 --size 360x640`, then `rickbar.py` on its mp4 with `--bar`.
 - The hero layer: the same with `--layers light,frame,camera,set,world,hero`; look at an insert frame per line (the named thing big).
+- The beat layer: the same with `--layers light,frame,camera,set,world,hero,beat`; step through a world change (one frame
+  smeared out of the old place, the next smeared into the new one) and an insert (the hero falls in).

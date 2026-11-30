@@ -27,7 +27,7 @@ if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <n
 const { format: F, error } = readFormat(A.format);
 if (A.template && A.template !== 'h2') { console.error(`no template "${A.template}" (h2)`); process.exit(2); }
 const TPL = A.layers != null ? A.layers.split(',').filter(Boolean) : A.template ? LAYERS : [];
-const ALL = [...LAYERS, 'hero'];   // hero (round 3): opt-in only (--layers ...,hero), so --template h2 stays the round-2 draft
+const ALL = [...LAYERS, 'hero', 'beat'];   // hero (round 3), beat (round 4, with hero): opt-in only (--layers ...,hero,beat), so --template h2 stays the round-2 draft
 if (TPL.some(l => !ALL.includes(l))) { console.error(`--layers: ${ALL.join(', ')}`); process.exit(2); }
 const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero') };   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
 const [W, H] = (A.size || '270x480').split('x').map(Number);

@@ -169,7 +169,8 @@ export function wordFrame(words, id, word, a, fps = 30) {
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
 export function buildFilm(plan, words, slug, fps = 30, layers = []) {
-  const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL;
+  const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
+  const SH = { lead: 0, ins: 0, prev: null }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
   if (HL) heroNorm(plan);
   const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
   for (const l of plan.lines) worldOthers[l.world] = Math.max(worldOthers[l.world] || 0, Math.min(2, l.others || 0));
@@ -183,8 +184,9 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   for (const l of plan.lines) {
     if (WL && l.world !== prevW) { pos.x = 0; prevW = l.world; ws[l.world] ??= {}; }
     const wo = WL ? ws[l.world] : null, Wd = WL ? WORLDS[l.world] : null;
-    const [a, b] = LF[l.id], at = [pos.x, pos.y], move = MOVES[l.action];
-    const key = { f: a, clip: l.action, body: 'adult', pos: [r2(pos.x), pos.y], yaw: 0, expr: l.expr };
+    const action = BL ? actOf(l) : l.action;   // beat layer: a lead that stands acts instead (points at the hero, reacts, claps)
+    const [a, b] = LF[l.id], at = [pos.x, pos.y], move = MOVES[action];
+    const key = { f: a, clip: action, body: 'adult', pos: [r2(pos.x), pos.y], yaw: BL && action === 'Gest_Point_Once' ? -30 : 0, expr: l.expr };
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
     const subj = move ? [(at[0] + pos.x) / 2, pos.y] : at, shows = l.must_show || [];
@@ -209,7 +211,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     const darkLine = shows.some(m => m.kind === 'dark'), lsz = l.size ?? 'MS';
     if (HL && !move && !shows.some(m => m.kind === 'dark' || m.kind === 'light')) {   // the hero grammar: establish (a world's first line) -> the lead MCU -> insert on the hero
       const first = !wo.seen; wo.seen = true;
-      for (const s of heroShots(l, a, b, at, hero, first, worldOthers[l.world] || 0)) {
+      for (const s of heroShots({ ...l, action }, a, b, at, hero, first, worldOthers[l.world] || 0, BL ? SH : null)) {
+        if (s.insert && BL) dropF[l.id] = s.a + 12;   // the hero falls into its insert as the glide lands (the drop takes 7 frames)
         if (s.insert) promises.push({ line: l.id, kind: 'prop', name: hero.name, at: hero.at, h: hero.h, frames: [s.a, b] });
         direct.push({ at: { f: s.a }, b: s.b, still: 0, intent: s.intent, why: `${l.id} · ${s.intent} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 80)}`, cut: 'cut', cam: s.cam });
       }
@@ -217,7 +220,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     }
     if (wo) wo.seen = true;
     const lightAt = HL && shows.some(m => m.kind === 'light') ? wo.win : null;   // hero layer: the lead and the lamp that comes on both well inside (round 3: the lamp at the edge read 0.43 %)
-    const size = move && ['MCU', 'CU', 'MS'].includes(lsz) ? 'FS' : WL && HIDES_FACE.has(l.action) && ['MS', 'MCU', 'CU'].includes(lsz) ? 'FS' : WL && darkLine && ['MCU', 'CU'].includes(lsz) ? 'MS' : lsz;
+    const size = move && ['MCU', 'CU', 'MS'].includes(lsz) ? 'FS' : WL && HIDES_FACE.has(action) && ['MS', 'MCU', 'CU'].includes(lsz) ? 'FS' : WL && darkLine && ['MCU', 'CU'].includes(lsz) ? 'MS' : lsz;
     // world layer: a walk or run is followed (the camera starts on the lead and ends on where the lead stops), never a fixed
     // frame the lead runs out of (round 2 office run: the lead left the frame at WS)
     const track = WL && !HL && move && T.has('camera') && !w && !p ? camera(size, [pos.x, pos.y], { framing, side }) : null;
@@ -226,17 +229,28 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     // hero layer: a walk or run is framed whole from its middle (lens 28: the frame is 0.7 of the distance wide, the path + 1.4 m):
     // the engine starts a walk ~1.3 s late and spreads it over the line, so a camera paced at 1.4 m/s ran ahead and lost the lead
     // for 1 s (round 3 listicle, cutgate C4)
-    const moveCam = HL && move && !lightAt ? (D => ({ pos: [r2(subj[0] + 0.2 * D), r2(subj[1] - D), 1.45], aim: [r2(subj[0]), subj[1], 1.0], lens: 28 }))((move + 1.4) / 0.7) : null;
+    // beat layer: a walk or run tracked from above (the floor in frame), the next one in a row from eye level
+    const up = BL && SH.prev !== 'track high', moveCam = HL && move && !lightAt ? (D => ({ pos: [r2(subj[0] + 0.2 * D), r2(subj[1] - D), up ? 2.6 : 1.45], aim: [r2(subj[0]), subj[1], up ? 0.8 : 1.0], lens: 28 }))((move + 1.4) / 0.7) : null;
+    if (BL) SH.prev = moveCam ? `track ${up ? 'high' : 'eye'}` : lightAt ? 'light' : size;
     const dl = lightAt ? lightAt[0] - at[0] : 0, cam = moveCam ? moveCam : lightAt && !move ? { pos: [r2(at[0] + 0.12 * dl), r2(at[1] - 5.2), 1.35], aim: [r2(at[0] + 0.6 * dl), 4.0, 1.4], lens: 30 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
-    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
+    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: BL ? SH.prev : size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
   for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
   const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
-  const setOpts = A => WL ? { world: A.state, ...(HL && heroes.some(q => A.lines.includes(q[5])) ? { heroes: heroes.filter(q => A.lines.includes(q[5])).map(q => q.slice(0, 5)) } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
+  const heroOpt = q => BL && dropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
+  const setOpts = A => WL ? { world: A.state, ...(HL && heroes.some(q => A.lines.includes(q[5])) ? { heroes: heroes.filter(q => A.lines.includes(q[5])).map(heroOpt) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A) } } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
+  // beat layer: where the dressing never goes in an act: [x, y, r] round the lead's spots, the people beside the lead, each hero and
+  // every camera that frames the act (so no camera stands in a prop and nothing stands between it and the lead)
+  const keepOut = A => { const inA = d => (d.at?.f ?? d.f) >= A.frames[0] && (d.at?.f ?? d.f) <= A.frames[1], k = [];
+    for (const q of anim.filter(inA)) { k.push([q.pos[0], q.pos[1], 0.9]); if (q.to) k.push([(q.pos[0] + q.to[0]) / 2, q.pos[1], 0.9 + Math.abs(q.to[0] - q.pos[0]) / 2], [q.to[0], q.to[1], 0.9]); }
+    if (A.people) for (const [x, dy] of REACT_AT) k.push([x, r2(-0.6 + dy), 0.7]);
+    for (const q of heroes.filter(q => A.lines.includes(q[5]))) { const [w, d] = propDims(q[0]); k.push([q[1], q[2], 0.4 + Math.max(w, d) / 2]); }
+    for (const d of direct.filter(inA)) { k.push([d.cam.pos[0], d.cam.pos[1], 0.8]); if (d.track) k.push([d.track.pos[0], d.track.pos[1], 0.8]); }
+    return k.map(v => v.map(r2)); };
   // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b`, `still` are only for the flight
   const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
     if (!T.has('camera')) return ds.map(({ b, still, track, trackN, ...d }) => d);
@@ -244,7 +258,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,
-      show: [i ? { from: A.frames[0], dissolve: WL ? 10 : 0 } : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
+      show: [i ? (BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       lines: A.lines, cast: { you: { spec: plan.lead, at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
       anim: { you: an, ...extras(A).anim }, beats: [], overlays: [], make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };   // make: runs the set's blackout / window anim every frame (kit/fx/make.js)
   };
@@ -308,7 +322,7 @@ export const HERO_MCU = { d: 2.5, lens: 35, z: 1.3, aimZ: 1.32 };
 // clips whose head leaves an MCU (a jump, a startle back): framed from 3.4 m (round 3: a jump filled the frame with the hat)
 export const HERO_BIG = new Set(['Act_Jump_Once', 'React_Startle_Once']);
 /** the views of one still line: [{ a, b, cam, intent, insert? }] (rick: ~1.5-2 s a view; the flight glides between them) */
-function heroShots(l, a, b, at, hero, first, others) {
+function heroShots(l, a, b, at, hero, first, others, SH = null) {
   const n = b - a, out = [], ax = at[0] + (others === 1 ? 0.25 : others ? 0.1 : 0), M = HERO_MCU, d = HERO_BIG.has(l.action) ? 3.4 : M.d;   // the people of the world in frame with the lead
   // with people the camera looks straight on (no side offset): the offset turned the axis 14 deg off a reactor straight ahead of the
   // camera, and its head sat on the frame edge for 1.3 s (round 3 listicle, cutgate C4)
@@ -321,11 +335,50 @@ function heroShots(l, a, b, at, hero, first, others) {
   const cz = hz + (tall ? 0.75 * hero.h : hero.h - part / 2), dist = tall ? 0.7 * hero.h : Math.max(0.45, part / 0.5, Math.min(hero.w, 1.0) / 0.5);
   const ins = { pos: [r2(hx - 0.3 * dist), r2(hy - hero.d / 2 - dist), r2(cz + 0.12 + 0.08 * dist)], aim: [r2(hx), r2(hy), r2(cz)], lens: 35 };
   let t = a;
+  if (SH) {   // beat layer: a view type a view, never the one before (a wide from above, a close-up, a high or low angle, a top-down insert)
+    const view = (list, k) => { let v = list[SH[k] % list.length]; if (v === SH.prev) v = list[++SH[k] % list.length]; SH[k]++; SH.prev = v; return v; };
+    if (first && n >= 70) { out.push({ a: t, cam: { pos: [r2(at[0] + 0.8), r2(at[1] - 5.4), 3.8], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 0.6], lens: 24 }, intent: 'wide' }); SH.prev = 'wide'; t = a + Math.round(Math.min(50, n * 0.35)); }
+    // a jump or startle: the high view from 3 m (its head stays in); the high wide establish is 24 deg down (cutgate C5: an eye-level
+    // establish made four takes in five one angle family, round 4 what-if)
+    const big = HERO_BIG.has(l.action), lv = big ? (SH.prev = 'high') : view(LEAD_VIEWS.filter(v => !(others && v === 'cu')), 'lead');
+    out.push({ a: t, cam: lv === 'mcu' ? mcu : leadCam(lv, ax, at[1], others, big || !!others), intent: lv });
+    const insA = b - Math.max(32, Math.round(n * 0.4));
+    // top-down only on a small thing (a phone, a radio, flowers): a bench or a fridge from above is a flat slab (round 4)
+    if (l.insert !== false && insA - t >= 26) { const iv = hero.h > 1.0 || Math.max(hero.w, hero.d) > 0.8 ? 'side' : view(INSERT_VIEWS, 'ins');
+      const top = { pos: [r2(hx - 0.1 * dist), r2(hy - hero.d / 2 - 0.45 * dist), r2(hz + hero.h + 0.85 * dist)], aim: [r2(hx), r2(hy), r2(hz + 0.6 * hero.h)], lens: 35 };
+      out.push({ a: insA, cam: iv === 'top' ? top : ins, intent: `insert ${iv}`, insert: true }); SH.prev = iv; }
+    return out.map((s, i) => ({ ...s, b: i + 1 < out.length ? out[i + 1].a : b }));
+  }
   if (first && n >= 70) { out.push({ a: t, cam: est, intent: 'establish' }); t = a + Math.round(Math.min(50, n * 0.35)); }
   out.push({ a: t, cam: mcu, intent: 'mcu' });
   const insA = b - Math.max(32, Math.round(n * 0.4));
   if (l.insert !== false && insA - t >= 26) out.push({ a: insA, cam: ins, intent: 'insert', insert: true });
   return out.map((s, i) => ({ ...s, b: i + 1 < out.length ? out[i + 1].a : b }));
+}
+// ---- beat layer (round 4): a view type a shot, the lead acting, the hero dropping in, dressing in every band, whip cuts ----
+// the lead's views in turn: low 1 in 6 (cutgate C3: a low camera on at most 0.25 of the lead's frames), one eye-level medium in 6
+export const LEAD_VIEWS = ['cu', 'high', 'low', 'mcu', 'cu', 'high'];
+export const INSERT_VIEWS = ['top', 'side'];
+/** the lead's camera for a view type: cu (the head ~22 % of the frame, at eye level), high (24 deg down, the floor in frame), low (from
+ *  knee height up at the face); with people beside the lead the camera looks straight on (round 3: cutgate C4) and the high view
+ *  stands back (round 4: from 2.1 m the heads of the people behind the lead sat on the top edge for 62 frames, cutgate C6) */
+export function leadCam(kind, ax, y, others = 0, wide = !!others) {
+  const off = others ? 0 : 1;
+  if (kind === 'cu') return { pos: [r2(ax + 0.2), r2(y - 1.7), 1.48], aim: [r2(ax), y, 1.46], lens: 38 };   // aimed above the head's centre: a hat's top stays in
+  // 24 deg down at the head: steeper and a hat's crown hides the face (round 4: 40 deg showed only the beanie)
+  if (kind === 'high') return wide ? { pos: [r2(ax), r2(y - 3.0), 2.55], aim: [r2(ax), y, 1.4], lens: 28 } : { pos: [r2(ax + 0.35 * off), r2(y - 2.1), 2.2], aim: [r2(ax), y, 1.25], lens: 30 };
+  if (kind === 'low') return { pos: [r2(ax + 0.3 * off), r2(y - (others ? 2.4 : 1.8)), 0.8], aim: [r2(ax), y, 1.3], lens: 28 };
+  throw new Error(`no lead view "${kind}"`);
+}
+// a lead the plan leaves standing acts the line's face instead (stock-face standing beats under 25 %): points at the hero, reacts
+export const STANDING = new Set(['Idle_Stand_Loop', 'Idle_LookAround_Loop']);
+export function actOf(l) {
+  if (!STANDING.has(l.action)) return l.action;
+  if (['shock', 'panic', 'scream', 'worried', 'nervous', 'pain', 'dizzy'].includes(l.expr)) return 'React_Surprise_Once';
+  if (['happy', 'grin', 'laugh', 'excited', 'proud'].includes(l.expr)) return 'Gest_Clap_Loop';
+  if (['angry', 'furious', 'stern', 'disgust', 'skeptic', 'suspicious', 'sad', 'cry'].includes(l.expr)) return 'Gest_ShakeNo_Once';
+  if (['confused'].includes(l.expr)) return 'Gest_Talk_Loop';
+  return 'Gest_Point_Once';
 }
 // where the people a line implies stand: [x, y from the lead's line, yaw] (yaw 0 faces the camera, -90 faces -x)
 export const REACT_AT = [[0.75, 0.9, -25], [-0.55, 1.4, 25]];   // both inside the lead's close shot (round 3: one at 1.6 m was cut by the frame edge)
