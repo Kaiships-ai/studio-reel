@@ -670,12 +670,15 @@ function stageHair(hairG, fns) {
   return { group, fns, wornShell: headWear(crown, sheets, HA, HB, { grid }), neckBound };
 }
 // the staged hair moved onto hairG and the old moved off into a group of its own, references only (nothing disposed, no
-// builder called): the caller disposes what it returns once the swap stands (engine/figure.js retires it after its commit)
+// builder called): the caller disposes what it returns once the swap stands (engine/figure.js retires it after its commit).
+// All or nothing: a throw on the way puts every child back where it was (hairG's in their order, the staged group's)
 function swapHair(hairG, staged) {
-  const old = new THREE.Group();
-  for (const o of [...hairG.children]) old.add(o);
-  for (const o of [...staged.group.children]) hairG.add(o);
-  hairG.updateMatrixWorld(true);
+  const old = new THREE.Group(), was = [...hairG.children], next = [...staged.group.children];
+  try {
+    for (const o of was) old.add(o);
+    for (const o of next) hairG.add(o);
+    hairG.updateMatrixWorld(true);
+  } catch (e) { for (const o of next) staged.group.add(o); for (const o of was) hairG.add(o); throw e; }
   return old;
 }
 // from the end of a build on: a repainted torso, or anything on the figure but a hand prop, is a costume put on it. A costume

@@ -21,9 +21,9 @@ older hair parts, every hat and glasses part, the draft styles) and Quần áo (
 - Numbers: `node --test test/unit/quay-shelves.test.mjs` (about 6 s): every shelf count against the catalog counted from its
   parts, the five bodies against the golden body cases, the draped looks, every tile applied on one figure (worn after its
   click; refused ones listed exactly, the Look unchanged).
-- Never half changed: `node --test test/unit/stick-look-swap.test.mjs` (heavy tier, about 4 s; the first and last call of each kind): `fig.apply` with a throw at every call
+- Never half changed: `node --test test/unit/stick-look-swap.test.mjs` (heavy tier, about 12 s; the first and last call of each kind, each alone and with a second throw in the clean-up or retire, a sibling figure on the same shapes): `fig.apply` with a throw at every call
   it makes (cache, parts, dressers, the hair swap, retire, each dispose; four kinds of thrown value) ends as it was or wholly
-  changed, never thrown, the cache counts back after dispose; its control (figure.js before the swap) fails.
+  changed, never thrown, the cache counts back after dispose; its controls (figure.js before the swap, mutants M7 and M4) fail.
   `LOOK_SWAP_ALL=1 LOOK_SWAP_PROOF=<file>` throws at every call and writes the table.
 - GPU, on the Mac Pro: `lookbench.mjs quay-lanes --out <dir>` (Q1's lanes 1-9: open, bodies, every hair and outfit tile against
   a fresh build pixel by pixel, counts, cold open, refused patch, every shelf's thumbnails, phone width),

@@ -64,7 +64,11 @@ export function createFigure(raw, cat, { cache = CACHE, onStage, retire = dispos
     const keys = worn.keys;
     let old;
     if (b.hair) old = { hair: S.swapHair(b.hair) };
-    else { old = { S, group }; carry(S, b.S); root.remove(S.root, group); root.add(b.S.root, b.group); ({ S, group } = b); }
+    else {
+      const back = carry(S, b.S);
+      try { root.remove(S.root, group); root.add(b.S.root, b.group); } catch (e) { root.remove(b.S.root, b.group); root.add(S.root, group); back(); throw e; }
+      old = { S, group }; ({ S, group } = b);
+    }
     worn = hair; look = look2;
     return [() => (old.hair ? disposeTree(old.hair) : retire(() => dropBuilt(old))), ...keys.map(k => () => cache.release(k))];
   }
@@ -144,12 +148,18 @@ function dropBuilt({ S, group }) { disposeTree(S.root); disposeTree(group); grou
 // set's solids its hands and props stop on (play.js), its marks and hands, its held props (moved over, never rebuilt) and
 // what its last face drew
 const CARRY = ['yaw', 'obstacles', 'rest', 'xmarks', 'hand', 'carryKg', 'propState', 'faceRoll', 'faceStats', 'faceVis', 'faceSlide', 'facePlate'];
+// All or nothing for the old figure: a throw while its props move puts them back where they were (the new figure is
+// dropped by the caller); it returns what puts them back, for a throw after it
 function carry(from, to) {
-  const a = from.root, b = to.root;
-  b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.visible = a.visible;   // its scale is the new spec's own
-  for (const k of CARRY) if (k in from) to[k] = from[k];
-  for (const [id, o] of Object.entries(from.props)) { b.add(o); to.props[id] = o; }
-  b.updateMatrixWorld(true);
+  const a = from.root, b = to.root, moved = [];
+  const back = () => { for (const [o, p, i] of moved.reverse()) { p.add(o); p.children.splice(p.children.indexOf(o), 1); p.children.splice(i, 0, o); } moved.length = 0; };
+  try {
+    b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.visible = a.visible;   // its scale is the new spec's own
+    for (const k of CARRY) if (k in from) to[k] = from[k];
+    for (const [id, o] of Object.entries(from.props)) { if (o.parent) moved.push([o, o.parent, o.parent.children.indexOf(o)]); b.add(o); to.props[id] = o; }
+    b.updateMatrixWorld(true);
+  } catch (e) { back(); throw e; }
+  return back;
 }
 
 const release = (cache, keys) => { for (const k of keys) cache.release(k); };

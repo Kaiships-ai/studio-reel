@@ -350,7 +350,7 @@
   ]
  },
  "test/unit/stick-look-swap.test.mjs": {
-  "secs": 4.1,
+  "secs": 12.4,
   "guards": [
    "kit",
    "styles/stick-man/assets/costume",
