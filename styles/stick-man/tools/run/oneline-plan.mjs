@@ -23,6 +23,7 @@ export const CLIPS = {
   React_Terrified_Once: 'terrified', React_Defeated_Once: 'defeated, slump', React_Cry_Loop: 'cry', Act_Jump_Once: 'jump for joy',
 };
 export const MOVES = { Move_Walk_Fwd_Loop: 2, Move_Run_Fwd_Loop: 4 };
+export const PACE = { Move_Walk_Fwd_Loop: 1.4, Move_Run_Fwd_Loop: 3.5 };   // m/s the figure covers MOVES at (the tracking camera keeps up: round 2 the run left a camera eased over the whole line)
 export const EXPRS = ['neutral', 'happy', 'shock', 'worried', 'bored', 'fear', 'sad'];
 export const SIZES = ['EWS', 'WS', 'FS', 'MS', 'MCU', 'CU'];
 export const SHOWS = { figure: 'the lead in frame', dark: 'every window and street lamp goes out (night only)',
@@ -52,11 +53,12 @@ export function catalog({ worlds = false } = {}) {
 /** the one prompt: the format, the catalog, the line, the JSON shape. No process docs. */
 export function prompt(line, F, { worlds = false } = {}) {
   const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
-    time: 'day|night', ...(worlds ? { world: WORLD_NAMES.join('|'), people: 0 } : {}), action: Object.keys(CLIPS)[0], expr: EXPRS[0], size: SIZES[1], see: 'what the picture shows, one sentence', must_show: [{ kind: 'figure' }] }] };
+    ...(worlds ? { world: WORLD_NAMES.join('|'), people: 0 } : { time: 'day|night' }), action: Object.keys(CLIPS)[0], expr: EXPRS[0], size: SIZES[1], see: 'what the picture shows, one sentence', must_show: [{ kind: 'figure' }] }] };
   return [`Write a vertical stick-figure reel for this idea: "${line}"`, '',
     `FORMAT (${F.format}): ${JSON.stringify({ what: F.what, length: F.length, music: F.music, hook: F.hook, camera: F.camera, ending: F.ending, beats: F.beats, rules: F.rules || [] })}`, '',
     `KIT CATALOG (use only these names): ${JSON.stringify(catalog({ worlds }))}`, '',
     ...(worlds ? ['Every story beat happens in its OWN world (place): pick the world that shows what the words say; the lines of one beat share it; the next beat moves to another world.',
+      'Keep it short: see at most 8 words, style at most 4 words after the prefix.',
       `Use at least 3 different worlds, at most ${WORLD_RUN} lines in one world, and never come back to a world you left. people: how many other people stand in the world (0 if the lead is alone).`, ''] : []),
     (worlds ? 'Each line gets one shot of the lead in its world.' : 'Each line gets one shot of the lead on the street.') + ' must_show lists every thing the words promise the viewer will see, from must_show kinds only:',
     'a line that says the lights or windows go out lists {"kind":"dark","word":"<the word it happens on>"}; a line that says a window or light comes on lists {"kind":"light","word":"<the word>"};',
@@ -175,8 +177,14 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     }
     const side = T.has('frame') ? H2.SIDE : 0;
     const at0 = promises.filter(q => q.line === l.id && (q.kind === 'dark' || q.kind === 'light') && q.f != null).map(q => q.f), still = at0.length ? Math.min(...at0) - 3 : 0;   // the camera is still by then
-    const size = move && ['MCU', 'CU', 'MS'].includes(l.size) ? 'FS' : WL && HIDES_FACE.has(l.action) && ['MS', 'MCU', 'CU'].includes(l.size) ? 'FS' : l.size;   // a clip that bows or turns the head never in a close shot
-    direct.push({ at: { f: a }, b, still, intent: size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam: camera(size, subj, { win: w, prop: p, framing, side }) });
+    // a clip that bows or turns the head never in a close shot; a line whose lights go out shows them (round 2: a CU on the face
+    // in the city kept the neon out of frame, 0.40 % fell where the gate wants 0.5)
+    const darkLine = shows.some(m => m.kind === 'dark');
+    const size = move && ['MCU', 'CU', 'MS'].includes(l.size) ? 'FS' : WL && HIDES_FACE.has(l.action) && ['MS', 'MCU', 'CU'].includes(l.size) ? 'FS' : WL && darkLine && ['MCU', 'CU'].includes(l.size) ? 'MS' : l.size;
+    // world layer: a walk or run is followed (the camera starts on the lead and ends on where the lead stops), never a fixed
+    // frame the lead runs out of (round 2 office run: the lead left the frame at WS)
+    const track = WL && move && T.has('camera') && !w && !p ? camera(size, [pos.x, pos.y], { framing, side }) : null;
+    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam: camera(size, track ? at : subj, { win: w, prop: p, framing, side }) });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
@@ -187,8 +195,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b`, `still` are only for the flight
   const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
-    if (!T.has('camera')) return ds.map(({ b, still, ...d }) => d);
-    return H2.flight(ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still })), A.frames[0], A.frames[1]); };
+    if (!T.has('camera')) return ds.map(({ b, still, track, trackN, ...d }) => d);
+    return H2.flight(ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) })), A.frames[0], A.frames[1]); };
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,

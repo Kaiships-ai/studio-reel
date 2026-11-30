@@ -33,6 +33,7 @@ export async function build(stage, o = {}) {
   const piece = (kind, at, rot = 0, opts = {}) => { const g = pieceGroup(kind, opts); g.position.copy(B(...at)); g.rotation.y = rot * Math.PI / 180; K.add(g, K.root); return g; };
   const put = (n, at, deg = 0, opt = {}) => { try { return P.place(n, at, deg, { solid: false, ...opt }); } catch (e) { console.warn(`worlds: ${n}: ${e.message}`); return null; } };
   const glowMat = (c, k) => { const m = K.glow(c, k); glows.push({ m, base: m.color.clone() }); return m; };
+  const lit = x => { glows.push({ m: x.material, base: x.material.color.clone() }); return x; };   // a lit window card: out on a blackout too (round 2: the signs went out, the windows behind them stayed lit)
   const light = (at, c, power, dist) => { const l = K.point(at, c, power, dist); lamps.push({ l, base: power }); return l; };
   // a practical: a lamp with a glowing shade (lamp), a neon sign (neon), a chandelier (chand), a fire (fire), a bulb (bulb)
   const practical = (kind, [x, y, z], c = [1.0, 0.72, 0.4]) => {
@@ -47,14 +48,14 @@ export async function build(stage, o = {}) {
   const B_ = {
     async home() {
       await loadP(['kitchen-home/sofa', 'care-home/armchair', 'care-home/rug-round', 'office/bookcase-open', 'office/houseplant', 'kitchen-home/table', 'kitchen-home/radio', 'misc/books', 'care-home/night-stand', 'kitchen-home/kettle', 'misc/cardboard-boxes']);
-      room(K, { x0: -9, x1: 15, y0: -12, y1: 4.6, h: 3.6, wall: K.mat([0.95, 0.72, 0.52], 0.9, { map: stripes('#e7b27c', '#d89a68') }), floor: K.mat([0.9, 0.62, 0.4], 0.6, { map: planks(), repeat: [6, 4] }), ceil: K.mat([0.5, 0.36, 0.3], 0.9) });
+      room(K, { x0: -9, x1: 15, y0: -12, y1: 4.6, h: 3.6, wall: K.mat([0.62, 0.74, 0.72], 0.9, { map: stripes('#6f9a96', '#5f8783') }), floor: K.mat([0.9, 0.62, 0.4], 0.6, { map: planks(), repeat: [6, 4] }), ceil: K.mat([0.5, 0.36, 0.3], 0.9) });
       K.box([-9, 4.45, 0], [15, 4.6, 0.14], K.mat([0.4, 0.22, 0.14], 0.6));
       windowY(K, { cx: -5.6, y: 4.45, z0: 0.9, w: 2.2, h: 1.9, frame: K.mat([0.95, 0.92, 0.86], 0.6), view: cityView(false), viewK: 1.5 });
       windowY(K, { cx: 11.6, y: 4.45, z0: 0.9, w: 2.2, h: 1.9, frame: K.mat([0.95, 0.92, 0.86], 0.6), view: cityView(false, 7), viewK: 1.5 });
       put('kitchen-home/sofa', [1.0, 3.7, 0], 0); put('care-home/armchair', [6.2, 3.3, 0], 340); put('care-home/rug-round', [1.2, 1.6, 0], 0, { scale: 2.2, shadow: false });
       put('office/bookcase-open', [-7.6, 4.2, 0], 0); put('office/bookcase-open', [13.6, 4.2, 0], 0); put('office/houseplant', [-4.0, 4.0, 0], 0, { scale: 1.6 }); put('office/houseplant', [9.6, 4.0, 0], 0, { scale: 1.6 });
       put('kitchen-home/table', [1.0, 2.0, 0], 0, { scale: 0.55 }); put('kitchen-home/radio', [0.7, 2.0, 0.42], 20); put('misc/books', [1.3, 2.0, 0.42], 0); put('care-home/night-stand', [8.6, 3.9, 0], 0); put('misc/cardboard-boxes', [-6.4, 2.8, 0], 15);
-      K.box([7.9, 4.0, 0.42], [9.3, 4.12, 1.25], K.mat([0.08, 0.08, 0.1], 0.4)); K.card([8.6, 3.98, 0.83], 1.3, 0.75, cityView(true, 11), { emissive: 0.9 });
+      K.box([7.9, 4.0, 0.42], [9.3, 4.12, 1.25], K.mat([0.08, 0.08, 0.1], 0.4)); lit(K.card([8.6, 3.98, 0.83], 1.3, 0.75, cityView(true, 11), { emissive: 0.9 }));
       for (const [x, z, s] of [[-1.4, 2.0, 1], [3.6, 2.1, 2], [6.8, 1.9, 3], [-3.0, 2.3, 4]]) piece('frame', [x, 4.42, z], 0, { w: 0.7, h: 0.5, seed: s });
       piece('clock', [10.6, 4.42, 2.5], 0);
       W.practicals.forEach(p => practical('lamp', p));
@@ -67,8 +68,8 @@ export async function build(stage, o = {}) {
       for (let x = -40; x < 60; x += 6) K.box([x, -0.06, 0.001], [x + 3, 0.06, 0.004], K.mat([0.95, 0.85, 0.5], 0.6), { r: 0, cast: false });
       const FAC = [[0.32, 0.22, 0.38], [0.24, 0.2, 0.32], [0.38, 0.24, 0.3], [0.2, 0.24, 0.34]];
       for (let x = -26, i = 0; x < 40; i++) { const w = 4.5 + 2.5 * r(), h = 8 + 9 * r(), c = FAC[i % 4];
-        K.box([x, 7.6, 0], [x + w, 14, h], K.mat(c, 0.8), { r: 0.02 }); K.card([x + w / 2, 7.58, h / 2 + 1.5], w - 0.6, h - 3.4, winGrid(i + 3), { emissive: 0.9 });
-        K.card([x + w / 2, 7.56, 1.4], w - 0.8, 2.2, winGrid(i + 40, 0.9, '#3a2a20'), { emissive: 1.1 }); K.box([x + 0.2, 7.0, 2.7], [x + w - 0.2, 7.6, 2.85], K.mat(FAC[(i + 2) % 4].map(v => v * 1.6), 0.5)); x += w + 0.15; }
+        K.box([x, 7.6, 0], [x + w, 14, h], K.mat(c, 0.8), { r: 0.02 }); lit(K.card([x + w / 2, 7.58, h / 2 + 1.5], w - 0.6, h - 3.4, winGrid(i + 3), { emissive: 0.9 }));
+        lit(K.card([x + w / 2, 7.56, 1.4], w - 0.8, 2.2, winGrid(i + 40, 0.9, '#3a2a20'), { emissive: 1.1 })); K.box([x + 0.2, 7.0, 2.7], [x + w - 0.2, 7.6, 2.85], K.mat(FAC[(i + 2) % 4].map(v => v * 1.6), 0.5)); x += w + 0.15; }
       const NEON = [[1.0, 0.3, 0.6], [1.0, 0.55, 0.2], [1.0, 0.25, 0.35], [1.0, 0.7, 0.3]];
       W.practicals.forEach((p, i) => practical('neon', p, NEON[i % 4]));
       for (const x of [-6.5, 7.6, 14]) { const m = new THREE.MeshBasicMaterial({ map: signTex(['CAFE', 'METRO', 'KARAOKE'][Math.floor(r() * 3)], { bg: [0.02, 0.05, 0.08], fg: [0.3, 0.95, 1.0], border: [0.3, 0.95, 1.0], w: 512, h: 200 }) }); m.userData.noToon = true; glows.push({ m, base: m.color.clone() }); const s = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.7), m); s.position.copy(B(x, 7.5, 4.2)); K.root.add(s); }
@@ -83,7 +84,7 @@ export async function build(stage, o = {}) {
       for (let x = -7; x < 14; x += 4.2) windowY(K, { cx: x, y: 6.05, z0: 0.8, w: 3.4, h: 2.4, frame: K.mat([0.2, 0.24, 0.28], 0.4), view: cityView(true, x | 0), viewK: 1.3, mull: [3, 2] });
       for (let x = -6; x < 14; x += 3.2) piece('ceilinglight', [x, 2.0, 3.55], 0, { w: 1.4 });
       for (const [x, i] of [[-2.2, 0], [1.6, 1], [5.4, 2], [9.0, 3]]) for (const y of [2.6, 4.6]) { put('office/desk', [x, y + 0.35, 0], 0); put('office/office-chair', [x, y - 0.35, 0], 180 + (i * 37 % 40));
-        K.box([x + 0.25, y + 0.45, 0.75], [x + 0.85, y + 0.5, 1.12], K.mat([0.1, 0.1, 0.12], 0.4)); K.card([x + 0.55, y + 0.44, 0.94], 0.52, 0.32, cityView(true, i * 7 + 2), { emissive: 1.2 }); if (i % 2) put('office/houseplant', [x - 0.5, y + 0.45, 0.75], 0, { scale: 0.7 }); else put('office/laptop', [x - 0.4, y + 0.3, 0.75], 0); }
+        K.box([x + 0.25, y + 0.45, 0.75], [x + 0.85, y + 0.5, 1.12], K.mat([0.1, 0.1, 0.12], 0.4)); lit(K.card([x + 0.55, y + 0.44, 0.94], 0.52, 0.32, cityView(true, i * 7 + 2), { emissive: 1.2 })); if (i % 2) put('office/houseplant', [x - 0.5, y + 0.45, 0.75], 0, { scale: 0.7 }); else put('office/laptop', [x - 0.4, y + 0.3, 0.75], 0); }
       W.practicals.forEach(p => practical('lamp', [p[0] - 0.45, p[1] + 0.25, p[2]], [1.0, 0.78, 0.45]));
       put('office/bookcase-open', [-8.0, 5.8, 0], 0); put('office/bookcase-open', [13.9, 5.8, 0], 0); put('office/printer', [11.6, 5.6, 0], 0, { scale: 1.4 }); put('office/coat-rack-standing', [-5.0, 5.6, 0], 0);
       put('lab/chemistry-set', [5.4, 4.95, 0.75], 0); put('office/desk-fan', [1.2, 4.95, 0.75], 0); put('office/houseplant', [12.4, 3.2, 0], 0, { scale: 2 }); put('office/houseplant', [-6.6, 3.0, 0], 0, { scale: 2 });
@@ -133,7 +134,7 @@ export async function build(stage, o = {}) {
       await loadP(['kitchen-home/chair', 'kitchen-home/table', 'office/houseplant', 'misc/crate']);
       K.box([-30, -14, -0.05], [40, 6, 0], K.mat([0.6, 0.55, 0.6], 0.9, { map: SURF.tiles([0.66, 0.6, 0.64], '#4a4250', 4, 7), repeat: [18, 6] }), { r: 0, cast: false });
       K.box([-30, 6, 0], [40, 6.4, 1.1], K.mat([0.56, 0.42, 0.5], 0.8, { map: SURF.plaster([0.6, 0.44, 0.52], 9) }), { r: 0.02 });
-      for (let x = -40, i = 0; x < 60; i++) { const w = 5 + 6 * r(), h = 10 + 30 * r(), y = 28 + 30 * r(); K.box([x, y, -10], [x + w, y + 6, h], K.mat([0.24, 0.18, 0.36], 0.9), { r: 0 }); K.card([x + w / 2, y - 0.05, h / 2 - 2], w - 1, h - 4, winGrid(i + 90, 0.45, '#2a1f40'), { emissive: 1.0 }); x += w + 2 + 4 * r(); }
+      for (let x = -40, i = 0; x < 60; i++) { const w = 5 + 6 * r(), h = 10 + 30 * r(), y = 28 + 30 * r(); K.box([x, y, -10], [x + w, y + 6, h], K.mat([0.24, 0.18, 0.36], 0.9), { r: 0 }); lit(K.card([x + w / 2, y - 0.05, h / 2 - 2], w - 1, h - 4, winGrid(i + 90, 0.45, '#2a1f40'), { emissive: 1.0 })); x += w + 2 + 4 * r(); }
       K.cyl([10.4, 4.4, 3.6], 1.3, 2.2, K.mat([0.55, 0.36, 0.26], 0.8, { map: SURF.weathered([0.6, 0.38, 0.26], 4) })); for (const [dx, dy] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) K.cyl([10.4 + dx, 4.4 + dy, 1.25], 0.06, 2.5, K.mat([0.2, 0.18, 0.2], 0.5));
       piece('acunit', [-5.4, 4.6, 0], 0, {}); piece('acunit', [-3.6, 4.8, 0], 0, {}); K.cyl([13.2, 5.2, 3], 0.04, 6, K.mat([0.3, 0.3, 0.32], 0.5));
       for (let x = -4.5; x <= 10.5; x += 0.75) { const z = 2.4 - 0.25 * Math.sin((x + 4.5) / 3 * Math.PI) ** 2; K.sphere([x, 2.8, z], 0.06, glowMat([1.0, 0.78, 0.45], 2.4)); }

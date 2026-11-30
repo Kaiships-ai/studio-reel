@@ -130,6 +130,9 @@ test('world layer: an act per world, a dissolve between, the lead restarts at x 
   assert.ok(B.data[0].cast.p1 && B.data[0].cast.p2 && !B.data[1].cast.p1);
   const dark = B.promises.find(p => p.kind === 'dark'); assert.deepEqual(dark.src, WORLDS.home.practicals); assert.equal(B.data[1].setOpts.blackoutF, dark.f);
   const light = B.promises.find(p => p.kind === 'light'); assert.equal(light.src.length, 1); assert.deepEqual(B.data[2].setOpts.win, light.at);
+  // a walk is followed: the camera's aim reaches where the lead stops by the time the figure gets there, not at the line's end
+  const L2 = B.data[0].direct.filter(d => d.at.f >= B.data[0].anim.you[1].f), n = Math.round(2 / 1.4 * 30);
+  assert.equal(B.data[0].anim.you[1].to[0], 2); assert.ok(Math.abs(L2[n].cam.aim[0] - 2) < 1e-6 && L2[0].cam.aim[0] < 0.5);
   const back = plan(); back.lines.forEach((l, i) => { l.world = i % 2 ? 'city' : 'home'; });
   assert.ok(validate(back, F, { worlds: true }).some(e => /comes back/.test(e)));
   const nat = plan(); nat.lines.forEach(l => { l.world = 'nature'; });
