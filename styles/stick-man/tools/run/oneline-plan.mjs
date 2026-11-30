@@ -1,0 +1,187 @@
+// The pure half of oneline.mjs: the compact kit catalog the script model picks from, the check of its plan against it, and
+// the plan turned into a film (reel.js, reel2.js, storyboard.json, ambience) once the voice has word times. No fs writes,
+// no processes: tests run it on fixtures.
+//
+// A plan (what the model returns):
+//   { title, mood: 'eerie'|'sad'|'upbeat', lead: <spec>, lines: [{ id: 'L01', beat, text, style, time: 'day'|'night',
+//     action: <clip>, expr, size: 'EWS'|'WS'|'FS'|'MS'|'MCU'|'CU', see, must_show: [{ kind, word?, name? }] }] }
+// must_show kinds: figure (the lead in frame), dark (every window and lamp out, night), light (one window lights, night),
+// prop (a catalog prop beside the lead). `word` (dark, light): the word the change lands on.
+import fs from 'node:fs'; import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+// the clips a lone figure can play on the street with no set marks (sitting and lying need a seat or a floor mark)
+export const CLIPS = {
+  Idle_Stand_Loop: 'stand still', Idle_LookAround_Loop: 'look around, searching', Move_Walk_Fwd_Loop: 'walk along the street (moves 2 m)',
+  Move_Run_Fwd_Loop: 'run along the street (moves 4 m)', Gest_Clap_Loop: 'clap, delighted', Gest_Wave_Loop: 'wave', Gest_Talk_Loop: 'talk with the hands',
+  Gest_Point_Once: 'point', Gest_NodYes_Once: 'nod yes', Gest_ShakeNo_Once: 'shake the head no', Gest_Yawn_Once: 'yawn, bored',
+  Gest_LookBack_Once: 'look back over the shoulder', React_Surprise_Once: 'surprise', React_Startle_Once: 'startle, jump back',
+  React_Terrified_Once: 'terrified', React_Defeated_Once: 'defeated, slump', React_Cry_Loop: 'cry', Act_Jump_Once: 'jump for joy',
+};
+export const MOVES = { Move_Walk_Fwd_Loop: 2, Move_Run_Fwd_Loop: 4 };
+export const EXPRS = ['neutral', 'happy', 'shock', 'worried', 'bored', 'fear', 'sad'];
+export const SIZES = ['EWS', 'WS', 'FS', 'MS', 'MCU', 'CU'];
+export const SHOWS = { figure: 'the lead in frame', dark: 'every window and street lamp goes out (night only)',
+  light: 'one window across the street lights up warm (night only)', prop: 'a prop stands beside the lead' };
+export const PROPS = { chair: 'an empty chair', bench: 'a street bench' };
+export const SPECS = ['BRAM', 'JUNE', 'MABEL', 'OTIS', 'WARREN', 'WREN'];
+export const MOODS = ['eerie', 'sad', 'upbeat'];
+
+/** the format file, checked: { format } | { error } */
+export function readFormat(name) {
+  const f = path.join(STYLE, 'formats', `${name}.json`);
+  if (!/^[a-z0-9-]+$/.test(name) || !fs.existsSync(f)) return { error: `no format "${name}" in styles/stick-man/formats (${fs.readdirSync(path.join(STYLE, 'formats')).filter(x => x.endsWith('.json')).map(x => x.slice(0, -5)).join(', ')})` };
+  const F = JSON.parse(fs.readFileSync(f, 'utf8')), miss = ['what', 'length', 'voice', 'music', 'hook', 'caption', 'camera', 'ending', 'beats'].filter(k => F[k] == null);
+  if (miss.length) return { error: `${f}: missing ${miss.join(', ')} (formats/README.md)` };
+  if (!F.beats.length || F.beats.some(b => !b.id || !(b.share > 0) || !b.show)) return { error: `${f}: every beat needs id, share and show` };
+  return { format: F };
+}
+
+/** the catalog as the model sees it: names it may use and one line on each */
+export function catalog() {
+  return { set: 'street (an autumn suburb: a road, houses both sides; time day or night)', actions: CLIPS, expr: EXPRS, sizes: SIZES,
+    must_show: SHOWS, props: PROPS, leads: SPECS, moods: MOODS };
+}
+
+/** the one prompt: the format, the catalog, the line, the JSON shape. No process docs. */
+export function prompt(line, F) {
+  const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
+    time: 'day|night', action: Object.keys(CLIPS)[0], expr: EXPRS[0], size: SIZES[1], see: 'what the picture shows, one sentence', must_show: [{ kind: 'figure' }] }] };
+  return [`Write a vertical stick-figure reel for this idea: "${line}"`, '',
+    `FORMAT (${F.format}): ${JSON.stringify({ what: F.what, length: F.length, music: F.music, hook: F.hook, camera: F.camera, ending: F.ending, beats: F.beats, rules: F.rules || [] })}`, '',
+    `KIT CATALOG (use only these names): ${JSON.stringify(catalog())}`, '',
+    'Each line gets one shot of the lead on the street. must_show lists every thing the words promise the viewer will see, from must_show kinds only:',
+    'a line that says the lights or windows go out lists {"kind":"dark","word":"<the word it happens on>"}; a line that says a window or light comes on lists {"kind":"light","word":"<the word>"};',
+    'a line that names an object lists {"kind":"prop","name":"<a catalog prop>"}; every line lists {"kind":"figure"}. Never promise a picture the catalog cannot show: rewrite the line instead.',
+    'dark and light lines are night lines; all day lines come first. Word counts: stay inside length.words.', '',
+    `Reply with JSON only, no prose, this shape: ${JSON.stringify(shape)}`].join('\n');
+}
+
+/** the JSON object in a model reply (it may wrap it in a fence) */
+export function parseReply(text) {
+  const s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('no JSON object in the reply');
+  return JSON.parse(s.slice(a, b + 1));
+}
+
+/** the plan against the catalog and the format: [] or the faults, one line each */
+export function validate(plan, F) {
+  const E = [], L = plan?.lines;
+  if (!Array.isArray(L) || !L.length) return ['no lines'];
+  if (!MOODS.includes(plan.mood)) E.push(`mood "${plan.mood}" is not one of ${MOODS.join(', ')}`);
+  if (!SPECS.includes(plan.lead)) E.push(`lead "${plan.lead}" is not one of ${SPECS.join(', ')}`);
+  const [lo, hi] = F.length.lines, words = L.reduce((n, l) => n + String(l.text || '').split(/\s+/).filter(Boolean).length, 0);
+  if (L.length < lo || L.length > hi) E.push(`${L.length} lines; the format wants ${lo}-${hi}`);
+  if (words < F.length.words[0] * 0.8 || words > F.length.words[1] * 1.2) E.push(`${words} words; the format wants ${F.length.words.join('-')}`);
+  let night = false;
+  L.forEach((l, i) => {
+    const at = `line ${i + 1} (${l.id})`;
+    if (l.id !== `L${String(i + 1).padStart(2, '0')}`) E.push(`${at}: id must be L${String(i + 1).padStart(2, '0')}`);
+    if (!String(l.text || '').trim()) E.push(`${at}: no text`);
+    if (!['day', 'night'].includes(l.time)) E.push(`${at}: time "${l.time}" is not day or night`);
+    if (l.time === 'night') night = true; else if (night) E.push(`${at}: a day line after a night line (day lines come first)`);
+    if (!CLIPS[l.action]) E.push(`${at}: action "${l.action}" is not in the catalog`);
+    if (!EXPRS.includes(l.expr)) E.push(`${at}: expr "${l.expr}" is not one of ${EXPRS.join(', ')}`);
+    if (!SIZES.includes(l.size)) E.push(`${at}: size "${l.size}" is not one of ${SIZES.join(', ')}`);
+    if (!Array.isArray(l.must_show) || !l.must_show.length) { E.push(`${at}: must_show is empty`); return; }
+    for (const m of l.must_show) {
+      if (!SHOWS[m?.kind]) E.push(`${at}: must_show kind "${m?.kind}" is not one of ${Object.keys(SHOWS).join(', ')}`);
+      if ((m?.kind === 'dark' || m?.kind === 'light') && l.time !== 'night') E.push(`${at}: ${m.kind} needs a night line`);
+      if (m?.kind === 'prop' && !PROPS[m.name]) E.push(`${at}: prop "${m.name}" is not one of ${Object.keys(PROPS).join(', ')}`);
+      if (m?.word != null && !norm(l.text).split(' ').includes(norm(m.word))) E.push(`${at}: word "${m.word}" is not in the line`);
+    }
+  });
+  return E;
+}
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9' ]/g, '').trim();
+
+// ---- the film from the plan and the word times ----
+// cameras: eye level, never above the head of a lone figure. [distance, lens, cam z, aim z]
+export const HEAD_Z = 1.35;   // the head centre of the kit's adult figures stands 1.35-1.45 m (dbg rows headW)
+export const FRAMING = { EWS: [11, 24, 1.3, 1.6], WS: [7, 26, 1.3, 1.0], FS: [4.6, 28, 1.25, 0.95], MS: [3.8, 32, 1.25, 1.05], MCU: [3.0, 35, 1.28, 1.15], CU: [2.4, 40, 1.3, 1.25] };
+const r2 = v => +v.toFixed(2);
+
+/** one camera for a line: size around the subject point [x, y]; a light line frames the lead and the window, a prop line both */
+export function camera(size, at, { win = null, prop = null } = {}) {
+  if (win) {   // the lead on one side of the frame, the window on the other
+    const d = win[0] - at[0];
+    return { pos: [r2(at[0] - Math.sign(d) * 0.5), -5.5, 1.3], aim: [r2(at[0] + d * 0.3), 4.0, 1.3], lens: 24 };   // >= 0.27 of the frame width apart (searched)
+  }
+  if (prop) {
+    const k = SIZES.indexOf(size) > SIZES.indexOf('FS') ? 'FS' : size, [d, lens, z, az] = FRAMING[k], mx = (at[0] + prop[0]) / 2;
+    return { pos: [r2(mx + 0.3), r2(at[1] - d), z], aim: [r2(mx), at[1], az], lens };
+  }
+  const [d, lens, z, az] = FRAMING[size];
+  return { pos: [r2(at[0] + 0.3), r2(at[1] - d), z], aim: [r2(at[0]), at[1], az], lens };
+}
+
+/** frames of each line from words.json: { L01: [first word frame, next line's first frame) } and the end frame */
+export function lineFrames(plan, words, fps = 30) {
+  const out = {}, ids = plan.lines.map(l => l.id), first = id => { const w = words.find(x => x.line === id); return w ? Math.round(w.t0 * fps) : null; };
+  const end = Math.round(words.at(-1).t1 * fps) + 18;
+  ids.forEach((id, i) => { out[id] = [i ? first(id) : 0, i + 1 < ids.length ? first(ids[i + 1]) : end]; });
+  return { lines: out, end };
+}
+
+/** the frame a must_show word lands on (its first time in the line), else 10 frames into the line */
+export function wordFrame(words, id, word, a, fps = 30) {
+  const w = word && words.find(x => x.line === id && norm(x.word) === norm(word));
+  return w ? Math.round(w.t0 * fps) : a + 10;
+}
+
+/** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises } */
+export function buildFilm(plan, words, slug, fps = 30) {
+  const { lines: LF, end } = lineFrames(plan, words, fps);
+  const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [];
+  let blackoutF = null, lightF = null, win = null;
+  const placed = [];   // [kind, x, y, yaw, line]: each promised prop, beside the lead, alternate sides
+  for (const l of plan.lines) {
+    const [a, b] = LF[l.id], at = [pos.x, pos.y], move = MOVES[l.action];
+    const key = { f: a, clip: l.action, body: 'adult', pos: [r2(pos.x), pos.y], yaw: 0, expr: l.expr };
+    if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
+    anim.push(key);
+    const subj = move ? [(at[0] + pos.x) / 2, pos.y] : at, shows = l.must_show || [];
+    let w = null, p = null;
+    for (const m of shows) {
+      const f = Math.max(wordFrame(words, l.id, m.word, a, fps), a + 9);   // a change lands inside its own shot, never on the cut
+      if (m.kind === 'dark' && blackoutF == null) blackoutF = f;
+      let held = false;   // a light promised again after it came on: it must still read as on (no rise to measure)
+      if (m.kind === 'light') { if (lightF == null) { lightF = f; win = winSpot(pos.x); } else held = lightF < a; w = win; }
+      if (m.kind === 'prop') { p = [r2(pos.x + (placed.length % 2 ? -1.0 : 1.0)), r2(pos.y - 0.1), 0]; placed.push([m.name, p[0], p[1], 0, l.id]); }
+      promises.push({ line: l.id, kind: m.kind, ...(m.word ? { word: m.word, f } : {}), ...(m.kind === 'prop' ? { name: m.name, at: [p[0], p[1], 0], h: PROP_H[m.name] } : {}),
+        ...(m.kind === 'light' ? { at: win, ...(held ? { held } : {}) } : {}), frames: [a, b] });
+    }
+    direct.push({ at: { f: a }, intent: l.size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam: camera(move && ['MCU', 'CU', 'MS'].includes(l.size) ? 'FS' : l.size, subj, { win: w, prop: p }) });
+  }
+  // acts: a run of day lines, then a run of night lines (validate keeps day first)
+  const acts = [];
+  for (const l of plan.lines) { const s = l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [] }); acts.at(-1).lines.push(l.id); }
+  acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
+  const setOpts = A => ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
+    ...(placed.some(q => A.lines.includes(q[4])) ? { props: placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)) } : {}) });
+  const actData = (A, i) => {
+    const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
+    return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,
+      show: [i ? { from: A.frames[0], dissolve: 0 } : { from: 0 }], set: `street-${A.state}`, setModule: '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
+      lines: A.lines, cast: { you: { spec: plan.lead, at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true } },
+      anim: { you: an }, beats: [], overlays: [], make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: direct.filter(d => inA(d.at)) };   // make: runs the set's blackout / window anim every frame (kit/fx/make.js)
+  };
+  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n`;
+  const look = A => `...LOOKS.${A.state}`;
+  const files = {};
+  const act = (A, i) => JSON.stringify(actData(A, i), null, 1).replace(/^\{/, `{\n ${look(A)},`);
+  files['reel.js'] = `${head}import '/styles/stick-man/kit/fx/make.js';\nimport { LOOKS } from '/styles/stick-man/kit/sets/street.js';\nexport const CUTS = ${JSON.stringify([...plan.lines.map(l => LF[l.id][0]), end])};\nexport default ${act(acts[0], 0)};\n`;
+  if (acts.length > 1) files['reel2.js'] = `${head}import { LOOKS } from '/styles/stick-man/kit/sets/street.js';\nexport default { frames: ${JSON.stringify([acts[1].frames[0], end])}, lines: ${JSON.stringify(acts.slice(1).flatMap(A => A.lines))}, acts: [${acts.slice(1).map((A, i) => act(A, i + 1)).join(', ')}] };\n`;
+  const storyboard = { film: slug, fps, scenes: [], shots: [], last: end,
+    lines: plan.lines.map(l => ({ id: l.id, see: l.see, set: `street-${l.time}`, size: l.size, act: { you: [l.action] }, must_show: promises.filter(p => p.line === l.id) })) };
+  const tOf = f => +(f / fps).toFixed(2);
+  const ambience = { amb: acts.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], A.state === 'day' ? 'street_day' : 'tension', A.state === 'day' ? -8 : -10, `the empty street, ${A.state}`]), dips: [] };
+  return { files, storyboard, ambience, promises, end, acts: acts.map(A => ({ state: A.state, frames: A.frames, lines: A.lines })) };
+}
+export const PROP_H = { chair: 0.92, bench: 0.5 };
+// the window that lights: street.js windowNear (that module loads three and the page's paths, so it is mirrored here;
+// test/unit/oneline.test.mjs keeps the two equal)
+const HOUSE_X = Array.from({ length: 13 }, (_, k) => -66 + 13.5 * k);
+export function winSpot(x) { const s = HOUSE_X.flatMap(h => [h - 2.7, h + 2.7]).filter(w => Math.abs(w - x) >= 5); return [s.reduce((a, w) => Math.abs(w - x) < Math.abs(a - x) ? w : a), 10.95, 1.75]; }

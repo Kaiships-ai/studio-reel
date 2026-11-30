@@ -1,0 +1,24 @@
+{
+ "format": "what-if",
+ "todo": "beats are a first cut from content-types/ and the P0 reel; replace them with the beat research in ~/.claude/orchestrate/dream-studio/p1/beats/what-if.md (real top reels) when it lands",
+ "what": "A second-person thought experiment: 'What if <premise>?' played out on one person, escalating from the fun of it to its cost, ending on a twist question.",
+ "length": { "seconds": [28, 40], "lines": [8, 11], "words": [80, 110] },
+ "voice": { "who": "nar", "speaker": "Achird", "style_prefix": "fast" },
+ "music": { "moods": ["eerie", "sad", "upbeat"], "default": "eerie", "rule": "eerie or sad once the premise turns against the viewer; upbeat only for a premise that stays fun" },
+ "hook": "Line 1 asks the question itself in the first 2 s, under 14 words; the picture shows the premise already true (never a title card).",
+ "caption": "One spoken phrase at a time, burnt in from the voice; no extra on-screen text.",
+ "camera": "Eye level, never above the head of a lone figure. The hook opens wide (WS or EWS) to show the premise; feelings go close (MCU, CU); a promised object or light gets a shot that holds it and the figure together (FS or WS). One shot per line.",
+ "ending": "The last line is a twist question that flips the premise; its picture is the twist itself (a light, a figure, an object), held for the last word.",
+ "beats": [
+  { "id": "hook", "share": 0.10, "lines": 1, "show": "the premise already true, the figure in it, wide" },
+  { "id": "fun", "share": 0.25, "lines": [2, 3], "show": "the upside: the figure enjoying what the premise gives" },
+  { "id": "turn", "share": 0.15, "lines": [1, 2], "show": "the first cost: something stops working, a visible change in the world" },
+  { "id": "cost", "share": 0.30, "lines": [2, 3], "show": "the cost grows: the figure alone with it, closer shots, every promised object on screen" },
+  { "id": "twist", "share": 0.20, "lines": [1, 2], "show": "the twist the last line names, on screen when the word is said" }
+ ],
+ "rules": [
+  "Every line's picture shows what the words say: if a line names a thing (a chair, a light going out, a window lighting up) list it in must_show, and pick only things the catalog can show.",
+  "One lead figure, called 'you'.",
+  "Day lines come before night lines."
+ ]
+}
