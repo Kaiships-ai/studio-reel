@@ -8,7 +8,7 @@
 #        peak (a section name: the film's loudest moment), track {file, segments: [{src: [a, b], at, file?, gain?}], xfade},
 #        floor (opt-in, dBFS: where the whole mix would fall under it the beds come up, up to floor_max dB, default 14)
 #        (--music-plan <json> reads that file in place of audio/music.json; sound_fit.py writes one)
-# music, the first that applies: --music <track> | music.json track | --music-stem <wav> (placed as it is) | none
+# music, the first that applies: --music <track> | music.json track | --music-stem <wav> (placed as it is; one off -26 +-2 LUFS is brought to -26) | none
 # writes <out>/<name>.wav, <out>/stems/{vo_m,sfx,music,amb}.wav, <out>/levels.txt; with --mux an mp4 (AAC 256k, true peak <= -1 dBTP)
 import argparse, json, os, shutil, subprocess, sys
 import numpy as np, soundfile as sf
@@ -23,6 +23,7 @@ from sound_lib import lookup, BEDS, SYNTH, bed
 PIXI_FF = os.path.join(TOOLS, '..', '..', '..', '..', '.pixi', 'envs', 'default', 'bin', 'ffmpeg')
 sound.FFMPEG = os.environ.get('FFMPEG') or shutil.which('ffmpeg') or PIXI_FF
 MIX_LU, TP_CEIL, GUARD, MP4_TP = -14.0, -1.6, 7.5, -1.0
+STEM_LU = -26.0   # the kit target of a music stem as it sits in the mix (levels.txt 'music stem')
 SFX_DB = 3.0
 SMALL = {'step_l', 'step_r', 'step_wet', 'slide', 'ting', 'rustle', 'ping', 'beep', 'lamp', 'drip', 'zip', 'creak'}; SMALL_DB = 3.0
 DEFAULTS = dict(mus_lu=-8.5, amb_lu=-11.5, duck_db=-5.0, contour=[], climb=[], vo_ride=[], protect=[])
@@ -90,7 +91,10 @@ def music_source(film, M, args, n):
     if M.get('track'):
         T = M['track']; ys = {f: decode(os.path.join(film, f)) for f in {s.get('file', T['file']) for s in T['segments']}}
         return f'track {" + ".join(sorted(ys))}, {len(T["segments"])} segments ({args.music_plan or "music.json"})', segments(ys, T, n), False
-    if args.music_stem: return f'stem {args.music_stem} placed as it is (--music-stem)', fit(decode(args.music_stem), n), True
+    if args.music_stem:   # a stem off the kit target (-26 +-2 LUFS) would bury the voice once the mix is levelled: brought to -26
+        y = fit(decode(args.music_stem), n); lv = lufs([y[:, 0], y[:, 1]])
+        if abs(lv - STEM_LU) <= 2 or lv < -70: return f'stem {args.music_stem} placed as it is (--music-stem)', y, True
+        return f'stem {args.music_stem} at {lv:.1f} LUFS, brought to {STEM_LU:.0f} (--music-stem)', y * 10 ** ((STEM_LU - lv) / 20), True
     return 'none', np.zeros((n, 2)), True
 
 

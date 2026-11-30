@@ -1,0 +1,100 @@
+// oneline.mjs's pure half (oneline-plan.mjs) and the words-have-pictures gate on the P0 draft (dream studio P1, 30/11).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readFormat, validate, buildFilm, camera, FRAMING, HEAD_Z, SIZES, winSpot, prompt } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
+import { runGate } from '../../styles/stick-man/tools/gates/lib/gate.mjs';
+import { GATE } from '../../styles/stick-man/tools/gates/pictures.mjs';
+import { project, litShare } from '../../styles/stick-man/tools/gates/lib/pictures.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const FIX = p => JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/pictures', p), 'utf8'));
+const F = readFormat('what-if').format;
+
+const line = (i, o = {}) => ({ id: `L${String(i).padStart(2, '0')}`, beat: 'hook', text: 'one two three four five six seven eight nine ten', style: 'fast',
+  time: 'day', action: 'Idle_Stand_Loop', expr: 'neutral', size: 'WS', see: 'x', must_show: [{ kind: 'figure' }], ...o });
+const plan = () => ({ title: 't', mood: 'eerie', lead: 'BRAM', lines: [
+  line(1), line(2, { action: 'Move_Walk_Fwd_Loop', size: 'CU' }), line(3, { size: 'MCU' }), line(4, { size: 'EWS' }), line(5, { size: 'FS' }),
+  line(6, { time: 'night', text: 'then the power goes out and every window goes black', must_show: [{ kind: 'figure' }, { kind: 'dark', word: 'black' }] }),
+  line(7, { time: 'night', text: 'you talk to an empty chair every single night now', must_show: [{ kind: 'figure' }, { kind: 'prop', name: 'chair' }] }),
+  line(8, { time: 'night', size: 'MS' }),
+  line(9, { time: 'night', text: 'but tonight one window across the street turns on', must_show: [{ kind: 'figure' }, { kind: 'light', word: 'on' }] })] });
+const words = p => p.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => ({ line: l.id, i, word: w, t0: k * 3.5 + i * 0.3, t1: k * 3.5 + i * 0.3 + 0.25, est: false })));
+
+test('the what-if format reads; a format is one file (no code names a format)', () => {
+  assert.equal(F.format, 'what-if');
+  assert.ok(Math.abs(F.beats.reduce((s, b) => s + b.share, 0) - 1) < 1e-9, 'beat shares sum to 1');
+  assert.match(readFormat('no-such').error, /no format "no-such"/);
+  const code = fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/run/oneline-plan.mjs'), 'utf8') + fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/run/oneline.mjs'), 'utf8');
+  assert.doesNotMatch(code, /['"`]what-if['"`]/);
+});
+
+test('the prompt carries the format and the catalog, never the process docs', () => {
+  const P = prompt('What if?', F);
+  assert.match(P, /KIT CATALOG/); assert.match(P, /Move_Walk_Fwd_Loop/); assert.doesNotMatch(P, /PROCESS\.md|SKILL\.md/);
+  assert.ok(P.length < 8000, `prompt ${P.length} chars`);
+});
+
+test('validate: a good plan passes; names off the catalog, a day line after night, a promise the line cannot keep all fail', () => {
+  assert.deepEqual(validate(plan(), F), []);
+  const bad = plan(); bad.lines[1].action = 'Dance_Loop'; bad.lines[2].time = 'night'; bad.lines[7].must_show.push({ kind: 'prop', name: 'piano' });
+  bad.lines[5].must_show[1].word = 'banana'; bad.lines[0].must_show.push({ kind: 'dark' }); bad.mood = 'jolly';
+  const E = validate(bad, F).join('\n');
+  for (const want of ['Dance_Loop', 'a day line after a night line', 'piano', 'banana', 'dark needs a night line', 'mood "jolly"']) assert.ok(E.includes(want), `${want} in\n${E}`);
+});
+
+test('cameras: eye level, never above the head of a lone figure, at every size and for a light or prop line', () => {
+  for (const s of SIZES) { const c = camera(s, [3, -0.6]); assert.ok(c.pos[2] <= HEAD_Z, `${s} at ${c.pos[2]}`); assert.ok(c.pos[1] < -0.6); }
+  assert.ok(camera('CU', [0, -0.6], { win: winSpot(0) }).pos[2] <= HEAD_Z);
+  assert.ok(camera('CU', [0, -0.6], { prop: [1, -0.7, 0] }).pos[2] <= HEAD_Z);
+  assert.ok(Object.values(FRAMING).every(([, , z]) => z <= HEAD_Z));
+});
+
+test('buildFilm: day act then night act; the blackout and the window land on their words, the chair beside the lead', () => {
+  const p = plan(), W = words(p), B = buildFilm(p, W, 'tfilm');
+  assert.deepEqual(B.acts.map(a => a.state), ['day', 'night']);
+  assert.ok(B.files['reel.js'].includes("setModule\": \"/styles/stick-man/kit/sets/street.js\"") && B.files['reel2.js']);
+  const dark = B.promises.find(x => x.kind === 'dark'), light = B.promises.find(x => x.kind === 'light'), chair = B.promises.find(x => x.kind === 'prop');
+  assert.equal(dark.f, Math.round(W.find(w => w.line === 'L06' && w.word === 'black').t0 * 30));
+  assert.equal(light.f, Math.max(Math.round(W.find(w => w.line === 'L09' && w.word === 'on').t0 * 30), light.frames[0] + 9));
+  assert.ok(B.files['reel2.js'].includes(`"blackoutF": ${dark.f}`) && B.files['reel2.js'].includes(`"lightF": ${light.f}`));
+  assert.ok(Math.abs(chair.at[0] - 2) < 1.2, 'the chair stands by the lead (who walked 2 m)');
+  assert.ok(B.files['reel2.js'].includes('"props": [\n') && /"chair",\s*3,/.test(B.files['reel2.js']), 'the night act places the chair it promised');
+  assert.ok(!B.files['reel.js'].includes('"props"'), 'the day act places no prop it did not promise');
+  // the window that lights is in the frame of its own line's camera
+  const r2 = B.files['reel2.js'], cam = JSON.parse(r2.match(/"why": "L09[^}]*"cam": (\{[^}]*\})/)[1]);
+  const uv = project({ pos: cam.pos, target: cam.aim, fov: 2 * Math.atan(18 / cam.lens) * 180 / Math.PI }, [9, 16], light.at);
+  assert.ok(uv[0] > 0.05 && uv[0] < 0.95 && uv[1] > 0.05 && uv[1] < 0.95, `window at ${uv}`);
+  // and the lead does not stand in front of it (P1 draft 1: the window glowed behind the lead's head)
+  for (const x of [-3, 0, 2, 4, 6, 9]) {
+    const w = winSpot(x), c = camera('WS', [x, -0.6], { win: w }), C = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI };
+    const a = project(C, [9, 16], w), b = project(C, [9, 16], [x, -0.6, 1.0]);
+    assert.ok(Math.abs(a[0] - b[0]) >= 0.25 && [a[0], b[0]].every(u => u > 0.1 && u < 0.9), `lead at ${x}: window u ${a[0]}, lead u ${b[0]}`);
+  }
+});
+
+test('words-have-pictures on the P0 draft (measured from its mp4 and rows): FAIL on the blackout and the final window', () => {
+  const v = runGate(GATE, FIX('p0-rows.json'));
+  assert.equal(v.state, 'FAIL');
+  const missing = v.faults.map(f => `${f.line} ${f.kind}`);
+  assert.ok(missing.includes('L05 dark'), missing.join(', '));
+  assert.ok(missing.includes('L09 light'), missing.join(', '));
+  assert.ok(missing.includes('L07 prop'), missing.join(', '));
+});
+
+test('litShare: a warm lit window counts, a cool bright wall does not, figures and captions are left out', () => {
+  const w = 20, h = 20, px = Buffer.alloc(w * h * 3, 10);
+  const put = (x, y, rgb) => rgb.forEach((v, k) => { px[3 * (y * w + x) + k] = v; });
+  for (let y = 2; y < 6; y++) for (let x = 2; x < 6; x++) put(x, y, [255, 200, 120]);    // a warm lit window
+  for (let y = 10; y < 14; y++) for (let x = 10; x < 14; x++) put(x, y, [170, 170, 230]); // a cool moonlit wall: not lit
+  assert.equal(litShare(px, w, h), 4);
+  assert.equal(litShare(px, w, h, [[0, 0, 0.5, 0.5]]), 0);
+});
+
+test('the window spot oneline-plan.mjs computes is the one the street set uses (street.js windowNear)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'styles/stick-man/kit/sets/street.js'), 'utf8');
+  assert.match(src, /HOUSE_X\.flatMap\(h => \[h - 2\.7, h \+ 2\.7\]\)\.filter\(w => Math\.abs\(w - x\) >= 5\)/);
+  assert.match(src, /, 10\.95, 1\.75\]/);
+  assert.deepEqual(winSpot(0), [-9.3, 10.95, 1.75]); assert.deepEqual(winSpot(6), [12.3, 10.95, 1.75]);
+});
