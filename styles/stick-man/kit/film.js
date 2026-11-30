@@ -86,7 +86,7 @@ export function person(def) {
 
   const spec = Object.freeze({ ...bodySpec({ name, hair, ...(shirt ? { shirt } : {}), ...(skin ? { skin } : {}), ...(age ? { faceAge: age } : {}) }, body), ...(girth != null ? { girth } : {}),
     ...(outfit.length ? { costume: Object.freeze([...outfit]) } : {}),
-    // every person reads with hair (Kai 24/11): no hair, no cap or hat and no `bald: true` is a fits.mjs problem, not a throw (old films still load)
+    // every person reads with hair: no hair, no cap or hat and no `bald: true` is a fits.mjs problem, not a throw (old films still load)
     ...(bald ? { bald: true } : !hair.length && !hats.length ? { noHair: true } : {}), waivers: ws });
   SPECS[name] = spec; OURS.set(name, sig); record(where, ws);
 

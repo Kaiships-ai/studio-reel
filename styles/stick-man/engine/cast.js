@@ -271,7 +271,7 @@ function glasses() {
   return g;
 }
 
-// hats and hair sit HAT_LIFT higher than they were modelled so the brows always show (Kai, gate A 2026-11-12)
+// hats and hair sit HAT_LIFT higher than they were modelled so the brows always show
 export const HAT_LIFT = 0.035;
 const _nm = new THREE.Matrix4(), _hm2 = new THREE.Matrix4();
 // a neck-bound hair group (toonHair st.neck): each vertex a blend of the head and the neck, skin-weight style. On the head at the
@@ -468,7 +468,7 @@ export const LIMB = { thigh: 0.679, shin: 0.679, upper: 0.5125, fore: 0.5125, st
 // 4 cm toe stub with no heel put a standing body's centre of mass behind its feet). FOOT_R: the drawn line's radius,
 // the height of the sole under a foot point
 // out: the toe turned out from straight ahead (deg). A person's feet point forward with a few degrees of toe-out (gait
-// studies: ~5-10); 55 deg (the first design) splayed them like a duck's (Kai 2026-11-14: "bàn chân bè bè ra")
+// studies: ~5-10); 55 deg (the first design) splayed them like a duck's
 export const FOOT = { heel: 0.08, out: 8 };
 const FOOT_R = 0.022;
 // SOFT (the share of full reach above which a joint eases toward straight) and legReach live in body.js, so the
@@ -696,10 +696,10 @@ export { makeStick as bareStick };
 function makeStick(spec) {
   const root = new THREE.Group(); root.name = spec.name || 'stick'; root.userData.stick = true;   // look.js: no screen ink (own hull)
   const body = new THREE.Group(); root.add(body);
-  // flat like the reference (judge t1: our glossy lavender-blue body vs flat off-white / cream heads): a hard 2-step cel
+  // flat like the reference: a hard 2-step cel
   // ramp, no gloss, no rim light; the shade is a soft cool grey that never reaches the lit side; place light tints the
   // figure only a little (char: 1)
-  // girth: a body silhouette per actor (judge t2: "a grey blob body"); 1 = the default, Bram is stocky, Mabel slim.
+  // girth: a body silhouette per actor; 1 = the default, Bram is stocky, Mabel slim.
   // rimCool: a cool rim light on dark places (bible v1.1: a dark figure keeps an edge on any set darker than Y 95)
   let girth = spec.girth ?? 1; const rc = spec.rimCool ? 1 : 0;
   // body proportions (motion v2, styles/stick-man/motion-lib/bodies.js): scale = the whole figure from its soles; headScale =
@@ -735,7 +735,7 @@ function makeStick(spec) {
   face.visible = false;
   const skin0 = headSolid.material.color.clone();
   if (spec.glasses) rig.add(glasses());
-  // hair and hats: one group fixed to the head (Kai 20/11: a cap that swung after the head's nods read as a wobble)
+  // hair and hats: one group fixed to the head
   const hairG = new THREE.Group(); head.add(hairG);
   hairG.position.y = HAT_LIFT; hairG.updateMatrix(); hairG.matrixAutoUpdate = false;
   let first; try { first = stageHair(hairG, spec.hair || []); } catch (e) { disposeTree(root); throw e; } wearHair(hairG, first); let neckBound = first.neckBound;
@@ -1003,7 +1003,7 @@ function makeStick(spec) {
     head.position.copy(toRoot(top.p.clone().add(hOff))).multiplyScalar(W); head.quaternion.copy(qb.clone().multiply(qTop));
     const hs = Math.max(0.5, 1 + (Q.headSq || 0)); head.scale.set(HK / Math.sqrt(hs), HK * hs, HK / Math.sqrt(hs));
     // hair lengths bound to the neck (toonHair's long styles, userData.neckBound): drawn where the head would be without the
-    // neck's nod / tilt / turn, so they stay on the neck and the upper back while the crown turns with the head (Studio 26/11, option A)
+    // neck's nod / tilt / turn, so they stay on the neck and the upper back while the crown turns with the head
     if (neckBound.length) { const hN = new THREE.Vector3(0, hOff.length(), 0).applyQuaternion(top.q), qN = qb.clone().multiply(top.q);
       _nm.compose(toRoot(top.p.clone().add(hN)).multiplyScalar(W), qN, head.scale); S.neckLm = _hm2.compose(head.position, head.quaternion, head.scale).invert().multiply(_nm).clone();
       for (const o of neckBound) skinToNeck(o, S.neckLm); }
@@ -1065,7 +1065,7 @@ function makeStick(spec) {
       const foot0 = V(G.foot || [sg * 0.22 * (spec.stance ?? 1), 0.022, 0]);
       // the knee bends in the leg's own plane (hip, foot and the pelvis's sideways axis), always to the front of the
       // hip-to-foot line: a fixed 'forward' pole points almost along that line when the foot kicks up behind (a run's
-      // heel kick), and the knee then swung out sideways up to 35 cm (Kai 2026-11-14, front view of the run). A keyed
+      // heel kick), and the knee then swung out sideways up to 35 cm. A keyed
       // knee [x, y, z] (keyed, default [sg 0.15, 0, 1]) is read in that frame: z = to the front of the line, x = out to
       // the side (a squat's knees open with a larger x), y = up.
       // The front of the line is the pelvis's sideways axis crossed with it, plus the pelvis's forward axis taken off the

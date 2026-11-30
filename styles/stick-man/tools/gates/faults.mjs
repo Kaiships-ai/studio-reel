@@ -16,7 +16,7 @@ export const compress = list => {
 // The rows that are edits. A row's motion.cut covers dissolves, act cuts, flash cuts and shot cuts; a shot cut whose camera
 // goes on along its own path (same act, no dissolve, position, aim and lens within CUT_CONT of where the last two frames
 // put them; one frame of history allows a step of CUT_CONT.step) is one camera flying, not an edit: a film keyed one shot
-// per frame (Hot Money r5 flyCam) flagged every frame as a cut, and every gate below then judged nothing. On r5 reel 1
+// per frame flagged every frame as a cut, and every gate below then judged nothing. On r5 reel 1
 // a car chase's shake reached 0.36 m off its path, its real cuts 0.7 m and more with a 10 % lens jump, a snap zoom 6 % a frame. Rows without a camera
 // keep the flag they carry.
 export const CUT_CONT = { m: 0.5, step: 1.0, lens: 0.1 };
@@ -136,7 +136,7 @@ export function holdLines(rows, hidden = new Map()) {
   return L;
 }
 
-// ---------------------------------------------------------------- faces (Hot Money r2 face research, s. 8)
+// ---------------------------------------------------------------- faces
 // Judged on the drawn face numbers of __dbg (`face`: v = [brow tilt deg, brow height W, lid, white, eye ry W, mouth
 // width] before the blink, tgt = the same for the target expression, cls / kf / phase of the change on screen, blink
 // 0..1, pupil (the eyes' lead on a head turn), look (the head's turn), focus). Each number is scaled by FACE_NORM.
@@ -236,7 +236,7 @@ export function faceLines(rows, n) {
 // that swings changes its acceleration smoothly; a jittering one pushes back and forth, so consecutive accelerations point
 // opposite ways. shake = at each frame where they oppose, the smaller of the two (m/frame^2); a frame the cords do not carry
 // on from the last (the hoodie starts fresh, another act, a skipped frame) breaks the run; a camera cut does not (the
-// numbers are root-local, the same under any camera). Kai 17/11 (Hot Money ep01 r2 s4: "the cords jitter"): before the
+// numbers are root-local, the same under any camera). Kai 17/11: before the
 // fix the motion-lib carry walk, walk and turn read 0.20-0.37 (a period-2 flip) and s4's carry walk 0.09 median; after,
 // <= 0.0135 and 0.0004. A free swing reads ~0.01. The limit marks report frames to look at; it is not a gate yet.
 export const CORD_SHAKE_MAX = 0.015;

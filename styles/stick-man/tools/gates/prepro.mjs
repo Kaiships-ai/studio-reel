@@ -5,7 +5,7 @@
 //   node styles/stick-man/tools/gates/prepro.mjs films/<slug>                -> review/prepro.md, review/intensity.svg, review/shots.csv
 //   options: --fps 30  --out review/prepro.md  --last <frame>  --strict 1 (WARN counts as FAIL)  --opt SH040:emo (check another option)
 //   --gate 2a | 2b   the gate checks on top (story lock, final voice, decisions placed; options on flagged shots)
-//   --lock-story agent:<id>   record an independent reviewer's confirmation of the scene feels and story scores (review/locks.json)
+//   --lock-story agent:<id>   record an independent reviewer's confirmation of the scene feels and story scores
 // Exit code 1 when any FAIL. Every finding names its check id (T1, C5 ...) so PREPRO.md section 8 gives the fix.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';

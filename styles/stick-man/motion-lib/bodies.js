@@ -77,7 +77,7 @@ export const BODIES = {
       head: [3.4, 0.45],    // the big head bobs after the body
       fidget: [7, 54],      // never frozen: the head turns about and the weight shifts all the time (no settle: a child does not wait)
       weight: [1.6, 1, 1.7] } },   // shifts on an uneven beat, side and fore-aft
-  // teen: 85 % of the adult's height and a bit thinner (Studio 25/11), the legs and head a little large for the body; a slouch. The walk
+  // teen: 85 % of the adult's height and a bit thinner, the legs and head a little large for the body; a slouch. The walk
   // and the run: the adult's numbers here, 5 % longer for the leg, and looser (a slower beat, the arms and the trunk swinging further).
   // No clip is made of them: the gate holds a teen's step to 5 % over the adult's PLAYED one (a capture's, 1.04 of its leg a step; a made
   // walk at that length has a knee snap 28 deg a frame or never both feet down), and these are 0.69 of it
@@ -92,7 +92,7 @@ export const BODIES = {
       arms: [2.6, 0.45],    // the arms flop past the gesture's end
       head: [2.4, 0.6],
       weight: [1.4, 0.6, 1] } },   // slung from hip to hip
-  // toddler: 70 % of the child's height (Studio 25/11), stubby legs, the biggest head for its body; wide unsteady stance, arms held out
+  // toddler: 70 % of the child's height, stubby legs, the biggest head for its body; wide unsteady stance, arms held out
   // and bent for balance. A one-year-old: the feet further apart than the hips, quick short steps, no swing of the arms (Sutherland,
   // The Development of Mature Gait, 1980, as reported: the numbers here are the kit's own, not his table's); it leans its whole body over each foot (a waddle) and the head counters, so the face reads
   toddler: { spec: { scale: 0.4468, headScale: 1.5, legScale: 0.6 }, kg: 11, stance: 1.4, posture: { armL: { raise: 42, swing: 8, elbow: 40 }, armR: { raise: 42, swing: 8, elbow: 40 } },

@@ -6,7 +6,7 @@
 // shot) does not count, the viewer has a face; a walk away stops counting once the head is under MIN_H. A figure that walks or turns keeps
 // its face to the lens with kit/camera/flight.js faceCam. Source: H2 V2's note "faces, not the back of the hood" and the
 // runs it measures on Ep1 v15 (LIMIT below).
-//   node styles/stick-man/tools/gates/headgate.mjs films/<slug>          (review/shot-rows.jsonl -> review/headgate.md)
+//   node styles/stick-man/tools/gates/headgate.mjs films/<slug>
 //   node styles/stick-man/tools/gates/headgate.mjs --rows <rows.jsonl> [--json 1]
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 import { ROOT } from '../../../../kit/env.mjs';

@@ -1,4 +1,4 @@
-// A body's clip is not the adult's in another costume (Kai 25/11: "every character looks the same, old or young, big or small"):
+// A body's clip is not the adult's in another costume:
 // a clip on another body is measured against the adult's clip of the same name, on the solved figure (cast.js, physics
 // on), and has to be slower / quicker, smaller / bigger by at least these amounts, in that body's direction, AND move in
 // another shape: a copy that is only retimed and resized is the same performance in another costume. A clip that passes is told
@@ -165,7 +165,7 @@ export const lifeFails = (body, A, B, o) => lifeAgainst(body, A, B, o).filter(r 
 // 315). In every STILL_F frames (2 s) some part (the head, a hand, the hips) moves at least STILL_CM within STILL_IN frames
 // (half a second): a drift slower than that reads as a still picture, not as breathing. STILL_CM 2.0 was set before any clip was
 // measured with it; it was raised to 2.8 after measuring (2.0 passes the old kneel a review saw still for 62 frames, 2.48 cm) and put
-// back to 2.0, also after measuring (Studio 25/11). The first version of this check had 1.0. So: what it cannot see is a hold
+// back to 2.0, also after measuring. The first version of this check had 1.0. So: what it cannot see is a hold
 // between 2 and 2.8 cm that a viewer calls still, and a slow loop of one sway, alive by this number and dull to watch
 export const STILL_F = 60, STILL_IN = 15, STILL_CM = 2.0;
 export function stillSpans(rows) {

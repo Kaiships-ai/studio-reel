@@ -1,5 +1,5 @@
-// Face style s2, the rubber face (Kai 21/11 on Hot Money ep01 r5 reel 1: "biểu cảm này quá ok rồi nhé. v6 ok, ưng 9.5/10").
-// The default face style (Kai 21/11) and, since 25/11, the only one the studio draws: play.js loads this module and calls use() before the stage is
+// Face style s2, the rubber face.
+// The default face style and, since 25/11, the only one the studio draws: play.js loads this module and calls use() before the stage is
 // built. Its designs (EXPR entries with style 's2') are drawn here on the figure's face canvas (faces.js STYLE_DRAW); their
 // standard numbers (eye radii, lid, white, brow, mouth width, gaze) mean what they mean in faces.js, so the engine's change
 // clocks, anticipation, blinks and face gates read them; `x` carries what only s2 draws:
@@ -12,7 +12,7 @@
 // brows, a wide elastic mouth with corner brackets, an eek grimace, a sly lopsided dare, a cheek "C" as he chews. The eyes
 // lead a take, the brows a frame later, the mouth two (F.prev); marks thicken on a small face (F.hpx); under a hood or a cap
 // the face fits the window the lens sees (plate3) and answers the head's turn itself (turn, o.sl).
-// Designs: y_ the lead's faces, c_ a second character's (Hot Money's cop).
+// Designs: y_ the lead's faces, c_ a second character's.
 import { EXPR, STYLE_DRAW, FACE_STYLE, DRAW_KIT as K, mixFace } from '../faces.js';
 import { FACE_TIMING, TAKE, SMALL_TAKE, BLINKS, CHEW } from '../acting.js';
 import { DEG, clamp, lerp } from '../mathx.js';
@@ -164,7 +164,7 @@ function eye4(g, F, ex, s, ey, blink, t, k, tilt, gxs, life) {
   K.path(g, pts, true); g.lineWidth = lw; g.strokeStyle = K.INK; g.stroke();
   g.restore();
   // the upper lid's crease line: drawn for any lid past 0.10, the rest lid included, so a calm face now shows its lid resting
-  // on the pupil (Kai 22/11 before|after: the stare is gone, the face reads relaxed)
+  // on the pupil
   const kk = clamp((L - 0.10) / 0.12), ch = w * Math.sqrt(Math.max(0, 1 - ((top - yc) / h) ** 2)) * 1.06;
   if (kk > 0.02 && ch > 0.004) K.line(g, [[ex - ch, top + m0 - ch * slope], [ex + ch, top + m0 + ch * slope]], 0.016 * k * (0.4 + 0.6 * kk) * (F.aLw || 1));
   // a raised lower lid draws its own line (the clip cut the rim open and the eye read as a broken "(")
@@ -225,7 +225,7 @@ function grin(g, X, x0, y, w, c, open, sk, k) {
   K.path(g, pts, true); g.lineWidth = 0.014 * k; g.strokeStyle = K.INK; g.stroke();   // (white teeth with no lip line merged into the face)
   for (const sd of [-1, 1]) bracket(g, x0 + sd * (w + 0.004), cy(sd) + 0.002, sd, k, 0.020, 0.006);
 }
-// the cheek "C" (v1's chewing mark, Kai's pick): the free corner's bracket grown (gr 0..1) into a C round the corner, its
+// the cheek "C": the free corner's bracket grown (gr 0..1) into a C round the corner, its
 // two tips either side of the corner so it never floats; it swells (pf 0..1) as the mouth mashes shut. Solid ink, one
 // stroke, its size a smooth function of the chew (v1's faded in and out grey, jumped sides and floated off the mouth; a C
 // hung from the corner by its low end read as a hook at sheet size, sheet variants A-C)
@@ -574,7 +574,7 @@ export const PURPOSE = {
   y_fear: 'afraid', y_bite: 'biting into food', y_scared: 'scared', y_hide: 'eyes to one side (a choice)', y_spend: 'eyes to the other side (a choice)',
   y_tense: 'tense, holding it in', c_suspicious: 'suspicious (a second character)', c_stern: 'stern (a second character)',
 };
-// the faces a viewer could mix up (Kai 25/11: "no two faces that read the same"); test/unit/stick-face-distinct holds each
+// the faces a viewer could mix up; test/unit/stick-face-distinct holds each
 // pair two features apart (eyes, brows, mouth, extras)
 export const LOOKALIKE = [['happy', 'grin'], ['happy', 'excited'], ['grin', 'manic'], ['laugh', 'happy'], ['closed', 'blush'], ['closed', 'proud'], ['blush', 'proud'],
   ['relieved', 'closed'], ['blush', 'shy'], ['shy', 'embarrassed'], ['embarrassed', 'guilty'], ['sad', 'disappointed'], ['sad', 'cry'], ['guilty', 'disappointed'],

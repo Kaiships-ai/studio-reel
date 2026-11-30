@@ -16,7 +16,7 @@ import { clamp, smoother, lerp, lerp3, DEG } from './verbs.js';
 const KICK = [1, -0.78, 0.55, -0.33, 0.16, -0.05];
 const RUSH = 60, CAP = 67;                                     // px/frame at 720 wide (pace()); KICK flips sign every frame, gone in 6
 const CAPTION = [0.66, 0.78];
-// framing guard (judge t2: the low angle and the close-ups cut Bram's head off the top): every keepIn head is fitted with its
+// framing guard: every keepIn head is fitted with its
 // top, hat included, at least 4 % below the frame's top edge; the camera backs off until it is
 const HEAD_TOP = 0.40;
 const INSERTS = new Set(['insert', 'macro']);

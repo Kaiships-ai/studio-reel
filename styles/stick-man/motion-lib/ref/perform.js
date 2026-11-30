@@ -1,6 +1,6 @@
 // A capture played the way one body plays it, before it goes onto the rig (ref/mocap.js mocapCycle): the same table of
 // joints, its arms' reach scaled and its clock bent by the body's own numbers (bodies.js `life`). One capture on five
-// bodies at one clock and one size reads as one person in five costumes (Kai 25/11). Everything here works on a
+// bodies at one clock and one size reads as one person in five costumes. Everything here works on a
 // capture's frames and returns a capture; the adult's numbers change nothing.
 //   ownSource   the arms' reach, then the clock: slower or quicker, held longer or shorter where the body is still, slow
 //               into and out of a move, hesitating as a move leaves a hold, and never faster than a real hand or limb (the

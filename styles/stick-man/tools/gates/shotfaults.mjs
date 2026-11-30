@@ -435,7 +435,7 @@ function armInside(rows, cut, W, H, out) {
 }
 
 // a prop in a hand leaves the frame while the figure holding it stays in frame, and comes back: the framing crops what the
-// beat is about (Hot Money ep01 r5 LOAD-B 741-757: the bait bill held up over the head, out of the top of the frame)
+// beat is about
 function leavesView(rows, cut, W, H, out) {
   const ids = [...new Set(rows.flatMap(r => Object.keys(r.track || {})))];
   const holder = (r, t) => { let best = null;

@@ -398,7 +398,7 @@ async function buildAct(R, X) {
       const L = a.owners['hand' + side], smoothAt = h => { let q = L.length - 1; while (q > 0 && L[q].start > h) q--; return L[q].smooth ? 1 : 0; };
       const ownerAt = h => { let q = L.length - 1; while (q > 0 && L[q].start > h) q--; return L[q]; };
       // strikes (owners marked fast) and the 3 frames after one skip the filter: a 9-frame mean takes the contact frame
-      // out of a punch, and the glove never arrives (Kai, kai-boxing v1: "the punches go nowhere")
+      // out of a punch, and the glove never arrives
       if ([0, 1, 2, 3].some(j => ownerAt(g - j)?.fast)) return handAt(side, g);
       let k = 0; for (let j = 0; j < 10; j++) k += smoothAt(g - j) / 10;            // share of pose hands over the last 10 frames
       const xs = HAND_FIR_POSE.map((_, j) => handAt(side, Math.max(X.F0, g - j)));
@@ -720,7 +720,7 @@ async function buildAct(R, X) {
     }
     // every gripping hand (limbs.<side>.grip: on its target or holding) to the nearest shown tracked prop, held or loose,
     // stand-ins left out (engine/grip.js nearestGap; tools/gates/handgrip.mjs): a tin the film moves by itself in the air
-    // beside the hand, or a hand that grips nothing, reads its real air (review 5 of #208: they passed as 'nothing held')
+    // beside the hand, or a hand that grips nothing, reads its real air
     out.grips = [];
     const near = tracked.filter(([id]) => !/^[^:]+:H/.test(id));
     for (const a of actors) {
@@ -806,7 +806,7 @@ async function buildAct(R, X) {
       if (h) out.cross.push({ what: k, through: h.object.name || h.object.parent?.name || 'set', d: +d.toFixed(3), at: toB(h.point).map(x => +x.toFixed(3)) });
     }
     crossPrev = { f, pts: now, where };
-    // lights within 4 m of a figure (valuegate 'light rides a figure', Kai 23/11: "light comes FROM the character"). `carried`:
+    // lights within 4 m of a figure. `carried`:
     // the light sits on a visible object (a hand prop, a car, a gun's flash, a lamp fixture: a group between it and the act's
     // group that holds a visible mesh); a light hung straight off the act with nothing to show for it is an invisible key
     out.px = [width, height];

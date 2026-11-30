@@ -1,4 +1,4 @@
-// Blame (Kai 23/11, Hot Money A v11): which light source makes a region valuegate flags. It renders the frame once as is
+// Blame: which light source makes a region valuegate flags. It renders the frame once as is
 // and once per source with only that source dimmed (kit/look/ablate.js: sun, hemi, fill, every lamp, each lamp alone, fog,
 // air, shafts, the highlight bloom), measures the region's mean luma in each, and ranks the sources by how much they lift
 // it. A source that drops the region below valuegate's bar is the cause; when none does on its own, the surface itself
