@@ -5,8 +5,10 @@
 // or approvals file, an emptied lock, a dropped or a new accepted limit fail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { ledgerFaults, treeFaults, baseLock, codeFaults, current, relock, LOCK, APPROVALS } from '../../styles/stick-man/tools/gates/ledger.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { noGitEnv } from '../../tools/run/git-env.mjs';
+import { ledgerFaults, treeFaults, baseLock, baseRef, codeFaults, current, relock, FILES, LOCK_REL, LOCK, APPROVALS } from '../../styles/stick-man/tools/gates/ledger.mjs';
 
 const tree = JSON.parse(fs.readFileSync(LOCK, 'utf8')), approvals = JSON.parse(fs.readFileSync(APPROVALS, 'utf8')), cur = current();
 const GAP = 'handgrip.limits.json#/GAP_CM', page = 'https://claude.ai/artifact/example';
@@ -78,4 +80,33 @@ test('a dropped limit or a new accepted clip fails; a new limit elsewhere only a
 test('a gate whose in-code limit is not its file\'s fails', async () => {
   const f = await codeFaults({ ...cur, [GAP]: cur[GAP] + 0.9 });
   assert.equal(f.length, 3); assert.match(f[0].why, /handgrip\.mjs GAP_CM is [\d.]+, the file says [\d.]+: a gate reads its limits/);
+});
+
+// A temp repo: main holds the limits files and their lock; a branch loosens GAP_CM and its lock together; main then moves on
+// with the same 2.4 (approved there). The branch is judged at the merge base (1.5), never its own lock or main's tip.
+test('a temp repo: limit and lock loosened together on a branch fail against the merge base; the base ref follows GITHUB_BASE_REF, LEDGER_BASE only outside CI', () => {
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-')), ROOTDIR = path.resolve(import.meta.dirname, '../..');
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: box, encoding: 'utf8', env: noGitEnv() }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(box, f)), { recursive: true }); fs.writeFileSync(path.join(box, f), t); };
+  const gap = v => { const f = FILES[0], j = JSON.parse(fs.readFileSync(path.join(box, f), 'utf8')); j.GAP_CM = v; put(f, JSON.stringify(j)); put(LOCK_REL, JSON.stringify(relock(current(box)))); };
+  try {
+    git('init', '-q', '-b', 'main');
+    for (const f of FILES) put(f, fs.readFileSync(path.join(ROOTDIR, f), 'utf8'));
+    gap(1.5); git('add', '-A'); git('commit', '-qm', 'base'); const first = git('rev-parse', 'HEAD');
+    git('update-ref', 'refs/remotes/origin/release', first);
+    git('checkout', '-qb', 'feature'); gap(2.4); git('commit', '-qam', 'limit and lock loosened together');
+    git('checkout', '-q', 'main'); gap(2.4); put('other.txt', 'x'); git('add', '-A'); git('commit', '-qm', 'main moves on (2.4 approved there)');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD'); git('checkout', '-q', 'feature');
+    const cur = current(box);
+    assert.deepEqual(treeFaults(JSON.parse(fs.readFileSync(path.join(box, LOCK_REL), 'utf8')), cur, true), [], 'the branch\'s own lock matches its files');
+    const b = baseLock('origin/main', box);
+    assert.equal(b.at, first, 'judged at the merge base, not main\'s tip'); assert.equal(b.boot, undefined, 'read from the committed lock');
+    assert.deepEqual(ids(ledgerFaults(b.lock, cur, [])), [GAP]);
+    assert.equal(baseRef({}), 'origin/main');
+    assert.equal(baseRef({ GITHUB_BASE_REF: 'release' }), 'origin/release');
+    assert.deepEqual(ids(ledgerFaults(baseLock(baseRef({ GITHUB_BASE_REF: 'release' }), box).lock, cur, [])), [GAP]);
+    assert.equal(baseRef({ LEDGER_BASE: 'HEAD', GITHUB_BASE_REF: 'release' }), 'HEAD', 'LEDGER_BASE overrides locally');
+    assert.deepEqual(ledgerFaults(baseLock('HEAD', box).lock, cur, []), [], 'judged against itself a branch passes: why CI ignores LEDGER_BASE');
+    assert.equal(baseRef({ CI: 'true', LEDGER_BASE: 'HEAD', GITHUB_BASE_REF: 'release' }), 'origin/release');
+  } finally { fs.rmSync(box, { recursive: true, force: true }); }
 });

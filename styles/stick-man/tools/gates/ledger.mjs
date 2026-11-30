@@ -14,6 +14,7 @@
 // with any change. The gates' in-code limits must equal their file's (a gate reads its limits from its limits file).
 import { spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { noGitEnv } from '../../../../tools/run/git-env.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 export const LOCK_REL = 'styles/stick-man/tools/gates/limits.lock.json';
@@ -44,7 +45,11 @@ export function leaves(file, json) {
   walk(json, '', null);
   return out;
 }
-export const current = (root = ROOT) => Object.assign({}, ...FILES.map(f => leaves(f, JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')))));
+const parse = (f, text) => { try { return JSON.parse(text); } catch (e) { throw new Error(`${f}: not JSON (${e.message})`); } };
+export const current = (root = ROOT) => Object.assign({}, ...FILES.map(f => {
+  if (!fs.existsSync(path.join(root, f))) throw new Error(`${f}: missing`);
+  return leaves(f, parse(f, fs.readFileSync(path.join(root, f), 'utf8')));
+}));
 
 const key = v => JSON.stringify(v ?? null);
 const tighter = (looser, from, to) => typeof from === 'number' && typeof to === 'number' && (looser === 'higher' ? to < from : looser === 'lower' ? to > from : false);
@@ -84,17 +89,21 @@ export function treeFaults(tree, cur, hasApprovals) {
   return out;
 }
 
+/** the base ref: origin/<GITHUB_BASE_REF> (origin/main without one); LEDGER_BASE overrides it locally, never in CI */
+export const baseRef = (env = process.env) => (!env.CI && env.LEDGER_BASE) || `origin/${env.GITHUB_BASE_REF || 'main'}`;
 /** the base branch's lock: { ref, at, lock } or { error }. Before the ledger existed there, its limits files are the pins. */
-export function baseLock(ref = process.env.LEDGER_BASE || `origin/${process.env.GITHUB_BASE_REF || 'main'}`, root = ROOT) {
-  const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+export function baseLock(ref = baseRef(), root = ROOT) {
+  const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8', env: noGitEnv() });
   const mb = git('merge-base', ref, 'HEAD');
   if (mb.status !== 0) return { error: `no merge base with ${ref} (git fetch origin): the ledger judges against the base branch's lock` };
   const at = mb.stdout.trim(), show = p => { const r = git('show', `${at}:${p}`); return r.status === 0 ? r.stdout : null; };
   const lock = show(LOCK_REL);
-  if (lock != null) return { ref, at, lock: JSON.parse(lock) };
-  const files = FILES.map(f => [f, show(f)]);
-  if (files.some(([, t]) => t == null)) return { error: `${ref} at ${at.slice(0, 8)} has neither limits.lock.json nor the limits files` };
-  return { ref, at, lock: relock(Object.assign({}, ...files.map(([f, t]) => leaves(f, JSON.parse(t))))), boot: true };
+  try {
+    if (lock != null) return { ref, at, lock: JSON.parse(lock) };
+    const files = FILES.map(f => [f, show(f)]);
+    if (files.some(([, t]) => t == null)) return { error: `${ref} at ${at.slice(0, 8)} has neither limits.lock.json nor the limits files` };
+    return { ref, at, lock: relock(Object.assign({}, ...files.map(([f, t]) => leaves(f, JSON.parse(t))))), boot: true };
+  } catch (e) { return { error: `${ref} at ${at.slice(0, 8)}: a lock or limits file is not JSON (${e.message})` }; }
 }
 
 /** the gates' in-code limits against their files: [{ limit, why }] */
@@ -106,7 +115,7 @@ export async function codeFaults(cur = current()) {
   return out;
 }
 
-const readJSON = (f, dflt) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : dflt;
+const readJSON = (f, dflt) => fs.existsSync(f) ? parse(path.relative(ROOT, f), fs.readFileSync(f, 'utf8')) : dflt;
 export const NOTE = 'Written by ledger.mjs --write, never by hand. Values are judged against this file as it is on the base branch: a tighter value passes, a looser one needs a row by Kai in limits.approvals.json.';
 export function relock(cur) {
   const limits = {};
@@ -115,6 +124,9 @@ export function relock(cur) {
 }
 
 async function main(argv) {
+  try { return await check(argv); } catch (e) { console.error(`LIMIT ${e.message.split('\n')[0]}`); console.log('ledger FAIL (a limits, lock or approvals file is missing or not JSON)'); return 1; }
+}
+async function check(argv) {
   const base = baseLock(), cur = current(), approvals = readJSON(APPROVALS, []);
   if (base.error) { console.error(`LIMIT ${base.error}`); console.log('ledger FAIL (no base lock)'); return 1; }
   const faults = [...ledgerFaults(base.lock, cur, approvals), ...await codeFaults(cur)];
