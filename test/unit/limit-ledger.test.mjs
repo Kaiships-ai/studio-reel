@@ -1,28 +1,47 @@
-// The limit ledger (styles/stick-man/tools/gates/ledger.mjs, limits.lock.json): every gate limit is pinned; a tighter
-// value passes, a looser one fails unless Kai signed a row { limit, from, to, page, by: 'Kai' } naming a claude.ai page.
-// Controls: GAP_CM 1.5 -> 2.4 (the #208 r3 mutant) fails, a hand-edited lock fails, a dropped or a new accepted limit fails.
+// The limit ledger (styles/stick-man/tools/gates/ledger.mjs, limits.lock.json): every limit of handgrip.limits.json and
+// kit/compat-limits.json is pinned, and judged against the lock as it is on the base branch, not in the working tree; a
+// tighter value passes, a looser one fails unless Kai signed a row { limit, from, to, page, by: 'Kai' } naming a claude.ai
+// page. Controls: GAP_CM 1.5 -> 2.4 (the #208 r3 mutant) fails, also with the tree's lock loosened with it; a missing lock
+// or approvals file, an emptied lock, a dropped or a new accepted limit fail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ledgerFaults, codeFaults, current, relock, shaOf, LOCK, APPROVALS } from '../../styles/stick-man/tools/gates/ledger.mjs';
+import { ledgerFaults, treeFaults, baseLock, codeFaults, current, relock, LOCK, APPROVALS } from '../../styles/stick-man/tools/gates/ledger.mjs';
 
-const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8')), approvals = JSON.parse(fs.readFileSync(APPROVALS, 'utf8')), cur = current();
+const tree = JSON.parse(fs.readFileSync(LOCK, 'utf8')), approvals = JSON.parse(fs.readFileSync(APPROVALS, 'utf8')), cur = current();
 const GAP = 'handgrip.limits.json#/GAP_CM', page = 'https://claude.ai/artifact/example';
-// the cases start from the pinned values and no approval rows, so they hold on a branch that tightened a limit or carries a row
-const pinned = Object.fromEntries(Object.entries(lock.limits).map(([k, e]) => [k, e.value]));
-const with_ = (id, v) => ({ ...pinned, [id]: v });
+// the cases start from the tree's pinned values and no approval rows, so they hold on a branch that tightened a limit or carries a row
+const pinned = Object.fromEntries(Object.entries(tree.limits).map(([k, e]) => [k, e.value]));
+const lock = relock(pinned), with_ = (id, v) => ({ ...pinned, [id]: v });
 const ids = fs => fs.map(f => f.limit);
 
-test('the repo: every limit is pinned, none looser, the gates read their limits from their files', async () => {
-  assert.deepEqual(ledgerFaults(lock, cur, approvals), []);
+test('the repo: no limit looser than the base branch\'s lock, the tree\'s lock is --write\'s, the gates read their files', async () => {
+  const base = baseLock();
+  assert.equal(base.error, undefined, base.error);
+  assert.deepEqual(ledgerFaults(base.lock, cur, approvals), []);
+  assert.deepEqual(treeFaults(tree, cur, true), []);
   assert.deepEqual(await codeFaults(cur), []);
-  assert.deepEqual(Object.keys(lock.limits).sort(), Object.keys(cur).sort(), 'the lock covers every limit leaf');
 });
 
 test('loosening GAP_CM 1.5 -> 2.4 fails and says what Kai must sign', () => {
   const f = ledgerFaults(lock, with_(GAP, 2.4), []);
   assert.deepEqual(ids(f), [GAP]);
   assert.match(f[0].why, /loosening 1\.5 -> 2\.4 needs a row \{ limit, from, to, page, by: 'Kai' \}/);
+});
+
+test('the limit and the tree\'s lock loosened together still fail: the base branch\'s lock judges', () => {
+  const loose = with_(GAP, 2.4), forged = relock(loose);
+  assert.deepEqual(treeFaults(forged, loose, true), [], 'the forged lock matches its files');
+  assert.deepEqual(ids(ledgerFaults(lock, loose, [])), [GAP], 'judged against the base lock it fails');
+});
+
+test('a missing lock, a missing approvals file, an emptied lock or a lock out of step with the files fail', () => {
+  assert.deepEqual(ids(treeFaults(null, pinned, true)), ['limits.lock.json']);
+  assert.deepEqual(ids(treeFaults(lock, pinned, false)), ['limits.approvals.json']);
+  assert.deepEqual(ids(treeFaults({ ...lock, limits: {} }, pinned, true)), ['limits.lock.json']);
+  assert.deepEqual(ids(treeFaults(lock, with_(GAP, 1.2), true)), ['limits.lock.json'], 'a tighter value is pinned with --write');
+  assert.match(ledgerFaults({ limits: {} }, pinned, [])[0].why, /pins nothing/);
+  assert.match(baseLock('no-such-ref-for-the-ledger').error, /no merge base/);
 });
 
 test('tightening passes; a limit with no tighter side fails on any change', () => {
@@ -42,21 +61,17 @@ test('a loosening passes only with a row signed by Kai that names a claude.ai pa
     assert.deepEqual(ids(ledgerFaults(lock, with_(GAP, 2.4), [bad])), [GAP], JSON.stringify(bad));
 });
 
-test('the lock edited by hand fails, its value or its direction', () => {
-  const edited = structuredClone(lock); edited.limits[GAP].value = 2.4;
-  assert.match(ledgerFaults(edited, with_(GAP, 2.4), [])[0].why, /edited by hand/);
-  const turned = structuredClone(lock), e = turned.limits[GAP]; e.looser = 'lower'; e.sha = shaOf(GAP, e);
+test('a limit\'s direction changed in the lock fails', () => {
+  const turned = structuredClone(lock); turned.limits[GAP].looser = 'lower';
   assert.match(ledgerFaults(turned, with_(GAP, 2.4), [])[0].why, /direction changes only with Kai/);
 });
 
-test('a dropped limit, a new accepted clip and an unpinned limit fail; --write pins what passes', () => {
+test('a dropped limit or a new accepted clip fails; a new limit elsewhere only adds a check', () => {
   const { [GAP]: _, ...dropped } = pinned;
   assert.match(ledgerFaults(lock, dropped, [])[0].why, /dropped \(was 1\.5\)/);
   assert.deepEqual(ledgerFaults(lock, dropped, [{ limit: GAP, from: 1.5, to: null, page, by: 'Kai' }]), []);
-  const acc = 'compat-limits.json#/accepted/clips/Move_Run_Loop/cm';
-  assert.match(ledgerFaults(lock, with_(acc, 9), [])[0].why, /lets more pass/);
-  assert.match(ledgerFaults(lock, with_('compat-limits.json#/clip/NEW_MM', 1), [])[0].why, /not in the ledger/);
-  assert.deepEqual(ledgerFaults(relock(with_(GAP, 1.2)), with_(GAP, 1.2), []), [], 'relocked at the tighter value');
+  assert.match(ledgerFaults(lock, with_('compat-limits.json#/accepted/clips/Move_Run_Loop/cm', 9), [])[0].why, /lets more pass/);
+  assert.deepEqual(ledgerFaults(lock, with_('compat-limits.json#/clip/NEW_MM', 1), []), []);
   assert.deepEqual(ids(ledgerFaults(relock(with_(GAP, 1.2)), with_(GAP, 1.5), [])), [GAP], 'back to 1.5 from a pinned 1.2 is a loosening');
 });
 

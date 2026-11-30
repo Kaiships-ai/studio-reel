@@ -1,17 +1,22 @@
-// The limit ledger (C1 lesson #208 r3: "GAP_CM 2.4 passes all tests"): every limit a gate judges against is pinned in
-// limits.lock.json with its value. A limit may get tighter; loosening it (or dropping it, or changing a limit that has no
-// tighter side) needs a row { limit, from, to, page, by: 'Kai' } in limits.approvals.json, `page` being the claude.ai
-// before|after he looked at. `by: 'Kai'` is a string any agent can write, so Kai checks those rows (and the lock) in the
-// PR diff before he merges, as with test/golden/approvals.json.
+// The limit ledger (C1 lesson #208 r3: "GAP_CM 2.4 passes all tests"): every limit in handgrip.limits.json and
+// kit/compat-limits.json is pinned in limits.lock.json. The values are judged against the lock as it is on the base
+// branch (the merge base with origin/<GITHUB_BASE_REF> in CI, origin/main otherwise; before the lock existed there, the
+// base's limits files), never against the lock in the working tree, so editing a limit and its lock together does not
+// pass. A limit may get tighter; loosening it (or dropping it, or changing a limit that has no tighter side, or adding an
+// accepted clip or face) needs a row { limit, from, to, page, by: 'Kai' } in limits.approvals.json, `page` being the
+// claude.ai before|after he looked at. `by: 'Kai'` is a string any agent can write, so Kai checks those rows in the PR
+// diff before he merges, as with test/golden/approvals.json. The tree's lock must be what --write makes of the files.
 //   node styles/stick-man/tools/gates/ledger.mjs            check (pre-push, test/unit/limit-ledger.test.mjs): exit 1 on a fault
 //   node styles/stick-man/tools/gates/ledger.mjs --write    pin the files' values in the lock; refuses while a fault stands
+// Not pinned yet: the limits written as constants in tools/gates/*.mjs (about 47, e.g. bodylife.mjs SHAPE_CM).
 // A limit is a leaf of a limits file (a number, a string, a list item), named <file>#/<json pointer>; prose (`about`,
 // `why`, `from`, `frames` strings) is not a limit. Which way a limit loosens is LOOSER below; any other limit loosens
 // with any change. The gates' in-code limits must equal their file's (a gate reads its limits from its limits file).
-import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path';
+import { spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
+export const LOCK_REL = 'styles/stick-man/tools/gates/limits.lock.json';
 export const LOCK = path.join(HERE, 'limits.lock.json'), APPROVALS = path.join(HERE, 'limits.approvals.json');
 // the limits files the ledger covers, repo relative
 export const FILES = Object.freeze(['styles/stick-man/tools/gates/handgrip.limits.json', 'styles/stick-man/kit/compat-limits.json']);
@@ -42,7 +47,6 @@ export function leaves(file, json) {
 export const current = (root = ROOT) => Object.assign({}, ...FILES.map(f => leaves(f, JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')))));
 
 const key = v => JSON.stringify(v ?? null);
-export const shaOf = (id, e) => crypto.createHash('sha256').update(`${id}\0${e.looser}\0${key(e.value)}`).digest('hex').slice(0, 12);
 const tighter = (looser, from, to) => typeof from === 'number' && typeof to === 'number' && (looser === 'higher' ? to < from : looser === 'lower' ? to > from : false);
 // approval rows chain from the pinned value to the current one (from: null for a new limit, to: null for a dropped one)
 function approved(rows, id, from, to) {
@@ -53,11 +57,11 @@ function approved(rows, id, from, to) {
 }
 const ASK = 'needs a row { limit, from, to, page, by: \'Kai\' } in styles/stick-man/tools/gates/limits.approvals.json: publish the before|after as a claude.ai artifact, get his OK on it, then node styles/stick-man/tools/gates/ledger.mjs --write';
 
-/** lock, current leaves, approval rows -> [{ limit, why }] */
+/** the base branch's lock, current leaves, approval rows -> [{ limit, why }] */
 export function ledgerFaults(lock, cur, approvals) {
   const out = [], fault = (limit, why) => out.push({ limit, why });
+  if (!Object.keys(lock.limits || {}).length) fault('limits.lock.json', 'the base branch\'s lock pins nothing: a ledger is never emptied');
   for (const [id, e] of Object.entries(lock.limits || {})) {
-    if (e.sha !== shaOf(id, e)) { fault(id, `the lock entry was edited by hand (sha ${e.sha}, its value hashes to ${shaOf(id, e)}): only ledger.mjs --write pins a limit`); continue; }
     if ((LOOSER[id] || 'any') !== e.looser) { fault(id, `pinned as loosening '${e.looser}', ledger.mjs says '${LOOSER[id] || 'any'}': a limit's direction changes only with Kai (relock with --write after his row)`); continue; }
     if (!(id in cur)) { if (!approved(approvals, id, e.value, null)) fault(id, `dropped (was ${key(e.value)}): ${ASK}`); continue; }
     const v = cur[id];
@@ -67,9 +71,30 @@ export function ledgerFaults(lock, cur, approvals) {
   for (const [id, v] of Object.entries(cur)) {
     if (id in (lock.limits || {})) continue;
     if (GROWS.some(p => id.startsWith(p)) && !approved(approvals, id, null, v)) fault(id, `new ${key(v)}, and a new entry here lets more pass: ${ASK}`);
-    else if (!GROWS.some(p => id.startsWith(p))) fault(id, 'not in the ledger: pin it with node styles/stick-man/tools/gates/ledger.mjs --write');
-  }
+  }   // any other new limit only adds a check: the tree's lock pins it (treeFaults)
   return out;
+}
+
+/** the tree's own files: the lock is what --write makes of the limits files, the approvals file exists -> [{ limit, why }] */
+export function treeFaults(tree, cur, hasApprovals) {
+  const out = [], WRITE = 'run node styles/stick-man/tools/gates/ledger.mjs --write';
+  if (!tree) out.push({ limit: 'limits.lock.json', why: `missing: ${WRITE}` });
+  else if (key(tree.limits) !== key(relock(cur).limits)) out.push({ limit: 'limits.lock.json', why: `does not match the limits files (edited by hand, emptied, or a limit changed without it): ${WRITE}` });
+  if (!hasApprovals) out.push({ limit: 'limits.approvals.json', why: 'missing: it holds Kai\'s rows ([] when there are none) and is never deleted' });
+  return out;
+}
+
+/** the base branch's lock: { ref, at, lock } or { error }. Before the ledger existed there, its limits files are the pins. */
+export function baseLock(ref = process.env.LEDGER_BASE || `origin/${process.env.GITHUB_BASE_REF || 'main'}`, root = ROOT) {
+  const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+  const mb = git('merge-base', ref, 'HEAD');
+  if (mb.status !== 0) return { error: `no merge base with ${ref} (git fetch origin): the ledger judges against the base branch's lock` };
+  const at = mb.stdout.trim(), show = p => { const r = git('show', `${at}:${p}`); return r.status === 0 ? r.stdout : null; };
+  const lock = show(LOCK_REL);
+  if (lock != null) return { ref, at, lock: JSON.parse(lock) };
+  const files = FILES.map(f => [f, show(f)]);
+  if (files.some(([, t]) => t == null)) return { error: `${ref} at ${at.slice(0, 8)} has neither limits.lock.json nor the limits files` };
+  return { ref, at, lock: relock(Object.assign({}, ...files.map(([f, t]) => leaves(f, JSON.parse(t))))), boot: true };
 }
 
 /** the gates' in-code limits against their files: [{ limit, why }] */
@@ -82,27 +107,26 @@ export async function codeFaults(cur = current()) {
 }
 
 const readJSON = (f, dflt) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : dflt;
-export const NOTE = 'Written by ledger.mjs --write, never by hand (each entry carries a sha). A tighter value passes; a looser one needs a row by Kai in limits.approvals.json.';
+export const NOTE = 'Written by ledger.mjs --write, never by hand. Values are judged against this file as it is on the base branch: a tighter value passes, a looser one needs a row by Kai in limits.approvals.json.';
 export function relock(cur) {
   const limits = {};
-  for (const id of Object.keys(cur).sort()) { const e = { looser: LOOSER[id] || 'any', value: cur[id] }; limits[id] = { ...e, sha: shaOf(id, e) }; }
+  for (const id of Object.keys(cur).sort()) limits[id] = { looser: LOOSER[id] || 'any', value: cur[id] };
   return { note: NOTE, files: FILES, limits };
 }
 
 async function main(argv) {
-  if (argv.includes('--write') && !fs.existsSync(LOCK)) {   // the first pin: the values as they stand on main
-    fs.writeFileSync(LOCK, `${JSON.stringify(relock(current()), null, 1)}\n`); console.log(`ledger: first pin of ${Object.keys(current()).length} limits`); return 0;
-  }
-  const lock = readJSON(LOCK, { limits: {} }), approvals = readJSON(APPROVALS, []), cur = current();
-  const faults = [...ledgerFaults(lock, cur, approvals), ...await codeFaults(cur)];
+  const base = baseLock(), cur = current(), approvals = readJSON(APPROVALS, []);
+  if (base.error) { console.error(`LIMIT ${base.error}`); console.log('ledger FAIL (no base lock)'); return 1; }
+  const faults = [...ledgerFaults(base.lock, cur, approvals), ...await codeFaults(cur)];
+  if (!argv.includes('--write')) faults.push(...treeFaults(readJSON(LOCK, null), cur, fs.existsSync(APPROVALS)));
   for (const f of faults) console.error(`LIMIT ${f.limit}: ${f.why}`);
   if (argv.includes('--write')) {
-    if (faults.some(f => !/not in the ledger/.test(f.why))) { console.error('ledger: refused, nothing written'); return 1; }
+    if (faults.length) { console.error('ledger: refused, nothing written'); return 1; }
     fs.writeFileSync(LOCK, `${JSON.stringify(relock(cur), null, 1)}\n`);
     console.log(`ledger: pinned ${Object.keys(cur).length} limits in ${path.relative(ROOT, LOCK)}`);
     return 0;
   }
-  console.log(faults.length ? `ledger FAIL (${faults.length} of ${Object.keys(cur).length} limits)` : `ledger PASS (${Object.keys(cur).length} limits pinned, none looser)`);
+  console.log(faults.length ? `ledger FAIL (${faults.length} of ${Object.keys(cur).length} limits)` : `ledger PASS (${Object.keys(cur).length} limits pinned, none looser than ${base.boot ? 'the limits files' : 'the lock'} on ${base.ref} ${base.at.slice(0, 8)})`);
   return faults.length ? 1 : 0;
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) process.exit(await main(process.argv.slice(2)));
