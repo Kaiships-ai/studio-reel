@@ -30,14 +30,14 @@ const row = (gapCm, o = {}) => ({ f: 0, held: [{ actor: 'a', side: 'R', onScreen
 function toy(judge, extra = {}) {
   return defineGate({
     id: 'toy', usage: 'usage: toy', limits: { GAP_CM: { value: 1.5, resolution: 0.01, worse: 'higher' } },
-    measures: { held: { value: 'gapCm', limit: 'GAP_CM', required: true } }, judge, summary: v => `toy ${v.state}`,
+    measures: { held: { value: 'gapCm', limit: 'GAP_CM', required: true, min: 0 } }, judge, summary: v => `toy ${v.state}`,
     controls: [{ name: 'on', rows: [row(0.4)], must: 'PASS' }, { name: 'off', rows: [row(5)], must: 'FAIL' }], ...extra });
 }
 const honest = cmp => (rows, { GAP_CM }) => {
   const faults = []; let checked = 0, unmeasured = 0;
   for (const r of rows) {
     if (!Array.isArray(r.held)) { unmeasured++; continue; }
-    for (const h of r.held) { if (h.gapCm == null) { unmeasured++; continue; } checked++; if (cmp(h.gapCm, GAP_CM)) faults.push({ f: r.f, cm: h.gapCm }); }
+    for (const h of r.held) { if (!(typeof h.gapCm === 'number' && h.gapCm >= 0 && h.gapCm < Infinity)) { unmeasured++; continue; } checked++; if (cmp(h.gapCm, GAP_CM)) faults.push({ f: r.f, cm: h.gapCm }); }
   }
   return { faults, checked, unmeasured };
 };
@@ -52,6 +52,7 @@ test('broken judges each fail a generated case (the mutants PR0 found survive no
     'limit ignored (2.4)': honest(v => v > 2.4),
     'a null gap read as 0': (rows, L) => honest((v, l) => v > l)(rows.map(r => ({ ...r, held: r.held?.map(h => ({ ...h, gapCm: h.gapCm ?? 0 })) })), L),
     'unmeasured dropped': (rows, L) => ({ ...honest((v, l) => v > l)(rows, L), unmeasured: 0 }),
+    'garbage read as a gap': (rows, { GAP_CM }) => honest((v, l) => v > l)(rows.map(r => ({ ...r, held: r.held?.map(h => ({ ...h, gapCm: h.gapCm == null ? null : Number(h.gapCm) || 0 })) })), { GAP_CM }),
   };
   for (const [name, judge] of Object.entries(cases)) {
     let gate; try { gate = toy(judge); } catch (e) { assert.fail(`${name}: ${e.message}`); }
@@ -125,7 +126,7 @@ export default defineGate({ id: 'liar', usage: 'usage: liar', limits: { GAP_CM: 
   const r = spawnSync(process.execPath, [path.join(GATES, 'stagegate.mjs'), dir, '1'], { encoding: 'utf8', timeout: 60000 });
   const md = fs.readFileSync(path.join(dir, 'review/gate-1.md'), 'utf8');
   assert.match(md, /^\| measured \| liar\.mjs \| FAIL \| FAIL: liar PASS \|/m, md);
-  assert.match(md, /^\| measured \| handgrip\.mjs \| FAIL \| UNMEASURED: handgrip FAIL \(0 held props/m, md);
+  assert.match(md, /^\| measured \| handgrip\.mjs \| FAIL \| UNMEASURED: handgrip UNMEASURED \(0 held props/m, md);
   assert.match(r.stdout, /measured:liar\.mjs \(FAIL\)/); assert.match(r.stdout, /measured:handgrip\.mjs \(UNMEASURED\)/);
   fs.rmSync(dir, { recursive: true, force: true });
 });

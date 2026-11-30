@@ -7,8 +7,6 @@ import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'no
 import { fileURLToPath } from 'node:url';
 
 const STICK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const ALIAS = Object.entries(JSON.parse(fs.readFileSync(path.join(STICK, 'package.json'), 'utf8')).imports || {})
-  .map(([k, v]) => [k.replace(/\*$/, ''), path.join(STICK, v.replace(/\*$/, ''))]);
 
 // row field -> the code that measures it (styles/stick-man relative); the hash follows its imports
 export const MEASURES = Object.freeze({
@@ -18,8 +16,7 @@ export const MEASURES = Object.freeze({
 
 const resolve = (spec, from) => {
   if (spec.startsWith('.')) return path.resolve(path.dirname(from), spec);
-  const a = ALIAS.find(([k]) => spec.startsWith(k));
-  return a ? a[1] + spec.slice(a[0].length) : null;            // a package (three): not the kit's code
+  return spec.startsWith('#') ? fileURLToPath(import.meta.resolve(spec)) : null;   // the kit's import map; a package (three) is not the kit's code
 };
 // the files `files` import inside the kit, themselves included, sorted
 export function closure(files) {

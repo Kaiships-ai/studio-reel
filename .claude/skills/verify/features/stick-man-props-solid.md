@@ -39,7 +39,7 @@ engine built, not a hand list a film keeps.
   Every gripping hand (`limbs.<side>.grip`) is measured too: rows `grips: [{ actor, side, onScreen, prop, gapCm, anchor }]`
   (`engine/grip.js` `nearestGap`: the nearest shown tracked prop, held or loose, stand-ins left out); a held prop under
   `STANDIN_CM` (2) in every dimension (rows' `track.<id>.size`) is a `stand-in` fault; a gripping hand with no `grips[]`
-  entry and no held prop is an `unmeasured grip` fault; no held prop and no gripping hand prints `PASS: nothing held`.
+  entry and no held prop is an `unmeasured grip` fault; no held prop and no gripping hand prints `NOTHING: nothing held` (exit 0); the result line names the state (PASS, NOTHING, FAIL, UNMEASURED); a gap that is not a number of cm >= 0 is unmeasured.
   It is the first gate on the gate contract (`tools/gates/lib/gate.mjs`): its verdict state (PASS, NOTHING, FAIL,
   UNMEASURED) is derived, `node --test test/unit/gate-contract.test.mjs` runs its generated known-bad cases (a stripped
   gap is never a pass, 1.5 cm passes and 1.51 cm fails, a row stamped by an older `grip.js` is UNMEASURED: `shot.mjs

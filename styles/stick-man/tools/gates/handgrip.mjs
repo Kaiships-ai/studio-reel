@@ -27,8 +27,10 @@ export const { GAP_CM } = LIMITS;
 // - every gripping hand (actors.<a>.limbs.<side>.grip) of an actor in frame is measured: its grips[] entry (play.js, the
 //   nearest shown prop by engine/grip.js nearestGap) over GAP_CM fails, on no prop ('none') fails; with no grips[] entry,
 //   a held prop on that hand measures it; a gripping hand nothing measures is an 'unmeasured grip' fault.
-// A row with no held array, a gapCm missing or an anchor other than 'edge' is unmeasured (never a pass). nothing: no
+// A row with no held array, a gapCm missing or not a number >= 0, or an anchor other than 'edge' is unmeasured (never a pass). nothing: no
 // held prop and no gripping hand in range (a pass that says so).
+// a gap is a finite number of cm, 0 or more; anything else (missing, NaN, a string, negative) measured nothing
+const gap = x => Number.isFinite(x) && x >= 0;
 function judge(rows, { GAP_CM }) {
   const faults = []; let checked = 0, unmeasured = 0, any = 0;
   const fault = (r, h, side, cm, anchor) => faults.push({ f: r.f, actor: h.actor, prop: h.prop ?? null, side, cm, anchor });
@@ -41,7 +43,7 @@ function judge(rows, { GAP_CM }) {
       const sz = [`${h.actor}:${h.side}${h.prop}`, `${h.actor}:B${h.prop}`, h.prop].map(size).find(x => x != null);
       if (sz != null && sz * 100 < STANDIN_CM) { checked++; fault(r, h, h.side, +(sz * 100).toFixed(2), 'stand-in'); continue; }
       if (h.anchor === 'empty') { checked++; fault(r, h, h.side, null, 'empty'); continue; }
-      if (h.gapCm == null || h.anchor !== 'edge') { unmeasured++; continue; }   // any other anchor is an older measure
+      if (!gap(h.gapCm) || h.anchor !== 'edge') { unmeasured++; continue; }   // any other anchor is an older measure
       checked++; cover.add(`${h.actor}.${h.side}`);
       if (h.gapCm > GAP_CM) fault(r, h, h.side, h.gapCm, h.anchor);
     }
@@ -54,7 +56,7 @@ function judge(rows, { GAP_CM }) {
         if (g) {
           if (!g.onScreen) continue;
           if (g.anchor === 'none') { checked++; fault(r, { actor }, side, null, 'none'); continue; }
-          if (g.gapCm == null || g.anchor !== 'edge') { unmeasured++; continue; }
+          if (!gap(g.gapCm) || g.anchor !== 'edge') { unmeasured++; continue; }
           checked++; if (g.gapCm > GAP_CM) fault(r, { actor, prop: g.prop }, side, g.gapCm, 'edge');
           continue;
         }
@@ -76,14 +78,16 @@ export const gate = defineGate({
   id: 'handgrip',
   usage: 'usage: handgrip.mjs films/<slug> | --rows <rows.jsonl> [--frames a-b] [--json 1]',
   limits: { GAP_CM: { value: GAP_CM, resolution: 0.01, worse: 'higher' } },          // play.js writes gapCm to 0.01 cm
-  measures: { held: { value: 'gapCm', limit: 'GAP_CM', required: true }, grips: { value: 'gapCm', limit: 'GAP_CM' } },
+  measures: { held: { value: 'gapCm', limit: 'GAP_CM', required: true, min: 0 }, grips: { value: 'gapCm', limit: 'GAP_CM', min: 0 } },
   judge,
   report: v => [...v.faults.map(x => `FAIL ${x.actor} ${x.prop ?? '-'} ${x.side} f${x.f} ${SAY[x.anchor](x)}`),
     ...(v.unmeasured ? [`${v.unmeasured} unmeasured (no rows in range, rows with no held array, or held props with no gapCm: rows made before this gate; make them again with shot.mjs --dbg)`] : [])],
-  summary: v => v.ok && v.nothing ? 'handgrip PASS: nothing held (no held prop, no gripping hand)' : `handgrip ${v.ok ? 'PASS' : 'FAIL'} (${v.checked} held props and gripping hands on screen measured, limit ${GAP_CM} cm)`,
+  summary: v => v.state === 'NOTHING' ? `handgrip NOTHING: ${v.nothing ? 'nothing held (no held prop, no gripping hand)' : 'nothing on screen (every held prop and gripping hand is off screen)'}`
+    : `handgrip ${v.state} (${v.checked} held props and gripping hands on screen measured, limit ${GAP_CM} cm)`,
   controls: [
     { name: 'a tin in the gripping hand, 0.4 cm', rows: [{ f: 0, held: [tin(0.4)], actors: gripping, grips: [tin(0.4)] }], must: 'PASS' },
     { name: 'rows that carry held: [] and no gripping hand', rows: [{ f: 0, held: [] }], must: 'NOTHING' },
+    { name: 'a held prop with no track entry (no size to judge a stand-in by) is measured', rows: [{ f: 0, held: [tin(0.4)], track: {} }], must: 'PASS' },
     { name: `a prop exactly STANDIN_CM (${STANDIN_CM} cm) across is measured, not a stand-in`, rows: [{ f: 0, held: [tin(0.4)], track: { 'a:Rtin': { size: STANDIN_CM / 100 } } }], must: 'PASS' },
     { name: `the tin moved ${LIMITS.control.move_cm} cm off the hand`, rows: [{ f: 0, held: [tin(LIMITS.control.move_cm)] }], must: 'FAIL' },
     { name: 'a gripping hand on no shown prop', rows: [{ f: 0, held: [], actors: gripping, grips: [tin(null, { prop: null, anchor: 'none' })] }], must: 'FAIL' },

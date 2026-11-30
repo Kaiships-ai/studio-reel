@@ -8,7 +8,8 @@
 //          NOTHING     nothing on screen to judge (exit 0); a gate cannot say PASS having checked nothing
 // The judge never writes the state: it returns { faults, checked, unmeasured, nothing }. knownBad(def) generates the
 // cases test/unit/gate-contract.test.mjs runs for every gate on the contract: its own controls; no rows and no rows in
-// range are UNMEASURED; each measure's value stripped (and a required measure's array removed) is never a pass; a stale
+// range are UNMEASURED; each measure's value stripped, garbage ('abc', NaN, Infinity, under its min) or a required
+// measure's array removed is never a pass; a stale
 // measure version is UNMEASURED; the limit's edge splits pass and fail (at the limit passes, one resolution worse fails).
 // stagegate.mjs runs a gate on the contract in process (evaluate) and reads the verdict, never the printed text.
 import fs from 'node:fs'; import path from 'node:path';
@@ -29,7 +30,7 @@ function refuse(id, why) { throw new Error(`defineGate ${id || '(no id)'}: ${why
 
 /**
  * def: { id, usage, limits: { NAME: { value, resolution, worse: 'higher'|'lower' } },
- *        measures: { <row field in lib/measures.mjs>: { value: <entry field>, limit: NAME, required?: true } },
+ *        measures: { <row field in lib/measures.mjs>: { value: <entry field>, limit: NAME, required?: true, min?: <lowest valid value> } },
  *        judge(rows, limitValues) -> { faults: [], checked, unmeasured, nothing? }   (pure: no fs, argv, exit, console)
  *        summary(verdict) -> the one result line, report?(verdict) -> lines before it,
  *        controls: [{ name, rows, must: STATE }]   at least one PASS and one FAIL }
@@ -135,6 +136,8 @@ export function knownBad(def) {
     add(`${k}.${m.value} stripped (null) in "${c.name}"`, setValue(c.rows, k, m.value, null), ...notPass);
     add(`${k}.${m.value} removed in "${c.name}"`, (() => { const R = clone(c.rows); for (const e of entries(R, k)) delete e[m.value]; return R; })(), ...notPass);
     if (m.required) add(`${k} array removed in "${c.name}"`, c.rows.map(r => { const x = clone(r); delete x[k]; return x; }), ...notPass);
+    // a measure that is not a number (or under its declared min) measured nothing: never a pass
+    for (const bad of ['abc', NaN, Infinity, ...(m.min != null ? [m.min - 5] : [])]) add(`${k}.${m.value} garbage (${String(bad)}) in "${c.name}"`, setValue(c.rows, k, m.value, bad), ...notPass);
     add(`${k} stale measure version in "${c.name}"`, c.rows.map(r => ({ ...clone(r), mv: { ...versions, [k]: 'stale' } })), ...is('UNMEASURED'));
     const worse = L.worse === 'higher' ? +(L.value + L.resolution).toFixed(10) : +(L.value - L.resolution).toFixed(10);
     add(`${k}.${m.value} at the limit ${m.limit} ${L.value} passes`, setValue(c.rows, k, m.value, L.value), ...is('PASS'));
