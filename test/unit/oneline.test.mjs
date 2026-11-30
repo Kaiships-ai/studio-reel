@@ -114,6 +114,7 @@ test('template h2: no layers is the plain street; all layers fly one camera an a
     assert.ok(A.setOpts.props.some(q => q[0] === 'busstop' && q[4] && !q[4].c), `${A.name}: the dressing keeps its own colours`);
   }
   assert.ok(acts[1].setOpts.props.some(q => q[0] === 'chair' && q.length === 4), 'a promised prop stays the red story piece');
+  assert.ok(acts[1].setOpts.props.every(q => q.length === 4 || Math.abs(q[1] - acts[1].setOpts.win[0]) > 3.5), 'no dressing in front of the window that lights');
   const L9 = h2.promises.find(q => q.kind === 'light'), D9 = acts[1].direct.filter(d => d.at.f >= L9.f - 1 && d.at.f <= L9.f + 15);
   assert.ok(D9.every(d => JSON.stringify(d.cam) === JSON.stringify(D9[0].cam)), 'the camera holds still while the window lights');
 });

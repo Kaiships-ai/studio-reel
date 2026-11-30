@@ -164,7 +164,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   const acts = [];
   for (const l of plan.lines) { const s = l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [] }); acts.at(-1).lines.push(l.id); }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
-  const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0) : [];
+  const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0]] : []) : [];
   const setOpts = A => ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b`, `still` are only for the flight
