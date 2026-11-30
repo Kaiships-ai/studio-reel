@@ -93,10 +93,10 @@ test('measure versions: a hash of the measuring code and its imports; a row stam
   assert.equal(v.state, 'UNMEASURED'); assert.match(v.gaps[0].why, /held made by aaaaaaaaaaaa, current /);
 });
 
-test('evaluate and the CLI: --help prints the usage (exit 0), a missing rows file exits 2, stale rows say so', () => {
+test('evaluate and the CLI: --help prints the usage (exit 0), a missing rows file exits 2, stale rows say so', async () => {
   const g = toy(honest((v, L) => v > L));
-  assert.deepEqual(evaluate(g, ['--help']), { usage: 'usage: toy' });
-  assert.match(evaluate(g, ['--rows', '/nonexistent/rows.jsonl']).error, /no rows at/);
+  assert.deepEqual(await evaluate(g, ['--help']), { usage: 'usage: toy' });
+  assert.match((await evaluate(g, ['--rows', '/nonexistent/rows.jsonl'])).error, /no rows at/);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-contract-')), p = path.join(dir, 'rows.jsonl');
   fs.writeFileSync(p, JSON.stringify({ f: 0, held: [{ actor: 'a', prop: 'tin', side: 'R', onScreen: true, gapCm: 0.2, anchor: 'edge' }], mv: { held: 'old', grips: 'old' } }) + '\n');
   const r = spawnSync(process.execPath, [path.join(GATES, 'handgrip.mjs'), '--rows', p], { encoding: 'utf8', timeout: 20000 });

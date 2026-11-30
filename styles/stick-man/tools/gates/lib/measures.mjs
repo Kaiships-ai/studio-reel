@@ -12,6 +12,13 @@ const STICK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../
 export const MEASURES = Object.freeze({
   held: Object.freeze(['engine/grip.js']),
   grips: Object.freeze(['engine/grip.js']),
+  // actors[n]: the face's stretch and lag (faces.js stats), its roll and how much of it the lens sees (cast.js)
+  faceStretch: Object.freeze(['engine/faces.js']),
+  faceLag: Object.freeze(['engine/faces.js']),
+  faceRoll: Object.freeze(['engine/cast.js']),
+  faceVis: Object.freeze(['engine/cast.js']),
+  // text: each overlay word and caption box with its contrast `cr` (overlays.js boxes(), captions.js boxAt())
+  text: Object.freeze(['engine/overlays.js', 'engine/captions.js']),
 });
 
 const resolve = (spec, from) => {
@@ -32,13 +39,18 @@ export function closure(files) {
 }
 
 const cache = new Map();
-export function measureVersion(field) {
-  const files = MEASURES[field]; if (!files) throw new Error(`no measure "${field}" in lib/measures.mjs (${Object.keys(MEASURES).join(', ')})`);
-  if (!cache.has(field)) {
+/** the version of the code in `files` (styles/stick-man relative) and everything it imports inside the kit */
+export function codeVersion(files) {
+  const key = JSON.stringify(files);
+  if (!cache.has(key)) {
     const h = crypto.createHash('sha256');
     for (const f of closure(files)) h.update(path.relative(STICK, f)).update('\0').update(fs.readFileSync(f)).update('\0');
-    cache.set(field, h.digest('hex').slice(0, 12));
+    cache.set(key, h.digest('hex').slice(0, 12));
   }
-  return cache.get(field);
+  return cache.get(key);
+}
+export function measureVersion(field) {
+  const files = MEASURES[field]; if (!files) throw new Error(`no measure "${field}" in lib/measures.mjs (${Object.keys(MEASURES).join(', ')})`);
+  return codeVersion(files);
 }
 export const measureVersions = () => Object.fromEntries(Object.keys(MEASURES).map(k => [k, measureVersion(k)]));

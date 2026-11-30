@@ -1,7 +1,7 @@
 // The text gate's T6 (styles/stick-man/tools/gates/textgate.mjs): a line of words must read against the picture right
 // behind it. The film measures each box's WCAG ratio (`cr`: the glyphs' luminance against the 90th percentile of the
 // picture in a ring round them) and writes it in the rows; the gate fails a box under 4.5:1 for 6 frames in a row while
-// it is fully shown, and reads PARTIAL when a shown box carries no ratio. The colours are Studio's three v5 frames (27/11).
+// it is fully shown, and reads UNMEASURED when a shown box carries no ratio. The colours are Studio's three v5 frames (27/11).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -51,12 +51,12 @@ test('T6: a fade-in at low alpha is not judged', () => {
   assert.equal(R.ok, true); assert.equal(R.verdict, 'PASS');
 });
 
-test('T6: a shown box with no ratio is unmeasured: PARTIAL, never PASS; the CLI exits 1', () => {
+test('T6: a shown box with no ratio is unmeasured: UNMEASURED, never PASS; the CLI exits 2', () => {
   const R = textgate(rows(20, () => words('90%', undefined)));
-  assert.equal(R.ok, true); assert.equal(R.verdict, 'PARTIAL'); assert.equal(R.crUnmeasured, 20);
+  assert.equal(R.ok, false); assert.deepEqual(R.faults, []); assert.equal(R.verdict, 'UNMEASURED'); assert.equal(R.crUnmeasured, 20);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'textgate-cr-')), f = path.join(dir, 'rows.jsonl');
   fs.writeFileSync(f, rows(20, () => words('90%', undefined)).map(r => JSON.stringify(r)).join('\n'));
-  const p = run('node', [GATE, '--rows', f], { capture: true }); assert.equal(p.status, 1); assert.match(p.stdout, /PARTIAL/); assert.match(p.stdout, /unmeasured/);
+  const p = run('node', [GATE, '--rows', f], { capture: true }); assert.equal(p.status, 2); assert.match(p.stdout, /UNMEASURED/); assert.match(p.stdout, /unmeasured/);
 });
 
 test('T6 reads the prototype field name cr1 as the ratio when cr is absent', () => {
