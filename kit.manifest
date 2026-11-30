@@ -210,6 +210,7 @@ styles/stick-man/kit/sets/kit.js
 styles/stick-man/kit/sets/canvas.js
 styles/stick-man/kit/sets/dress.js
 styles/stick-man/kit/sets/glb.js
+styles/stick-man/kit/sets/addonly.js
 styles/stick-man/kit/sets/backdrop.js
 styles/stick-man/assets/backdrop/
 styles/stick-man/motion-lib/base.js

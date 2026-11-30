@@ -15,6 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SavePass } from 'three/addons/postprocessing/SavePass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { rng, withRandomSync } from './rng.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { budgetMaterial, isFigurePart, ROLL, ROLL_GLSL, GLOW_MAX, expLinear, actRoll } from '#kit/look/highlights.js';
 
@@ -204,6 +205,7 @@ export function setQuality(name) {
 // stick06 judge round 2 (lighting/shading 4/10 'flat, washed out, evenly lit'): sat 1.25 -> 1.38, con 1.12 -> 1.18, sky fill
 // 1.15 -> 0.85, sun lowered to <= 35 deg; set ink 2.6 -> 2.1 px (ink gate median 4 px; judge: set lines compete with figures);
 // round 3 ('washed out, hazy overlays'): highlight bloom 0.38 -> 0.28, shafts 0.032 -> 0.024
+const AO_NOISE = rng(0xa0);   // engine/rng.js: the AO pass's noise stream, one for every film
 export function createStage({ width, height, faceInk = false, exposure = 0.88, ink = 2.1, sat = 1.38, con = 1.18, vig = 0.30, split = 0.7, bloom = 1.1,
   hot = 0.28, shafts = 0.024, shaftK = 1.6, dofK = 0.55, ao = 0, aoRadius = 0.5, shadowRadius = 1.0 } = {}) {
   const stage = {};                                               // late-bound parts (setSun runs before the passes exist)
@@ -480,7 +482,9 @@ export function createStage({ width, height, faceInk = false, exposure = 0.88, i
   composer.setPixelRatio(1);
   composer.addPass(new RenderPass(scene, camera));
   // ao > 0 (allout look): ground-truth ambient occlusion, so set pieces sit in their corners and contact shadows read
-  if (ao > 0) { const aoPass = new GTAOPass(scene, camera, width, height); aoPass.blendIntensity = ao;
+  // its noise textures come from Math.random: drawn on a stream of their own, so the AO grain is the same whatever the page
+  // drew before (the catalog first or last, a module more or less: #227)
+  if (ao > 0) { const aoPass = withRandomSync(AO_NOISE.fork('ao'), () => new GTAOPass(scene, camera, width, height)); aoPass.blendIntensity = ao;
     aoPass.updateGtaoMaterial({ radius: aoRadius, distanceExponent: 1.5, thickness: 1.0, scale: 1.0, samples: 16 });
     aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
     // soft fx sprites (flames, puffs) must not enter the AO g-buffer: drawn there with the pass's normal override they are

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { B, lin } from '#engine/look.js';
 import { contactTex } from '#engine/cast.js';
 import { glbKit, bodyBox } from '#kit/sets/glb.js';
+import { addOnly } from '#kit/sets/addonly.js';
 import { propBoxes, quarterOf } from './collide.js';
 import { tm } from '#kit/sets/dress.js';
 import { BUILT, builtGroup } from './built.js';
@@ -84,14 +85,14 @@ function filmMat(fn, src, mesh, name, tint) {
 }
 const boxKey = b => `${b.name.replace(/@\d+(#\d+)?$/, '')}|${b.lo}|${b.hi}`;
 
-export function propKit(stage, collide = []) {
-  const { scene, prop, glow } = stage, glb = glbKit(stage, 'props', []), loaded = new Set(), count = {};   // glbKit empties the array it is given: never the film's
-  if (!OWN.has(collide)) OWN.set(collide, new WeakSet());
+export function propKit(stage, list = []) {
+  const { scene, prop, glow } = stage, glb = glbKit(stage, 'props', []), loaded = new Set(), count = {}, collide = addOnly(list);   // the film's COLLIDE: add-only (#200)
+  if (!OWN.has(list)) OWN.set(list, new WeakSet());
   // the props no gate checks: COLLIDE.unchecked [{ name, why }] (engine/play.js puts it in the rows, the shot gate reports
   // it as 'not collision-checked'); on the array itself, so a rebuild or a set that empties the array keeps it
   if (!Array.isArray(collide.unchecked)) Object.defineProperty(collide, 'unchecked', { value: [], enumerable: false });
   const note = (n, why) => { if (!collide.unchecked.some(u => u.name === n && u.why === why)) collide.unchecked.push({ name: n, why }); };
-  const own = OWN.get(collide), push = b => { if (collide.some(o => own.has(o) && boxKey(o) === boxKey(b))) return; own.add(b); collide.push(b); };
+  const own = OWN.get(list), push = b => { if (collide.some(o => own.has(o) && boxKey(o) === boxKey(b))) return; own.add(b); collide.push(b); };
   return {
     collide, catalog,
     async load(names) {

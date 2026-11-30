@@ -40,8 +40,9 @@ than the hood's clearance).
 - Film strings and the page's random stream: `node --test test/unit/stick-outfit-film.test.mjs`. Every string trunk drew draws
   the same figure (`hat`, `hat:<rrggbb>`, `nametag:navy`, `cardigan:navy:mustard`); a typo (`hat:cowbo`, `shrit:office`) or
   `job:nobody` throws unless a film added the name to `KNOWN`; a costume with no catalog throws; the pack's catalog builds
-  JUNE and OFFICER as trunk did; `boot()` loads the catalog with zero draws from the page's `Math.random` (a plain import
-  draws from it: the control). The render proof is a seeded hm-ep01 frame, head against trunk, byte for byte (Pro job).
+  JUNE and OFFICER as trunk did; `boot()` loads the catalog with zero draws from the page's `Math.random`, on the film's own stream
+  `filmRng(film).fork('catalog')` (`engine/rng.js`), so first or last gives the same page draws (a plain import draws from it:
+  the control; `test/unit/stick-world.test.mjs`). Engine and kit code never call `Math.random` (same test). The render proof is a seeded hm-ep01 frame, head against trunk, byte for byte (Pro job).
 - Dressing order: `node styles/stick-man/tools/run/lookbench.mjs order-cases --out <dir> --base <trunk checkout>` renders the four
   hoodie cases whose import order used to change the picture (`hoodie + scarf@hw`, `hoodie@h-w`, `hoodie down@h-w`,
   `hoodie + scarf@h-w`), before (the trunk, order as imported) beside after (the catalog: costume, wardrobe, hoodie), 540x960.

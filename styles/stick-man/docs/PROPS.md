@@ -41,7 +41,8 @@ Contact sheets: `node styles/stick-man/tools/run/propsheet.mjs` (GPU machine) wr
 The gates (body, arm and prop in the set; hands that stop on a solid) read the set module's exported `COLLIDE` and, of the
 meshes, only box meshes: a `.glb` is solid through `COLLIDE` alone. So the array given to `propKit` must be that export.
 `propKit` only adds to it: it never empties it and never drops an entry, and a set built again with the same placements adds
-none twice. `glbKit` does empty the array it is given: create it before the first `place`. Code: `kit/props/collide.js`.
+none twice. `glbKit` and `propKit` hold it add-only (`kit/sets/addonly.js`): code that shortens it, overwrites or deletes a
+box throws a `TypeError` naming the boxes it would drop (#200). Code: `kit/props/collide.js`.
 
 A `COLLIDE` entry is square to the axes, so a prop has boxes only at a **quarter turn**: 0, 90, 180 or 270 degrees, within
 0.5 degrees, any sign or number of turns. Its solid parts are measured once per name and scale in its own frame (cached for the
