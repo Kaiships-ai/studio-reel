@@ -192,15 +192,20 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
   return { order, via, face, cases, ms };
 }
 
-export async function fingerprintAll({ mutate = null, orders = ORDERS, processes = WH_PROCESSES, via = 'figure' } = {}) {
+// A child that never exits must not stall a push: one deadline over all the children of a call, then each is killed.
+export const FINGERPRINT_TIMEOUT_MS = 120_000;
+export async function fingerprintAll({ mutate = null, orders = ORDERS, processes = WH_PROCESSES, via = 'figure', timeoutMs = FINGERPRINT_TIMEOUT_MS, script = fileURLToPath(import.meta.url) } = {}) {
   const jobs = [...(orders.includes('wh') ? Array.from({ length: processes }, (_, k) => ['wh', k, processes]) : []), ...orders.filter(o => o !== 'wh').map(o => [o, 0, 1])];
+  const kids = new Set();
   const runs = await Promise.all(jobs.map(([order, k, n]) => new Promise((ok, fail) => {
-    const args = [fileURLToPath(import.meta.url), '--order', order, '--part', `${k}/${n}`, ...(mutate ? ['--mutate', mutate] : []), '--via', via];
+    const args = [script, '--order', order, '--part', `${k}/${n}`, ...(mutate ? ['--mutate', mutate] : []), '--via', via];
     const p = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    kids.add(p);
     let out = '', err = '';
+    const timer = setTimeout(() => { for (const c of kids) c.kill('SIGKILL'); fail(new Error(`look-fingerprint timed out after ${timeoutMs} ms: --order ${order} --part ${k}/${n} --via ${via} did not exit`)); }, timeoutMs);
     p.stdout.on('data', d => (out += d)); p.stderr.on('data', d => (err += d));
-    p.on('close', code => (code === 0 ? ok(JSON.parse(out.slice(out.lastIndexOf(MARK) + MARK.length))) : fail(new Error(`look-fingerprint --order ${order} exit ${code}\n${err.slice(-2000)}`))));
-  })));
+    p.on('close', code => { clearTimeout(timer); kids.delete(p); code === 0 ? ok(JSON.parse(out.slice(out.lastIndexOf(MARK) + MARK.length))) : fail(new Error(`look-fingerprint --order ${order} exit ${code}\n${err.slice(-2000)}`)); });
+  }))).catch(e => { for (const c of kids) c.kill('SIGKILL'); throw e; });
   return { face: runs[0].face, cases: Object.assign({}, ...runs.map(r => r.cases)), ms: Object.assign({}, ...runs.map(r => r.ms)) };
 }
 
