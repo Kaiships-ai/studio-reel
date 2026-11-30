@@ -51,5 +51,6 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - The hero layer: the same with `--layers light,frame,camera,set,world,hero`; look at an insert frame per line (the named thing big).
 - The beat layer: the same with `--layers light,frame,camera,set,world,hero,beat`; step through a world change (one frame
   smeared out of the old place, the next smeared into the new one) and an insert (the hero falls in).
+- Fill layer (opt-in, with beat: `...,fill`): the beat layer's dressing bands 0.6 as far apart (more things on the floor).
 - Surface and mood: `--layers light,frame,camera,set,world,hero,beat,surface,mood`; beside the same plan without them
   (`--plan`), every floor and wall carries a pattern and the close shots soften the room behind the lead.

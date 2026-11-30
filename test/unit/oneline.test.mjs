@@ -207,4 +207,5 @@ test('surface and mood layers (opt-in, round 5): the set gets surface / mood, th
   // the mood looks: every world, a weaker fill than its own look (the shade side reads), a lens blur when close, a rim
   for (const k of WORLD_NAMES) { assert.ok(LOOKS_MOOD[k].light.fillPower < LOOKS[k].light.fillPower && LOOKS_MOOD[k].look.dofAuto.below > 0, k); assert.ok(RIM[k], `${k} has a rim`); }
   assert.deepEqual(LOOKS.nature.light.sunDir, [0.45, 0.8, -0.35], 'the round-4 looks are untouched');
+  const Fi = buildFilm(P, words(P), 'w', 30, [...L, 'fill']); assert.ok(Fi.data.every(d => d.setOpts.dense.fill === true) && base.data.every(d => !('fill' in d.setOpts.dense)), 'fill only with its layer');
 });
