@@ -1,4 +1,4 @@
-// Value gate:
+// Value gate (burnt patches; subjects that must read):
 // two faults of the picture's values that a grade or a light can make, measured on the final mp4.
 //   glare   a blown area: the picture blurred over ~1/20 of its width is bright (luma >= 200) AND a hot pool against its own
 //           frame (>= GLARE.over above the frame's median luma: a lit white lobby by day is bright but even) on more than

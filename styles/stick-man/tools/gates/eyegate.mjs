@@ -1,4 +1,4 @@
-// Creepy-eyes gate: every open-eyed face
+// Creepy-eyes gate (wide eyes look creepy): every open-eyed face
 // design of the face style s2 (and the kit's ring-eyed faces) is measured as it is drawn (engine/eyegeom.js) and held to
 // LIMITS: a calm face's pupil fills >= 55 % of the eye's width and the upper lid leaves <= 10 % of the eye's height of white
 // above it; a fear or shock face (white >= 0.6) keeps a pupil >= 42 % wide and <= 30 % white above it. A small pupil

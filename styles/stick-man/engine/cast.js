@@ -696,7 +696,7 @@ export { makeStick as bareStick };
 function makeStick(spec) {
   const root = new THREE.Group(); root.name = spec.name || 'stick'; root.userData.stick = true;   // look.js: no screen ink (own hull)
   const body = new THREE.Group(); root.add(body);
-  // flat like the reference: a hard 2-step cel
+  // flat like the reference (a glossy lavender-blue body against flat off-white heads): a hard 2-step cel
   // ramp, no gloss, no rim light; the shade is a soft cool grey that never reaches the lit side; place light tints the
   // figure only a little (char: 1)
   // girth: a body silhouette per actor; 1 = the default, Bram is stocky, Mabel slim.

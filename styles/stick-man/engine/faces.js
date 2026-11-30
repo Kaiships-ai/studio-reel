@@ -534,7 +534,7 @@ export const MARK_SET = { classic: { marks: MARKS, tex: cardTex, pop: () => 7 },
 MARK_SET.now = MARK_SET.classic;
 // the head's colour this frame (linear rgb; null: its own skin): the tint the face changes from (ta) blends into the one
 // it changes to (tb) over the change (u), and a face flushing in from no tint takes 6 frames more. A face and its talking
-// twin share a tint, so it holds
+// twin share a tint, so it holds: a cold face keeps its blue between words and a sick-to-cold change does not snap
 export function headTint(ta, tb, u, age, skin) {
   if (!ta && !tb) return null;
   const A = ta || skin, B = tb || skin, w = tb && !ta ? Math.min(1, age / 6) * u : u;

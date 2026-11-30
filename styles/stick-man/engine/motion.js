@@ -27,7 +27,7 @@ export const MOTION_POSES = {};
 // animation, 0.5 = the kit as authored (a reel without `style` plays exactly as before). The body's physics (rig B1-B6)
 // is the floor under all of them: a dial bends the performance, never the anatomy.
 // life: the moving hold (acting.js holdLife), 0 = off, 0.5 = holdLife as written, 1 = twice that (up to 2). The default 0.75 is
-// the lowest dose a blind panel picked over a statue hold in 6 of 6 pairs with no jitter call
+// the lowest dose a blind panel picked over a statue hold in 6 of 6 pairs with no jitter call (30 f at 30 fps)
 export const STYLE = { exaggeration: 0.5, timing: 0.5, squash: 0.5, anticipation: 0.5, followThrough: 0.5, slowInOut: 0.5, arcs: 0.5, secondary: 0.5, life: 0.75 };
 // named doses. kaiships: the dose Kai chose for the stick-man films (stage 2 · 2.0b, 2026-11-12): strong exaggeration for
 // a phone screen, smooth on ones, crisp ends, a clean frame. real / verse: the two ends it was compared against.
