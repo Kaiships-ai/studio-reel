@@ -10,6 +10,11 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: eye level, never above the head of a lone figure (`FRAMING`, `camera` in `oneline-plan.mjs`).
+- Template h2 (`--template h2`, `--layers light,frame,camera,set` for an A|B, `--size 360x640`): `kit/templates/h2.js`, the
+  light, framing, one-camera-an-act glide and street dressing taken from Hot Money Ep1 H2 V2.1; without the flag the draft is
+  the plain street, byte for byte. Its sun travels down (`light.sunDir`); the street's own `SUN_DIR` points up (no sunlight).
+- Beside the rick clips: `tools/gates/rickbar.py <mp4...> --bar <rows of the refs>` measures luma, colour, detail, cuts and
+  colour script and says in / low / high against the rick clips' band (a measure, not a stagegate gate).
 - Music: `tools/run/bed.py` (eerie / sad / upbeat at -26 LUFS); `mix.py --music-stem` brings a stem off -26 +-2 LUFS to -26.
 - Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size,
   bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
@@ -18,3 +23,4 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
 - A real run: `oneline.mjs "What if you were the last human on Earth ?" --format what-if`; look at `renders/contact.jpg`.
+- The template: the same with `--template h2 --size 360x640`, then `rickbar.py` on its mp4 with `--bar`.

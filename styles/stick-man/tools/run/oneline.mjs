@@ -3,6 +3,8 @@
 //   node styles/stick-man/tools/run/oneline.mjs "<line>" --format what-if [--out films/<slug>] [--plan <plan.json>] [--voice kokoro]
 // --plan: skip the model and build from a plan you have (a test, or a rerun of oneline.json's plan).
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
+// --template h2: the light, framing, camera and set dressing of Hot Money Ep1 H2 V2.1 (kit/templates/h2.js); --layers a,b picks
+// some of its layers (light, frame, camera, set) for an A|B. --size WxH: the render size (default 270x480).
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
 // file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · build (reel.js,
 // reel2.js, storyboard.json with each line's must_show, ambience) · music (bed.py by the plan's mood) · mix (mix.py) ·
@@ -15,6 +17,7 @@ import { run } from '../../../../kit/env.mjs';
 import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
+import { LAYERS } from '../../kit/templates/h2.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -22,12 +25,16 @@ for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (A[argv[i].slic
 const LINE = pos[0];
 if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <name> [--out films/<slug>] [--plan <plan.json>]'); process.exit(2); }
 const { format: F, error } = readFormat(A.format);
+if (A.template && A.template !== 'h2') { console.error(`no template "${A.template}" (h2)`); process.exit(2); }
+const TPL = A.layers != null ? A.layers.split(',').filter(Boolean) : A.template ? LAYERS : [];
+if (TPL.some(l => !LAYERS.includes(l))) { console.error(`--layers: ${LAYERS.join(', ')}`); process.exit(2); }
+const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
 
 const base = (A.out ? path.basename(A.out) : LINE.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 6).join('-')) || 'oneline';
 let slug = base; for (let k = 2; fs.existsSync(path.join(ROOT, 'films', slug)); k++) slug = `${base}-${k}`;
 const FILM = path.join(ROOT, 'films', slug), rel = `films/${slug}`;
-const LOG = { line: LINE, format: A.format, film: rel, started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
+const LOG = { line: LINE, format: A.format, film: rel, template: TPL.length ? { name: 'h2', layers: TPL } : null, size: [W, H], started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
 const T0 = Date.now(), save = () => { LOG.total_s = +((Date.now() - T0) / 1000).toFixed(1); fs.writeFileSync(path.join(FILM, 'oneline.json'), JSON.stringify(LOG, null, 1) + '\n'); };
 function stage(name, fn) {
   const t = Date.now(); console.log(`[oneline] ${name} ...`);
@@ -96,7 +103,7 @@ const words = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/words.json'), 'utf8
 
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
-  const B = buildFilm(plan, words, slug);
+  const B = buildFilm(plan, words, slug, 30, TPL);
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
   fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(B.storyboard, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
@@ -112,13 +119,13 @@ stage('mix', () => {
 });
 
 // ---- rows, render, sheet
-const SHOT = path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), MP4 = path.join(FILM, 'renders', `${slug}_draft_270.mp4`);
+const SHOT = path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), MP4 = path.join(FILM, 'renders', `${slug}_draft_${W}.mp4`);
 stage('rows', () => node([SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')]));
-stage('render', () => node([SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', '270', '--h', '480', '--pad-audio', '1'], 540000));
+stage('render', () => node([SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', String(W), '--h', String(H), '--pad-audio', '1'], 540000));
 const SHEET = path.join(FILM, 'renders', 'contact.jpg');
 stage('sheet', () => {
   const mids = plan.lines.map(l => { const p = B.promises.find(x => x.line === l.id && x.f != null) || B.promises.find(x => x.line === l.id); return p.f != null ? Math.min(p.f + 14, p.frames[1] - 1) : Math.round((p.frames[0] + p.frames[1]) / 2); });
-  must(run('ffmpeg', ['-y', '-v', 'error', '-i', MP4, '-vf', `select=${mids.map(f => `eq(n\\,${f})`).join('+')},scale=270:480,tile=${mids.length}x1`, '-frames:v', '1', '-fps_mode', 'passthrough', SHEET], { capture: true, timeout: 120000 }), 'contact sheet');
+  must(run('ffmpeg', ['-y', '-v', 'error', '-i', MP4, '-vf', `select=${mids.map(f => `eq(n\\,${f})`).join('+')},scale=${W}:${H},tile=${mids.length}x1`, '-frames:v', '1', '-fps_mode', 'passthrough', SHEET], { capture: true, timeout: 120000 }), 'contact sheet');
   LOG.sheet_frames = mids;
 });
 

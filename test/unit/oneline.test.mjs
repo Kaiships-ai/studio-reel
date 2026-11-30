@@ -98,3 +98,20 @@ test('the window spot oneline-plan.mjs computes is the one the street set uses (
   assert.match(src, /, 10\.95, 1\.75\]/);
   assert.deepEqual(winSpot(0), [-9.3, 10.95, 1.75]); assert.deepEqual(winSpot(6), [12.3, 10.95, 1.75]);
 });
+
+test('template h2: no layers is the plain street; all layers fly one camera an act with no jump, its own look and dressing', () => {
+  const p = plan(), W = words(p), plain = buildFilm(p, W, 'tfilm'), h2 = buildFilm(p, W, 'tfilm', 30, ['light', 'frame', 'camera', 'set']);
+  assert.deepEqual(buildFilm(p, W, 'tfilm', 30, []).files, plain.files, 'no layers = the street as before');
+  assert.ok(plain.files['reel.js'].includes("from '/styles/stick-man/kit/sets/street.js'") && h2.files['reel.js'].includes("from '/styles/stick-man/kit/templates/h2.js'"));
+  const acts = h2.data;
+  for (const A of acts) {
+    const D = A.direct;
+    assert.equal(D.length, A.frames[1] - A.frames[0] + 1, `${A.name}: one camera a frame`);
+    for (let i = 1; i < D.length; i++) {
+      const step = Math.hypot(...D[i].cam.pos.map((v, k) => v - D[i - 1].cam.pos[k])), aim = Math.hypot(...D[i].cam.aim.map((v, k) => v - D[i - 1].cam.aim[k]));
+      assert.ok(step < 0.35 && aim < 0.6, `${A.name} f${D[i].at.f}: the camera jumps ${step.toFixed(2)} m (aim ${aim.toFixed(2)} m) in one frame`);
+    }
+    assert.ok(A.setOpts.props.some(q => q[0] === 'busstop' && q[4] && !q[4].c), `${A.name}: the dressing keeps its own colours`);
+  }
+  assert.ok(acts[1].setOpts.props.some(q => q[0] === 'chair' && q.length === 4), 'a promised prop stays the red story piece');
+});

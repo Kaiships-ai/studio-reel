@@ -9,6 +9,7 @@
 // prop (a catalog prop beside the lead). `word` (dark, light): the word the change lands on.
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as H2 from '../../kit/templates/h2.js';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -104,17 +105,17 @@ export const FRAMING = { EWS: [11, 24, 1.3, 1.6], WS: [7, 26, 1.3, 1.0], FS: [4.
 const r2 = v => +v.toFixed(2);
 
 /** one camera for a line: size around the subject point [x, y]; a light line frames the lead and the window, a prop line both */
-export function camera(size, at, { win = null, prop = null } = {}) {
+export function camera(size, at, { win = null, prop = null, framing = FRAMING, side = 0 } = {}) {
   if (win) {   // the lead on one side of the frame, the window on the other
     const d = win[0] - at[0];
     return { pos: [r2(at[0] - Math.sign(d) * 0.5), -5.5, 1.3], aim: [r2(at[0] + d * 0.3), 4.0, 1.3], lens: 24 };   // >= 0.27 of the frame width apart (searched)
   }
   if (prop) {
-    const k = SIZES.indexOf(size) > SIZES.indexOf('FS') ? 'FS' : size, [d, lens, z, az] = FRAMING[k], mx = (at[0] + prop[0]) / 2;
-    return { pos: [r2(mx + 0.3), r2(at[1] - d), z], aim: [r2(mx), at[1], az], lens };
+    const k = SIZES.indexOf(size) > SIZES.indexOf('FS') ? 'FS' : size, [d, lens, z, az] = framing[k], mx = (at[0] + prop[0]) / 2;
+    return { pos: [r2(mx + 0.3 + side * d), r2(at[1] - d), z], aim: [r2(mx), at[1], az], lens };
   }
-  const [d, lens, z, az] = FRAMING[size];
-  return { pos: [r2(at[0] + 0.3), r2(at[1] - d), z], aim: [r2(at[0]), at[1], az], lens };
+  const [d, lens, z, az] = framing[size];
+  return { pos: [r2(at[0] + 0.3 + side * d), r2(at[1] - d), z], aim: [r2(at[0]), at[1], az], lens };
 }
 
 /** frames of each line from words.json: { L01: [first word frame, next line's first frame) } and the end frame */
@@ -131,8 +132,10 @@ export function wordFrame(words, id, word, a, fps = 30) {
   return w ? Math.round(w.t0 * fps) : a + 10;
 }
 
-/** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises } */
-export function buildFilm(plan, words, slug, fps = 30) {
+/** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
+ *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
+export function buildFilm(plan, words, slug, fps = 30, layers = []) {
+  const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING;
   const { lines: LF, end } = lineFrames(plan, words, fps);
   const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [];
   let blackoutF = null, lightF = null, win = null;
@@ -153,32 +156,38 @@ export function buildFilm(plan, words, slug, fps = 30) {
       promises.push({ line: l.id, kind: m.kind, ...(m.word ? { word: m.word, f } : {}), ...(m.kind === 'prop' ? { name: m.name, at: [p[0], p[1], 0], h: PROP_H[m.name] } : {}),
         ...(m.kind === 'light' ? { at: win, ...(held ? { held } : {}) } : {}), frames: [a, b] });
     }
-    direct.push({ at: { f: a }, intent: l.size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam: camera(move && ['MCU', 'CU', 'MS'].includes(l.size) ? 'FS' : l.size, subj, { win: w, prop: p }) });
+    const side = T.has('frame') ? H2.SIDE : 0;
+    direct.push({ at: { f: a }, b, intent: l.size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam: camera(move && ['MCU', 'CU', 'MS'].includes(l.size) ? 'FS' : l.size, subj, { win: w, prop: p, framing, side }) });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
   for (const l of plan.lines) { const s = l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [] }); acts.at(-1).lines.push(l.id); }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
+  const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0) : [];
   const setOpts = A => ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
-    ...(placed.some(q => A.lines.includes(q[4])) ? { props: placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)) } : {}) });
+    ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
+  // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b` was only for the flight
+  const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
+    if (!T.has('camera')) return ds.map(({ b, ...d }) => d);
+    return H2.flight(ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam })), A.frames[0], A.frames[1]); };
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,
       show: [i ? { from: A.frames[0], dissolve: 0 } : { from: 0 }], set: `street-${A.state}`, setModule: '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       lines: A.lines, cast: { you: { spec: plan.lead, at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true } },
-      anim: { you: an }, beats: [], overlays: [], make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: direct.filter(d => inA(d.at)) };   // make: runs the set's blackout / window anim every frame (kit/fx/make.js)
+      anim: { you: an }, beats: [], overlays: [], make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };   // make: runs the set's blackout / window anim every frame (kit/fx/make.js)
   };
   const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n`;
-  const look = A => `...LOOKS.${A.state}`;
+  const look = A => `...LOOKS.${A.state}`, LOOKS_FROM = T.has('light') ? '/styles/stick-man/kit/templates/h2.js' : '/styles/stick-man/kit/sets/street.js';
   const files = {};
   const act = (A, i) => JSON.stringify(actData(A, i), null, 1).replace(/^\{/, `{\n ${look(A)},`);
-  files['reel.js'] = `${head}import '/styles/stick-man/kit/fx/make.js';\nimport { LOOKS } from '/styles/stick-man/kit/sets/street.js';\nexport const CUTS = ${JSON.stringify([...plan.lines.map(l => LF[l.id][0]), end])};\nexport default ${act(acts[0], 0)};\n`;
-  if (acts.length > 1) files['reel2.js'] = `${head}import { LOOKS } from '/styles/stick-man/kit/sets/street.js';\nexport default { frames: ${JSON.stringify([acts[1].frames[0], end])}, lines: ${JSON.stringify(acts.slice(1).flatMap(A => A.lines))}, acts: [${acts.slice(1).map((A, i) => act(A, i + 1)).join(', ')}] };\n`;
+  files['reel.js'] = `${head}import '/styles/stick-man/kit/fx/make.js';\nimport { LOOKS } from '${LOOKS_FROM}';\nexport const CUTS = ${JSON.stringify([...plan.lines.map(l => LF[l.id][0]), end])};\nexport default ${act(acts[0], 0)};\n`;
+  if (acts.length > 1) files['reel2.js'] = `${head}import { LOOKS } from '${LOOKS_FROM}';\nexport default { frames: ${JSON.stringify([acts[1].frames[0], end])}, lines: ${JSON.stringify(acts.slice(1).flatMap(A => A.lines))}, acts: [${acts.slice(1).map((A, i) => act(A, i + 1)).join(', ')}] };\n`;
   const storyboard = { film: slug, fps, scenes: [], shots: [], last: end,
     lines: plan.lines.map(l => ({ id: l.id, see: l.see, set: `street-${l.time}`, size: l.size, act: { you: [l.action] }, must_show: promises.filter(p => p.line === l.id) })) };
   const tOf = f => +(f / fps).toFixed(2);
   const ambience = { amb: acts.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], A.state === 'day' ? 'street_day' : 'tension', A.state === 'day' ? -8 : -10, `the empty street, ${A.state}`]), dips: [] };
-  return { files, storyboard, ambience, promises, end, acts: acts.map(A => ({ state: A.state, frames: A.frames, lines: A.lines })) };
+  return { files, storyboard, ambience, promises, end, acts: acts.map(A => ({ state: A.state, frames: A.frames, lines: A.lines })), data: acts.map(actData) };
 }
 export const PROP_H = { chair: 0.92, bench: 0.5 };
 // the window that lights: street.js windowNear (that module loads three and the page's paths, so it is mirrored here;
