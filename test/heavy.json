@@ -1,4 +1,23 @@
 {
+ "test/unit/look-check-run.test.mjs": {
+  "secs": 24.4,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/golden/approvals.json",
+   "test/golden/looks.json",
+   "test/look-check.mjs",
+   "test/tier.mjs",
+   "test/unit/look-check-run.test.mjs",
+   "test/unit/look-fingerprint.mjs",
+   "test/unit/wardrobe-measure.mjs",
+   "tools/run"
+  ]
+ },
  "test/unit/projob-pueue.test.mjs": {
   "secs": 0.2,
   "guards": [
