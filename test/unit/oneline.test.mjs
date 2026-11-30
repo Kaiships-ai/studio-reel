@@ -111,7 +111,7 @@ test('template h2: no layers is the plain street; all layers fly one camera an a
       const step = Math.hypot(...D[i].cam.pos.map((v, k) => v - D[i - 1].cam.pos[k])), aim = Math.hypot(...D[i].cam.aim.map((v, k) => v - D[i - 1].cam.aim[k]));
       assert.ok(step < 0.35 && aim < 0.6, `${A.name} f${D[i].at.f}: the camera jumps ${step.toFixed(2)} m (aim ${aim.toFixed(2)} m) in one frame`);
     }
-    assert.ok(A.setOpts.props.some(q => q[0] === 'busstop' && q[4] && !q[4].c), `${A.name}: the dressing keeps its own colours`);
+    assert.ok(A.setOpts.props.filter(q => q.length === 5).length >= 10 && A.setOpts.props.every(q => q.length === 4 || !q[4].c), `${A.name}: the dressing keeps its own colours`);
   }
   assert.ok(acts[1].setOpts.props.some(q => q[0] === 'chair' && q.length === 4), 'a promised prop stays the red story piece');
   assert.ok(acts[1].setOpts.props.every(q => q.length === 4 || Math.abs(q[1] - acts[1].setOpts.win[0]) > 3.5), 'no dressing in front of the window that lights');

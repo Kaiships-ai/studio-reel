@@ -3,8 +3,9 @@
 // existing look reads it. Four layers, each switchable for an A|B (--layers light,frame,camera,set; default all):
 //   light   LOOKS.day / LOOKS.night: H2's finish (AO 0.7, bloom 0.45, vignette) and H2's nightBright idea (warm fill, cool
 //           shade, exposure and saturation up) so the mean luma sits near the rick clips' 112-136, never the crushed street
-//           night; by night the walls stay cool (moon, cool fill) and the only warm light is the practicals, as in H2, so
-//           a window going out or lighting up is the warm change on screen. sunDir is the way the light TRAVELS (docs/SETS.md): the street's own SUN_DIR has z +0.42, a sun under
+//           night; by night the walls stay cool (moon, cool fill, a blue lit tint: a cream wall at exposure 1.5 read as a
+//           warm lit window to the pictures gate) and the only warm light is the practicals, as in H2, so a window going
+//           out or lighting up is the warm change on screen. sunDir is the way the light TRAVELS (docs/SETS.md): the street's own SUN_DIR has z +0.42, a sun under
 //           the ground, so nothing on the street was ever sunlit and no figure cast a shadow; here a low sun from behind the
 //           camera's left lights the house fronts and lays each figure's shadow on the road behind it (a moon by night)
 //   frame   FRAMING: H2's figure scale (the character fills a third of the frame width at MS), the camera at eye level
@@ -24,7 +25,7 @@ export const LOOKS = {
     grade: { exp: 1.12, lift: 0.02, sat: 1.3, haze: 0, shadow: { c: [0.1, 0.1, 0.22], k: 0.24 }, air: false },
     haze: { color: [0.92, 0.78, 0.62], near: 18, far: 120 } },
   night: { look: { ...FINISH, vig: 0.24, bloom: 0.5 },
-    light: { sunDir: [-0.45, 0.7, -0.55], sun: [0.45, 0.6, 1.0], power: 1.8, sky: [0.3, 0.4, 0.85], ground: [0.16, 0.14, 0.18], hemi: 1.0, fill: [0.55, 0.6, 1.0], fillPower: 0.4, lit: [0.9, 0.9, 1.0], shade: [0.34, 0.4, 0.82], lamp: 1.4 },
+    light: { sunDir: [-0.45, 0.7, -0.55], sun: [0.45, 0.6, 1.0], power: 1.8, sky: [0.3, 0.4, 0.85], ground: [0.16, 0.14, 0.18], hemi: 1.0, fill: [0.55, 0.6, 1.0], fillPower: 0.4, lit: [0.68, 0.76, 1.05], shade: [0.34, 0.4, 0.82], lamp: 1.4 },
     grade: { exp: 1.5, lift: 0.03, sat: 1.3, haze: 0, shadow: { c: [0.05, 0.07, 0.16], k: 0.24 }, air: false },
     haze: { color: [0.1, 0.12, 0.26], near: 14, far: 90 } },
 };
@@ -57,7 +58,8 @@ export function flight(shots, F0, F1, { push = 0.1, glide = 20 } = {}) {
 
 // street life near the action: [kind, x, y, yaw]; the far pavement is y 3.6-5.8, the far lawns from 5.8, the road |y| < 3.6.
 // x is relative to the lead's start; nothing on the camera side (y < -1.2) so no camera stands in a prop; dress(x0, keep)
-// leaves out every piece within 3.5 m along x of a promised window (keep = [x, ...]): a bus stop must not hide it.
+// leaves out every piece within 3.5 m along x of each keep point: the promised window and where the camera's line to it
+// crosses the far pavement (a bus stop stood there in the pov proof and hid the window that lights).
 const NEAR = [['bin', -3.2, 4.6, 0], ['planter', -1.6, 4.9, 0], ['newsbox', 0.6, 4.7, 0], ['hydrant', 2.4, 4.1, 0], ['bikerack', 4.2, 4.8, 0],
   ['bike', 4.3, 4.6, 0], ['busstop', 7.4, 4.9, 0], ['flowerbed', -5.6, 6.6, 0], ['cafetable', 10.6, 4.8, 0], ['planter', 12.4, 4.9, 0],
   ['bin', 14.2, 4.6, 0], ['bush', -7.8, 6.8, 0], ['bush', 9.0, 6.9, 0], ['crates', 16.0, 4.9, 0], ['manhole', 1.2, 1.2, 0], ['puddle', 5.6, -0.2, 0],

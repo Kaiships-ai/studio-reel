@@ -138,7 +138,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING;
   const { lines: LF, end } = lineFrames(plan, words, fps);
   const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [];
-  let blackoutF = null, lightF = null, win = null;
+  let blackoutF = null, lightF = null, win = null, winFrom = 0;
   const placed = [];   // [kind, x, y, yaw, line]: each promised prop, beside the lead, alternate sides
   for (const l of plan.lines) {
     const [a, b] = LF[l.id], at = [pos.x, pos.y], move = MOVES[l.action];
@@ -151,7 +151,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
       const f = Math.max(wordFrame(words, l.id, m.word, a, fps), a + 9);   // a change lands inside its own shot, never on the cut
       if (m.kind === 'dark' && blackoutF == null) blackoutF = f;
       let held = false;   // a light promised again after it came on: it must still read as on (no rise to measure)
-      if (m.kind === 'light') { if (lightF == null) { lightF = f; win = winSpot(pos.x); } else held = lightF < a; w = win; }
+      if (m.kind === 'light') { if (lightF == null) { lightF = f; win = winSpot(pos.x); winFrom = pos.x; } else held = lightF < a; w = win; }
       if (m.kind === 'prop') { p = [r2(pos.x + (placed.length % 2 ? -1.0 : 1.0)), r2(pos.y - 0.1), 0]; placed.push([m.name, p[0], p[1], 0, l.id]); }
       promises.push({ line: l.id, kind: m.kind, ...(m.word ? { word: m.word, f } : {}), ...(m.kind === 'prop' ? { name: m.name, at: [p[0], p[1], 0], h: PROP_H[m.name] } : {}),
         ...(m.kind === 'light' ? { at: win, ...(held ? { held } : {}) } : {}), frames: [a, b] });
@@ -164,7 +164,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   const acts = [];
   for (const l of plan.lines) { const s = l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [] }); acts.at(-1).lines.push(l.id); }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
-  const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0]] : []) : [];
+  const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
   const setOpts = A => ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b`, `still` are only for the flight
