@@ -21,7 +21,7 @@ older hair parts, every hat and glasses part, the draft styles) and Quần áo (
 - Numbers: `node --test test/unit/quay-shelves.test.mjs` (about 6 s): every shelf count against the catalog counted from its
   parts, the five bodies against the golden body cases, the draped looks, every tile applied on one figure (worn after its
   click; refused ones listed exactly, the Look unchanged).
-- Never half changed: `node --test test/unit/stick-look-swap.test.mjs` (about 9 s): `fig.apply` with a throw at every call
+- Never half changed: `node --test test/unit/stick-look-swap.test.mjs` (about 6 s; the first and last call of each kind): `fig.apply` with a throw at every call
   it makes (cache, parts, dressers, the hair swap, retire, each dispose; four kinds of thrown value) ends as it was or wholly
   changed, never thrown, the cache counts back after dispose; its control (figure.js before the swap) fails.
   `LOOK_SWAP_ALL=1 LOOK_SWAP_PROOF=<file>` throws at every call and writes the table.

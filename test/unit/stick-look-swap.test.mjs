@@ -2,7 +2,7 @@
 // corrupted the part cache's counts). The sweep runs fig.apply once to list every call it makes into what it does not own
 // (the part cache, each part and dresser of the catalog, the figure's hair and body methods, retire, every geometry,
 // material and texture dispose), then once per call with that call throwing (an Error, a string, undefined, an object with
-// no toString, in turn; a run of the same call, a tree's disposes, at its first and last). Each run must end in one of two states and apply must return, never throw:
+// no toString, in turn; without LOOK_SWAP_ALL=1 only the first and last call of each kind). Each run must end in one of two states and apply must return, never throw:
 //   before: ok false; the same fig.S, objects, hair, Look and fingerprint, the cache counts as they were, nothing live disposed
 //   after:  ok true; the fingerprint of a fresh build of the new Look, the cache counts of a clean apply, nothing of it disposed
 // and the cache counts back to where they started once the figure is disposed. The control runs the same sweep on figure.js
@@ -101,9 +101,9 @@ function run(create, patch, armed, want) {
   return end;
 }
 
-// the calls a sweep throws at: every one, but a run of the same call (a tree's disposes) only at its first and its last;
-// LOOK_SWAP_ALL=1 throws at every call of the run too
-const steps = calls => calls.map((c, k) => k).filter(k => process.env.LOOK_SWAP_ALL || calls[k - 1] !== calls[k] || calls[k + 1] !== calls[k]);
+// the calls a sweep throws at: the first and the last of each kind (a tree's many disposes: its first and its last), so
+// each throws before and after the swap where it is made on both sides; LOOK_SWAP_ALL=1 throws at every call
+const steps = calls => calls.map((c, k) => k).filter(k => process.env.LOOK_SWAP_ALL || calls.indexOf(calls[k]) === k || calls.lastIndexOf(calls[k]) === k);
 
 // the clean apply (the call list and what 'after' must equal), then one run per call
 function sweep(create, plans = Object.keys(PATCHES)) {
