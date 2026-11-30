@@ -1,5 +1,5 @@
 // tools/run/mutants.mjs on a toy repository: a test that never checks the boundary or the limit lets those mutants
-// survive, a test that fails clean is not used, and a run killed midway leaves the gate as it was and no copy behind.
+// survive, a line no test runs is no-coverage, a test that fails or skips clean is not used, and a run killed midway leaves the gate as it was and no copy behind.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -17,6 +17,7 @@ export function check(v) {
   if (v > LIMIT) faults.push({ kind: 'over', v });
   return { ok: !faults.length, faults };
 }
+export const spare = v => v < 1;
 `;
 const TEST = (extra = '') => `import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,6 +44,7 @@ test('every operator finds its site in the toy gate', () => {
     '5 compare > -> >=',
     '5 fault removed faults.push({ kind: \'over\', v }) -> void 0',
     '6 ok forced true !faults.length -> true',
+    '8 compare < -> <=',
   ]);
 });
 
@@ -55,13 +57,12 @@ test('a test that misses the boundary and the limit shows them as survivors', as
     const R = Object.fromEntries((await audit({ root, gatesDir: 'gates', testsDir: 'tests', jobs: 1, out })).map(r => [r.gate, r]));
     const t = R['gates/toy.mjs'];
     assert.equal(t.state, 'ran');
-    assert.equal(t.applied, 6);
-    assert.deepEqual(t.survived.map(s => `${s.at} ${s.op}`), ['gates/toy.mjs:1 limit +50%', 'gates/toy.mjs:5 compare']);
-    assert.equal(t.killed, 4);
-    assert.deepEqual(t.used, ['tests/toy.test.mjs']);
+    assert.deepEqual(t.mutants.filter(m => m.outcome === 'survived').map(m => `${m.at} ${m.op}`), ['gates/toy.mjs:1 limit +50%', 'gates/toy.mjs:5 compare']);
+    assert.deepEqual([t.killed, t.survived, t['no-coverage'], t.timeout, t.error], [4, 2, 1, 0, 0]);
+    assert.deepEqual(t.mutants.find(m => m.at === 'gates/toy.mjs:8').tests, [], 'no test runs the line: nothing is run for it');
     assert.equal(R['gates/lonely.mjs'].state, 'no tests');
     assert.equal(R['gates/broken.mjs'].state, 'no passing tests');
-    assert.equal(R['gates/broken.mjs'].applied, 0);
+    assert.equal(R['gates/broken.mjs'].killed + R['gates/broken.mjs'].survived, 0);
     assert.deepEqual([R['gates/skippy.mjs'].state, R['gates/skippy.mjs'].tests[0].baseline], ['no passing tests', 'skipped']);
     assert.equal(readFileSync(join(root, 'gates/toy.mjs'), 'utf8'), GATE);
     assert.ok(existsSync(join(out, 'gates', 'toy.json')));
@@ -73,7 +74,7 @@ test('a test that checks the boundary and the limit kills them (the control)', a
   const out = mkdtempSync(join(tmpdir(), 'mutants-out-'));
   try {
     const [r] = await audit({ root, gatesDir: 'gates', testsDir: 'tests', jobs: 1, out });
-    assert.deepEqual([r.applied, r.killed, r.survived], [6, 6, []]);
+    assert.deepEqual([r.killed, r.survived, r['no-coverage']], [6, 0, 1]);
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
 });
 

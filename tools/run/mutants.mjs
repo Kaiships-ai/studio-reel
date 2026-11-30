@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Mutation audit of the stick-man gates: does each gate's test suite fail when the gate's behaviour breaks?
-// For every gate it finds the test files that import or spawn it, runs them once clean (baseline), then applies one
-// generic mutant at a time and runs those tests again. A mutant the tests still pass is a survivor: a known-bad gate
-// the suite cannot tell from the real one. Dev-only audit, never run by CI.
-//   node tools/run/mutants.mjs [--gates a,b] [--jobs 2] [--out DIR] [--max-test-secs 90] [--list]
+// For every gate it finds the test files that import or spawn it and runs them once clean with V8 coverage. Then it
+// applies one generic mutant at a time and runs only the clean-passing files that executed the mutated offset. A mutant
+// those tests still pass is a survivor: a known-bad gate the suite cannot tell from the real one. Dev-only audit, never
+// run by CI.
+//   node tools/run/mutants.mjs [--gates a,b] [--jobs 2] [--out DIR] [--max-test-secs 90] [--sample N --seed S] [--list]
 //                              [--root DIR] [--gates-dir REL] [--tests-dir REL]
 // The repository is never written: each worker mutates its own copy of the working tree in the temp folder, restores
 // the gate after every mutant, and removes the copy on exit, SIGINT or SIGTERM.
@@ -11,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'acorn';
 import { fullAncestor } from 'acorn-walk';
 import { noGitEnv } from './git-env.mjs';
@@ -106,10 +107,11 @@ const children = new Set(), copies = new Set();
 // NODE_TEST_CONTEXT would make a child `node --test` report to the test that runs this audit and exit 0 on failure.
 const testEnv = () => { const env = noGitEnv(); delete env.NODE_TEST_CONTEXT; return env; };
 
-function runTest(cwd, file, secs) {
+function runTest(cwd, file, secs, cov = null) {
   return new Promise(done => {
-    const t = Date.now();
-    const p = spawn(process.execPath, ['--test', file], { cwd, env: testEnv(), stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const t = Date.now(), env = testEnv();
+    if (cov) env.NODE_V8_COVERAGE = cov;
+    const p = spawn(process.execPath, ['--test', file], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let out = '';
     p.stdout.on('data', d => out = (out + d).slice(-4000)); p.stderr.on('data', d => out = (out + d).slice(-4000));
     children.add(p);
@@ -121,13 +123,31 @@ function runTest(cwd, file, secs) {
   });
 }
 
+// V8 block coverage of the gates one test file ran, in every process it started (a spawned gate CLI included):
+// { [gate path]: [ranges of one process, ...] }. An offset runs when the innermost range around it counted > 0.
+function coverageOf(dir, copy, gatesDir) {
+  const prefix = pathToFileURL(join(realpathSync(copy), gatesDir)).href + '/', by = {};   // modules load by their real path
+  for (const f of existsSync(dir) ? readdirSync(dir) : []) {
+    for (const s of JSON.parse(readFileSync(join(dir, f), 'utf8')).result) {
+      if (!s.url.startsWith(prefix)) continue;
+      (by[`${gatesDir}/${s.url.slice(prefix.length)}`] ??= []).push(s.functions.flatMap(fn => fn.ranges));
+    }
+  }
+  return by;
+}
+export const runs = (procs, off) => (procs || []).some(ranges => {
+  let best = null;
+  for (const r of ranges) if (r.startOffset <= off && off < r.endOffset && (!best || r.endOffset - r.startOffset <= best.endOffset - best.startOffset)) best = r;
+  return best?.count > 0;
+});
+
 // A file whose every test skips (no ffmpeg, no browser) passes whatever the gate does: it is not used. The summary
 // starts with ℹ (spec reporter) or # (tap, which older node picks when stdout is not a terminal).
 const count = (out, k) => +(out.match(new RegExp(`^(?:ℹ|#) ${k} (\\d+)$`, 'm'))?.[1] ?? 0);
 function baseline(b) {
   const tests = count(b.out, 'tests'), skipped = count(b.out, 'skipped') + count(b.out, 'todo');
   const state = b.timedOut ? 'slow' : b.code !== 0 ? 'fail' : tests && skipped >= tests ? 'skipped' : 'pass';
-  return { state, skipped: skipped ? `${skipped}/${tests}` : undefined, secs: b.secs };
+  return { state, skipped: skipped ? `${skipped}/${tests}` : undefined, secs: b.secs, cover: b.cover };
 }
 
 function makeCopy(root, log) {
@@ -145,63 +165,108 @@ function cleanup() {
   copies.clear();
 }
 
-/** Run the audit. Returns one report per gate, and writes each to out/gates/<gate>.json as it finishes. */
-export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, jobs = 2, out, maxTestSecs = 90, log = () => {} }) {
+// Stratified by gate: each gate gets its share of n by its number of sites (at least one), picked by a seeded shuffle.
+export function pick(counts, n, seed = 1) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  let x = seed >>> 0 || 1;
+  const rand = () => (x = (x * 1103515245 + 12345) >>> 0) / 2 ** 32;
+  return Object.fromEntries(Object.entries(counts).map(([g, c]) => {
+    const k = Math.min(c, Math.max(c ? 1 : 0, Math.round(n * c / total))), idx = [...Array(c).keys()];
+    for (let i = c - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    return [g, new Set(idx.slice(0, k))];
+  }));
+}
+
+export const OUTCOMES = ['killed', 'survived', 'no-coverage', 'timeout', 'error'];
+
+/**
+ * Run the audit. Returns one report per gate, and writes each to out/gates/<gate>.json as it finishes.
+ * Each mutant runs only the passing test files whose clean run executed its offset, fastest first, each with 3x its
+ * clean time, and stops at the first failure: killed, timeout (counted as killed), survived, no-coverage (no test runs
+ * that line) or error (the mutant does not parse).
+ */
+export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, jobs = 2, out, maxTestSecs = 90, sample = null, seed = 1, log = () => {} }) {
   root = resolve(root);
   const all = walk(root);
   const gates = readdirSync(join(root, gatesDir)).filter(f => f.endsWith('.mjs')).sort()
     .map(f => `${gatesDir}/${f}`).filter(g => !only || only.includes(basename(g, '.mjs')));
+  const src = Object.fromEntries(gates.map(g => [g, readFileSync(join(root, g), 'utf8')]));
+  const sites = Object.fromEntries(gates.map(g => { try { return [g, mutantsOf(src[g])]; } catch (e) { log(`${g}: does not parse (${e.message})`); return [g, null]; } }));
+  const chosen = sample ? pick(Object.fromEntries(gates.map(g => [g, sites[g]?.length ?? 0])), sample, seed) : null;
   mkdirSync(join(out, 'gates'), { recursive: true });
+  const covDir = mkdtempSync(join(tmpdir(), 'mutants-cov-'));
+  copies.add(covDir);
   const baselines = new Map(), queue = [...gates], reports = [];
   const worker = async () => {
     let copy = null;
     while (queue.length) {
-      const gate = queue.shift(), t0 = Date.now(), src = readFileSync(join(root, gate), 'utf8');
-      let sites;
-      try { sites = mutantsOf(src); } catch (e) { sites = null; log(`${gate}: does not parse (${e.message})`); }
+      const gate = queue.shift(), t0 = Date.now(), list = sites[gate];
       const tests = testsOf(root, testsDir, gate, all);
-      const r = { gate, sites: sites?.length ?? 0, applied: 0, killed: 0, timeouts: 0, survived: [], na: OPS.filter(op => !sites?.some(m => m.op === op)), tests: [], used: [], secs: 0 };
-      if (sites?.length && tests.length) {
+      const mine = (list || []).filter((_, i) => !chosen || chosen[gate].has(i));
+      const r = { gate, sites: list?.length ?? 0, sampled: mine.length, na: OPS.filter(op => !list?.some(m => m.op === op)), tests: [], mutants: [], secs: 0 };
+      if (mine.length && tests.length) {
         copy ??= makeCopy(root, log);
         for (const f of tests) {
-          if (!baselines.has(f)) baselines.set(f, runTest(copy, f, maxTestSecs).then(baseline));
+          if (!baselines.has(f)) {
+            const cov = join(covDir, f.replace(/\W/g, '_'));
+            baselines.set(f, runTest(copy, f, maxTestSecs, cov).then(b => baseline({ ...b, cover: coverageOf(cov, copy, gatesDir) })));
+          }
           const b = await baselines.get(f);
-          r.tests.push({ file: f, baseline: b.state, skipped: b.skipped, secs: +b.secs.toFixed(1) });
-        }
-        const used = r.tests.filter(x => x.baseline === 'pass').sort((a, b) => a.secs - b.secs);
-        r.used = used.map(x => x.file);
-        const file = join(copy, gate);
-        if (used.length) for (const m of sites) {
-          writeFileSync(file, apply(src, m));
-          let verdict = 'survived';
-          try {
-            for (const x of used) {
-              const res = await runTest(copy, x.file, Math.ceil(x.secs * 3 + 20));
-              if (res.timedOut) { verdict = 'timeout'; break; }
-              if (res.code !== 0) { verdict = 'killed'; break; }
-            }
-          } finally { writeFileSync(file, src); }
-          r.applied++;
-          if (verdict === 'survived') r.survived.push({ at: `${gate}:${m.line}`, op: m.op, from: m.from.slice(0, 80), to: m.to.slice(0, 80) });
-          else { r.killed++; if (verdict === 'timeout') r.timeouts++; }
+          r.tests.push({ file: f, baseline: b.state, skipped: b.skipped, secs: +b.secs.toFixed(1), cover: b.cover[gate] });
         }
       }
-      r.state = !sites ? 'unparsed' : !sites.length ? 'no sites' : !tests.length ? 'no tests' : !r.used.length ? 'no passing tests' : 'ran';
+      const used = r.tests.filter(x => x.baseline === 'pass').sort((a, b) => a.secs - b.secs);
+      const file = copy && join(copy, gate);
+      for (const m of mine) {
+        const t = Date.now(), rec = { at: `${gate}:${m.line}`, op: m.op, from: m.from.slice(0, 80), to: m.to.slice(0, 80), tests: [], outcome: 'no-coverage' };
+        const covering = used.filter(x => runs(x.cover, m.start)), text = apply(src[gate], m);
+        let parses = true;
+        try { parse(text, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true }); } catch { parses = false; }
+        if (!parses) rec.outcome = 'error';
+        else if (covering.length) {
+          rec.outcome = 'survived';
+          writeFileSync(file, text);
+          try {
+            for (const x of covering) {
+              rec.tests.push(x.file);
+              const res = await runTest(copy, x.file, Math.max(2, Math.ceil(x.secs * 3)));
+              if (res.timedOut) { rec.outcome = 'timeout'; break; }
+              if (res.code !== 0) { rec.outcome = 'killed'; break; }
+            }
+          } finally { writeFileSync(file, src[gate]); }
+        }
+        rec.secs = +((Date.now() - t) / 1000).toFixed(1);
+        r.mutants.push(rec);
+      }
+      for (const x of r.tests) delete x.cover;
+      for (const o of OUTCOMES) r[o] = r.mutants.filter(m => m.outcome === o).length;
+      r.state = !list ? 'unparsed' : !list.length ? 'no sites' : !tests.length ? 'no tests' : !used.length ? 'no passing tests' : 'ran';
       r.secs = +((Date.now() - t0) / 1000).toFixed(1);
       writeFileSync(join(out, 'gates', `${basename(gate, '.mjs')}.json`), JSON.stringify(r, null, 1));
       reports.push(r);
-      log(`${r.state === 'ran' ? '✓' : '·'} ${basename(gate)} ${r.state}: ${r.applied} applied, ${r.killed} killed, ${r.survived.length} survived (${r.secs} s)`);
+      log(`${r.state === 'ran' ? '✓' : '·'} ${basename(gate)} ${r.state}: ${OUTCOMES.map(o => `${r[o]} ${o}`).join(', ')} (${r.secs} s)`);
     }
     if (copy) { rmSync(copy, { recursive: true, force: true }); copies.delete(copy); }
   };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, gates.length)) }, worker));
+  try { await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, gates.length)) }, worker)); }
+  finally { rmSync(covDir, { recursive: true, force: true }); copies.delete(covDir); }
   return reports.sort((a, b) => a.gate.localeCompare(b.gate));
 }
 
+/** killed / (killed + survived), timeouts counted as killed, no-coverage and errors left out; 95 % margin, finite population. */
+export function score(reports) {
+  const sum = o => reports.reduce((s, r) => s + r[o], 0);
+  const killed = sum('killed') + sum('timeout'), survived = sum('survived'), n = killed + survived;
+  const sites = reports.reduce((s, r) => s + r.sites, 0), sampled = reports.reduce((s, r) => s + r.sampled, 0);
+  const p = n ? killed / n : 0, N = Math.round(n * sites / (sampled || 1));
+  const margin = n ? 1.96 * Math.sqrt(p * (1 - p) / n) * Math.sqrt(N > n ? (N - n) / (N - 1) : 0) : 0;
+  return { sites, sampled, killed, survived, noCoverage: sum('no-coverage'), errors: sum('error'), score: +p.toFixed(3), margin: +margin.toFixed(3), noCoverageShare: +(sum('no-coverage') / (sampled || 1)).toFixed(3) };
+}
+
 export function table(reports) {
-  const pct = r => r.applied ? `${Math.round(100 * r.survived.length / r.applied)} %` : '';
-  const rows = reports.map(r => `| ${basename(r.gate)} | ${r.state} | ${r.sites} | ${r.applied} | ${r.killed} | ${r.survived.length} | ${pct(r)} | ${r.tests.map(t => `${basename(t.file)} (${t.baseline} ${t.secs} s)`).join(', ')} | ${r.na.join(', ')} | ${r.secs} |`);
-  return ['| gate | state | sites | applied | killed | survived | survived % | tests (baseline) | ops with no site | s |', '|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
+  const pct = r => r.killed + r.timeout + r.survived ? `${Math.round(100 * (r.killed + r.timeout) / (r.killed + r.timeout + r.survived))} %` : '';
+  const rows = reports.map(r => `| ${basename(r.gate)} | ${r.state} | ${r.sites} | ${r.sampled} | ${r.killed + r.timeout} | ${r.survived} | ${r['no-coverage']} | ${r.error} | ${pct(r)} | ${r.tests.map(t => `${basename(t.file, '.test.mjs')} ${t.baseline}`).join(', ')} | ${r.secs} |`);
+  return ['| gate | state | sites | run | killed | survived | no-coverage | error | score | tests (baseline) | s |', '|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
 }
 
 const arg = (argv, k) => { const i = argv.indexOf(k); return i < 0 ? null : argv[i + 1]; };
@@ -224,12 +289,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`out ${out}`);
   const t0 = Date.now();
   const reports = await audit({ root, gatesDir, testsDir: arg(argv, '--tests-dir') || 'test/unit', only, jobs: Number(arg(argv, '--jobs')) || 2, out,
-    maxTestSecs: Number(arg(argv, '--max-test-secs')) || 90, log: s => console.log(s) });
-  const wall = +((Date.now() - t0) / 1000).toFixed(1);
-  const sum = k => reports.reduce((s, r) => s + (typeof r[k] === 'number' ? r[k] : r[k].length), 0);
-  const totals = { gates: reports.length, ran: reports.filter(r => r.state === 'ran').length, applied: sum('applied'), killed: sum('killed'), survived: sum('survived'), wall };
+    maxTestSecs: Number(arg(argv, '--max-test-secs')) || 90, sample: Number(arg(argv, '--sample')) || null, seed: Number(arg(argv, '--seed')) || 1, log: s => console.log(s) });
+  const totals = { ...score(reports), wall: +((Date.now() - t0) / 1000).toFixed(1) };
   writeFileSync(join(out, 'mutants.json'), JSON.stringify({ totals, reports }, null, 1));
   console.log(`\n${table(reports)}\n\n${JSON.stringify(totals)}\nsurvivors:`);
-  for (const r of reports) for (const s of r.survived) console.log(`  ${s.at}  ${s.op}: ${s.from} -> ${s.to}`);
+  for (const r of reports) for (const m of r.mutants) if (m.outcome === 'survived') console.log(`  ${m.at}  ${m.op}: ${m.from} -> ${m.to}`);
   cleanup();
 }
