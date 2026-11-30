@@ -25,7 +25,7 @@ export const LOOSER = Object.freeze({
   'compat-limits.json#/clip/AREA/0': 'lower', 'compat-limits.json#/clip/AREA/1': 'higher',
   'compat-limits.json#/mark/cover': 'higher',
 });
-// a new limit under these grows what passes (an accepted clip, an approved face): it needs Kai like a loosening
+// a new limit under these grows what passes (an accepted clip, an approved face): it is a loosening too
 const GROWS = ['compat-limits.json#/accepted/', 'compat-limits.json#/face/approved/'];
 export const ARTIFACT = /^https:\/\/claude\.ai\/(code\/)?artifact\/[\w-]+$/;
 
@@ -51,7 +51,7 @@ function approved(rows, id, from, to) {
   for (let moved = true; moved && at !== key(to);) { moved = false; for (const a of ok) if (key(a.from) === at && !seen.has(key(a.to))) { at = key(a.to); seen.add(at); moved = true; } }
   return at === key(to);
 }
-const ASK = 'needs a row { limit, from, to, page, by: \'Kai\' } in styles/stick-man/tools/gates/limits.approvals.json: publish the before|after as a claude.ai artifact, Kai approves it, then node styles/stick-man/tools/gates/ledger.mjs --write';
+const ASK = 'needs a row { limit, from, to, page, by: \'Kai\' } in styles/stick-man/tools/gates/limits.approvals.json: publish the before|after as a claude.ai artifact, get his OK on it, then node styles/stick-man/tools/gates/ledger.mjs --write';
 
 /** lock, current leaves, approval rows -> [{ limit, why }] */
 export function ledgerFaults(lock, cur, approvals) {
