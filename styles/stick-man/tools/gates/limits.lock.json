@@ -1,0 +1,265 @@
+{
+ "note": "Written by ledger.mjs --write, never by hand. Values are judged against this file as it is on the base branch: a tighter value passes, a looser one needs a row by Kai in limits.approvals.json.",
+ "files": [
+  "styles/stick-man/tools/gates/handgrip.limits.json",
+  "styles/stick-man/kit/compat-limits.json"
+ ],
+ "limits": {
+  "compat-limits.json#/accepted/clips/Move_CarryBag_Walk_Loop/body": {
+   "looser": "any",
+   "value": "adult"
+  },
+  "compat-limits.json#/accepted/clips/Move_CarryBag_Walk_Loop/cm": {
+   "looser": "any",
+   "value": 6.4
+  },
+  "compat-limits.json#/accepted/clips/Move_CarryBag_Walk_Loop/frames": {
+   "looser": "any",
+   "value": 1
+  },
+  "compat-limits.json#/accepted/clips/Move_Walk_Fwd_Loop/body": {
+   "looser": "any",
+   "value": "adult"
+  },
+  "compat-limits.json#/accepted/clips/Move_Walk_Fwd_Loop/cm": {
+   "looser": "any",
+   "value": 7.3
+  },
+  "compat-limits.json#/accepted/clips/Move_Walk_Fwd_Loop/frames": {
+   "looser": "any",
+   "value": 9
+  },
+  "compat-limits.json#/accepted/fault": {
+   "looser": "any",
+   "value": "jerks"
+  },
+  "compat-limits.json#/clip/AREA/0": {
+   "looser": "lower",
+   "value": 0.65
+  },
+  "compat-limits.json#/clip/AREA/1": {
+   "looser": "higher",
+   "value": 1.15
+  },
+  "compat-limits.json#/clip/ARM_IN": {
+   "looser": "higher",
+   "value": 4
+  },
+  "compat-limits.json#/clip/ARM_MM": {
+   "looser": "higher",
+   "value": 1
+  },
+  "compat-limits.json#/clip/BENT": {
+   "looser": "any",
+   "value": 0.22
+  },
+  "compat-limits.json#/clip/FOLD": {
+   "looser": "higher",
+   "value": 0.03
+  },
+  "compat-limits.json#/clip/HAND_IN": {
+   "looser": "any",
+   "value": 10
+  },
+  "compat-limits.json#/clip/MODES/fast/acc": {
+   "looser": "any",
+   "value": 10
+  },
+  "compat-limits.json#/clip/MODES/fast/edge": {
+   "looser": "any",
+   "value": 0.3
+  },
+  "compat-limits.json#/clip/MODES/fast/hem": {
+   "looser": "any",
+   "value": 60
+  },
+  "compat-limits.json#/clip/MODES/fast/kink": {
+   "looser": "any",
+   "value": 60
+  },
+  "compat-limits.json#/clip/MODES/fast/stretch": {
+   "looser": "any",
+   "value": 0.22
+  },
+  "compat-limits.json#/clip/MODES/sit/acc": {
+   "looser": "any",
+   "value": 5
+  },
+  "compat-limits.json#/clip/MODES/sit/edge": {
+   "looser": "any",
+   "value": 0.3
+  },
+  "compat-limits.json#/clip/MODES/sit/hem": {
+   "looser": "any",
+   "value": 75
+  },
+  "compat-limits.json#/clip/MODES/sit/kink": {
+   "looser": "any",
+   "value": 75
+  },
+  "compat-limits.json#/clip/MODES/sit/stretch": {
+   "looser": "any",
+   "value": 0.22
+  },
+  "compat-limits.json#/clip/MODES/walk/acc": {
+   "looser": "any",
+   "value": 6
+  },
+  "compat-limits.json#/clip/MODES/walk/edge": {
+   "looser": "any",
+   "value": 0.25
+  },
+  "compat-limits.json#/clip/MODES/walk/hem": {
+   "looser": "any",
+   "value": 60
+  },
+  "compat-limits.json#/clip/MODES/walk/kink": {
+   "looser": "any",
+   "value": 45
+  },
+  "compat-limits.json#/clip/MODES/walk/stretch": {
+   "looser": "any",
+   "value": 0.15
+  },
+  "compat-limits.json#/clip/MOVE_M": {
+   "looser": "any",
+   "value": 0.01
+  },
+  "compat-limits.json#/clip/SOLID_MM": {
+   "looser": "higher",
+   "value": 2
+  },
+  "compat-limits.json#/clip/STRETCH": {
+   "looser": "any",
+   "value": 0.15
+  },
+  "compat-limits.json#/clip/TORSO_MM": {
+   "looser": "higher",
+   "value": 4
+  },
+  "compat-limits.json#/clip/TOUCH_MM": {
+   "looser": "any",
+   "value": 3
+  },
+  "compat-limits.json#/clip/TRIM_MM": {
+   "looser": "any",
+   "value": 4.5
+  },
+  "compat-limits.json#/controls/bad/0/clip": {
+   "looser": "any",
+   "value": "React_SitDisbelief_Once"
+  },
+  "compat-limits.json#/controls/bad/0/must": {
+   "looser": "any",
+   "value": "blocked"
+  },
+  "compat-limits.json#/controls/bad/0/person/body": {
+   "looser": "any",
+   "value": "adult"
+  },
+  "compat-limits.json#/controls/bad/0/person/outfit/0": {
+   "looser": "any",
+   "value": "job:doctor"
+  },
+  "compat-limits.json#/controls/copy/0/bodies/0": {
+   "looser": "any",
+   "value": "elder"
+  },
+  "compat-limits.json#/controls/copy/0/bodies/1": {
+   "looser": "any",
+   "value": "heavy"
+  },
+  "compat-limits.json#/controls/copy/0/bodies/2": {
+   "looser": "any",
+   "value": "thin"
+  },
+  "compat-limits.json#/controls/copy/0/clip": {
+   "looser": "any",
+   "value": "Gest_Yawn_Once"
+  },
+  "compat-limits.json#/controls/copy/0/must": {
+   "looser": "any",
+   "value": "blocked"
+  },
+  "compat-limits.json#/controls/copy/0/of": {
+   "looser": "any",
+   "value": "adult"
+  },
+  "compat-limits.json#/controls/good/0/clip": {
+   "looser": "any",
+   "value": "Idle_Stand_Loop"
+  },
+  "compat-limits.json#/controls/good/0/must": {
+   "looser": "any",
+   "value": "pass"
+  },
+  "compat-limits.json#/controls/good/0/person/body": {
+   "looser": "any",
+   "value": "adult"
+  },
+  "compat-limits.json#/controls/good/0/person/outfit/0": {
+   "looser": "any",
+   "value": "job:doctor"
+  },
+  "compat-limits.json#/copy/SHAPE_C": {
+   "looser": "any",
+   "value": 0.85
+  },
+  "compat-limits.json#/copy/SHAPE_CM": {
+   "looser": "any",
+   "value": 1.4
+  },
+  "compat-limits.json#/face/approved/0": {
+   "looser": "any",
+   "value": "elder"
+  },
+  "compat-limits.json#/face/approved/1": {
+   "looser": "any",
+   "value": "adult"
+  },
+  "compat-limits.json#/face/approved/2": {
+   "looser": "any",
+   "value": "child"
+  },
+  "compat-limits.json#/face/waits/0": {
+   "looser": "any",
+   "value": "teen"
+  },
+  "compat-limits.json#/face/waits/1": {
+   "looser": "any",
+   "value": "toddler"
+  },
+  "compat-limits.json#/mark/cover": {
+   "looser": "higher",
+   "value": 0
+  },
+  "compat-limits.json#/outfit/TOUCH_MM": {
+   "looser": "any",
+   "value": 3
+  },
+  "compat-limits.json#/outfit/TRIM_MM": {
+   "looser": "any",
+   "value": 4.5
+  },
+  "compat-limits.json#/outfit/ring_mm": {
+   "looser": "any",
+   "value": 14
+  },
+  "compat-limits.json#/version": {
+   "looser": "any",
+   "value": 1
+  },
+  "handgrip.limits.json#/GAP_CM": {
+   "looser": "higher",
+   "value": 1.5
+  },
+  "handgrip.limits.json#/control/move_cm": {
+   "looser": "higher",
+   "value": 5
+  },
+  "handgrip.limits.json#/control/must": {
+   "looser": "any",
+   "value": "fail"
+  }
+ }
+}
