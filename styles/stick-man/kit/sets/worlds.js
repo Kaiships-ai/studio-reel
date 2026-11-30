@@ -10,7 +10,8 @@ import { createKit, rng, B, tex, SURF, room, windowY } from '/styles/stick-man/k
 import { pieceGroup, signTex } from '/styles/stick-man/kit/sets/dress.js';
 import { propKit } from '/styles/stick-man/kit/props/catalog.js';
 import { farStage } from '/styles/stick-man/kit/sets/street.js';
-import { WORLDS } from '/styles/stick-man/kit/templates/worlds.js';
+import { WORLDS, RIM } from '/styles/stick-man/kit/templates/worlds.js';
+import { skins } from '/styles/stick-man/kit/sets/surfaces.js';
 
 export const SUN_DIR = [0.3, 0.8, -0.5], SUN_CENTER = [3, 2, 0.5], SUN_HALF = 18, PLACES = {}, MARKS = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-40, -30], [60, 30]]], COLLIDE = [];
 
@@ -55,6 +56,7 @@ export async function build(stage, o = {}) {
   const K = createKit(stage, { env: day ? { top: [0.6, 0.7, 0.9], mid: [0.85, 0.75, 0.62], bottom: [0.42, 0.34, 0.26] } : { top: [0.1, 0.1, 0.2], mid: [0.3, 0.2, 0.22], bottom: [0.12, 0.08, 0.08] }, envK: day ? 0.9 : 0.6 });
   stage.scene.background = null; farStage(stage);
   const r = rng(o.seed ?? 21), P = propKit(stage, []), lamps = [], glows = [];
+  const S = o.surface ? skins(K, name) : {};   // surface layer (round 5): patterned floors, walls, ground and sky (kit/sets/surfaces.js)
   const piece = (kind, at, rot = 0, opts = {}) => { const g = pieceGroup(kind, opts); g.position.copy(B(...at)); g.rotation.y = rot * Math.PI / 180; K.add(g, K.root); return g; };
   const put = (n, at, deg = 0, opt = {}) => { try { return P.place(n, at, deg, { solid: false, ...opt }); } catch (e) { console.warn(`worlds: ${n}: ${e.message}`); return null; } };
   const glowMat = (c, k) => { const m = K.glow(c, k); glows.push({ m, base: m.color.clone() }); return m; };
@@ -73,7 +75,7 @@ export async function build(stage, o = {}) {
   const B_ = {
     async home() {
       await loadP(['kitchen-home/sofa', 'care-home/armchair', 'care-home/rug-round', 'office/bookcase-open', 'office/houseplant', 'kitchen-home/table', 'kitchen-home/radio', 'misc/books', 'care-home/night-stand', 'kitchen-home/kettle', 'misc/cardboard-boxes']);
-      room(K, { x0: -9, x1: 15, y0: -12, y1: 4.6, h: 3.6, wall: K.mat([0.62, 0.74, 0.72], 0.9, { map: stripes('#6f9a96', '#5f8783') }), floor: K.mat([0.9, 0.62, 0.4], 0.6, { map: planks(), repeat: [6, 4] }), ceil: K.mat([0.5, 0.36, 0.3], 0.9) });
+      room(K, { x0: -9, x1: 15, y0: -12, y1: 4.6, h: 3.6, wall: S.wall || K.mat([0.62, 0.74, 0.72], 0.9, { map: stripes('#6f9a96', '#5f8783') }), floor: S.floor || K.mat([0.9, 0.62, 0.4], 0.6, { map: planks(), repeat: [6, 4] }), ceil: K.mat([0.5, 0.36, 0.3], 0.9) });
       K.box([-9, 4.45, 0], [15, 4.6, 0.14], K.mat([0.4, 0.22, 0.14], 0.6));
       windowY(K, { cx: -5.6, y: 4.45, z0: 0.9, w: 2.2, h: 1.9, frame: K.mat([0.95, 0.92, 0.86], 0.6), view: cityView(false), viewK: 1.5 });
       windowY(K, { cx: 11.6, y: 4.45, z0: 0.9, w: 2.2, h: 1.9, frame: K.mat([0.95, 0.92, 0.86], 0.6), view: cityView(false, 7), viewK: 1.5 });
@@ -88,12 +90,12 @@ export async function build(stage, o = {}) {
     },
     async city() {
       await loadP(['street/taxi', 'street/car-hatchback', 'street/traffic-light', 'street/street-lamp', 'street/dumpster', 'street/trashcan-large', 'street/fire-hydrant', 'street/ad-board', 'street/sushi-truck', 'street/traffic-cone']);
-      K.box([-40, -14, -0.05], [60, 5, 0], K.mat([0.18, 0.16, 0.24], 0.3, { metal: 0.3, map: cracked('#3a3448', 2), repeat: [20, 4] }), { r: 0, cast: false });
-      K.box([-40, 5, 0], [60, 7.6, 0.14], K.mat([0.42, 0.38, 0.48], 0.7), { r: 0, cast: false });
+      K.box([-40, -14, -0.05], [60, 5, 0], S.road || K.mat([0.18, 0.16, 0.24], 0.3, { metal: 0.3, map: cracked('#3a3448', 2), repeat: [20, 4] }), { r: 0, cast: false });
+      K.box([-40, 5, 0], [60, 7.6, 0.14], S.walk || K.mat([0.42, 0.38, 0.48], 0.7), { r: 0, cast: false });
       for (let x = -40; x < 60; x += 6) K.box([x, -0.06, 0.001], [x + 3, 0.06, 0.004], K.mat([0.95, 0.85, 0.5], 0.6), { r: 0, cast: false });
       const FAC = [[0.32, 0.22, 0.38], [0.24, 0.2, 0.32], [0.38, 0.24, 0.3], [0.2, 0.24, 0.34]];
       for (let x = -26, i = 0; x < 40; i++) { const w = 4.5 + 2.5 * r(), h = 8 + 9 * r(), c = FAC[i % 4];
-        K.box([x, 7.6, 0], [x + w, 14, h], K.mat(c, 0.8), { r: 0.02 }); lit(K.card([x + w / 2, 7.58, h / 2 + 1.5], w - 0.6, h - 3.4, winGrid(i + 3), { emissive: 0.9 }));
+        K.box([x, 7.6, 0], [x + w, 14, h], S.facade ? S.facade(c, w, h) : K.mat(c, 0.8), { r: 0.02 }); lit(K.card([x + w / 2, 7.58, h / 2 + 1.5], w - 0.6, h - 3.4, winGrid(i + 3), { emissive: 0.9 }));
         lit(K.card([x + w / 2, 7.56, 1.4], w - 0.8, 2.2, winGrid(i + 40, 0.9, '#3a2a20'), { emissive: 1.1 })); K.box([x + 0.2, 7.0, 2.7], [x + w - 0.2, 7.6, 2.85], K.mat(FAC[(i + 2) % 4].map(v => v * 1.6), 0.5)); x += w + 0.15; }
       const NEON = [[1.0, 0.3, 0.6], [1.0, 0.55, 0.2], [1.0, 0.25, 0.35], [1.0, 0.7, 0.3]];
       W.practicals.forEach((p, i) => practical('neon', p, NEON[i % 4]));
@@ -101,11 +103,11 @@ export async function build(stage, o = {}) {
       put('street/taxi', [-5.2, 2.4, 0], 0); put('street/car-hatchback', [11.5, 2.2, 0], 180); put('street/traffic-light', [8.4, 5.4, 0], 0); put('street/street-lamp', [-1.6, 5.3, 0], 0); put('street/street-lamp', [12.8, 5.3, 0], 0);
       put('street/dumpster', [15.5, 6.6, 0], 0); put('street/trashcan-large', [3.4, 5.6, 0], 0); put('street/fire-hydrant', [5.2, 5.2, 0], 0); put('street/ad-board', [0.2, 5.6, 0], 0); put('street/sushi-truck', [-12, 2.8, 0], 0); put('street/traffic-cone', [9.8, 3.6, 0], 0);
       for (const [x, y] of [[-1.6, 5.1], [12.8, 5.1]]) light([x, y, 3.6], [1.0, 0.75, 0.45], 6, 9);
-      K.skyDome({ zenith: '#090722', mid: '#24124a', horizon: '#7a2c6a', clouds: 0, r: 300 });
+      if (S.sky) S.sky(); else K.skyDome({ zenith: '#090722', mid: '#24124a', horizon: '#7a2c6a', clouds: 0, r: 300 });
     },
     async office() {
       await loadP(['office/desk', 'office/office-chair', 'office/houseplant', 'office/bookcase-open', 'office/printer', 'office/coat-rack-standing', 'office/wall-corkboard', 'office/desk-fan', 'office/laptop', 'lab/chemistry-set', 'office/metal-office-desk']);
-      room(K, { x0: -9, x1: 15, y0: -12, y1: 6.2, h: 3.6, wall: K.mat([0.92, 0.94, 0.95], 0.9, { map: SURF.plaster([0.9, 0.93, 0.95], 3) }), floor: K.mat([0.72, 0.74, 0.76], 0.5, { map: SURF.tiles([0.8, 0.82, 0.84], '#9aa0a6', 6, 3), repeat: [8, 6] }), ceil: K.mat([0.9, 0.9, 0.92], 0.9) });
+      room(K, { x0: -9, x1: 15, y0: -12, y1: 6.2, h: 3.6, wall: S.wall || K.mat([0.92, 0.94, 0.95], 0.9, { map: SURF.plaster([0.9, 0.93, 0.95], 3) }), floor: S.floor || K.mat([0.72, 0.74, 0.76], 0.5, { map: SURF.tiles([0.8, 0.82, 0.84], '#9aa0a6', 6, 3), repeat: [8, 6] }), ceil: K.mat([0.9, 0.9, 0.92], 0.9) });
       for (let x = -7; x < 14; x += 4.2) windowY(K, { cx: x, y: 6.05, z0: 0.8, w: 3.4, h: 2.4, frame: K.mat([0.2, 0.24, 0.28], 0.4), view: cityView(true, x | 0), viewK: 1.3, mull: [3, 2] });
       for (let x = -6; x < 14; x += 3.2) piece('ceilinglight', [x, 2.0, 3.55], 0, { w: 1.4 });
       for (const [x, i] of [[-2.2, 0], [1.6, 1], [5.4, 2], [9.0, 3]]) for (const y of [2.6, 4.6]) { put('office/desk', [x, y + 0.35, 0], 0); put('office/office-chair', [x, y - 0.35, 0], 180 + (i * 37 % 40));
@@ -117,8 +119,8 @@ export async function build(stage, o = {}) {
     },
     async nature() {
       await loadP(['street/flowers', 'street/bench-2']);
-      K.box([-60, -30, -0.05], [80, 120, 0], K.mat([0.5, 0.66, 0.3], 1, { map: tex(512, 512, (g, w) => { g.fillStyle = '#7f9e4a'; g.fillRect(0, 0, w, w); const q = rng(8); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${70 + 90 * q() | 0},${110 + 80 * q() | 0},${30 + 40 * q() | 0},0.4)`; g.fillRect(q() * w, q() * w, 2, 6); } }), repeat: [40, 40] }), { r: 0, cast: false });
-      K.box([-60, -1.4, 0], [80, 0.2, 0.02], K.mat([0.8, 0.7, 0.55], 0.95, { map: SURF.plaster([0.78, 0.66, 0.5], 6), repeat: [30, 1] }), { r: 0, cast: false });
+      K.box([-60, -30, -0.05], [80, 120, 0], S.ground || K.mat([0.5, 0.66, 0.3], 1, { map: tex(512, 512, (g, w) => { g.fillStyle = '#7f9e4a'; g.fillRect(0, 0, w, w); const q = rng(8); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${70 + 90 * q() | 0},${110 + 80 * q() | 0},${30 + 40 * q() | 0},0.4)`; g.fillRect(q() * w, q() * w, 2, 6); } }), repeat: [40, 40] }), { r: 0, cast: false });
+      K.box([-60, -1.4, 0], [80, 0.2, 0.02], S.path || K.mat([0.8, 0.7, 0.55], 0.95, { map: SURF.plaster([0.78, 0.66, 0.5], 6), repeat: [30, 1] }), { r: 0, cast: false });
       for (let k = 0; k < 70; k++) { const x = -24 + 60 * r(), y = 3 + 30 * r() ** 1.4; if (y < 4 && x > -3 && x < 11) continue; piece(r() < 0.55 ? 'pine' : 'tree', [x, y, 0], r() * 360, { s: 1.4 + 1.4 * r() }); }
       for (let k = 0; k < 18; k++) piece('rock', [-14 + 34 * r(), 1.6 + 8 * r(), 0], r() * 360, { s: 0.5 + r() });
       for (let k = 0; k < 14; k++) piece(r() < 0.5 ? 'bush' : 'flowerbed', [-12 + 30 * r(), 1.8 + 5 * r(), 0], r() * 360, {});
@@ -127,11 +129,11 @@ export async function build(stage, o = {}) {
       for (const [x, y, s, c] of [[-30, 90, 40, [0.42, 0.55, 0.62]], [20, 110, 55, [0.48, 0.58, 0.68]], [60, 95, 38, [0.4, 0.52, 0.6]], [0, 70, 26, [0.36, 0.5, 0.4]]]) K.sphere([x, y, -s * 0.35], s, K.mat(c, 1), { sz: 0.55, seg: 24 });
       piece('birds', [3, 14, 7], 0);
       K.sphere([28, 140, 22], 7, glowMat([1.0, 0.85, 0.55], 1.6));
-      K.skyDome({ zenith: '#5a86c8', mid: '#a8b8d0', horizon: '#ffcf8a', clouds: 10, r: 300 });
+      if (S.sky) S.sky(); else K.skyDome({ zenith: '#5a86c8', mid: '#a8b8d0', horizon: '#ffcf8a', clouds: 10, r: 300 });
     },
     async hall() {
       await loadP(['supermarket/counter-straight', 'misc/safe', 'office/houseplant', 'street/bench']);
-      room(K, { x0: -10, x1: 16, y0: -12, y1: 7.0, h: 7.5, wall: K.mat([0.62, 0.14, 0.12], 0.8, { map: SURF.plaster([0.66, 0.16, 0.13], 5) }), floor: K.mat([0.92, 0.88, 0.8], 0.25, { map: SURF.tiles([0.94, 0.9, 0.82], '#7a6a58', 4, 4), repeat: [12, 10] }), ceil: K.mat([0.4, 0.2, 0.12], 0.8) });
+      room(K, { x0: -10, x1: 16, y0: -12, y1: 7.0, h: 7.5, wall: S.wall || K.mat([0.62, 0.14, 0.12], 0.8, { map: SURF.plaster([0.66, 0.16, 0.13], 5) }), floor: S.floor || K.mat([0.92, 0.88, 0.8], 0.25, { map: SURF.tiles([0.94, 0.9, 0.82], '#7a6a58', 4, 4), repeat: [12, 10] }), ceil: K.mat([0.4, 0.2, 0.12], 0.8) });
       K.box([-10, -1.6, 0], [16, 0.4, 0.02], K.mat([0.72, 0.08, 0.08], 0.9), { r: 0, cast: false }); for (const y of [-1.6, 0.36]) K.box([-10, y, 0], [16, y + 0.06, 0.025], K.mat([1.0, 0.72, 0.25], 0.3, { metal: 0.7 }), { r: 0, cast: false });
       const gold = K.mat([1.0, 0.74, 0.28], 0.3, { metal: 0.75 }), stone = K.mat([0.95, 0.9, 0.8], 0.5);
       for (let x = -7.6; x < 16; x += 4.5) { K.cyl([x, 4.6, 3.6], 0.42, 7.2, stone); K.cyl([x, 4.6, 0.2], 0.6, 0.4, gold); K.cyl([x, 4.6, 7.1], 0.6, 0.35, gold); }
@@ -144,21 +146,21 @@ export async function build(stage, o = {}) {
     },
     async ruins() {
       await loadP(['street/car-hatchback', 'street/taxi', 'street/barrier-single', 'street/traffic-cone', 'street/street-light', 'misc/crate']);
-      K.box([-60, -30, -0.05], [80, 120, 0], K.mat([0.66, 0.56, 0.46], 0.95, { map: cracked('#9a8670', 8), repeat: [26, 26] }), { r: 0, cast: false });
+      K.box([-60, -30, -0.05], [80, 120, 0], S.ground || K.mat([0.66, 0.56, 0.46], 0.95, { map: cracked('#9a8670', 8), repeat: [26, 26] }), { r: 0, cast: false });
       const shell = [[0.62, 0.5, 0.42], [0.5, 0.46, 0.44], [0.56, 0.44, 0.36]];
       for (let x = -28, i = 0; x < 40; i++) { const w = 5 + 3 * r(), h = 5 + 9 * r(), y = 9 + 4 * r(), c = shell[i % 3];
-        K.box([x, y, 0], [x + w, y + 5, h], K.mat(c, 0.9, { map: SURF.plaster(c, i + 2) }), { r: 0.02 }); K.card([x + w / 2, y - 0.02, h / 2], w - 1, h - 1.2, winGrid(i + 70, 0, '#5a4a40'), { emissive: 0.0, rough: 0.9 });
+        K.box([x, y, 0], [x + w, y + 5, h], S.shell ? S.shell(c, i, w, h) : K.mat(c, 0.9, { map: SURF.plaster(c, i + 2) }), { r: 0.02 }); K.card([x + w / 2, y - 0.02, h / 2], w - 1, h - 1.2, winGrid(i + 70, 0, '#5a4a40'), { emissive: 0.0, rough: 0.9 });
         for (let k = 0; k < 3; k++) K.cube([x + w * r(), y - 1 - 2 * r(), 0.3], [0.5 + r(), 0.5 + r(), 0.6 + r()], K.mat(c.map(v => v * 0.85), 0.9), { rotZ: r() * 90 }); x += w + 1 + 2 * r(); }
       put('street/car-hatchback', [-5.6, 3.2, 0], 18, { tint: [0.7, 0.55, 0.45] }); put('street/taxi', [10.6, 3.8, 0], 205, { tint: [0.8, 0.65, 0.5] }); put('street/barrier-single', [3.0, 4.6, 0], 8); put('street/traffic-cone', [6.4, 2.4, 0], 0); put('street/street-light', [14.5, 5.0, 0], 12); put('misc/crate', [-2.0, 4.4, 0], 30);
       for (let k = 0; k < 16; k++) piece('rock', [-14 + 34 * r(), 2 + 8 * r(), 0], r() * 360, { s: 0.3 + 0.6 * r(), c: [0.6, 0.5, 0.42] });
       for (let k = 0; k < 6; k++) piece('tyres', [-10 + 26 * r(), 2.5 + 4 * r(), 0], r() * 360, {});
       W.practicals.forEach(p => practical('fire', p));
-      K.skyDome({ zenith: '#6a7f94', mid: '#c89a72', horizon: '#f0b070', clouds: 8, r: 300 });
+      if (S.sky) S.sky(); else K.skyDome({ zenith: '#6a7f94', mid: '#c89a72', horizon: '#f0b070', clouds: 8, r: 300 });
     },
     async rooftop() {
       await loadP(['kitchen-home/chair', 'kitchen-home/table', 'office/houseplant', 'misc/crate']);
-      K.box([-30, -14, -0.05], [40, 6, 0], K.mat([0.6, 0.55, 0.6], 0.9, { map: SURF.tiles([0.66, 0.6, 0.64], '#4a4250', 4, 7), repeat: [18, 6] }), { r: 0, cast: false });
-      K.box([-30, 6, 0], [40, 6.4, 1.1], K.mat([0.56, 0.42, 0.5], 0.8, { map: SURF.plaster([0.6, 0.44, 0.52], 9) }), { r: 0.02 });
+      K.box([-30, -14, -0.05], [40, 6, 0], S.floor || K.mat([0.6, 0.55, 0.6], 0.9, { map: SURF.tiles([0.66, 0.6, 0.64], '#4a4250', 4, 7), repeat: [18, 6] }), { r: 0, cast: false });
+      K.box([-30, 6, 0], [40, 6.4, 1.1], S.parapet || K.mat([0.56, 0.42, 0.5], 0.8, { map: SURF.plaster([0.6, 0.44, 0.52], 9) }), { r: 0.02 });
       for (let x = -40, i = 0; x < 60; i++) { const w = 5 + 6 * r(), h = 10 + 30 * r(), y = 28 + 30 * r(); K.box([x, y, -10], [x + w, y + 6, h], K.mat([0.24, 0.18, 0.36], 0.9), { r: 0 }); lit(K.card([x + w / 2, y - 0.05, h / 2 - 2], w - 1, h - 4, winGrid(i + 90, 0.45, '#2a1f40'), { emissive: 1.0 })); x += w + 2 + 4 * r(); }
       K.cyl([10.4, 4.4, 3.6], 1.3, 2.2, K.mat([0.55, 0.36, 0.26], 0.8, { map: SURF.weathered([0.6, 0.38, 0.26], 4) })); for (const [dx, dy] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) K.cyl([10.4 + dx, 4.4 + dy, 1.25], 0.06, 2.5, K.mat([0.2, 0.18, 0.2], 0.5));
       piece('acunit', [-5.4, 4.6, 0], 0, {}); piece('acunit', [-3.6, 4.8, 0], 0, {}); K.cyl([13.2, 5.2, 3], 0.04, 6, K.mat([0.3, 0.3, 0.32], 0.5));
@@ -168,10 +170,15 @@ export async function build(stage, o = {}) {
       for (const x of [-4.5, 10.5]) K.cyl([x, 2.8, 1.2], 0.04, 2.4, K.mat([0.25, 0.2, 0.2], 0.6));
       put('kitchen-home/table', [5.6, 3.4, 0], 0, { scale: 0.6 }); put('kitchen-home/chair', [4.8, 3.6, 0], 90); put('kitchen-home/chair', [6.4, 3.6, 0], 270); put('office/houseplant', [-1.6, 5.4, 0], 0, { scale: 1.8 }); put('misc/crate', [-7.0, 4.4, 0], 20); put('misc/crate', [-7.4, 4.4, 0.6], 50);
       K.sphere([-12, 120, 46], 9, glowMat([1.0, 0.92, 0.8], 1.3));
-      K.skyDome({ zenith: '#1e1650', mid: '#6a3a8a', horizon: '#ff9a8a', clouds: 6, r: 300 });
+      if (S.sky) S.sky(); else K.skyDome({ zenith: '#1e1650', mid: '#6a3a8a', horizon: '#ff9a8a', clouds: 6, r: 300 });
     },
   };
   await B_[name]();
+  S.dress?.();   // surface layer: wall trim and the floor's decals (a rug, a runner, road markings)
+  if (o.mood && RIM[name]) {   // mood layer: a rim from behind and above the lead's line, toward the camera (edges of the figures and props light up)
+    const [c, k] = RIM[name], l = new THREE.DirectionalLight(new THREE.Color().setRGB(...c, THREE.SRGBColorSpace), k);
+    l.position.copy(B(3.5, 14, 7)); l.target.position.copy(B(3.5, -0.6, 0.9)); K.root.add(l, l.target);
+  }
   if (o.dense) await dense(name, o.dense);
   for (const [kind, x, y, yaw = 0, po] of o.props || []) piece(kind, [x, y, 0], yaw, po || {});   // promised props in their own colours (the street's are red)
   const drops = [];   // beat layer: a hero that drops into its insert (hidden before, falls 1.3 m in 7 frames, squashes, settles)

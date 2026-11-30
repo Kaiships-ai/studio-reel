@@ -32,6 +32,13 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   row; a lead the plan leaves standing acts instead (points at the hero, reacts, claps, shakes no); the hero drops into its
   insert (hidden before, falls in 7 frames, squashes); worlds change on an 8-frame whip that switches at its peak (`snap`, no
   frame holds two places). A walk or run is tracked from 2.6 m up.
+- Surface layer (opt-in, with world: `...,beat,surface`): `kit/sets/surfaces.js` draws every world surface with its own toon
+  pattern (boards, damask wallpaper with a wainscot, carpet tiles and panels, marble and stone courses, asphalt with cracks and
+  crossings, grass with blades and flowers, brick shells, quarry tiles), lays a rug or runner where the lead stands, and swaps
+  the sky for a cartoon dome with shaded clouds (stars by night). Without it the worlds are round 4's.
+- Mood layer (opt-in, with world: `...,surface,mood`): the reel imports `LOOKS_MOOD` (kit/templates/worlds.js): a weaker fill
+  and sky against the key, a low side sun in the day worlds (golden in the meadow), a little more bloom, lens blur when the
+  camera is under 5.5 m (`dofAuto`), sun shafts in the meadow, ruins, office and hall; the set adds a directional rim from behind the lead's line (`RIM`).
 - Music: `tools/run/bed.py` (eerie / sad / upbeat at -26 LUFS); `mix.py --music-stem` brings a stem off -26 +-2 LUFS to -26.
 - Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size,
   bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
@@ -44,3 +51,5 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - The hero layer: the same with `--layers light,frame,camera,set,world,hero`; look at an insert frame per line (the named thing big).
 - The beat layer: the same with `--layers light,frame,camera,set,world,hero,beat`; step through a world change (one frame
   smeared out of the old place, the next smeared into the new one) and an insert (the hero falls in).
+- Surface and mood: `--layers light,frame,camera,set,world,hero,beat,surface,mood`; beside the same plan without them
+  (`--plan`), every floor and wall carries a pattern and the close shots soften the room behind the lead.

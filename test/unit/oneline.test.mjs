@@ -192,3 +192,19 @@ test('beat layer (opt-in, with hero): a view type a shot never twice in a row, a
   assert.equal(H.data[1].show[0].dissolve, 10); assert.ok(!H.data[0].setOpts.dense && H.data[0].setOpts.heroes.every(h => h.length === 5), 'without the beat layer nothing changes');
   assert.deepEqual(H.data.flatMap(d => d.anim.you.map(k => k.clip)), P.lines.map(() => 'Idle_Stand_Loop'));
 });
+
+test('surface and mood layers (opt-in, round 5): the set gets surface / mood, the reel the mood looks; without them the draft is byte for byte the same', async () => {
+  const { LOOKS, LOOKS_MOOD, RIM, WORLD_NAMES } = await import('../../styles/stick-man/kit/templates/worlds.js');
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.others = 0; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat'], base = buildFilm(P, words(P), 'w', 30, L);
+  const S = buildFilm(P, words(P), 'w', 30, [...L, 'surface']), M = buildFilm(P, words(P), 'w', 30, [...L, 'surface', 'mood']);
+  assert.ok(S.data.every(d => d.setOpts.surface === true && !d.setOpts.mood) && M.data.every(d => d.setOpts.surface && d.setOpts.mood));
+  assert.ok(base.data.every(d => !('surface' in d.setOpts) && !('mood' in d.setOpts)), 'without the layers the set options are round 4\'s');
+  const strip = t => t.replace(/,\n\s*"surface": true/g, '').replace(/,\n\s*"mood": true/g, '');
+  assert.equal(strip(S.files['reel.js']), base.files['reel.js'], 'the surface layer adds only the set option');
+  assert.match(M.files['reel.js'], /import \{ LOOKS_MOOD as LOOKS \}/); assert.match(M.files['reel2.js'], /import \{ LOOKS_MOOD as LOOKS \}/);
+  assert.match(base.files['reel.js'], /import \{ LOOKS \} from/);
+  // the mood looks: every world, a weaker fill than its own look (the shade side reads), a lens blur when close, a rim
+  for (const k of WORLD_NAMES) { assert.ok(LOOKS_MOOD[k].light.fillPower < LOOKS[k].light.fillPower && LOOKS_MOOD[k].look.dofAuto.below > 0, k); assert.ok(RIM[k], `${k} has a rim`); }
+  assert.deepEqual(LOOKS.nature.light.sunDir, [0.45, 0.8, -0.35], 'the round-4 looks are untouched');
+});

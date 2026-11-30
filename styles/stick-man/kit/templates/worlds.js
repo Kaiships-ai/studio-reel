@@ -48,3 +48,17 @@ export const WORLD_NAMES = Object.keys(WORLDS);
 export const LOOKS = Object.fromEntries(Object.entries(WORLDS).map(([k, w]) => [k, w.look]));
 // extras (people in a world that is not empty): spots behind and beside the lead, facing each other in pairs
 export const EXTRAS = [[-2.6, 2.0, 30], [-1.6, 2.4, 210], [4.2, 2.2, 330], [5.2, 2.6, 150], [8.0, 1.8, 20]];
+// mood layer (round 5): the same worlds lit for drama. Round 4's review: "flat light, evenly lit close shots". The key is
+// stronger against a weaker fill and sky (the shade side reads), the sun comes low from the side in the day worlds (golden
+// hour in the meadow, fire glow in the ruins), bloom is up a little for the practicals, and a close camera (under 5.5 m)
+// melts the room behind the lead (director.js dofAuto), and the sun worlds get light shafts. The set adds a rim light from behind the lead (kit/sets/worlds.js).
+const SHAFTS = new Set(['nature', 'ruins', 'office', 'hall']);   // sun shafts through the trees, the shells and the windows
+const SIDE = { nature: [0.8, 0.25, -0.3], ruins: [-0.75, 0.3, -0.35], office: [0.6, 0.55, -0.45] };
+const moody = (k, { look, light, grade, haze }) => ({ haze, grade: { ...grade, shadow: { ...grade.shadow, k: 0.3 } },
+  look: { ...look, bloom: Math.min(0.8, look.bloom + 0.12), vig: look.vig + 0.06, dofAuto: { below: 5.5, gain: 0.8 }, ...(SHAFTS.has(k) ? { shafts: 0.018 } : {}) },
+  light: { ...light, sunDir: SIDE[k] || light.sunDir, power: light.power * 1.15, fillPower: light.fillPower * 0.5, hemi: light.hemi * 0.8,
+    ...(k === 'nature' ? { sun: [1.0, 0.66, 0.36] } : {}) } });
+export const LOOKS_MOOD = Object.fromEntries(Object.entries(WORLDS).map(([k, w]) => [k, moody(k, w.look)]));
+// the rim light each world's set adds with the mood layer: colour and power (a directional light from behind and above)
+export const RIM = { home: [[1.0, 0.7, 0.42], 1.6], city: [[0.55, 0.75, 1.0], 2.0], office: [[1.0, 0.92, 0.8], 1.4], nature: [[1.0, 0.72, 0.4], 2.2],
+  hall: [[1.0, 0.78, 0.5], 1.8], ruins: [[1.0, 0.55, 0.28], 2.2], rooftop: [[1.0, 0.55, 0.65], 1.8] };
