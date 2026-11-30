@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { audit, mutantsOf } from '../../tools/run/mutants.mjs';
+import { audit, mutantsOf, score } from '../../tools/run/mutants.mjs';
 
 const TOOL = fileURLToPath(new URL('../../tools/run/mutants.mjs', import.meta.url));
 const GATE = `export const LIMIT = 3;
@@ -76,6 +76,40 @@ test('a test that checks the boundary and the limit kills them (the control)', a
     const [r] = await audit({ root, gatesDir: 'gates', testsDir: 'tests', jobs: 1, out });
     assert.deepEqual([r.killed, r.survived, r['no-coverage']], [6, 0, 1]);
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+});
+
+const LIMIT_ONLY = body => `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, writeFileSync } from 'node:fs';
+import { check, LIMIT } from '../gates/toy.mjs';
+test('toy', async () => {
+  assert.equal(check(10).faults.length, 1);${body}
+});
+`;
+
+test('a test that outlasts the timeout is reported timeout, never killed', async () => {
+  const root = toy({ 'gates/toy.mjs': GATE, 'tests/toy.test.mjs': LIMIT_ONLY("\n  if (LIMIT !== 3) await new Promise(r => setTimeout(r, 4000));") });
+  const out = mkdtempSync(join(tmpdir(), 'mutants-out-'));
+  try {
+    const [r] = await audit({ root, gatesDir: 'gates', testsDir: 'tests', jobs: 1, out, timeoutFloor: 1, timeoutMult: 1 });
+    assert.deepEqual(r.mutants.filter(m => m.outcome === 'timeout').map(m => m.op), ['limit +50%']);
+    assert.equal(r.timeout, 1);
+    assert.equal(score([r]).timeouts, 1);
+    assert.equal(score([r]).killed, r.killed, 'a timeout adds nothing to killed');
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+});
+
+test('a test that fails once and passes on the re-run is flaky, left out of the score', async () => {
+  const mark = join(mkdtempSync(join(tmpdir(), 'mutants-mark-')), 'seen');
+  const root = toy({ 'gates/toy.mjs': GATE, 'tests/toy.test.mjs': LIMIT_ONLY(`\n  if (LIMIT !== 3) { if (!existsSync(${JSON.stringify(mark)})) { writeFileSync(${JSON.stringify(mark)}, '1'); assert.fail('first run'); } }`) });
+  const out = mkdtempSync(join(tmpdir(), 'mutants-out-'));
+  try {
+    const [r] = await audit({ root, gatesDir: 'gates', testsDir: 'tests', jobs: 1, out });
+    assert.deepEqual(r.mutants.filter(m => m.outcome === 'flaky').map(m => m.op), ['limit +50%']);
+    assert.equal(r.flaky, 1);
+    assert.equal(score([r]).flaky, 1);
+    assert.equal(score([r]).killed + score([r]).survived, r.killed + r.survived, 'flaky is not in the score');
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); rmSync(join(mark, '..'), { recursive: true, force: true }); }
 });
 
 test('a run stopped by SIGINT midway leaves the gate unchanged and removes its copy', async () => {

@@ -177,15 +177,17 @@ export function pick(counts, n, seed = 1) {
   }));
 }
 
-export const OUTCOMES = ['killed', 'survived', 'no-coverage', 'timeout', 'error'];
+export const OUTCOMES = ['killed', 'survived', 'no-coverage', 'timeout', 'flaky', 'error'];
 
 /**
  * Run the audit. Returns one report per gate, and writes each to out/gates/<gate>.json as it finishes.
  * Each mutant runs only the passing test files whose clean run executed its offset, fastest first, each with 3x its
- * clean time, and stops at the first failure: killed, timeout (counted as killed), survived, no-coverage (no test runs
- * that line) or error (the mutant does not parse).
+ * clean time (at least `timeoutFloor` s), and stops at the first confirmed failure. Outcomes: killed (a test failed and
+ * failed again on a re-run), survived, no-coverage (no test runs that line), error (the mutant does not parse), timeout
+ * (a test ran out of time: load or an endless loop, not proof the mutant is caught, so never scored) and flaky (a test
+ * failed once and passed on the re-run: not scored either). A confirmed kill wins over flaky, flaky over timeout, timeout over survived.
  */
-export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, jobs = 2, out, maxTestSecs = 90, sample = null, seed = 1, log = () => {} }) {
+export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
   root = resolve(root);
   const all = walk(root);
   const gates = readdirSync(join(root, gatesDir)).filter(f => f.endsWith('.mjs')).sort()
@@ -229,9 +231,13 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
           try {
             for (const x of covering) {
               rec.tests.push(x.file);
-              const res = await runTest(copy, x.file, Math.max(2, Math.ceil(x.secs * 3)));
-              if (res.timedOut) { rec.outcome = 'timeout'; break; }
-              if (res.code !== 0) { rec.outcome = 'killed'; break; }
+              const secs = Math.max(timeoutFloor, Math.ceil(x.secs * timeoutMult));
+              const res = await runTest(copy, x.file, secs);
+              if (res.timedOut) { if (rec.outcome === 'survived') rec.outcome = 'timeout'; continue; }
+              if (res.code === 0) continue;
+              const again = await runTest(copy, x.file, secs);   // a failure counts only if it repeats
+              if (!again.timedOut && again.code !== 0) { rec.outcome = 'killed'; break; }
+              rec.outcome = 'flaky';
             }
           } finally { writeFileSync(file, src[gate]); }
         }
@@ -253,20 +259,20 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
   return reports.sort((a, b) => a.gate.localeCompare(b.gate));
 }
 
-/** killed / (killed + survived), timeouts counted as killed, no-coverage and errors left out; 95 % margin, finite population. */
+/** killed / (killed + survived); timeouts, flaky mutants, no-coverage and errors are reported beside it and left out; 95 % margin, finite population. */
 export function score(reports) {
   const sum = o => reports.reduce((s, r) => s + r[o], 0);
-  const killed = sum('killed') + sum('timeout'), survived = sum('survived'), n = killed + survived;
+  const killed = sum('killed'), survived = sum('survived'), n = killed + survived;
   const sites = reports.reduce((s, r) => s + r.sites, 0), sampled = reports.reduce((s, r) => s + r.sampled, 0);
   const p = n ? killed / n : 0, N = Math.round(n * sites / (sampled || 1));
   const margin = n ? 1.96 * Math.sqrt(p * (1 - p) / n) * Math.sqrt(N > n ? (N - n) / (N - 1) : 0) : 0;
-  return { sites, sampled, killed, survived, noCoverage: sum('no-coverage'), errors: sum('error'), score: +p.toFixed(3), margin: +margin.toFixed(3), noCoverageShare: +(sum('no-coverage') / (sampled || 1)).toFixed(3) };
+  return { sites, sampled, killed, survived, noCoverage: sum('no-coverage'), timeouts: sum('timeout'), flaky: sum('flaky'), errors: sum('error'), score: +p.toFixed(3), margin: +margin.toFixed(3), noCoverageShare: +(sum('no-coverage') / (sampled || 1)).toFixed(3) };
 }
 
 export function table(reports) {
-  const pct = r => r.killed + r.timeout + r.survived ? `${Math.round(100 * (r.killed + r.timeout) / (r.killed + r.timeout + r.survived))} %` : '';
-  const rows = reports.map(r => `| ${basename(r.gate)} | ${r.state} | ${r.sites} | ${r.sampled} | ${r.killed + r.timeout} | ${r.survived} | ${r['no-coverage']} | ${r.error} | ${pct(r)} | ${r.tests.map(t => `${basename(t.file, '.test.mjs')} ${t.baseline}`).join(', ')} | ${r.secs} |`);
-  return ['| gate | state | sites | run | killed | survived | no-coverage | error | score | tests (baseline) | s |', '|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
+  const pct = r => r.killed + r.survived ? `${Math.round(100 * r.killed / (r.killed + r.survived))} %` : '';
+  const rows = reports.map(r => `| ${basename(r.gate)} | ${r.state} | ${r.sites} | ${r.sampled} | ${r.killed} | ${r.survived} | ${r['no-coverage']} | ${r.timeout} | ${r.flaky} | ${r.error} | ${pct(r)} | ${r.tests.map(t => `${basename(t.file, '.test.mjs')} ${t.baseline}`).join(', ')} | ${r.secs} |`);
+  return ['| gate | state | sites | run | killed | survived | no-coverage | timeout | flaky | error | score | tests (baseline) | s |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
 }
 
 const arg = (argv, k) => { const i = argv.indexOf(k); return i < 0 ? null : argv[i + 1]; };
@@ -289,10 +295,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`out ${out}`);
   const t0 = Date.now();
   const reports = await audit({ root, gatesDir, testsDir: arg(argv, '--tests-dir') || 'test/unit', only, jobs: Number(arg(argv, '--jobs')) || 2, out,
-    maxTestSecs: Number(arg(argv, '--max-test-secs')) || 90, sample: Number(arg(argv, '--sample')) || null, seed: Number(arg(argv, '--seed')) || 1, log: s => console.log(s) });
+    maxTestSecs: Number(arg(argv, '--max-test-secs')) || 90, timeoutFloor: Number(arg(argv, '--timeout-floor')) || 10, timeoutMult: Number(arg(argv, '--timeout-mult')) || 5, sample: Number(arg(argv, '--sample')) || null, seed: Number(arg(argv, '--seed')) || 1, log: s => console.log(s) });
   const totals = { ...score(reports), wall: +((Date.now() - t0) / 1000).toFixed(1) };
   writeFileSync(join(out, 'mutants.json'), JSON.stringify({ totals, reports }, null, 1));
   console.log(`\n${table(reports)}\n\n${JSON.stringify(totals)}\nsurvivors:`);
   for (const r of reports) for (const m of r.mutants) if (m.outcome === 'survived') console.log(`  ${m.at}  ${m.op}: ${m.from} -> ${m.to}`);
+  console.log('timeout / flaky (not scored):');
+  for (const r of reports) for (const m of r.mutants) if (m.outcome === 'timeout' || m.outcome === 'flaky') console.log(`  ${m.at}  ${m.outcome}  ${m.op}: ${m.from} -> ${m.to}`);
   cleanup();
 }
