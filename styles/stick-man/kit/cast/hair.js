@@ -1,4 +1,4 @@
-// Sculpted toon hair (Kai 26/11: "everything else is detailed, hair is not"). One closed mass per head, like curls() in
+// Sculpted toon hair. One closed mass per head, like curls() in
 // engine/cast.js, but shaped as hair grows: locks radiate from a whorl, the hairline sits on the forehead's edge so a low
 // front camera sees it, lock tips scallop that edge, a parting is a groove, and a painted map (the sweater's way: grooves
 // dark, a fine strand line, a light band on the lock tops) carries the detail an ink hull cannot. Rigid: it is built once
@@ -90,12 +90,12 @@ const STYLES = {
                    { lon: [48, 62], n: 3, from: 0.22, to: -0.60, toAt: [0.7, 1.0, 0.85], rho: 0.12, flat: 0.45, flare: 0.03, wave: [0.03, 2.2], flick: 0.05, jit: 0.35, tip: 'point', ridges: 3, seed: 9 },   // face-framing locks
                    { lon: [50, 180], n: 7, from: -0.20, to: -0.78, rho: 0.06, flat: 0.45, flare: 0.04, wave: [0.035, 2.2], flick: 0.06, jit: 0.08, tip: 'point', ridges: 3 }] },
 };
-// drafts (Studio 27/11): the long styles' lengths are not ready (they fall inside the shoulders' width: hair-in-body; their sides read
+// drafts: the long styles' lengths are not ready (they fall inside the shoulders' width: hair-in-body; their sides read
 // as one short bowl). Their code stays for the long-hair work; they are not offered: HAIR_STYLES leaves them out, person() refuses them and toonHair() refuses them unless patch.draft is set
 export const HAIR_DRAFTS = ['bob', 'long', 'braids', 'lob', 'mullet'];
 export const HAIR_STYLES = Object.keys(STYLES).filter(s => !HAIR_DRAFTS.includes(s));
 export const styleOf = style => STYLES[style];
-// where a style shows its scalp by design: only what it declares (st.bare); a parting is never declared skin (Studio 27/11: side's groove cut to the white head read as a seam on a bowed head)
+// where a style shows its scalp by design: only what it declares (st.bare); a parting is never declared skin: a groove cut to the white head reads as a seam on a bowed head
 export const bareOf = st => [...(st.bare || [])];
 // a style's scalp field (d -> { r, k }, k = 1 where hair grows, less on its hairline wall, which tucks under the skin): for measures
 export const scalpField = (style, patch) => scalp({ ...STYLES[style], ...patch });
@@ -128,7 +128,7 @@ function scalp(st) {
     if (st.crest) t += st.crest * sm(-0.6, 0.55, d.z) * sm(-0.05, 0.30, y) * (1 - 0.35 * sm(0.2, 0.5, Math.abs(d.x)));   // a tall wave over the forehead, swept back
     if (st.tight) t *= 1 - st.tight * sm(0.30, 0.70, Math.abs(d.x)) * sm(0.40, 0.05, y);    // the sides cut close
     if (st.hang) {     // hair that falls straight from where the head is widest, to a hem (the hem's height y round the head, W); near the
-      // face it hugs the head (hug): in 3/4 the far side's curtain sits behind the cheek, not across the face (Studio 26/11)
+      // face it hugs the head (hug): in 3/4 the far side's curtain sits behind the cheek, not across the face
       const hs = Math.hypot(d.x, d.z), H = st.hang, rho = (0.5 * Math.sqrt(Math.max(0, 1 - (H.from / (HB / W)) ** 2)) + st.base + 0.5 * st.clump * c) * (1 + (H.flare || 0) * sm(H.from, H.from - 0.5, d.y * rh / W)) * (1 - (H.hug ?? 0.05) * sm(80, 35, lon)), rc = hs > 1e-3 ? rho * W / hs : 0;
       if (rc > rh + t * W && d.y * rc / W < H.from) { t = rc / W - rh / W; const yh = d.y * rc / W; cover = sm(-0.02, 0.02, yh - table(H.hem, lon + (H.edge || 0) * (c - 0.55) * amp) + (H.tips || 0) * (c - 0.55) * amp); }
     }
@@ -309,7 +309,7 @@ export function hairDress(sh, col) {
   g.add(dressMesh(sh.scalp, rgb, maps));
   for (const b of sh.buns) { const m = dressMesh(b, rgb, maps); m.position.copy(b.at); m.quaternion.copy(b.turn); g.add(m); }
   // sh.neck: the lengths are bound to the neck and the upper back, not the head (cast.js moves this group each pose: the
-  // crown turns with the head, the lengths stay on the shoulders). Rigid both: no physics, no swing (Studio 26/11, option A)
+  // crown turns with the head, the lengths stay on the shoulders). Rigid both: no physics, no swing
   const lg = sh.neck ? Object.assign(new THREE.Group(), { name: 'toonHair:lengths' }) : g;
   if (sh.neck) { Object.assign(lg.userData, { neckBound: true, ...sh.neck }); g.add(lg); }
   for (const L of sh.locks) lg.add(dressMesh(L, rgb, maps));

@@ -18,7 +18,7 @@ BUILD.beaker = () => {                                        // the beef-broth 
   c.font = '700 26px InterReel, Arial'; c.fillStyle = '#9a1c16'; c.fillText('+ H. pylori', 128, 98);
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
   const lab = mesh(new THREE.CylinderGeometry(R + 0.003, R + 0.003, 0.07, 32, 1, true, -0.9, 1.8), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7 })); lab.material.userData.noToon = true; lab.position.y = H * 0.45; g.add(lab);
-  // the bacteria you can see (round 3): green spiral bugs swimming in the broth, so "a beaker of bacteria" reads without
+  // the bacteria you can see: green spiral bugs swimming in the broth, so "a beaker of bacteria" reads without
   // the label; a bug above the liquid line is gone (drunk)
   const bugM = std([0.30, 0.92, 0.20], 0.35); bugM.emissive = new THREE.Color(0.10, 0.45, 0.05); bugM.emissiveIntensity = 0.9;
   const bugs = [];

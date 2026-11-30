@@ -492,7 +492,7 @@ async function quayLanes() {
 // stage drawn, the GPU synced, the page marked (lookbench.html's frameMs, with the click's own wait). The wait after that
 // for the browser's next frame is reported apart (toFrame): in the headless shell it is its frame clock, the trace of
 // 29/11 shows every process idle through it, and a real screen adds at most one refresh (16.7 ms at 60 Hz). Warm: every
-// tile clicked once before, the thumbnails done before each click (they draw between clicks, as on Kai's screen)
+// tile clicked once before, the thumbnails done before each click
 async function perfQuayCloset() {
   const dir = out(), root = path.resolve(typeof A.root === 'string' ? A.root : ROOT), reps = Number(A.reps || 3), rows = [];
   await quayPage(dir, '', DESK, async p => {

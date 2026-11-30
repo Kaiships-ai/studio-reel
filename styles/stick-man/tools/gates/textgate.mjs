@@ -8,7 +8,7 @@
 //    top is a choice; the captions have their own band and are not checked here)
 // T3 on a face: a box covering 20 % or more of a face the lens sees (faceVis >= 0.3), held 0.5 s
 // T4 stacked: two boxes from different overlays (or one and the caption) overlapping by 15 % of the smaller one, held
-// T5 a middle dot or a bullet in anything a viewer reads (Kai's rule, H2 V2.1)
+// T5 a middle dot or a bullet in anything a viewer reads (rule source: H2 V2.1)
 // T6 hard to read: a box's WCAG contrast `cr` under 4.5:1 for 6 frames while fully shown (alpha >= 0.6). The film measures
 //    it where it draws the glyphs: ratio(relLum(text), relLum(back)) with the text's luminance (its opaque glyph fill)
 //    against the 90th percentile of the picture in a ring round the glyphs (busy bright detail counts). The rows only

@@ -5,7 +5,7 @@
 //   cast: { doc: { spec: 'X', costume: ['job:doctor'] } }                       a job preset (JOBS below)
 //         { spec: 'X', costume: ['shirt:office:sky', 'tie:crimson', 'blazer:navy', 'nametag'] }   layers one by one
 //         { spec: 'X', costume: ['sweater:' + outfit(i), 'scarf:' + outfit(i + 3)] }               a crowd: outfit(i) never repeats a neighbour
-// How each part is made (Kai's rule, 25/11):
+// How each part is made:
 //   garments  painted on the torso's own texture (base colour, seams, plackets, stripes, ribs, the V of an open coat), inner
 //             layers first, so a blazer's opening shows the shirt and tie under it
 //   trims     rigid pieces on the torso shell (collars, lapels, buttons, pockets, badges, name tags, pens, a tie, a stethoscope,
@@ -13,7 +13,7 @@
 //             vertex by vertex every frame (wear.js), no sim
 //   sleeves   a thin coloured tube on each drawn arm line, its cuff at the wrist, the black mitt left as the hand (wear.js)
 //   cloth     only what moves: a coat's skirts, a skirt, an apron, a scarf's ends (drape.js on cloth.js)
-//   hats      rigid on the head (Kai hates wobble): cap:<kind> and hat:<kind>, every kind in hats.js HAT_KINDS
+//   hats      rigid on the head: cap:<kind> and hat:<kind>, every kind in hats.js HAT_KINDS
 // Colours are linear (as everywhere in the kit; a :rrggbb is read as costume.js reads it). No garment is a flat near-white:
 // the white coats are a cool off-white (a warm one reads as a trench coat), shaded by the cel ramp and folds (valuegate's blown object).
 import * as THREE from 'three';

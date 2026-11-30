@@ -1,16 +1,16 @@
-// Value gate (Kai 22/11, Hot Money ep01 A v9: "the burnt patch around the door" in segment 3, subjects that must read):
+// Value gate (burnt patches; subjects that must read):
 // two faults of the picture's values that a grade or a light can make, measured on the final mp4.
 //   glare   a blown area: the picture blurred over ~1/20 of its width is bright (luma >= 200) AND a hot pool against its own
 //           frame (>= GLARE.over above the frame's median luma: a lit white lobby by day is bright but even) on more than
 //           GLARE.share of the frame, or pixels at the clip (luma >= 250) cover more than CLIP.share; held >= HOLD s (a muzzle flash
 //           or a lamp's spark is shorter, a lamp's hot core smaller)
-//   blown object (Kai 22/11, "the money bags and the lamps keep blowing out"): any one object, whatever share of the frame
+//   blown object: any one object, whatever share of the frame
 //           it is. A connected region (after a 3x3 opening, so caption and HUD strokes drop out; the figures' own white is
 //           left out: head, hood, torso and sleeves, projected from the rows' joints (FIGURE), so a bag in the hand still counts) of colourless (saturation < BLOWN.sat), detail-less (3x3 luma
 //           range <= BLOWN.lc) pixels as bright as BLOWN.white or BLOWN.over above the frame's median, of BLOWN.area px or
 //           more at W x H, or of clipped pixels (>= BLOWN.clip) of BLOWN.clipArea px or more, held >= HOLD s. A bag at 1 % of the
 //           frame passes the glare share and fails here.
-//   light rides a figure (Kai 23/11, A v11 0:16: "light comes FROM the character"): from the rows' `lights` alone, a light
+//   light rides a figure: from the rows' `lights` alone, a light
 //           that is not a lamp the figure carries and travels with a figure's head (RIDE): its pool slides over every wall
 //   crushed shadows on a subject: inside the subject's box (from the render's rows: each actor's head box, widened 1.6x and
 //           run down 3 head heights for the body) more than CRUSH.share of the pixels are near black (luma <= 10)

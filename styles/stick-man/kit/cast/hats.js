@@ -1,4 +1,4 @@
-// The wardrobe's hats (kit/cast/wardrobe.js): rigid on the head, no sim (Kai hates wobble). hatOf(kind) -> a group for the head.
+// The wardrobe's hats (kit/cast/wardrobe.js): rigid on the head, no sim. hatOf(kind) -> a group for the head.
 import * as THREE from 'three';
 import { lathe, ownGeometry, W_M, HEAD_H, HAT_LIFT } from '#engine/cast.js';
 import { DEG } from '#engine/mathx.js';

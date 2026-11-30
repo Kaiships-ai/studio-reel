@@ -26,14 +26,14 @@ import { DEG, clamp } from './mathx.js';
 // apart (+) or together (-); brow = [tilt deg (+ = inner end down), height above the eye centre (W), arch (W), lift L,
 // lift R], bw = brow weight; mouth = shape (below), mw = width scale, mx / my = mouth shift (W); skin = { blush, tears }
 // 0..1; marks = head-attached cards; tint = head colour (linear) for rage.
-// DOT eye ~0.09 x 0.12 W on the head (Kai's reference shots 11/11)
+// DOT eye ~0.09 x 0.12 W on the head
 const DOT = { eye: 'oval', rx: 0.037, ry: 0.049 }, RING = { eye: 'oval', rx: 0.056, ry: 0.062, white: 1, pupil: 0.031 };
-// ring eyes v2 (Kai, gate A 2026-11-12): smaller and closer, big pupils that look somewhere (gx / cross), often one lid
+// ring eyes v2: smaller and closer, big pupils that look somewhere (gx / cross), often one lid
 // lower (lidA); every brow sits BROW_DROP lower than its table height so it is never hidden under a hat brim
 const BROW_DROP = 0.03;
 // The film's face style (reel.js faceStyle, set by engine/facestyles/index.js; s2 when left out): null = 'kit', the kit's own faces,
 // drawn and timed exactly as before styles existed. With a style on, the face engine also runs the rules that style was made
-// on (Hot Money r5 faces, 19-21/11): a shut eye that sags, a lid stroke that shortens as it lifts, no gasp between two shut
+// on: a shut eye that sags, a lid stroke that shortens as it lifts, no gasp between two shut
 // mouths, fear mouths that never open into a smile, teeth that grow in, face ink after the light cards and kept under the
 // blooms (look.js inkKeep), the face card a shell at the head's depth (cast.js), strips tiled on whole pixels, tense faces
 // blinking fast, fewer forced and turn blinks, a human chew rate and breath and chew beats (acting.js, play.js)
@@ -109,7 +109,7 @@ function taper(g, pts, th, col = INK, end = 0.18) {
   }
   fill(g, [...top, ...bot.reverse()], col);
 }
-// an open mouth (Kai's reference shots, 11/11): an ink rim round a dark red cavity with a pink tongue low in it, never a
+// an open mouth: an ink rim round a dark red cavity with a pink tongue low in it, never a
 // flat black hole (measured: rim ~sRGB 87/47/53, inside 180/88/106)
 const CAVITY = 'rgb(122,38,52)', TONGUE = 'rgb(214,112,128)';
 function cav(g, pts, rim = 0.011) {
@@ -173,7 +173,7 @@ function eye(g, F, ex, s, ey, blink, rim = false) {
   }
   if (bl >= 0.96 || lid >= 0.96) {
     // a shut eye is a lid line that sags in the middle (the lashes' curve): a straight stroke under a brow read as a second
-    // brow, two dashes per eye (Hot Money r5 faces review: "eyes squash into streaks")
+    // brow, two dashes per eye
     const y = ey - ry * 0.12, w = L * 0.9, sag = ry * 0.28;
     taper(g, bez([ex - w, y - w * slope + sag * 0.15], [ex - w * 0.45, y - sag * 1.25], [ex + w * 0.45, y - sag * 1.25], [ex + w, y + w * slope + sag * 0.15], 14), 0.0125, INK, 0.5);
     return;
@@ -449,7 +449,7 @@ export function drawFaceState(g, F, blink = 0, t = 0, o = {}) {
     let over = (ey + bh + Math.max(0, arch, liftL, liftR) + 0.03 * (F.bw || 1)) * K - o.top;
     if (over > 0) { const sh = Math.min(over / K, TOP_SHIFT, Math.max(0, ey - F.ry - (Lo.my / K + (F.my || 0) + 0.05))); ey -= sh; over -= sh * K; }   // (never down onto the mouth)
     if (over > 0) { const cut = Math.min(over / K, Math.max(0, bh - (F.ry + BROW_GAP))); bh -= cut; over -= cut * K; }
-    // then the gap closes to BROW_MIN before the brows fade: a brow fading under a hood is a grey smudge (Hot Money r5)
+    // then the gap closes to BROW_MIN before the brows fade: a brow fading under a hood is a grey smudge
     if (over > 0) { const cut = Math.min(over / K, Math.max(0, bh - (F.ry + BROW_MIN))); bh -= cut; over -= cut * K; }
   }
   skin(g, F.skin, ey, dx, t);
@@ -534,7 +534,7 @@ export const MARK_SET = { classic: { marks: MARKS, tex: cardTex, pop: () => 7 },
 MARK_SET.now = MARK_SET.classic;
 // the head's colour this frame (linear rgb; null: its own skin): the tint the face changes from (ta) blends into the one
 // it changes to (tb) over the change (u), and a face flushing in from no tint takes 6 frames more. A face and its talking
-// twin share a tint, so it holds (Kai 25/11 face set: a cold face lost its blue on every word; a sick-to-cold change snapped)
+// twin share a tint, so it holds: a cold face keeps its blue between words and a sick-to-cold change does not snap
 export function headTint(ta, tb, u, age, skin) {
   if (!ta && !tb) return null;
   const A = ta || skin, B = tb || skin, w = tb && !ta ? Math.min(1, age / 6) * u : u;

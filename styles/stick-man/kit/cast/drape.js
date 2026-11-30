@@ -1,4 +1,4 @@
-// The parts of a costume that move (Kai 25/11: cloth only where it moves): a coat's skirts, a skirt, an apron, a scarf's
+// The parts of a costume that move: a coat's skirts, a skirt, an apron, a scarf's
 // ends. Each is a grid of particles on kit/cast/cloth.js whose top row is sewn to the torso.
 // What hangs below the waist is built round the legs first and simulated second. Every pose, the garment's shape is laid out
 // as a surface (the guide): each column of the garment hinged at its own point of the waist and turned with the thigh on its

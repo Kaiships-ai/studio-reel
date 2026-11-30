@@ -332,7 +332,7 @@ export const mocapLoop = ({ body = 'adult', src, ease = 14, times = 1 }) => moca
 
 export function gaitLoop({ body = 'adult', kind = 'walk', upper, base, ...over }) {
   const B = BODIES[body], G = { ...B[kind], ...over }, run = kind === 'run', L = G.lift;
-  // a runner's feet land close to the line under the body (Kai's reference: inside the hips), a walker's a hip apart
+  // a runner's feet land close to the line under the body, a walker's a hip apart
   let Y = run ? (G.lane ?? 0.45) * fy(body) : fy(body);
   // a reference cycle (motion-lib/ref/: key poses taken from footage, ported 1:1) sets the step: its timing at 30 fps and
   // its stride scaled by this body's leg against the reference's

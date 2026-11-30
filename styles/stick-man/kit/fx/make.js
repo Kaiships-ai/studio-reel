@@ -18,7 +18,7 @@ MAKE.ao_follow = (stage, o, ctx) => {
   return { obj: p, apply: (v, f, env) => { const q = env.at(o.at); p.position.set(q[0], q[2], -q[1]); p.userData.anim?.(f, v); } };
 };
 
-// ao_tube (round 3): a flexible tube that runs from a fixed point (the scope cart's hook) through a live anchor (the
+// ao_tube: a flexible tube that runs from a fixed point (the scope cart's hook) through a live anchor (the
 // doctor's hands) into another (the patient's mouth): the endoscope going down his throat. from / via / to: env.at specs
 // ({ head: 'kip', up, fwd } follows the head); sag (m) droops each span; keys show 0..1, feed 0..1 (0 = the tip still
 // hangs in front of the mouth, 1 = all the way in). Rebuilt each frame (one tube, cheap).
@@ -41,7 +41,7 @@ MAKE.ao_tube = (stage, o, ctx) => {
   } };
 };
 
-// ao_flies (round 3): a few flies buzzing round an anchor on looping paths (the stink gag): a dark body, two flapping
+// ao_flies: a few flies buzzing round an anchor on looping paths (the stink gag): a dark body, two flapping
 // wings, a pure function of the frame. at: env.at spec; n; r (m) loop radius; key on 0..1 (they come and go)
 MAKE.ao_flies = (stage, o, ctx) => {
   const g = new THREE.Group(); g.userData.noInk = true; ctx.group.add(g);
