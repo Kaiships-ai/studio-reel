@@ -9,6 +9,8 @@
 // Freshness (`newerThan`): a review goes stale when what it judged changed, by a content hash of the JSON fields a viewer
 // sees or hears (fresh.mjs; record in review/.fresh.json). Non-JSON targets fall back to mtime.
 // A run with `advisory: true` is shown as an advisory row and never blocks (a new gate until it is trusted).
+// A run whose tool is on the gate contract (it imports defineGate from lib/gate.mjs) runs in process and its row reads the Verdict's
+// state (PASS / NOTHING pass, FAIL / UNMEASURED do not), never the printed text; any other tool runs as a child process.
 // Calibration (`calibrated`): advisory. The row says whether the review's `brief:` agreed with Kai (calibrate.mjs); it
 // never blocks, because no brief has yet passed on enough of Kai's notes to stand in for him.
 // approvals.json: { "<gate>": { by: "kai", at, ...touch fields } } at a Kai gate, { by: "agent:<id>", at, verdict: "READY" } elsewhere.
@@ -17,7 +19,8 @@ import { calibration } from '#tools/review/calibrate.mjs';
 import { checkLogs } from '#tools/run/logline.mjs';
 import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isGate, evaluate, DEFINES_GATE } from './lib/gate.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const [film, which = 'all'] = process.argv.slice(2);
@@ -32,6 +35,27 @@ const approvals = fs.existsSync(F('review/approvals.json')) ? JSON.parse(fs.read
 const mtime = p => fs.existsSync(F(p)) ? fs.statSync(F(p)).mtimeMs : 0;
 const TOUCH = Object.fromEntries((SPEC.touchpoints || []).map(t => [t.id, t]));
 const INDEPENDENT = /^(agent|person):/i;
+// tools on the gate contract, loaded once: a tool that imports defineGate -> its default export must be a defineGate gate
+const GATE_OF = new Map();
+for (const r of Object.values(SPEC.gates).flatMap(g => g.run || []).concat(Object.values(local).flatMap(g => g.run || []))) {
+  const file = path.join(ROOT, 'styles/stick-man', r.tool);
+  if (GATE_OF.has(file) || !fs.existsSync(file) || !DEFINES_GATE.test(fs.readFileSync(file, 'utf8'))) continue;
+  const def = (await import(pathToFileURL(file).href)).default;
+  if (!isGate(def)) throw new Error(`${r.tool} imports defineGate but its default export is not a defineGate gate`);
+  GATE_OF.set(file, def);
+}
+function runTool(r, args) {
+  const file = path.join(ROOT, 'styles/stick-man', r.tool), def = GATE_OF.get(file);
+  if (!def) {
+    const p = spawnSync(process.execPath, [file, ...args], { encoding: 'utf8' });
+    const last = (p.stdout || p.stderr || '').trim().split('\n').at(-1) || '';
+    return { ok: p.status === 0, why: p.status === 0 ? last : `exit ${p.status}: ${last}`, verdict: p.status === 0 ? null : last.match(/\b(FAIL|PARTIAL)\b/)?.[1] };   // printed text: tools not on the contract yet
+  }
+  const e = evaluate(def, args);
+  if (!e.verdict) return { ok: false, why: `UNMEASURED: ${(e.error || e.usage).split('\n')[0]}`, verdict: 'UNMEASURED' };
+  const v = e.verdict;
+  return { ok: v.ok, why: `${v.state}: ${def.summary(v)}${v.gaps.length ? ` (${v.gaps.length} frames with a stale measure version)` : ''}`, verdict: v.ok ? null : v.state };
+}
 
 function approvalRow(g, ap, newest) {
   const touch = g.approver === 'kai' ? TOUCH[g.touch] : null, who = touch ? `Kai (${touch.id} ${touch.title})` : 'an independent reviewer';
@@ -62,10 +86,8 @@ function checkGate(id) {
   const rows = [];
   for (const r of runs) {
     const args = r.args.map(a => a.replace('{film}', DIR));
-    const p = spawnSync(process.execPath, [path.join(ROOT, 'styles/stick-man', r.tool), ...args], { encoding: 'utf8' });
-    const last = (p.stdout || p.stderr || '').trim().split('\n').at(-1) || '';
-    const what = `${path.basename(r.tool)} ${r.args.slice(1).join(' ')}`.trim(), why = p.status === 0 ? last : `exit ${p.status}: ${last}`;
-    rows.push(r.advisory ? { kind: 'advisory', what, ok: true, why: `${p.status === 0 ? 'PASS' : 'advisory only'}: ${why}` } : { kind: 'measured', what, ok: p.status === 0, why });
+    const t = runTool(r, args), what = `${path.basename(r.tool)} ${r.args.slice(1).join(' ')}`.trim();
+    rows.push(r.advisory ? { kind: 'advisory', what, ok: true, why: `${t.ok ? 'PASS' : 'advisory only'}: ${t.why}`, verdict: t.verdict } : { kind: 'measured', what, ok: t.ok, why: t.why, verdict: t.verdict });
   }
   // the film's run logs only grow (logline.mjs): one written over fails every gate until its lines are back
   const logs = checkLogs(DIR);
@@ -92,7 +114,7 @@ const res = ids.map(checkGate);
 fs.mkdirSync(F('review'), { recursive: true });
 const bookOut = JSON.stringify(book, null, 1) + '\n';
 if (bookOut !== bookText && (bookText || Object.keys(book).length)) fs.writeFileSync(BOOK, bookOut);
-const verdictOf = x => String(x.why).match(/^exit \d+: .*?\b(FAIL|PARTIAL)\b/)?.[1];
+const verdictOf = x => x.verdict;
 for (const r of res) {
   const md = [`# Gate ${r.id} · ${r.title}`, '', `**${r.state}**`, '', '| Kind | Evidence | OK | Why |', '| --- | --- | --- | --- |',
     ...r.rows.map(x => `| ${x.kind} | ${x.what} | ${x.ok ? 'PASS' : 'FAIL'} | ${String(x.why).replace(/\|/g, '/')} |`), '',

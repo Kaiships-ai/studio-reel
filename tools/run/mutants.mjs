@@ -88,15 +88,21 @@ export function mutantsOf(src) {
 
 export const apply = (src, m) => src.slice(0, m.start) + m.to + src.slice(m.end);
 
-/** Test files (relative to root) that import or spawn the gate at gateRel. */
+// A gate on the gate contract (it imports defineGate from lib/gate.mjs) is also run by the contract's test, which finds
+// such gates by a scan and never names them.
+const DEFINES_GATE = /^\s*import\s*\{[^}]*\bdefineGate\b[^}]*\}\s*from\s*['"][^'"]*\blib\/gate\.mjs['"]/m;
+const CONTRACT_TEST = /tools\/gates\/lib\/gate\.mjs/;
+
+/** Test files (relative to root) that import or spawn the gate at gateRel, or run every gate on the contract. */
 export function testsOf(root, testsDir, gateRel, all) {
   const name = basename(gateRel).replace(/\.mjs$/, '').replace(/[-.]/g, c => `\\${c}`);
   const dir = basename(dirname(gateRel));
   // A basename another file shares must name its folder too ('gates/x.mjs', join(GATES, 'x.mjs') is ambiguous then).
   const shared = all.filter(f => basename(f) === basename(gateRel)).length > 1;
   const re = shared ? new RegExp(`${dir}(/|\\\\/)${name}\\.mjs`) : new RegExp(`(^|[/'"\`\\s])${name}\\.mjs`);
+  const contract = existsSync(join(root, gateRel)) && DEFINES_GATE.test(readFileSync(join(root, gateRel), 'utf8'));
   return readdirSync(join(root, testsDir)).filter(f => f.endsWith('.test.mjs')).sort()
-    .map(f => `${testsDir}/${f}`).filter(f => re.test(readFileSync(join(root, f), 'utf8')));
+    .map(f => `${testsDir}/${f}`).filter(f => { const t = readFileSync(join(root, f), 'utf8'); return re.test(t) || (contract && CONTRACT_TEST.test(t)); });
 }
 
 const walk = (root, d = '') => readdirSync(join(root, d), { withFileTypes: true }).flatMap(e =>
@@ -279,6 +285,11 @@ const arg = (argv, k) => { const i = argv.indexOf(k); return i < 0 ? null : argv
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
+  if (argv.includes('--help') || argv.includes('-h')) {   // the usage is the header comment; never start a run
+    const lines = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1), end = lines.findIndex(l => !l.startsWith('//'));
+    console.log(lines.slice(0, end).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+    process.exit(0);
+  }
   const root = resolve(arg(argv, '--root') || REPO), gatesDir = arg(argv, '--gates-dir') || 'styles/stick-man/tools/gates';
   const only = arg(argv, '--gates')?.split(',');
   if (argv.includes('--list')) {

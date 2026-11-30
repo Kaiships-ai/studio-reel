@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { audit, mutantsOf, score } from '../../tools/run/mutants.mjs';
+import { audit, mutantsOf, score, testsOf } from '../../tools/run/mutants.mjs';
+import { spawnSync } from 'node:child_process';
 
 const TOOL = fileURLToPath(new URL('../../tools/run/mutants.mjs', import.meta.url));
 const GATE = `export const LIMIT = 3;
@@ -132,4 +133,25 @@ test('a run stopped by SIGINT midway leaves the gate unchanged and removes its c
     assert.equal(readFileSync(join(root, 'gates/toy.mjs'), 'utf8'), GATE);
     assert.equal(existsSync(copy), false, 'the copy is removed');
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+});
+
+test('--help prints the usage and exits 0 without starting a run (it used to start a full audit)', () => {
+  const root = toy({ 'gates/toy.mjs': GATE, 'tests/toy.test.mjs': TEST() });
+  try {
+    const r = spawnSync(process.execPath, [TOOL, '--help', '--root', root, '--gates-dir', 'gates', '--tests-dir', 'tests'], { encoding: 'utf8', timeout: 20000 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /node tools\/run\/mutants\.mjs \[--gates a,b\]/);
+    assert.doesNotMatch(r.stdout, /^out |^copy /m, 'no audit started');
+    assert.equal(spawnSync(process.execPath, [TOOL, '-h'], { encoding: 'utf8', timeout: 20000 }).status, 0);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a gate on the gate contract is also run by the test that imports lib/gate.mjs (it never names the gate)', () => {
+  const root = toy({ 'gates/named.mjs': GATE, 'gates/oncontract.mjs': `import { defineGate } from './lib/gate.mjs';\n${GATE}`,
+    'tests/named.test.mjs': "import '../gates/named.mjs';\n", 'tests/contract.test.mjs': "import '../styles/stick-man/tools/gates/lib/gate.mjs';\n" });
+  try {
+    const all = ['gates/named.mjs', 'gates/oncontract.mjs'];
+    assert.deepEqual(testsOf(root, 'tests', 'gates/oncontract.mjs', all), ['tests/contract.test.mjs']);
+    assert.deepEqual(testsOf(root, 'tests', 'gates/named.mjs', all), ['tests/named.test.mjs'], 'a gate off the contract is not');
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -40,6 +40,10 @@ engine built, not a hand list a film keeps.
   (`engine/grip.js` `nearestGap`: the nearest shown tracked prop, held or loose, stand-ins left out); a held prop under
   `STANDIN_CM` (2) in every dimension (rows' `track.<id>.size`) is a `stand-in` fault; a gripping hand with no `grips[]`
   entry and no held prop is an `unmeasured grip` fault; no held prop and no gripping hand prints `PASS: nothing held`.
+  It is the first gate on the gate contract (`tools/gates/lib/gate.mjs`): its verdict state (PASS, NOTHING, FAIL,
+  UNMEASURED) is derived, `node --test test/unit/gate-contract.test.mjs` runs its generated known-bad cases (a stripped
+  gap is never a pass, 1.5 cm passes and 1.51 cm fails, a row stamped by an older `grip.js` is UNMEASURED: `shot.mjs
+  --dbg` stamps each row `mv`), and ◇5 runs it as an advisory row that `stagegate.mjs` reads from the verdict.
 - Kit hand props baby, tin, lantern, photo, balloon (`kit/cast/handprops.js`, every drawn part a visible mesh; the lantern
   flame an additive glow drawn.js leaves out). `fits.mjs --hands` (fits_kinds.mjs `hands()`, `HAND_POSES`) plays each pose a
   film holds them in headless, engine/grip.js `gripGap` (hand mesh's drawn edge to the prop's drawn triangles) per holding
