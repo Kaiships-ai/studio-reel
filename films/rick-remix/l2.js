@@ -28,14 +28,14 @@ export function l2AirHall(K, ty, bz) {
       { box: [[-1.6, ty - 3.2, 0.3], [1.6, ty - 0.6, 3.6]], n: 200, size: 0.022, color: [1, 0.9, 0.7], opacity: 0.6 }],
     beams: [{ from: [9, 1.6, 5.2], to: [1.2, 1.2, 0.4], r0: 0.4, r1: 1.2, color: [1, 0.84, 0.56], opacity: 0.16 },
 ],
-    contact: [{ target: 'RR_EMPEROR', r: 0.42, opacity: 0.55, color: [0.1, 0.03, 0.04] }] });
+    contact: [{ target: 'RR_EMPEROR', r: 0.42, opacity: 0.55, color: [0.1, 0.03, 0.04] }], lamps: true });
   K.anim('l2AirHall', K.group([0, 0, 0]), f => air.update(f));
 }
 export function l2AirStreet(K) {
   const air = atmosphere(K.root, { seed: 180,
     rain: { box: [[-6, -3, 0], [6, 14, 6]], n: 1100, len: 0.28, speed: 0.42, wind: [0.05, 0], color: [0.7, 0.76, 0.95], opacity: 0.32 },
     haze: [{ at: [0, 20, 0], w: 60, h: 6, color: [0.42, 0.46, 0.78], opacity: 0.3, yaw: 0 }],
-    contact: [{ target: 'RR_INVENTOR', r: 0.38, opacity: 0.6, color: [0.04, 0.04, 0.12] }],
-    pool: [{ target: 'hp_handLantern', r: 1.3, color: [1, 0.66, 0.3], opacity: 0.4 }] });
+    contact: [{ target: 'RR_INVENTOR', r: 0.38, opacity: 0.6, color: [0.04, 0.04, 0.12], ground: 0.02 }],
+    lamps: { ground: 0.02, opacity: 0.6, color: [1, 0.66, 0.3] } });   // the road's top is at 0.015: the pool lies on it
   K.anim('l2AirStreet', K.group([0, 0, 0]), f => air.update(f));
 }
