@@ -10,6 +10,7 @@ import { INV, EMP, GRD, CRT } from '/films/rick-remix/cast.js';
 import { FIX, CAP_LINE } from '/films/rick-remix/fixes.js';
 import { WAY as SET3 } from '/films/rick-remix/set3.js';
 import { CANON, CU_LENS, CU_KINDS, relens as relensTo } from '/films/rick-remix/canon.js';
+import { L2 } from '/films/rick-remix/l2.js';   // ?try=L2:1 (l2.js)
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 // the defaults are each conflict's winner (CONFLICTS.md); ?try= overrides one
@@ -233,6 +234,9 @@ if (SET3) {
   put(HALL, 'SH110', shot('SH110', 722, 'cut', 0, 'mcu', C([0, ty - 4.5, 1.45], [0, ty + 0.9, 1.3], 35), C([0, ty - 4.3, 1.45], [0, ty + 0.9, 1.3], 35), 722, 806, 'linear'));
   // SH180: the wall 24 m off across the upper half, the gate right of centre, he walks down the road at left of centre; slight pull
   put(STREET, 'SH180', shot('SH180', 1303, 'cut', 0, 'wide', C([0.7, -2.4, 1.45], [1.0, 24, 4.6], 35), C([0.7, -2.7, 1.45], [1.0, 24, 4.6], 35), 1315, 1380, 'linear'));
+  // p1q L2 (l2.js, ?try=L2:1): the air runs every frame; the inventor carries the kit hand lantern in his right fist
+  if (L2) { HALL.make = { ...(HALL.make || {}), l2air: { kind: 'ao_anim', prop: 'l2AirHall' } }; STREET.make = { ...(STREET.make || {}), l2air: { kind: 'ao_anim', prop: 'l2AirStreet' } };
+    STREET.anim.inv = STREET.anim.inv.map((k, i) => (i === 0 ? { ...k, props: { R: 'handLantern' } } : k)); }
 }
 
 // ---- CANON (p1q lane L3, canon.js): ?try=CANON:1 carries Set3's painted way (on above: SET3 is 'c') to every place, the smoke

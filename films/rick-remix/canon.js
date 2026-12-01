@@ -3,28 +3,17 @@
 // FG/MG/BG, 40 mm close-ups set here in the film, never in the engine) and 8 (look: surfacing, light, air).
 // Off (no CANON flag) nothing here runs and the film renders byte for byte as before.
 //
-// Asset hooks for lane L2 (kit/props, kit/look/atmosphere): ?try=CANON:1,L2:dragon+throne+lantern+air loads the named
-// module and uses it in place of this film's own stand-in; a module that is missing or throws falls back to the stand-in.
-//   dragon  /styles/stick-man/kit/props/dragon.js      default export (K, at, opts) => Object3D | null   (SH020, the jar heads)
-//   throne  /styles/stick-man/kit/props/throne.js      default export (K, at, opts) => Object3D | null   (SH030, SH050, SH090, SH110)
-//   lantern /styles/stick-man/kit/props/lantern.js     default export (K, at, opts) => Object3D | null   (SH150, SH180)
-//   air     /styles/stick-man/kit/look/atmosphere.js   default export (K, place, opts) => void           (every place)
+// Lane L2's kit assets (l2.js, ?try=L2:1): the sculpted dragon head (SH020, and on every jar head), the gothic throne and
+// goblet, the hand lantern and the atmosphere layer. films/rick-remix/canon-l2 opens the film with both flags on.
 import * as THREE from 'three';
 import { tex, rng } from '/styles/stick-man/kit/sets/kit.js';
 import { paintStone, paintGround } from '/films/rick-remix/fixes.js';
+import { L2 } from '/films/rick-remix/l2.js';
+import { builtGroup } from '/styles/stick-man/kit/props/built.js';
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 const TRY = Object.fromEntries((QS.get('try') || '').split(',').filter(Boolean).map(x => x.split(':')));
 export const CANON = TRY.CANON != null ? TRY.CANON !== '0' : !!globalThis.RR_CANON;
-const L2 = (TRY.L2 || globalThis.RR_L2 || '').split('+').filter(Boolean);
-const HOOK = { dragon: '/styles/stick-man/kit/props/dragon.js', throne: '/styles/stick-man/kit/props/throne.js',
-  lantern: '/styles/stick-man/kit/props/lantern.js', air: '/styles/stick-man/kit/look/atmosphere.js' };
-// an L2 asset when the flag names it and it loads, else null (the caller keeps its stand-in)
-export async function plug(name, ...args) {
-  if (!CANON || !L2.includes(name)) return null;
-  try { const m = await import(HOOK[name]); return (await m.default(...args)) ?? null; }
-  catch (e) { console.warn(`[canon] L2 ${name} not used: ${e.message}`); return null; }
-}
 
 // ---------------------------------------------------------------- the close-up lens (registry close-up-lens: Kai asks 40 mm)
 export const CU_LENS = 40, CU_KINDS = ['cu', 'mcu', 'insert'];
@@ -56,7 +45,7 @@ const gold = (c, seed = 3) => tex(512, 512, (g, w, h) => {
 });
 // the jar's cast bronze: blue-grey, darker at the foot, engraved bands of cloud scrolls, worn light on the shoulder
 const bronze = () => tex(1024, 512, (g, w, h) => {
-  const r = rng(77), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5d6472'); gr.addColorStop(0.35, '#8a92a0'); gr.addColorStop(0.7, '#737a88'); gr.addColorStop(1, '#4a505c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const r = rng(77), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#454b58'); gr.addColorStop(0.35, '#646c7a'); gr.addColorStop(0.7, '#555c6a'); gr.addColorStop(1, '#363b46'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   for (const y of [0.2, 0.5, 0.8]) { g.strokeStyle = 'rgba(40,38,52,0.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, y * h); g.lineTo(w, y * h); g.stroke();
     for (let x = 20; x < w; x += 64) { g.strokeStyle = 'rgba(40,38,52,0.55)'; g.lineWidth = 3; g.beginPath(); g.arc(x, y * h + 22, 14, Math.PI, 2.4 * Math.PI); g.stroke(); g.beginPath(); g.arc(x + 28, y * h + 22, 9, 0, Math.PI * 1.3); g.stroke(); } }
   brush(g, w, h, r, 160, 0.14, 40);
@@ -135,7 +124,6 @@ export function paintPlace(K, place) {
 export async function canonDress(K, o, place) {
   const D = DRESS[o.night ? `${place}Night` : place]; if (D) await D(K, o);
   await hooks(K, o, place);
-  await plug('air', K, place, { night: !!o.night });
 }
 
 // the hall runner: a blue field, a red border with a gold line, a diamond chain down the middle
@@ -155,8 +143,9 @@ const tuftTex = (c = [0.36, 0.58, 0.24], seed = 51, flowers = true) => tex(256, 
   for (let i = 0; i < 46; i++) { const x = 20 + r() * 216; g.strokeStyle = css(c, 0.7 + 0.6 * r()); g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + (r() - 0.5) * 30, h * 0.6, x + (r() - 0.5) * 60, h * (0.1 + 0.45 * r())); g.stroke(); }
   if (flowers) for (let i = 0; i < 6; i++) { const x = 30 + r() * 196, y = h * (0.3 + 0.4 * r()); g.fillStyle = ['#f4e27a', '#f2f0ea', '#e87a6a'][i % 3]; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); }
 });
+const rangeNoFog = (...a) => { const t = range(...a); t.userData.noFog = true; return t; };   // a range card keeps its painted value: the act haze greyed it (review r1: SH070, SH170)
 const clearMat = (map, o = {}) => { const m = new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1, ...o }); m.userData.noToon = true; m.userData.canon = true; return m; };
-const basicCard = (map, o = {}) => { const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: true, ...o }); m.userData.noToon = true; m.userData.canon = true; return m; };
+const basicCard = (map, o = {}) => { const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: !map.userData?.noFog, ...o }); m.userData.noToon = true; m.userData.canon = true; return m; };
 // a card at `at` (Blender metres, its foot at z) w x h, turned to face the point `look`
 function cardAt(K, at, w, h, m, look, { ink = false } = {}) {
   const x = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); x.position.copy(K.B(at[0], at[1], at[2] + h / 2)); x.lookAt(K.B(look[0], look[1], at[2] + h / 2));
@@ -177,23 +166,21 @@ const kitMats = (K, day = true) => ({ bark: K.mat([1, 1, 1], 0.8, { map: tone([0
 function hideFarmCastle(K, o, day = true) {
   if (o.ruined) return; const b = new THREE.Box3(), c = new THREE.Vector3();
   K.root.traverse(x => { if (!x.isMesh) return; b.setFromObject(x).getCenter(c); if (Math.abs(c.x) <= 8.5 && -c.z >= 44 && -c.z <= 54) x.visible = false; });
-  cardAt(K, [0, 49, -1], 30, 30, basicCard(castle(day ? { wall: [0.97, 0.84, 0.82], roof: [0.5, 0.5, 0.8], hill: [0.6, 0.62, 0.34] } : { wall: [0.5, 0.5, 0.72], roof: [0.3, 0.3, 0.52], win: '#ffb45a', hill: [0.18, 0.28, 0.3] })), [0.4, -7.5, 2.2]);
+  const cc = cardAt(K, [0, 49, -1], 30, 30, basicCard(castle(day ? { wall: [0.97, 0.84, 0.82], roof: [0.5, 0.5, 0.8], hill: [0.6, 0.62, 0.34] } : { wall: [0.5, 0.5, 0.72], roof: [0.3, 0.3, 0.52], win: '#ffb45a', hill: [0.18, 0.28, 0.3] })), [0.4, -7.5, 2.2]);
+  const dir = new THREE.Vector3(); cc.onBeforeRender = (r, sc, cam) => { cc.material.opacity = cam.getWorldDirection(dir).y > 0.25 ? 0 : 1; };   // SH230 looks steeply up at the peak: no castle in its corner
 }
 const mark = K => K.root.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material)) o.material.userData.canon = true; });
 
-// L2 assets at their marks; each hides this film's stand-in only when the asset came back
-function hideIn(K, [x0, x1], [y0, y1], zMax) { const b = new THREE.Box3(), c = new THREE.Vector3(); K.root.traverse(x => { if (!x.isMesh || x.material?.userData?.canon) return; b.setFromObject(x).getCenter(c);
-  if (c.x >= x0 && c.x <= x1 && -c.z >= y0 && -c.z <= y1 && c.y <= zMax) x.visible = false; }); }
-async function hooks(K, o, place) {
-  if (place === 'hall') {
-    let hero = null; K.root.traverse(x => { if (x.userData.rrHero === 'dragon') hero = x; });
-    if (hero) { const d = await plug('dragon', K, [0, 0, 0], { parent: hero, gold: true }); if (d) for (const ch of [...hero.children]) if (ch !== d) ch.visible = false; }
-    const ty = (o.throneY ?? 9.5) + 0.9, t = await plug('throne', K, [0, ty, 0], { facing: -90 });
-    if (t) { hideIn(K, [-1.35, 1.35], [ty - 0.8, ty + 0.6], 4.2); t.visible = true; }
-  }
-  if (place === 'nightstreet') await plug('lantern', K, [-2.6, 6, 1.4], { lit: true });   // SH180: on the fence post by the road (hand|lantern is blocked)
-  if (place === 'farm' && o.night) await plug('lantern', K, [-3.95, -0.36, 2.1], { lit: true });   // SH150: the camp's lantern pole
+// L2: every jar head is the kit's sculpted dragon head (one build, cloned), the ball still in its mouth
+function jarDragons(K) {
+  const jar = K.props.jar; if (!jar?.userData.heads) return; let proto = null;
+  for (const { h, ball } of jar.userData.heads) { if (!h.visible) continue;
+    for (const ch of h.children) if (ch !== ball) ch.visible = false;
+    proto ||= builtGroup('castle/dragon-head'); const d = proto.clone(); d.children[0].position.set(0, 0, 0); d.rotation.y = Math.PI / 2;
+    const S = (h.children[0].geometry.parameters.radius || 0.16) / 0.16, s = 0.62 * S; d.scale.setScalar(s);
+    d.position.set(0.52 * S - 0.41 * s, -0.06 * S + 0.13 * s, 0); h.add(d); }   // its mouth on the ball (l2.js: the ball sits at 0.41, -0.13 of the head)
 }
+async function hooks(K, o, place) { if (L2) jarDragons(K); }
 const DRESS = {
   // the hall: Set3's floor in warm stone (not near white), the blue runner with its red border from the door to the throne step
   hall(K, o) {
@@ -208,14 +195,18 @@ const DRESS = {
   // SH070: the far mountains painted with snow, a painted town between the army and them
   balcony(K) {
     hideCones(K);
-    cardAt(K, [0, 330, -40], 520, 200, basicCard(range([0.62, 0.68, 0.84], { seed: 3, peaks: 5 })), [0, -7, 5]);
+    cardAt(K, [0, 330, -40], 520, 200, basicCard(rangeNoFog([0.55, 0.66, 0.9], { seed: 3, peaks: 5 })), [0, -7, 5]);
     cardAt(K, [0, 175, -16], 220, 40, basicCard(town({ wall: [0.95, 0.93, 0.9], roof: [0.36, 0.46, 0.7], seed: 7, n: 60 })), [0, -7, 5]);
   },
   // SH100: the feast on the table (bread, fruit, goblets), a painted cloth, a warm key on the near diner
   banquet(K) {
-    const bread = K.mat([1, 1, 1], 0.8, { map: tone([0.78, 0.5, 0.24], 71) }), fruit = K.mat([1, 1, 1], 0.6, { map: tone([0.82, 0.2, 0.16], 72) }), gm = K.mat([1, 1, 1], 0.4, { map: gold([0.85, 0.6, 0.2]), metal: 0.3 });
-    const r = rng(9); for (let y = -5.5; y <= 5.5; y += 0.8) { const x = (r() - 0.5) * 1.4; if (r() < 0.5) K.sphere([x, y, 0.93], 0.1, fruit, { seg: 14 }); else K.sphere([x, y, 0.92], 0.14, bread, { sz: 0.55, sx: 1.5, seg: 14 });
-      K.lathe([-x * 0.6, y + 0.3, 0.87], [[0, 0], [0.05, 0], [0.015, 0.03], [0.012, 0.1], [0.05, 0.14], [0.055, 0.2], [0, 0.17]], gm); }
+    const bread = K.mat([1, 1, 1], 0.8, { map: tone([0.78, 0.5, 0.24], 71) }), roast = K.mat([1, 1, 1], 0.7, { map: tone([0.6, 0.3, 0.14], 72) }), gm = K.mat([1, 1, 1], 0.4, { map: gold([0.85, 0.6, 0.2]), metal: 0.3 });
+    const r = rng(9), top = 0.87;
+    for (let y = -5.4; y <= 5.4; y += 1.2) { const x = (r() - 0.5) * 1.2;
+      K.cyl([x, y, top + 0.01], 0.2, 0.02, gm, { seg: 24 });                                          // a gold plate on the cloth
+      if (r() < 0.35) K.sphere([x, y, top + 0.02], 0.15, roast, { sz: 0.6, sx: 1.4, seg: 16 });       // a roast resting on it
+      else K.sphere([x, y, top + 0.02], 0.1, bread, { sz: 0.5, sx: 1.5, seg: 14 });                  // a loaf, its foot on the plate
+      K.lathe([-x * 0.6, y + 0.5, top], [[0, 0], [0.05, 0], [0.015, 0.03], [0.012, 0.1], [0.05, 0.14], [0.055, 0.2], [0, 0.17]], gm); }
     K.spot([-3.2, -6.5, 3.8], [-1.75, -2.2, 1.2], [1.0, 0.85, 0.65], 40, { angle: 22, pen: 0.7, dist: 12 });
     mark(K);
   },
@@ -230,14 +221,14 @@ const DRESS = {
   // SH130: the pink range painted behind the sun, grass along the slope in front
   hill(K) {
     hideCones(K); const M = kitMats(K);
-    cardAt(K, [0, 95, -10], 260, 70, basicCard(range([0.82, 0.5, 0.62], { seed: 5, snow: false, peaks: 5 })), [0, -9, 0.4]);
+    cardAt(K, [0, 95, -10], 260, 70, basicCard(rangeNoFog([0.82, 0.5, 0.62], { seed: 5, snow: false, peaks: 5 })), [0, -9, 0.4]);
     mark(K);
   },
   // SH140, SH190, SH220, SH230: the snowy peak and the range painted, trees, a painted castle town, grass at the lens
   farm(K, o) {
     hideCones(K); const M = kitMats(K); hideFarmCastle(K, o);
-    cardAt(K, [60, 232, -10], 230, 150, basicCard(range([0.74, 0.66, 0.8], { seed: 11, peaks: 1 })), [1, -10, 1.5]);
-    cardAt(K, [-40, 260, -10], 300, 90, basicCard(range([0.7, 0.66, 0.82], { seed: 12, peaks: 4 })), [1, -10, 1.5]);
+    cardAt(K, [60, 232, -10], 230, 150, basicCard(rangeNoFog([0.74, 0.66, 0.8], { seed: 11, peaks: 1 })), [1, -10, 1.5]);
+    cardAt(K, [-40, 260, -10], 300, 90, basicCard(rangeNoFog([0.7, 0.66, 0.82], { seed: 12, peaks: 4 })), [1, -10, 1.5]);
     cardAt(K, [0, 112, 0], 120, 28, basicCard(town({ seed: 17, n: 44 })), [0.4, -7.5, 2.2]);
     for (const [x, y, s] of [[7.5, 6, 1.6], [-8, 9, 1.8], [12, 14, 1.4], [-14, 16, 1.5], [4.5, 18, 1.2]]) tree(K, [x, y, 0], s, M);
     tufts(K, M, -5, 6, -3.2, [0.4, -7.5, 2.2], { seed: 7 }); tufts(K, M, -6, 6, -1.6, [0.4, -7.5, 2.2], { seed: 8, h: 0.3 });
@@ -245,20 +236,26 @@ const DRESS = {
   },
   farmNight(K, o) {
     hideCones(K); const M = kitMats(K, false); hideFarmCastle(K, o, false);
-    cardAt(K, [-30, 240, -10], 320, 110, basicCard(range([0.3, 0.32, 0.55], { seed: 12, peaks: 4 })), [2.2, -7.5, 1.7]);
+    cardAt(K, [-30, 240, -10], 320, 110, basicCard(rangeNoFog([0.3, 0.32, 0.55], { seed: 12, peaks: 4 })), [2.2, -7.5, 1.7]);
     cardAt(K, [0, 112, 0], 120, 28, basicCard(town({ wall: [0.42, 0.44, 0.66], roof: [0.25, 0.27, 0.48], win: '#ffb45a', seed: 17, n: 44 })), [2.2, -7.5, 1.7]);
     for (const [x, y, s] of [[7.5, 6, 1.6], [-8, 9, 1.8], [12, 14, 1.4]]) tree(K, [x, y, 0], s, M);
     tufts(K, M, -2, 6, -3.2, [2.2, -7.5, 1.7], { seed: 9 });
     mark(K);
   },
   // SH160: the night town painted beyond the bars
-  bars(K) { cardAt(K, [0, 34, 0], 70, 20, basicCard(town({ wall: [0.42, 0.44, 0.66], roof: [0.25, 0.27, 0.48], win: '#ffb45a', seed: 19, n: 40 })), [0, -4, 2.9]); mark(K); },
+  bars(K) {
+    let st = null; K.root.traverse(x => { const p = x.geometry?.parameters; if (x.isMesh && x.geometry.type === 'CylinderGeometry' && Math.abs(p.radiusTop - 1.5) < 1e-6 && Math.abs(p.height - 1) < 1e-6) { st = x.material; x.visible = false; } });
+    if (st) { const sp = new THREE.Shape(); sp.moveTo(-1.5, 5.25); sp.lineTo(1.5, 5.25); sp.lineTo(1.5, 4.2); sp.absarc(0, 4.2, 1.5, 0, Math.PI * 0.5, false); sp.lineTo(0, 5.25); sp.lineTo(-1.5, 5.25);
+      const sp2 = new THREE.Shape(); sp2.moveTo(-1.5, 4.2); sp2.absarc(0, 4.2, 1.5, Math.PI, Math.PI * 0.5, true); sp2.lineTo(-1.5, 5.25); sp2.lineTo(-1.5, 4.2);
+      for (const shp of [sp, sp2]) { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: 1, bevelEnabled: false }), st); m.position.set(0, 0, -1); K.add(m); } }   // the arch's corners: an open round top
+    cardAt(K, [-10, 70, -4], 160, 34, basicCard(rangeNoFog([0.28, 0.3, 0.55], { seed: 25, peaks: 4 })), [0, -4, 2.9]);
+    cardAt(K, [0, 34, 0], 70, 20, basicCard(town({ wall: [0.42, 0.44, 0.66], roof: [0.25, 0.27, 0.48], win: '#ffb45a', seed: 19, n: 40 })), [0, -4, 2.9]); mark(K); },
   // SH170: night hills painted beyond the wall walk
-  wallwalk(K) { hideCones(K); cardAt(K, [-20, 140, -6], 240, 34, basicCard(range([0.26, 0.3, 0.55], { seed: 21, snow: false, peaks: 5 })), [1.6, -2.5, 3.2]); mark(K); },
+  wallwalk(K) { hideCones(K); cardAt(K, [-20, 140, -6], 240, 34, basicCard(rangeNoFog([0.13, 0.15, 0.3], { seed: 21, snow: false, peaks: 5 })), [1.6, -2.5, 3.2]); mark(K); },
   // SH200: the range behind the falling palace, trees in front of the city
   ruins(K) {
     const M = kitMats(K);
-    cardAt(K, [0, 190, -10], 360, 110, basicCard(range([0.78, 0.68, 0.78], { seed: 23, peaks: 5 })), [0, -12, 5]);
+    cardAt(K, [0, 190, -10], 360, 110, basicCard(rangeNoFog([0.78, 0.68, 0.78], { seed: 23, peaks: 5 })), [0, -12, 5]);
     for (let i = 0; i < 14; i++) tree(K, [-40 + i * 6 + (i % 3), 30 + (i % 4) * 3, 0], 1.5, M);
     mark(K);
   },

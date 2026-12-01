@@ -10,6 +10,7 @@ import { loadGlb } from '/styles/stick-man/kit/sets/glb.js';
 import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';   // a skinned CC0 model keeps its own bones
 import { paintStone } from '/films/rick-remix/fixes.js';
 import { CANON } from '/films/rick-remix/canon.js';   // CANON:1 runs way c
+import { L2, l2Dragon, l2Throne, l2AirHall, l2AirStreet } from '/films/rick-remix/l2.js';   // ?try=L2:1 (l2.js, lane L2's kit assets); off: nothing changes
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 export const WAY = (QS.get('try') || '').split(',').map(x => x.split(':')).find(([k]) => k === 'SET3')?.[1] || globalThis.RR_SET3 || (CANON ? 'c' : null);   // RR_SET3: films/rick-set3c
@@ -286,6 +287,7 @@ function dragonHead(K, M, parent) {
 async function throneEnd(K, M, way, ty) {
   const G = way === 'c' ? M.goldDark : M.gold;
   if (way === 'b') { await piece(K, `${HERE}/blend/throne.glb`, [0, 0, 0], { raw: true }); }
+  else if (L2) l2Throne(K, ty);
   else {
     const tb = ty + 0.55;   // the back plate's back face
     ext(K, gableShape(2.3, 2.95, 0.85), 0.14, G, [0, tb, 0]);                                           // the gold back plate with its peak
@@ -420,7 +422,7 @@ export async function set3Hall(K, o, ty) {
     let head = null; d.traverse(o => { if (!head && o.isBone && /head/i.test(o.name)) head = o; });
     if (head) { g.updateMatrixWorld(true); const p = g.worldToLocal(head.getWorldPosition(new THREE.Vector3())); d.position.add(new THREE.Vector3(0.25, 0.05, 0).sub(p)); }
     K.sphere([0.46, 0, -0.1], 0.095, M.ball, { parent: g });
-  } else dragonHead(K, M, g);
+  } else if (L2) l2Dragon(K, g); else dragonHead(K, M, g);
   g.userData.rrHero = 'dragon';   // canon.js: an L2 dragon (?try=L2:dragon) hides this stand-in
   g.scale.setScalar(1.25);
   const jarG = K.props.jar; if (jarG) for (const ch of jarG.children) if (ch.isGroup && !ch.userData.hero) { const a = Math.atan2(-ch.position.z, ch.position.x) / DEG; if (Math.hypot(ch.position.x, ch.position.z) > 1.4 && HIDE_HEADS.some(i => Math.abs(((i * 45 - 90 - a) % 360 + 540) % 360 - 180) < 10)) ch.visible = false; }
@@ -442,6 +444,7 @@ export async function set3Hall(K, o, ty) {
   for (const [dy, w, hh] of [[0, 1.8, 0.75], [0.45, 1.3, 0.6], [-0.4, 1.2, 0.55]]) flames.push(billboard(K, [bz[0] + 0.05, bz[1] + dy, 0.26 + hh * 0.44], w, hh, M.flame));
   billboard(K, [bz[0], bz[1], 0.5], 2.6, 1.6, M.fireGlow); billboard(K, [bz[0] + 0.3, bz[1], 0.8], 3.6, 2.4, M.fireGlow);
   billboard(K, [5.0, 1.6, 1.8], 9, 6, M.haze);
+  if (L2) l2AirHall(K, ty + THRONE_BACK, bz);
   const fl = K.group([0, 0, 0]); K.anim('set3Fire', fl, f => { for (let i = 0; i < flames.length; i++) flames[i].scale.y = 1 + 0.18 * Math.sin(f * 0.7 + i * 1.7); });
   // the fire lights the dragon from below left; a warm rim from behind; the ball glows in the mouth
   K.point([0.5, 2.3, 0.55], [1.0, 0.62, 0.26], 9, 3.5);   // under the head, toward the camera: it lights the jaw, not the jar K.point([3.5, 0.2, 2.6], [1.0, 0.8, 0.5], 4, 7);
@@ -451,4 +454,4 @@ export async function set3Hall(K, o, ty) {
     if (x.geometry?.type === 'LatheGeometry' && x.parent === jarG2 && !x.material.userData.canon) { x.material = x.material.clone(); x.material.color.setRGB(0.48, 0.48, 0.5); } });
   return M;
 }
-export async function set3Street(K, o) { const M = r2Mats(K, await mats(K, WAY)); await castleNight(K, M, WAY); return M; }
+export async function set3Street(K, o) { const M = r2Mats(K, await mats(K, WAY)); await castleNight(K, M, WAY); if (L2) l2AirStreet(K); return M; }
