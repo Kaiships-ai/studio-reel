@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A3 export</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
+</head><body>
+<!-- p1q lane A3: the measured all-out assets as .glb (three's GLTFExporter), so stations/accept.mjs reads their height,
+     triangles and bytes from the file: window.__glb = { name: base64 } (a3export.mjs) -->
+<script type="module">
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { makeHandProp } from '#kit/cast/handprops.js';
+import '#kit/fx/allout-props.js';
+import { soldierParts } from '#kit/fx/allout-crowd.js';
+import { campfire } from '#kit/fx/allout-fire.js';
+const lin = c => new THREE.Color().setRGB(...c, THREE.SRGBColorSpace);
+// a shader material has no glTF form: the same geometry under a plain material of its own colour (what is measured is the shape)
+const plain = root => { root.traverse(o => { if (o.isPoints || o.isSprite || o.isLight || o.material?.blending === THREE.AdditiveBlending) o.visible = false; if (!o.isMesh) return;   // light (glow, pool, embers) is not the object
+  const m = o.material; if (m?.isShaderMaterial || m?.colorWrite === false) o.material = new THREE.MeshStandardMaterial({ color: m.uniforms?.uMid?.value || m.uniforms?.uOut?.value || 0xff8a30 });
+  if (o.material?.colorWrite === false || o.userData.contact) o.visible = false; }); return root; };
+const BUILD = {
+  spear: () => { const s = makeHandProp('spear'); s.position.set(0, 0.85, 0); const g = new THREE.Group(); g.add(s); return g; },
+  campfire: () => { const sc = new THREE.Group(), c = campfire(sc, { at: [0, 0, 0], size: 0.36, flame: 0.55 }); c.update(40); return plain(sc); },
+  soldier: () => { const g = new THREE.Group(); for (const P of soldierParts()) g.add(new THREE.Mesh(P.geo, new THREE.MeshStandardMaterial({ color: lin(P.color) }))); return g; },
+};
+try {
+  const out = {}, ex = new GLTFExporter();
+  for (const [name, f] of Object.entries(BUILD)) { const g = f(); g.updateMatrixWorld(true);
+    const buf = await ex.parseAsync(g, { binary: true, onlyVisible: true }); let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); out[name] = btoa(s); }
+  window.__glb = out;
+} catch (e) { console.error('A3EXPORT', e.message, e.stack); window.__glbError = e.message; }
+</script></body></html>

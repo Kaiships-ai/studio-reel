@@ -8,6 +8,7 @@ import { toonSky } from '/styles/stick-man/kit/sets/surfaces.js';
 import { paintStone, paintGround, paintCobble, toKitLook, smokeColumn, rubble } from '/films/rick-remix/fixes.js';
 import { set3Hall, set3Street, HIDE_HEADS } from '/films/rick-remix/set3.js';   // ?try=SET3:a|b|c (set3.js); off: nothing changes
 import { paintPlace, canonDress } from '/films/rick-remix/canon.js';   // ?try=CANON:1 (canon.js); off: nothing changes
+import { A3, a3Army, a3Sun, a3Camp, a3WallWalk, a3Ruins, a3Slide } from '/films/rick-remix/a3.js';   // ?try=ALLOUT:1 (a3.js); off: nothing changes
 
 export const SUN_DIR = [0.45, 0.6, -0.65], SUN_CENTER = [0, 2, 1], SUN_HALF = 14;
 export const MARKS = {}, PLACES = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-200, -200], [200, 200]]], COLLIDE = [];
@@ -97,11 +98,13 @@ function balcony(K, o) {
   const pz = -14, army = K.mat([0.18, 0.1, 0.1], 0.8), helm = K.mat([0.55, 0.55, 0.58], 0.5, { metal: 0.6 });
   K.box([-60, 2, pz - 0.2], [60, 140, pz], K.mat([0.7, 0.66, 0.6], 0.9, { map: SURF.plaster('#b6ad9f', 9), repeat: [8, 8] }), { r: 0 });
   K.box([-1.6, 2, pz], [1.6, 120, pz + 0.03], K.mat([0.7, 0.07, 0.07], 0.9), { r: 0 });
-  const geoB = new THREE.BoxGeometry(0.42, 0.9, 0.3), geoH = new THREE.SphereGeometry(0.17, 8, 6);
-  const N = 2600, mB = new THREE.InstancedMesh(geoB, army, N), mH = new THREE.InstancedMesh(geoH, helm, N), M = new THREE.Matrix4(); let k = 0;
-  for (let y = 8; y < 100 && k < N; y += 1.4) for (const sx of [-1, 1]) for (let x = 2.4; x < 15 && k < N; x += 0.9) { M.makeTranslation(sx * x, pz + 0.45, -y); mB.setMatrixAt(k, M); M.makeTranslation(sx * x, pz + 1.05, -y); mH.setMatrixAt(k, M); k++; }
-  mB.count = mH.count = k; K.root.add(mB); K.root.add(mH);
-  for (let y = 12; y < 100; y += 10) for (const sx of [-1, 1]) { K.cyl([sx * 15.5, y, pz + 2.5], 0.06, 5, K.mat([0.3, 0.22, 0.14], 0.6)); K.box([sx * 15.5, y, pz + 3.2], [sx * 15.5 + 0.9, y + 0.05, pz + 5], red); }
+  if (A3) a3Army(K, pz); else {   // ALLOUT: lane A3's soldiers and banners (a3.js) in place of the pins
+    const geoB = new THREE.BoxGeometry(0.42, 0.9, 0.3), geoH = new THREE.SphereGeometry(0.17, 8, 6);
+    const N = 2600, mB = new THREE.InstancedMesh(geoB, army, N), mH = new THREE.InstancedMesh(geoH, helm, N), M = new THREE.Matrix4(); let k = 0;
+    for (let y = 8; y < 100 && k < N; y += 1.4) for (const sx of [-1, 1]) for (let x = 2.4; x < 15 && k < N; x += 0.9) { M.makeTranslation(sx * x, pz + 0.45, -y); mB.setMatrixAt(k, M); M.makeTranslation(sx * x, pz + 1.05, -y); mH.setMatrixAt(k, M); k++; }
+    mB.count = mH.count = k; K.root.add(mB); K.root.add(mH);
+    for (let y = 12; y < 100; y += 10) for (const sx of [-1, 1]) { K.cyl([sx * 15.5, y, pz + 2.5], 0.06, 5, K.mat([0.3, 0.22, 0.14], 0.6)); K.box([sx * 15.5, y, pz + 3.2], [sx * 15.5 + 0.9, y + 0.05, pz + 5], red); }
+  }
   const city = K.mat([0.82, 0.78, 0.74], 0.85), roof = K.mat([0.35, 0.42, 0.62], 0.7), q = rng(7);
   for (let i = 0; i < 70; i++) { const x = (q() - 0.5) * 120, y = 105 + q() * 60, w = 4 + q() * 6, h = 4 + q() * 10; K.box([x, y, pz], [x + w, y + w, pz + h], city); K.cyl([x + w / 2, y + w / 2, pz + h + 1.6], w * 0.55, 3.2, roof, { r2: 0.05, seg: 4 }); }
   K.box([-12, 150, pz], [12, 162, pz + 28], city); for (const sx of [-1, 1]) { K.cyl([sx * 12, 156, pz + 18], 4, 36, city); K.cyl([sx * 12, 156, pz + 40], 5, 8, roof, { r2: 0.05 }); }
@@ -148,8 +151,8 @@ function hill(K) {
   // the slope rises to the right: a big tilted slab, the path along it
   const slope = new THREE.Mesh(new THREE.BoxGeometry(60, 0.4, 30), grass); slope.rotation.z = 0.22; slope.position.set(0, -0.2, -2); slope.receiveShadow = true; K.root.add(slope);
   // the sun with rays (a glowing disc low behind the hill), pink mountains
-  K.cyl([3, 40, 8], 4.5, 0.2, K.glow([1.0, 0.88, 0.55], 2.4), { axis: 'y', seg: 48 });
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; K.box([3 + Math.cos(a) * 5.5, 40.5, 8 + Math.sin(a) * 5.5], [3 + Math.cos(a) * 11 + 0.5, 40.6, 8 + Math.sin(a) * 11 + 0.5], K.glow([1.0, 0.8, 0.5], 1.0), { r: 0, cast: false }); }
+  if (A3) a3Sun(K); else K.cyl([3, 40, 8], 4.5, 0.2, K.glow([1.0, 0.88, 0.55], 2.4), { axis: 'y', seg: 48 });   // ALLOUT: the sun, its halo and rays (a3.js)
+  if (!A3) for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; K.box([3 + Math.cos(a) * 5.5, 40.5, 8 + Math.sin(a) * 5.5], [3 + Math.cos(a) * 11 + 0.5, 40.6, 8 + Math.sin(a) * 11 + 0.5], K.glow([1.0, 0.8, 0.5], 1.0), { r: 0, cast: false }); }
   for (let i = 0; i < 6; i++) K.cyl([-80 + i * 32, 90, 10], 22, 34, K.mat([0.82, 0.5, 0.6], 0.95), { r2: 1, seg: 6 });
   K.point([2, 20, 4], [1.0, 0.65, 0.4], 30, 40);
   const cx = -1.4, cz = Math.tan(0.22) * cx; const wood = K.mat([0.4, 0.25, 0.12], 0.7);
@@ -174,9 +177,9 @@ function farm(K, o, glow) {
   K.cyl([60, 230, 60], 60, 120, K.mat(night ? [0.3, 0.32, 0.5] : [0.78, 0.72, 0.84], 0.95), { r2: 1, seg: 7 }); K.cyl([60, 230, 112], 10, 16, K.mat([0.95, 0.94, 0.98], 0.9), { r2: 1, seg: 7 });
   // the camp: jar, campfire with pot, laundry line, lantern pole, a fence
   const j = jar(K, o.jarAt ?? [2.4, 1.2, 0], { dropped: o.dropped, phase: o.jarPhase, night, ballFrogs: o.ballFrogs }); K.prop('jar', j);
-  const fx = o.fireAt ?? [-1.6, 0.4]; for (let k = 0; k < 5; k++) K.box([fx[0] - 0.4 + k * 0.2, fx[1] - 0.05, 0], [fx[0] - 0.3 + k * 0.2, fx[1] + 0.05, 0.1], K.mat([0.35, 0.22, 0.12], 0.7));
-  if (!night) for (let k = 0; k < 3; k++) K.sphere([fx[0], fx[1], 0.25 + 0.12 * k], 0.2 - 0.05 * k, K.glow([1.0, 0.55 - 0.1 * k, 0.15], 2.2), { sz: 1.5 });
-  K.point([fx[0], fx[1] - 0.5, 0.8], [1.0, 0.6, 0.25], night ? 2 : 5, 6);
+  const fx = o.fireAt ?? [-1.6, 0.4]; if (A3) a3Camp(K, fx, night); else for (let k = 0; k < 5; k++) K.box([fx[0] - 0.4 + k * 0.2, fx[1] - 0.05, 0], [fx[0] - 0.3 + k * 0.2, fx[1] + 0.05, 0.1], K.mat([0.35, 0.22, 0.12], 0.7));
+  if (!night && !A3) for (let k = 0; k < 3; k++) K.sphere([fx[0], fx[1], 0.25 + 0.12 * k], 0.2 - 0.05 * k, K.glow([1.0, 0.55 - 0.1 * k, 0.15], 2.2), { sz: 1.5 });
+  if (!A3) K.point([fx[0], fx[1] - 0.5, 0.8], [1.0, 0.6, 0.25], night ? 2 : 5, 6);
   for (const dx of [-0.5, 0.5]) K.box([fx[0] + dx - 0.03, fx[1] - 0.03, 0], [fx[0] + dx + 0.03, fx[1] + 0.03, 1.3], K.mat([0.35, 0.22, 0.12], 0.7));
   K.box([fx[0] - 0.55, fx[1] - 0.02, 1.28], [fx[0] + 0.55, fx[1] + 0.02, 1.32], K.mat([0.35, 0.22, 0.12], 0.7)); K.cyl([fx[0], fx[1], 0.9], 0.25, 0.32, K.mat([0.15, 0.15, 0.16], 0.5, { metal: 0.6 }));
   K.box([-3.6, 2.2, 0], [-3.5, 2.3, 2.0], K.mat([0.35, 0.22, 0.12], 0.7)); K.box([-0.4, 2.2, 0], [-0.3, 2.3, 2.0], K.mat([0.35, 0.22, 0.12], 0.7)); K.box([-3.6, 2.24, 1.9], [-0.3, 2.26, 1.92], K.mat([0.3, 0.3, 0.3], 0.5));
@@ -186,6 +189,7 @@ function farm(K, o, glow) {
   // a tree at right
   K.cyl([6, 3, 1.5], 0.22, 3, K.mat([0.35, 0.24, 0.14], 0.8)); K.sphere([6, 3, 3.6], 1.6, K.mat(night ? [0.1, 0.2, 0.15] : [0.28, 0.46, 0.2], 0.9), { sz: 0.8 });
   if (night) K.sphere([-18, 120, 40], 4, K.glow([1, 0.98, 0.9], 2.2));
+  if (A3 && !night) a3Slide(K);   // ALLOUT: SH230's rock slide (a3.js)
   return sky;
 }
 function bars(K) {
@@ -207,7 +211,7 @@ function wallwalk(K) {
   K.box([-3.5, -10, 0], [-3, 30, 1.0], st, { r: 0 });
   K.cyl([-4.5, 6, 6], 2.2, 12, st, { seg: 24 }); K.cyl([-4.5, 6, 13.5], 2.6, 3, K.mat([0.3, 0.26, 0.45], 0.7), { r2: 0.05 });   // the tower
   K.card([-2.4, 5.0, 4], 0.6, 0.9, null, { emissive: 1 }); K.point([-2.2, 4.5, 4], [1, 0.7, 0.4], 4, 6);
-  K.cyl([2.8, 1, 1.6], 0.04, 0.6, K.mat([0.3, 0.2, 0.1], 0.6)); K.sphere([2.8, 1, 2.0], 0.1, K.glow([1, 0.6, 0.2], 2.4), { sz: 1.6 }); K.point([2.4, 0.6, 2.1], [1, 0.6, 0.25], 6, 7);
+  K.cyl([2.8, 1, 1.6], 0.04, 0.6, K.mat([0.3, 0.2, 0.1], 0.6)); if (A3) a3WallWalk(K); else { K.sphere([2.8, 1, 2.0], 0.1, K.glow([1, 0.6, 0.2], 2.4), { sz: 1.6 }); K.point([2.4, 0.6, 2.1], [1, 0.6, 0.25], 6, 7); }   // ALLOUT: a burning torch, the door's glow (a3.js)
   for (let i = 0; i < 6; i++) K.cyl([-60 + i * 30, 120, 6], 20, 24, K.mat([0.24, 0.28, 0.5], 0.95), { r2: 1, seg: 6 });
   return sky;
 }
@@ -233,7 +237,8 @@ function ruins(K, glow, o = {}) {
   // the palace collapsing: a broken shell and a pile of blocks; the dust column rises from it
   for (let i = 0; i < 60; i++) { const x = -10 + q() * 20, y = 62 + q() * 10, s = 1 + q() * 2.5; K.cube([x, y, s * 0.4 + q() * 3], [s, s, s], city, { rotZ: q() * 90 }); }
   K.box([-10, 66, 0], [-6, 70, 18], city); K.box([4, 66, 0], [8, 70, 11], city);
-  if (o.smoke) { smokeColumn(K, [0, 70, 4]); rubble(K, [0, 64], city); }   // SMOKE:1 (fixes.js)
+  if (A3) a3Ruins(K);   // ALLOUT: lane A3's sculpted column, dust, debris and rubble (a3.js)
+  else if (o.smoke) { smokeColumn(K, [0, 70, 4]); rubble(K, [0, 64], city); }   // SMOKE:1 (fixes.js)
   for (let i = 0; i < 30; i++) K.cyl([-80 + q() * 160, 0 + q() * 30, 3], 0.4, 6, K.mat([0.35, 0.25, 0.15], 0.8)) && K.sphere([-80 + q() * 160, q() * 30, 6], 2.2, K.mat([0.32, 0.5, 0.22], 0.9));
   return sky;
 }

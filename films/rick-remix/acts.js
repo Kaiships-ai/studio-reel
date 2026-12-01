@@ -6,11 +6,12 @@
 import '/styles/stick-man/kit/fx/make.js';
 import { STAND, BREATH } from '/styles/stick-man/kit/film.js';
 import { LOOKS_FILM } from '/styles/stick-man/kit/templates/worlds.js';
-import { INV, EMP, GRD, CRT } from '/films/rick-remix/cast.js';
+import { INV, EMP, GRD, CRT, BYS } from '/films/rick-remix/cast.js';
 import { FIX, CAP_LINE } from '/films/rick-remix/fixes.js';
 import { WAY as SET3 } from '/films/rick-remix/set3.js';
 import { CANON, CU_LENS, CU_KINDS, relens as relensTo } from '/films/rick-remix/canon.js';
 import { L2 } from '/films/rick-remix/l2.js';   // ?try=L2:1 (l2.js)
+import { A3 } from '/films/rick-remix/a3.js';   // ?try=ALLOUT:1 (a3.js)
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 // the defaults are each conflict's winner (CONFLICTS.md); ?try= overrides one
@@ -244,4 +245,15 @@ if (SET3) {
 if (CANON) for (const A of [HALL, ...ACTS]) {
   A.setOpts = { ...A.setOpts, canon: true };
   A.direct = A.direct.map(x => CU_KINDS.includes(x.intent) ? { ...x, cam: relensTo(x.cam, CU_LENS), to: x.to && relensTo(x.to, CU_LENS) } : x);
+}
+
+// ---- ALLOUT (p1q all-out lane A3, a3.js): the crowds and FX run every frame; SH050's guards carry the spear; SH120's
+// bystanders in brown and blue. Off: nothing below runs.
+if (A3) {
+  const run = (A, ...names) => { A.make = { ...(A.make || {}), ...Object.fromEntries(names.map(n => [n, { kind: 'ao_anim', prop: n }])) }; };
+  run(BALCONY, 'a3Army'); run(HILL, 'a3Sun'); run(FARM, 'a3Camp', 'a3Slide'); run(FARMNIGHT, 'a3Camp'); run(WALLWALK, 'a3Wall'); run(RUINS, 'smokeCol'); RUINS.beats = [];
+  for (const g of ['g1', 'g2']) HALL.anim[g] = HALL.anim[g].map((k, i) => (i === 0 ? { ...k, props: { R: 'spear' } } : k));
+  const spots = [[-1.8, -3.4, 40], [1.9, -3.0, -40], [-3.7, 1.5, 60], [3.5, 2.6, -60], [-2.7, 6.2, 25]];
+  GATE.cast = { inv: GATE.cast.inv, ...Object.fromEntries(BYS.map((p, i) => [`b${i}`, p.cast({ at: [spots[i][0], spots[i][1], 0], yaw: spots[i][2], expr: i % 2 ? 'grin' : 'laugh' })])) };
+  GATE.anim = { inv: GATE.anim.inv, ...Object.fromEntries(BYS.map((p, i) => [`b${i}`, [hold(800, { pos: [spots[i][0], spots[i][1]], yaw: spots[i][2], expr: 'laugh', look: 'camera' }), key(830 + 7 * i, { spine: { bend: -8 }, t: 8 }), key(852 + 7 * i, { spine: { bend: 4 }, t: 8 })]])) };
 }
