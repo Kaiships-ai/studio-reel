@@ -14,7 +14,7 @@ import { ROOT, readJson, words, core, key, covers, splitTop, slug } from './lib.
 import { loadPantry } from './pantry.mjs';
 
 const GARMENT = /\b(cap|hat|crown|helmet|robe|sash|armou?r|skirt|plume|shirt|coat|dress|cloak|boots?|gown|tunic|apron|scarf|tie)s?\b/;
-const LIGHTW = new Set(['light', 'highlight', 'pool', 'glow', 'spot', 'key', 'fill', 'rim', 'backlight', 'sconce', 'lamp', 'lit', 'sun', 'moon', 'moonlight', 'daylight', 'sunlight', 'candlelight', 'medium', 'backdrop', 'bright',
+const LIGHTW = new Set(['light', 'backlit', 'sunset', 'sunrise', 'highlight', 'pool', 'glow', 'spot', 'key', 'fill', 'rim', 'backlight', 'sconce', 'lamp', 'lit', 'sun', 'moon', 'moonlight', 'daylight', 'sunlight', 'candlelight', 'medium', 'backdrop', 'bright',
   'catch', 'specular', 'amber', 'cooler', 'warmer', 'shadow']);
 const DIRW = new Set(['left', 'right', 'below', 'above', 'top', 'front', 'frontal', 'behind', 'side', 'centre', 'center', 'overhead', 'from', 'round', 'walker', 'gate', 'back', 'sky', 'carpet', 'red', 'gold', 'hall', 'scale', 'focus']);
 const GENERIC_LIGHT = /\b(key|fill|rim|sun|moon|moonlight|daylight|sunlight|backlit|backlight|frontal|front light|top-left|top-front|soft)\b/;
@@ -66,7 +66,7 @@ export function needsOf(shot, bible) {
     }
   }
   const text = [shot.acting?.do, shot.purpose].join(' ').toLowerCase();
-  (shot.props || []).forEach((p, i) => { const it = item(p); add('prop', it.name, it.detail, 'storyboard', { hero: (shot.kind === 'insert' && i === 0) || core(it.name).some(w => words(text).includes(w)) }); });
+  (shot.props || []).forEach((p, i) => { const it = item(p); add(/\b(smoke|dust|cloud)\b/i.test(it.name) ? 'fx' : 'prop', it.name, it.detail, 'storyboard', { hero: (shot.kind === 'insert' && i === 0) || core(it.name).some(w => words(text).includes(w)) }); });
   for (const it of [...B.props, ...B.background]) add('prop', it.name, it.detail, 'bible');
   // a prop the cast holds is a hand prop, not a set prop
   for (const h of out.filter(n => n.cat === 'handprop')) { const i = out.findIndex(n => n.cat === 'prop' && key(n.name) === key(h.name)); if (i >= 0) { h.detail.push(...out[i].detail); out.splice(i, 1); } }
@@ -102,6 +102,36 @@ export function resolve(need, pantry, era, filmSrc) {
   return { status: 'missing', reason: `nothing in the pantry is a '${nc.join(' ')}'` };
 }
 
+// One real thing is one order line: 'brazier', 'brazier bowl', 'brazier flames' and 'brazier light' are one brazier;
+// 'castle', 'castle wall' and 'battlement wall' one castle. Lines of one class (objects: prop, hand prop, practical light;
+// sets; each other cat alone) share a thing when they share an anchor word: a core word that names two or more of the
+// class's lines. Of a line's anchors the first in the name wins ('castle wall' is a castle, 'brazier bowl' a brazier),
+// a place word last ('wall torch' is a torch). Wardrobe, cast, FX and look lines never merge (a topknot cap is not a
+// plumed cap). The merged line keeps every name, shot and detail, and the worst status.
+const CLASS = { prop: 'object', handprop: 'object', light: 'object', set: 'set', fx: 'fx' };
+const PLACE_WORD = new Set(['wall', 'side', 'ground', 'floor', 'top', 'end', 'room', 'body', 'foreground']);
+const ANCHOR_ALIAS = { crenellation: 'castle', battlement: 'castle', flame: 'fire' };
+const RANK = { missing: 0, blocked: 1, unproven: 2 }, CAT_RANK = { handprop: 0, prop: 1, light: 2 };
+export function mergeLines(lines) {
+  const cls = l => CLASS[l.cat] || `${l.cat}:${l.key}`, wordsOf = l => core(l.key).map(w => ANCHOR_ALIAS[w] || w);
+  const uses = new Map();
+  for (const l of lines) for (const w of new Set(wordsOf(l))) { const k = `${cls(l)}:${w}`; uses.set(k, (uses.get(k) || 0) + 1); }
+  const groups = new Map();
+  for (const l of lines) {
+    // a place word anchors only the line it heads: 'stone wall' and 'side walls' are walls, a 'wall hanging' is not
+    const ws = wordsOf(l), anchors = ws.filter(w => uses.get(`${cls(l)}:${w}`) >= 2 && (!PLACE_WORD.has(w) || w === ws.at(-1)));
+    const a = anchors.sort((x, y) => PLACE_WORD.has(x) - PLACE_WORD.has(y) || ws.indexOf(x) - ws.indexOf(y))[0];
+    const g = `${cls(l)}:${a || l.key}`; (groups.get(g) || groups.set(g, []).get(g)).push(l);
+  }
+  return [...groups.entries()].map(([g, ls]) => {
+    if (ls.length === 1) return { ...ls[0], names: [ls[0].name] };
+    const lead = [...ls].sort((x, y) => (CAT_RANK[x.cat] ?? 9) - (CAT_RANK[y.cat] ?? 9) || y.shots.length - x.shots.length)[0];
+    const worst = [...ls].sort((x, y) => RANK[x.status] - RANK[y.status])[0];
+    return { ...lead, key: g.split(':')[1], names: [...new Set(ls.map(l => l.name))], status: worst.status, reason: worst.reason,
+      shots: [...new Set(ls.flatMap(l => l.shots))].sort(), detail: [...new Set(ls.flatMap(l => l.detail))], hero: ls.some(l => l.hero) };
+  });
+}
+
 export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
   const SB = readJson(storyboard || path.join(filmDir, 'storyboard.json'));
   const bfile = bible || [path.join(filmDir, 'bible/WORLD.md'), path.join(filmDir, 'WORLD.md')].find(f => fs.existsSync(f));
@@ -116,7 +146,7 @@ export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
     L.shots.push(s.id); L.detail = [...new Set([...L.detail, ...n.detail])]; L.hero ||= n.hero; if (n.who) L.who = n.who; lines.set(k, L);
   }
   const head = l => core(l.key).pop();
-  const missing = [...lines.values()].sort((a, b) => b.shots.length - a.shots.length || a.key.localeCompare(b.key)).map((l, i) => ({
+  const missing = mergeLines([...lines.values()]).sort((a, b) => b.shots.length - a.shots.length || a.key.localeCompare(b.key)).map((l, i) => ({
     id: `M${String(i + 1).padStart(2, '0')}-${slug(l.key)}`, ...l,
     standIn: head(l) && new RegExp(`\\b${head(l)}`, 'i').test(filmSrc) ? 'the film builds its own (not in the pantry)' : null }));
   const counts = { shots: shots.length, needs: shots.reduce((t, s) => t + s.needs.length, 0) };

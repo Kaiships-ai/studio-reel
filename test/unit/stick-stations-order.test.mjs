@@ -126,3 +126,29 @@ test('bible reader: shot tables, palette rows, era', () => {
   const N = needsOf(SB.shots[2], B);
   assert.ok(N.some(n => n.cat === 'handprop' && n.name === 'lantern' && n.hero));
 });
+
+test('order sheet: one real thing is one line (brazier, its bowl, flames and light; castle and its battlement wall)', async () => {
+  const { mergeLines } = await import('../../styles/stick-man/stations/breakdown.mjs');
+  const L = (cat, name, key, shots, detail = []) => ({ cat, name, key, status: 'missing', reason: 'none', shots, detail, hero: false });
+  const lines = [L('prop', 'brazier', 'brazier', ['S1'], ['iron']), L('prop', 'brazier flames', 'brazier fire', ['S2']), L('prop', 'brazier bowl', 'brazier bowl', ['S2'], ['three legs']),
+    L('light', 'brazier light', 'brazier', ['S2']), L('prop', 'castle wall', 'castle wall', ['S3'], ['crenellations']), L('prop', 'battlement wall', 'crenellation wall', ['S4']),
+    L('prop', 'wall torches', 'wall torch', ['S3']), L('prop', 'torches', 'torch', ['S5']), L('prop', 'red wall hanging', 'wall hanging', ['S2']),
+    L('wardrobe', 'topknot cap', 'topknot cap', ['S1']), L('wardrobe', 'plumed cap', 'plumed cap', ['S4'])];
+  const M = mergeLines(lines), of = w => M.filter(l => l.names.some(n => n.includes(w)));
+  assert.equal(of('brazier').length, 1, 'four brazier lines are one');
+  assert.deepEqual(of('brazier')[0].shots, ['S1', 'S2']); assert.deepEqual(of('brazier')[0].detail, ['iron', 'three legs']);
+  assert.equal(of('brazier')[0].cat, 'prop', 'the object leads, its light rides on it');
+  assert.equal(of('castle').length, 1); assert.ok(of('castle')[0].names.includes('battlement wall'));
+  assert.equal(of('torch').length, 1, 'a wall torch is a torch'); assert.ok(!of('torch')[0].names.includes('castle wall'));
+  assert.equal(of('hanging')[0].names.length, 1, 'a wall hanging is not a wall');
+  assert.equal(of('cap').length, 2, 'two caps for two people stay two lines');
+  // control: the sheet with no merge keeps the duplicates (must fail the one-line check)
+  const raw = lines.map(l => ({ ...l, names: [l.name] }));
+  assert.throws(() => assert.equal(raw.filter(l => l.names.some(n => n.includes('brazier'))).length, 1), { name: 'AssertionError' });
+});
+
+test('order sheet: a backlight is the engine key, never an object to order', () => {
+  const B = { shots: {} }, N = needsOf({ id: 'S9', set: 'hill', props: [], light: 'backlit sunset, orange to purple, warm and glowing', cast: [] }, B);
+  const lights = N.filter(n => n.cat === 'light');
+  assert.equal(lights.length, 1); assert.equal(lights[0].generic, true); assert.equal(lights[0].practical, undefined);
+});
