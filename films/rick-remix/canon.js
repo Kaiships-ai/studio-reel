@@ -248,7 +248,8 @@ const DRESS = {
     cardAt(K, [-10, 70, -4], 160, 34, basicCard(rangeNoFog([0.28, 0.3, 0.55], { seed: 25, peaks: 4 })), [0, -4, 2.9]);
     cardAt(K, [0, 34, 0], 70, 20, basicCard(town({ wall: [0.42, 0.44, 0.66], roof: [0.25, 0.27, 0.48], win: '#ffb45a', seed: 19, n: 40 })), [0, -4, 2.9]); mark(K); },
   // SH170: night hills painted beyond the wall walk
-  wallwalk(K) { hideCones(K); cardAt(K, [-20, 140, -6], 240, 34, basicCard(rangeNoFog([0.13, 0.15, 0.3], { seed: 21, snow: false, peaks: 5 })), [1.6, -2.5, 3.2]); mark(K); },
+  wallwalk(K) { hideCones(K); K.point([1.3, -1.3, 2.5], [1.0, 0.8, 0.55], 7, 2.4);   // a wall lamp over the near guard's head (SH170 head contrast, review r1)
+    cardAt(K, [-20, 140, -6], 240, 34, basicCard(rangeNoFog([0.13, 0.15, 0.3], { seed: 21, snow: false, peaks: 5 })), [1.6, -2.5, 3.2]); mark(K); },
   // SH200: the range behind the falling palace, trees in front of the city
   ruins(K) {
     const M = kitMats(K);
