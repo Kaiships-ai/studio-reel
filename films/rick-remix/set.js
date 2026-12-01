@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createKit, SURF, rng, tex } from '/styles/stick-man/kit/sets/kit.js';
 import { farStage } from '/styles/stick-man/kit/sets/street.js';
 import { toonSky } from '/styles/stick-man/kit/sets/surfaces.js';
+import { paintStone, paintGround, paintCobble, toKitLook, smokeColumn, rubble } from '/films/rick-remix/fixes.js';
 
 export const SUN_DIR = [0.45, 0.6, -0.65], SUN_CENTER = [0, 2, 1], SUN_HALF = 14;
 export const MARKS = {}, PLACES = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-200, -200], [200, 200]]], COLLIDE = [];
@@ -117,12 +118,13 @@ function banquet(K, glow) {
   for (let y = -4; y <= 4; y += 4) { K.sphere([0.2, y, 0.98], 0.2, K.mat([0.6, 0.3, 0.1], 0.5), { sz: 0.6, sx: 1.4 }); K.cyl([0.2, y, 0.88], 0.32, 0.03, K.mat([0.8, 0.8, 0.78], 0.3, { metal: 0.6 })); }
   K.point([0, 2, 4], [1.0, 0.75, 0.5], 14, 14); K.point([-3, -4, 3], [1.0, 0.72, 0.45], 8, 10);
 }
-function gate(K) {
+function gate(K, o = {}) {
+  const P = !!o.paint;   // PAINT:1 painted surfaces (fixes.js)
   const sky = toonSky(K, { zenith: '#6fa6e6', mid: '#a7cdf0', horizon: '#eef4f8', clouds: 12 });
-  const wallM = K.mat([1, 1, 1], 0.9, { map: SURF.brick('#cfc6b8', '#a39a8c'), repeat: [6, 3] }), stone = K.mat([0.8, 0.77, 0.72], 0.85);
-  K.box([-60, -30, -0.2], [60, 80, 0], K.mat([0.62, 0.5, 0.36], 0.95, { map: SURF.plaster('#a08868', 5), repeat: [10, 10] }), { r: 0 });
+  const wallM = K.mat([1, 1, 1], 0.9, { map: P ? paintStone([0.86, 0.82, 0.76]) : SURF.brick('#cfc6b8', '#a39a8c'), repeat: [6, 3] }), stone = K.mat([0.8, 0.77, 0.72], 0.85);
+  K.box([-60, -30, -0.2], [60, 80, 0], K.mat(P ? [1, 1, 1] : [0.62, 0.5, 0.36], 0.95, { map: P ? paintGround([0.55, 0.62, 0.32], { seed: 6 }) : SURF.plaster('#a08868', 5), repeat: [10, 10] }), { r: 0 });
   // road with ruts toward the gate
-  K.box([-2.2, -30, 0], [2.2, 12, 0.01], K.mat([0.72, 0.6, 0.44], 0.95), { r: 0 });
+  K.box([-2.2, -30, 0], [2.2, 12, 0.01], K.mat(P ? [1, 1, 1] : [0.72, 0.6, 0.44], 0.95, P ? { map: paintGround([0.78, 0.66, 0.48]), repeat: [1, 6] } : {}), { r: 0 });
   // the wall, the arch, two towers
   const wy = 12; K.box([-30, wy, 0], [-2.2, wy + 2, 9], wallM, { r: 0 }); K.box([2.2, wy, 0], [30, wy + 2, 9], wallM, { r: 0 }); K.box([-2.2, wy, 5.4], [2.2, wy + 2, 9], wallM, { r: 0 });
   K.cyl([0, wy, 5.4], 2.2, 2, wallM, { axis: 'y', seg: 32, open: true });
@@ -207,10 +209,11 @@ function wallwalk(K) {
   for (let i = 0; i < 6; i++) K.cyl([-60 + i * 30, 120, 6], 20, 24, K.mat([0.24, 0.28, 0.5], 0.95), { r2: 1, seg: 6 });
   return sky;
 }
-function nightstreet(K) {
+function nightstreet(K, o = {}) {
+  const P = !!o.paint;   // PAINT:1 painted surfaces (fixes.js)
   const sky = toonSky(K, { zenith: '#101c4a', mid: '#2a3f7c', horizon: '#4a5f9a', clouds: 4, stars: 200, moon: true });
-  const st = K.mat([0.55, 0.52, 0.62], 0.85, { map: SURF.brick('#7e7896', '#545070'), repeat: [8, 3] });
-  K.box([-20, -10, -0.2], [20, 30, 0], K.mat([0.32, 0.34, 0.48], 0.4, { map: SURF.tiles('#5a5c78', '#3c3e58'), repeat: [14, 14] }), { r: 0 });
+  const st = K.mat(P ? [1, 1, 1] : [0.55, 0.52, 0.62], 0.85, { map: P ? paintStone([0.62, 0.6, 0.78], { seed: 12 }) : SURF.brick('#7e7896', '#545070'), repeat: [8, 3] });
+  K.box([-20, -10, -0.2], [20, 30, 0], K.mat(P ? [1, 1, 1] : [0.32, 0.34, 0.48], 0.4, { map: P ? paintCobble([0.5, 0.52, 0.7]) : SURF.tiles('#5a5c78', '#3c3e58'), repeat: [14, 14] }), { r: 0 });
   K.box([-20, 8, 0], [20, 9.5, 5.5], st, { r: 0 }); for (let x = -20; x < 20; x += 1.2) K.box([x, 8, 5.5], [x + 0.7, 9.5, 6.2], st);
   for (const x of [-7, 0.2, 7]) { K.cyl([x, 10, 5], 1.6, 10, st, { seg: 20 }); K.cyl([x, 10, 11], 2.0, 2.4, K.mat([0.25, 0.25, 0.42], 0.7), { r2: 0.05 }); K.card([x, 8.35, 6.5], 0.5, 0.7, null, { emissive: 1 }); }
   for (const x of [-4, 3.5]) { K.box([x - 0.9, 7.85, 0], [x + 0.9, 8.0, 2.6], K.mat([0.4, 0.24, 0.12], 0.7)); K.cyl([x, 7.9, 2.6], 0.9, 0.1, K.mat([0.4, 0.24, 0.12], 0.7), { axis: 'y' }); K.point([x, 7.3, 3.2], [1, 0.65, 0.35], 4, 5); }
@@ -218,7 +221,7 @@ function nightstreet(K) {
   K.sphere([-6, 50, 22], 3, K.glow([1, 0.98, 0.9], 2.2));
   return sky;
 }
-function ruins(K, glow) {
+function ruins(K, glow, o = {}) {
   const sky = toonSky(K, { zenith: '#d8a070', mid: '#ecc49a', horizon: '#f6dcb8', clouds: 6 });
   K.box([-120, -40, -0.2], [120, 200, 0], K.mat([0.62, 0.62, 0.3], 0.95, { map: SURF.plaster('#8e9450', 4), repeat: [20, 20] }), { r: 0 });
   const city = K.mat([0.92, 0.82, 0.72], 0.85), roof = K.mat([0.7, 0.42, 0.4], 0.7), q = rng(13);
@@ -227,6 +230,7 @@ function ruins(K, glow) {
   // the palace collapsing: a broken shell and a pile of blocks; the dust column rises from it
   for (let i = 0; i < 60; i++) { const x = -10 + q() * 20, y = 62 + q() * 10, s = 1 + q() * 2.5; K.cube([x, y, s * 0.4 + q() * 3], [s, s, s], city, { rotZ: q() * 90 }); }
   K.box([-10, 66, 0], [-6, 70, 18], city); K.box([4, 66, 0], [8, 70, 11], city);
+  if (o.smoke) { smokeColumn(K, [0, 70, 4]); rubble(K, [0, 64], city); }   // SMOKE:1 (fixes.js)
   for (let i = 0; i < 30; i++) K.cyl([-80 + q() * 160, 0 + q() * 30, 3], 0.4, 6, K.mat([0.35, 0.25, 0.15], 0.8)) && K.sphere([-80 + q() * 160, q() * 30, 6], 2.2, K.mat([0.32, 0.5, 0.22], 0.9));
   return sky;
 }
@@ -252,13 +256,14 @@ export async function build(stage, o = {}) {
   if (P === 'hall') hall(K, o, glow);
   else if (P === 'balcony') balcony(K, o);
   else if (P === 'banquet') banquet(K, glow);
-  else if (P === 'gate') gate(K);
+  else if (P === 'gate') gate(K, o);
   else if (P === 'hill') hill(K);
   else if (P === 'farm') farm(K, o, glow);
   else if (P === 'bars') bars(K);
   else if (P === 'wallwalk') wallwalk(K);
-  else if (P === 'nightstreet') nightstreet(K);
-  else if (P === 'ruins') ruins(K, glow);
+  else if (P === 'nightstreet') nightstreet(K, o);
+  else if (P === 'ruins') ruins(K, glow, o);
   else if (P === 'jarin') jarIn(K, glow);
+  if (o.paint) toKitLook(K.root);   // PAINT:1 the kit's toon ramp and ink on this place's set (fixes.js)
   return { props: K.props };
 }

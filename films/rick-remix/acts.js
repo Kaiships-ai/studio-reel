@@ -7,6 +7,7 @@ import '/styles/stick-man/kit/fx/make.js';
 import { STAND, BREATH } from '/styles/stick-man/kit/film.js';
 import { LOOKS_FILM } from '/styles/stick-man/kit/templates/worlds.js';
 import { INV, EMP, GRD, CRT } from '/films/rick-remix/cast.js';
+import { FIX, CAP_LINE } from '/films/rick-remix/fixes.js';
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 // the defaults are each conflict's winner (CONFLICTS.md); ?try= overrides one
@@ -209,3 +210,11 @@ if (READ.SH050 === 'fly') { const k = at('SH050'); HALL.direct[k] = { ...HALL.di
 // C5 hold length, SH210 (rick's 6.9 s take): 'static' = PREPRO T2 read as a held frame (no move, the cap waived by a reason);
 //    the default is the moving long take (push, orbit) that satisfies both the 4.5 s hold cap and cutgate's 6.5 s take
 if (READ.SH210 === 'static') JARIN.direct = [{ ...JARIN.direct[0], to: undefined, move: undefined, hold: 'C5 reading A: one held frame' }];
+
+// ---- matrix fixes (fixes.js, MATRIX.md): opt-in, ?try=CAP:1 | PAINT:1 | FRAME:1 | SMOKE:1 (HAT:1 is in cast.js)
+if (FIX.CAP) HALL.lines = [CAP_LINE];   // R1's lines carry the film's captions (engine/play.js createCaptions); words in vo/words.json
+if (FIX.PAINT) { GATE.setOpts = { ...GATE.setOpts, paint: true }; STREET.setOpts = { ...STREET.setOpts, paint: true }; }
+// SH170 as rick frames it: a high camera close behind the near guard's right shoulder, the guard big at lower right, the walk
+// running away to the lit tower door at upper left
+if (FIX.FRAME) WALLWALK.direct = [shot('SH170', 1208, 'cut', 0, 'ms', C([1.75, -1.9, 2.25], [-0.7, 4.5, 1.65], 24), C([1.72, -1.75, 2.25], [-0.7, 4.5, 1.65], 24), 1214, 1309, 'linear')];
+if (FIX.SMOKE) { RUINS.make = { smokeCol: { kind: 'ao_anim', prop: 'smokeCol' } }; RUINS.beats = []; RUINS.setOpts = { ...RUINS.setOpts, smoke: true }; }

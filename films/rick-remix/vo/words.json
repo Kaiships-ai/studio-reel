@@ -1,1 +1,1 @@
-[{"line":"x","i":0,"word":"still","t0":0,"t1":0.5,"est":true}]
+[{"line": "x", "i": 0, "word": "still", "t0": 0, "t1": 0.5, "est": true}, {"line": "cap", "i": 0, "word": "the", "t0": 2.55, "t1": 2.62}, {"line": "cap", "i": 1, "word": "emperor,", "t0": 2.64, "t1": 3.0}, {"line": "cap", "i": 2, "word": "another.", "t0": 34.95, "t1": 35.5}]
