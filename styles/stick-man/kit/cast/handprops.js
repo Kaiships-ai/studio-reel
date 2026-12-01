@@ -14,6 +14,9 @@ function solid(geo, col, o = {}) {
   const m = inkSolid(geo, toon(col, { sheen: 0.25, rough: 0.5, ...o }), INK_T); m.layers.enable(1); return m;
 }
 const cyl = (r0, r1, h, n = 24) => new THREE.CylinderGeometry(r0, r1, h, n);
+let HALO = null;   // a soft radial glow, drawn once: grey and opaque, since an alphaMap reads green
+const haloTex = () => HALO || (HALO = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.2, '#777'); g.addColorStop(0.55, '#1c1c1c'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })());
 
 export const BUILD = {
   cup() {                                                       // a mug: the fist round its middle, handle out the side
@@ -127,13 +130,17 @@ export const BUILD = {
     const knob = solid(new THREE.SphereGeometry(0.012, 8, 6), brass); knob.position.y = top + 0.064; g.add(knob);
     for (const y of [top, bot]) { const band = solid(new THREE.BoxGeometry(0.11, 0.014, 0.11), iron); band.position.y = y; g.add(band); }
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const post = solid(cyl(0.0055, 0.0055, Hb, 6), iron); post.position.set(x * 0.05, top - Hb / 2, z * 0.05); g.add(post); }
-    const pane = toon([1.0, 0.74, 0.36], { sheen: 0.1 }); pane.emissive = lin(1.1, 0.68, 0.22);
+    const pane = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 0.5, 0.1) }); pane.userData.noToon = true;   // lit from inside: never shaded
     for (let k = 0; k < 4; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.092, Hb - 0.016, 0.004), pane), a = k * Math.PI / 2; p.position.set(0.05 * Math.sin(a), top - Hb / 2, 0.05 * Math.cos(a)); p.rotation.y = a; g.add(p); }
     const foot = solid(new THREE.CylinderGeometry(0.06, 0.07, 0.02, 4), brass); foot.rotation.y = Math.PI / 4; foot.position.y = bot - 0.017; g.add(foot);
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.55), blending: THREE.AdditiveBlending, depthWrite: false }));
-    flame.scale.y = 1.6; flame.position.y = bot + 0.07; g.add(flame);
+    flame.scale.y = 1.6; flame.position.y = bot + 0.07; Object.assign(flame.userData, { noInk: true, noPrepass: true }); g.add(flame);
     const lamp = new THREE.PointLight(new THREE.Color(1, 0.66, 0.3), 3.0, 3.5, 2); lamp.position.y = bot + 0.07; g.add(lamp);
-    g.userData = { mode: 'up', grip: [0, -0.002, 0], mass: 0.9 }; return g;
+    // its glow: an additive halo round the body (not a drawn solid: kit/props/drawn.js leaves it out of the grip measure)
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.5, 0.15), alphaMap: haloTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }));
+    halo.position.y = top - Hb / 2; halo.renderOrder = 5; Object.assign(halo.userData, { noInk: true, noPrepass: true }); g.add(halo);   // no ink ring, no normal edge
+    const q = new THREE.Quaternion(); halo.onBeforeRender = (r, sc, cam) => { halo.parent.getWorldQuaternion(q); halo.quaternion.copy(q.invert().multiply(cam.quaternion)); halo.updateMatrixWorld(); };   // faces the camera
+    g.userData = { mode: 'up', grip: [0, -0.002, 0], mass: 0.9, lamp: { r: 1.4, color: [1, 0.66, 0.3] } }; return g;   // lamp: kit/look/atmosphere.js lays its pool
   },
   photo() {                                                      // a framed photo 25 x 30 cm, held up by its sides, the picture out
     const g = new THREE.Group(), Wf = 0.25, Hf = 0.30, D = 0.022;
