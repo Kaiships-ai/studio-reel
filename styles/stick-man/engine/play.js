@@ -17,7 +17,7 @@ const FOCUS_N = 12, PUPIL_K = 1.6, TURN_BLINK = 0.6, STYLE_TURN_BLINK = 0.8, TUR
 // per-key face options (acting.js changeClass) carried from a beat or an anim key onto its expression key
 const faceOpts = k => Object.fromEntries(['take', 'small', 'exprSpeed', 'cut'].filter(n => k[n] != null).map(n => [n, k[n]]));
 import { createCamera } from './camera.js';
-import { pointVis, foldVis, opaque } from './visible.js';
+import { pointVis, foldVis, opaque, castSet } from './visible.js';
 import { planShots } from './shotplan.js';
 import { createCaptions } from './captions.js';
 import { createOverlays } from './overlays.js';
@@ -791,6 +791,8 @@ async function buildAct(R, X) {
     out.cross = [];
     const live = new Set(actors.filter(a => a.S.root.visible).map(a => a.S.root)), heldO = new Set(tracked.filter(([id]) => held.has(id)).map(([, o]) => o));
     const skip = x => { if (!opaque(x)) return true; for (let q = x.object; q; q = q.parent) if (live.has(q) || heldO.has(q)) return true; return false; };
+    // (the ray against the set only, engine/visible.js castSet: each figure's skinned meshes were cast for every other figure's
+    // points, 183 ms a frame with 9 people, P1 A1 r1; the hit kept is the same)
     const now = {}, wp = o => o.getWorldPosition(new THREE.Vector3());
     for (const a of actors) { if (!a.S.root.visible) continue;
       const l = a.S.rigWorld(), mid = (u, v) => toThree(...u.map((x, i) => (x + v[i]) / 2));
@@ -803,7 +805,7 @@ async function buildAct(R, X) {
     if (crossPrev?.f === f - 1) for (const [k, p] of Object.entries(now)) {
       const q = crossPrev.pts[k]; if (!q) continue; const d = p.distanceTo(q); if (d < 1e-4) continue;
       crossRay.set(q, p.clone().sub(q).divideScalar(d)); crossRay.near = 0; crossRay.far = d; crossRay.camera = stage.camera;
-      const h = crossRay.intersectObject(stage.scene, true).find(x => !skip(x) && !moved(x.object));
+      const h = castSet(crossRay, stage.scene, o => live.has(o) || heldO.has(o)).find(x => !skip(x) && !moved(x.object));
       if (h) out.cross.push({ what: k, through: h.object.name || h.object.parent?.name || 'set', d: +d.toFixed(3), at: toB(h.point).map(x => +x.toFixed(3)) });
     }
     crossPrev = { f, pts: now, where };
@@ -966,6 +968,15 @@ export async function boot({ film, width, height, catalog = null }) {
       const u = ablate(stage, ABL, o.grade, lights); try { return r0({ ...o, grade: u.grade }); } finally { u.undo(); } }; }
   try { await document.fonts.load('900 100px InterReel'); } catch { /* falls back to the system sans */ }
   const cap = createCaptions({ words, lines: [...R1.lines, ...(R2?.lines || [])], fps, width, height, mode: R1.captions?.mode });
+  // ?sil=1 (the silhouette test, P1 A1 r1): every figure flat black on white, nothing else drawn, no post and no captions, so a
+  // viewer names each person's role from its shape alone (body, height, hat, garment). A diagnostic: no film sets it
+  if (new URLSearchParams(globalThis.location?.search || '').get('sil') === '1') { const ink = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide }), white = new THREE.Color(1, 1, 1);
+    cap.canvas.style.display = 'none';
+    stage.render = () => { const t0 = performance.now(), sc = stage.scene, undo = [], fig = o => { for (let q = o; q; q = q.parent) if (q.userData?.stick) return true; return false; };
+      sc.traverse(o => { if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite)) return; if (fig(o)) { undo.push([o, 'material', o.material]); o.material = ink; } else { undo.push([o, 'visible', o.visible]); o.visible = false; } });
+      const bg = sc.background, fog = sc.fog; sc.background = white; sc.fog = null;
+      stage.renderer.setRenderTarget(null); stage.renderer.render(sc, stage.camera);
+      sc.background = bg; sc.fog = fog; for (const [o, k, v] of undo) o[k] = v; return performance.now() - t0; }; }
   const X = { stage, words, fps, F0, F1, width, height, cap, glasses: R1.glasses, directDrift: R1.directDrift, travelWhoosh: R1.travelWhoosh }, bg0 = stage.scene.background;
   const defs = [{ ...R1, name: R1.name || 'lobby', show: R1.show || [{ from: R1.frames[0] }] }, ...(R2?.acts || [])];
   for (const am of R2?.amend || []) { const d = defs.find(x => x.name === am.act); d.shots = [...d.shots, ...(am.shots || [])]; d.beats = [...d.beats, ...(am.beats || [])]; }

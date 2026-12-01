@@ -66,3 +66,14 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `kit/templates/pantry.js` (`ROLES`, the Quầy's job look first) that the fits table holds for its clips, and an act whose
   lines ask for a crowd gets `CROWD_N` people at the back dressed from `CROWDS[crowd]` in turn. Proof: the reel files hold a
   `person(` per role and crowd member, the roles' ids in the acts' casts, and the frames show the job outfits.
+  Round 1 (same layers): a look whose clip the fits table blocks plays the first passing stand-in of the same beat
+  (`STAND_INS` in `oneline-plan.mjs`: a clap becomes a wave, a run a walk, a jump a surprise), so the job looks reach the
+  screen; a named role walks in from the side 3 s before the line that names it and out on the first line that does not;
+  the crowd is 4 standers in a back row plus 4 walkers crossing behind the lead (lanes y 1.35 and 2.0); the rows and the
+  render run side by side. Proof: `reel.js` / `reel2.js` play no clip the person's `person(` list leaves out, a role's keys
+  read stand off, walk in, its line, walk out; `oneline.json` stages show `rows+render`.
+- The dbg rows' `cross` ray (`engine/play.js`) is cast with `castSet` (`engine/visible.js`): hidden subtrees, shown figures
+  and held props are never cast, so the rows stage no longer grows with people x people (150 frames with 9 people: 37.8 s ->
+  13.9 s, the rows equal but for the random light ids). Proof: `test/unit/stick-cast-set.test.mjs`.
+- `reel.html?…&sil=1` (`shot.mjs --query sil=1`): every figure flat black on white, nothing else drawn, no captions: the
+  silhouette test of who is who.

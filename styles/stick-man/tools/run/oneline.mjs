@@ -14,7 +14,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { run } from '../../../../kit/env.mjs';
+import { run, start } from '../../../../kit/env.mjs';
 import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
@@ -124,8 +124,20 @@ stage('mix', () => {
 
 // ---- rows, render, sheet
 const SHOT = path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), MP4 = path.join(FILM, 'renders', `${slug}_draft_${W}.mp4`);
-stage('rows', () => node([SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')]));
-stage('render', () => node([SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', String(W), '--h', String(H), '--pad-audio', '1'], 540000));
+const ROWS = [SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')], RENDER = [SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', String(W), '--h', String(H), '--pad-audio', '1'];
+if (WO.roles) {   // roles layer (P1 A1 r1): the rows and the render read only the film's files, so they run side by side (wall: the longer one)
+  const t = Date.now(); console.log('[oneline] rows + render (side by side) ...');
+  const go = (name, args, ms) => new Promise(res => { const t0 = Date.now(), c = start('node', args, { stdio: ['ignore', 'pipe', 'pipe'] }); let err = '';
+    c.stderr.on('data', d => { err = (err + d).slice(-4000); }); c.stdout.resume(); const k = setTimeout(() => c.kill('SIGTERM'), ms);
+    c.on('close', code => { clearTimeout(k); LOG.stages[name] = +((Date.now() - t0) / 1000).toFixed(1); res(code ? `${name}: ${err.trim().split('\n').slice(-6).join('\n')} (exit ${code})` : null); }); });
+  const bad = (await Promise.all([go('rows', ROWS, 300000), go('render', RENDER, 540000)])).filter(Boolean);
+  LOG.stages['rows+render'] = +((Date.now() - t) / 1000).toFixed(1); save();
+  if (bad.length) { LOG.failed = { stage: 'rows+render', error: bad.join('\n').slice(0, 2000) }; save(); console.error(`[oneline] rows + render failed: ${bad.join('\n')}`); process.exit(2); }
+  console.log(`[oneline] rows ${LOG.stages.rows} s, render ${LOG.stages.render} s, side by side ${LOG.stages['rows+render']} s`);
+} else {
+  stage('rows', () => node(ROWS));
+  stage('render', () => node(RENDER, 540000));
+}
 const SHEET = path.join(FILM, 'renders', 'contact.jpg');
 stage('sheet', () => {
   const mids = plan.lines.map(l => { const p = B.promises.find(x => x.line === l.id && x.f != null) || B.promises.find(x => x.line === l.id); return p.f != null ? Math.min(p.f + 14, p.frames[1] - 1) : Math.round((p.frames[0] + p.frames[1]) / 2); });

@@ -237,7 +237,7 @@ test('cast and pantry layers (opt-in, P1q): the people are person()s whose every
 });
 
 test('roles layer (opt-in, P1 A1): the script names the lead\'s role, 2-4 roles and a crowd kind; each person is the role\'s first look the fits table holds for its clips; a crowd only where a line asks; without it the draft is byte for byte the same', async () => {
-  const { castOf, roleById, crowdOf, CROWD_N, castFaults } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const { castOf, roleById, crowdOf, walkersOf, CROWD_N, CROWD_WALK, castFaults, standIns, STAND_INS, REACT_AT, ENTER_M } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
   const { personKey, pair, refused, shapeOf } = await import('../../styles/stick-man/kit/cast/compat.js');
   const { expand } = await import('../../styles/stick-man/kit/cast/wardrobe.js');
   const { ROLES, CROWDS, ROLE_NAMES } = await import('../../styles/stick-man/kit/templates/pantry.js');
@@ -252,8 +252,21 @@ test('roles layer (opt-in, P1 A1): the script names the lead\'s role, 2-4 roles 
   assert.match(validate({ ...P, lead: undefined, lines: P.lines }, F, { hero: true, roles: true }).join('\n'), /no cast block/);
   const ids = d => Object.keys(d.cast).sort();
   assert.deepEqual(ids(R.data[1]), ['doctor', 'police', 'you'], 'the roles a line names stand beside the lead');
-  assert.deepEqual(ids(R.data[2]), ['c1', 'c2', 'c3', 'c4', 'c5', 'chef', 'you'], 'the crowd only in the act whose lines ask for it');
-  assert.ok(R.data[0].cast.c1 == null && Object.keys(R.data[2].cast).filter(k => /^c\d$/.test(k)).length === CROWD_N);
+  assert.deepEqual(ids(R.data[2]), ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'chef', 'you'], 'the crowd only in the act whose lines ask for it');
+  assert.ok(R.data[0].cast.c1 == null && Object.keys(R.data[2].cast).filter(k => /^c\d$/.test(k)).length === CROWD_N + CROWD_WALK.length);
+  // round 1: a role is there only round its line: it waits off to the side, walks in before its line, walks out after it
+  const dk = R.data[1].anim.doctor, at = [REACT_AT[0][0], +(-0.6 + REACT_AT[0][1]).toFixed(2)], line5 = R.storyboard.lines[4];
+  assert.deepEqual(dk.map(k => k.clip.split('_')[1]), ['Stand', 'Walk', ...dk.slice(2, -1).map(k => k.clip.split('_')[1]), 'Walk'], 'off, in, its line, out');
+  assert.deepEqual([dk[0].pos, dk[1].to, dk.at(-1).pos, dk.at(-1).to], [[+(at[0] + ENTER_M).toFixed(2), at[1]], at, at, [+(at[0] + ENTER_M).toFixed(2), at[1]]]);
+  assert.ok(dk[1].f < dk[2].f && dk.at(-1).f > dk[2].f && line5);
+  // half the crowd or more walks across the act
+  const crowd = Object.entries(R.data[2].anim).filter(([k]) => /^c\d$/.test(k)), walking = crowd.filter(([, ks]) => ks.some(k => k.clip === 'Move_Walk_Fwd_Loop' && k.to));
+  assert.ok(walking.length * 2 >= crowd.length, `${walking.length} of ${crowd.length} crowd people walk`);
+  // a look whose clip the table blocks plays a stand-in of the same beat that passes, never the blocked clip
+  const doc = ROLES.doctor[0], sw = standIns(doc, ['Gest_Clap_Loop', 'Idle_Stand_Loop']);
+  assert.deepEqual(sw, { Gest_Clap_Loop: 'Gest_Wave_Loop', Idle_Stand_Loop: 'Idle_Stand_Loop' }, 'the doctor coat claps into its arm (6.7 mm): it waves');
+  assert.equal(standIns({ outfit: ['job:worker'], hair: ['crop', [0, 0, 0]] }, ['React_Surprise_Once']), null, 'the hi-vis vest has no passing surprise or startle: no stand-in');
+  for (const [c, alt] of Object.entries(STAND_INS)) assert.ok(!alt.includes(c), `${c} is not its own stand-in`);
   const CAST = castOf(Pr, R.data.flatMap(d => Object.entries(d.anim)), roleById(Pr, R.acts.map((A, i) => ({ ...A, crowd: !!R.data[i].cast.c1 }))));
   for (const [id, { role, look, clips }] of Object.entries(CAST)) {
     const key = personKey({ body: 'adult', girth: look.girth, outfit: look.outfit });
@@ -262,6 +275,11 @@ test('roles layer (opt-in, P1 A1): the script names the lead\'s role, 2-4 roles 
   }
   assert.ok(ROLE_NAMES.every(r => ROLES[r]?.length), 'every role the script may name has looks');
   for (const r of ['doctor', 'police', 'chef']) assert.ok(ROLES[r].some(L => JSON.stringify(L) === JSON.stringify(CAST[r].look)), `${r} wears one of its own looks, never one a crowd member took first`);
-  assert.equal(crowdOf(Pr).length, CROWD_N);
-  const keep = R.data[2].setOpts.dense.keep; for (const { at } of crowdOf(Pr)) assert.ok(keep.some(([x, y]) => x === at[0] && y === at[1]), 'the dressing keeps clear of the crowd');
+  assert.equal(crowdOf(Pr).length, CROWD_N); assert.equal(walkersOf(Pr).length, CROWD_WALK.length);
+  const keep = R.data[2].setOpts.dense.keep; for (const { id } of crowdOf(Pr)) { const { at } = R.data[2].cast[id]; assert.ok(keep.some(([x, y]) => x === at[0] && y === at[1]), 'the dressing keeps clear of the crowd'); }
+  for (const [, ks] of walking) for (const k of ks.filter(q => q.to)) assert.ok(keep.some(([x, y]) => Math.hypot(x - (k.pos[0] + k.to[0]) / 2, y - k.pos[1]) < 0.8), 'and of each walker\'s path');
+  // the film's cast: the doctor in its own coat, waving where the line claps (castOf with stand-ins, as buildFilm casts the roles layer)
+  const CS = castOf(Pr, R.data.flatMap(d => Object.entries(d.anim)), roleById(Pr, R.acts.map((A, i) => ({ ...A, crowd: !!R.data[i].cast.c1 }))), { stand: true });
+  assert.deepEqual(CS.doctor.look, ROLES.doctor[0]); assert.ok(!CS.doctor.clips.includes('Gest_Clap_Loop'));
+  assert.ok(R.data[1].anim.doctor.some(k => k.clip === 'Gest_Wave_Loop') && R.data[1].anim.doctor.every(k => k.clip !== 'Gest_Clap_Loop') && R.files['reel2.js'].includes('job:doctor'), 'the reel plays the stand-in where the line claps');
 });
