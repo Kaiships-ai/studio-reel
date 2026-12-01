@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/engine/camera.js",
+ "check": "styles/stick-man/engine/camera.js#KIND",
  "rule": "Close-ups use a {cu} mm lens (Kai 01/12 asks 40 mm: moving it waits for an A/B and his sign); a wide lens never sits close on a face",
  "measure": "the engine's cu shot kind (engine/camera.js KIND.cu.lens)",
  "values": {

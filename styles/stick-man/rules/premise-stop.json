@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/tools/review/retakes.mjs",
+ "check": "styles/stick-man/tools/review/retakes.mjs#premises",
  "rule": "Two rounds on one shot and fault kind: stop, K3 with two or three different approaches; never loosen a threshold",
  "measure": "retakes.mjs --premise at ◇4 and ◇5",
  "values": {},

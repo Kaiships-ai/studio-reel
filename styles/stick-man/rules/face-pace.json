@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/facebeat.mjs",
+ "check": "styles/stick-man/tools/gates/facebeat.mjs#faceRuns",
  "rule": "Faces change at the pace the script declares for its reel type; a face holds at least {hold} frames and repeats at most {rep} times",
  "measure": "facebeat.mjs hold and repeat; the per-type pace is declared in the script (not measured yet)",
  "values": {

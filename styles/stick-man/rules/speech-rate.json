@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/scriptlint.mjs",
+ "check": "styles/stick-man/tools/gates/scriptlint.mjs#WPS_PLAN",
  "rule": "Lines are planned at {wps} words a second until the real voice is measured",
  "measure": "scriptlint S4 times each line at the planned rate",
  "values": {

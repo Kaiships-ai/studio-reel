@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/tools/gates/stagegate.mjs",
+ "check": "styles/stick-man/tools/gates/stagegate.mjs#isFresh",
  "rule": "Judged evidence is never written by the maker; an approval older than its evidence does not count; rerun the gates after any re-render",
  "measure": "stagegate.mjs reads by: and timestamps",
  "values": {},

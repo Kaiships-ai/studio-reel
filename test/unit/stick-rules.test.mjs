@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { ROOT, DOC, load, problems, render, block, text, docFiles, isOn, standard, STATIONS } from '../../styles/stick-man/tools/gates/lib/rules.mjs';
+import { ROOT, DOC, load, problems, render, block, text, docFiles, isOn, standard, STATIONS, pointerProblems } from '../../styles/stick-man/tools/gates/lib/rules.mjs';
 import { judge, LIMITS } from '../../styles/stick-man/tools/gates/cutgate.mjs';
 import { run } from '../../kit/env.mjs';
 
@@ -14,7 +14,7 @@ const CUT = 'styles/stick-man/tools/gates/cutgate.mjs';
 const tmpDoc = s => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-')), f = path.join(d, 'PLANT.md'); fs.writeFileSync(f, s); return f; };
 // a fixture rule on cutgate's C1, the shape of a real entry
 const fx = (o = {}) => ({ id: 'fx-cuts', file: 'fx-cuts.json', station: 6, term: 'Cutting pace', kind: 'differentiator', taste: false,
-  layer: 'gate', on: true, check: CUT, rule: 'At most {cuts} hard cuts in any {window} s', measure: 'cutgate C1',
+  layer: 'gate', on: true, check: `${CUT}#C1`, rule: 'At most {cuts} hard cuts in any {window} s', measure: 'cutgate C1',
   values: { cuts: `${CUT}#LIMITS.C1.max`, window: `${CUT}#WINDOW_S` }, copies: ['\\d+ hard cuts in any \\d+ ?s'],
   reason: 'fixture', expiry: '2027-03-01', ...o });
 
@@ -94,4 +94,30 @@ test('a check STANDARD.md names that no longer exists fails; a hand copy outside
   assert.ok(docFiles().some(f => f.endsWith('.claude/skills/verify/features/stick-man-cut-gate.md')), 'the scan reads every skill, not a fixed list');
   assert.ok(docFiles().some(f => f.endsWith('styles/stick-man/README.md')));
   assert.ok(!docFiles().some(f => /animation-principles\/skills\//.test(f)), 'vendored upstream files are left out');
+});
+
+test('a check pointer is a file and a symbol it holds: a line number, a missing symbol or a bare tool fails (review 1 of #251)', async () => {
+  assert.deepEqual(pointerProblems([`${CUT}#C1`, 'tools/gates/prepro.mjs#NO_RELEASE', 'test/unit/stick-eyes.test.mjs', 'tools/gates/shotfaults.mjs#prop in the head']), []);
+  assert.match(pointerProblems(['styles/stick-man/tools/gates/prepro.mjs:127']).join(), /never a line number/);
+  assert.match(pointerProblems([`${CUT}#C9`]).join(), /has no C9/);
+  assert.match(pointerProblems([`${CUT}#C`]).join(), /has no C\b/, 'a symbol matches whole, never inside C1');
+  assert.match(pointerProblems([CUT]).join(), /name the symbol/);
+  assert.match(pointerProblems(['tools/gates/gone.mjs#X']).join(), /does not exist/);
+  assert.match((await problems([fx({ check: CUT })], { docs: [] })).join(), /check .*name the symbol/);
+  assert.match((await problems([fx({ check: `${CUT}#NOPE` })], { docs: [] })).join(), /has no NOPE/);
+  for (const r of RULES) assert.deepEqual(pointerProblems([r.check]), [], r.id);
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-ptr-')), f = path.join(d, 'STANDARD.md');
+  fs.writeFileSync(f, '## 6. Layout\n\n| **Cutting pace** | x | y | `tools/gates/cutgate.mjs:32`; `tools/gates/cutgate.mjs#NOPE` | z |\n');
+  const got = (await problems([fx()], { docs: [], canon: standard(f) })).join('\n');
+  assert.match(got, /cutgate\.mjs:32: a pointer is path#symbol/); assert.match(got, /has no NOPE/);
+});
+
+test('the CLI checks a list of pointers and exits 1 on a bad one', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-cli-')), f = path.join(d, 'p.json');
+  fs.writeFileSync(f, JSON.stringify([{ id: 'R18', checks: ['styles/stick-man/tools/gates/prepro.mjs#NO_RELEASE'] }]));
+  const ok = run('node', [path.join(ROOT, 'styles/stick-man/tools/gates/lib/rules.mjs'), '--pointers', f], { capture: true });
+  assert.equal(ok.status, 0, ok.stdout);
+  fs.writeFileSync(f, JSON.stringify([{ id: 'R18', checks: ['styles/stick-man/tools/gates/prepro.mjs:127'] }]));
+  const bad = run('node', [path.join(ROOT, 'styles/stick-man/tools/gates/lib/rules.mjs'), '--pointers', f], { capture: true });
+  assert.equal(bad.status, 1); assert.match(bad.stdout, /R18: .*never a line number/);
 });

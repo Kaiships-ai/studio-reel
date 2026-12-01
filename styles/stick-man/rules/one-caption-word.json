@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/engine/captions.js",
+ "check": "styles/stick-man/engine/captions.js#MAX_WORDS",
  "rule": "Word captions show at most {max} words a chunk, white, at about 70 % height; Kai's bar is one word",
  "measure": "engine/captions.js chunking (MAX_WORDS); no gate counts words a chunk",
  "values": {

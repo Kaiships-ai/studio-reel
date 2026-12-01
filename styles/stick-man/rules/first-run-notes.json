@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/tools/series/firstrun.mjs",
+ "check": "styles/stick-man/tools/series/firstrun.mjs#LIMIT",
  "rule": "K2 v1 passes with at most {max} Kai notes; each note gets a kind and a root, and a check before the next episode",
  "measure": "firstrun.mjs LIMIT",
  "values": {

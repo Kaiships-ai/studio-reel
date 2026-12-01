@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/scriptlint.mjs",
+ "check": "styles/stick-man/tools/gates/scriptlint.mjs#S5",
  "rule": "The hook is the first line, {min}-{max} words, with danger and reward, no vague pronoun; the first shot changes inside {s} s",
  "measure": "scriptlint S5 on the hook line; prepro H1 on the first shot",
  "values": {

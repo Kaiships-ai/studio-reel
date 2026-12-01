@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/colourgate.mjs",
+ "check": "styles/stick-man/tools/gates/colourgate.mjs#CHECKS",
  "rule": "Colour is lit in the acts from the signed colour script (grade exposure at most {exp}), never graded onto the rendered picture; brightness is per scene",
  "measure": "colourgate.mjs per-scene ranges; kit/look/exposure.js warns over EXP_MAX",
  "values": {

@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "gate-advisory",
  "on": true,
- "check": "styles/stick-man/tools/gates/prepro.mjs",
+ "check": "styles/stick-man/tools/gates/prepro.mjs#HOLD_S",
  "rule": "A static hold longer than {hold} s needs a move, a cut or a written reason (to tighten to rick's near-zero still seconds: RESULT.md)",
  "measure": "prepro T2 WARN on labelled moves",
  "values": {

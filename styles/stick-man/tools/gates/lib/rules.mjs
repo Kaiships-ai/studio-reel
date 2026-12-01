@@ -5,10 +5,12 @@
 //   node styles/stick-man/tools/gates/lib/rules.mjs           -> exit 1 on a problem, or when the skill's block differs
 //   node styles/stick-man/tools/gates/lib/rules.mjs --write   -> rewrites the generated block in the skill
 //   node styles/stick-man/tools/gates/lib/rules.mjs --list    -> one line per rule: id kind layer on check
+//   node styles/stick-man/tools/gates/lib/rules.mjs --pointers <file.json> -> checks every pointer in a JSON list
+//     (["path#symbol", ...] or [{ id, checks: [...] }]): exit 1 when one is a bare line or names a symbol its file lacks
 // Entry (styles/stick-man/rules/<id>.json):
 //   { id, station: 1-12 | "pm", term: <a term of that station in STANDARD.md>, kind: hygiene|differentiator|process,
 //     taste: true for Kai's taste, layer: code|lint|test|gate|gate-advisory|ai|kai|prose, on: true|false,
-//     check: <repo path of the tool or test>, rule: "text with {name} (or {name%} for a 0-1 share)", measure: "what is measured",
+//     check: <pointer: repo path#symbol, a test file may stand alone>, rule: "text with {name} (or {name%} for a 0-1 share)", measure: "what is measured",
 //     values: { name: "<repo path>#<export>.<key>" (an array is searched by id) }, copies: [<regex of a hand copy>],
 //     reason: "...", from: [census ids], expiry: "YYYY-MM-DD", why_no_check (prose only),
 //     off: { why, by: "Kai", page: <claude.ai link of what he saw> } (when on is false) }
@@ -82,9 +84,33 @@ export function standard(file = STANDARD) {
     else if (l.startsWith('## ')) st = null;
     const t = /^\| (?:◆ )?\*\*([^*]+)\*\* \|/.exec(l);
     if (t && st != null) (terms[st] ??= new Set()).add(t[1]);
-    for (const m of l.matchAll(/`([^` ]+\.(?:mjs|js|py|json))`/g)) paths.add(m[1]);
+    for (const m of l.matchAll(/`([^` ]+\.(?:mjs|js|py|json)(?:#[^`]+|:\d+)?)`/g)) paths.add(m[1]);
   }
   return { terms, paths: [...paths] };
+}
+// A pointer names a check by its file and a symbol in it (an export, a check id, a key): `path#symbol`. A line number
+// is never a pointer (review 1 of #251: three `file:line` pointers had drifted to the wrong line). A test file may stand
+// alone: the file is the check. `~/` paths live outside the repo (user hooks): they are checked where they exist.
+const POINTER = /^(?<file>[^#\s]+?)(?:#(?<sym>.+))?$/;
+export const pointerFile = p => POINTER.exec(String(p).trim())?.groups.file ?? '';
+const isTest = f => /(^|\/)test\/.+\.test\.mjs$/.test(f);
+const fileOf = (f, root) => f.startsWith('~/') ? path.join(process.env.HOME || '', f.slice(2))
+  : [path.join(root, f), path.join(root, 'styles/stick-man', f)].find(x => fs.existsSync(x));
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** pointers -> problems: a line number, a missing file, a bare non-test file, or a symbol its file does not contain */
+export function pointerProblems(ptrs, root = ROOT) {
+  const out = [];
+  for (const p of ptrs) {
+    const m = POINTER.exec(String(p).trim());
+    if (!m || /:\d/.test(m.groups.file)) { out.push(`${p}: a pointer is path#symbol, never a line number`); continue; }
+    const { file, sym } = m.groups, abs = fileOf(file, root);
+    if (file.startsWith('~/') && !fs.existsSync(abs)) continue;
+    if (!abs || !fs.existsSync(abs)) { out.push(`${p}: ${file} does not exist`); continue; }
+    if (!sym) { if (!isTest(file)) out.push(`${p}: name the symbol that does the check (path#symbol); only a test file stands alone`); continue; }
+    const b = w => /[\w$]/.test(w) ? '(?<![\\w$])' : '', a = w => /[\w$]/.test(w) ? '(?![\\w$])' : '';
+    if (!new RegExp(b(sym[0]) + esc(sym) + a(sym.at(-1))).test(fs.readFileSync(abs, 'utf8'))) out.push(`${p}: ${file} has no ${sym} (the check moved or was renamed)`);
+  }
+  return out;
 }
 // a path named in STANDARD.md resolves from the repo root or from styles/stick-man/
 export const resolves = p => [path.join(ROOT, p), path.join(ROOT, 'styles/stick-man', p)].some(f => fs.existsSync(f));
@@ -92,7 +118,8 @@ export const docFiles = (root = ROOT) => [...DOC_DIRS.flatMap(d => walk(path.joi
 
 export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/gates/GATES.json'), 'utf8')), docs = docFiles(), canon = standard() } = {}) {
   const out = [], seen = new Map(), anchors = new Map();
-  for (const p of canon.paths) if (p.includes('/') && !/^(review|films|vo)\//.test(p) && !p.includes('<') && !resolves(p)) out.push(`STANDARD.md names ${p}, which does not exist (a check that left)`);
+  for (const p of canon.paths) if (p.includes('/') && !/^(review|films|vo)\//.test(p) && !p.includes('<') && !/:\d+$/.test(p) && !resolves(pointerFile(p))) out.push(`STANDARD.md names ${p}, which does not exist (a check that left)`);
+  for (const p of canon.paths) if (/:\d+$/.test(p) || (p.includes('#') && p.includes('/'))) out.push(...pointerProblems([p]).map(x => `STANDARD.md: ${x}`));
   const runs = Object.entries(gates.gates).flatMap(([g, v]) => (v.run || []).map(x => ({ ...x, gate: g })));
   for (const r of rules) {
     const at = `rule ${r.id}`;
@@ -106,14 +133,15 @@ export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.
     if (!KINDS.includes(r.kind)) out.push(`${at}: kind "${r.kind}" is not one of ${KINDS.join(', ')}`);
     if (!LAYERS.includes(r.layer)) out.push(`${at}: layer "${r.layer}" is not one of ${LAYERS.join(', ')}`);
     if (typeof r.on !== 'boolean') out.push(`${at}: on must be true or false`);
-    if (r.on === false && !(r.off?.why && r.off?.by === 'Kai' && /^https:\/\/claude\.ai\//.test(r.off?.page || ''))) out.push(`${at}: only Kai turns a rule off: off: { why, by: 'Kai', page: <the claude.ai page he saw> }`);
+    if (r.on === false && !(r.off?.why && r.off?.by === 'Kai' && /^https:\/\/claude\.ai\//.test(r.off?.page || ''))) out.push(`${at}: only Kai turns a rule off: off: { why, by: 'Kai', page: <the claude.ai page he saw> }, and his row in limits.approvals.json (ledger.mjs pins every rule's switch)`);
     if (!r.rule || !r.reason) out.push(`${at}: rule and reason are both needed`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(r.expiry || '')) out.push(`${at}: expiry must be a date YYYY-MM-DD`);
     if (r.layer === 'prose') {
       if (!r.why_no_check) out.push(`${at}: a prose rule says why no check can exist (why_no_check)`);
-    } else if (!r.check || !fs.existsSync(path.join(ROOT, r.check))) out.push(`${at}: check ${r.check} does not exist (orphan rule)`);
+    } else if (!r.check || !fs.existsSync(path.join(ROOT, pointerFile(r.check)))) out.push(`${at}: check ${r.check} does not exist (orphan rule)`);
+    else out.push(...pointerProblems([r.check]).map(x => `${at}: check ${x}`));
     if (['gate', 'gate-advisory'].includes(r.layer) && r.check) {
-      const mine = runs.filter(x => `styles/stick-man/${x.tool}` === r.check);
+      const mine = runs.filter(x => `styles/stick-man/${x.tool}` === pointerFile(r.check));
       if (!mine.length) out.push(`${at}: no GATES.json gate runs ${r.check} (orphan check)`);
       else if (r.layer === 'gate' && mine.every(x => x.advisory)) out.push(`${at}: says gate, but GATES.json runs ${r.check} as advisory at ◇${mine.map(x => x.gate).join(' ◇')}`);
     }
@@ -136,7 +164,7 @@ export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.
   return out;
 }
 
-const where = r => r.layer === 'prose' ? 'none: ' + r.why_no_check : `\`${r.check}\``;
+const where = r => r.layer === 'prose' ? 'none: ' + r.why_no_check : r.check.includes('#') ? `\`${pointerFile(r.check)}\` \`${r.check.split('#').slice(1).join('#')}\`` : `\`${r.check}\``;
 export async function render(rules) {
   const on = rules.filter(r => r.on), off = rules.filter(r => !r.on);
   const rows = [];
@@ -156,6 +184,14 @@ export { isOn } from './ruleon.mjs';
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rules = load(), args = process.argv.slice(2);
+  if (args.includes('--pointers')) {
+    const list = JSON.parse(fs.readFileSync(args[args.indexOf('--pointers') + 1], 'utf8'));
+    const ptrs = list.flatMap(x => typeof x === 'string' ? [x] : (x.checks || []).map(p => ({ id: x.id, p })));
+    const bad = ptrs.flatMap(x => typeof x === 'string' ? pointerProblems([x]) : pointerProblems([x.p]).map(m => `${x.id}: ${m}`));
+    for (const b of bad) console.log(`FAIL ${b}`);
+    console.log(bad.length ? `FAIL: ${bad.length} of ${ptrs.length} pointers` : `PASS: ${ptrs.length} pointers, each a file and a symbol it holds`);
+    process.exit(bad.length ? 1 : 0);
+  }
   if (args.includes('--list')) { for (const r of rules) console.log([r.id, r.station, r.term, r.taste ? 'taste' : r.kind, r.layer, r.on ? 'on' : 'OFF', r.check || '-'].join('\t')); process.exit(0); }
   const doc = fs.readFileSync(DOC, 'utf8'), want = await render(rules), have = block(doc);
   if (args.includes('--write')) {

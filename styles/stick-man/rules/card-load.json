@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/prepro.mjs",
+ "check": "styles/stick-man/tools/gates/prepro.mjs#CARD_SHARE",
  "rule": "Cards are the last resort: at most {run} s of cards in a row and {share%} % of the film",
  "measure": "prepro C5 on the shot list",
  "values": {

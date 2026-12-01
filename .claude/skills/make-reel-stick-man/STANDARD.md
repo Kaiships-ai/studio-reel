@@ -18,7 +18,7 @@ the air in the shot.
 |---|---|---|
 | The backbone is fixed | Order and each station's contract (input, output, acceptance test) never change; measures tighten and tools improve. A station changes only after an A/B on a real film and Kai's sign | review of this file in the PR diff (Kai) |
 | Feedback rule | A new fault becomes an acceptance test at the station that caused it, never a new prose rule | `test/unit/stick-rules.test.mjs` (a registry rule with no station fails; a hand copy of a rule fails) |
-| Limits only tighten | A measured limit is never loosened without Kai's row | `tools/gates/ledger.mjs`, `test/unit/limit-ledger.test.mjs` |
+| Limits only tighten | A measured limit is never loosened without Kai's row, and a registry rule is never turned off without one (its gate stops checking) | `tools/gates/ledger.mjs`, `test/unit/limit-ledger.test.mjs` |
 | The pantry only grows | An asset that passed station 5 is reused forever; a film never edits `core/` or `styles/`, only `films/<name>/` | `test/unit/stick-world.test.mjs`, `test/unit/stick-look-golden.test.mjs` |
 | A fault is fixed where it was made | A later station's problem goes back to the station that caused it | `tools/gates/stagegate.mjs` (a gate locks only on its own fresh evidence) |
 

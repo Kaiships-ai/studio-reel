@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/bible/check.mjs",
+ "check": "styles/stick-man/bible/check.mjs#clip-not-in-catalog",
  "rule": "A new set, prop, effect or verb goes into the kit catalog with its rule, never for one film's taste",
  "measure": "bible/check.mjs refuses a part outside the catalog",
  "values": {},

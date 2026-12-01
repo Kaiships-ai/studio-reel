@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "ai",
  "on": true,
- "check": "styles/stick-man/tools/gates/stagegate.mjs",
+ "check": "styles/stick-man/tools/gates/stagegate.mjs#independent",
  "rule": "Imply, never show: no gore, no weapon aimed at a person, no rooftop-edge shot, no crime method",
  "measure": "the independent ◇S skeptic review (evidence stagegate checks)",
  "values": {},

@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/bible/check.mjs",
+ "check": "styles/stick-man/bible/check.mjs#hand-keyed-action",
  "rule": "Background characters and the lead's first blocking come from the motion library (five body types); the lead's acting is keyed on top; a new stock motion joins the library with its checks",
  "measure": "bible/check.mjs (library-unused) and motionlib.mjs",
  "values": {},

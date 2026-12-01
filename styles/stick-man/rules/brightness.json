@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/colourgate.mjs",
+ "check": "styles/stick-man/tools/gates/colourgate.mjs#G9",
  "rule": "Each scene is as bright as its colour script says (G9 per-scene luma); never a dark film by accident",
  "measure": "colourgate G9 per-scene median luma",
  "values": {},

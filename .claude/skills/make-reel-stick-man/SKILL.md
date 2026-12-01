@@ -121,38 +121,38 @@ each), generated here with the numbers their check uses (`node styles/stick-man/
 <!-- rules:begin (generated from styles/stick-man/rules/: node styles/stick-man/tools/gates/lib/rules.mjs --write) -->
 | Rule | Station · term | Kind | Layer | Enforced by |
 | --- | --- | --- | --- | --- |
-| The hook is the first line, 6-15 words, with danger and reward, no vague pronoun; the first shot changes inside 3 s | 1 · Premise and hook | Kai taste | gate | `styles/stick-man/tools/gates/scriptlint.mjs` |
-| Imply, never show: no gore, no weapon aimed at a person, no rooftop-edge shot, no crime method | 1 · Script test | hygiene | ai | `styles/stick-man/tools/gates/stagegate.mjs` |
-| Lines are planned at 3.1 words a second until the real voice is measured | 1 · Spoken script | hygiene | gate | `styles/stick-man/tools/gates/scriptlint.mjs` |
-| The goofy rubber-cartoon face is the kit default; a new face keeps it goofy | 2 · Model sheet | Kai taste | code | `styles/stick-man/kit/film.js` |
-| A new or changed face design reaches a film only after its face sheet is approved at S2 | 2 · Model sheet | process | gate | `styles/stick-man/tools/gates/facebeat.mjs` |
-| Hair, caps and hood brims are rigid to the head (no jiggle, no follow-through), and every person reads with hair that fits its age and role | 2 · Model sheet | Kai taste | code | `styles/stick-man/tools/gates/fits.mjs` |
-| Cards are the last resort: at most 8 s of cards in a row and 25 % of the film | 3 · Show, don't tell | differentiator | gate | `styles/stick-man/tools/gates/prepro.mjs` |
-| A shot lasts at least 15 frames (8 for an insert, a card or a whip) | 3 · Shot length | hygiene | gate | `styles/stick-man/tools/gates/prepro.mjs` |
-| A film combines only kit pairs the fits table holds pass or accepted; an unmeasured pair stops it | 4 · Fits table | hygiene | code | `styles/stick-man/kit/film.js` |
+| The hook is the first line, 6-15 words, with danger and reward, no vague pronoun; the first shot changes inside 3 s | 1 · Premise and hook | Kai taste | gate | `styles/stick-man/tools/gates/scriptlint.mjs` `S5` |
+| Imply, never show: no gore, no weapon aimed at a person, no rooftop-edge shot, no crime method | 1 · Script test | hygiene | ai | `styles/stick-man/tools/gates/stagegate.mjs` `independent` |
+| Lines are planned at 3.1 words a second until the real voice is measured | 1 · Spoken script | hygiene | gate | `styles/stick-man/tools/gates/scriptlint.mjs` `WPS_PLAN` |
+| The goofy rubber-cartoon face is the kit default; a new face keeps it goofy | 2 · Model sheet | Kai taste | code | `styles/stick-man/kit/film.js` `person` |
+| A new or changed face design reaches a film only after its face sheet is approved at S2 | 2 · Model sheet | process | gate | `styles/stick-man/tools/gates/facebeat.mjs` `faces-approved.json` |
+| Hair, caps and hood brims are rigid to the head (no jiggle, no follow-through), and every person reads with hair that fits its age and role | 2 · Model sheet | Kai taste | code | `styles/stick-man/tools/gates/fits.mjs` `noHair` |
+| Cards are the last resort: at most 8 s of cards in a row and 25 % of the film | 3 · Show, don't tell | differentiator | gate | `styles/stick-man/tools/gates/prepro.mjs` `CARD_SHARE` |
+| A shot lasts at least 15 frames (8 for an insert, a card or a whip) | 3 · Shot length | hygiene | gate | `styles/stick-man/tools/gates/prepro.mjs` `MIN_SHOT_F` |
+| A film combines only kit pairs the fits table holds pass or accepted; an unmeasured pair stops it | 4 · Fits table | hygiene | code | `styles/stick-man/kit/film.js` `must` |
 | An open eye never stares: the pupil fills at least 55 % of the eye's width and the lid leaves at most 10 % white above it (42 % and 30 % in shock) | 5 · Cast assets | Kai taste | test | `test/unit/stick-eyes.test.mjs` |
-| A new set, prop, effect or verb goes into the kit catalog with its rule, never for one film's taste | 5 · Pantry | process | code | `styles/stick-man/bible/check.mjs` |
-| A camera move is never faster than 67 px a frame at 720 wide: the engine paces every glide under it (a rush peaks near 60); a bigger change between two framings is a cut, and `kick` is for impacts only | 6 · Motivated camera move | hygiene | code | `styles/stick-man/engine/camera.js` |
-| Close-ups use a 38 mm lens (Kai 01/12 asks 40 mm: moving it waits for an A/B and his sign); a wide lens never sits close on a face | 6 · Lens | Kai taste | code | `styles/stick-man/engine/camera.js` |
+| A new set, prop, effect or verb goes into the kit catalog with its rule, never for one film's taste | 5 · Pantry | process | code | `styles/stick-man/bible/check.mjs` `clip-not-in-catalog` |
+| A camera move is never faster than 67 px a frame at 720 wide: the engine paces every glide under it (a rush peaks near 60); a bigger change between two framings is a cut, and `kick` is for impacts only | 6 · Motivated camera move | hygiene | code | `styles/stick-man/engine/camera.js` `CAP` |
+| Close-ups use a 38 mm lens (Kai 01/12 asks 40 mm: moving it waits for an A/B and his sign); a wide lens never sits close on a face | 6 · Lens | Kai taste | code | `styles/stick-man/engine/camera.js` `KIND` |
 | `flyCam` flies one continuous camera through every waypoint without stopping or cutting; `faceCam` keeps a turning figure's face to the lens | 6 · Motivated camera move | differentiator | test | `test/unit/stick-flight.test.mjs` |
-| Eye level is the default: the camera looks up at the lead's head (by more than 5°) on at most 25 % of the lead's frames | 6 · Camera angle | Kai taste | gate | `styles/stick-man/tools/gates/cutgate.mjs` |
-| A static hold longer than 4.5 s needs a move, a cut or a written reason (to tighten to rick's near-zero still seconds: RESULT.md) | 6 · Motivated camera move | differentiator | gate-advisory | `styles/stick-man/tools/gates/prepro.mjs` |
-| At most 4 hard cuts in any 15 s of the film, and one take of 6.5 s or more | 6 · Cutting pace | Kai taste | gate | `styles/stick-man/tools/gates/cutgate.mjs` |
-| Faces change at the pace the script declares for its reel type; a face holds at least 15 frames and repeats at most 2 times | 7 · Acting | Kai taste | gate | `styles/stick-man/tools/gates/facebeat.mjs` |
-| Background characters and the lead's first blocking come from the motion library (five body types); the lead's acting is keyed on top; a new stock motion joins the library with its checks | 7 · Blocking from library | process | code | `styles/stick-man/bible/check.mjs` |
-| Each scene is as bright as its colour script says (G9 per-scene luma); never a dark film by accident | 8 · Exposure | Kai taste | gate | `styles/stick-man/tools/gates/colourgate.mjs` |
-| Colour is lit in the acts from the signed colour script (grade exposure at most 1.5), never graded onto the rendered picture; brightness is per scene | 8 · Lighting | Kai taste | gate | `styles/stick-man/tools/gates/colourgate.mjs` |
-| Temp and final music is a credited kit track fitted with sound_fit.py and named in CREDITS | 9 · Music licence | hygiene | gate | `styles/stick-man/tools/gates/kituse.mjs` |
-| Word captions show at most 3 words a chunk, white, at about 70 % height; Kai's bar is one word | 10 · Captions | Kai taste | code | `styles/stick-man/engine/captions.js` |
-| A change to rendering keeps `draft.mjs films/verify-smoke` and `films/rea-xray` passing (run it: CI has no GPU) | 10 · Render smoke | hygiene | test | `.claude/skills/verify/draft.mjs` |
-| Render by purpose: T0 data, T1 stills, T2 480x854 proof, T3 720x1280 review (what Kai and the pixel gates see), T4 1080x1920 only on Kai's own words (`shot.mjs --tier final --kai-ok "<his words>"`, normally for Post); shot.mjs refuses anything else | 10 · Render tiers | process | code | `styles/stick-man/tools/render/tiers.mjs` |
-| Words and numbers on screen stay in the text-safe box (x 6-87 %, y 14-65 %) on every frame, zooms included; word captions have their own band below it (`engine/captions.js`), which `textgate.mjs` leaves out | 10 · Title safe | hygiene | gate | `styles/stick-man/tools/gates/prepro.mjs` |
-| K2 v1 passes with at most 5 Kai notes; each note gets a kind and a root, and a check before the next episode | 11 · Notes and retakes | process | code | `styles/stick-man/tools/series/firstrun.mjs` |
-| Judged evidence is never written by the maker; an approval older than its evidence does not count; rerun the gates after any re-render | 11 · Independent review | process | code | `styles/stick-man/tools/gates/stagegate.mjs` |
-| Two rounds on one shot and fault kind: stop, K3 with two or three different approaches; never loosen a threshold | 11 · Notes and retakes | process | code | `styles/stick-man/tools/review/retakes.mjs` |
-| The bar is rick clip (and Ep1 H2 V2.1), side by side, muted, at 1x, by eye; numbers are agent-side only | 11 · Blind A/B | Kai taste | kai | `styles/stick-man/tools/gates/stagegate.mjs` |
+| Eye level is the default: the camera looks up at the lead's head (by more than 5°) on at most 25 % of the lead's frames | 6 · Camera angle | Kai taste | gate | `styles/stick-man/tools/gates/cutgate.mjs` `C3` |
+| A static hold longer than 4.5 s needs a move, a cut or a written reason (to tighten to rick's near-zero still seconds: RESULT.md) | 6 · Motivated camera move | differentiator | gate-advisory | `styles/stick-man/tools/gates/prepro.mjs` `HOLD_S` |
+| At most 4 hard cuts in any 15 s of the film, and one take of 6.5 s or more | 6 · Cutting pace | Kai taste | gate | `styles/stick-man/tools/gates/cutgate.mjs` `C1` |
+| Faces change at the pace the script declares for its reel type; a face holds at least 15 frames and repeats at most 2 times | 7 · Acting | Kai taste | gate | `styles/stick-man/tools/gates/facebeat.mjs` `faceRuns` |
+| Background characters and the lead's first blocking come from the motion library (five body types); the lead's acting is keyed on top; a new stock motion joins the library with its checks | 7 · Blocking from library | process | code | `styles/stick-man/bible/check.mjs` `hand-keyed-action` |
+| Each scene is as bright as its colour script says (G9 per-scene luma); never a dark film by accident | 8 · Exposure | Kai taste | gate | `styles/stick-man/tools/gates/colourgate.mjs` `G9` |
+| Colour is lit in the acts from the signed colour script (grade exposure at most 1.5), never graded onto the rendered picture; brightness is per scene | 8 · Lighting | Kai taste | gate | `styles/stick-man/tools/gates/colourgate.mjs` `CHECKS` |
+| Temp and final music is a credited kit track fitted with sound_fit.py and named in CREDITS | 9 · Music licence | hygiene | gate | `styles/stick-man/tools/gates/kituse.mjs` `music` |
+| Word captions show at most 3 words a chunk, white, at about 70 % height; Kai's bar is one word | 10 · Captions | Kai taste | code | `styles/stick-man/engine/captions.js` `MAX_WORDS` |
+| A change to rendering keeps `draft.mjs films/verify-smoke` and `films/rea-xray` passing (run it: CI has no GPU) | 10 · Render smoke | hygiene | test | `.claude/skills/verify/draft.mjs` `frozen` |
+| Render by purpose: T0 data, T1 stills, T2 480x854 proof, T3 720x1280 review (what Kai and the pixel gates see), T4 1080x1920 only on Kai's own words (`shot.mjs --tier final --kai-ok "<his words>"`, normally for Post); shot.mjs refuses anything else | 10 · Render tiers | process | code | `styles/stick-man/tools/render/tiers.mjs` `TIERS` |
+| Words and numbers on screen stay in the text-safe box (x 6-87 %, y 14-65 %) on every frame, zooms included; word captions have their own band below it (`engine/captions.js`), which `textgate.mjs` leaves out | 10 · Title safe | hygiene | gate | `styles/stick-man/tools/gates/prepro.mjs` `TEXT_SAFE` |
+| K2 v1 passes with at most 5 Kai notes; each note gets a kind and a root, and a check before the next episode | 11 · Notes and retakes | process | code | `styles/stick-man/tools/series/firstrun.mjs` `LIMIT` |
+| Judged evidence is never written by the maker; an approval older than its evidence does not count; rerun the gates after any re-render | 11 · Independent review | process | code | `styles/stick-man/tools/gates/stagegate.mjs` `isFresh` |
+| Two rounds on one shot and fault kind: stop, K3 with two or three different approaches; never loosen a threshold | 11 · Notes and retakes | process | code | `styles/stick-man/tools/review/retakes.mjs` `premises` |
+| The bar is rick clip (and Ep1 H2 V2.1), side by side, muted, at 1x, by eye; numbers are agent-side only | 11 · Blind A/B | Kai taste | kai | `styles/stick-man/tools/gates/stagegate.mjs` `TOUCH` |
 | Kai is asked only at S1, S2, K1, K2, K3 and Post; everything else is machine checks and an independent reviewer | 11 · Touchpoints | process | test | `test/unit/stick-touchpoints.test.mjs` |
-| A delivery copy is the approved film frame for frame (SSIM at least 0.95, native 1080, the approved sound copied) before it reaches the upload folder | 12 · Delivery QC | process | code | `styles/stick-man/tools/gates/copycheck.mjs` |
+| A delivery copy is the approved film frame for frame (SSIM at least 0.95, native 1080, the approved sound copied) before it reaches the upload folder | 12 · Delivery QC | process | code | `styles/stick-man/tools/gates/copycheck.mjs` `copycheck` |
 <!-- rules:end -->
 
 Not yet in the registry (outside the 01/12 census):

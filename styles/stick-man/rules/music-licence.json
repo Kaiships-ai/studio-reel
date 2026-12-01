@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/kituse.mjs",
+ "check": "styles/stick-man/tools/gates/kituse.mjs#music",
  "rule": "Temp and final music is a credited kit track fitted with sound_fit.py and named in CREDITS",
  "measure": "kituse id music fails an uncredited file",
  "values": {},

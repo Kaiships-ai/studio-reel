@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/engine/camera.js",
+ "check": "styles/stick-man/engine/camera.js#CAP",
  "rule": "A camera move is never faster than {cap} px a frame at 720 wide: the engine paces every glide under it (a rush peaks near {rush}); a bigger change between two framings is a cut, and `kick` is for impacts only",
  "measure": "engine pace() caps every glide; shotfaults \"camera jumps\"",
  "values": {

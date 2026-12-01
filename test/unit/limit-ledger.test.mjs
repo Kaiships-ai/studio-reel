@@ -2,13 +2,14 @@
 // kit/compat-limits.json is pinned, and judged against the lock as it is on the base branch, not in the working tree; a
 // tighter value passes, a looser one fails unless Kai signed a row { limit, from, to, page, by: 'Kai' } naming a claude.ai
 // page. Controls: GAP_CM 1.5 -> 2.4 (the #208 r3 mutant) fails, also with the tree's lock loosened with it; a missing lock
-// or approvals file, an emptied lock, a dropped or a new accepted limit fail.
+// or approvals file, an emptied lock, a dropped or a new accepted limit fail. A registry rule turned off is a loosening
+// too (cutgate skips C1-C3 when too-many-cuts or low-camera is off): it fails without Kai's row.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
-import { ledgerFaults, treeFaults, baseLock, baseRef, codeFaults, current, relock, FILES, LOCK_REL, LOCK, APPROVALS } from '../../styles/stick-man/tools/gates/ledger.mjs';
+import { ledgerFaults, treeFaults, baseLock, baseRef, codeFaults, current, relock, switches, FILES, LOCK_REL, LOCK, APPROVALS } from '../../styles/stick-man/tools/gates/ledger.mjs';
 
 const tree = JSON.parse(fs.readFileSync(LOCK, 'utf8')), approvals = JSON.parse(fs.readFileSync(APPROVALS, 'utf8')), cur = current();
 const GAP = 'handgrip.limits.json#/GAP_CM', page = 'https://claude.ai/artifact/example';
@@ -109,4 +110,18 @@ test('a temp repo: limit and lock loosened together on a branch fail against the
     assert.deepEqual(ledgerFaults(baseLock('HEAD', box).lock, cur, []), [], 'judged against itself a branch passes: why CI ignores LEDGER_BASE');
     assert.equal(baseRef({ CI: 'true', LEDGER_BASE: 'HEAD', GITHUB_BASE_REF: 'release' }), 'origin/release');
   } finally { fs.rmSync(box, { recursive: true, force: true }); }
+});
+
+test('a registry rule turned off is a loosening: it fails without Kai\'s row; back on, or its file gone (no entry is on), passes', () => {
+  const SW = 'rules/too-many-cuts.json#/on';
+  assert.equal(switches()[SW], true, 'every rule file pins its switch');
+  assert.equal(tree.limits[SW]?.looser, 'off', 'the tree\'s lock pins it as a switch');
+  const base = relock({ ...pinned, [SW]: true });
+  assert.deepEqual(ids(ledgerFaults(base, { ...pinned, [SW]: false }, [])), [SW]);
+  assert.match(ledgerFaults(base, { ...pinned, [SW]: false }, [])[0].why, /rule turned off/);
+  assert.deepEqual(ledgerFaults(base, { ...pinned, [SW]: false }, [{ limit: SW, from: true, to: false, page, by: 'Kai' }]), []);
+  assert.deepEqual(ids(ledgerFaults(base, { ...pinned, [SW]: false }, [{ limit: SW, from: true, to: false, page, by: 'agent' }])), [SW]);
+  assert.deepEqual(ledgerFaults(relock({ ...pinned, [SW]: false }), { ...pinned, [SW]: true }, []), []);
+  const gone = { ...pinned }; delete gone[SW];
+  assert.deepEqual(ledgerFaults(base, gone, []), []);
 });

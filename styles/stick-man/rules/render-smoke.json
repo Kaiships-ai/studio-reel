@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "test",
  "on": true,
- "check": ".claude/skills/verify/draft.mjs",
+ "check": ".claude/skills/verify/draft.mjs#frozen",
  "rule": "A change to rendering keeps `draft.mjs films/verify-smoke` and `films/rea-xray` passing (run it: CI has no GPU)",
  "measure": "the verify draft run by the agent before the push",
  "values": {},

@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/tools/gates/fits.mjs",
+ "check": "styles/stick-man/tools/gates/fits.mjs#noHair",
  "rule": "Hair, caps and hood brims are rigid to the head (no jiggle, no follow-through), and every person reads with hair that fits its age and role",
  "measure": "fits.mjs checkFilm (noHair); no rig spring on hair joints",
  "values": {},

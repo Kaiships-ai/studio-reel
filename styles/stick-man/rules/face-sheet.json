@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/facebeat.mjs",
+ "check": "styles/stick-man/tools/gates/facebeat.mjs#faces-approved.json",
  "rule": "A new or changed face design reaches a film only after its face sheet is approved at S2",
  "measure": "facebeat (◇4) against review/faces-approved.json written by facesheet.mjs",
  "values": {},

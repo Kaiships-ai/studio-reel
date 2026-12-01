@@ -260,6 +260,134 @@
   "handgrip.limits.json#/control/must": {
    "looser": "any",
    "value": "fail"
+  },
+  "rules/brightness.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/camera-speed.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/card-load.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/close-up-lens.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/colour-script.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/delivery-copy.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/eye-no-stare.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/face-default.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/face-pace.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/face-sheet.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/first-run-notes.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/fits-table.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/fly-camera.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/fresh-evidence.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/hair-rigid.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/hook-window.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/imply-dont-show.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/kit-catalog.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/library-first.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/low-camera.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/min-shot-length.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/music-licence.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/one-caption-word.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/premise-stop.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/render-smoke.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/render-tiers.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/speech-rate.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/still-camera.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/text-safe-box.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/the-bar.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/too-many-cuts.json#/on": {
+   "looser": "off",
+   "value": true
+  },
+  "rules/touchpoints.json#/on": {
+   "looser": "off",
+   "value": true
   }
  }
 }

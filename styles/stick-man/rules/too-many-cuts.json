@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/cutgate.mjs",
+ "check": "styles/stick-man/tools/gates/cutgate.mjs#C1",
  "rule": "At most {cuts} hard cuts in any {window} s of the film, and one take of {take} s or more",
  "measure": "cutgate C1, C2 on the final mp4 (◇5); the per-type pace is declared in the script",
  "values": {

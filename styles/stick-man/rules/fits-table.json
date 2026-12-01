@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/kit/film.js",
+ "check": "styles/stick-man/kit/film.js#must",
  "rule": "A film combines only kit pairs the fits table holds pass or accepted; an unmeasured pair stops it",
  "measure": "kit/film.js must() and fits.mjs against kit/compat.json",
  "values": {},

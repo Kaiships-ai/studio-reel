@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/tools/gates/copycheck.mjs",
+ "check": "styles/stick-man/tools/gates/copycheck.mjs#copycheck",
  "rule": "A delivery copy is the approved film frame for frame (SSIM at least {ssim}, native 1080, the approved sound copied) before it reaches the upload folder",
  "measure": "copycheck.mjs (a manual tool: no GATES.json gate runs it)",
  "values": {

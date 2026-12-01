@@ -6,7 +6,7 @@
  "taste": true,
  "layer": "code",
  "on": true,
- "check": "styles/stick-man/kit/film.js",
+ "check": "styles/stick-man/kit/film.js#person",
  "rule": "The goofy rubber-cartoon face is the kit default; a new face keeps it goofy",
  "measure": "the default face in kit/film.js; goofiness is Kai's eye",
  "values": {},
