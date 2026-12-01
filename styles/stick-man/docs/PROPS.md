@@ -1,6 +1,6 @@
 # Props: the shared catalog
 
-166 set props by one name, `<place>/<slug>`: 108 CC0 `.glb` models in `assets/props/<place>/` and 58 code-built ones
+169 set props by one name, `<place>/<slug>`: 108 CC0 `.glb` models in `assets/props/<place>/` and 61 code-built ones
 (`kit/props/built.js`, marked * below). A film never cares which kind a prop is. Code: `kit/props/catalog.js`.
 
 ## Use
@@ -97,6 +97,7 @@ A code-built prop is in `COLLIDE` like a `.glb`; its own box meshes are marked h
 | Place | n | Props |
 |---|---|---|
 | `arena` | 6 | concert-stage, mic, screen-rig, speaker, spotlight, stage |
+| `castle` | 3 | dragon-head*, goblet*, throne* |
 | `care-home` | 16 | armchair, coffee-cart, cup-tea*, fancy-picture-frame*, fire-door*, lamp-round-floor, lounge-chair, memory-box*, night-stand, rockingchair, rug-round, serving-hatch*, tea-set, vintage-crutches, walking-frame*, wall-clock* |
 | `hospital` | 20 | bassinet*, bed-rail*, bed-single, bed-twin, blind*, clipboard*, double-door*, first-aid-kit, gurney*, industrial-storage-cart, iv-stand*, medical-box, monitor, monitor-stand*, privacy-curtain*, sanitiser*, sign-hospital, tool-cart, wet-floor-sign, wheelchair |
 | `kitchen-home` | 23 | bottle-rack*, calendar*, chair, dishrack*, high-chair*, kettle, kitchen-fridge, kitchen-microwave, kitchen-sink*, kitchen-stove, pan*, radio, sauce-pan, sofa, steriliser*, stock-pot*, table, table-lamp, toaster*, tv*, washing-machine, water-bottle, wicker-basket-2 |
