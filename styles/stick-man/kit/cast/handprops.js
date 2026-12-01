@@ -127,12 +127,12 @@ export const BUILD = {
     const knob = solid(new THREE.SphereGeometry(0.012, 8, 6), brass); knob.position.y = top + 0.064; g.add(knob);
     for (const y of [top, bot]) { const band = solid(new THREE.BoxGeometry(0.11, 0.014, 0.11), iron); band.position.y = y; g.add(band); }
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const post = solid(cyl(0.0055, 0.0055, Hb, 6), iron); post.position.set(x * 0.05, top - Hb / 2, z * 0.05); g.add(post); }
-    const pane = toon([1.0, 0.74, 0.36], { sheen: 0.1 }); pane.emissive = lin(0.85, 0.5, 0.16);
+    const pane = toon([1.0, 0.74, 0.36], { sheen: 0.1 }); pane.emissive = lin(1.1, 0.68, 0.22);
     for (let k = 0; k < 4; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.092, Hb - 0.016, 0.004), pane), a = k * Math.PI / 2; p.position.set(0.05 * Math.sin(a), top - Hb / 2, 0.05 * Math.cos(a)); p.rotation.y = a; g.add(p); }
     const foot = solid(new THREE.CylinderGeometry(0.06, 0.07, 0.02, 4), brass); foot.rotation.y = Math.PI / 4; foot.position.y = bot - 0.017; g.add(foot);
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.55), blending: THREE.AdditiveBlending, depthWrite: false }));
     flame.scale.y = 1.6; flame.position.y = bot + 0.07; g.add(flame);
-    const lamp = new THREE.PointLight(new THREE.Color(1, 0.66, 0.3), 1.8, 3.2, 2); lamp.position.y = bot + 0.07; g.add(lamp);
+    const lamp = new THREE.PointLight(new THREE.Color(1, 0.66, 0.3), 3.0, 3.5, 2); lamp.position.y = bot + 0.07; g.add(lamp);
     g.userData = { mode: 'up', grip: [0, -0.002, 0], mass: 0.9 }; return g;
   },
   photo() {                                                      // a framed photo 25 x 30 cm, held up by its sides, the picture out

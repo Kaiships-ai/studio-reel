@@ -10,6 +10,7 @@
 //   rain:    { box, n = 900, len = 0.32, speed = 0.45, wind = [0.04, 0], color = [0.72, 0.78, 0.95], opacity = 0.45 }   streaks falling
 //   haze:    [{ at, w, h, color, opacity = 0.25, yaw? }]   a soft vertical veil, thickest at its foot (distance and depth); it turns to
 //            the camera given to update(), else faces -y turned by yaw (degrees)
+//   pool:    [{ target, r = 1.2, color = [1, 0.7, 0.35], opacity = 0.35 }]   a warm light pool on the ground under a carried lamp (additive)
 //   contact: [{ target, r = 0.32, opacity = 0.6, ground = 0, color = [0.06, 0.04, 0.08] }]   a dark core and a soft ring under target
 //            (an Object3D, or its name: looked up in the scene each frame, so a figure cast after the set is found)
 // Every random number comes from engine/rng.js (seed): the kit never calls Math.random.
@@ -93,13 +94,19 @@ function haze(root, o) {
 function contact(root, o) {
   const make = (rad, op) => { const m = new THREE.MeshBasicMaterial({ color: lin(o.color ?? [0.06, 0.04, 0.08]), alphaMap: shadowTex(), transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     const d = quiet(new THREE.Mesh(new THREE.CircleGeometry(rad, 32), m)); d.rotation.x = -Math.PI / 2; d.renderOrder = 2; root.add(d); return d; };
-  const R = o.r ?? 0.32, op = o.opacity ?? 0.6, ring = make(R, op * 0.55), core = make(R * 0.45, op), w = new THREE.Vector3(), g = (o.ground ?? 0) + 0.006;
+  const R = o.r ?? 0.32, op = o.opacity ?? 0.6, discs = o.discs || [make(R, op * 0.55), make(R * 0.45, op)], w = new THREE.Vector3(), g = (o.ground ?? 0) + 0.006;
   let top = root; while (top.parent) top = top.parent;
   return () => { const t = typeof o.target === 'string' ? (() => { while (top.parent) top = top.parent; return top.getObjectByName(o.target); })() : o.target;
-    for (const d of [ring, core]) d.visible = !!t; if (!t) return;
-    t.updateWorldMatrix(true, false); t.getWorldPosition(w); for (const d of [ring, core]) d.position.set(w.x, g, w.z); };
+    for (const d of discs) d.visible = !!t; if (!t) return;
+    t.updateWorldMatrix(true, false); t.getWorldPosition(w); for (const d of discs) d.position.set(w.x, g, w.z); };
 }
 
+// a warm pool of light on the ground under a carried lamp: additive, follows its target as contact() does
+function pool(root, o) {
+  const m = new THREE.MeshBasicMaterial({ color: lin(o.color ?? [1, 0.7, 0.35]), alphaMap: shadowTex(), transparent: true, opacity: o.opacity ?? 0.35, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 });
+  const d = quiet(new THREE.Mesh(new THREE.CircleGeometry(o.r ?? 1.2, 40), m)); d.rotation.x = -Math.PI / 2; root.add(d);
+  return contact(root, { ...o, discs: [d] });
+}
 export function atmosphere(scene, o = {}) {
   const root = new THREE.Group(); root.name = 'atmosphere'; scene.add(root);
   const r = rng(o.seed ?? 1), ups = [];
@@ -109,6 +116,7 @@ export function atmosphere(scene, o = {}) {
   if (o.rain) ups.push(rain(root, o.rain, r.fork('rain')));
   for (const h of o.haze || []) ups.push(haze(root, h));
   for (const c of o.contact || []) ups.push(contact(root, c));
+  for (const c of o.pool || []) ups.push(pool(root, c));
   const update = (f, cam) => { for (const u of ups) u(f, cam); };
   update(0);
   return { root, update };

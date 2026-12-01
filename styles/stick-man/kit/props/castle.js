@@ -40,16 +40,16 @@ const texOf = (cv, srgb = true) => { const t = new THREE.CanvasTexture(cv); if (
 // overlapping dragon scales, rows offset by half a scale: each scale a pale dab at its crown, a darker rim, a brown ink edge
 function scaleSheets() {
   return once('scales', () => {
-    const N = 512, R = rng(0x5ca1e), cols = 8, rows = 10, sw = N / cols, sh = N / rows;
+    const N = 512, R = rng(0x5ca1e), cols = 12, rows = 16, sw = N / cols, sh = N / rows;
     const each = (c, f) => { for (let r = rows; r >= -1; r--) for (let k = -1; k <= cols; k++) { const x = (k + (r % 2 ? 0.5 : 0)) * sw, y = r * sh; f(c, x, y, R()); } };
     const col = canvas(N, N, (c) => {
-      c.fillStyle = css([0.66, 0.47, 0.18]); c.fillRect(0, 0, N, N);
+      c.fillStyle = css([0.8, 0.64, 0.26]); c.fillRect(0, 0, N, N);
       each(c, (c, x, y, j) => {
         const g = c.createRadialGradient(x, y - sh * 0.15, 2, x, y + sh * 0.2, sw * 0.75);
-        g.addColorStop(0, css([1.0, 0.9, 0.58])); g.addColorStop(0.5, css([0.88 + 0.05 * j, 0.68, 0.3])); g.addColorStop(1, css([0.64, 0.44, 0.16]));
+        g.addColorStop(0, css([1.0, 0.92, 0.6])); g.addColorStop(0.5, css([0.9 + 0.04 * j, 0.76, 0.34])); g.addColorStop(1, css([0.74, 0.56, 0.2]));
         c.fillStyle = g; c.beginPath(); c.ellipse(x, y, sw * 0.56, sh * 0.95, 0, 0, Math.PI); c.lineTo(x - sw * 0.56, y - sh * 0.2); c.closePath(); c.fill();
-        c.strokeStyle = css([0.36, 0.2, 0.06], 0.6); c.lineWidth = 1.6; c.beginPath(); c.ellipse(x, y, sw * 0.56, sh * 0.95, 0, 0.12, Math.PI - 0.12); c.stroke();
-        c.fillStyle = css([1, 0.97, 0.8], 0.55); c.beginPath(); c.ellipse(x - sw * 0.12, y + sh * 0.18, sw * 0.12, sh * 0.1, -0.4, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = css([0.42, 0.28, 0.08], 0.35); c.lineWidth = 1.2; c.beginPath(); c.ellipse(x, y, sw * 0.56, sh * 0.95, 0, 0.12, Math.PI - 0.12); c.stroke();
+        c.fillStyle = css([1, 0.97, 0.8], 0.25); c.beginPath(); c.ellipse(x - sw * 0.12, y + sh * 0.18, sw * 0.12, sh * 0.1, -0.4, 0, Math.PI * 2); c.fill();
       });
     });
     const hgt = canvas(N, N, (c) => {
@@ -57,7 +57,7 @@ function scaleSheets() {
       each(c, (c, x, y) => { const g = c.createRadialGradient(x, y + sh * 0.1, 1, x, y + sh * 0.3, sw * 0.62); g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#9a9a9a'); g.addColorStop(1, '#303030');
         c.fillStyle = g; c.beginPath(); c.ellipse(x, y, sw * 0.56, sh * 0.95, 0, 0, Math.PI); c.lineTo(x - sw * 0.56, y - sh * 0.2); c.closePath(); c.fill(); });
     });
-    return { map: texOf(col), normal: normalFrom(hgt, 3.2) };
+    return { map: texOf(col), normal: normalFrom(hgt, 1.8) };
   });
 }
 // carved gilt relief: scrolls and a bead line, for the throne's frame
@@ -71,11 +71,11 @@ function carvedSheets() {
       for (let x = 8; x < w; x += 16) { c.beginPath(); c.arc(x, h / 2, 5, 0, Math.PI * 2); c.fillStyle = lightCol; c.fill(); }
     };
     const col = canvas(N, N, (c, w, h) => {
-      const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, css([0.78, 0.56, 0.2])); g.addColorStop(1, css([0.62, 0.42, 0.12])); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      c.save(); c.translate(2, 3); draw(c, w, h, css([0.32, 0.18, 0.05], 0.8)); c.restore(); draw(c, w, h, css([1.0, 0.86, 0.45]));
+      const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, css([0.84, 0.64, 0.26])); g.addColorStop(1, css([0.66, 0.46, 0.16])); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.save(); c.translate(2, 3); draw(c, w, h, css([0.3, 0.17, 0.04], 0.7)); c.restore(); draw(c, w, h, css([1.0, 0.88, 0.5], 0.9));
     });
     const hgt = canvas(N, N, (c, w, h) => { c.fillStyle = '#303030'; c.fillRect(0, 0, w, h); draw(c, w, h, '#ffffff'); });
-    return { map: texOf(col), normal: normalFrom(hgt, 2.0) };
+    return { map: texOf(col), normal: normalFrom(hgt, 2.6) };
   });
 }
 // a button-tufted (capitonné) red back: diamonds of puffed velvet, a button where four meet
@@ -96,17 +96,25 @@ function tuftSheets() {
     return { map: texOf(col), normal: normalFrom(hgt, 4) };
   });
 }
-// the crest: a blue shield, a gold rampant dragon, a red border
+// the crest: a blue shield, a gold rampant dragon (body, wing, tail, head with a horn), a gold rim, a red tongue
 function crestTex() {
   return once('crest', () => canvasTex(256, 320, (c, w, h) => {
-    const sh = () => { c.beginPath(); c.moveTo(8, 8); c.lineTo(w - 8, 8); c.lineTo(w - 8, h * 0.5); c.quadraticCurveTo(w - 8, h * 0.9, w / 2, h - 6); c.quadraticCurveTo(8, h * 0.9, 8, h * 0.5); c.closePath(); };
-    c.fillStyle = css([0.66, 0.46, 0.14]); c.fillRect(0, 0, w, h); sh(); c.fillStyle = css([0.12, 0.2, 0.56]); c.fill(); c.lineWidth = 10; c.strokeStyle = css([0.92, 0.72, 0.3]); c.stroke();
-    c.fillStyle = css([0.95, 0.75, 0.28]); c.strokeStyle = css([0.32, 0.18, 0.05]); c.lineWidth = 3;
-    c.beginPath(); c.moveTo(w * 0.5, h * 0.2); c.bezierCurveTo(w * 0.78, h * 0.18, w * 0.8, h * 0.4, w * 0.6, h * 0.45); c.bezierCurveTo(w * 0.8, h * 0.55, w * 0.7, h * 0.78, w * 0.48, h * 0.78);
-    c.bezierCurveTo(w * 0.3, h * 0.78, w * 0.25, h * 0.62, w * 0.38, h * 0.55); c.bezierCurveTo(w * 0.28, h * 0.45, w * 0.3, h * 0.3, w * 0.42, h * 0.32); c.lineTo(w * 0.38, h * 0.22); c.closePath(); c.fill(); c.stroke();
-    c.beginPath(); c.arc(w * 0.6, h * 0.27, 6, 0, Math.PI * 2); c.fillStyle = css([0.7, 0.08, 0.06]); c.fill();
+    c.fillStyle = css([0.85, 0.66, 0.26]); c.fillRect(0, 0, w, h);
+    c.beginPath(); c.moveTo(14, 14); c.lineTo(w - 14, 14); c.lineTo(w - 14, h * 0.5); c.quadraticCurveTo(w - 14, h * 0.88, w / 2, h - 12); c.quadraticCurveTo(14, h * 0.88, 14, h * 0.5); c.closePath();
+    c.fillStyle = css([0.12, 0.22, 0.6]); c.fill();
+    const P = pts => { c.beginPath(); c.moveTo(pts[0][0] * w, pts[0][1] * h); for (const [x, y] of pts.slice(1)) c.lineTo(x * w, y * h); c.closePath(); c.fillStyle = css([0.96, 0.78, 0.3]); c.fill(); c.strokeStyle = css([0.36, 0.22, 0.06]); c.lineWidth = 3; c.stroke(); };
+    P([[0.56, 0.22], [0.66, 0.2], [0.72, 0.26], [0.64, 0.29], [0.6, 0.36], [0.62, 0.5], [0.7, 0.62], [0.62, 0.74], [0.5, 0.7], [0.44, 0.58], [0.4, 0.46], [0.46, 0.34], [0.52, 0.28]]);   // head, neck, body
+    P([[0.46, 0.38], [0.24, 0.2], [0.3, 0.34], [0.2, 0.36], [0.3, 0.44], [0.22, 0.5], [0.42, 0.5]]);                                            // the wing
+    P([[0.5, 0.7], [0.36, 0.78], [0.3, 0.72], [0.34, 0.84], [0.48, 0.82], [0.58, 0.74]]);                                                     // the tail
+    P([[0.58, 0.21], [0.6, 0.12], [0.62, 0.21]]);                                                                                            // a horn
+    P([[0.6, 0.5], [0.76, 0.46], [0.7, 0.52]]); P([[0.56, 0.66], [0.66, 0.74], [0.58, 0.72]]);                                                 // claws
+    c.fillStyle = css([0.8, 0.1, 0.08]); c.beginPath(); c.moveTo(0.72 * w, 0.26 * h); c.lineTo(0.8 * w, 0.24 * h); c.lineTo(0.78 * w, 0.28 * h); c.fill();
+    c.beginPath(); c.arc(0.64 * w, 0.235 * h, 4, 0, Math.PI * 2); c.fillStyle = css([0.2, 0.06, 0.04]); c.fill();
   }));
 }
+// the crest's outline as a mesh (its texture fills the shape's box)
+function shieldGeo(wd, ht) { const s = new THREE.Shape(); s.moveTo(-wd / 2, ht); s.lineTo(wd / 2, ht); s.lineTo(wd / 2, ht * 0.5); s.quadraticCurveTo(wd / 2, ht * 0.1, 0, 0); s.quadraticCurveTo(-wd / 2, ht * 0.1, -wd / 2, ht * 0.5); s.closePath();
+  const g = new THREE.ShapeGeometry(s, 8), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / wd + 0.5, p.getY(i) / ht); g.translate(0, -ht / 2, 0); return g; }
 // a warm hall as a reflection: dark beams, a bright lattice window band, fire orange low down (equirect)
 function hallEnv() {
   return once('env', () => { const t = canvasTex(256, 128, (c, w, h) => {
@@ -120,9 +128,9 @@ function gold(kind = 'plain', rep = [1, 1]) {
   const k = kind + rep.join('x'); if (MATS.has(k)) return MATS.get(k);
   const sh = kind === 'scales' ? scaleSheets() : kind === 'carved' ? carvedSheets() : null;
   const rp = t => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(...rep); return c; };
-  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.9, 0.84, 0.7, THREE.SRGBColorSpace), metalness: 0.8, roughness: kind === 'scales' ? 0.34 : 0.3, envMap: hallEnv(), envMapIntensity: 1.3,
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.95, 0.9, 0.78, THREE.SRGBColorSpace), metalness: 0.8, roughness: kind === 'scales' ? 0.34 : 0.3, envMap: hallEnv(), envMapIntensity: 1.3,
     map: sh ? rp(sh.map) : null, normalMap: sh ? rp(sh.normal) : null });
-  if (!sh) m.color.setRGB(0.88, 0.68, 0.32, THREE.SRGBColorSpace);
+  if (!sh) m.color.setRGB(0.8, 0.6, 0.22, THREE.SRGBColorSpace);
   m.userData.noToon = true; MATS.set(k, m); return m;
 }
 function painted(kind, rep = [1, 1], o = {}) {
@@ -216,10 +224,10 @@ function dragonHead(g) {
   })();
   const s = new THREE.Group(); s.rotation.y = -Math.PI / 2; g.add(s);
   const add = (geo, m, at = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]) => { const x = new THREE.Mesh(geo, m); x.position.set(...at); x.rotation.set(...rot); x.scale.set(...sc); x.castShadow = x.receiveShadow = true; s.add(x); return x; };
-  const G = gold('scales', [3.5, 2]), mouth = tm([0.42, 0.05, 0.05]), tooth = tm([0.72, 0.68, 0.55]), eye = tm([0.78, 0.5, 0.06], { glowy: 0.35 }), horns = gold('plain');
+  const G = gold('scales', [4, 2.5]), mouth = tm([0.42, 0.05, 0.05]), tooth = tm([0.72, 0.68, 0.55]), eye = tm([0.34, 0.16, 0.05], { sheen: 0.8, rough: 0.2 }), horns = gold('plain');
   add(geos.H, G).name = 'dragon:head'; add(geos.J, G).name = 'dragon:jaw';
-  add(new THREE.SphereGeometry(0.15, 12, 8), mouth, [0.27, -0.1, 0], [0, 0, -0.25], [1.7, 0.5, 0.62]).name = 'dragon:mouth';
-  add(new THREE.SphereGeometry(0.06, 10, 6), tm([0.62, 0.18, 0.16]), [0.24, -0.15, 0], [0, 0, -0.45], [2.0, 0.35, 0.9]);   // the tongue
+  add(new THREE.SphereGeometry(0.15, 12, 8), mouth, [0.2, -0.1, 0], [0, 0, -0.25], [1.45, 0.5, 0.62]).name = 'dragon:mouth';
+  add(new THREE.SphereGeometry(0.06, 10, 6), tm([0.62, 0.18, 0.16]), [0.16, -0.15, 0], [0, 0, -0.45], [1.8, 0.35, 0.9]);   // the tongue
   // fangs: down from the upper jaw's rim, up from the lower one (which turns with its opening)
   const cone = (r, L) => GEO.get('cone' + r + L) || GEO.set('cone' + r + L, new THREE.ConeGeometry(r, L, 6)).get('cone' + r + L);
   for (let t = 0; t < 6; t++) for (const z of [-1, 1]) {
@@ -263,7 +271,7 @@ function throne(g) {
   for (const [dx, dz] of [[0, 0.045], [0, -0.045], [0.045, 0], [-0.045, 0]]) put(new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 6, 14), Gp), [dx, yb - 0.012, 2.22 + dz]);
   put(new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), tm([0.3, 0.06, 0.06])), [0, yb - 0.004, 2.22]);
   // the crest shield on the pad
-  const cr = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.375), new THREE.MeshStandardMaterial({ map: crestTex(), roughness: 0.55, transparent: false })); cr.material.userData.noToon = true;
+  const cr = new THREE.Mesh(shieldGeo(0.3, 0.375), new THREE.MeshStandardMaterial({ map: crestTex(), roughness: 0.45, metalness: 0.2 })); cr.material.userData.noToon = true;
   put(cr, [0, yb - 0.07, 1.6]); cr.userData.noPrepass = true;
   // pinnacles: a post each side, a crocketed spire on it, a ball on top
   for (const sx of [-1, 1]) {
