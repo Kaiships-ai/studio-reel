@@ -11,7 +11,7 @@ import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';   // a
 import { paintStone } from '/films/rick-remix/fixes.js';
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
-export const WAY = (QS.get('try') || '').split(',').map(x => x.split(':')).find(([k]) => k === 'SET3')?.[1] || null;
+export const WAY = (QS.get('try') || '').split(',').map(x => x.split(':')).find(([k]) => k === 'SET3')?.[1] || globalThis.RR_SET3 || null;   // RR_SET3: films/rick-set3c
 const HERE = '/films/rick-remix/set3';
 const DEG = Math.PI / 180;
 
