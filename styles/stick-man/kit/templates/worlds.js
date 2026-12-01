@@ -80,3 +80,11 @@ const filmy = (k, { look, light, grade, haze }) => { const K = KEY[k] ?? 1, dim 
     light: { ...light, power: +(light.power * K).toFixed(3), lamp: +(light.lamp * Math.min(1.25, Math.max(1, 1 / K))).toFixed(3), hemi: +(light.hemi * (K < 1 ? 0.8 * K : Math.min(1.4, K))).toFixed(3), fillPower: +(light.fillPower * (K < 1 ? dim : Math.min(1.4, K))).toFixed(3),
       shade: mix(light.shade, FILM.shade), lit: mix(light.lit, FILM.lit), sky: mix(light.sky, FILM.sky), ground: mix(light.ground, FILM.ground), fill: mix(light.fill, FILM.fill) } }; };
 export const LOOKS_FILM = Object.fromEntries(Object.entries(LOOKS_MOOD).map(([k, w]) => [k, filmy(k, w)]));
+// unify layer (P1q A/B, B: one world per reel): the palette layer pulls each place FILM_K (0.55) of the way to the film palette
+// and keeps a saturation per place; rick's places share one palette outright. Here every place takes ONE_K (0.9) of the film's
+// shade, lit, sky, ground, haze, fill and shadow and one saturation (ONE_SAT, rick's mean is ~0.4 HSV S); each keeps its own key.
+export const ONE_K = 0.9, ONE_SAT = 0.76;
+const oneish = (k, w) => { const f = filmy(k, w), m = (a, b) => a.map((v, i) => +(v + (b[i] - v) * ONE_K).toFixed(3)), L0 = w.light;
+  return { ...f, haze: { ...f.haze, color: m(w.haze.color, FILM.haze) }, grade: { ...f.grade, sat: ONE_SAT, shadow: { ...f.grade.shadow, c: m(w.grade.shadow.c, FILM.shadow) } },
+    light: { ...f.light, shade: m(L0.shade, FILM.shade), lit: m(L0.lit, FILM.lit), sky: m(L0.sky, FILM.sky), ground: m(L0.ground, FILM.ground), fill: m(L0.fill, FILM.fill) } }; };
+export const LOOKS_ONE = Object.fromEntries(Object.entries(LOOKS_MOOD).map(([k, w]) => [k, oneish(k, w)]));

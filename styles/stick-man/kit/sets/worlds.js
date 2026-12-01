@@ -8,10 +8,10 @@
 import * as THREE from 'three';
 import { createKit, rng, B, tex, SURF, room, windowY } from '/styles/stick-man/kit/sets/kit.js';
 import { pieceGroup, signTex } from '/styles/stick-man/kit/sets/dress.js';
-import { propKit } from '/styles/stick-man/kit/props/catalog.js';
+import { propKit, resolveProp } from '/styles/stick-man/kit/props/catalog.js';
 import { farStage } from '/styles/stick-man/kit/sets/street.js';
 import { WORLDS, RIM } from '/styles/stick-man/kit/templates/worlds.js';
-import { skins } from '/styles/stick-man/kit/sets/surfaces.js';
+import { skins, toonSky } from '/styles/stick-man/kit/sets/surfaces.js';
 
 export const SUN_DIR = [0.3, 0.8, -0.5], SUN_CENTER = [3, 2, 0.5], SUN_HALF = 18, PLACES = {}, MARKS = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-40, -30], [60, 30]]], COLLIDE = [];
 
@@ -51,14 +51,33 @@ const planks = (c = '#8a5a34') => tex(512, 512, (g, w, h) => { const r = rng(9);
 const cracked = (c, seed = 4) => tex(512, 512, (g, w, h) => { const r = rng(seed); g.fillStyle = c; g.fillRect(0, 0, w, h); for (let i = 0; i < 2500; i++) { const v = r(); g.fillStyle = `rgba(${v > 0.5 ? 255 : 0},${v > 0.5 ? 240 : 0},${v > 0.5 ? 220 : 0},0.07)`; g.fillRect(r() * w, r() * h, 3, 3); }
   g.strokeStyle = 'rgba(20,15,10,0.55)'; for (let i = 0; i < 26; i++) { g.lineWidth = 1 + 2 * r(); g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 80; y += (r() - 0.5) * 80; g.lineTo(x, y); } g.stroke(); } });
 
+// unify layer (P1q A/B, B): ONE world per reel, one era, one architecture, one palette across every beat (rick: one castle world
+// whose hall, square and gate share stone, banners and a red-gold palette). Every outdoor place is a part of the same city at the
+// same hour: the same brick-and-stone towers (ARCH) behind the park, round the street and as the wrecked shells, under one
+// golden-hour sky (ONE_SKY); the places differ only in their key light (templates/worlds.js LOOKS_ONE).
+export const ARCH = [[0.55, 0.36, 0.3], [0.46, 0.4, 0.42], [0.6, 0.5, 0.42], [0.38, 0.34, 0.4]];
+export const ONE_SKY = { zenith: '#41548a', mid: '#b08a90', horizon: '#f3b47a', clouds: 12, rim: '#ffd2a0', seed: 57 };
 export async function build(stage, o = {}) {
   const name = WORLDS[o.world] ? o.world : 'home', W = WORLDS[name], day = name === 'office' || name === 'nature' || name === 'ruins';
   const K = createKit(stage, { env: day ? { top: [0.6, 0.7, 0.9], mid: [0.85, 0.75, 0.62], bottom: [0.42, 0.34, 0.26] } : { top: [0.1, 0.1, 0.2], mid: [0.3, 0.2, 0.22], bottom: [0.12, 0.08, 0.08] }, envK: day ? 0.9 : 0.6 });
   stage.scene.background = null; farStage(stage);
   const r = rng(o.seed ?? 21), P = propKit(stage, []), lamps = [], glows = [];
   const S = o.surface ? skins(K, name) : {};   // surface layer (round 5): patterned floors, walls, ground and sky (kit/sets/surfaces.js)
-  const piece = (kind, at, rot = 0, opts = {}) => { const g = pieceGroup(kind, opts); g.position.copy(B(...at)); g.rotation.y = rot * Math.PI / 180; K.add(g, K.root); return g; };
-  const put = (n, at, deg = 0, opt = {}) => { try { return P.place(n, at, deg, { solid: false, ...opt }); } catch (e) { console.warn(`worlds: ${n}: ${e.message}`); return null; } };
+  const U = !!o.unify, US = U && o.surface ? skins(K, 'city') : {};   // unify layer: the city's own brick skin on every tower
+  const oneSky = () => toonSky(K, ONE_SKY);
+  // a row of the reel's towers (unify layer): ARCH brick, lit window grids, a shop band at street level; its own random stream
+  const towers = (y, x0, x1, hmin, hmax, seed, lit = 0.45) => { const q = rng(seed);
+    for (let x = x0, i = 0; x < x1; i++) { const w = 4.5 + 3 * q(), h = hmin + (hmax - hmin) * q(), c = ARCH[i % 4];
+      K.box([x, y, 0], [x + w, y + 6, h], US.facade ? US.facade(c, w, h) : K.mat(c, 0.85, { map: SURF.plaster(c, i + seed) }), { r: 0.02 });
+      const win = K.card([x + w / 2, y - 0.02, h / 2 + 1.5], w - 0.6, h - 3.4, winGrid(i + seed, lit, '#3a2c2a'), { emissive: 0.9 }); glows.push({ m: win.material, base: win.material.color.clone() });
+      K.box([x + 0.2, y - 0.6, 2.7], [x + w - 0.2, y, 2.85], K.mat(ARCH[(i + 2) % 4].map(v => v * 1.4), 0.5)); x += w + 0.4 + 1.2 * q(); } };
+  // tex layer (P1q A/B): a textured CC0 model (kit/props/textured.js) stands in for each flat prop, piece and small thing it names
+  const TX = o.tex ? await (await import('/styles/stick-man/kit/props/textured.js')).texKit(stage) : null;
+  const flatH = n => { const e = resolveProp(n)?.entry; return e?.hi && e?.lo ? e.hi[2] - e.lo[2] : null; };
+  const piece = (kind, at, rot = 0, opts = {}) => { const t = TX?.has('piece:' + kind) ? TX.place('piece:' + kind, at, rot, { s: opts.s ?? 1 }) : null; if (t) return t;
+    const g = pieceGroup(kind, opts); g.position.copy(B(...at)); g.rotation.y = rot * Math.PI / 180; K.add(g, K.root); return g; };
+  const put = (n, at, deg = 0, opt = {}) => { const t = TX?.has(n) && flatH(n) ? TX.place(n, at, deg, { h: flatH(n) * (opt.scale ?? 1) }) : null; if (t) return t;
+    try { return P.place(n, at, deg, { solid: false, ...opt }); } catch (e) { console.warn(`worlds: ${n}: ${e.message}`); return null; } };
   const glowMat = (c, k) => { const m = K.glow(c, k); glows.push({ m, base: m.color.clone() }); return m; };
   const lit = x => { glows.push({ m: x.material, base: x.material.color.clone() }); return x; };   // a lit window card: out on a blackout too (round 2: the signs went out, the windows behind them stayed lit)
   const light = (at, c, power, dist) => { const l = K.point(at, c, power, dist); lamps.push({ l, base: power }); return l; };
@@ -95,7 +114,7 @@ export async function build(stage, o = {}) {
       for (let x = -40; x < 60; x += 6) K.box([x, -0.06, 0.001], [x + 3, 0.06, 0.004], K.mat([0.95, 0.85, 0.5], 0.6), { r: 0, cast: false });
       const FAC = [[0.32, 0.22, 0.38], [0.24, 0.2, 0.32], [0.38, 0.24, 0.3], [0.2, 0.24, 0.34]];
       for (let x = -26, i = 0; x < 40; i++) { const w = 4.5 + 2.5 * r(), h = 8 + 9 * r(), c = FAC[i % 4];
-        K.box([x, 7.6, 0], [x + w, 14, h], S.facade ? S.facade(c, w, h) : K.mat(c, 0.8), { r: 0.02 }); lit(K.card([x + w / 2, 7.58, h / 2 + 1.5], w - 0.6, h - 3.4, winGrid(i + 3), { emissive: 0.9 }));
+        const cc = U ? ARCH[i % 4] : c; K.box([x, 7.6, 0], [x + w, 14, h], S.facade ? S.facade(cc, w, h) : K.mat(cc, 0.8), { r: 0.02 }); lit(K.card([x + w / 2, 7.58, h / 2 + 1.5], w - 0.6, h - 3.4, winGrid(i + 3), { emissive: 0.9 }));
         lit(K.card([x + w / 2, 7.56, 1.4], w - 0.8, 2.2, winGrid(i + 40, 0.9, '#3a2a20'), { emissive: 1.1 })); K.box([x + 0.2, 7.0, 2.7], [x + w - 0.2, 7.6, 2.85], K.mat(FAC[(i + 2) % 4].map(v => v * 1.6), 0.5)); x += w + 0.15; }
       const NEON = [[1.0, 0.3, 0.6], [1.0, 0.55, 0.2], [1.0, 0.25, 0.35], [1.0, 0.7, 0.3]];
       W.practicals.forEach((p, i) => practical('neon', p, NEON[i % 4]));
@@ -103,7 +122,7 @@ export async function build(stage, o = {}) {
       put('street/taxi', [-5.2, 2.4, 0], 0); put('street/car-hatchback', [11.5, 2.2, 0], 180); put('street/traffic-light', [8.4, 5.4, 0], 0); put('street/street-lamp', [-1.6, 5.3, 0], 0); put('street/street-lamp', [12.8, 5.3, 0], 0);
       put('street/dumpster', [15.5, 6.6, 0], 0); put('street/trashcan-large', [3.4, 5.6, 0], 0); put('street/fire-hydrant', [5.2, 5.2, 0], 0); put('street/ad-board', [0.2, 5.6, 0], 0); put('street/sushi-truck', [-12, 2.8, 0], 0); put('street/traffic-cone', [9.8, 3.6, 0], 0);
       for (const [x, y] of [[-1.6, 5.1], [12.8, 5.1]]) light([x, y, 3.6], [1.0, 0.75, 0.45], 6, 9);
-      if (S.sky) S.sky(); else K.skyDome({ zenith: '#090722', mid: '#24124a', horizon: '#7a2c6a', clouds: 0, r: 300 });
+      if (U) oneSky(); else if (S.sky) S.sky(); else K.skyDome({ zenith: '#090722', mid: '#24124a', horizon: '#7a2c6a', clouds: 0, r: 300 });
     },
     async office() {
       await loadP(['office/desk', 'office/office-chair', 'office/houseplant', 'office/bookcase-open', 'office/printer', 'office/coat-rack-standing', 'office/wall-corkboard', 'office/desk-fan', 'office/laptop', 'lab/chemistry-set', 'office/metal-office-desk']);
@@ -121,15 +140,16 @@ export async function build(stage, o = {}) {
       await loadP(['street/flowers', 'street/bench-2']);
       K.box([-60, -30, -0.05], [80, 120, 0], S.ground || K.mat([0.5, 0.66, 0.3], 1, { map: tex(512, 512, (g, w) => { g.fillStyle = '#7f9e4a'; g.fillRect(0, 0, w, w); const q = rng(8); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${70 + 90 * q() | 0},${110 + 80 * q() | 0},${30 + 40 * q() | 0},0.4)`; g.fillRect(q() * w, q() * w, 2, 6); } }), repeat: [40, 40] }), { r: 0, cast: false });
       K.box([-60, -1.4, 0], [80, 0.2, 0.02], S.path || K.mat([0.8, 0.7, 0.55], 0.95, { map: SURF.plaster([0.78, 0.66, 0.5], 6), repeat: [30, 1] }), { r: 0, cast: false });
-      for (let k = 0; k < 70; k++) { const x = -24 + 60 * r(), y = 3 + 30 * r() ** 1.4; if (y < 4 && x > -3 && x < 11) continue; piece(r() < 0.55 ? 'pine' : 'tree', [x, y, 0], r() * 360, { s: 1.4 + 1.4 * r() }); }
+      for (let k = 0; k < 70; k++) { const x = -24 + 60 * r(), y = 3 + 30 * r() ** 1.4; if (y < 4 && x > -3 && x < 11) continue; const kind = r() < 0.55 ? 'pine' : 'tree', yaw = r() * 360, sc = 1.4 + 1.4 * r(); if (U && y > 15) continue; piece(U ? 'tree' : kind, [x, y, 0], yaw, { s: sc }); }   // unify: a city park (broadleaf trees, the towers behind)
       for (let k = 0; k < 18; k++) piece('rock', [-14 + 34 * r(), 1.6 + 8 * r(), 0], r() * 360, { s: 0.5 + r() });
       for (let k = 0; k < 14; k++) piece(r() < 0.5 ? 'bush' : 'flowerbed', [-12 + 30 * r(), 1.8 + 5 * r(), 0], r() * 360, {});
       for (const x of [-4, 2.5, 7.5, 12]) put('street/flowers', [x, 2.2 + r(), 0], r() * 40);
       put('street/bench-2', [4.2, 2.6, 0], 0);
-      for (const [x, y, s, c] of [[-30, 90, 40, [0.42, 0.55, 0.62]], [20, 110, 55, [0.48, 0.58, 0.68]], [60, 95, 38, [0.4, 0.52, 0.6]], [0, 70, 26, [0.36, 0.5, 0.4]]]) K.sphere([x, y, -s * 0.35], s, K.mat(c, 1), { sz: 0.55, seg: 24 });
+      if (U) { towers(17, -46, 60, 10, 26, 301); towers(34, -70, 90, 18, 44, 302, 0.3); await loadP(['street/street-lamp']); for (const x of [-7, 2.6, 12.4]) put('street/street-lamp', [x, 3.4, 0], 0); for (let x = -30; x < 44; x += 2.4) piece('bollard', [x, 15.4, 0], 0, {}); }
+      else for (const [x, y, s, c] of [[-30, 90, 40, [0.42, 0.55, 0.62]], [20, 110, 55, [0.48, 0.58, 0.68]], [60, 95, 38, [0.4, 0.52, 0.6]], [0, 70, 26, [0.36, 0.5, 0.4]]]) K.sphere([x, y, -s * 0.35], s, K.mat(c, 1), { sz: 0.55, seg: 24 });
       piece('birds', [3, 14, 7], 0);
       K.sphere([28, 140, 22], 7, glowMat([1.0, 0.85, 0.55], 1.6));
-      if (S.sky) S.sky(); else K.skyDome({ zenith: '#5a86c8', mid: '#a8b8d0', horizon: '#ffcf8a', clouds: 10, r: 300 });
+      if (U) oneSky(); else if (S.sky) S.sky(); else K.skyDome({ zenith: '#5a86c8', mid: '#a8b8d0', horizon: '#ffcf8a', clouds: 10, r: 300 });
     },
     async hall() {
       await loadP(['supermarket/counter-straight', 'misc/safe', 'office/houseplant', 'street/bench']);
@@ -149,13 +169,13 @@ export async function build(stage, o = {}) {
       K.box([-60, -30, -0.05], [80, 120, 0], S.ground || K.mat([0.66, 0.56, 0.46], 0.95, { map: cracked('#9a8670', 8), repeat: [26, 26] }), { r: 0, cast: false });
       const shell = [[0.62, 0.5, 0.42], [0.5, 0.46, 0.44], [0.56, 0.44, 0.36]];
       for (let x = -28, i = 0; x < 40; i++) { const w = 5 + 3 * r(), h = 5 + 9 * r(), y = 9 + 4 * r(), c = shell[i % 3];
-        K.box([x, y, 0], [x + w, y + 5, h], S.shell ? S.shell(c, i, w, h) : K.mat(c, 0.9, { map: SURF.plaster(c, i + 2) }), { r: 0.02 }); K.card([x + w / 2, y - 0.02, h / 2], w - 1, h - 1.2, winGrid(i + 70, 0, '#5a4a40'), { emissive: 0.0, rough: 0.9 });
+        const cc = U ? ARCH[i % 4] : c; K.box([x, y, 0], [x + w, y + 5, h], U && US.facade ? US.facade(cc, w, h) : S.shell ? S.shell(cc, i, w, h) : K.mat(cc, 0.9, { map: SURF.plaster(cc, i + 2) }), { r: 0.02 }); K.card([x + w / 2, y - 0.02, h / 2], w - 1, h - 1.2, winGrid(i + 70, 0, '#5a4a40'), { emissive: 0.0, rough: 0.9 });
         for (let k = 0; k < 3; k++) K.cube([x + w * r(), y - 1 - 2 * r(), 0.3], [0.5 + r(), 0.5 + r(), 0.6 + r()], K.mat(c.map(v => v * 0.85), 0.9), { rotZ: r() * 90 }); x += w + 1 + 2 * r(); }
       put('street/car-hatchback', [-5.6, 3.2, 0], 18, { tint: [0.7, 0.55, 0.45] }); put('street/taxi', [10.6, 3.8, 0], 205, { tint: [0.8, 0.65, 0.5] }); put('street/barrier-single', [3.0, 4.6, 0], 8); put('street/traffic-cone', [6.4, 2.4, 0], 0); put('street/street-light', [14.5, 5.0, 0], 12); put('misc/crate', [-2.0, 4.4, 0], 30);
       for (let k = 0; k < 16; k++) piece('rock', [-14 + 34 * r(), 2 + 8 * r(), 0], r() * 360, { s: 0.3 + 0.6 * r(), c: [0.6, 0.5, 0.42] });
       for (let k = 0; k < 6; k++) piece('tyres', [-10 + 26 * r(), 2.5 + 4 * r(), 0], r() * 360, {});
       W.practicals.forEach(p => practical('fire', p));
-      if (S.sky) S.sky(); else K.skyDome({ zenith: '#6a7f94', mid: '#c89a72', horizon: '#f0b070', clouds: 8, r: 300 });
+      if (U) oneSky(); else if (S.sky) S.sky(); else K.skyDome({ zenith: '#6a7f94', mid: '#c89a72', horizon: '#f0b070', clouds: 8, r: 300 });
     },
     async rooftop() {
       await loadP(['kitchen-home/chair', 'kitchen-home/table', 'office/houseplant', 'misc/crate']);
@@ -170,7 +190,7 @@ export async function build(stage, o = {}) {
       for (const x of [-4.5, 10.5]) K.cyl([x, 2.8, 1.2], 0.04, 2.4, K.mat([0.25, 0.2, 0.2], 0.6));
       put('kitchen-home/table', [5.6, 3.4, 0], 0, { scale: 0.6 }); put('kitchen-home/chair', [4.8, 3.6, 0], 90); put('kitchen-home/chair', [6.4, 3.6, 0], 270); put('office/houseplant', [-1.6, 5.4, 0], 0, { scale: 1.8 }); put('misc/crate', [-7.0, 4.4, 0], 20); put('misc/crate', [-7.4, 4.4, 0.6], 50);
       K.sphere([-12, 120, 46], 9, glowMat([1.0, 0.92, 0.8], 1.3));
-      if (S.sky) S.sky(); else K.skyDome({ zenith: '#1e1650', mid: '#6a3a8a', horizon: '#ff9a8a', clouds: 6, r: 300 });
+      if (U) oneSky(); else if (S.sky) S.sky(); else K.skyDome({ zenith: '#1e1650', mid: '#6a3a8a', horizon: '#ff9a8a', clouds: 6, r: 300 });
     },
   };
   await B_[name]();
@@ -183,7 +203,7 @@ export async function build(stage, o = {}) {
   if (o.clutter) {   // clutter layer (P1q r3): many small things that belong to the world, each its own object (kit/sets/clutter.js)
     const { clutter } = await import('/styles/stick-man/kit/sets/clutter.js');
     const srcX = [...W.practicals, ...(W.lightAt ? [W.lightAt] : []), ...(o.win ? [o.win] : [])].map(p => p[0]);
-    clutter(name, { K, piece, keep: o.dense?.keep || [], heroes: (o.heroes || []).filter(h => !h[5]?.during).map(h => h.slice(1, 4)), srcX, r: rng((o.dense?.seed ?? 7) + 100), glow: glowMat });
+    clutter(name, { K, piece, tex: TX, unify: U, keep: o.dense?.keep || [], heroes: (o.heroes || []).filter(h => !h[5]?.during).map(h => h.slice(1, 4)), srcX, r: rng((o.dense?.seed ?? 7) + 100), glow: glowMat });
   }
   for (const [kind, x, y, yaw = 0, po] of o.props || []) piece(kind, [x, y, 0], yaw, po || {});   // promised props in their own colours (the street's are red)
   const spans = [];   // place layer (world r2): an object at the lens shown only through its own shot ([a, b) frames; cuts hide the change)

@@ -107,3 +107,12 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `hook` gives the first line the reel's hero and opens on a close of it. The void pass now also counts the objects and
   meshes in view per frame (`objs` in `review/void.json`). Proof: `voidgate.mjs` (0 runs) and the objects per frame against
   the draft without the layers, a strip of each place, the hero insert frames.
+- A/B layers (P1q A/B, opt-in with the world or hero layers): `tex` puts a textured CC0 model (Poly Haven, its own base-colour
+  photo kept; `assets/props-tex/`, imported by `tools/run/import_props_tex.py` from the tracked `list.json`, CC0 only, each file
+  <= 400 KB) in place of each flat catalog prop, dress.js piece or clutter.js small thing its row names (`kit/props/textured.js`:
+  scaled to the height of what it replaces, the flat one kept when that needs over 2x or under 0.4x; the random draws stay the
+  same, so the layout does not move). `unify` makes the reel one world: every outdoor place is part of one city at one hour (the
+  same brick-and-stone towers `ARCH` behind the park, round the street and as the wrecked shells; one golden-hour sky `ONE_SKY`; a
+  park of broadleaf trees instead of a forest and green ridges) and every place takes one palette (`LOOKS_ONE`: 0.9 of the film's
+  shade, lit, sky, ground, haze, fill and shadow, one saturation), keeping its own key. Proof: `voidgate.mjs` on the draft, a strip
+  of each place beside the draft without the layer, `test/unit/oneline.test.mjs` (no layer = byte for byte the same files).

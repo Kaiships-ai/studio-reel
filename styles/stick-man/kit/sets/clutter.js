@@ -14,6 +14,7 @@ const PAL = { red: [0.72, 0.16, 0.12], blue: [0.18, 0.36, 0.7], yellow: [0.85, 0
   wood: [0.52, 0.3, 0.12], woodD: [0.3, 0.16, 0.07], steel: [0.56, 0.6, 0.64], greyD: [0.24, 0.25, 0.28], leaf: [0.24, 0.56, 0.22],
   leafD: [0.13, 0.4, 0.16], stone: [0.62, 0.6, 0.56], soil: [0.32, 0.2, 0.12], brick: [0.62, 0.32, 0.22], rust: [0.48, 0.26, 0.14], gold: [0.9, 0.66, 0.22] };
 const BRIGHT = ['red', 'blue', 'yellow', 'green', 'teal', 'orange', 'purple', 'pink'];
+const CITY = [0.46, 0.38, 0.38];   // unify layer (P1q A/B): the far towers in the reel's one brick-and-stone (kit/sets/worlds.js ARCH)
 
 // small things, each a function of the piece builder p (dress.js P) and a random r; origin bottom centre, front to -y
 const T = {
@@ -64,13 +65,15 @@ const T = {
   cushion: (p, r) => p.sph([0, 0, 0.1], 0.2, PAL[BRIGHT[(r() * 8) | 0]], { sz: 0.45, sx: 1.2, seg: 10 }),
 };
 
-/** fill world `name`: ctx = { K, put (catalog), piece (dress.js kinds), keep, srcX, r, glow (c, k) -> material, light (at, c, power, dist) } */
+/** fill world `name`: ctx = { K, put (catalog), piece (dress.js kinds), keep, srcX, r, glow (c, k) -> material, light (at, c, power, dist), tex? (kit/props/textured.js) } */
 export function clutter(name, ctx) {
   const { K, keep = [], srcX = [], r } = ctx;
   let n = 0;
   const clear = (x, y, rad, tall) => keep.every(([kx, ky, kr]) => Math.hypot(x - kx, y - ky) > rad + kr) && (!tall || srcX.every(px => Math.abs(px - x) > 0.9));
   // one small thing as its own object (cast: small things throw no shadow; the shadow pass stays cheap)
-  const one = (kind, at, rot = 0, { cast = false, s = 1 } = {}) => { if (!T[kind]) return pc(kind, at, rot); const g = new THREE.Group(), p = P(g); T[kind](p, r); g.position.set(at[0], at[2] || 0, -at[1]); g.rotation.y = rot * Math.PI / 180; g.scale.setScalar(s);
+  const one = (kind, at, rot = 0, { cast = false, s = 1 } = {}) => { if (!T[kind]) return pc(kind, at, rot); const g = new THREE.Group(), p = P(g); T[kind](p, r);
+    const t = ctx.tex?.has('c:' + kind) ? ctx.tex.place('c:' + kind, at, rot, { s }) : null; if (t) { n++; return t; }   // tex layer (P1q A/B): its textured stand-in, built after the flat one so the draws stay the same
+    g.position.set(at[0], at[2] || 0, -at[1]); g.rotation.y = rot * Math.PI / 180; g.scale.setScalar(s);
     K.add(g, K.root, { cast }); n++; return g; };
   const pc = (kind, at, rot = 0, opts = {}) => { try { ctx.piece(kind, at, rot, opts); n++; } catch { /* an unknown piece: skip */ } };
   const pick = a => a[Math.floor(r() * a.length)], DENS = 0.5;   // the bands twice as dense as first written (r3-c1: x1.37 objects in view)
@@ -136,8 +139,9 @@ export function clutter(name, ctx) {
       band(['grass', 'flowers', 'fern', 'stone', 'mushroom'], -12, 20, 0.3, 0.2, 0.9, { rad: 0.25 }); ring(['grass', 'flowers', 'fern', 'stone', 'mushroom']);
       band(['fence', 'signpost', 'stump', 'log', 'bush', 'tree', 'pine', 'flowerbed'], -14, 22, 0.9, 3.0, 8.0, { rad: 0.6, tall: true });
       band(['grass', 'fern', 'flowers', 'bush'], -16, 24, 0.5, 3.0, 10.0, { rad: 0.3 });
-      for (let k = 0; k < 40; k++) pc(r() < 0.6 ? 'pine' : 'tree', [-50 + 110 * r(), 12 + 30 * r(), 0], r() * 360, { s: 1.6 + 1.6 * r() });
-      sky(14, 120, 190, 18, 40, [0.4, 0.5, 0.62], null);   // far ridges to the horizon
+      for (let k = 0; k < 40; k++) { const kind = r() < 0.6 ? 'pine' : 'tree', at = [-50 + 110 * r(), 12 + 30 * r(), 0], yaw = r() * 360, s = 1.6 + 1.6 * r(); if (!ctx.unify || at[1] < 15) pc(ctx.unify ? 'tree' : kind, at, yaw, { s }); }
+      if (ctx.unify) sky(30, 50, 110, 30, 80, CITY, [1.0, 0.78, 0.45]);   // unify (P1q A/B): the city's towers to the horizon, not green ridges
+      else sky(14, 120, 190, 18, 40, [0.4, 0.5, 0.62], null);   // far ridges to the horizon
     },
     ruins() {
       band(['rubble', 'stone', 'papers', 'signDown', 'tyre', 'rubble'], -12, 20, 0.5, -3.5, -1.2, { rad: 0.3 });
@@ -145,8 +149,8 @@ export function clutter(name, ctx) {
       band(['rubble', 'stone', 'papers', 'tyre', 'box'], -12, 20, 0.4, 0.2, 0.9, { rad: 0.25 }); ring(['rubble', 'stone', 'papers', 'tyre', 'signDown']);
       band(['wallbit', 'wallbit', 'rubble', 'pole', 'barrelR', 'crates', 'scaffold'], -16, 24, 1.1, 3.4, 8.5, { rad: 0.7, tall: true });
       // a broken skyline to the horizon (tall shells, a few warm fires in their windows)
-      sky(22, 40, 90, 14, 46, [0.52, 0.44, 0.4], null);
-      sky(16, 110, 170, 20, 60, [0.6, 0.52, 0.5], null);
+      sky(22, 40, 90, 14, 46, ctx.unify ? CITY : [0.52, 0.44, 0.4], null);
+      sky(16, 110, 170, 20, 60, ctx.unify ? CITY : [0.6, 0.52, 0.5], null);
     },
     city() {
       for (let x = -24; x < 38; x += 3.2 + 1.5 * r()) { if (!clear(x, 6.6, 0.6, true)) continue; const k = pick(['stall', 'planter', 'newsbox', 'mailbox', 'bin', 'bike', 'kiosk', 'phonebooth', 'cafetable']); (T[k] ? one : pc)(k, [x, 6.4, 0], 0, T[k] ? { cast: true } : {}); }
@@ -156,7 +160,7 @@ export function clutter(name, ctx) {
       band(['cone', 'box', 'papers', 'tyre'], -12, 20, 1.2, 0.6, 3.6, { rad: 0.5 }); ring(['papers', 'box', 'bin', 'cone']);
       facade(7.6, -24, 38, 14, [1.0, 0.5, 0.75]);
       for (let x = -24; x < 38; x += 1.6) one(pick(['plantS', 'bottle', 'box', 'bin']), [x, 7.3, 0], 0);
-      sky(30, 30, 70, 30, 80, [0.2, 0.16, 0.3], [1.0, 0.78, 0.45]);
+      sky(30, 30, 70, 30, 80, ctx.unify ? CITY : [0.2, 0.16, 0.3], [1.0, 0.78, 0.45]);
     },
     rooftop() {
       band(['pot', 'vent', 'antenna', 'box', 'boxes', 'cooler', 'barrelR', 'chair'], -12, 20, 0.8, 1.0, 5.6, { rad: 0.45, tall: true });

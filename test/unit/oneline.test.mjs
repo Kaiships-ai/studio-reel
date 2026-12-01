@@ -394,3 +394,28 @@ test('round 3 layers (opt-in, P1q r3): clutter, palette (+ bible), establish, he
   assert.equal(k0.setOpts.hero1?.frames[0], k0.frames[0], 'the hook: the first act holds the hero from its first frame');
   assert.ok(k0.setOpts.heroes.some(h => h[0] === k0.setOpts.hero1.name), 'the hero stands in the first place');
 });
+
+test('A/B layers (opt-in, P1q A/B): tex and unify only add their set options (unify: one palette); without them the draft is byte for byte the same', async () => {
+  const { LOOKS_ONE, LOOKS_MOOD, LOOKS_FILM, FILM, ONE_K, ONE_SAT, WORLD_NAMES } = await import('../../styles/stick-man/kit/templates/worlds.js');
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.others = 0; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'mood', 'palette', 'clutter'], base = buildFilm(structuredClone(P), words(P), 'w', 30, L);
+  const T = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'tex']), U = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'unify']);
+  assert.ok(T.data.every(d => d.setOpts.tex === true) && U.data.every(d => d.setOpts.unify === true) && base.data.every(d => !('tex' in d.setOpts) && !('unify' in d.setOpts)), 'a set option only with its layer');
+  for (const [B, k] of [[T, 'tex'], [U, 'unify']]) assert.equal(B.files['reel2.js'].replace(new RegExp(`,\\n\\s*"${k}": true`, 'g'), '').replace('LOOKS_ONE as LOOKS', 'LOOKS_FILM as LOOKS'), base.files['reel2.js'], `${k} adds only its set option (and unify its looks)`);
+  assert.match(U.files['reel.js'], /import \{ LOOKS_ONE as LOOKS \}/); assert.doesNotMatch(T.files['reel.js'], /LOOKS_ONE/);
+  const gap = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  for (const k of WORLD_NAMES) { const o = LOOKS_ONE[k], m = LOOKS_MOOD[k];
+    assert.equal(o.grade.sat, ONE_SAT, `${k}: one saturation`); assert.equal(o.light.power, LOOKS_FILM[k].light.power, `${k}: keeps its own key`);
+    for (const p of ['shade', 'lit', 'sky', 'ground', 'fill']) assert.ok(gap(o.light[p], FILM[p]) <= (1 - ONE_K) * gap(m.light[p], FILM[p]) + 1e-3, `${k} ${p}: ${ONE_K} of the way to the film's`); }
+});
+
+test('textured props (assets/props-tex, P1q A/B): every row CC0 and imported, every .glb in the manifest, each file within the flat catalog\'s 400 KB, every stand-in names a real prop, piece or small thing', async () => {
+  const D = path.join(ROOT, 'styles/stick-man/assets/props-tex'), LIST = JSON.parse(fs.readFileSync(path.join(D, 'list.json'), 'utf8')).items, MAN = JSON.parse(fs.readFileSync(path.join(D, 'manifest.json'), 'utf8')).props;
+  const { propNames } = await import('../../styles/stick-man/kit/props/catalog.js'), { NOMINAL_H } = await import('../../styles/stick-man/kit/props/textured.js');
+  assert.ok(LIST.every(it => it.licence.startsWith('CC0') && it.source === 'Poly Haven'), 'CC0 Poly Haven only');
+  assert.deepEqual(Object.values(MAN).map(v => v.id).sort(), LIST.map(it => it.id).sort(), 'every row imported, nothing else');
+  assert.deepEqual(fs.readdirSync(D).filter(f => f.endsWith('.glb')).sort(), Object.values(MAN).map(v => v.file).sort(), 'every .glb on disk is in the manifest');
+  for (const v of Object.values(MAN)) assert.ok(fs.statSync(path.join(D, v.file)).size <= 400 * 1024, v.file);
+  const names = new Set(propNames());
+  for (const v of Object.values(MAN)) for (const n of v.stands_for) assert.ok(n.includes(':') ? NOMINAL_H[n] > 0 : names.has(n), `${v.file}: ${n}`);
+});
