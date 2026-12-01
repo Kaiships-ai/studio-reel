@@ -11,6 +11,7 @@ import { FIX, CAP_LINE } from '/films/rick-remix/fixes.js';
 import { WAY as SET3 } from '/films/rick-remix/set3.js';
 import { CANON, CU_LENS, CU_KINDS, relens as relensTo } from '/films/rick-remix/canon.js';
 import { L2 } from '/films/rick-remix/l2.js';   // ?try=L2:1 (l2.js)
+import { ALLOUT } from '/films/rick-remix/allout-a2.js';   // ?try=ALLOUT:1 (p1q all-out lane A2)
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 // the defaults are each conflict's winner (CONFLICTS.md); ?try= overrides one
@@ -244,4 +245,11 @@ if (SET3) {
 if (CANON) for (const A of [HALL, ...ACTS]) {
   A.setOpts = { ...A.setOpts, canon: true };
   A.direct = A.direct.map(x => CU_KINDS.includes(x.intent) ? { ...x, cam: relensTo(x.cam, CU_LENS), to: x.to && relensTo(x.to, CU_LENS) } : x);
+}
+
+// ---- p1q all-out lane A2 (allout-a2.js, ?try=ALLOUT:1): SH200 from high on the hill as rick, the ruined palace in the
+// middle of the city below; off: nothing changes
+if (ALLOUT && ALLOUT !== '0') {
+  const at = (A, id) => A.direct.findIndex(x => x.why.includes(id + ' '));
+  RUINS.direct[at(RUINS, 'SH200')] = shot('SH200', 1415, 'cut', 0, 'wide', C([0, -8, 26], [0, 69, 8], 50), C([0, -8, 27], [0, 69, 10], 50), 1421, 1459, 'linear');
 }

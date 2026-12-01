@@ -7,6 +7,7 @@
 // Lathe, extrude and card helpers for the turned and flat pieces, painted canvases, and the shared materials.
 // Three axes (y up) inside a builder; the builders turn and settle their group into the kit's Blender frame (built.js).
 import * as THREE from 'three';
+import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
 import { rng } from '#engine/rng.js';
 
 export const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -64,6 +65,26 @@ export function surfaceNets(f, lo, hi, h) {
 export function netsBudget(f, lo, hi, maxTris, h0) {
   let h = h0, geo = null;
   for (let it = 0; it < 8; it++) { geo = surfaceNets(f, lo, hi, h); const t = geo.index.count / 3; if (t <= maxTris) return geo; h *= Math.sqrt(t / maxTris) * 1.02; }
+  return geo;
+}
+// a fine sculpt brought down to its budget by edge collapse (three's SimplifyModifier): the shape keeps its silhouette where a
+// coarse grid would lose it; vertices are pulled back onto the surface and normals taken from the field's gradient
+export function sculptBudget(f, lo, hi, maxTris, h = 0.006) {
+  const fine = surfaceNets(f, lo, hi, h), t = fine.index.count / 3;
+  if (t <= maxTris) return fine;
+  // only the vertices a face uses (surface nets leaves cell vertices at the grid's edge with none: the collapse chokes on them)
+  const I = fine.index.array, F = fine.attributes.position, map = new Int32Array(F.count).fill(-1), pos = [], ind = [];
+  for (const i of I) { if (map[i] < 0) { map[i] = pos.length / 3; pos.push(F.getX(i), F.getY(i), F.getZ(i)); } ind.push(map[i]); }
+  const src = new THREE.BufferGeometry(); src.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); src.setIndex(ind);
+  const n = pos.length / 3; let keep = Math.round(maxTris / 2), geo = null;
+  for (let it = 0; it < 4; it++) { geo = new SimplifyModifier().modify(src.clone(), n - keep); const got = geo.index.count / 3; if (got <= maxTris) break; keep = Math.floor(keep * maxTris / got * 0.98); }
+  const P = geo.attributes.position, nor = new Float32Array(P.count * 3), q = v3(), t1 = v3(), g = v3(), E = 1e-3;
+  const grad = (x, y, z) => g.set(f(t1.set(x + E, y, z)) - f(t1.set(x - E, y, z)), f(t1.set(x, y + E, z)) - f(t1.set(x, y - E, z)), f(t1.set(x, y, z + E)) - f(t1.set(x, y, z - E))).normalize();
+  for (let i = 0; i < P.count; i++) {
+    q.fromBufferAttribute(P, i); for (let it = 0; it < 2; it++) { grad(q.x, q.y, q.z); q.addScaledVector(g, -f(t1.copy(q))); }
+    P.setXYZ(i, q.x, q.y, q.z); grad(q.x, q.y, q.z); nor.set([g.x, g.y, g.z], i * 3);
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.deleteAttribute('uv');
   return geo;
 }
 export const trisOf = g => { let t = 0; g.traverse(o => { if (o.isMesh) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return t; };
@@ -160,12 +181,13 @@ export function paintVerts(geo, f, paint, { ink = INK, inkAt = 0.55, light = 0.2
 // the vertex colours are stored over VK (sRGB) and the material's colour is VK: the same picture, and its base colour
 // reads as the stone it is, not white (the catalog's near-white check reads the material colour)
 const VK = 0.8, VKL = new THREE.Color().setRGB(VK, VK, VK, THREE.SRGBColorSpace).r;
-// a material that shows a painted sculpt's vertex colours (the stage toonifies it like any set surface)
-export function vertexPainted(key, o = {}) {
+// cast metal that shows a painted sculpt's vertex colours: three's shading on the hall reflection (out of the toon ramp, like
+// metal()), so a bronze toad has the dragon heads' sheen
+export function bronzePainted(key, { rough = 0.42, metalness = 0.55, env = 1.0 } = {}) {
   if (MATS.has(key)) return MATS.get(key);
-  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(VK, VK, VK, THREE.SRGBColorSpace), vertexColors: true, roughness: o.rough ?? 0.8, metalness: 0 }); MATS.set(key, m); return m;
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(VK, VK, VK, THREE.SRGBColorSpace), vertexColors: true, roughness: rough, metalness, envMap: hallEnv(), envMapIntensity: env });
+  m.userData.noToon = true; m.userData.pbr = true; MATS.set(key, m); return m;
 }
-
 export function painted(key, make, o = {}) {
   if (MATS.has(key)) return MATS.get(key);
   const t = make(), m = new THREE.MeshStandardMaterial({ color: new THREE.Color(1, 1, 1), roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, map: t.map || t });

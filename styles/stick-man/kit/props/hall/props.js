@@ -5,7 +5,7 @@
 // gold and bronze in metal (lib.js metal), flames as crossed self-lit cards named 'flame' (a film flickers them).
 import * as THREE from 'three';
 import { v3, mesh, lathe, extrude, boxUV, flameGeo, painted, metal, flat, glowMat, markGlow, canvas, texOf, css, once, INK } from './lib.js';
-import { stoneBlocks, jarMetal, velvet, hanging, carpet as carpetTex, bannerTex, latticeGlass, roseGlass, planks, flameTex, glowTex, cloth, ironTex } from './paint.js';
+import { stoneBlocks, jarBronze, velvet, hanging, carpet as carpetTex, bannerTex, latticeGlass, roseGlass, planks, flameTex, glowTex, cloth, ironTex } from './paint.js';
 import { rubble } from './sculpt.js';
 
 const GEO = new Map();
@@ -44,12 +44,20 @@ const arch = (w, spring, { pointed = false } = {}) => { const s = new THREE.Shap
 const archPath = (w, spring) => { const p = new THREE.Path(), r = w / 2; p.moveTo(-r, 0); p.lineTo(-r, spring); p.absarc(0, spring, r, Math.PI, 0, true); p.lineTo(r, 0); p.lineTo(-r, 0); return p; };
 
 // ---------------------------------------------------------------- the jar (rick's seismoscope vessel, 2.45 m)
-const JAR_BODY = [[0.001, 0], [0.9, 0], [0.935, 0.04], [0.962, 0.3], [0.978, 0.65], [0.965, 1.0], [0.932, 1.3], [0.88, 1.48], [0.815, 1.58], [0.79, 1.6], [0.001, 1.6]];
-const JAR_LID = [[0.001, 1.6], [0.86, 1.6], [0.885, 1.635], [0.87, 1.675], [0.8, 1.69], [0.775, 1.76], [0.71, 1.9], [0.6, 2.02], [0.44, 2.12], [0.26, 2.19], [0.12, 2.22], [0.075, 2.25], [0.07, 2.3], [0.115, 2.33], [0.132, 2.37], [0.11, 2.42], [0.06, 2.448], [0.001, 2.45]];
+// cast bronze: a foot ring, a broad belly, raised bands under the eight dragon heads and on the shoulder, a domed lid with a
+// rolled rim, a petal frieze and a knob on a collar; relief friezes between the bands (paint.js jarBronze). One wrap of the
+// map round the jar, v by height, so each frieze lands between its bands.
+const JAR_BODY = [[0.001, 0], [0.9, 0], [0.92, 0.03], [0.95, 0.06], [0.93, 0.1], [0.95, 0.14], [0.975, 0.45], [0.985, 0.8], [0.976, 1.02], [0.995, 1.05], [0.995, 1.1], [0.97, 1.13],
+  [0.952, 1.3], [0.93, 1.42], [0.945, 1.45], [0.93, 1.49], [0.87, 1.55], [0.82, 1.6], [0.001, 1.6]];
+const JAR_LID = [[0.001, 1.6], [0.88, 1.6], [0.905, 1.625], [0.9, 1.665], [0.86, 1.685], [0.8, 1.7], [0.76, 1.79], [0.66, 1.94], [0.5, 2.07], [0.3, 2.17], [0.14, 2.22], [0.15, 2.25], [0.09, 2.27],
+  [0.075, 2.31], [0.13, 2.35], [0.14, 2.39], [0.1, 2.43], [0.001, 2.45]];
 export const JAR = { headR: 0.94, headY: 1.32, lidY: 1.6, h: 2.45 };   // where rick's eight heads sit (a film hangs the kit dragon heads there)
+const vUV = (geo, H) => { const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setY(i, p.getY(i) / H); return geo; };
 export function jar(g) {
-  const G = cached('jar', () => ({ body: latheUV(lathe(JAR_BODY, 50), JAR_BODY, 6.2, 2.6), lid: latheUV(lathe(JAR_LID, 50), JAR_LID, 6.2, 2.6) }));
-  const m = painted('jar', () => jarMetal(), { rough: 0.5 });
+  const G = cached('jar2', () => ({ body: vUV(lathe(JAR_BODY, 40), 2.45), lid: vUV(lathe(JAR_LID, 40), 2.45) }));
+  const v = y => y / 2.45, t = jarBronze({ bands: [[v(0.02), v(0.11)], [v(1.02), v(1.12)], [v(1.42), v(1.5)], [v(1.6), v(1.7)], [v(2.2), v(2.28)]],
+    friezes: { scroll: [v(0.18), v(0.96)], fret: [v(1.16), v(1.28)], wave: [v(1.3), v(1.4)], petal: [v(1.74), v(2.12)] } });
+  const m = metal('jar:bronze', [0.8, 0.8, 0.8], { map: t.map, normal: t.normal, rough: 0.34, metalness: 0.62, env: 1.15 });
   g.add(mesh(G.body, m, [0, 0, 0], { name: 'jar:body' })); g.add(mesh(G.lid, m, [0, 0, 0], { name: 'jar:lid' }));
 }
 

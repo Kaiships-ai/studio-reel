@@ -226,8 +226,8 @@ export const FRONT = {
 };
 // the first two reasons are measured (frontSigns finds no side with a mark, a part or more detail of its own)
 export const NO_FRONT = {
-  round: /^(castle\/goblet|care-home\/(lamp-round-floor|rug-round)|kitchen-home\/(kettle|stock-pot|table-lamp|water-bottle)|lab\/(potion-bottle|propane-tank|stool|tripod-stand)|misc\/(cake-birthday|plastic-thermos|plate-square)|office\/(coat-rack-standing|mug)|street\/(candle-jar|fire-hydrant|jar|street-lamp|traffic-cone|trashcan-large|truss-post)|hall\/(jar|column|candelabrum|brazier|wine-bowl|cooking-pot|pendulum|iron-rod|ball))$/,   // hall/: lane A2
-  'the same both ways': /^(hospital\/(bed-rail|privacy-curtain|wet-floor-sign)|kitchen-home\/table|lab\/bunsen-burner|misc\/(book|cardboard-boxes|crate|suit-case)|office\/(bookcase-open|cubicle)|street\/(ad-board|bench|bench-2|construction-barrier|crowd-pen|market-stand)|supermarket\/(counter-straight|crate-of-tomatoes|fruit-crate|shelf-tall|shopping-basket|standing-chalkboard)|hall\/(arcade|carpet|long-table))$/,   // hall/: lane A2
+  round: /^(castle\/goblet|care-home\/(lamp-round-floor|rug-round)|kitchen-home\/(kettle|stock-pot|table-lamp|water-bottle)|lab\/(potion-bottle|propane-tank|stool|tripod-stand)|misc\/(cake-birthday|plastic-thermos|plate-square)|office\/(coat-rack-standing|mug)|street\/(candle-jar|fire-hydrant|jar|street-lamp|traffic-cone|trashcan-large|truss-post))$/,
+  'the same both ways': /^(hospital\/(bed-rail|privacy-curtain|wet-floor-sign)|kitchen-home\/table|lab\/bunsen-burner|misc\/(book|cardboard-boxes|crate|suit-case)|office\/(bookcase-open|cubicle)|street\/(ad-board|bench|bench-2|construction-barrier|crowd-pen|market-stand)|supermarket\/(counter-straight|crate-of-tomatoes|fruit-crate|shelf-tall|shopping-basket|standing-chalkboard))$/,
   'leaves all round, nothing tells one side (not measured)': /^office\/houseplant$/,
 };
 // tris: [{ v: [[x, y, z] x 3] Blender, c: [r, g, b] sRGB 0..1 or null }]; null = the row holds, else what it measured
@@ -304,3 +304,8 @@ export function diagonalSplits(tris) {
   }
   return out;
 }
+
+// lane A2 (p1q all-out, 02/12): rick's hall props with no front join the two measured reasons (appended, the shared lines
+// above untouched): turned things the same all round, and things the same from both ends
+NO_FRONT.round = new RegExp(`(?:${NO_FRONT.round.source})|^hall/(jar|column|candelabrum|brazier|wine-bowl|cooking-pot|pendulum|iron-rod|ball)$`);
+NO_FRONT['the same both ways'] = new RegExp(`(?:${NO_FRONT['the same both ways'].source})|^hall/(arcade|carpet|long-table)$`);

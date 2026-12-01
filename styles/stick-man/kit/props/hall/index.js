@@ -31,5 +31,5 @@ export const HALL = {
   'hall/iron-rod': { size: [0.09, 0.06, 0.93], make: make(P.ironRod) },
   'hall/ball': { size: [0.09, 0.09, 0.09], make: make(P.ball) },
   'hall/statue': { size: [1.0, 1.4, 2.3], make: make(statue) },
-  'hall/debris': { size: [2.9, 1.96, 1.0], make: k => { rubble(k.g, { tris: 640 }); k.g.children[0].rotation.y = Math.PI; settle(k.g); } },   // turned: its busier side to the front
+  'hall/debris': { size: [2.9, 1.96, 1.0], make: k => { rubble(k.g, { tris: 700 }); k.g.children[0].rotation.y = Math.PI; settle(k.g); } },   // turned: its busier side to the front
 };

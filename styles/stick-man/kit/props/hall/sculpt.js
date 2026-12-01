@@ -7,7 +7,7 @@
 //   statue    a seated stone lion on a plinth (the balcony's guardian)
 //   rubble    a heap of broken stone blocks and a fallen drum (a debris pile)
 import * as THREE from 'three';
-import { v3, ell, sph, rcone, rbox, torusY, smin, smax, rotY, rotX, netsBudget, sphereUV, bakeSphere, paintVerts, vertexPainted, mesh, metal, painted, flat, mix, smooth, clamp01, lathe, once } from './lib.js';
+import { v3, ell, sph, rcone, rbox, torusY, smin, smax, rotY, rotX, netsBudget, sculptBudget, bronzePainted, sphereUV, bakeSphere, paintVerts, mesh, metal, painted, flat, mix, smooth, clamp01, lathe, once } from './lib.js';
 
 // smooth value noise (seeded by its constants), 0..1
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -21,48 +21,54 @@ const GEO = new Map();
 const cached = (k, f) => GEO.has(k) ? GEO.get(k) : GEO.set(k, f()).get(k);
 
 // ---------------------------------------------------------------- the frog (0.45 m, small budget: 800 triangles in all)
-// rick's toad sits up like a dog: a pear body, front legs straight down to splayed hands, big haunches with webbed feet
-// splayed out, a wide head thrown back with its round mouth gaping up and forward (it catches the ball), eyes on top
-const MOUTH = [0, 0.37, 0.085], MOUTH_TILT = -0.4;   // the mouth's centre and its lean forward (about x)
+// rick's cast bronze toad, the seismoscope's catcher: it squats low on folded haunches, front legs braced straight down to
+// splayed hands, its broad head thrown back so the round mouth gapes at the sky (the ball drops into it), eyes bulging on top,
+// a warty back; one closed sculpt (a fine net brought down to the budget), its eyes their own meshes (a night film lights them)
+const MOUTH = [0, 0.33, 0.085], MOUTH_TILT = 0.62;   // the lip ring's centre and its lean toward the front (about x)
+const wart = p => (noise(p.x * 34, p.y * 34, p.z * 34) - 0.5) * 0.007;
 export function frogField(p) {
   const P = { x: Math.abs(p.x), y: p.y, z: p.z };
-  let d = ell(p, [0, 0.15, -0.04], [0.125, 0.14, 0.12]);                                    // body, upright
-  d = smin(d, ell(p, [0, 0.12, 0.02], [0.105, 0.1, 0.09]), 0.04);                           // belly
-  d = smin(d, ell(p, [0, 0.305, 0.05], [0.175, 0.095, 0.14]), 0.045);                       // the wide flat head
-  d = smin(d, ell(p, [0, 0.265, 0.095], [0.13, 0.06, 0.095]), 0.04);                        // throat and jaw
-  d = smin(d, sph(P, [0.118, 0.365, 0.02], 0.046), 0.03);                                     // eye bumps on top
+  let d = ell(p, [0, 0.13, -0.035], [0.135, 0.125, 0.125]);                                  // the squat body
+  d = smin(d, ell(p, [0, 0.1, 0.035], [0.11, 0.09, 0.085]), 0.05);                           // the chest
+  const h = rotX(p, [0, 0.27, 0.03], -MOUTH_TILT * 0.7);                                       // the head, thrown back
+  d = smin(d, ell(h, [0, 0.27, 0.035], [0.17, 0.09, 0.135]), 0.05);
+  d = smin(d, sph(P, [0.105, 0.33, 0.0], 0.05), 0.035);                                       // eye sockets, high on the head
   const m = rotX(p, MOUTH, MOUTH_TILT);
-  d = smax(d, -ell(m, [MOUTH[0], MOUTH[1] + 0.02, MOUTH[2]], [0.085, 0.07, 0.075]), 0.012); // the round mouth, gaping
-  d = smin(d, torusY(m, MOUTH, 0.088, 0.02), 0.016);                                         // its thick lip
-  let l = ell(P, [0.13, 0.08, -0.05], [0.07, 0.08, 0.11]);                                    // haunches
-  l = smin(l, ell(P, [0.2, 0.016, 0.045], [0.058, 0.016, 0.08]), 0.025);                     // webbed back feet, splayed
-  l = smin(l, ell(P, [0.235, 0.016, 0.11], [0.07, 0.016, 0.05]), 0.03);                     // their webbed toes, fanned
+  d = smin(d, torusY(m, MOUTH, 0.078, 0.026), 0.02);                                          // the thick round lip
+  d = smax(d, -ell(m, [MOUTH[0], MOUTH[1] + 0.02, MOUTH[2]], [0.07, 0.075, 0.07]), 0.008);    // the gape, shallow: the head stays closed behind it
+  let l = ell(P, [0.125, 0.085, -0.06], [0.07, 0.085, 0.11]);                                 // haunches, folded
+  l = smin(l, ell(P, [0.17, 0.018, 0.04], [0.06, 0.018, 0.085]), 0.03);                       // the back feet, forward
+  for (const a of [-0.45, 0, 0.45]) l = smin(l, rcone(P, [0.19, 0.016, 0.09], [0.19 + 0.08 * Math.sin(a), 0.012, 0.09 + 0.08 * Math.cos(a)], 0.016, 0.012), 0.012);   // three webbed toes
   d = smin(d, l, 0.03);
-  let f = rcone(P, [0.088, 0.2, 0.085], [0.1, 0.035, 0.13], 0.032, 0.027);                   // front legs straight down, apart from the belly
-  f = smin(f, ell(P, [0.105, 0.016, 0.16], [0.05, 0.016, 0.045]), 0.02);                    // splayed hands
-  return smin(d, f, 0.014);
+  let f = rcone(P, [0.08, 0.17, 0.07], [0.098, 0.03, 0.12], 0.034, 0.026);                   // front legs braced straight down
+  for (const a of [-0.6, 0, 0.6]) f = smin(f, rcone(P, [0.098, 0.016, 0.125], [0.098 + 0.05 * Math.sin(a), 0.01, 0.125 + 0.05 * Math.cos(a)], 0.014, 0.01), 0.012);   // splayed fingers
+  d = smin(d, f, 0.016);
+  return d + wart(p) * smooth(0.05, 0.2, p.y) * smooth(0.02, -0.08, p.z);                     // warts on the back only
 }
-const FROG = { lo: [-0.3, -0.02, -0.2], hi: [0.3, 0.44, 0.24], eye: [0.12, 0.38, 0.025] };
-// colours: day a warm pale stone (rick's hall toads); a night film tints the material, the eyes catch its lamps
-function frogPaint(p, n) {
-  const nz = noise(p.x * 22, p.y * 22, p.z * 22), sp = noise(p.x * 11 + 3, p.y * 11, p.z * 11);
-  let c = [0.62, 0.64, 0.68].map(v => v * (0.92 + 0.12 * nz));
-  const back = smooth(-0.1, 0.4, -n.z) * smooth(0.06, 0.2, p.y);
-  if (sp > 0.62) c = c.map(v => v * (1 - 0.18 * back));                                       // warts on the back
-  const belly = smooth(0.2, 0.7, n.z) * smooth(0.25, 0.1, p.y);
-  c = mix3(c, [0.74, 0.75, 0.77], clamp01(belly) * 0.55);                                       // a paler belly
+const FROG = { lo: [-0.3, -0.02, -0.21], hi: [0.3, 0.44, 0.26], eye: [0.108, 0.365, 0.012] };
+// cast bronze: a warm brown-bronze body, the high points rubbed bright, green-grey patina in the folds, a dark throat
+function frogPaint(p, n, ao) {
+  const nz = noise(p.x * 18, p.y * 18, p.z * 18);
+  let c = [0.5, 0.41, 0.32].map(v => v * (0.9 + 0.16 * nz));
+  c = mix3(c, [0.36, 0.46, 0.4], clamp01(1.2 - ao * 1.2) * 0.75);                              // patina in the folds
+  c = mix3(c, [0.8, 0.66, 0.46], smooth(0.75, 1, ao) * smooth(0.2, 0.9, n.y) * 0.4);           // worn bright on top
   const m = rotX(p, MOUTH, MOUTH_TILT), r = Math.hypot(m.x - MOUTH[0], m.z - MOUTH[2]);
-  if (r < 0.09 && m.y > MOUTH[1] - 0.1 && m.y < MOUTH[1] + 0.008) c = [0.3, 0.14, 0.13].map(v => v * mix(0.45, 0.9, smooth(MOUTH[1] - 0.09, MOUTH[1], m.y)));   // inside the mouth
+  if (r < 0.066 && m.y > MOUTH[1] - 0.07 && m.y < MOUTH[1] + 0.025) c = [0.13, 0.06, 0.05];    // inside the gape
   return c;
 }
 export function frog(g) {
-  const G = cached('frog', () => ({ geo: paintVerts(netsBudget(frogField, FROG.lo, FROG.hi, 690, 0.014), frogField, frogPaint, { inkAt: 0.5, step: 0.01 }), eye: new THREE.SphereGeometry(0.036, 7, 4) }));
-  const eye = metal('frog:eye', [0.86, 0.62, 0.2], { rough: 0.25, metalness: 0.4, env: 1.1 });
+  const G = cached('frog', () => ({ geo: paintVerts(sculptBudget(frogField, FROG.lo, FROG.hi, 620, 0.009), frogField, frogPaint, { inkAt: 0.45, step: 0.01, light: 0.16 }), eye: new THREE.SphereGeometry(0.034, 7, 4), throat: new THREE.CircleGeometry(0.056, 9) }));
+  const eye = metal('frog:eye', [0.9, 0.66, 0.22], { rough: 0.2, metalness: 0.5, env: 1.2 });
   const pupil = flat('frog:pupil', [0.2, 0.11, 0.09], { rough: 0.3 });
-  g.add(mesh(G.geo, vertexPainted('frog:skin'), [0, 0, 0], { name: 'frog:body' }));
+  g.add(mesh(G.geo, bronzePainted('frog:skin', { metalness: 0.45, rough: 0.45 }), [0, 0, 0], { name: 'frog:body' }));
+  // the dark throat inside the gape (a vertex-painted floor that thin would lose its colour to the budget)
+  const ax = rotX({ x: 0, y: MOUTH[1] + 1, z: MOUTH[2] }, MOUTH, -MOUTH_TILT), at = rotX({ x: 0, y: MOUTH[1] - 0.004, z: MOUTH[2] }, MOUTH, -MOUTH_TILT);
+  const tm = flat('frog:throat', [0.14, 0.07, 0.05], { rough: 0.9 }); tm.side = THREE.DoubleSide;
+  const throat = mesh(G.throat, tm, [at.x, at.y, at.z], { name: 'frog:throat', shadow: false });
+  throat.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(ax.x - MOUTH[0], ax.y - MOUTH[1], ax.z - MOUTH[2]).normalize()); g.add(throat);
   for (const sx of [-1, 1]) {
     g.add(mesh(G.eye, eye, [sx * FROG.eye[0], FROG.eye[1], FROG.eye[2]], { name: 'frog:eye' }));
-    g.add(mesh(G.eye, pupil, [sx * (FROG.eye[0] + 0.014), FROG.eye[1] + 0.004, FROG.eye[2] + 0.025], { s: [0.3, 0.6, 0.3], name: 'frog:pupil' }));
+    g.add(mesh(G.eye, pupil, [sx * (FROG.eye[0] + 0.008), FROG.eye[1] + 0.006, FROG.eye[2] + 0.026], { s: [0.28, 0.55, 0.28], name: 'frog:pupil' }));
   }
 }
 
@@ -133,8 +139,8 @@ const RUB = (() => { const out = [], R = (i, k) => hash(i * 3.1, k * 7.7, 1.3);
   for (let i = 0; i < 22; i++) { const a = R(i, 1) * Math.PI * 2, rr = Math.sqrt(R(i, 2)) * 1.25, s = 0.16 + 0.22 * R(i, 3), y = Math.max(0, 0.9 - rr * 0.65) * R(i, 4) + s * 0.6;
     out.push({ c: [Math.cos(a) * rr, y, Math.sin(a) * rr * 0.6], h: [s * (1 + R(i, 5)), s * 0.7, s * (0.8 + 0.6 * R(i, 6))], a: R(i, 7) * 3, t: R(i, 8) * 0.6 }); }
   return out; })();
-function rubbleField(p) {
-  let d = ell(p, [0, -0.05, 0], [1.3, 0.6, 0.85]);                                              // the heap's earth
+export function rubbleField(p) {
+  let d = ell(p, [0, -0.05, 0.26], [1.3, 0.6, 0.74]);                                              // the heap's earth
   for (const b of RUB) d = smin(d, rbox(rotX(rotY(p, b.c, b.a), b.c, b.t), b.c, b.h, 0.03), 0.02);
   d = smin(d, rcone(p, [-0.6, 0.32, 0.35], [0.4, 0.62, 0.55], 0.2), 0.03);                     // a fallen column drum
   d = smax(d, -(p.y + 0.0), 0.02);
@@ -148,7 +154,7 @@ function rubblePaint(p) {
 }
 export function rubble(g, { tris = 2900 } = {}) {
   const G = cached(`rubble:${tris}`, () => {
-    const c = v3(0, 0.25, 0), geo = sphereUV(netsBudget(rubbleField, [-1.5, -0.04, -1.0], [1.5, 1.25, 1.0], tris, 0.04), c, v3(0, 1, 0));
+    const c = v3(0, 0.25, 0), geo = sphereUV(sculptBudget(rubbleField, [-1.5, -0.04, -1.0], [1.5, 1.25, 1.0], tris, 0.045), c, v3(0, 1, 0));
     return { geo, bake: cached('rubble:bake', () => bakeSphere(rubbleField, c, 1.8, rubblePaint, { w: 512, h: 256, axis: v3(0, 1, 0), inkAt: 0.55, seed: 17 })) };
   });
   g.add(mesh(G.geo, painted('rubble', () => G.bake, { rough: 0.95, objNormal: true }), [0, 0, 0], { name: 'rubble:heap' }));
