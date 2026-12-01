@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { ROOT, DOC, load, problems, render, block, text, docFiles } from '../../styles/stick-man/tools/gates/lib/rules.mjs';
 import { judge } from '../../styles/stick-man/tools/gates/cutgate.mjs';
+import { run } from '../../kit/env.mjs';
 
 const RULES = load();
 const tmpDoc = s => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-')), f = path.join(d, 'PLANT.md'); fs.writeFileSync(f, s); return f; };
@@ -14,6 +15,8 @@ test('every rule is sound and the skill block is exactly what the registry rende
   assert.ok(RULES.length >= 5);
   assert.deepEqual(await problems(RULES), []);
   assert.equal(block(fs.readFileSync(DOC, 'utf8')), await render(RULES));
+  const p = run('node', [path.join(ROOT, 'styles/stick-man/tools/gates/lib/rules.mjs')], { capture: true });
+  assert.equal(p.status, 0, p.stdout + p.stderr); assert.match(p.stdout, /^PASS: \d+ rules/m);
 });
 
 test('the text carries the numbers the check uses', async () => {
