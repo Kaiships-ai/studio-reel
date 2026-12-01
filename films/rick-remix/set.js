@@ -7,7 +7,8 @@ import { farStage } from '/styles/stick-man/kit/sets/street.js';
 import { toonSky } from '/styles/stick-man/kit/sets/surfaces.js';
 import { paintStone, paintGround, paintCobble, toKitLook, smokeColumn, rubble } from '/films/rick-remix/fixes.js';
 import { set3Hall, set3Street, HIDE_HEADS } from '/films/rick-remix/set3.js';   // ?try=SET3:a|b|c (set3.js); off: nothing changes
-import { paintPlace, canonDress } from '/films/rick-remix/canon.js';   // ?try=CANON:1 (canon.js); off: nothing changes
+import { paintPlace, canonDress } from '/films/rick-remix/canon.js';
+import { FLAT, flatten } from '/films/rick-remix/flat.js';   // ?try=FLAT:1 (flat.js); off: nothing changes   // ?try=CANON:1 (canon.js); off: nothing changes
 import { A3, a3Army, a3Sun, a3Camp, a3WallWalk, a3Ruins, a3Slide } from '/films/rick-remix/a3.js';   // ?try=ALLOUT:1 (a3.js); off: nothing changes
 
 export const SUN_DIR = [0.45, 0.6, -0.65], SUN_CENTER = [0, 2, 1], SUN_HALF = 14;
@@ -278,5 +279,6 @@ export async function build(stage, o = {}) {
   if (o.canon) await canonDress(K, o, P);   // CANON: layers, backdrops and light per place (canon.js)
   if (o.set3 || o.canon) { toKitLook(K.root); K.root.traverse(x => { if (x.material?.userData?.pbr) x.material.userData.noToon = true; }); }   // r2: the dragon's gold keeps three's shading   // Set3: every way in the kit's toon ramp and ink (rick's inked look), the people untouched
   if (o.paint) toKitLook(K.root);   // PAINT:1 the kit's toon ramp and ink on this place's set (fixes.js)
+  if (FLAT) flatten(K.root);   // FLAT:1 the flat-2D look test (flat.js)
   return { props: K.props };
 }

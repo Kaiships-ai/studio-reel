@@ -10,7 +10,8 @@ import { INV, EMP, GRD, CRT, BYS } from '/films/rick-remix/cast.js';
 import { FIX, CAP_LINE } from '/films/rick-remix/fixes.js';
 import { WAY as SET3 } from '/films/rick-remix/set3.js';
 import { CANON, CU_LENS, CU_KINDS, relens as relensTo } from '/films/rick-remix/canon.js';
-import { L2 } from '/films/rick-remix/l2.js';   // ?try=L2:1 (l2.js)
+import { L2 } from '/films/rick-remix/l2.js';
+import { FLAT, FLAT_LOOK } from '/films/rick-remix/flat.js';   // ?try=FLAT:1 (flat.js)   // ?try=L2:1 (l2.js)
 import { ALLOUT, PEAK } from '/films/rick-remix/a1.js';   // ?try=ALLOUT:1 (a1.js)
 import { A3 } from '/films/rick-remix/a3.js';   // ?try=ALLOUT:1 (a3.js)
 
@@ -269,3 +270,5 @@ if (A3) {
   GATE.cast = { inv: GATE.cast.inv, ...Object.fromEntries(BYS.map((p, i) => [`b${i}`, p.cast({ at: [spots[i][0], spots[i][1], 0], yaw: spots[i][2], expr: i % 2 ? 'grin' : 'laugh' })])) };
   GATE.anim = { inv: GATE.anim.inv, ...Object.fromEntries(BYS.map((p, i) => [`b${i}`, [hold(800, { pos: [spots[i][0], spots[i][1]], yaw: spots[i][2], expr: 'laugh', look: 'camera' }), key(830 + 7 * i, { spine: { bend: -8 }, t: 8 }), key(852 + 7 * i, { spine: { bend: 4 }, t: 8 })]])) };
 }
+// FLAT:1 (flat.js): the flat-2D look test's stage options on the film's first act (createStage reads them from it)
+if (FLAT) HALL.look = { ...(HALL.look || {}), ...FLAT_LOOK };
