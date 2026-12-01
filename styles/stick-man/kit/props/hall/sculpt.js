@@ -7,7 +7,7 @@
 //   statue    a seated stone lion on a plinth (the balcony's guardian)
 //   rubble    a heap of broken stone blocks and a fallen drum (a debris pile)
 import * as THREE from 'three';
-import { v3, ell, sph, rcone, rbox, torusY, smin, smax, rotY, rotX, netsBudget, sculptBudget, bronzePainted, sphereUV, bakeSphere, paintVerts, mesh, metal, painted, flat, mix, smooth, clamp01, lathe, once } from './lib.js';
+import { v3, ell, sph, rcone, rbox, torusY, smin, smax, rotY, rotX, netsBudget, sculptBudget, castPainted, sphereUV, bakeSphere, paintVerts, mesh, metal, painted, flat, mix, smooth, clamp01, lathe, once } from './lib.js';
 
 // smooth value noise (seeded by its constants), 0..1
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -21,7 +21,7 @@ const GEO = new Map();
 const cached = (k, f) => GEO.has(k) ? GEO.get(k) : GEO.set(k, f()).get(k);
 
 // ---------------------------------------------------------------- the frog (0.45 m, small budget: 800 triangles in all)
-// rick's cast bronze toad, the seismoscope's catcher: it squats low on folded haunches, front legs braced straight down to
+// rick's cast toad, the seismoscope's catcher: it squats low on folded haunches, front legs braced straight down to
 // splayed hands, its broad head thrown back so the round mouth gapes at the sky (the ball drops into it), eyes bulging on top,
 // a warty back; one closed sculpt (a fine net brought down to the budget), its eyes their own meshes (a night film lights them)
 const MOUTH = [0, 0.33, 0.085], MOUTH_TILT = 0.62;   // the lip ring's centre and its lean toward the front (about x)
@@ -46,21 +46,21 @@ export function frogField(p) {
   return d + wart(p) * smooth(0.05, 0.2, p.y) * smooth(0.02, -0.08, p.z);                     // warts on the back only
 }
 const FROG = { lo: [-0.3, -0.02, -0.21], hi: [0.3, 0.44, 0.26], eye: [0.108, 0.365, 0.012] };
-// cast bronze: a warm brown-bronze body, the high points rubbed bright, green-grey patina in the folds, a dark throat
+// rick's smooth pale grey (sampled from his SH010 frame): lighter on the high points, a cooler grey in the folds, a dark throat
 function frogPaint(p, n, ao) {
   const nz = noise(p.x * 18, p.y * 18, p.z * 18);
-  let c = [0.5, 0.41, 0.32].map(v => v * (0.9 + 0.16 * nz));
-  c = mix3(c, [0.36, 0.46, 0.4], clamp01(1.2 - ao * 1.2) * 0.75);                              // patina in the folds
-  c = mix3(c, [0.8, 0.66, 0.46], smooth(0.75, 1, ao) * smooth(0.2, 0.9, n.y) * 0.4);           // worn bright on top
+  let c = [0.62, 0.62, 0.65].map(v => v * (0.94 + 0.1 * nz));
+  c = mix3(c, [0.46, 0.46, 0.52], clamp01(1.2 - ao * 1.2) * 0.75);                              // cooler grey in the folds
+  c = mix3(c, [0.76, 0.76, 0.78], smooth(0.75, 1, ao) * smooth(0.2, 0.9, n.y) * 0.4);           // lighter on top
   const m = rotX(p, MOUTH, MOUTH_TILT), r = Math.hypot(m.x - MOUTH[0], m.z - MOUTH[2]);
   if (r < 0.066 && m.y > MOUTH[1] - 0.07 && m.y < MOUTH[1] + 0.025) c = [0.13, 0.06, 0.05];    // inside the gape
   return c;
 }
 export function frog(g) {
   const G = cached('frog', () => ({ geo: paintVerts(sculptBudget(frogField, FROG.lo, FROG.hi, 620, 0.009), frogField, frogPaint, { inkAt: 0.45, step: 0.01, light: 0.16 }), eye: new THREE.SphereGeometry(0.034, 7, 4), throat: new THREE.CircleGeometry(0.056, 9) }));
-  const eye = metal('frog:eye', [0.9, 0.66, 0.22], { rough: 0.2, metalness: 0.5, env: 1.2 });
+  const eye = metal('frog:eye', [0.66, 0.66, 0.69], { rough: 0.4, metalness: 0.2, env: 0.6 });   // grey like the body by day (a night film lights them gold)
   const pupil = flat('frog:pupil', [0.2, 0.11, 0.09], { rough: 0.3 });
-  g.add(mesh(G.geo, bronzePainted('frog:skin', { metalness: 0.45, rough: 0.45 }), [0, 0, 0], { name: 'frog:body' }));
+  g.add(mesh(G.geo, castPainted('frog:skin', { metalness: 0.15, rough: 0.55, env: 0.5 }), [0, 0, 0], { name: 'frog:body' }));
   // the dark throat inside the gape (a vertex-painted floor that thin would lose its colour to the budget)
   const ax = rotX({ x: 0, y: MOUTH[1] + 1, z: MOUTH[2] }, MOUTH, -MOUTH_TILT), at = rotX({ x: 0, y: MOUTH[1] - 0.004, z: MOUTH[2] }, MOUTH, -MOUTH_TILT);
   const tm = flat('frog:throat', [0.14, 0.07, 0.05], { rough: 0.9 }); tm.side = THREE.DoubleSide;

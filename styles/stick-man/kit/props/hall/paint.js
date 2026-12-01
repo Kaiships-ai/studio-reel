@@ -37,12 +37,13 @@ export function stoneBlocks({ base = [0.62, 0.58, 0.55], rows = 4, cols = 2, see
   });
 }
 
-// rick's seismoscope cast in bronze: one wrap round the jar (u) by its height (v, 0 foot .. 1 lid top). Raised friezes in
-// relief (a cloud scroll round the belly, a key fret under the heads, waves on the shoulder, petals on the lid) give the
-// normal map; the colour is warm bronze rubbed bright on every raised edge, green-grey patina left in the recesses.
+// rick's seismoscope jar: one wrap round the jar (u) by its height (v, 0 foot .. 1 lid top). Raised friezes in relief (a
+// cloud scroll round the belly, a key fret under the heads, waves on the shoulder, petals on the lid) give the normal map;
+// the colour is rick's smooth pale grey (sampled from his SH010 and SH020 frames), lighter on the raised work, a cooler grey
+// left in soft blotches.
 // bands: [[v0, v1], ..] where the profile's raised rings sit (kept plain and bright)
-export function jarBronze({ bands = [], friezes = {}, seed = 23, W = 2048, H = 1024 } = {}) {
-  return once(`jarBronze:${seed}`, () => {
+export function jarCast({ bands = [], friezes = {}, seed = 23, W = 2048, H = 1024 } = {}) {
+  return once(`jarCast:${seed}`, () => {
     const r = rng(seed), hgt = canvas(W, H, c => {
       c.fillStyle = '#6a6a6a'; c.fillRect(0, 0, W, H); c.lineCap = 'round'; c.lineJoin = 'round';
       const Y = v => (1 - v) * H, rowOf = ([v0, v1]) => [Y(v1), Y(v0)];
@@ -60,11 +61,11 @@ export function jarBronze({ bands = [], friezes = {}, seed = 23, W = 2048, H = 1
       if (friezes.petal) { const [y0, y1] = rowOf(friezes.petal), n = 16; raised(8);   // lotus petals round the lid
         for (let k = 0; k < n; k++) { const x = (k + 0.5) * W / n, hw = W / n * 0.42; c.beginPath(); c.moveTo(x - hw, y1); c.quadraticCurveTo(x - hw, y0 + (y1 - y0) * 0.3, x, y0); c.quadraticCurveTo(x + hw, y0 + (y1 - y0) * 0.3, x + hw, y1); c.stroke(); c.beginPath(); c.moveTo(x, y0 + 14); c.lineTo(x, y1 - 10); c.stroke(); } }
     });
-    const col = canvas(W, H, c => {   // the colour from the relief: patina low, bronze up, bright on the raised lines
+    const col = canvas(W, H, c => {   // the colour from the relief: pale grey, lighter on the raised lines
       const d = hgt.getContext('2d').getImageData?.(0, 0, W, H)?.data, img = c.createImageData?.(W, H), o = img?.data; if (!d || !o) return;   // a test's stub canvas: no bake
-      const pat = [0.36, 0.44, 0.38], mid = [0.55, 0.41, 0.27], hi = [0.88, 0.69, 0.42];
+      const pat = [0.52, 0.53, 0.58], mid = [0.62, 0.62, 0.65], hi = [0.76, 0.76, 0.78];
       for (let i = 0; i < W * H; i++) { const t = d[i * 4] / 255, x = i % W, y = Math.floor(i / W), k = Math.min(1, Math.max(0, (t - 0.42) / 0.45));
-        const b = Math.sin(x * 0.011 + Math.sin(y * 0.017) * 2.1) * Math.sin(y * 0.013 + Math.sin(x * 0.007) * 1.7), p = Math.max(0, b - 0.25) * 1.3 * (1 - k);   // patina blotches, off the raised work
+        const b = Math.sin(x * 0.011 + Math.sin(y * 0.017) * 2.1) * Math.sin(y * 0.013 + Math.sin(x * 0.007) * 1.7), p = Math.max(0, b - 0.25) * 0.8 * (1 - k);   // soft cooler blotches, off the raised work
         const grime = 0.96 + 0.04 * Math.sin(x * 0.003 + y * 0.002);
         for (let q = 0; q < 3; q++) { const base = mid[q] + (hi[q] - mid[q]) * k; o[i * 4 + q] = Math.round(255 * Math.min(1, (base + (pat[q] - base) * Math.min(0.8, p)) * grime)); } o[i * 4 + 3] = 255; }
       c.putImageData(img, 0, 0);
