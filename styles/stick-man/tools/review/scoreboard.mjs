@@ -7,8 +7,9 @@
 //                     sees two frame strips side by side, "Video 1" and "Video 2", one ours and one a rick window of the
 //                     same length, the sides shuffled (seeded); it scores each 0-100 as a finished short and picks one.
 //                     Judge j sees the same rick window and side for before and after, so the pair is matched. A side's
-//                     gap = rick mean - ours mean; a before -> after change under NOISE_PTS (7, the rick-vs-rick spread
-//                     of the 01/12 judge cards, p1q/judge/RESULT.md) reads "noise". --control 1 adds rick against another
+//                     gap = rick mean - ours mean; a before -> after change under NOISE_PTS (measured, see there)
+//                     reads "noise"; fewer than JUDGES answered judges on a side, or paired across before and after, is
+//                     UNMEASURED (exit 2), never a verdict. --control 1 adds rick against another
 //                     rick window, the gap a perfect reel would get.
 //   void (AI read)    the same judges count frames that show the edge of the world (a void, a floating set, empty space)
 //   voidgate          tools/gates/voidgate.mjs on the film when that gate is on the branch (it renders an id pass of the
@@ -23,7 +24,12 @@ import { run } from '../../../../kit/env.mjs';
 import { claudeJson } from './claude_headless.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
-export const JUDGES = 6, NOISE_PTS = 7, TILE = [162, 288], POOL = 4;
+// NOISE_PTS, measured 02/12 (p1q/lanes/L4/score/calib-*, p1, p2): the largest change seen when nothing changed, rounded up.
+//   same draft scored as before and after, 4 runs (seeds 7, 11, 23, 37): paired deltas -0.7, -1.0, -3.7, -0.7; per judge
+//     sd 3.3 (n 24) -> 95 % half-width for 6 judges 2.6
+//   rick against another rick window, 6 runs: gaps 4.7, 0.3, 3.3, 2.3, -4.7, 0.0; per judge sd 4.8 (n 36) -> half-width 3.9
+//   max of all of these = 4.7 -> 5. Re-measure with more runs before trusting a call near it.
+export const JUDGES = 6, NOISE_PTS = 5, TILE = [162, 288], POOL = 4;
 export const PROMPT = ['You are a viewer scrolling vertical short videos on a phone. Below are two short videos, Video 1 and Video 2, each shown as',
   'a strip of frames in time order (left to right, top row then bottom row). Judge each as a finished short you might watch:',
   'how good it looks and how much you would keep watching (picture, characters, place, camera, story you can follow from the frames).',
@@ -52,22 +58,32 @@ export function judgePlan(n, seed, rickDur, len) {
 }
 
 /** the judges' replies for one side -> its row. replies: [{ oursFirst, v1, v2, pick, void1, void2, cost_usd, tokens }] */
-export function sideRow(replies) {
-  const ok = replies.filter(r => Number.isFinite(Number(r.v1)) && Number.isFinite(Number(r.v2)));
+export function sideRow(replies, need = JUDGES) {
+  const ok = replies.filter(r => !r.error && Number.isFinite(Number(r.v1)) && Number.isFinite(Number(r.v2)) && r.v1 !== '' && r.v2 !== '' && r.v1 != null && r.v2 != null);
   const ours = ok.map(r => Number(r.oursFirst ? r.v1 : r.v2)), rick = ok.map(r => Number(r.oursFirst ? r.v2 : r.v1));
   const wins = ok.filter(r => Number(r.pick) === (r.oursFirst ? 1 : 2)).length;
   const gaps = ok.map((_, i) => rick[i] - ours[i]);
-  return { judges: ok.length, ours: r1(mean(ours)), rick: r1(mean(rick)), gap: r1(mean(gaps)), gap_sd: r1(sd(gaps)), win_rate: ok.length ? +(wins / ok.length).toFixed(2) : null,
+  // fewer than `need` answered judges: no number is a measure (one surviving judge is not six), so the side is UNMEASURED
+  if (ok.length < need) return { state: 'UNMEASURED', judges: ok.length, need, ours: null, rick: null, gap: null, gap_sd: null, win_rate: null, per_judge: [],
+    cost_usd: +replies.reduce((s, r) => s + (r.cost_usd || 0), 0).toFixed(4), tokens: replies.reduce((s, r) => s + (r.tokens || 0), 0) };
+  return { state: 'MEASURED', judges: ok.length, need, ours: r1(mean(ours)), rick: r1(mean(rick)), gap: r1(mean(gaps)), gap_sd: r1(sd(gaps)), win_rate: ok.length ? +(wins / ok.length).toFixed(2) : null,
     void_frames_ours: r1(mean(ok.map(r => Number(r.oursFirst ? r.void1 : r.void2) || 0))), void_frames_rick: r1(mean(ok.map(r => Number(r.oursFirst ? r.void2 : r.void1) || 0))),
-    per_judge: ok.map((r, i) => ({ ours: ours[i], rick: rick[i], why: r.why })), cost_usd: +replies.reduce((s, r) => s + (r.cost_usd || 0), 0).toFixed(4), tokens: replies.reduce((s, r) => s + (r.tokens || 0), 0) };
+    per_judge: ok.map((r, i) => ({ j: r.j, ours: ours[i], rick: rick[i], why: r.why })), cost_usd: +replies.reduce((s, r) => s + (r.cost_usd || 0), 0).toFixed(4), tokens: replies.reduce((s, r) => s + (r.tokens || 0), 0) };
 }
 
-/** before -> after on the gap: { delta (gap closed, pts; > 0 = after nearer rick), verdict: better | worse | noise } */
-export function compare(before, after) {
-  if (before?.gap == null || after?.gap == null) return { delta: null, verdict: 'unmeasured' };
-  const delta = r1(before.gap - after.gap);
-  return { delta, verdict: Math.abs(delta) < NOISE_PTS ? 'noise' : delta > 0 ? 'better' : 'worse' };
+/** before -> after on the gap, judge by judge (judge j saw the same rick window on both sides): { delta (gap closed, pts;
+ *  > 0 = after nearer rick), paired, verdict: better | worse | noise | UNMEASURED }. UNMEASURED when either side is, or when
+ *  fewer than `need` judges answered on both sides (the pairing is the measure). */
+export function compare(before, after, need = JUDGES) {
+  if (before?.state !== 'MEASURED' || after?.state !== 'MEASURED') return { delta: null, paired: 0, verdict: 'UNMEASURED' };
+  const A = new Map(after.per_judge.map(x => [x.j, x])), pairs = before.per_judge.filter(x => A.has(x.j)).map(x => [x, A.get(x.j)]);
+  if (pairs.length < need) return { delta: null, paired: pairs.length, verdict: 'UNMEASURED' };
+  const delta = r1(mean(pairs.map(([b, a]) => (b.rick - b.ours) - (a.rick - a.ours))));
+  return { delta, paired: pairs.length, verdict: Math.abs(delta) < NOISE_PTS ? 'noise' : delta > 0 ? 'better' : 'worse' };
 }
+
+/** exit code: 2 when any side scored is UNMEASURED, else 0 */
+export const exitCode = S => Object.values(S.ai_blind).some(x => x.state !== 'MEASURED') ? 2 : 0;
 
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16);
 /** what the film's own run log says: machine minutes, model cost, hand edits since, first-pass gates */
@@ -81,7 +97,8 @@ export function filmRows(film) {
   return { film, machine_min: L.total_s != null ? +(L.total_s / 60).toFixed(2) : null, stages_s: L.stages,
     model: { calls: L.ai?.calls?.length ?? 0, tokens: L.ai?.tokens ?? 0, cost_usd: L.ai?.cost_usd ?? 0, repair: !!L.repair },
     manual_fixes: changed == null ? { count: logged || null, note: 'the run did not record its files (oneline.mjs before station 3)', logged } : { count: changed.length + logged, changed, logged },
-    gates: { storyreel: story ?? 'not in this flow', pictures, stopped: L.stopped || null, first_pass: pictures === 'PASS' && (story == null || story === 'PASS') } };
+    gates: { storyreel: story ?? 'not in this flow', reel_is_final: L.storyreel?.final ?? null, pictures, stopped: L.stopped || null,
+      first_pass: pictures === 'PASS' && (story == null || (story === 'PASS' && L.storyreel?.final?.ok !== false)) } };
 }
 
 async function voidgate(film) {
@@ -124,12 +141,12 @@ export async function scoreboard(A) {
   }
   const replies = await pool(jobs, POOL);
   fs.writeFileSync(path.join(out, 'replies.jsonl'), replies.map(r => JSON.stringify(r)).join('\n') + '\n');
-  const ai = Object.fromEntries(sides.map(([k]) => [k, sideRow(replies.filter(r => r.side === k && !r.error))]));
+  const ai = Object.fromEntries(sides.map(([k]) => [k, sideRow(replies.filter(r => r.side === k), N)]));
   const films = { before: filmRows(A['before-film']), after: filmRows(A['after-film']) };
   const vg = { before: await voidgate(A['before-film']), after: await voidgate(A['after-film']) };
   const S = { label: A.label || path.basename(out), when: new Date().toISOString().slice(0, 16), rick: rick.startsWith(ROOT + path.sep) ? path.relative(ROOT, rick) : rick,
     inputs: Object.fromEntries(sides.map(([k, f]) => [k, f])), rule: `${N} blind judges; gap = rick - ours (0-100); a change under ${NOISE_PTS} pts is noise`,
-    ai_blind: ai, change: compare(ai.before, ai.after), errors: replies.filter(r => r.error).map(r => `${r.side} j${r.j + 1}: ${r.error}`),
+    ai_blind: ai, change: A.before && A.after ? compare(ai.before, ai.after, N) : { delta: null, paired: 0, verdict: 'UNMEASURED' }, errors: replies.filter(r => r.error).map(r => `${r.side} j${r.j + 1}: ${r.error}`),
     voidgate: vg, films, judging: { cost_usd: +Object.values(ai).reduce((s, x) => s + x.cost_usd, 0).toFixed(4), tokens: Object.values(ai).reduce((s, x) => s + x.tokens, 0), wall_s: +((Date.now() - t0) / 1000).toFixed(1) } };
   fs.writeFileSync(path.join(out, 'scoreboard.json'), JSON.stringify(S, null, 1) + '\n');
   fs.writeFileSync(path.join(out, 'scoreboard.md'), markdown(S));
@@ -141,17 +158,18 @@ export function markdown(S) {
   const fr = k => S.films[k] || {};
   return [`# Scoreboard: ${S.label} (${S.when})`, '', `Bar: ${S.rick}. ${S.rule}.`, '',
     `| row | ${sides.join(' | ')} |`, `|---|${sides.map(() => '---|').join('')}`,
+    `| judges answered | ${sides.map(k => `${S.ai_blind[k].judges}/${S.ai_blind[k].need}${S.ai_blind[k].state === 'MEASURED' ? '' : ' UNMEASURED'}`).join(' | ')} |`,
     `| AI blind: ours / 100 | ${sides.map(k => f(S.ai_blind[k].ours)).join(' | ')} |`,
     `| AI blind: rick / 100 | ${sides.map(k => f(S.ai_blind[k].rick)).join(' | ')} |`,
     `| gap to rick (pts, sd) | ${sides.map(k => `${f(S.ai_blind[k].gap)} (${f(S.ai_blind[k].gap_sd)})`).join(' | ')} |`,
-    `| picked over rick | ${sides.map(k => `${Math.round((S.ai_blind[k].win_rate ?? 0) * S.ai_blind[k].judges)}/${S.ai_blind[k].judges}`).join(' | ')} |`,
+    `| picked over rick | ${sides.map(k => `${S.ai_blind[k].win_rate == null ? 'n/a' : Math.round(S.ai_blind[k].win_rate * S.ai_blind[k].judges)}/${S.ai_blind[k].judges}`).join(' | ')} |`,
     `| void frames (AI read, of 10) | ${sides.map(k => f(S.ai_blind[k].void_frames_ours)).join(' | ')} |`,
     `| voidgate | ${sides.map(k => S.voidgate[k] ? `${S.voidgate[k].state}${S.voidgate[k].why ? ' (' + S.voidgate[k].why.split('(')[0].trim() + ')' : ''}` : '-').join(' | ')} |`,
     `| machine minutes | ${sides.map(k => f(fr(k).machine_min)).join(' | ')} |`,
     `| model $ (tokens) | ${sides.map(k => fr(k).model ? `$${fr(k).model.cost_usd} (${fr(k).model.tokens})` : 'n/a').join(' | ')} |`,
     `| manual fixes | ${sides.map(k => f(fr(k).manual_fixes?.count)).join(' | ')} |`,
     `| first-pass gates | ${sides.map(k => fr(k).gates ? `${fr(k).gates.first_pass ? 'PASS' : 'FAIL'} (story reel ${fr(k).gates.storyreel}, pictures ${fr(k).gates.pictures})` : 'n/a').join(' | ')} |`,
-    '', `**Before -> after:** ${S.change.delta == null ? 'n/a' : `gap closed by ${S.change.delta} pts: ${S.change.verdict}`}. Judging cost $${S.judging.cost_usd}, ${S.judging.wall_s} s.`,
+    '', `**Before -> after:** ${S.change.delta == null ? `UNMEASURED (${S.change.paired} judges answered on both sides)` : `gap closed by ${S.change.delta} pts over ${S.change.paired} paired judges: ${S.change.verdict}`}. Judging cost $${S.judging.cost_usd}, ${S.judging.wall_s} s.`,
     ...(S.errors.length ? ['', 'Judge errors:', ...S.errors.map(e => `- ${e}`)] : []), ''].join('\n');
 }
 
@@ -159,6 +177,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const argv = process.argv.slice(2), A = {};
   for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) A[argv[i].slice(2)] = argv[++i];
   if (!A.rick || !A.out || !(A.before || A.after)) { console.error('usage: scoreboard.mjs --rick <mp4> --before <mp4> --after <mp4> --out <dir> [--before-film films/x] [--after-film films/y] [--judges 6] [--control 1]'); process.exit(2); }
-  try { const S = await scoreboard(A); console.log(markdown(S)); process.exit(S.errors.length > S.ai_blind.before?.judges ? 1 : 0); }
+  try { const S = await scoreboard(A); console.log(markdown(S)); process.exit(exitCode(S)); }
   catch (e) { console.error(`scoreboard: ${e.message}`); process.exit(2); }
 }

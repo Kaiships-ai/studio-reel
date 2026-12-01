@@ -22,7 +22,7 @@ import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
 import { prepro } from '../gates/prepro.mjs';
 import { loadFilm } from './shotlist.mjs';
-import { shotList, storyCheck, reelProbe, report as storyReport } from './oneline-storyreel.mjs';
+import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } from './oneline-storyreel.mjs';
 import crypto from 'node:crypto';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
@@ -167,6 +167,9 @@ stage('sheet', () => {
 // ---- the check: every promised picture on screen
 const t = Date.now(), R = await evaluate(GATE, [rel, '--mp4', MP4]);
 LOG.stages.check = +((Date.now() - t) / 1000).toFixed(1);
+// the story reel Kai reviewed must be the film that was built: the same frame count as the render
+LOG.storyreel.final = reelVsFinal(LOG.storyreel.measures.reel?.frames, reelProbe(MP4)?.frames);
+if (!LOG.storyreel.final.ok) console.error(`[oneline] the story reel (${LOG.storyreel.final.reel} f) is not the length of the render (${LOG.storyreel.final.final} f)`);
 LOG.check = R.verdict ? { state: R.verdict.state, checked: R.verdict.checked, unmeasured: R.verdict.unmeasured, faults: R.verdict.faults } : { error: R.error };
 LOG.generated = Object.fromEntries(['reel.js', 'reel2.js', 'storyboard.json', 'vo/script.json', 'audio/ambience.json'].filter(f => fs.existsSync(path.join(FILM, f)))
   .map(f => [f, crypto.createHash('sha256').update(fs.readFileSync(path.join(FILM, f))).digest('hex').slice(0, 16)]));
@@ -175,4 +178,4 @@ save();
 console.log(`[oneline] ${rel}: ${LOG.total_s} s wall, AI ${LOG.ai.calls.length} call(s) ${LOG.ai.tokens} tokens $${LOG.ai.cost_usd}; words-have-pictures ${LOG.check.state || 'ERROR'}`);
 for (const f of LOG.check.faults || []) console.log(`  MISSING ${f.line} ${f.kind} ${f.what}: ${f.value} (wants ${f.want})`);
 console.log(`  ${LOG.outputs.mp4}\n  ${LOG.outputs.sheet}`);
-process.exit(LOG.check.state === 'PASS' ? 0 : LOG.check.state === 'FAIL' ? 1 : 2);
+process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok ? 0 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok ? 1 : 2);

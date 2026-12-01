@@ -19,9 +19,9 @@ export const ROOM_F = 9, TWIST_HOLD_F = 12, REEL_TOL_F = 1;
 export const BEAT_STORY = { hook: 6, fun: 4, turn: 6, cost: 7, twist: 9 };
 const FEEL = { day: 'the fun of the premise, light and open', night: 'the cost of it, alone in the dark' };
 
-/** plan + word times -> { scenes, shots }: one shot per line (the format's camera rule), one scene per day/night act */
+/** plan + word times -> { scenes, shots, last }: one shot per line (the format's camera rule), one scene per day/night act */
 export function shotList(plan, words, F, fps = 30) {
-  const { lines: LF } = lineFrames(plan, words, fps), scenes = [], shots = [];
+  const { lines: LF, end } = lineFrames(plan, words, fps), scenes = [], shots = [];
   plan.lines.forEach((l, i) => {
     const sc = l.time === 'night' ? 'S2' : 'S1';
     if (!scenes.some(s => s.id === sc)) scenes.push({ id: sc, feel: FEEL[l.time], set: `street-${l.time}` });
@@ -31,8 +31,13 @@ export function shotList(plan, words, F, fps = 30) {
       angle: 'eye', move, ...(move === 'truck' ? { dir: 'L>R' } : {}), purpose: `${l.beat}: ${beat?.show || l.beat}`, see: l.see || l.text,
       story: BEAT_STORY[l.beat] ?? 5, must_show: (l.must_show || []).map(m => m.kind), panel_f: panelFrame(l, LF[l.id], words, fps) });
   });
-  return { scenes, shots };
+  // last = the frame count of the built film: reel.js plays frames 0..end inclusive, so the story reel runs end + 1 frames
+  // (02/12 review: the reel was one frame short of its own render)
+  return { scenes, shots, last: end + 1 };
 }
+
+/** the story reel against the final render of the same run: { reel, final, ok } (frames; equal or it is not the film) */
+export const reelVsFinal = (reel, final) => ({ reel, final, ok: Number.isFinite(reel) && Number.isFinite(final) && Math.abs(reel - final) <= REEL_TOL_F });
 
 /** the frame a shot's panel is taken at: 14 frames after its first promised word lands, else the middle of the line */
 export function panelFrame(l, [a, b], words, fps = 30) {

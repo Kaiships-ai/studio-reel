@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFormat } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { shotList, storyCheck, ROOM_F, TWIST_HOLD_F } from '../../styles/stick-man/tools/run/oneline-storyreel.mjs';
+import { shotList, storyCheck, reelVsFinal, ROOM_F, TWIST_HOLD_F } from '../../styles/stick-man/tools/run/oneline-storyreel.mjs';
 import { HOOK_S } from '../../styles/stick-man/tools/gates/prepro.mjs';
 import { SIZES, ANGLES, MOVES } from '../../styles/stick-man/tools/run/shotlist.mjs';
 
@@ -67,4 +67,21 @@ test('S5: the twist must be held', () => {
   const R = storyCheck({ plan: p, words: w, F, shots, last: Math.round(w.at(-1).t1 * FPS) + TWIST_HOLD_F - 1, reel: { frames: Math.round(w.at(-1).t1 * FPS) + TWIST_HOLD_F - 1, audio_s: 40 } });
   assert.ok(R.faults.some(f => f.id === 'S5'));
   assert.ok(!check(p, w).faults.some(f => f.id === 'S5'), `held ${last}`);
+});
+
+test('S1: the 02/12 Gemini take of 46.1 s (the same script ran 35.4 s before) stops the film', () => {
+  const p = plan(), long = words(p, (46.1 - 2.95) / 8), short = words(p, (35.4 - 2.95) / 8);   // 10 words a line: the last line takes 2.95 s
+  const v = w => w.at(-1).t1 - w[0].t0;
+  assert.ok(Math.abs(v(long) - 46.1) < 0.01 && Math.abs(v(short) - 35.4) < 0.01, `${v(long)} ${v(short)}`);
+  const R = check(p, long);
+  assert.equal(R.state, 'FAIL'); assert.ok(R.faults.some(f => f.id === 'S1' && /the format wants 28-40 s/.test(f.msg)));
+  assert.ok(!check(p, short).faults.some(f => f.id === 'S1'));
+});
+
+test('the story reel runs the frames the render plays (0..end inclusive), and a reel of another length is caught', () => {
+  const p = plan(), w = words(p), { last } = shotList(p, w, F);
+  assert.equal(last, Math.round(w.at(-1).t1 * FPS) + 18 + 1);
+  assert.equal(reelVsFinal(971, 971).ok, true);
+  assert.equal(reelVsFinal(884, 971).ok, false, 'the 02/12 review: a reel 87 f short of its render');
+  assert.equal(reelVsFinal(undefined, 971).ok, false, 'no reel measured is never a match');
 });
