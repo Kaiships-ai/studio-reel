@@ -61,3 +61,8 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   <a film's asset folder>` (H2.1's `r5/world/assets` in its git-ignored copy) the outdoor worlds get that film's night
   skyline rows and the hall its bank counter (a missing file leaves its row out; the kit names no film). Proof: the same `--plan` with and without them, side by side; the reel files start with
   one `person(` line per person and the lead wears the role's outfit.
+- One world (P1q A1, opt-in: `--world one` with the camera and world or hero layers, `kit/templates/oneworld.js`,
+  `kit/sets/oneworld.js`): the plan names one `world` (the reel's light and sky) and a `spot` per line; every spot is built
+  once side by side along x (no two overlap), the camera flies spot to spot (a `flyCam` hop out of the spot's open front, over
+  the city, into the next), at most two acts (one hard cut). Proof: step through a spot change (no frame jumps more than a few
+  metres), the act change is the only cut, and the draft's map (spots, lead marks, camera path) shows one city.

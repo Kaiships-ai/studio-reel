@@ -235,3 +235,30 @@ test('cast and pantry layers (opt-in, P1q): the people are person()s whose every
   assert.ok(Pn.data.every(d => !d.backdrop), 'a row whose file is not there is left out');
   assert.ok(buildFilm(P, words(P), 'w', 30, [...L, 'cast', 'pantry']).data.every(d => !d.backdrop), 'no --pantry folder, no rows');
 });
+
+test('one world (--world one, P1q A1): the spots of one city side by side, at most two acts (one hard cut), one flight a act with a hop between spots; without it the draft is byte for byte the same', async () => {
+  const OW = await import('../../styles/stick-man/kit/templates/oneworld.js');
+  const P = plan(); P.world = 'city'; P.lines.forEach((l, i) => { l.spot = ['office', 'office', 'nature', 'nature', 'hall', 'city', 'rooftop', 'rooftop', 'home'][i]; l.hero = 'street/bench'; l.insert = true; l.others = i === 4 ? 1 : 0; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'surface', 'mood'];
+  const { oneNorm } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs'), cp = () => JSON.parse(JSON.stringify(P));
+  const base = buildFilm(oneNorm(cp()), words(P), 'w', 30, L), one = buildFilm(JSON.parse(JSON.stringify(P)), words(P), 'w', 30, L, { one: true });
+  assert.deepEqual(buildFilm(oneNorm(cp()), words(P), 'w', 30, L, { one: false }).files, base.files, 'one off: the draft as before');
+  assert.equal(base.data.length, 6, 'without one: an act per spot'); assert.equal(one.data.length, 2, 'one world: two acts, one hard cut');
+  assert.match(prompt('x', F, { hero: true, one: true }), /ONE world/); assert.doesNotMatch(prompt('x', F, { hero: true }), /ONE world/);
+  const P2 = JSON.parse(JSON.stringify(P)); P2.world = 'mars'; assert.ok(validate(P2, F, { hero: true, one: true }).some(e => /world "mars"/.test(e)));
+  assert.deepEqual(validate(JSON.parse(JSON.stringify(P)), F, { hero: true, one: true }), []);
+  const spots = one.data.flatMap(d => d.setOpts.spots), xs = spots.map(s => s.x);
+  assert.deepEqual(spots.map(s => s.world), ['office', 'nature', 'hall', 'city', 'rooftop', 'home']);
+  spots.forEach((s, k) => { if (k) assert.ok(xs[k] + OW.EXT[s.world][0] >= xs[k - 1] + OW.EXT[spots[k - 1].world][1], `${s.world} overlaps ${spots[k - 1].world}`); });
+  for (const d of one.data) {
+    assert.equal(d.setModule, '/styles/stick-man/kit/sets/oneworld.js'); assert.equal(d.setOpts.sky, 'city');
+    const f = d.direct.map(e => e.at.f); assert.deepEqual(f, Array.from({ length: d.frames[1] - d.frames[0] + 1 }, (_, i) => d.frames[0] + i), 'one camera entry a frame');
+    for (let i = 1; i < d.direct.length; i++) { const a = d.direct[i - 1].cam.pos, b = d.direct[i].cam.pos; assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 6, `no jump at ${f[i]}`); }
+    assert.ok(d.direct.some(e => e.intent === 'hop'), 'a flyCam hop between spots');
+    assert.ok(Object.keys(d.cast).every(id => id === 'you' || /^p\ds\d$/.test(id)), 'a spot\'s people are its own');
+  }
+  assert.deepEqual(one.data[1].show, [{ from: one.data[1].frames[0], dissolve: 0 }], 'the act change is the one hard cut');
+  const dark = one.promises.find(q => q.kind === 'prop'), x = spots[one.acts.flatMap(A => A.spots).indexOf(P.lines.find(l => l.id === dark.line).spot)].x;
+  assert.ok(Math.abs(dark.at[0] - base.promises.find(q => q.kind === 'prop' && q.line === dark.line).at[0] - x) < 0.01, 'a promise is measured where its spot stands');
+  assert.throws(() => buildFilm(JSON.parse(JSON.stringify(P)), words(P), 'w', 30, ['light', 'world'], { one: true }), /needs the world/);
+});

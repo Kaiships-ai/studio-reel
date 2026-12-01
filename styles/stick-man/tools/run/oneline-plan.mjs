@@ -15,6 +15,8 @@ import { propNames, resolveProp } from '#kit/props/catalog.js';
 import { ROLES, OTHERS, roleOf, rows as filmRows } from '#kit/templates/pantry.js';
 import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
 import { expand } from '#kit/cast/wardrobe.js';
+import * as OW from '#kit/templates/oneworld.js';
+import { flyCam } from '#kit/camera/flight.js';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -58,8 +60,8 @@ export function catalog({ worlds = false, hero = false } = {}) {
 }
 
 /** the one prompt: the format, the catalog, the line, the JSON shape. No process docs. */
-export function prompt(line, F, { worlds = false, hero = false } = {}) {
-  if (hero) return heroPrompt(line, F);
+export function prompt(line, F, { worlds = false, hero = false, one = false } = {}) {
+  if (hero) return heroPrompt(line, F, one);
   const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
     ...(worlds ? { world: WORLD_NAMES.join('|'), people: 0 } : { time: 'day|night' }), action: Object.keys(CLIPS)[0], expr: EXPRS[0], size: SIZES[1], see: 'what the picture shows, one sentence', must_show: [{ kind: 'figure' }] }] };
   return [`Write a vertical stick-figure reel for this idea: "${line}"`, '',
@@ -77,15 +79,18 @@ export function prompt(line, F, { worlds = false, hero = false } = {}) {
 
 // round 3 (hero layer): each line shows the thing its words name, big (a catalog prop at real size, a close insert on it), the
 // lead's face acting it (approved expressions only), and the people the line implies beside the lead
-function heroPrompt(line, F) {
-  const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
-    world: WORLD_NAMES.join('|'), hero: 'laptop', insert: true, expr: 'shock', others: 0, action: Object.keys(HERO_CLIPS)[0] }] };
+function heroPrompt(line, F, one = false) {
+  const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], ...(one ? { world: WORLD_NAMES.join('|') } : {}), lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
+    ...(one ? { spot: WORLD_NAMES.join('|') } : { world: WORLD_NAMES.join('|') }), hero: 'laptop', insert: true, expr: 'shock', others: 0, action: Object.keys(HERO_CLIPS)[0] }] };
   // the catalog and the rules first, the format and the line last: drafts share the prompt's head, so it is read from the cache
-  return [`KIT CATALOG (use only these names): ${JSON.stringify(catalog({ hero: true }))}`, '',
-    'Every story beat happens in its OWN world: the lines of one beat share it, the next beat moves on. At least 3 worlds, at most 3 lines in one, never come back to a world you left.',
+  const cat = catalog({ hero: true });
+  if (one) { cat.worlds = Object.fromEntries(WORLD_NAMES.map(k => [k, WORLDS[k].about])); cat.spots = Object.fromEntries(WORLD_NAMES.map(k => [k, OW.SPOTS[k] + (WORLDS[k].dark ? '' : ' (no dark/light)')])); }
+  return [`KIT CATALOG (use only these names): ${JSON.stringify(cat)}`, '',
+    one ? 'The whole reel happens in ONE world (one city, one light): world (top level) is its light and sky, from worlds. Each line happens at a spot of that world, from spots: the lines of one beat share a spot, the next beat moves on. At least 3 spots, at most 3 lines at one, never come back to a spot you left.'
+      : 'Every story beat happens in its OWN world: the lines of one beat share it, the next beat moves on. At least 3 worlds, at most 3 lines in one, never come back to a world you left.',
     'hero: the one object the line names or implies, from hero (the closest one). insert: true when the picture should cut close on it (most lines).',
     'expr: the face that fits the line. others: 0-2 people beside the lead when the line implies people (0 when alone). style: at most 4 words after the prefix.',
-    'A line saying the lights go out adds "must_show":[{"kind":"dark","word":"<word>"}], a light coming on [{"kind":"light","word":"<word>"}], only in a world that allows it; other lines leave must_show out.',
+    `A line saying the lights go out adds "must_show":[{"kind":"dark","word":"<word>"}], a light coming on [{"kind":"light","word":"<word>"}], only in a ${one ? 'spot' : 'world'} that allows it; other lines leave must_show out.`,
     'Word counts: stay inside length.words. Reply with JSON only, no prose, in the shape below.', '',
     `FORMAT (${F.format}): ${JSON.stringify({ what: F.what, length: F.length, music: F.music, hook: F.hook, ending: F.ending, beats: F.beats, rules: F.rules || [] })}`, '',
     `SHAPE: ${JSON.stringify(shape)}`, '', `Write a vertical stick-figure reel for this idea: "${line}"`].join('\n');
@@ -99,10 +104,12 @@ export function parseReply(text) {
 }
 
 /** the plan against the catalog and the format: [] or the faults, one line each */
-export function validate(plan, F, { worlds = false, hero = false } = {}) {
+export function validate(plan, F, { worlds = false, hero = false, one = false } = {}) {
   if (hero) { worlds = true; heroNorm(plan); }
+  if (one) oneNorm(plan);
   const E = [], L = plan?.lines;
   if (!Array.isArray(L) || !L.length) return ['no lines'];
+  if (one && !WORLDS[plan.world]) E.push(`world "${plan.world}" is not one of ${WORLD_NAMES.join(', ')}`);
   if (worlds && new Set(L.map(l => l.world)).size < 3) E.push('fewer than 3 worlds');
   if (!MOODS.includes(plan.mood)) E.push(`mood "${plan.mood}" is not one of ${MOODS.join(', ')}`);
   if (!SPECS.includes(plan.lead)) E.push(`lead "${plan.lead}" is not one of ${SPECS.join(', ')}`);
@@ -172,10 +179,13 @@ export function wordFrame(words, id, word, a, fps = 30) {
 
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
-export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null } = {}) {   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
+export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false } = {}) {   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
   const CL = T.has('cast'), PL = WL && T.has('pantry');
-  let CAST = null; const sp = (id, f) => CAST ? CAST[id].name : f;   // pantry (P1q): the people are person()s of the Quầy's parts; H2.1's skyline and bank in the worlds
+  let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
+  const ONE = one && WL && T.has('camera');   // one world (--world one): the spots of one city, one flight (kit/templates/oneworld.js)
+  if (one && !ONE) throw new Error('--world one needs the world (or hero) and camera layers');
+  if (ONE) oneNorm(plan);   // pantry (P1q): the people are person()s of the Quầy's parts; H2.1's skyline and bank in the worlds
   const SH = { lead: 0, ins: 0, prev: null }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
   if (HL) heroNorm(plan);
   const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
@@ -285,20 +295,47 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       anim[id] = plan.lines.filter(l => A.lines.includes(l.id)).map(l => { const [clip, expr] = reactTo(l.expr); return { f: LF[l.id][0], clip, body: 'adult', pos: at, yaw, expr }; }); }
     return { cast, anim }; };
   const look = A => `...LOOKS.${A.state}`, LOOKS_FROM = WL ? '/styles/stick-man/kit/templates/worlds.js' : T.has('light') ? '/styles/stick-man/kit/templates/h2.js' : '/styles/stick-man/kit/sets/street.js';
+  // one world: the spot runs above (each built in its own frame) laid side by side along x, grouped into at most two acts, each
+  // one flight through its spots with a flyCam hop (out of the spot, over the city, into the next) at every spot change
+  let OUT = acts, outData = actData;
+  if (ONE) {
+    const X = OW.layout(acts.map(A => A.state)), xOf = id => X[acts.findIndex(A => A.lines.includes(id))], sh = (p, x) => p && [r2(p[0] + x), ...p.slice(1)];
+    for (const q of promises) { const x = xOf(q.line); if (q.at) q.at = sh(q.at, x); if (q.src) q.src = q.src.map(s => sh(s, x)); }
+    OUT = OW.actGroups(acts).map(g => ({ state: plan.world, runs: g.map(i => acts[i]), xs: g.map(i => X[i]), lines: g.flatMap(i => acts[i].lines), frames: [acts[g[0]].frames[0], acts[g.at(-1)].frames[1]] }));
+    outData = (M, gi) => {
+      const ds = M.runs.map(A => actData(A, acts.indexOf(A))), x = M.xs, anim = { you: [] }, cast = {};
+      ds.forEach((d, k) => { for (const [id, keys] of Object.entries(d.anim)) {
+        const nid = id === 'you' ? id : `${id}s${acts.indexOf(M.runs[k]) + 1}`;   // a spot's people are its own
+        (anim[nid] ||= []).push(...keys.map(q => ({ ...q, pos: sh(q.pos, x[k]), ...(q.to ? { to: sh(q.to, x[k]) } : {}) })));
+        cast[nid] = { ...d.cast[id], spec: sp(nid, d.cast[id].spec), at: sh(d.cast[id].at, x[k]) }; } });
+      const cams = new Map(ds.flatMap((d, k) => d.direct.map(e => [e.at.f, { ...e, cam: { ...e.cam, pos: sh(e.cam.pos, x[k]), aim: sh(e.cam.aim, x[k]) } }])));
+      for (let k = 1; k < M.runs.length; k++) {   // the hop into spot k
+        const aB = M.runs[k].frames[0], f0 = Math.max(aB - OW.HOP.pre, M.runs[k - 1].frames[0] + 8), f1 = Math.min(aB + OW.HOP.post, M.runs[k].frames[1] - 8);
+        if (f1 - f0 < 10 || !cams.has(f0) || !cams.has(f1)) continue;
+        for (const e of flyCam(OW.hopWaypoints(cams.get(f0).cam, cams.get(f1).cam, f0, f1), f0, f1, { intent: 'hop', why: `one world: the camera flies to the ${M.runs[k].state}` })) cams.set(e.at.f, e);
+      }
+      const { backdrop: _b, ...d0 } = ds[0];
+      return { ...d0, title: `${slug} one ${plan.world}`, name: plan.world, frames: M.frames, show: [gi ? { from: M.frames[0], dissolve: 0 } : { from: 0 }],
+        set: 'world-one', setModule: '/styles/stick-man/kit/sets/oneworld.js', lines: M.lines, cast, anim,
+        setOpts: { sky: plan.world, ...(T.has('surface') ? { surface: true } : {}), ...(T.has('mood') ? { mood: true } : {}),
+          spots: ds.map((d, k) => { const { surface: _s, mood: _m, ...so } = d.setOpts; return { ...so, x: x[k], from: M.runs[k].frames[0] }; }) },
+        direct: [...cams.values()].sort((a, b) => a.at.f - b.at.f) };
+    };
+  }
   const files = {};
   // cast layer (pantry): every person of the film, picked once over all its acts' clips, defined in each reel file (person() takes the same definition twice)
-  if (CL) CAST = castOf(plan, acts.flatMap((A, i) => Object.entries(actData(A, i).anim)));
+  if (CL) CAST = castOf(plan, OUT.flatMap((A, i) => Object.entries(outData(A, i).anim)));
   const people = CAST ? personHead(CAST) : '';
-  const act = (A, i) => JSON.stringify(actData(A, i), null, 1).replace(/^\{/, `{\n ${look(A)},`);
+  const act = (A, i) => JSON.stringify(outData(A, i), null, 1).replace(/^\{/, `{\n ${look(A)},`);
   const LOOKS_IMPORT = WL && T.has('mood') ? 'LOOKS_MOOD as LOOKS' : 'LOOKS';   // mood layer (round 5): a strong key, a rim, lens blur on close shots
-  files['reel.js'] = `${head}import '/styles/stick-man/kit/fx/make.js';\nimport { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\n${people}export const CUTS = ${JSON.stringify([...plan.lines.map(l => LF[l.id][0]), end])};\nexport default ${act(acts[0], 0)};\n`;
-  if (acts.length > 1) files['reel2.js'] = `${head}import { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\n${people}export default { frames: ${JSON.stringify([acts[1].frames[0], end])}, lines: ${JSON.stringify(acts.slice(1).flatMap(A => A.lines))}, acts: [${acts.slice(1).map((A, i) => act(A, i + 1)).join(', ')}] };\n`;
+  files['reel.js'] = `${head}import '/styles/stick-man/kit/fx/make.js';\nimport { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\n${people}export const CUTS = ${JSON.stringify([...plan.lines.map(l => LF[l.id][0]), end])};\nexport default ${act(OUT[0], 0)};\n`;
+  if (OUT.length > 1) files['reel2.js'] = `${head}import { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\n${people}export default { frames: ${JSON.stringify([OUT[1].frames[0], end])}, lines: ${JSON.stringify(OUT.slice(1).flatMap(A => A.lines))}, acts: [${OUT.slice(1).map((A, i) => act(A, i + 1)).join(', ')}] };\n`;
   const storyboard = { film: slug, fps, scenes: [], shots: [], last: end,
     lines: plan.lines.map(l => ({ id: l.id, see: l.see, set: WL ? `world-${l.world}` : `street-${l.time}`, size: l.size, act: { you: [l.action] }, must_show: promises.filter(p => p.line === l.id) })) };
   const tOf = f => +(f / fps).toFixed(2);
   const dayish = s => s === 'day' || ['office', 'nature', 'ruins'].includes(s);
-  const ambience = { amb: acts.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(A.state) ? 'street_day' : 'tension', dayish(A.state) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
-  return { files, storyboard, ambience, promises, end, acts: acts.map(A => ({ state: A.state, frames: A.frames, lines: A.lines })), data: acts.map(actData) };
+  const ambience = { amb: OUT.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(A.state) ? 'street_day' : 'tension', dayish(A.state) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
+  return { files, storyboard, ambience, promises, end, acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })), data: OUT.map(outData) };
 }
 // cast layer (pantry): the role of each person (the lead's from the line, the others in turn), then the first look of the role
 // (else of everyman, then neighbour) whose every pair the fits table holds usable: the adult face, each garment, each clip the
@@ -330,6 +367,8 @@ export const HERO_SIGN = 'supermarket/standing-chalkboard';   // a noun the cata
 export const STAND = 'misc/crate';   // a small hero stands on a crate (0.6 m), never on the floor
 /** hero layer: every line shows the lead (the model lists only dark and light, to keep the reply short) */
 export function heroNorm(plan) { for (const l of plan?.lines || []) if (!l.must_show?.some(m => m?.kind === 'figure')) l.must_show = [{ kind: 'figure' }, ...(Array.isArray(l.must_show) ? l.must_show : [])]; return plan; }
+/** one world: each line's spot is the place it is built in (the world layer's per-line world); the plan's world is the light */
+export function oneNorm(plan) { for (const l of plan?.lines || []) if (l.spot != null) l.world = l.spot; return plan; }
 /** the catalog prop a line's hero names: the name itself, else one whose slug holds the word (or the word the slug), else the sign */
 export function heroOf(name) {
   const n = String(name || '').toLowerCase().trim(), all = propNames();
