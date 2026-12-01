@@ -54,3 +54,10 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - Fill layer (opt-in, with beat: `...,fill`): the beat layer's dressing bands 0.6 as far apart (more things on the floor).
 - Surface and mood: `--layers light,frame,camera,set,world,hero,beat,surface,mood`; beside the same plan without them
   (`--plan`), every floor and wall carries a pattern and the close shots soften the room behind the lead.
+- Cast and pantry (P1q, opt-in: `...,cast` and `...,cast,pantry`, `kit/templates/pantry.js`): with `cast` the lead and the
+  people beside it are `person()`s of the Quầy's parts (an outfit per role, a toon hair style, the s2 face); `castOf` in
+  `oneline-plan.mjs` takes a role's first look whose face, garments, clips and hair through each clip the fits table holds
+  usable, and the page's `person()` checks them again (a refused pair throws before the render). With `pantry` and `--pantry
+  <a film's asset folder>` (H2.1's `r5/world/assets` in its git-ignored copy) the outdoor worlds get that film's night
+  skyline rows and the hall its bank counter (a missing file leaves its row out; the kit names no film). Proof: the same `--plan` with and without them, side by side; the reel files start with
+  one `person(` line per person and the lead wears the role's outfit.

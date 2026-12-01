@@ -12,8 +12,12 @@ import { fileURLToPath } from 'node:url';
 import * as H2 from '#kit/templates/h2.js';
 import { WORLDS, WORLD_NAMES, EXTRAS } from '#kit/templates/worlds.js';
 import { propNames, resolveProp } from '#kit/props/catalog.js';
+import { ROLES, OTHERS, roleOf, rows as filmRows } from '#kit/templates/pantry.js';
+import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
+import { expand } from '#kit/cast/wardrobe.js';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const ROOT = path.resolve(STYLE, '../..');
 
 // the clips a lone figure can play on the street with no set marks (sitting and lying need a seat or a floor mark)
 export const CLIPS = {
@@ -168,8 +172,10 @@ export function wordFrame(words, id, word, a, fps = 30) {
 
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
-export function buildFilm(plan, words, slug, fps = 30, layers = []) {
+export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null } = {}) {   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
+  const CL = T.has('cast'), PL = WL && T.has('pantry');
+  let CAST = null; const sp = (id, f) => CAST ? CAST[id].name : f;   // pantry (P1q): the people are person()s of the Quầy's parts; H2.1's skyline and bank in the worlds
   const SH = { lead: 0, ins: 0, prev: null }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
   if (HL) heroNorm(plan);
   const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
@@ -240,6 +246,9 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
   const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
+  // pantry layer: the world's rows of a film we made (kit/templates/pantry.js rows), only those whose file is here (film folders are git-ignored)
+  const backdrop = A => { const rows = pantry ? filmRows(pantry, A.state).filter(r => fs.existsSync(path.join(ROOT, r.file))).map(({ piece, at, rot, tint }) => ({ piece, at, rot, tint })) : [];
+    return rows.length ? { rows, tint: [1, 1, 1] } : null; };
   const heroOpt = q => BL && dropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
   const setOpts = A => WL ? { world: A.state, ...(HL && heroes.some(q => A.lines.includes(q[5])) ? { heroes: heroes.filter(q => A.lines.includes(q[5])).map(heroOpt) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
@@ -259,27 +268,31 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,
       show: [i ? (BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
-      lines: A.lines, cast: { you: { spec: plan.lead, at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
+      ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
+      lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
       anim: { you: an, ...extras(A).anim }, beats: [], overlays: [], make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };   // make: runs the set's blackout / window anim every frame (kit/fx/make.js)
   };
   const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
   const extras = A => { if (HL) return reactors(A); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
-    for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: others[k % others.length], at: [x, y], yaw, expr: 'neutral' };
+    for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: sp(id, others[k % others.length]), at: [x, y], yaw, expr: 'neutral' };
       anim[id] = [{ f: A.frames[0], clip: k % 2 ? 'Gest_Talk_Loop' : 'Idle_Stand_Loop', body: 'adult', pos: [x, y], yaw, expr: k % 2 ? 'happy' : 'neutral' }]; }
     return { cast, anim }; };
   // hero layer: the people the line implies stand just behind the lead's right shoulder, faces to the camera, and react to each line
   const reactors = A => { const cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead), y0 = -0.6;
     for (let k = 0; k < Math.min(A.people || 0, REACT_AT.length); k++) { const [x, dy, yaw] = REACT_AT[k], id = `p${k + 1}`, at = [x, r2(y0 + dy)];
-      cast[id] = { spec: others[k % others.length], at, yaw, expr: 'neutral' };
+      cast[id] = { spec: sp(id, others[k % others.length]), at, yaw, expr: 'neutral' };
       anim[id] = plan.lines.filter(l => A.lines.includes(l.id)).map(l => { const [clip, expr] = reactTo(l.expr); return { f: LF[l.id][0], clip, body: 'adult', pos: at, yaw, expr }; }); }
     return { cast, anim }; };
   const look = A => `...LOOKS.${A.state}`, LOOKS_FROM = WL ? '/styles/stick-man/kit/templates/worlds.js' : T.has('light') ? '/styles/stick-man/kit/templates/h2.js' : '/styles/stick-man/kit/sets/street.js';
   const files = {};
+  // cast layer (pantry): every person of the film, picked once over all its acts' clips, defined in each reel file (person() takes the same definition twice)
+  if (CL) CAST = castOf(plan, acts.flatMap((A, i) => Object.entries(actData(A, i).anim)));
+  const people = CAST ? personHead(CAST) : '';
   const act = (A, i) => JSON.stringify(actData(A, i), null, 1).replace(/^\{/, `{\n ${look(A)},`);
   const LOOKS_IMPORT = WL && T.has('mood') ? 'LOOKS_MOOD as LOOKS' : 'LOOKS';   // mood layer (round 5): a strong key, a rim, lens blur on close shots
-  files['reel.js'] = `${head}import '/styles/stick-man/kit/fx/make.js';\nimport { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\nexport const CUTS = ${JSON.stringify([...plan.lines.map(l => LF[l.id][0]), end])};\nexport default ${act(acts[0], 0)};\n`;
-  if (acts.length > 1) files['reel2.js'] = `${head}import { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\nexport default { frames: ${JSON.stringify([acts[1].frames[0], end])}, lines: ${JSON.stringify(acts.slice(1).flatMap(A => A.lines))}, acts: [${acts.slice(1).map((A, i) => act(A, i + 1)).join(', ')}] };\n`;
+  files['reel.js'] = `${head}import '/styles/stick-man/kit/fx/make.js';\nimport { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\n${people}export const CUTS = ${JSON.stringify([...plan.lines.map(l => LF[l.id][0]), end])};\nexport default ${act(acts[0], 0)};\n`;
+  if (acts.length > 1) files['reel2.js'] = `${head}import { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\n${people}export default { frames: ${JSON.stringify([acts[1].frames[0], end])}, lines: ${JSON.stringify(acts.slice(1).flatMap(A => A.lines))}, acts: [${acts.slice(1).map((A, i) => act(A, i + 1)).join(', ')}] };\n`;
   const storyboard = { film: slug, fps, scenes: [], shots: [], last: end,
     lines: plan.lines.map(l => ({ id: l.id, see: l.see, set: WL ? `world-${l.world}` : `street-${l.time}`, size: l.size, act: { you: [l.action] }, must_show: promises.filter(p => p.line === l.id) })) };
   const tOf = f => +(f / fps).toFixed(2);
@@ -287,6 +300,26 @@ export function buildFilm(plan, words, slug, fps = 30, layers = []) {
   const ambience = { amb: acts.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(A.state) ? 'street_day' : 'tension', dayish(A.state) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
   return { files, storyboard, ambience, promises, end, acts: acts.map(A => ({ state: A.state, frames: A.frames, lines: A.lines })), data: acts.map(actData) };
 }
+// cast layer (pantry): the role of each person (the lead's from the line, the others in turn), then the first look of the role
+// (else of everyman, then neighbour) whose every pair the fits table holds usable: the adult face, each garment, each clip the
+// person plays in the film, its hair through each clip. A look another person already wears is taken only when no other fits.
+const LOOK_FAULT = (look, clips) => { const key = personKey({ body: 'adult', girth: look.girth, outfit: look.outfit }), style = look.hair[0];
+  return refused([pair('face', 'adult', 'adult'), ...expand(look.outfit).map(shapeOf).map(g => pair('outfit', g, 'adult')), ...clips.map(n => pair('clip', key, n)), ...clips.map(n => pair('hair', style, n))]); };
+export function castOf(plan, entries) {
+  const clips = {}; for (const [id, keys] of entries) for (const k of keys) (clips[id] ||= new Set()).add(k.clip);
+  const lead = roleOf(`${plan.title || ''} ${plan.lines.map(l => l.text).join(' ')}`), others = OTHERS.filter(r => r !== lead), used = new Set(), out = {};
+  Object.keys(clips).sort((a, b) => (a === 'you' ? -1 : b === 'you' ? 1 : a.localeCompare(b))).forEach((id, k) => {
+    const role = id === 'you' ? lead : others[(k - 1) % others.length], need = [...clips[id]].sort();
+    const fits = [...ROLES[role], ...ROLES.everyman, ...ROLES.neighbour].filter(L => !LOOK_FAULT(L, need).length);
+    const look = fits.find(L => !used.has(JSON.stringify(L))) ?? fits[0];
+    if (!look) throw new Error(`cast layer: no look of ${role}, everyman or neighbour fits ${id}'s clips (${need.join(', ')}) in kit/compat.json`);
+    used.add(JSON.stringify(look)); out[id] = { name: `PANTRY_${id.toUpperCase()}`, role, look, clips: need };
+  });
+  return out;
+}
+// the reel files' person() calls (kit/film.js checks every pair again in the page)
+export const personHead = CAST => `import { person, toonHair } from '/styles/stick-man/kit/film.js';\n${Object.values(CAST).map(({ name, look, clips }) =>
+  `person(${JSON.stringify({ name, body: 'adult', outfit: look.outfit, ...(look.girth ? { girth: look.girth } : {}), clips }).replace(/}$/, `, hair: [toonHair(${JSON.stringify(look.hair[0])}, ${JSON.stringify(look.hair[1])})] })`)};`).join('\n')}\n`;
 export const PROP_H = { chair: 0.92, bench: 0.5 };
 
 // ---- hero layer (round 3) ----

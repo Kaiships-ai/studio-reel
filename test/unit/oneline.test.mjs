@@ -209,3 +209,29 @@ test('surface and mood layers (opt-in, round 5): the set gets surface / mood, th
   assert.deepEqual(LOOKS.nature.light.sunDir, [0.45, 0.8, -0.35], 'the round-4 looks are untouched');
   const Fi = buildFilm(P, words(P), 'w', 30, [...L, 'fill']); assert.ok(Fi.data.every(d => d.setOpts.dense.fill === true) && base.data.every(d => !('fill' in d.setOpts.dense)), 'fill only with its layer');
 });
+
+test('cast and pantry layers (opt-in, P1q): the people are person()s whose every pair the fits table holds; rows of a film only with pantry and its folder; without them the draft is byte for byte the same', async () => {
+  const { castOf } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const { personKey, pair, refused, shapeOf } = await import('../../styles/stick-man/kit/cast/compat.js');
+  const { expand } = await import('../../styles/stick-man/kit/cast/wardrobe.js');
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'rooftop' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.others = i === 4 ? 2 : 0; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'surface', 'mood'], base = buildFilm(P, words(P), 'w', 30, L);
+  const C = buildFilm(P, words(P), 'w', 30, [...L, 'cast']), Pn = buildFilm(P, words(P), 'w', 30, [...L, 'cast', 'pantry'], { pantry: 'films/src/assets' });
+  assert.ok(!/person\(/.test(base.files['reel.js']) && base.data.every(d => !d.backdrop && d.cast.you.spec === P.lead), 'without the layers the lead is the plan\'s');
+  assert.match(C.files['reel.js'], /import \{ person, toonHair \} from '\/styles\/stick-man\/kit\/film\.js';\nperson\(\{"name":"PANTRY_YOU"/);
+  assert.equal(C.files['reel.js'].match(/^person\(/gm).length, C.files['reel2.js'].match(/^person\(/gm).length, 'every reel file defines every person');
+  assert.ok(C.data.every(d => Object.values(d.cast).every(c => c.spec.startsWith('PANTRY_'))) && C.data.every(d => !d.backdrop), 'cast swaps the people only');
+  const CAST = castOf(P, C.data.flatMap(d => Object.entries(d.anim)));
+  assert.deepEqual(Object.keys(CAST).sort(), ['p1', 'p2', 'you']);
+  for (const { look, clips } of Object.values(CAST)) {   // what person() checks in the page: none of it refused
+    const key = personKey({ body: 'adult', girth: look.girth, outfit: look.outfit });
+    assert.deepEqual(refused([pair('face', 'adult', 'adult'), ...expand(look.outfit).map(shapeOf).map(g => pair('outfit', g, 'adult')), ...clips.map(n => pair('clip', key, n)), ...clips.map(n => pair('hair', look.hair[0], n))]), [], JSON.stringify(look));
+  }
+  assert.equal(new Set(Object.values(CAST).map(c => JSON.stringify(c.look))).size, 3, 'no two people wear the same look');
+  assert.throws(() => castOf(P, [['you', [{ clip: 'Not_A_Clip' }]]]), /no look of/);
+  assert.equal(Pn.files['reel.js'], C.files['reel.js'], 'pantry adds only act backdrops, and none without the files');
+  const { rows } = await import('../../styles/stick-man/kit/templates/pantry.js');
+  assert.deepEqual(rows('films/src/assets', 'hall').map(r => [r.file, r.piece]), [['films/src/assets/bank_city_counter.glb', '../../../../films/src/assets/bank_city_counter']]);
+  assert.ok(Pn.data.every(d => !d.backdrop), 'a row whose file is not there is left out');
+  assert.ok(buildFilm(P, words(P), 'w', 30, [...L, 'cast', 'pantry']).data.every(d => !d.backdrop), 'no --pantry folder, no rows');
+});
