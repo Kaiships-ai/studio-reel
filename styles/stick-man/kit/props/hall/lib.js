@@ -182,8 +182,8 @@ export function paintVerts(geo, f, paint, { ink = INK, inkAt = 0.55, light = 0.2
 // reads as the stone it is, not white (the catalog's near-white check reads the material colour)
 const VK = 0.8, VKL = new THREE.Color().setRGB(VK, VK, VK, THREE.SRGBColorSpace).r;
 // cast metal that shows a painted sculpt's vertex colours: three's shading on the hall reflection (out of the toon ramp, like
-// metal()), so a bronze toad has the dragon heads' sheen
-export function bronzePainted(key, { rough = 0.42, metalness = 0.55, env = 1.0 } = {}) {
+// metal()), a soft sheen on rick's grey toad
+export function castPainted(key, { rough = 0.42, metalness = 0.55, env = 1.0 } = {}) {
   if (MATS.has(key)) return MATS.get(key);
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(VK, VK, VK, THREE.SRGBColorSpace), vertexColors: true, roughness: rough, metalness, envMap: hallEnv(), envMapIntensity: env });
   m.userData.noToon = true; m.userData.pbr = true; MATS.set(key, m); return m;
