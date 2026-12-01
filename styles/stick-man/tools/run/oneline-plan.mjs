@@ -312,7 +312,10 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       for (let k = 1; k < M.runs.length; k++) {   // the hop into spot k
         const aB = M.runs[k].frames[0], f0 = Math.max(aB - OW.HOP.pre, M.runs[k - 1].frames[0] + 8), f1 = Math.min(aB + OW.HOP.post, M.runs[k].frames[1] - 8);
         if (f1 - f0 < 10 || !cams.has(f0) || !cams.has(f1)) continue;
-        for (const e of flyCam(OW.hopWaypoints(cams.get(f0).cam, cams.get(f1).cam, f0, f1), f0, f1, { intent: 'hop', why: `one world: the camera flies to the ${M.runs[k].state}` })) cams.set(e.at.f, e);
+        // flown on a 10x finer clock and read through an ease in and out: the hop leaves and lands at rest (round A1: a CU that
+        // started the hop at full speed read as a hard cut)
+        const S = 10, n = f1 - f0, fine = flyCam(OW.hopWaypoints(cams.get(f0).cam, cams.get(f1).cam, 0, n * S), 0, n * S, { intent: 'hop', why: `one world: the camera flies to the ${M.runs[k].state}` });
+        for (let f = f0; f <= f1; f++) { const u = (f - f0) / n, e = fine[Math.round((u * u * (3 - 2 * u)) * n * S)]; cams.set(f, { ...e, at: { f } }); }
       }
       const { backdrop: _b, ...d0 } = ds[0];
       return { ...d0, title: `${slug} one ${plan.world}`, name: plan.world, frames: M.frames, show: [gi ? { from: M.frames[0], dissolve: 0 } : { from: 0 }],
