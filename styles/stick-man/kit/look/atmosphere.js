@@ -10,7 +10,8 @@
 //   rain:    { box, n = 900, len = 0.32, speed = 0.45, wind = [0.04, 0], color = [0.72, 0.78, 0.95], opacity = 0.45 }   streaks falling
 //   haze:    [{ at, w, h, color, opacity = 0.25, yaw? }]   a soft vertical veil, thickest at its foot (distance and depth); it turns to
 //            the camera given to update(), else faces -y turned by yaw (degrees)
-//   pool:    [{ target, r = 1.2, color = [1, 0.7, 0.35], opacity = 0.35 }]   a warm light pool on the ground under a carried lamp (additive)
+//   pool:    [{ target, r = 1.2, color = [1, 0.7, 0.35], opacity = 0.5, ground }]   a warm light pool on the ground under target (additive)
+//   lamps:   true | { n = 4, ground, opacity, color }   a pool under every carried lamp shown (a hand prop with userData.lamp), none when it is not
 //   contact: [{ target, r = 0.32, opacity = 0.6, ground = 0, color = [0.06, 0.04, 0.08] }]   a dark core and a soft ring under target
 //            (an Object3D, or its name: looked up in the scene each frame, so a figure cast after the set is found)
 // Every random number comes from engine/rng.js (seed): the kit never calls Math.random.
@@ -102,10 +103,18 @@ function contact(root, o) {
 }
 
 // a warm pool of light on the ground under a carried lamp: additive, follows its target as contact() does
-function pool(root, o) {
-  const m = new THREE.MeshBasicMaterial({ color: lin(o.color ?? [1, 0.7, 0.35]), alphaMap: shadowTex(), transparent: true, opacity: o.opacity ?? 0.35, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 });
-  const d = quiet(new THREE.Mesh(new THREE.CircleGeometry(o.r ?? 1.2, 40), m)); d.rotation.x = -Math.PI / 2; root.add(d);
-  return contact(root, { ...o, discs: [d] });
+const poolDisc = (root, o) => { const m = new THREE.MeshBasicMaterial({ color: lin(o.color ?? [1, 0.7, 0.35]), alphaMap: shadowTex(), transparent: true, opacity: o.opacity ?? 0.5, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 });
+  const d = quiet(new THREE.Mesh(new THREE.CircleGeometry(o.r ?? 1.2, 40), m)); d.rotation.x = -Math.PI / 2; root.add(d); return d; };
+function pool(root, o) { return contact(root, { ...o, discs: [poolDisc(root, o)] }); }
+// lamps: every carried lamp in the scene (a hand prop with userData.lamp, kit/cast/handprops.js handLantern) gets its pool on
+// the ground while it is shown, and none when it is not; up to n at once
+const shownUp = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+function lamps(root, o) {
+  const n = o.n ?? 4, discs = Array.from({ length: n }, () => poolDisc(root, o)), w = new THREE.Vector3(), g = (o.ground ?? 0) + 0.006;
+  return () => { let top = root; while (top.parent) top = top.parent; const found = [];
+    top.traverse(x => { if (x.userData?.lamp && found.length < n && shownUp(x)) found.push(x); });
+    discs.forEach((d, i) => { const L = found[i]; d.visible = !!L; if (!L) return; L.getWorldPosition(w); d.position.set(w.x, g, w.z);
+      if (L.userData.lamp.r) d.scale.setScalar(L.userData.lamp.r / (o.r ?? 1.2)); }); };
 }
 export function atmosphere(scene, o = {}) {
   const root = new THREE.Group(); root.name = 'atmosphere'; scene.add(root);
@@ -117,6 +126,7 @@ export function atmosphere(scene, o = {}) {
   for (const h of o.haze || []) ups.push(haze(root, h));
   for (const c of o.contact || []) ups.push(contact(root, c));
   for (const c of o.pool || []) ups.push(pool(root, c));
+  if (o.lamps) ups.push(lamps(root, o.lamps === true ? {} : o.lamps));
   const update = (f, cam) => { for (const u of ups) u(f, cam); };
   update(0);
   return { root, update };
