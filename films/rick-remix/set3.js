@@ -421,6 +421,7 @@ export async function set3Hall(K, o, ty) {
     if (head) { g.updateMatrixWorld(true); const p = g.worldToLocal(head.getWorldPosition(new THREE.Vector3())); d.position.add(new THREE.Vector3(0.25, 0.05, 0).sub(p)); }
     K.sphere([0.46, 0, -0.1], 0.095, M.ball, { parent: g });
   } else dragonHead(K, M, g);
+  g.userData.rrHero = 'dragon';   // canon.js: an L2 dragon (?try=L2:dragon) hides this stand-in
   g.scale.setScalar(1.25);
   const jarG = K.props.jar; if (jarG) for (const ch of jarG.children) if (ch.isGroup && !ch.userData.hero) { const a = Math.atan2(-ch.position.z, ch.position.x) / DEG; if (Math.hypot(ch.position.x, ch.position.z) > 1.4 && HIDE_HEADS.some(i => Math.abs(((i * 45 - 90 - a) % 360 + 540) % 360 - 180) < 10)) ch.visible = false; }
   // the floor and side walls of the hall in this way's surfaces

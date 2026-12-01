@@ -134,6 +134,7 @@ export function paintPlace(K, place) {
 // ---------------------------------------------------------------- per place: depth layers, painted backdrops, light, air
 export async function canonDress(K, o, place) {
   const D = DRESS[o.night ? `${place}Night` : place]; if (D) await D(K, o);
+  await hooks(K, o, place);
   await plug('air', K, place, { night: !!o.night });
 }
 
@@ -180,6 +181,19 @@ function hideFarmCastle(K, o, day = true) {
 }
 const mark = K => K.root.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material)) o.material.userData.canon = true; });
 
+// L2 assets at their marks; each hides this film's stand-in only when the asset came back
+function hideIn(K, [x0, x1], [y0, y1], zMax) { const b = new THREE.Box3(), c = new THREE.Vector3(); K.root.traverse(x => { if (!x.isMesh || x.material?.userData?.canon) return; b.setFromObject(x).getCenter(c);
+  if (c.x >= x0 && c.x <= x1 && -c.z >= y0 && -c.z <= y1 && c.y <= zMax) x.visible = false; }); }
+async function hooks(K, o, place) {
+  if (place === 'hall') {
+    let hero = null; K.root.traverse(x => { if (x.userData.rrHero === 'dragon') hero = x; });
+    if (hero) { const d = await plug('dragon', K, [0, 0, 0], { parent: hero, gold: true }); if (d) for (const ch of [...hero.children]) if (ch !== d) ch.visible = false; }
+    const ty = (o.throneY ?? 9.5) + 0.9, t = await plug('throne', K, [0, ty, 0], { facing: -90 });
+    if (t) { hideIn(K, [-1.35, 1.35], [ty - 0.8, ty + 0.6], 4.2); t.visible = true; }
+  }
+  if (place === 'nightstreet') await plug('lantern', K, [-2.6, 6, 1.4], { lit: true });   // SH180: on the fence post by the road (hand|lantern is blocked)
+  if (place === 'farm' && o.night) await plug('lantern', K, [-3.95, -0.36, 2.1], { lit: true });   // SH150: the camp's lantern pole
+}
 const DRESS = {
   // the hall: Set3's floor in warm stone (not near white), the blue runner with its red border from the door to the throne step
   hall(K, o) {
