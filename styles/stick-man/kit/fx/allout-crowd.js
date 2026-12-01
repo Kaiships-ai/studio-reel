@@ -18,7 +18,7 @@ import { rng } from '#engine/rng.js';
 
 const W = 0.60, HC = 2.43 * W, HA = 0.5 * W, HB = 0.5 * 0.94 * W;   // engine/cast.js W_M, HEAD_C, head half width / half height
 const lin = c => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
-export const ARMY_COLORS = { head: [0.9, 0.88, 0.84], helmet: [0.76, 0.78, 0.8], gold: [0.8, 0.58, 0.2], red: [0.72, 0.1, 0.08], armour: [0.6, 0.62, 0.68], dark: [0.1, 0.08, 0.09], wood: [0.44, 0.28, 0.14] };
+export const ARMY_COLORS = { head: [0.9, 0.88, 0.84], helmet: [0.76, 0.78, 0.8], gold: [0.8, 0.58, 0.2], red: [0.74, 0.12, 0.1], armour: [0.5, 0.12, 0.14], dark: [0.1, 0.08, 0.09], wood: [0.44, 0.28, 0.14] };
 
 // ---------------------------------------------------------------- one soldier, parts by colour
 const at = (g, x, y, z) => g.translate(x, y, z);
@@ -103,7 +103,7 @@ export function army(root, o = {}) {
   const parts = soldierParts(C), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
   let tris = 0;
   for (const P of parts) {
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: P.name === 'helmet' ? 0.45 : 0.8, metalness: P.name === 'helmet' ? 0.08 : 0 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: P.name === 'helmet' ? 0.7 : 0.9, metalness: 0 });
     const mesh = new THREE.InstancedMesh(P.geo, mat, marks.length), hull = ink > 0 && P.ink ? new THREE.InstancedMesh(hullOf(P.geo, ink), INK, marks.length) : null;
     marks.forEach(([x, y, yaw, sc, k], i) => { q.setFromAxisAngle(up, yaw * Math.PI / 180); s.setScalar(sc); M.compose(B(x, y, z), q, s); mesh.setMatrixAt(i, M); hull?.setMatrixAt(i, M);
       tint.copy(lin(P.color)).multiplyScalar(0.9 + 0.2 * k); mesh.setColorAt(i, tint); });

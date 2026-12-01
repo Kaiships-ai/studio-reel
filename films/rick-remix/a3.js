@@ -24,9 +24,9 @@ export function a3Army(K, pz) {
   tick(K, 'a3Army', A); return A;
 }
 // SH130: the sun low behind the hill (set.js hill: its disc at [3, 40, 8], r 4.5)
-export function a3Sun(K) { tick(K, 'a3Sun', sunRays(K.root, { at: [3, 40.5, 8], r: 4.5, rays: 30, n: 30, opacity: 0.8, f0: 892 })); }
+export function a3Sun(K) { tick(K, 'a3Sun', sunRays(K.root, { at: [3, 40.5, 8], r: 4.5, rays: 60, n: 24, opacity: 1, halo: 3.2, haloOp: 0.75, f0: 892 })); }
 // SH140/SH150/SH190: the camp's fire at fx (set.js farm), dimmer light at night
-export function a3Camp(K, fx, night) { tick(K, 'a3Camp', campfire(K.root, { at: [fx[0], fx[1], 0], size: 0.36, flame: 0.55, light: night ? 2 : 3, f0: 956 })); }
+export function a3Camp(K, fx, night) { tick(K, 'a3Camp', campfire(K.root, { at: [fx[0], fx[1], 0], size: 0.36, flame: 0.7, light: night ? 2 : 3, f0: 956 })); }
 // SH170: the torch on the battlement (set.js wallwalk [2.8, 1, 2.0]) burns; the tower door glows
 export function a3WallWalk(K) {
   tick(K, 'a3Wall', fire(K.root, { at: [2.8, 1, 1.92], size: 0.32, n: 5, light: 2.5, lightRange: 5, pool: 0, embers: 8, glowR: 0.7, f0: 1214 }),

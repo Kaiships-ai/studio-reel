@@ -18,7 +18,7 @@ const plain = root => { root.traverse(o => { if (o.isPoints || o.isSprite || o.i
   if (o.material?.colorWrite === false || o.userData.contact) o.visible = false; }); return root; };
 const BUILD = {
   spear: () => { const s = makeHandProp('spear'); s.position.set(0, 0.85, 0); const g = new THREE.Group(); g.add(s); return g; },
-  campfire: () => { const sc = new THREE.Group(), c = campfire(sc, { at: [0, 0, 0], size: 0.36, flame: 0.55 }); c.update(40); return plain(sc); },
+  campfire: () => { const sc = new THREE.Group(), c = campfire(sc, { at: [0, 0, 0], size: 0.36, flame: 0.7 }); c.update(40); return plain(sc); },
   soldier: () => { const g = new THREE.Group(); for (const P of soldierParts()) g.add(new THREE.Mesh(P.geo, new THREE.MeshStandardMaterial({ color: lin(P.color) }))); return g; },
 };
 try {
