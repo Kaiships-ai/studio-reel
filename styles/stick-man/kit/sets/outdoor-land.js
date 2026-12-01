@@ -51,21 +51,31 @@ export function groundPaint({ base = [1, 1, 1], light = 1.12, shade = 0.78, far 
 // ---------------------------------------------------------------- mountains
 // one peak at (x, y) with foot radius R and height H; gullies: how deep the radial gullies cut (0-1); snow: the snow line as a
 // share of H (null: none); rock and shade tones; far: blends every tone toward the sky (aerial depth)
-export function mountain({ at = [0, 100], R = 40, H = 60, seed = 5, gullies = 0.35, snow = 0.72, rock = [0.74, 0.66, 0.8], shade = null, snowCol = [0.97, 0.96, 1.0], far = null, farK = 0, na = 120, nr = 44, lean = 0, tile = 14, skew = [1, 1], fog = false } = {}) {
+export function mountain({ at = [0, 100], R = 40, H = 60, seed = 5, gullies = 0.35, snow = 0.72, rock = [0.74, 0.66, 0.8], shade = null, snowCol = [0.97, 0.96, 1.0], far = null, farK = 0, na = 120, nr = 44, lean = 0, tile = 14, skew = [1, 1], fog = false, strata = 0, strataK = 0.65, flutes = 0, fluteK = 0.06 } = {}) {
   const n = noise2(seed), r0 = rng(seed), sh = shade || rock.map(v => v * 0.62), pos = [], uv = [], col = [], idx = [], ph = r0() * 10;
   const tone = c => (far ? mix(c, far, farK) : c);
   const hAt = (t, a) => { // t: 0 at the peak, 1 at the foot; a: angle
     const prof = Math.pow(1 - t, 1.35) * (1 - 0.18 * Math.sin(Math.PI * t));            // a concave flank that steepens to the top
     const g = n.ridge(Math.cos(a) * 2.4 + ph, Math.sin(a) * 2.4 + t * 1.4) - 0.5;        // ridges and gullies running down the flank
     const lump = n.fbm(a * 3 + ph, t * 3) - 0.5;
-    return H * prof * (1 + gullies * g * (0.4 + t) + 0.25 * lump * t) + (t < 0.02 ? 0 : 0);
+    if (!strata) return H * prof * (1 + gullies * g * (0.4 + t) + 0.25 * lump * t);
+    let p = prof * (1 + gullies * g * (0.4 + t) + 0.25 * lump * t);
+    { const sb = p * strata + 0.6 * (n.fbm(a * 2 + 9, t * 2) - 0.5), k = Math.floor(sb), f = sb - k;   // rock beds: flat ledges, steep risers
+      p += strataK * ((k + smooth((f - 0.55) / 0.4)) / strata - p); }
+    return H * p;
   };
+  // strata: the bed under a point (its index and how far up its riser), for the paint; flutes: vertical grooves down the cliffs
+  const bed = (t, a) => { if (!strata) return null; const p = hAt(t, a) / H, sb = p * strata; return [Math.floor(sb), sb - Math.floor(sb)]; };
+  const flute = a => (flutes ? Math.pow(Math.abs(Math.sin(a * flutes * 0.5 + 0.7 * Math.sin(a * 3))), 0.5) : 1);
   for (let j = 0; j <= nr; j++) { const t = j / nr;
-    for (let i = 0; i <= na; i++) { const a = (i / na) * Math.PI * 2, rr = R * Math.pow(t, 0.92) * (1 + 0.18 * (n.fbm(Math.cos(a) * 1.5 + 7, Math.sin(a) * 1.5) - 0.5));
+    for (let i = 0; i <= na; i++) { const a = (i / na) * Math.PI * 2, rr = R * Math.pow(t, 0.92) * (1 + 0.18 * (n.fbm(Math.cos(a) * 1.5 + 7, Math.sin(a) * 1.5) - 0.5)) * (flutes ? 1 + fluteK * (flute(a) - 0.7) * (1 - t * 0.5) : 1);
       const x = at[0] + Math.cos(a) * rr * skew[0] + lean * H * (1 - t), y = at[1] + Math.sin(a) * rr * skew[1], z = (at[2] || 0) + Math.max(0, hAt(t, a)) - (t > 0.97 ? R * 0.02 : 0);
       pos.push(x, z, -y); uv.push((i / na) * tile, z / (H / (tile / 3)));
       const gul = n.ridge(Math.cos(a) * 2.4 + ph, Math.sin(a) * 2.4 + t * 1.4), sideLit = 0.5 + 0.5 * Math.cos(a - 2.4);   // the lit side faces the sun (upper left)
       let c = mix(sh, rock, clamp01(0.25 + 0.55 * sideLit + 0.35 * (gul - 0.5)));
+      if (strata) { const [k, f] = bed(t, a), riser = smooth((f - 0.5) / 0.3) * (1 - smooth((f - 0.92) / 0.08));   // ledges catch the sky, risers fall in shade
+        c = mix(c, sh, 0.45 * riser + 0.08 * (k % 2)).map(v => v * (0.9 + 0.12 * (1 - riser))); }
+      if (flutes) c = mix(sh, c, 0.55 + 0.45 * flute(a));
       if (snow != null) { const line = snow + 0.08 * (n.fbm(a * 4 + 3, 1) - 0.5) - 0.12 * (gul - 0.5); if (z / H > line) c = mix(snowCol, snowCol.map(v => v * 0.8), clamp01(1 - sideLit) * 0.9); }
       col.push(...tone(c)); } }
   for (let j = 0; j < nr; j++) for (let i = 0; i < na; i++) { const a = j * (na + 1) + i, b = a + 1, c = a + na + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -96,11 +106,12 @@ export function ribbon({ pts, w = 1.2, height = () => 0, lift = 0.02, map = dirt
 
 // ---------------------------------------------------------------- a farm plain's patchwork, as a paint function for terrain()
 // strips of crops (greens, wheat yellow, ploughed brown) in tilted blocks, hedgerow lines darker between them
-export function fields({ seed = 33, scale = 1 / 14, palette = [[0.55, 0.7, 0.3], [0.78, 0.72, 0.36], [0.46, 0.6, 0.26], [0.6, 0.45, 0.28], [0.66, 0.76, 0.36]], rot = 0.35, hedge = 0.72 } = {}) {
+export function fields({ seed = 33, scale = 1 / 14, palette = [[0.55, 0.7, 0.3], [0.78, 0.72, 0.36], [0.46, 0.6, 0.26], [0.6, 0.45, 0.28], [0.66, 0.76, 0.36]], rot = 0.35, hedge = 0.72, rowK = 0 } = {}) {
   const r = rng(seed), P = Array.from({ length: 64 }, () => palette[Math.floor(r() * palette.length)]), c = Math.cos(rot), s = Math.sin(rot);
   return (x, y) => { const u = (x * c + y * s) * scale, v = (-x * s + y * c) * scale * 1.6, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
     const col = P[((i * 7 + j * 13) % 64 + 64) % 64], edge = Math.min(fu, 1 - fu, fv, 1 - fv);
-    const rows = 0.92 + 0.08 * Math.sin((x * c + y * s) * 7);   // crop rows
+    const rows = rowK ? 1 - rowK + rowK * Math.pow(0.5 + 0.5 * Math.sin((((i + j) & 1) ? x * c + y * s : -x * s + y * c) * 9), 0.6)   // furrows, each field its own way
+      : 0.92 + 0.08 * Math.sin((x * c + y * s) * 7);   // crop rows
     return edge < 0.04 ? col.map(v2 => v2 * hedge) : col.map(v2 => v2 * rows); };
 }
 
@@ -120,6 +131,21 @@ export function grassClumps({ x0 = -5, x1 = 5, y0 = -5, y1 = 5, n = 400, h = 0.3
   for (let i = 0; i < n * 3 && k < n; i++) { const x = x0 + (x1 - x0) * r(), y = y0 + (y1 - y0) * r(); if (!keep(x, y)) continue; const s = h * (0.6 + 0.8 * r());
     T.compose(new THREE.Vector3(x, height(x, y) - 0.01, -y), q.setFromEuler(E.set(0, r() * 6.28, 0)), S.set(s, s, s)); M.setMatrixAt(k++, T); }
   M.count = k; M.name = 'a1-grass'; M.receiveShadow = true; M.userData.noInk = true; M.userData.a1 = 'grass'; return M;
+}
+
+// ---------------------------------------------------------------- a vegetable patch: rows of round crops in volume
+// rows along x over [x0, x1] at y0, y0 + gap, ... (n rows), one lumpy head every `step` m on height(x, y); outer leaves
+// darker and splayed, the heart paler (a cabbage, a lettuce); one instanced mesh, painted by vertex colour
+export function crops({ x0 = -2, x1 = 2, y0 = 0, rows = 4, gap = 0.6, step = 0.45, size = 0.22, height = () => 0, leaf = [0.3, 0.52, 0.24], heart = [0.66, 0.8, 0.46], seed = 51, keep = () => true } = {}) {
+  const r = rng(seed), n = noise2(seed), geo = new THREE.IcosahedronGeometry(1, 2), p = geo.attributes.position, col = [];
+  for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), lobe = 1 + 0.18 * Math.sin(Math.atan2(v.z, v.x) * 5) * (1 - v.y) + 0.1 * (n.fbm(v.x * 2, v.z * 2 + v.y) - 0.5);
+    v.set(v.x * lobe * (1.2 - 0.25 * v.y), Math.max(v.y, -0.15) * 0.62, v.z * lobe * (1.2 - 0.25 * v.y)); p.setXYZ(i, v.x, v.y, v.z); col.push(...mix(leaf.map(c => c * 0.75), heart, smooth((v.y - 0.05) / 0.5))); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }); mat.userData.a1 = true;
+  const spots = []; for (let k = 0; k < rows; k++) for (let x = x0; x <= x1; x += step) { const xx = x + (r() - 0.5) * step * 0.3, yy = y0 + k * gap + (r() - 0.5) * gap * 0.15; if (keep(xx, yy)) spots.push([xx, yy]); }
+  const M = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length)), T = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler();
+  spots.forEach(([x, y], i) => { const s = size * (0.8 + 0.4 * r()); T.compose(new THREE.Vector3(x, height(x, y) + s * 0.05, -y), q.setFromEuler(E.set(0, r() * 6.28, 0)), new THREE.Vector3(s, s, s)); M.setMatrixAt(i, T); });
+  M.count = spots.length; M.name = 'a1-crops'; M.castShadow = M.receiveShadow = true; M.userData.a1 = 'crops'; return M;
 }
 
 // ---------------------------------------------------------------- trees and bushes: sculpted leaf crowns

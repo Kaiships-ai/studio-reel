@@ -257,7 +257,7 @@ if (ALLOUT) { const g = FARM.grade || {}; FARM.grade = { ...g, sat: +((g.sat ?? 
 // the picture, but it is the nearest sky the void pass reads (its id pass writes the dome's depth), so it is switched off here
 if (ALLOUT) BALCONY.grade = { ...(BALCONY.grade || {}), sky: false };
 // SH200 from the hill as rick: the lens up on the wooded hill over the city (a1.js ruins), the same lens and rise
-if (ALLOUT) { const x = RUINS.direct[0]; RUINS.direct[0] = { ...x, cam: { pos: [0, -90, 34], aim: [0, 60, -4], lens: 35 }, to: { pos: [0, -90, 34], aim: [0, 60, 3], lens: 35 } }; }
+if (ALLOUT) { const x = RUINS.direct[0]; RUINS.direct[0] = { ...x, cam: { pos: [0, -16, 30], aim: [0, 68, 5], lens: 38 }, to: { pos: [0, -16, 30], aim: [0, 68, 12], lens: 38 } }; }   // review r1: closer, the palace and its dust fill the middle as rick
 // SH230 looks up the peak where it now stands (behind the castle, a1.js PEAK), the same lens and tilt down to the jar after
 if (ALLOUT) { const k = FARM.direct.findIndex(x => x.why.includes('SH230 ')), x = FARM.direct[k]; FARM.direct[k] = { ...x, cam: { ...x.cam, aim: [PEAK[0], PEAK[1], PEAK[2] * 0.75] }, to: { ...x.to, aim: [PEAK[0], PEAK[1], PEAK[2] * 0.7] } }; }
 // ---- ALLOUT (p1q all-out lane A3, a3.js): the crowds and FX run every frame; SH050's guards carry the spear; SH120's
