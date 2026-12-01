@@ -94,8 +94,7 @@ What follows is specific to this engine (execution pass).
 6. **Axis.** Along the track, look +y (wall right, drop left). Across it, look from the drop side toward the wall. Reverse close-ups for a sky background are allowed when they carry no screen direction.
 7. **Real moves only.**
    - A move must not pass through set geometry. Check the frames in the middle of the move.
-   - A move over about 95 px/frame at 720p (for example a 12 m pull-out in 14 frames) becomes a cut between the same two framings.
-   - `kick` is for impacts only.
+   - Speed: rule `camera-speed` (SKILL.md). A move over it (for example a 12 m pull-out in 14 frames) becomes a cut between the same two framings.
 8. **Low and high shots.** A very low camera hides caps and hats under their brims. Lift it until the cap reads.
    - Low-angle face shots against the sky: name them `low`.
    - The opening wide: name it `est`. The gates read these names.

@@ -120,6 +120,7 @@ the hand table below moves into it cluster by cluster.
 <!-- rules:begin (generated from styles/stick-man/rules/: node styles/stick-man/tools/gates/lib/rules.mjs --write) -->
 | Rule | Kind | Layer | Enforced by |
 | --- | --- | --- | --- |
+| A camera move is never faster than 67 px a frame at 720 wide: the engine paces every glide under it (a rush peaks near 60); a bigger change between two framings is a cut, and `kick` is for impacts only | hygiene | code | `styles/stick-man/engine/camera.js` |
 | Eye level is the default: the camera looks up at the lead's head (by more than 5°) on at most 25 % of the lead's frames | differentiator | gate | `styles/stick-man/tools/gates/cutgate.mjs` |
 | A shot lasts at least 15 frames (8 for an insert, a card or a whip) | hygiene | gate | `styles/stick-man/tools/gates/prepro.mjs` |
 | Render by purpose: T0 data, T1 stills, T2 480x854 proof, T3 720x1280 review (what Kai and the pixel gates see), T4 1080x1920 only on Kai's own words (`shot.mjs --tier final --kai-ok "<his words>"`, normally for Post); shot.mjs refuses anything else | process | code | `styles/stick-man/tools/render/tiers.mjs` |

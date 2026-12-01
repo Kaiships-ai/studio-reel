@@ -183,7 +183,7 @@ in kg (it enters the centre of mass), `x_yaw<side>` turns an upright prop about 
 (Blender metres; `kit/acting/director.js`). Always write `cut: 'cut'` (the default `move` glides 16 frames between shots).
 `intent` is the shot kind the gates read (`est`, `wide`, `ws`, `ms`, `mcu`, `cu`, `low`, `insert`, `top`); `why` starts with
 `P<n> · PURPOSE`. Camera-pass options: `OPT = { <shot>: { safe, emo, bold } }`, `KAI` picks, `?opt=<shot>:<name>` renders one
-(PROCESS.md section 3). A move must not pass through geometry and stays ≤ 95 px/f at 720p; bigger = a cut. A shot's `dof: { gain, band }` sets its lens blur round the look target and always wins over the lens's own
+(PROCESS.md section 3). A move must not pass through geometry and keeps to rule `camera-speed` (SKILL.md); bigger = a cut. A shot's `dof: { gain, band }` sets its lens blur round the look target and always wins over the lens's own
 blur; `dof: { gain: 0 }` turns it off (stick-man-depth.md).
 
 ## Overlays (`overlays`, `engine/overlays.js`)
