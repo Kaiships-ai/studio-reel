@@ -182,7 +182,14 @@ function jarDragons(K) {
     const S = (h.children[0].geometry.parameters.radius || 0.16) / 0.16, s = 0.62 * S; d.scale.setScalar(s);
     d.position.set(0.52 * S - 0.41 * s, -0.06 * S + 0.13 * s, 0); h.add(d); }   // its mouth on the ball (l2.js: the ball sits at 0.41, -0.13 of the head)
 }
-async function hooks(K, o, place) { if (L2) jarDragons(K); if (ALLOUT) await a1Dress(K, o, place); await alloutA2(K, o, place); }
+async function hooks(K, o, place) { if (L2) jarDragons(K); if (ALLOUT) await a1Dress(K, o, place); await alloutA2(K, o, place); if (ALLOUT) jarShade(K); }
+// INT readability (ALLOUT): A2's pale grey jar a step darker (rick's jar: median grey 140, its shade near 60; ours read 150 and
+// 121), so the hero's light robe stands off it; once per material
+function jarShade(K) {
+  const j = K.props.jar; if (!j) return;
+  j.traverse(x => { if (!x.isMesh) return; let a2 = false; for (let p = x; p && p !== j; p = p.parent) if (p.userData.a2) a2 = true; if (!a2) return;
+    for (const m of [x.material].flat()) if (m?.color && !m.userData.intShade) { m.color.multiplyScalar(0.74); m.userData.intShade = true; } });
+}
 const DRESS = {
   // the hall: Set3's floor in warm stone (not near white), the blue runner with its red border from the door to the throne step
   hall(K, o) {
