@@ -204,10 +204,12 @@ export const FRONT = {
 };
 // the first two reasons are measured (frontSigns finds no side with a mark, a part or more detail of its own)
 export const NO_FRONT = {
-  round: /^(outdoor\/bush|castle\/goblet|care-home\/(lamp-round-floor|rug-round)|kitchen-home\/(kettle|stock-pot|table-lamp|water-bottle)|lab\/(potion-bottle|propane-tank|stool|tripod-stand)|misc\/(cake-birthday|plastic-thermos|plate-square)|office\/(coat-rack-standing|mug)|street\/(candle-jar|fire-hydrant|jar|street-lamp|traffic-cone|trashcan-large|truss-post))$/,
+  round: /^(castle\/goblet|care-home\/(lamp-round-floor|rug-round)|kitchen-home\/(kettle|stock-pot|table-lamp|water-bottle)|lab\/(potion-bottle|propane-tank|stool|tripod-stand)|misc\/(cake-birthday|plastic-thermos|plate-square)|office\/(coat-rack-standing|mug)|street\/(candle-jar|fire-hydrant|jar|street-lamp|traffic-cone|trashcan-large|truss-post))$/,
   'the same both ways': /^(hospital\/(bed-rail|privacy-curtain|wet-floor-sign)|kitchen-home\/table|lab\/bunsen-burner|misc\/(book|cardboard-boxes|crate|suit-case)|office\/(bookcase-open|cubicle)|street\/(ad-board|bench|bench-2|construction-barrier|crowd-pen|market-stand)|supermarket\/(counter-straight|crate-of-tomatoes|fruit-crate|shelf-tall|shopping-basket|standing-chalkboard))$/,
   'leaves all round, nothing tells one side (not measured)': /^office\/houseplant$/,
 };
+// p1q all-out lane A1: the round bush joins `round` (measured by the catalog test like the rest), appended here so the shared line stays as it was
+NO_FRONT.round = new RegExp(NO_FRONT.round.source.replace('^(', '^(outdoor\\/bush|'));
 // tris: [{ v: [[x, y, z] x 3] Blender, c: [r, g, b] sRGB 0..1 or null }]; null = the row holds, else what it measured
 export function frontFault(name, tris) {
   const row = FRONT[name]; if (!row) return null;

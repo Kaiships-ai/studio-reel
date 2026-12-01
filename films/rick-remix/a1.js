@@ -8,13 +8,13 @@
 // pieces (the sun's rays, birds) run from one anim, 'a1Anim', that acts.js keys on every act when ALLOUT is on.
 import * as THREE from 'three';
 import { rng } from '/styles/stick-man/engine/rng.js';
-import { terrain, groundAt, groundPaint, bump, mountain, range, ribbon, fields, grassClumps, tree } from '/styles/stick-man/kit/sets/outdoor-land.js';
+import { terrain, groundAt, groundPaint, bump, mountain, range, ribbon, fields, grassClumps, tree, crops } from '/styles/stick-man/kit/sets/outdoor-land.js';
 import { castle, gatehouse, tower, squareTower, wall, banner, archWall, bars as cellBars, arcade, ringTrack, PALETTES } from '/styles/stick-man/kit/sets/outdoor-castle.js';
 import { town, house, TOWN_PALETTES } from '/styles/stick-man/kit/sets/outdoor-town.js';
 import { glowMat as glowMatW } from '/styles/stick-man/kit/sets/outdoor-paint.js';
 import { builtGroup } from '/styles/stick-man/kit/props/built.js';
 import { sun, moon, cloud, birds, skyDome } from '/styles/stick-man/kit/sets/outdoor-sky.js';
-import { grassMap, dirtMap, stoneMap, paintMat } from '/styles/stick-man/kit/sets/outdoor-paint.js';
+import { grassMap, dirtMap, stoneMap, paintMat, noise2 } from '/styles/stick-man/kit/sets/outdoor-paint.js';
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 export const ALLOUT = (QS.get('try') || '').split(',').map(x => x.split(':')).find(([k]) => k === 'ALLOUT')?.[1] || globalThis.RR_ALLOUT || null;
@@ -24,6 +24,9 @@ const centre = (o, c = new THREE.Vector3()) => new THREE.Box3().setFromObject(o)
 // hide every mesh under K.root that `pred(mesh, centreInBlender, size)` picks; returns how many
 function hide(K, pred) { K.root.updateMatrixWorld(true); const b = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3(); let n = 0;
   K.root.traverse(o => { if (!o.isMesh || !o.visible || o.userData.a1) return; b.setFromObject(o); b.getCenter(c); b.getSize(s); if (pred(o, [c.x, -c.z, c.y], [s.x, s.z, s.y])) { o.visible = false; n++; } }); return n; }
+// repaint: the stand-in meshes pred picks keep their place and their anims, and take a painted material
+function repaint(K, pred, mat) { K.root.updateMatrixWorld(true); const b = new THREE.Box3(), c = new THREE.Vector3(), z = new THREE.Vector3(); let n = 0;
+  K.root.traverse(o => { if (!o.isMesh || !o.visible || o.userData.a1) return; b.setFromObject(o); b.getCenter(c); b.getSize(z); if (pred(o, [c.x, -c.z, c.y], [z.x, z.z, z.y])) { o.material = typeof mat === 'function' ? mat(o) : mat; n++; } }); return n; }
 const isDome = o => o.renderOrder <= -10 && o.material?.side === THREE.BackSide && o.geometry?.type === 'SphereGeometry';
 const isCard = o => o.geometry?.type === 'PlaneGeometry' && o.material?.isMeshBasicMaterial && o.material.userData?.canon;
 function put(K, obj) { obj.traverse(o => { o.userData.a1 ??= true; }); K.root.add(obj); return obj; }
@@ -77,17 +80,18 @@ function farmLand(night) {
 function farm(K, o, night = false) {
   hide(K, (m, c, sz) => isCard(m) || isDome(m) || (c[1] > 9 && c[1] < 66 && sz[2] < 0.2 && sz[0] > 50) || (c[1] > 76 && c[1] < 112 && sz[0] < 12) || (m.material?.isMeshBasicMaterial && c[1] > 100 && c[2] > 20) || (Math.abs(c[0] - 60) < 12 && Math.abs(c[1] - 230) < 12));   // the cards, the block city and castle, the old cone peak and its cap
   hide(K, (m, c, sz) => m.geometry?.type === 'BoxGeometry' && sz[0] >= 150 && sz[2] < 0.3);   // the flat ground box: the terrain below replaces it
+  hide(K, (m, c, sz) => m.geometry?.type === 'BoxGeometry' && Math.abs(c[0] - 1.1) < 0.2 && sz[0] < 1.2 && sz[1] > 15 && sz[2] < 0.05);   // review r1: the set's straight 1 m path strip (the wide orange path): the ribbon below replaces it
   const { height } = farmLand(night), sky = night ? null : [1, 0.82, 0.7];
   // the camp's laundry line: the kit's line with its cloths for the block posts and cloth panels
   hide(K, (m, c, sz) => m.geometry?.type === 'BoxGeometry' && c[1] > 2.15 && c[1] < 2.35 && c[0] > -3.7 && c[0] < -0.2 && sz[1] < 0.2);
   prop(K, 'outdoor/laundry-line', [-1.95, 2.25, 0], 0, 1.1);
-  const near = night ? [0.26, 0.4, 0.42] : [0.5, 0.7, 0.3], fieldP = fields({ seed: 33, palette: night ? [[0.2, 0.32, 0.4], [0.26, 0.36, 0.42], [0.22, 0.3, 0.36]] : undefined });
+  const near = night ? [0.26, 0.4, 0.42] : [0.5, 0.7, 0.3], fieldP = fields({ seed: 33, rowK: 0.32, palette: night ? [[0.2, 0.32, 0.4], [0.26, 0.36, 0.42], [0.22, 0.3, 0.36]] : undefined });   // review r1: furrows, not flat fields
   const paint = (x, y, z, sl, n) => { const b = 0.9 + 0.2 * n.fbm(x * 0.08, y * 0.08); let c = y < 14 ? near.map(v => v * b) : fieldP(x, y).map(v => v * b);
     if (y > 96 && y < 150) c = c.map((v, i) => v + ((night ? [0.24, 0.3, 0.36] : [0.6, 0.66, 0.34])[i] - v) * smooth((y - 96) / 10));
     if (sky) c = c.map((v, i) => v + (sky[i] - v) * 0.5 * smooth((y - 60) / 160)); return c.map(v => v * (1 - Math.min(0.25, sl * 0.4))); };
   const G = put(K, terrain({ x0: -160, x1: 160, y0: -14, y1: 320, nx: 220, ny: 200, bias: 2.0, height, paint, tile: 2.2, map: grassMap({ base: [0.86, 0.9, 0.78], seed: 41 }), name: 'a1-farm' }));
   // the path from the camp to the castle gate
-  put(K, ribbon({ pts: PATH, w: t => 1.0 + 1.4 * t, height, lift: 0.025, map: dirtMap({ base: night ? [0.4, 0.36, 0.48] : [0.8, 0.48, 0.34], seed: 6 }), tile: 1.4 }));
+  put(K, ribbon({ pts: PATH, w: t => 0.34 + 0.9 * t, height, lift: 0.025, map: dirtMap({ base: night ? [0.4, 0.36, 0.48] : [0.6, 0.4, 0.3], seed: 6 }), tile: 1.1 }));   // review r1: a foot path, earth brown, not a wide orange road
   // the castle on its plateau and the town on the slope below it
   const C = castle({ at: [-14, 128, height(-14, 128)], s: 1.15, P: night ? PALETTES.night : PALETTES.pink, night, seed: 31, spires: 7, glow: night ? 0.15 : 0.35, fog: false }); put(K, C);
   put(K, town({ x0: -60, x1: 30, y0: 96, y1: 118, n: 70, seed: 17, height, face: [0, -10], pal: night ? TOWN_PALETTES.night : { ...TOWN_PALETTES.pink, fog: false }, avoid: (x, y) => Math.abs(x + 14) < 26 && y > 110, scale: 0.9 }));
@@ -96,7 +100,8 @@ function farm(K, o, night = false) {
   const r = rng(5); for (let i = 0; i < 70; i++) { const x = -90 + 180 * r(), y = 16 + 90 * r(); if (Math.abs(x) < 6 && y < 30) continue; put(K, tree({ at: [x, y, height(x, y)], h: 3 + 3 * r(), crown: 1.2 + 1.2 * r(), lumps: 4, seed: 100 + i, leaf: night ? [0.12, 0.22, 0.24] : [0.3, 0.5, 0.22] })); }
   // the far range in the haze, the snowy peak at right (SH230's)
   put(K, range({ x0: -420, x1: 380, y: 420, n: 7, h: [60, 120], R: [90, 140], seed: 9, snow: null, gullies: 0.25, rock: night ? [0.26, 0.28, 0.5] : [0.95, 0.68, 0.66], far: night ? [0.2, 0.24, 0.45] : [1, 0.82, 0.72], farK: 0.55 }));
-  put(K, mountain({ at: [PEAK[0], PEAK[1]], R: 100, H: PEAK[2], seed: 23, gullies: 0.7, snow: 0.8, rock: night ? [0.3, 0.32, 0.55] : [0.86, 0.66, 0.78], shade: night ? [0.18, 0.2, 0.4] : [0.56, 0.36, 0.56], far: night ? [0.2, 0.24, 0.45] : [1, 0.78, 0.66], farK: 0.1, tile: 22, snowCol: [1, 0.94, 0.96] }));
+  put(K, mountain({ at: [PEAK[0], PEAK[1]], R: 100, H: PEAK[2], seed: 23, gullies: 0.7, snow: 0.84, rock: night ? [0.3, 0.32, 0.55] : [0.93, 0.86, 0.95], shade: night ? [0.18, 0.2, 0.4] : [0.6, 0.52, 0.72], far: night ? [0.2, 0.24, 0.45] : [1, 0.86, 0.8], farK: 0.06, tile: 22, snowCol: [1, 0.96, 0.98],
+    strata: 11, flutes: 34, na: 260, nr: 96 }));   // review r1: rock beds and fluted cliffs in pale lilac (rick SH230), not a flat cone
   // sky, sun or moon
   if (night) { put(K, skyDome({ zenith: [0.06, 0.1, 0.3], mid: [0.15, 0.22, 0.5], horizon: [0.26, 0.34, 0.6], top: 0.3, midAt: 0.8, stars: 320, seed: 33 }).group); const Mn = moon({ at: [-40, 220, 70], r: 6 }); put(K, Mn.group); }
   else { put(K, skyDome({ zenith: [0.95, 0.62, 0.5], mid: [1, 0.76, 0.56], horizon: [1, 0.9, 0.66], top: 0.2, midAt: 0.75, glow: [1, 0.94, 0.7], glowAz: 2, glowW: 0.14, wisps: 20, wisp: [1, 0.9, 0.85], seed: 34 }).group);
@@ -104,6 +109,9 @@ function farm(K, o, night = false) {
     const fl = birds({ at: [16, 70, 22], n: 5, spread: [8, 3, 3], size: 0.9, seed: 14 }); put(K, fl.group); animate(K, [S.update, fl.update]); }
   // grass in volume at the lens, off the path and the camp
   const off = (x, y) => !(Math.abs(x - 1.1) < 0.9 && y < 14) && !(x > -5 && x < 5 && y > -1.5 && y < 3.2);
+  // a vegetable patch before the camp, left of the path (rick SH140's cabbages), and a short row right of it
+  if (!night) { put(K, crops({ x0: -3.6, x1: 0.2, y0: -4.6, rows: 4, gap: 0.62, step: 0.5, size: 0.2, height, leaf: [0.16, 0.4, 0.12], heart: [0.46, 0.7, 0.24], seed: 52, keep: (x, y) => Math.abs(x - 1.1) > 0.7 }));
+    put(K, crops({ x0: 2.4, x1: 5.2, y0: -3.6, rows: 2, gap: 0.7, step: 0.55, size: 0.17, height, leaf: [0.3, 0.46, 0.1], heart: [0.7, 0.72, 0.26], seed: 53 })); }
   put(K, grassClumps({ x0: -8, x1: 9, y0: -8, y1: 10, n: 2600, h: 0.22, height, root: night ? [0.08, 0.16, 0.2] : [0.22, 0.36, 0.14], tip: night ? [0.24, 0.4, 0.44] : [0.62, 0.8, 0.36], seed: 41, keep: off }));
 }
 function farmNight(K, o) { farm(K, o, true); }
@@ -203,19 +211,45 @@ function ruinsPlace(K) {
   const puff = m => m.material?.transparent && m.position.lengthSq() === 0;   // the dust column's puffs: placed by their anim, at the origin until then
   hide(K, (m, c, sz) => !puff(m) && (isCard(m) || isDome(m) || (m.geometry?.type === 'BoxGeometry' && sz[0] >= 200) || (c[1] < 34 && !(m.material?.isMeshBasicMaterial))
     || (c[1] > 34 && c[1] < 84 && !(Math.abs(c[0]) < 12 && c[1] > 58 && c[1] < 76) && !(m.material?.isMeshBasicMaterial) && sz[2] < 14)));
+  // review r1: the palace's shell and its falling blocks were flat tan boxes: dressed stone now, the blocks courses of it
+  const shellM = paintMat('a1:palace-shell', stoneMap({ base: [0.95, 0.86, 0.8], rows: 10, cols: 5, seed: 141 }).map, { normal: stoneMap({ base: [0.95, 0.86, 0.8], rows: 10, cols: 5, seed: 141 }).normal, normalScale: 0.8, repeat: [1.5, 3], rough: 0.9 });
+  const blockM = paintMat('a1:palace-block', stoneMap({ base: [0.9, 0.8, 0.74], rows: 3, cols: 2, seed: 142 }).map, { normal: stoneMap({ base: [0.9, 0.8, 0.74], rows: 3, cols: 2, seed: 142 }).normal, normalScale: 0.8, rough: 0.92 });
+  repaint(K, (m, c, sz) => !puff(m) && m.geometry?.type === 'BoxGeometry' && Math.abs(c[0]) < 12 && c[1] > 56 && c[1] < 78 && !m.material?.transparent, m => (Math.max(...new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).toArray()) > 6 ? shellM : blockM));
   const plateau = (x, y) => 0.25 * Math.sin(x * 0.2) * Math.sin(y * 0.17);
   const height = (x, y) => Math.max(plateau(x, y), bump(0, -48, 80, 20, 16)(x, y), bump(-90, 120, 70, 50, 26)(x, y), bump(110, 140, 80, 50, 32)(x, y)) + smooth((y - 150) / 150) * 30;
   put(K, terrain({ x0: -300, x1: 300, y0: -84, y1: 600, nx: 170, ny: 190, bias: 1.4, height, tile: 3, map: grassMap({ base: [0.95, 0.9, 0.82], seed: 91, flowers: false }),
     paint: (x, y, z, sl, n) => [0.6, 0.66, 0.34].map(v => v * (0.88 + 0.22 * n.fbm(x * 0.03, y * 0.03))), name: 'a1-ruins-land' }));
   const inCity = (x, y) => ((x / 64) ** 2 + ((y - 64) / 40) ** 2) < 1;
-  put(K, town({ x0: -64, x1: 64, y0: 24, y1: 104, n: 300, seed: 92, height, face: [0, -90], jitter: 0.3, pal: TOWN_PALETTES.day, scale: 0.85, timber: 0.45, avoid: (x, y) => !inCity(x, y) || (Math.abs(x) < 13 && y > 56 && y < 78) }));
+  put(K, town({ x0: -64, x1: 64, y0: 24, y1: 104, n: 300, seed: 92, height, face: [0, -90], jitter: 0.3, pal: TOWN_PALETTES.day, scale: 0.85, timber: 0.45, avoid: (x, y) => !inCity(x, y) || (Math.abs(x) < 18 && y > 46 && y < 84) }));   // review r1: an open square round the palace, so its fall reads
   const ring = []; for (let i = 0; i <= 18; i++) { const a = (i / 18) * Math.PI * 2; ring.push([Math.cos(a) * 68, 64 + Math.sin(a) * 44]); }
   for (let i = 0; i < 18; i++) { put(K, wall({ a: ring[i], b: ring[i + 1], h: 7, t: 2, P: PALETTES.white, seed: 93 + i }));
     const T = tower({ r: 2.6, h: 11, roof: i % 3 ? 'crenel' : 'cone', roofH: 5, P: PALETTES.white, seed: 110 + i, windows: 2 }); T.position.copy(K.B(ring[i][0], ring[i][1], 0)); put(K, T); }
   for (const [x, y, h] of [[-9, 68, 20], [8, 71, 15], [-2, 74, 24]]) { const T = tower({ r: 3, h, roof: 'crenel', P: PALETTES.white, seed: 130 + x, windows: 3 }); T.position.copy(K.B(x, y, 0)); put(K, T); }
   const r1 = rng(140), r2 = rng(200);   // one stream per row: rng(seed + i) starts every row at almost the same draw
-  for (let i = 0; i < 16; i++) { const r = r1, x = -16 + 32 * r(), y = -56 + 12 * r(); put(K, tree({ at: [x, y, height(x, y)], h: 4 + 3 * r(), crown: 1.6 + r(), lumps: 5, seed: 150 + i, leaf: [0.3, 0.52, 0.2] })); }
-  for (let i = 0; i < 40; i++) { const r = r2, x = -200 + 400 * r(), y = 110 + 150 * r(); if (!inCity(x, y)) put(K, tree({ at: [x, y, height(x, y)], h: 6 + 3 * r(), crown: 2.4, lumps: 4, seed: 240 + i, leaf: [0.32, 0.5, 0.24] })); }
+  for (let i = 0; i < 16; i++) { const r = r1, x = -22 + 44 * r(), y = -14 + 14 * r(); put(K, tree({ at: [x, y, height(x, y)], h: 4 + 3 * r(), crown: 1.6 + r(), lumps: 5, seed: 150 + i, leaf: [0.3, 0.52, 0.2] })); }
+  for (let i = 0; i < 40; i++) { const r = r2, x = -200 + 400 * r(), y = 110 + 50 * r(); if (!inCity(x, y)) put(K, tree({ at: [x, y, height(x, y)], h: 6 + 3 * r(), crown: 2.4, lumps: 4, seed: 240 + i, leaf: [0.32, 0.5, 0.24] })); }
+  // the collapse: a mound of broken masonry round the palace's foot, snapped roof timbers, stones thrown into the streets
+  { const n = noise2(143), mg = new THREE.IcosahedronGeometry(1, 4), mp = mg.attributes.position;
+    for (let i = 0; i < mp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(mp, i), k = 1 + 0.35 * (n.fbm(v.x * 2.2, v.z * 2.2 + v.y) - 0.5); v.set(v.x * k, Math.max(0, v.y) * k, v.z * k); mp.setXYZ(i, v.x, v.y, v.z); }
+    mg.computeVertexNormals(); const mound = new THREE.Mesh(mg, paintMat('a1:rubble-mound', stoneMap({ base: [0.84, 0.74, 0.68], rows: 14, cols: 9, seed: 144 }).map, { normal: stoneMap({ base: [0.84, 0.74, 0.68], rows: 14, cols: 9, seed: 144 }).normal, normalScale: 0.8, repeat: [4, 2], rough: 0.95 }));
+    mound.scale.set(15, 4.5, 7); mound.position.copy(K.B(0, 67, 0)); mound.castShadow = mound.receiveShadow = true; put(K, mound);
+    const r3 = rng(145), stone = new THREE.DodecahedronGeometry(1, 0), sm = new THREE.InstancedMesh(stone, blockM, 220), T = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler();
+    for (let i = 0; i < 220; i++) { const a = r3() * 6.28, d = Math.pow(r3(), 0.6), x = Math.cos(a) * d * 26, y = 67 + Math.sin(a) * d * 14, s2 = 0.35 + 1.1 * r3() * (1 - d * 0.6), z = d < 0.55 ? 4.5 * Math.sqrt(Math.max(0, 1 - (x / 15) ** 2 - ((y - 67) / 7) ** 2)) : height(x, y);
+      T.compose(new THREE.Vector3(x, z, -y), q.setFromEuler(E.set(r3() * 3, r3() * 3, r3() * 3)), new THREE.Vector3(s2, s2 * (0.5 + 0.4 * r3()), s2)); sm.setMatrixAt(i, T); }
+    sm.castShadow = sm.receiveShadow = true; put(K, sm);
+    const beam = paintMat('a1:beam', null, { color: [0.24, 0.16, 0.12], rough: 0.9 });
+    for (let i = 0; i < 9; i++) { const L = 5 + 5 * r3(), b = new THREE.Mesh(new THREE.BoxGeometry(0.45, L, 0.45), beam); b.position.copy(K.B(-10 + 20 * r3(), 62 + 10 * r3(), 3 + 3 * r3())); b.rotation.set(r3() * 1.2 - 0.6, r3() * 3, 0.5 + r3() * 0.8); b.castShadow = true; put(K, b); } }
+  // the dust column in volume (rick: a tower of round opaque puffs, warm on the lit side, lilac in shade) round the
+  // set's sprite column, rising and swelling from the fall (f 1415), turning slowly
+  { const n2 = noise2(146), r4 = rng(147), pg = new THREE.IcosahedronGeometry(1, 5), pp = pg.attributes.position;
+    for (let i = 0; i < pp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(pp, i), k = 1 + 0.1 * (n2.fbm(v.x * 1.8 + 3, v.y * 1.8 + v.z) - 0.5) * 2; pp.setXYZ(i, v.x * k, v.y * k, v.z * k); }
+    pg.computeVertexNormals(); const dm = [paintMat('a1:dust-warm', null, { color: [0.98, 0.76, 0.58], rough: 1 }), paintMat('a1:dust-dusk', null, { color: [0.72, 0.56, 0.7], rough: 1 })];
+    const col = new THREE.Group(), ps = []; col.name = 'a1-dust';
+    for (let i = 0; i < 46; i++) { const t = i / 46, m = new THREE.Mesh(pg, dm[t > 0.45 && r4() < 0.45 ? 1 : 0]); m.castShadow = true; col.add(m);
+      ps.push({ m, z: t * 62, a: r4() * 6.28, rr: (0.3 + r4()) * (1.2 + 4.5 * t), w: 3.2 + 7 * t + 2 * r4(), sp: 0.5 + r4() }); }
+    const at = [0, 67, 3], place = f => { const k = Math.max(0, f - 1415) / 30; for (const p of ps) { const z = Math.min(p.z + k * 3.5 * p.sp, 74), a = p.a + k * 0.2 * p.sp;
+      p.m.position.copy(K.B(at[0] + Math.cos(a) * p.rr, at[1] + Math.sin(a) * p.rr * 0.5, at[2] + z)); p.m.scale.setScalar(p.w * (0.55 + 0.45 * Math.min(1, k + 0.3))); } };
+    place(1415); put(K, col); animate(K, [place]); }
   put(K, range({ x0: -380, x1: 380, y: 520, z: 26, n: 9, h: [70, 130], R: [70, 110], seed: 95, fog: true, snow: 0.6, rock: [0.86, 0.68, 0.64], shade: [0.62, 0.46, 0.5], far: [1, 0.84, 0.7], farK: 0.6, gullies: 0.6 }));
   put(K, skyDome({ zenith: [0.62, 0.66, 0.86], mid: [0.98, 0.8, 0.62], horizon: [1, 0.88, 0.7], top: 0.3, midAt: 0.75, glow: [1, 0.9, 0.7], glowAz: 0, wisps: 8, seed: 96, r: 700 }).group);
   const bd = birds({ at: [6, 60, 34], n: 14, spread: [40, 10, 10], size: 0.9, color: [0.22, 0.16, 0.18], drift: [0.03, 0, 0.012], seed: 97 }); put(K, bd.group); animate(K, [bd.update]);
