@@ -6,6 +6,7 @@ import { createKit, SURF, rng, tex } from '/styles/stick-man/kit/sets/kit.js';
 import { farStage } from '/styles/stick-man/kit/sets/street.js';
 import { toonSky } from '/styles/stick-man/kit/sets/surfaces.js';
 import { paintStone, paintGround, paintCobble, toKitLook, smokeColumn, rubble } from '/films/rick-remix/fixes.js';
+import { set3Hall, set3Street, HIDE_HEADS } from '/films/rick-remix/set3.js';   // ?try=SET3:a|b|c (set3.js); off: nothing changes
 
 export const SUN_DIR = [0.45, 0.6, -0.65], SUN_CENTER = [0, 2, 1], SUN_HALF = 14;
 export const MARKS = {}, PLACES = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-200, -200], [200, 200]]], COLLIDE = [];
@@ -64,12 +65,12 @@ function hall(K, o, glow) {
   K.box([-14, 12, 0], [14, 12.4, 12], wall, { r: 0 }); K.box([-9.5, -14, 0], [-9.1, 12, 12], wall, { r: 0 }); K.box([9.1, -14, 0], [9.5, 12, 12], wall, { r: 0 });
   K.box([-9.5, -14, 12], [9.5, 12.4, 12.3], K.mat([0.35, 0.3, 0.28], 0.9), { r: 0, cast: false });
   // the throne end (y 8-12): dais, throne, red curtains with a gold pelmet, the rose window above
-  const ty = o.throneY ?? 9.5; throne(K, [0, ty]); curtain(K, -2.2, 2.2, ty + 1.6, 4.6, 0.35, [0.38, 0.03, 0.04]); K.box([-2.4, ty + 1.3, 4.9], [2.4, ty + 1.7, 5.3], K.mat(GOLD, 0.3, { metal: 0.8 }));
-  for (const sx of [-1, 1]) curtain(K, sx > 0 ? 2.6 : -3.4, sx > 0 ? 3.4 : -2.6, ty + 0.6, 4.6, 0.35, [0.45, 0.04, 0.04]);
+  const ty = o.throneY ?? 9.5; if (!o.set3) { throne(K, [0, ty]); curtain(K, -2.2, 2.2, ty + 1.6, 4.6, 0.35, [0.38, 0.03, 0.04]); K.box([-2.4, ty + 1.3, 4.9], [2.4, ty + 1.7, 5.3], K.mat(GOLD, 0.3, { metal: 0.8 }));
+  for (const sx of [-1, 1]) curtain(K, sx > 0 ? 2.6 : -3.4, sx > 0 ? 3.4 : -2.6, ty + 0.6, 4.6, 0.35, [0.45, 0.04, 0.04]); }
   K.cyl([0, 12, 8.3], 1.6, 0.1, K.glow([0.9, 0.55, 0.45], 1.3), { axis: 'y', seg: 40 }); K.torus([0, 11.92, 8.3], 1.6, 0.12, stone, { rx: 0 });
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; K.box([0.0 + Math.cos(a) * 0.0, 11.9, 8.3], [Math.cos(a) * 1.5 + 0.04, 11.95, 8.3 + Math.sin(a) * 1.5 + 0.04], stone, { r: 0 }); }
   // the carpet: blue with a red border, from the jar to the dais
-  K.box([-1.3, -12, 0], [1.3, ty - 1.6, 0.012], K.mat(RED, 0.9), { r: 0 }); K.box([-1.05, -12, 0.012], [1.05, ty - 1.6, 0.018], K.mat(BLUE, 0.9), { r: 0 });
+  if (!o.set3) { K.box([-1.3, -12, 0], [1.3, ty - 1.6, 0.012], K.mat(RED, 0.9), { r: 0 }); K.box([-1.05, -12, 0.012], [1.05, ty - 1.6, 0.018], K.mat(BLUE, 0.9), { r: 0 }); }
   // columns along both sides, arches of banners between
   for (let y = -10; y <= 10; y += 4) for (const sx of [-1, 1]) { column(K, sx * 5.2, y, 9, 0.5, stone); banner(K, sx * 7.6, y + 2, 7.5, 1.2, 3.2); }
   for (const sx of [-1, 1]) for (let y = -9; y <= 9; y += 4.5) { candelabra(K, sx * 3.6, y, glow); K.point([sx * 3.6, y - 0.3, 2.2], [1.0, 0.7, 0.4], 3, 6); }
@@ -210,6 +211,7 @@ function wallwalk(K) {
   return sky;
 }
 function nightstreet(K, o = {}) {
+  if (o.set3) return toonSky(K, { zenith: '#0e2468', mid: '#28408e', horizon: '#5060a8', clouds: 3, stars: 160, moon: true });   // set3Street builds the rest
   const P = !!o.paint;   // PAINT:1 painted surfaces (fixes.js)
   const sky = toonSky(K, { zenith: '#101c4a', mid: '#2a3f7c', horizon: '#4a5f9a', clouds: 4, stars: 200, moon: true });
   const st = K.mat(P ? [1, 1, 1] : [0.55, 0.52, 0.62], 0.85, { map: P ? paintStone([0.62, 0.6, 0.78], { seed: 12 }) : SURF.brick('#7e7896', '#545070'), repeat: [8, 3] });
@@ -264,6 +266,9 @@ export async function build(stage, o = {}) {
   else if (P === 'nightstreet') nightstreet(K, o);
   else if (P === 'ruins') ruins(K, glow, o);
   else if (P === 'jarin') jarIn(K, glow);
+  if (o.set3 && P === 'hall') { await set3Hall(K, o, o.throneY ?? 9.5); for (const i of HIDE_HEADS) { const h = K.props.jar?.userData.heads?.[i]; if (h) h.h.visible = false; } }
+  if (o.set3 && P === 'nightstreet') await set3Street(K, o);
+  if (o.set3) toKitLook(K.root);   // Set3: every way in the kit's toon ramp and ink (rick's inked look), the people untouched
   if (o.paint) toKitLook(K.root);   // PAINT:1 the kit's toon ramp and ink on this place's set (fixes.js)
   return { props: K.props };
 }

@@ -8,6 +8,7 @@ import { STAND, BREATH } from '/styles/stick-man/kit/film.js';
 import { LOOKS_FILM } from '/styles/stick-man/kit/templates/worlds.js';
 import { INV, EMP, GRD, CRT } from '/films/rick-remix/cast.js';
 import { FIX, CAP_LINE } from '/films/rick-remix/fixes.js';
+import { WAY as SET3 } from '/films/rick-remix/set3.js';
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 // the defaults are each conflict's winner (CONFLICTS.md); ?try= overrides one
@@ -218,3 +219,17 @@ if (FIX.PAINT) { GATE.setOpts = { ...GATE.setOpts, paint: true }; STREET.setOpts
 // running away to the lit tower door at upper left
 if (FIX.FRAME) WALLWALK.direct = [shot('SH170', 1208, 'cut', 0, 'ms', C([1.75, -1.9, 2.25], [-0.7, 4.5, 1.65], 24), C([1.72, -1.75, 2.25], [-0.7, 4.5, 1.65], 24), 1214, 1309, 'linear')];
 if (FIX.SMOKE) { RUINS.make = { smokeCol: { kind: 'ao_anim', prop: 'smokeCol' } }; RUINS.beats = []; RUINS.setOpts = { ...RUINS.setOpts, smoke: true }; }
+
+// ---- Set3 (p1q set3, set3.js): ?try=SET3:a|b|c rebuilds the places, props, light and camera of SH020, SH110 and SH180; the people
+// stay as they are. Off: nothing below runs.
+if (SET3) {
+  HALL.setOpts = { ...HALL.setOpts, set3: SET3 }; STREET.setOpts = { ...STREET.setOpts, set3: SET3 };
+  const put = (A, id, s) => { const k = A.direct.findIndex(x => x.why.includes(id + ' ')); A.direct[k] = { ...s, why: `P1 · ${id} as rick (Set3)` }; };
+  // SH020: the camera on the -x side looks along +x at the hero head (snout to frame left), the lattice window and candles
+  // behind; rick drifts down-left about 2 px a frame
+  put(HALL, 'SH020', { ...shot('SH020', 22, 'whip', 7, 'cu', C([-4.3, 1.02, 1.44], [0.2, 1.28, 1.3], 85), C([-4.3, 1.06, 1.39], [0.2, 1.32, 1.25], 85), 29, 66, 'linear'), dof: { gain: 1.2, band: [0.9, 1.1] } });
+  // SH110: closer and a little higher, the throne filling the width behind the emperor; a slow push
+  put(HALL, 'SH110', shot('SH110', 722, 'cut', 0, 'mcu', C([0, ty - 4.5, 1.45], [0, ty + 0.9, 1.3], 35), C([0, ty - 4.3, 1.45], [0, ty + 0.9, 1.3], 35), 722, 806, 'linear'));
+  // SH180: the wall 24 m off across the upper half, the gate right of centre, he walks down the road at left of centre; slight pull
+  put(STREET, 'SH180', shot('SH180', 1303, 'cut', 0, 'wide', C([0.7, -2.4, 1.45], [1.0, 24, 4.6], 35), C([0.7, -2.7, 1.45], [1.0, 24, 4.6], 35), 1315, 1380, 'linear'));
+}
