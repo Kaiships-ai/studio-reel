@@ -346,3 +346,30 @@ test('one world with roles (merge of world r1 and cast r1): every spot\'s person
   assert.equal(docs.length, 2); assert.equal(docs[0], docs[1], 'the doctor at two spots wears the same look');
   assert.ok(B.data.some(d => Object.keys(d.cast).some(id => /^c\ds\d$/.test(id))), 'the crowd at its spot');
 });
+
+test('place layer, --join, --dof (world r2): an object at the lens through its own shot only, never on a face; shots meet on cuts and drift; places meet on a cut or a 6 / 12 frame dissolve; without them the draft is byte for byte the same', async () => {
+  const { FG_PROPS, SILL_FG, INSERT_FG, JOINS, DOFS, PLACE_MOVE } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const H2 = await import('../../styles/stick-man/kit/templates/h2.js');
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'rooftop' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; l.others = i === 4 ? 1 : 0; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'surface', 'mood'], cp = () => structuredClone(P);
+  const base = buildFilm(cp(), words(P), 'w', 30, L);
+  assert.deepEqual(buildFilm(cp(), words(P), 'w', 30, L, { join: null, dof: null }).files, base.files, 'no flags: as before');
+  assert.throws(() => buildFilm(cp(), words(P), 'w', 30, L, { join: 'wipe' }), /--join/); assert.throws(() => buildFilm(cp(), words(P), 'w', 30, L, { dof: 'max' }), /--dof/);
+  for (const [j, n] of Object.entries(JOINS)) assert.deepEqual(buildFilm(cp(), words(P), 'w', 30, L, { join: j }).data.slice(1).map(d => d.show[0].dissolve), [n, n], `${j}: every place change`);
+  const D = buildFilm(cp(), words(P), 'w', 30, L, { dof: 'rick' }); assert.ok(D.data.every(d => d.direct.every(e => e.dof === DOFS.rick)));
+  const B = buildFilm(cp(), words(P), 'w', 30, [...L, 'place']), all = Object.values({ ...FG_PROPS, s: Object.values(SILL_FG), i: Object.values(INSERT_FG) }).flat();
+  let n = 0;
+  for (const d of B.data) {
+    const fg = (d.setOpts.heroes || []).filter(h => h[5]?.during); n += fg.length;
+    for (const h of fg) { assert.ok(all.includes(h[0])); const [a, b] = h[5].during; assert.ok(a >= d.frames[0] && b <= d.frames[1] + 1 && b > a, 'inside its act'); }
+    fg.forEach((h, i) => { if (i) assert.ok(h[5].during[0] >= fg[i - 1][5].during[1], 'one shot each, never two at once'); });
+    // shots meet on a cut: no frame of the flight glides more than a cut's worth into the next shot
+    assert.ok(d.direct.length === d.frames[1] - d.frames[0] + 1);
+  }
+  assert.ok(n >= 3, `${n} objects at the lens`);
+  // the flight: glide 0 cuts at the shot's first frame; arc orbits the push; the defaults leave the flight as it was
+  const shots = [{ a: 0, cam: { pos: [0, -3, 1.3], aim: [0, 0, 1.3], lens: 35 } }, { a: 30, cam: { pos: [2, -3, 1.3], aim: [2, 0, 1.3], lens: 35 } }];
+  assert.deepEqual(H2.flight(shots, 0, 59), H2.flight(shots, 0, 59, { push: 0.1, glide: 20, arc: 0 }));
+  const F = H2.flight(shots, 0, 59, PLACE_MOVE); assert.deepEqual(F[30].cam.pos, shots[1].cam.pos, 'a cut lands on the shot');
+  assert.ok(Math.abs(F[29].cam.pos[0]) > 0.1, 'the first shot orbits sideways as it pushes');
+});

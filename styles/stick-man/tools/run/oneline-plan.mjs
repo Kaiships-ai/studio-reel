@@ -149,6 +149,19 @@ const norm = s => String(s).toLowerCase().replace(/[^a-z0-9' ]/g, '').trim();
 // ---- the film from the plan and the word times ----
 // cameras: eye level, never above the head of a lone figure. [distance, lens, cam z, aim z]
 export const HEAD_Z = 1.35;   // the head centre of the kit's adult figures stands 1.35-1.45 m (dbg rows headW)
+// world r2: how two places meet (frames of the act dissolve; 0 a plain cut) and the lens blur on every shot ({ gain, band }: the
+// band round the subject kept sharp, director.js); `rick` melts the back as the reference does, `light` keeps the set readable
+export const PLACE_MOVE = { push: 0.3, arc: 12, glide: 0 };   // place layer: every shot pushes in 30 % and orbits 12 deg (rick's camera drifts ~15x ours, measured 01/12), shots meet on a cut
+export const JOINS = { cut: 0, d6: 6, d12: 12 };
+export const DOFS = { off: { gain: 0 }, light: { gain: 0.35, band: [0.8, 1.3] }, rick: { gain: 0.8, band: [0.85, 1.2] } };
+// place layer: the objects a world stands at the lens, tall (1.1-4 m) and at most 1 m wide, their middle at 0.6 of the frame's half width, clear of every face and hero on screen: from a camera at 1.3 m with lens 35 the frame's bottom edge
+// 1 m out is 0.8 m up, so anything lower stands under the frame (measured 01/12: crates and hydrants gave 30 % of frames a near layer)
+export const INSERT_FG = { home: 'care-home/lamp-round-floor', office: 'care-home/lamp-round-floor' };   // an insert's near object: a thin one (a pole, a stand)
+export const SILL_FG = { home: 'care-home/lounge-chair', office: 'office/office-chair', city: 'street/crowd-pen', ruins: 'street/construction-barrier', nature: 'street/cart', hall: 'street/crowd-pen', rooftop: 'street/barrier-fixed' };
+export const FG_PROPS = { home: ['care-home/lamp-round-floor', 'office/coat-rack-standing', 'supermarket/glass-cabinet'], city: ['street/street-lamp', 'care-home/lamp-round-floor', 'care-home/lamp-round-floor'],
+  office: ['office/coat-rack-standing', 'supermarket/shelf-end-cap', 'care-home/lamp-round-floor'], nature: ['street/street-lamp', 'care-home/lamp-round-floor', 'office/coat-rack-standing'],
+  hall: ['care-home/lamp-round-floor', 'supermarket/glass-cabinet', 'office/coat-rack-standing'], ruins: ['care-home/lamp-round-floor', 'street/street-lamp', 'care-home/lamp-round-floor'],
+  rooftop: ['street/street-lamp', 'care-home/lamp-round-floor', 'care-home/lamp-round-floor'] };
 export const FRAMING = { EWS: [11, 24, 1.3, 1.6], WS: [7, 26, 1.3, 1.0], FS: [4.6, 28, 1.25, 0.95], MS: [3.8, 32, 1.25, 1.05], MCU: [3.0, 35, 1.28, 1.15], CU: [2.4, 40, 1.3, 1.25] };
 const r2 = v => +v.toFixed(2);
 
@@ -182,15 +195,18 @@ export function wordFrame(words, id, word, a, fps = 30) {
 
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
-export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null } = {}) {   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
+export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null } = {}) {   // join (world r2): how places meet, cut|d6|d12 (null: as before); dof: the lens blur on every shot, off|light|rick (null: as before)
+  if (join && JOINS[join] == null) throw new Error(`--join: ${Object.keys(JOINS).join(', ')}`);
+  if (dof && !DOFS[dof]) throw new Error(`--dof: ${Object.keys(DOFS).join(', ')}`);   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
+  const FG = WL && T.has('place') && T.has('camera');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
   const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
   const ONE = one && WL && T.has('camera');   // one world (--world one): the spots of one city, one flight (kit/templates/oneworld.js)
   if (one && !ONE) throw new Error('--world one needs the world (or hero) and camera layers');
   if (ONE) oneNorm(plan);   // pantry (P1q): the people are person()s of the Quầy's parts; H2.1's skyline and bank in the worlds
-  const SH = { lead: 0, ins: 0, prev: null }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
+  const SH = { lead: 0, ins: 0, prev: null, ...(WL && T.has('place') ? { place: true } : {}) }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
   if (HL) heroNorm(plan);
   const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
   for (const l of plan.lines) worldOthers[l.world] = Math.max(worldOthers[l.world] || 0, Math.min(2, l.others || 0));
@@ -250,7 +266,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     // the engine starts a walk ~1.3 s late and spreads it over the line, so a camera paced at 1.4 m/s ran ahead and lost the lead
     // for 1 s (round 3 listicle, cutgate C4)
     // beat layer: a walk or run tracked from above (the floor in frame), the next one in a row from eye level
-    const up = BL && SH.prev !== 'track high', moveCam = HL && move && !lightAt ? (D => ({ pos: [r2(subj[0] + 0.2 * D), r2(subj[1] - D), up ? 2.6 : 1.45], aim: [r2(subj[0]), subj[1], up ? 0.8 : 1.0], lens: 28 }))((move + 1.4) / 0.7) : null;
+    const up = BL && SH.prev !== 'track high', moveCam = HL && move && !lightAt ? (D => ({ pos: [r2(subj[0] + 0.2 * D), r2(subj[1] - D), up ? (SH.place ? 2.0 : 2.6) : 1.45], aim: [r2(subj[0]), subj[1], up ? (SH.place ? 1.0 : 0.8) : 1.0], lens: 28 }))((move + 1.4) / 0.7) : null;
     if (BL) SH.prev = moveCam ? `track ${up ? 'high' : 'eye'}` : lightAt ? 'light' : size;
     const dl = lightAt ? lightAt[0] - at[0] : 0, cam = moveCam ? moveCam : lightAt && !move ? { pos: [r2(at[0] + 0.12 * dl), r2(at[1] - 5.2), 1.35], aim: [r2(at[0] + 0.6 * dl), 4.0, 1.4], lens: 30 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
     direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: BL ? SH.prev : size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
@@ -264,7 +280,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const backdrop = A => { const rows = pantry ? filmRows(pantry, A.state).filter(r => fs.existsSync(path.join(ROOT, r.file))).map(({ piece, at, rot, tint }) => ({ piece, at, rot, tint })) : [];
     return rows.length ? { rows, tint: [1, 1, 1] } : null; };
   const heroOpt = q => BL && dropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
-  const setOpts = A => WL ? { world: A.state, ...(HL && heroes.some(q => A.lines.includes(q[5])) ? { heroes: heroes.filter(q => A.lines.includes(q[5])).map(heroOpt) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
+  const heroesOf = A => [...heroes.filter(q => A.lines.includes(q[5])).map(heroOpt), ...(FG ? fgOf(A).map(q => [...q.slice(0, 5), { during: q[5] }]) : [])];
+  const setOpts = A => WL ? { world: A.state, ...(heroesOf(A).length ? { heroes: heroesOf(A) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // beat layer: where the dressing never goes in an act: [x, y, r] round the lead's spots, the people beside the lead, each hero and
   // every camera that frames the act (so no camera stands in a prop and nothing stands between it and the lead)
@@ -275,15 +292,59 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       k.push([q.pos[0], q.pos[1], 0.7]); if (q.to) { const d = Math.hypot(q.to[0] - q.pos[0], q.to[1] - q.pos[1]); for (let u = 0.8; u < d; u += 0.8) k.push([q.pos[0] + (q.to[0] - q.pos[0]) * u / d, q.pos[1] + (q.to[1] - q.pos[1]) * u / d, 0.7]); } }
     for (const q of heroes.filter(q => A.lines.includes(q[5]))) { const [w, d] = propDims(q[0]); k.push([q[1], q[2], 0.4 + Math.max(w, d) / 2]); }
     for (const d of direct.filter(inA)) { k.push([d.cam.pos[0], d.cam.pos[1], 0.8]); if (d.track) k.push([d.track.pos[0], d.track.pos[1], 0.8]); }
+    if (FG) for (const q of fgOf(A)) { const [w, d] = propDims(q[0]); k.push([q[1], q[2], 0.3 + Math.max(w, d) / 2]); }
     return k.map(v => v.map(r2)); };
+  // place layer (world r2): each shot of the act gets an object at the lens, a third of the way to what it looks at (0.9-1.6 m), its
+  // inner edge at 0.55 of the frame's half width on one side (the side away from the people beside the lead), never on another
+  // shot's line to its subject nor within 0.7 m of a camera of the act; an insert keeps its hero as its near layer
+  const fgMemo = new Map();
+  const fgOf = A => { if (fgMemo.has(A)) return fgMemo.get(A);
+    const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA), out = [], list = FG_PROPS[A.state] || FG_PROPS.city;
+    // what stands where and when: every actor's keys (held to its next key), the act's heroes all through it
+    const keyed = Object.entries({ you: anim, ...(extras(A).anim || {}) }).flatMap(([id, ks]) => [...ks].sort((p, q) => p.f - q.f).flatMap((q, i, a) => [q.pos, q.to].filter(Boolean).map(p => ({ p, f0: q.f, f1: a[i + 1]?.f ?? A.frames[1], crowd: /^c\d+$/.test(id) }))));
+    const busy = [...keyed, ...heroes.filter(q => A.lines.includes(q[5])).map(q => ({ p: [q[1], q[2]], f0: A.frames[0], f1: A.frames[1] }))];
+    ds.forEach((d, k) => {
+      const ins = /insert|macro/.test(d.intent || '');   // an insert: the object stands half way to the hero
+      const win = [d.at.f, ds[k + 1]?.at.f ?? A.frames[1] + 1];
+      // the camera's pose at share h of the shot (PLACE_MOVE: the push and the orbit, H2.flight): placed for the middle, kept clear at the start,
+      // the middle and the end (a near object sweeps across the frame as the camera orbits)
+      const Q = d.cam.aim, P0 = d.cam.pos, poseAt = h => { if (d.still || d.track) return P0; const m = [0, 1, 2].map(i => P0[i] + (Q[i] - P0[i]) * PLACE_MOVE.push * h), ang = (k % 2 ? 1 : -1) * PLACE_MOVE.arc * h * Math.PI / 180;
+        return [Q[0] + (m[0] - Q[0]) * Math.cos(ang) - (m[1] - Q[1]) * Math.sin(ang), Q[1] + (m[0] - Q[0]) * Math.sin(ang) + (m[1] - Q[1]) * Math.cos(ang), m[2]]; };
+      const P = poseAt(0.5), poses = [poseAt(0), P, poseAt(1)], D = Math.hypot(Q[0] - P[0], Q[1] - P[1]); if (D < (ins ? 0.6 : 1.2)) return;
+      const u = [(Q[0] - P[0]) / D, (Q[1] - P[1]) / D], r = [u[1], -u[0]], t0 = ins ? 0.45 * D : Math.min(1.3, Math.max(0.8, D / 3.5)), th = 18 / (d.cam.lens || 35) * (9 / 16);
+      const name = ins ? INSERT_FG[A.state] || 'care-home/lamp-round-floor' : list[k % list.length], [w, dp] = propDims(name), rad = Math.max(w, dp) / 2;
+      const sides = A.people ? [-1, 1] : k % 2 ? [1, -1] : [-1, 1];
+      for (const [sd, t] of sides.flatMap(x => ins ? [[x, t0], [x, t0 * 0.7]] : [[x, t0], [x, t0 * 0.75], [x, t0 * 1.3]])) {
+        const off = sd * 0.6 * th * t, at = [r2(P[0] + u[0] * t + r[0] * off), r2(P[1] + u[1] * t + r[1] * off)];
+        // shown only through its own shot (a cut on each side): only that shot's people and heroes can stand in its way
+        // and never in front of a person or a hero on screen: their bearings from the lens stay apart by both half widths
+        const bear = (C, p) => { const e = Math.hypot(Q[0] - C[0], Q[1] - C[1]), uu = [(Q[0] - C[0]) / e, (Q[1] - C[1]) / e], v = [p[0] - C[0], p[1] - C[1]], al = v[0] * uu[0] + v[1] * uu[1];
+          return al > 0.2 ? [(v[0] * uu[1] - v[1] * uu[0]) / al, al] : null; };
+        const apart = (C, p) => { const a = bear(C, at), b = bear(C, p); return !a || !b || Math.abs(a[0] - b[0]) > 0.5 * rad / a[1] + 0.2 / b[1]; };
+        const clear = busy.every(b => b.f1 < win[0] || b.f0 >= win[1] || (Math.hypot(at[0] - b.p[0], at[1] - b.p[1]) > rad + 0.3 && (b.crowd || poses.every(C => apart(C, b.p)))));
+        if (clear) { out.push([name, at[0], at[1], 0, r2(Math.atan2(-u[0], u[1]) * 180 / Math.PI), win]); break; }
+      }
+      if (ins || out.at(-1)?.[5] === win) return;
+      // else a low wide one across the frame's bottom (a sill: a railing, a chair back, a barrier), its top a fifth of the way up the
+      // frame, under every shoulder on screen (rick's foreground table and railings)
+      const sill = SILL_FG[A.state] || 'street/construction-barrier', sh = propDims(sill)[2], tv = 18 / (d.cam.lens || 35), Z = P[2];
+      const pitch = Math.atan2(Q[2] - Z, D), den = Math.tan(0.6 * Math.atan(tv) - pitch), ts = den > 0.05 ? (Z - sh) / den : -1;
+      if (!(ts > 0.5 && ts < 0.55 * D)) return;
+      const at = [r2(P[0] + u[0] * ts + r[0] * 0.25 * th * ts), r2(P[1] + u[1] * ts + r[1] * 0.25 * th * ts)], top = (sh - Z) / ts;
+      const under = busy.every(b => b.f1 < win[0] || b.f0 >= win[1] || b.crowd || (Math.hypot(at[0] - b.p[0], at[1] - b.p[1]) > propDims(sill)[0] / 2 + 0.3
+        && (1.15 - Z) / Math.max(0.3, (b.p[0] - P[0]) * u[0] + (b.p[1] - P[1]) * u[1]) > top + 0.04));
+      if (under) out.push([sill, at[0], at[1], 0, r2(Math.atan2(-u[0], u[1]) * 180 / Math.PI), win]);
+    });
+    fgMemo.set(A, out); return out; };
   // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b`, `still` are only for the flight
   const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
     if (!T.has('camera')) return ds.map(({ b, still, track, trackN, ...d }) => d);
-    return H2.flight(ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) })), A.frames[0], A.frames[1]); };
+    const fl = H2.flight(ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) })), A.frames[0], A.frames[1], FG ? PLACE_MOVE : undefined);
+    return dof ? fl.map(e => ({ ...e, dof: DOFS[dof] })) : fl; };
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,
-      show: [i ? (BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
+      show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
       lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
       anim: swapped({ you: an, ...extras(A).anim }), beats: [], overlays: [], make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };   // make: runs the set's blackout / window anim every frame (kit/fx/make.js)
@@ -533,7 +594,8 @@ function heroShots(l, a, b, at, hero, first, others, SH = null) {
   let t = a;
   if (SH) {   // beat layer: a view type a view, never the one before (a wide from above, a close-up, a high or low angle, a top-down insert)
     const view = (list, k) => { let v = list[SH[k] % list.length]; if (v === SH.prev) v = list[++SH[k] % list.length]; SH[k]++; SH.prev = v; return v; };
-    if (first && n >= 70) { out.push({ a: t, cam: { pos: [r2(at[0] + 0.8), r2(at[1] - 5.4), 3.8], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 0.6], lens: 24 }, intent: 'wide' }); SH.prev = 'wide'; t = a + Math.round(Math.min(50, n * 0.35)); }
+    // place layer (world r2): the wide stays under the walls' top (from 3.8 m it looked over an interior's back wall into the void)
+    if (first && n >= 70) { out.push({ a: t, cam: SH.place ? { pos: [r2(at[0] + 0.8), r2(at[1] - 4.6), 2.3], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 1.0], lens: 24 } : { pos: [r2(at[0] + 0.8), r2(at[1] - 5.4), 3.8], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 0.6], lens: 24 }, intent: 'wide' }); SH.prev = 'wide'; t = a + Math.round(Math.min(50, n * 0.35)); }
     // a jump or startle: the low view from 3.4 m (its head stays in, and a hat's brim never hides the face as it did from above: round 4
     // pov "pops"); the high wide establish is 24 deg down (cutgate C5: an eye-level establish made four takes in five one family)
     const big = HERO_BIG.has(l.action), lv = big ? (SH.prev = 'low') : view(LEAD_VIEWS.filter(v => !(others && v === 'cu')), 'lead');

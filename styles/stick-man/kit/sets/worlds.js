@@ -1,5 +1,5 @@
 // Worlds: the place of one story beat in a one-line draft (kit/templates/worlds.js has the names, looks and light spots).
-// setOpts: { world: <name>, blackoutF?, lightF?, win? [x, y, z], props? [[kind, x, y, yaw, opts]], heroes? [[catalog name, x, y, z, yaw]] }
+// setOpts: { world: <name>, blackoutF?, lightF?, win? [x, y, z], props? [[kind, x, y, yaw, opts]], heroes? [[catalog name, x, y, z, yaw, { drop?: f, during?: [a, b] }]] }
 //   blackoutF: every practical (lamps, signs, windows) goes out at that frame; lightF + win: one warm source comes on there.
 // Each world: its own palette, practical lights in frame (glowing shades, neon, chandeliers, fire), textured surfaces and
 // props in the mid and far ground from the kit (dress.js pieces) and the CC0 catalog (kit/props/catalog.js). Nothing is
@@ -181,10 +181,11 @@ export async function build(stage, o = {}) {
   }
   if (o.dense) await dense(name, o.dense);
   for (const [kind, x, y, yaw = 0, po] of o.props || []) piece(kind, [x, y, 0], yaw, po || {});   // promised props in their own colours (the street's are red)
+  const spans = [];   // place layer (world r2): an object at the lens shown only through its own shot ([a, b) frames; cuts hide the change)
   const drops = [];   // beat layer: a hero that drops into its insert (hidden before, falls 1.3 m in 7 frames, squashes, settles)
   if (o.heroes?.length) {   // hero layer: the props the lines name, catalog items at real size (a small one on a crate)
     await loadP([...new Set(o.heroes.map(h => h[0]))]);
-    for (const [n, x, y, z = 0, yaw = 0, ev] of o.heroes) { const g = put(n, [x, y, z], yaw, { shadow: z === 0 }); if (g && ev?.drop != null) drops.push({ g, f: ev.drop, y0: g.position.y, s: g.scale.clone() }); }
+    for (const [n, x, y, z = 0, yaw = 0, ev] of o.heroes) { const g = put(n, [x, y, z], yaw, { shadow: z === 0 }); if (g && ev?.drop != null) drops.push({ g, f: ev.drop, y0: g.position.y, s: g.scale.clone() }); if (g && ev?.during) spans.push({ g, a: ev.during[0], b: ev.during[1] }); }
   }
   // beat layer (round 4): every shot layered fore, mid and back with the world's own dressing, a seeded scatter that keeps
   // clear of where the lead stands, the heroes, the cameras and the practicals the pictures gate reads
@@ -207,6 +208,7 @@ export async function build(stage, o = {}) {
     src = { m, l: K.point([x, y - 0.5, z + 0.1], [1.0, 0.72, 0.42], 0, 7) };
   }
   K.anim('world', K.group([0, 0, 0]), f => {
+    for (const { g, a, b } of spans) g.visible = f >= a && f < b;
     for (const { g, f: f0, y0, s } of drops) { const t = f - f0; g.visible = t >= 0; if (t < 0) continue;
       const fall = Math.min(1, t / 7), sq = t >= 7 && t < 15 ? Math.sin((t - 7) / 8 * Math.PI) * (1 - (t - 7) / 8) : 0;
       g.position.y = y0 + 1.3 * (1 - fall * fall); g.scale.set(s.x * (1 + 0.14 * sq), s.y * (1 - 0.22 * sq), s.z * (1 + 0.14 * sq)); }

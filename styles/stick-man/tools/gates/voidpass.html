@@ -10,7 +10,10 @@
 //   fog: share hidden by fog and air (fade > FADE), bare: ground farther than NEAR m from every built thing,
 //   back: share where the camera sees the back of a one-sided face (a cut wall, a set's open side) }
 // Classes (the alpha's whole part; + 0.5 on a back face): sky = a back-faced dome drawn first (renderOrder <= -10) or nothing; ground = a big flat mesh (under 0.6 m tall,
-// over 30 m across); built = everything else (sets, buildings: 3; props and people under BIG m: 5).
+// over 30 m across); built = everything else (sets, buildings: 3; props under BIG m: 5); a figure (any mesh under a stick root): 6.
+// Layers (world r2, tools/gates/layergate.mjs): per frame the depth bands round the subject (the main figure, else the frame's
+// middle): near (between the lens and 0.65 x the subject's depth, off the floor), mid (0.65-1.5 x), far (past 1.5 x, built and
+// not void); the main figure's screen height; the camera's position and forward.
 import { boot } from '/styles/stick-man/engine/play.js';
 import * as THREE from 'three';
 const Q = new URLSearchParams(location.search), film = Q.get('film');
@@ -38,9 +41,11 @@ const F = `uniform float cls, oid; varying vec3 vW; void main(){ gl_FragColor = 
 const mats = new Map();
 const idMat = (cls, side, oid = -1) => { const k = cls + ':' + side + ':' + oid; if (!mats.has(k)) mats.set(k, new THREE.ShaderMaterial({ uniforms: { cls: { value: cls }, oid: { value: oid } }, vertexShader: V, fragmentShader: F, side })); return mats.get(k); };
 const box = new THREE.Box3(), sz = new THREE.Vector3();
+const stickOf = o => { for (let p = o; p; p = p.parent) if (p.userData?.stick) return p; return null; };
 const classOf = o => {
   const m = Array.isArray(o.material) ? o.material[0] : o.material;
   if (m?.side === THREE.BackSide && o.renderOrder <= -10) return 1;
+  if (stickOf(o)) return 6;
   if (o.isSkinnedMesh) return 5;
   if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
   box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.getSize(sz);
@@ -61,7 +66,8 @@ function footprint(list) {
     for (let i = Math.max(0, Math.floor((a - NEAR - x0) / CELL)); i <= Math.min(nx - 1, Math.floor((c + NEAR - x0) / CELL)); i++) g[j * nx + i] = 1;
   grid = { x0, y0, nx, ny, g }; gridKey = key; return grid;
 }
-const buf = new Float32Array(W * H * 4), bufD = new Float32Array(W * H * 4);
+const buf = new Float32Array(W * H * 4), bufD = new Float32Array(W * H * 4), bufF = new Float32Array(W * H * 4);
+const NEAR_K = 0.65, FAR_K = 1.5, FLOOR_Z = 0.12;
 const ray = new THREE.Vector3();
 function pass(list, double) {
   for (const x of list) { const { o, cls, m } = x; const side = (Array.isArray(m) ? m[0] : m)?.side ?? THREE.FrontSide; const front = side === THREE.FrontSide; o.material = double && front && cls === 3 ? idMat(4, THREE.DoubleSide, WHO ? list.indexOf(x) : -1) : idMat(cls, double && front ? THREE.DoubleSide : side); }
@@ -76,6 +82,11 @@ window.__void = f => {
   const ac = renderer.autoClear; renderer.autoClear = true;
   pass(list, false); renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
   pass(list, true); renderer.readRenderTargetPixels(rt, 0, 0, W, H, bufD);
+  const figs = [];   // the figures: each stick root's meshes drawn with its index
+  for (const x of list) { const side = (Array.isArray(x.m) ? x.m[0] : x.m)?.side ?? THREE.FrontSide; if (x.cls !== 6) { x.o.material = idMat(x.cls, side); continue; }
+    const r = stickOf(x.o); let i = figs.indexOf(r); if (i < 0) { figs.push(r); i = figs.length - 1; } x.o.material = idMat(6, side, i); }
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, bufF);
   for (const x of list) x.o.material = x.m; for (const o of hidden) o.visible = true;
   scene.background = bg; scene.fog = fog; renderer.autoClear = ac;
   const G = footprint(list), air = reel.stage.passes.air.uniforms, cp = camera.position;
@@ -97,9 +108,28 @@ window.__void = f => {
       if (i < 0 || j < 0 || i >= G.nx || j >= G.ny || !G.g[j * G.nx + i]) bare++; }
   }
   const r4 = v => +(v / n).toFixed(4);
+  // layers: the main figure (most pixels), its depth (median) and screen height; else the depth of the frame's middle
+  const dOf = p => Math.hypot(buf[4 * p] - cp.x, buf[4 * p + 1] - cp.y, buf[4 * p + 2] - cp.z), hit = p => { const c = buf[4 * p + 3]; return c >= 0.5 && Math.floor(c) !== 1; };
+  const per = figs.map(() => ({ n: 0, y0: H, y1: -1, d: [] }));
+  for (let p = 0; p < n; p++) { const c = bufF[4 * p + 3]; if (Math.floor(c) !== 6 || !hit(p)) continue; const q = per[Math.round(bufF[4 * p])]; if (!q) continue; const py = Math.floor(p / W);
+    q.n++; q.y0 = Math.min(q.y0, py); q.y1 = Math.max(q.y1, py); if (q.n % 3 === 1) q.d.push(dOf(p)); }
+  const main = per.reduce((a, q) => (q.n > (a?.n || 0) ? q : a), null), med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
+  let dm = main && main.n >= 0.003 * n ? med(main.d) : null, figH = null, figCut = null;
+  if (dm != null) { figH = +((main.y1 - main.y0 + 1) / H).toFixed(3); figCut = main.y0 === 0 || main.y1 === H - 1; }
+  else { const ds = []; for (let py = Math.floor(H * 0.3); py < H * 0.7; py++) for (let px = Math.floor(W * 0.3); px < W * 0.7; px++) { const p = py * W + px; if (hit(p)) ds.push(dOf(p)); } dm = med(ds); }
+  let nearN = 0, midN = 0, farN = 0;
+  if (dm != null) for (let p = 0; p < n; p++) {
+    if (!hit(p)) continue; const d = dOf(p), c = buf[4 * p + 3];
+    if (d < NEAR_K * dm) { if (buf[4 * p + 1] > FLOOR_Z && Math.floor(c) !== 2) nearN++; }
+    else if (d <= FAR_K * dm) midN++;
+    else { const a = k * (1 - Math.exp(-Math.max(0, d - near) / scale)); if (1 - (1 - fogAt(d)) * (1 - a) <= FADE && Math.floor(c) !== 2) farN++; }
+  }
+  const fw = new THREE.Vector3(); camera.getWorldDirection(fw);
   let who; if (WHO) { const t = {}; for (let p = 0; p < n; p++) { const cd = bufD[4 * p + 3]; if (Math.floor(cd) === 4 && cd % 1 >= 0.5) { const o = list[Math.round(bufD[4 * p])]?.o; const nm = o ? `${o.name || o.type}<${o.parent?.name || ''}<${o.parent?.parent?.name || ''} ${o.geometry?.type}` : '?'; t[nm] = (t[nm] || 0) + 1; } }
     who = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 5); }
-  return { f, sky: r4(sky), fog: r4(fogged), bare: r4(bare), back: r4(back), void: r4(sky + fogged + bare), cam: [+cp.x.toFixed(1), +(-cp.z).toFixed(1), +cp.y.toFixed(1)], ...(who ? { who } : {}) };
+  return { f, sky: r4(sky), fog: r4(fogged), bare: r4(bare), back: r4(back), void: r4(sky + fogged + bare), cam: [+cp.x.toFixed(1), +(-cp.z).toFixed(1), +cp.y.toFixed(1)],
+    layers: { near: r4(nearN), mid: r4(midN), far: r4(farN), depth: dm != null ? +dm.toFixed(2) : null, figH, figCut, figs: per.filter(q => q.n >= 0.003 * n).length },
+    eye: [+cp.x.toFixed(3), +(-cp.z).toFixed(3), +cp.y.toFixed(3), +fw.x.toFixed(4), +(-fw.z).toFixed(4), +fw.y.toFixed(4)], ...(who ? { who } : {}) };
 };
 window.__voidReady = true;
 </script>
