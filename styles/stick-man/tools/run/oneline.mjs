@@ -18,7 +18,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { run } from '../../../../kit/env.mjs';
+import { run, start } from '../../../../kit/env.mjs';
 import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
@@ -32,9 +32,10 @@ if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <n
 const { format: F, error } = readFormat(A.format);
 if (A.template && A.template !== 'h2') { console.error(`no template "${A.template}" (h2)`); process.exit(2); }
 const TPL = A.layers != null ? A.layers.split(',').filter(Boolean) : A.template ? LAYERS : [];
-const ALL = [...LAYERS, 'hero', 'beat', 'surface', 'mood', 'fill', 'cast', 'pantry'];   // hero (round 3), beat (round 4, with hero), surface, mood and fill (round 5: patterned surfaces; a strong key, a rim, lens blur close; the beat layer's dressing 0.6 as far apart), cast and pantry (P1q: the people as person()s of the Quầy's parts; H2.1's skyline and bank counter, kit/templates/pantry.js): opt-in only (--layers ...,hero,beat), so --template h2 stays the round-2 draft
+const ALL = [...LAYERS, 'hero', 'beat', 'surface', 'mood', 'fill', 'cast', 'pantry', 'roles'];   // roles (P1 A1, with hero): the script names the lead's role, 2-4 roles and a crowd kind; each a fits-pass look of kit/templates/pantry.js
+   // hero (round 3), beat (round 4, with hero), surface, mood and fill (round 5: patterned surfaces; a strong key, a rim, lens blur close; the beat layer's dressing 0.6 as far apart), cast and pantry (P1q: the people as person()s of the Quầy's parts; H2.1's skyline and bank counter, kit/templates/pantry.js): opt-in only (--layers ...,hero,beat), so --template h2 stays the round-2 draft
 if (TPL.some(l => !ALL.includes(l))) { console.error(`--layers: ${ALL.join(', ')}`); process.exit(2); }
-const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero'), one: A.world === 'one' };   // one: ONE world for the reel, a spot in it per beat, one flight (kit/templates/oneworld.js)
+const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero'), one: A.world === 'one', roles: TPL.includes('roles') && TPL.includes('hero') };   // roles (P1 A1)   // one: ONE world for the reel, a spot in it per beat, one flight (kit/templates/oneworld.js)
 if (A.world != null && A.world !== 'one') { console.error('--world: one'); process.exit(2); }
 if (A.link != null && (!WO.one || !['portal', 'city', 'mixed'].includes(A.link))) { console.error('--link portal|city|mixed (with --world one)'); process.exit(2); }
 if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
@@ -130,8 +131,20 @@ stage('mix', () => {
 
 // ---- rows, render, sheet
 const SHOT = path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), MP4 = path.join(FILM, 'renders', `${slug}_draft_${W}.mp4`);
-stage('rows', () => node([SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')]));
-stage('render', () => node([SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', String(W), '--h', String(H), '--pad-audio', '1'], 540000));
+const ROWS = [SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')], RENDER = [SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', String(W), '--h', String(H), '--pad-audio', '1'];
+if (WO.roles) {   // roles layer (P1 A1 r1): the rows and the render read only the film's files, so they run side by side (wall: the longer one)
+  const t = Date.now(); console.log('[oneline] rows + render (side by side) ...');
+  const go = (name, args, ms) => new Promise(res => { const t0 = Date.now(), c = start('node', args, { stdio: ['ignore', 'pipe', 'pipe'] }); let err = '';
+    c.stderr.on('data', d => { err = (err + d).slice(-4000); }); c.stdout.resume(); const k = setTimeout(() => c.kill('SIGTERM'), ms);
+    c.on('close', code => { clearTimeout(k); LOG.stages[name] = +((Date.now() - t0) / 1000).toFixed(1); res(code ? `${name}: ${err.trim().split('\n').slice(-6).join('\n')} (exit ${code})` : null); }); });
+  const bad = (await Promise.all([go('rows', ROWS, 300000), go('render', RENDER, 540000)])).filter(Boolean);
+  LOG.stages['rows+render'] = +((Date.now() - t) / 1000).toFixed(1); save();
+  if (bad.length) { LOG.failed = { stage: 'rows+render', error: bad.join('\n').slice(0, 2000) }; save(); console.error(`[oneline] rows + render failed: ${bad.join('\n')}`); process.exit(2); }
+  console.log(`[oneline] rows ${LOG.stages.rows} s, render ${LOG.stages.render} s, side by side ${LOG.stages['rows+render']} s`);
+} else {
+  stage('rows', () => node(ROWS));
+  stage('render', () => node(RENDER, 540000));
+}
 const SHEET = path.join(FILM, 'renders', 'contact.jpg');
 stage('sheet', () => {
   const mids = plan.lines.map(l => { const p = B.promises.find(x => x.line === l.id && x.f != null) || B.promises.find(x => x.line === l.id); return p.f != null ? Math.min(p.f + 14, p.frames[1] - 1) : Math.round((p.frames[0] + p.frames[1]) / 2); });
