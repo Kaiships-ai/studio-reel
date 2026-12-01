@@ -127,7 +127,7 @@ export async function scoreboard(A) {
   const ai = Object.fromEntries(sides.map(([k]) => [k, sideRow(replies.filter(r => r.side === k && !r.error))]));
   const films = { before: filmRows(A['before-film']), after: filmRows(A['after-film']) };
   const vg = { before: await voidgate(A['before-film']), after: await voidgate(A['after-film']) };
-  const S = { label: A.label || path.basename(out), when: new Date().toISOString().slice(0, 16), rick: path.relative(ROOT, rick) || rick,
+  const S = { label: A.label || path.basename(out), when: new Date().toISOString().slice(0, 16), rick: rick.startsWith(ROOT + path.sep) ? path.relative(ROOT, rick) : rick,
     inputs: Object.fromEntries(sides.map(([k, f]) => [k, f])), rule: `${N} blind judges; gap = rick - ours (0-100); a change under ${NOISE_PTS} pts is noise`,
     ai_blind: ai, change: compare(ai.before, ai.after), errors: replies.filter(r => r.error).map(r => `${r.side} j${r.j + 1}: ${r.error}`),
     voidgate: vg, films, judging: { cost_usd: +Object.values(ai).reduce((s, x) => s + x.cost_usd, 0).toFixed(4), tokens: Object.values(ai).reduce((s, x) => s + x.tokens, 0), wall_s: +((Date.now() - t0) / 1000).toFixed(1) } };
