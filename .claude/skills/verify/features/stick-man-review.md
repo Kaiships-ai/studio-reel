@@ -19,8 +19,7 @@ approver signed (Kai at K1 ◇2b and K2 ◇5, an independent reviewer's READY el
 - `firstrun.mjs add films/<film> --rounds N --minutes M`: one row per episode in `styles/stick-man/bench/first-run.tsv`
   from the v1 round (every note needs a WHOCHECKS `kind` and a root R1-R5); `firstrun.mjs check` (◇1) fails while a
   kind from the previous episode is still checked only by Kai.
-- Touchpoints: `GATES.json` `touchpoints` (S1 S2 K1 K2 K3 Post) and each gate's `approver`; an agent approval at a Kai
-  gate is refused.
+- Touchpoints: `GATES.json` `touchpoints` and each gate's `approver`; rule `touchpoints` (SKILL.md § Rules), STANDARD.md §11.
 - Who checks what: `whochecks.mjs` checks `WHOCHECKS.json` (each machine tool runs at its gate in `GATES.json`) and that
   the make-reel-stick-man GATES.md block is its render (`--write` regenerates it). `whochecks.mjs map <map.json>` puts
   each of Kai's complaints in one cell and fails when that cell's checker missed it, or a Kai cell has a checker's hit.

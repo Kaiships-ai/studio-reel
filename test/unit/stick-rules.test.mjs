@@ -1,10 +1,11 @@
-// The rule registry (styles/stick-man/rules/, tools/gates/lib/rules.mjs): every rule is sound, the skill shows it as
-// generated with the numbers its check uses, and a duplicate, an orphan, a drifted value or a hand copy fails.
+// The rule registry (styles/stick-man/rules/, tools/gates/lib/rules.mjs): every rule is sound and sits at one station of
+// the backbone under one of its terms (STANDARD.md), the skill shows it as generated with the numbers its check uses, and a
+// duplicate, an orphan, a rule with no station, a drifted value, a hand copy or a check STANDARD.md names that left fails.
 // The controls use fixture rules, so adding, turning off or deleting a real rule never breaks this file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { ROOT, DOC, load, problems, render, block, text, docFiles, isOn } from '../../styles/stick-man/tools/gates/lib/rules.mjs';
+import { ROOT, DOC, load, problems, render, block, text, docFiles, isOn, standard, STATIONS } from '../../styles/stick-man/tools/gates/lib/rules.mjs';
 import { judge, LIMITS } from '../../styles/stick-man/tools/gates/cutgate.mjs';
 import { run } from '../../kit/env.mjs';
 
@@ -12,9 +13,10 @@ const RULES = load();
 const CUT = 'styles/stick-man/tools/gates/cutgate.mjs';
 const tmpDoc = s => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-')), f = path.join(d, 'PLANT.md'); fs.writeFileSync(f, s); return f; };
 // a fixture rule on cutgate's C1, the shape of a real entry
-const fx = (o = {}) => ({ id: 'fx-cuts', file: 'fx-cuts.json', kind: 'differentiator', layer: 'gate', on: true, check: CUT,
-  rule: 'At most {cuts} hard cuts in any {window} s', values: { cuts: `${CUT}#LIMITS.C1.max`, window: `${CUT}#WINDOW_S` },
-  copies: ['\\d+ hard cuts in any \\d+ ?s'], evidence: 'fixture', review: '2027-03-01', ...o });
+const fx = (o = {}) => ({ id: 'fx-cuts', file: 'fx-cuts.json', station: 6, term: 'Cutting pace', kind: 'differentiator', taste: false,
+  layer: 'gate', on: true, check: CUT, rule: 'At most {cuts} hard cuts in any {window} s', measure: 'cutgate C1',
+  values: { cuts: `${CUT}#LIMITS.C1.max`, window: `${CUT}#WINDOW_S` }, copies: ['\\d+ hard cuts in any \\d+ ?s'],
+  reason: 'fixture', expiry: '2027-03-01', ...o });
 
 test('every rule is sound and the skill block is exactly what the registry renders', async () => {
   assert.ok(RULES.length >= 1);
@@ -55,8 +57,10 @@ test('drift fails: a value the check no longer exports, a gate the registry call
 });
 
 test('a rule turned off leaves the skill; turning it off needs a reason and who; cutgate skips the limits of an off rule', async () => {
-  assert.match((await problems([fx({ on: false })], { docs: [] })).join(), /off: \{ why, by \}/);
-  const off = fx({ on: false, off: { why: 'A/B', by: 'Kai' } });
+  assert.match((await problems([fx({ on: false })], { docs: [] })).join(), /only Kai turns a rule off/);
+  assert.match((await problems([fx({ on: false, off: { why: 'x', by: 'agent', page: 'https://claude.ai/x' } })], { docs: [] })).join(), /only Kai turns a rule off/);
+  assert.match((await problems([fx({ on: false, off: { why: 'x', by: 'Kai' } })], { docs: [] })).join(), /only Kai turns a rule off/);
+  const off = fx({ on: false, off: { why: 'A/B', by: 'Kai', page: 'https://claude.ai/code/artifact/x' } });
   assert.deepEqual(await problems([off], { docs: [] }), []);
   const doc = await render([off]);
   assert.doesNotMatch(doc, /hard cuts in any/); assert.match(doc, /Off: `fx-cuts` \(A\/B\)/);
@@ -71,4 +75,23 @@ test('a rule turned off leaves the skill; turning it off needs a reason and who;
 test('the registry files are named by their id and the store has no stray file', () => {
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'styles/stick-man/rules')).filter(f => !f.endsWith('.json')), []);
   for (const r of RULES) assert.equal(r.file, `${r.id}.json`);
+});
+
+test('every rule sits at a station of the backbone under one of its STANDARD.md terms; no station or a foreign term fails', async () => {
+  const { terms } = standard();
+  assert.deepEqual(Object.keys(terms).sort(), Object.keys(STATIONS).sort(), 'STANDARD.md has a section for each of the 12 stations and the pm layer');
+  for (const r of RULES) assert.ok(terms[r.station]?.has(r.term), `${r.id}: ${r.station} ${r.term}`);
+  assert.match((await problems([fx({ station: undefined })], { docs: [] })).join(), /a rule with no station/);
+  assert.match((await problems([fx({ station: 13 })], { docs: [] })).join(), /a rule with no station/);
+  assert.match((await problems([fx({ station: 1, term: 'Cutting pace' })], { docs: [] })).join(), /not a term of station 1/);
+});
+
+test('a check STANDARD.md names that no longer exists fails; a hand copy outside the skill folder is found too', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-std-')), f = path.join(d, 'STANDARD.md');
+  fs.writeFileSync(f, '## 6. Layout\n\n| **Cutting pace** | x | y | `tools/gates/cutgate.mjs`; `tools/gates/gone.mjs` | z |\n');
+  const got = (await problems([fx()], { docs: [], canon: standard(f) })).join('\n');
+  assert.match(got, /STANDARD\.md names tools\/gates\/gone\.mjs/); assert.doesNotMatch(got, /cutgate\.mjs, which/);
+  assert.ok(docFiles().some(f => f.endsWith('.claude/skills/verify/features/stick-man-cut-gate.md')), 'the scan reads every skill, not a fixed list');
+  assert.ok(docFiles().some(f => f.endsWith('styles/stick-man/README.md')));
+  assert.ok(!docFiles().some(f => /animation-principles\/skills\//.test(f)), 'vendored upstream files are left out');
 });

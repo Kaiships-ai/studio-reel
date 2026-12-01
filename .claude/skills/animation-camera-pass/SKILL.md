@@ -7,7 +7,7 @@ description: Diagnose and fix rejected camera work in an animation animatic: cla
 
 A repeatable method for taking an animatic whose camera work has NOT been approved and bringing it to CAM LOCK. Based on Bruce Block's intensity / contrast-affinity model (*The Visual Story*) plus standard film continuity grammar (Katz, Mascelli).
 
-Pipeline position: after **1.6 Animatic**, before **3.1 Layout** and **3.2 Animation**. Nothing goes to animation until every shot in the sequence is CAM LOCKED.
+Pipeline position: after **1.6 Animatic**, before **3.1 Layout** and **3.2 Animation**. Camera lock: STANDARD.md §11 (Independent review).
 
 ---
 
@@ -29,7 +29,7 @@ Pipeline position: after **1.6 Animatic**, before **3.1 Layout** and **3.2 Anima
 | IN-7 | Project lens kit and camera constraints | e.g. `24/35/50/85/135`, sensor 36x24mm, physical-camera rules on/off |
 | IN-8 | Style references | Films, frames, director notes |
 
-Defaults when IN-4 / IN-7 are missing: infer camera data from descriptions or frames and mark every inferred value with `(est.)`; use lens kit `24/35/50/85/135`, full-frame 36x24mm sensor, physically plausible camera moves.
+Defaults when IN-4 / IN-7 are missing: infer camera data from descriptions or frames and mark every inferred value with `(est.)`; use the project lens kit and sensor (STANDARD.md §6, Lens), physically plausible camera moves.
 
 ---
 
@@ -58,54 +58,27 @@ Deliver all seven. Use the exact column names so the outputs drop into a tracker
 | B | Broken continuity | "jumpy", "flipped", "disorienting" | 180-degree axis crossed, screen direction reversed, eyeline mismatch, cut with < 30-degree change |
 | C | Flat / monotonous | "flat", "no punch", "boring" | Same size / lens / angle throughout; visual peak too early; no build |
 | D | Wrong emotion | "feels comedic, should be sad", "too aggressive" | Lens, angle or size contradicts the beat |
-| E | Unmotivated camera | "busy", "dizzy", "distracting" | Camera moves without a story reason, non-physical moves, moving camera + complex action together |
+| E | Unmotivated camera | "busy", "dizzy", "distracting" | Unmotivated camera moves (STANDARD.md §6, Motivated camera move) |
 
 Severity: 1 = polish, 2 = must fix, 3 = blocks story comprehension.
 
-### 3.2 Visual intensity scoring (1-10 per shot)
-Score each factor 0-2, then sum (max 10).
-| Factor | 0 | 1 | 2 |
-|---|---|---|---|
-| Shot size | Wide / long | Medium | Close-up / extreme close-up |
-| Lens | 35-50mm | 24-28mm or 85mm | <= 21mm or >= 135mm |
-| Angle | Eye level | Moderate high / low | Extreme high / low, dutch, POV |
-| Camera movement | Locked off | Slow, smooth move | Fast, handheld, whip |
-| Cut rhythm | Shot > 4s | 2-4s | < 2s |
+### 3.2 Visual intensity scoring and flags (3.3)
+Story vs visual intensity per shot, the scoring factors and the flags (`FLAT`, `EARLY_PEAK`, `MISMATCH`, `NO_RELEASE`): STANDARD.md §3 (Visual intensity curve).
 
-Story intensity (1-10) comes from the beat: tension, stakes, emotional weight. Anchor it to the director intent (IN-3), not to the current camera.
-
-### 3.3 Flags from the intensity graph
-| Flag | Rule | Meaning |
-|---|---|---|
-| `FLAT` | Visual intensity varies by <= 2 across 4+ consecutive shots while story intensity rises | Error C |
-| `EARLY_PEAK` | Max visual intensity occurs before the story climax | Climax will have nowhere to go |
-| `MISMATCH` | abs(story - visual) >= 4 on a single shot | Likely error D |
-| `NO_RELEASE` | Visual intensity stays >= 7 after the climax | No breathing room |
-
-### 3.4 Lens meaning (default kit)
-| Lens | Feel | Use for |
-|---|---|---|
-| 24mm | Wide, distorted depth | Action, space, unease, characters dwarfed or looming |
-| 35mm | Natural storytelling | Default coverage, walking-and-talking |
-| 50mm | Close to human eye | Neutral dialogue |
-| 85mm | Compressed, intimate | Close-ups, emotion |
-| 135mm | Very compressed, isolating | Isolation, voyeur, peak emotion |
+### 3.4 Lens meaning
+STANDARD.md §6 (Lens); rule `close-up-lens` (SKILL.md § Rules).
 
 ### 3.5 Continuity rules
-- **180-degree rule**: keep all cameras on one side of the line between interacting subjects.
-- **30-degree rule**: consecutive shots of the same subject differ by >= 30 degrees or a clear size change.
-- **Screen direction**: movement direction stays consistent across cuts unless a turn is shown.
-- **Eyeline match**: a look in shot N matches the position of its target in shot N+1.
-- Legal ways to cross the axis: camera moves across it within a shot; character crosses it on screen; insert a neutral shot on the axis; cut to a wide that re-establishes.
+STANDARD.md §6 (180-degree rule, Eyeline match).
 
 ### 3.6 Composition rules
-Rule of thirds, leading lines, appropriate headroom, lead room in the direction of look or travel, foreground / midground / background depth layers, readable silhouette, one primary focal point per shot.
+STANDARD.md §6 (Composition).
 
 ### 3.7 Coverage patterns (reusable)
 - **Two-person dialogue**: master wide -> OTS A -> OTS B -> CU A -> CU B; tighten as tension rises.
 - **Reveal**: start on detail or partial view -> pull back / pan to reveal; or hold on reaction before showing the cause.
 - **Chase**: lock screen direction; alternate pursuer / pursued; shorten shots toward the catch.
-- **Arrival / establishing**: extreme wide -> wide -> medium on the character.
+- **Arrival / establishing**: STANDARD.md §6 (Establishing shot).
 
 ---
 
@@ -121,7 +94,7 @@ Rule of thirds, leading lines, appropriate headroom, lead room in the direction 
 ### Step 2 - Intensity graph
 1. Score story intensity per shot (1-10) from the beats and director intent.
 2. Score visual intensity per shot using §3.2.
-3. Compute `gap = visual - story` and apply flags from §3.3.
+3. Compute `gap = visual - story` and apply the flags (§3.2).
 4. Draw both curves on one line chart, shots on the x-axis in order, with the climax shot marked.
 5. Add every flagged shot to the fix list with its error code.
 6. Produce **OUT-3**.
@@ -140,7 +113,7 @@ For every shot in the fix list (Steps 1-3):
 3. **Bold**: a different storytelling idea (POV, shadow, reaction instead of action, unusual staging) that still respects continuity.
 4. Each option states `shot_size`, `angle`, `lens_mm` (from the kit), `movement`, `composition_note`, and a one-line `rationale` tied to the director intent and the error it fixes.
 5. Check that the options keep the sequence's intensity curve shaped correctly (no new EARLY_PEAK, no new FLAT run).
-6. Produce **OUT-5**. The reviewer CHOOSES an option per shot; options exist so feedback becomes "option 2, lower the camera" instead of "not working".
+6. Produce **OUT-5**.
 
 ### Step 5 - Previs spec
 For each chosen option:
@@ -163,8 +136,7 @@ For each chosen option:
    7. Cuts in and out clean (>= 30-degree change, eyelines match)?
 4. Set `status`: `CAM LOCK` when all 7 pass and the director approves; otherwise `FIX` with the failing item numbers. Loop back to Step 4 for FIX shots only.
 5. When every shot is CAM LOCK, compile the **Shot bible**: scene briefs, final intensity graph, floor plans, and final camera data per shot (`shot_id`, `shot_size`, `angle`, `lens_mm`, `movement`, `duration`, `rationale`).
-6. Rule after lock: any camera change needs director approval; animators animate to the locked camera.
-7. Produce **OUT-7**.
+6. Produce **OUT-7**.
 
 ---
 
@@ -187,7 +159,5 @@ Stop and ask before continuing when:
 
 ## 7. Quality gate (check before delivering)
 - Every feedback item appears in OUT-1 with an error code.
-- Every flagged shot from Steps 1-3 has exactly 3 options in OUT-5.
-- No option uses a lens outside the kit.
 - No option introduces a new continuity violation.
-- The visual intensity curve with the proposed options peaks at or near the story climax.
+- Craft checks: STANDARD.md §6 (Layout review, Lens), §3 (Visual intensity curve).

@@ -1,0 +1,19 @@
+{
+ "id": "face-default",
+ "station": 2,
+ "term": "Model sheet",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/kit/film.js",
+ "rule": "The goofy rubber-cartoon face is the kit default; a new face keeps it goofy",
+ "measure": "the default face in kit/film.js; goofiness is Kai's eye",
+ "values": {},
+ "copies": [],
+ "reason": "Kai 21/11 picked it (\"ngố ngố, ngộ nghĩnh\"); \"s2\" wording dropped 01/12",
+ "from": [
+  "M-kai-taste-goofy-faces"
+ ],
+ "expiry": "2027-03-01"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "face-pace",
+ "station": 7,
+ "term": "Acting",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/facebeat.mjs",
+ "rule": "Faces change at the pace the script declares for its reel type; a face holds at least {hold} frames and repeats at most {rep} times",
+ "measure": "facebeat.mjs hold and repeat; the per-type pace is declared in the script (not measured yet)",
+ "values": {
+  "hold": "styles/stick-man/tools/gates/facebeat.mjs#HOLD",
+  "rep": "styles/stick-man/tools/gates/facebeat.mjs#REPEAT_MAX"
+ },
+ "copies": [
+  "(≤|<=) ?\\d+ (takes )?a minute",
+  "each face held \\d+ ?f"
+ ],
+ "reason": "Kai 01/12: face pace per reel type, then per script, no global cap",
+ "from": [
+  "R69"
+ ],
+ "expiry": "2027-03-01"
+}

@@ -32,8 +32,7 @@ its owner re-renders after the merge.
 
 ## Kai's rules that override pstack defaults
 
-- Never message another session (`stage-*`, a `uds:` peer, an Orca pane) without Kai's go for that message. A hook in
-  the loaded settings asks before every `SendMessage` and `orca … send`.
+- Messaging another session: STANDARD.md §PM (Agent roles).
 - A new fault found while a fix PR runs is parked on the proof page as "chờ anh". It never joins the running PR.
 - A builder appends one row per finished step to the run's `show-me-your-work` log; the lead posts each new row to
   Kai as one line.

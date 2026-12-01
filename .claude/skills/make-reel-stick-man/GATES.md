@@ -14,7 +14,7 @@ review is stale. So run `stagegate.mjs` right after each review lands. An unread
 with a warning and treated as no record.
 
 
-A film under a show bible (`styles/stick-man/bible/<show>/catalog.json` names its slugs in `governs`, e.g. `hm-ep*`) is checked before every still or mp4 render: `shot.mjs` runs `node styles/stick-man/bible/check.mjs films/<slug>` and refuses to start while it reports a blocking finding (a part outside the catalog, a body action keyed by hand where the library has the clip). Fix the film, or add an entry with a reason to `films/<slug>/bible-exceptions.json`, which the report counts. `--no-bible-check '<reason>'` renders anyway and logs the reason in `films/<slug>/bible-bypass.tsv`.
+A film under a show bible (`styles/stick-man/bible/<show>/catalog.json` names its slugs in `governs`, e.g. `hm-ep*`) is checked before every still or mp4 render: `shot.mjs` runs `node styles/stick-man/bible/check.mjs films/<slug>` and refuses to start while it reports a blocking finding (rule `library-first`, SKILL.md § Rules). Fix the film, or add an entry with a reason to `films/<slug>/bible-exceptions.json`, which the report counts. `--no-bible-check '<reason>'` renders anyway and logs the reason in `films/<slug>/bible-bypass.tsv`.
 
 - **Never change a threshold.** Fix the film data or the kit. A gate that measures wrong is fixed in its tool, in its own commit.
 - **After 2 fix rounds on one gate or one shot's fault**, stop: `retakes.mjs` reports PREMISE and the next step is K3, with the FAIL and a still.
@@ -25,7 +25,7 @@ A film under a show bible (`styles/stick-man/bible/<show>/catalog.json` names it
 node styles/stick-man/tools/gates/scriptlint.mjs films/<slug>   # review/scriptlint.md; fixes: SCRIPT.md section 6
 ```
 
-◇S needs scriptlint PASS, `vo/beats.json` and `vo/facts.json`, and four reviews by agents, each newer than `vo/script.json`: `review/fact-check.md`, `review/skeptic.md`, `review/ear-retell.md`, `review/script-ab.md` (the new script must win). Then an independent reviewer approves (`verdict: "READY"`).
+◇S needs scriptlint PASS and an independent reviewer's `verdict: "READY"`; its evidence list is in `GATES.json`. Craft: STANDARD.md §1 (Fact check, Script test).
 
 ## Pre-production (stage 1)
 
@@ -44,12 +44,9 @@ voice; `--strict 1` (WARN counts as FAIL) is for Kai to ask for, never a default
 | Check | Threshold | Why |
 |---|---|---|
 | every voice line covered | ≥ 1 shot under each line | nothing said without a picture |
-| shot length | rule `min-shot-length` (SKILL.md) | a new image needs about half a second to be found |
-| static hold | ≤ 4.5 s or a written reason | dead stretches lose the viewer |
-| cards | ≤ 8 s in a row, ≤ 25 % of the film | explain in pictures first |
-| on-screen text | ≤ 15 characters/s, ≥ 25 f, rule `text-safe-box` (SKILL.md) | readable on a phone, not under the app's UI |
 | continuity | no screen-direction flip or axis jump without a stated reason | reversed axes read as mistakes |
-| intensity | no visual peak before the climax after the hook | the climax needs somewhere to go |
+
+Limits: rules `min-shot-length`, `still-camera`, `card-load`, `text-safe-box` (SKILL.md § Rules). Craft: STANDARD.md §3 (Visual intensity curve), §10 (Reading speed).
 
 ## Shot gate (◇4, ◇5)
 
@@ -66,7 +63,7 @@ What blocks comes from Kai's marks at playback speed (17/11, 12 strips from the 
 11 px into a rail for 3 frames, and none of the one-frame pops of 6 to 67 px, a phone that appears in a hand (47 px), a
 knee that snaps to a new pose (63 px) or a calendar page turning. So:
 
-- A fault gone again within 2 frames (out and back, a blink, a one-frame pop) is listed as watch and never blocks.
+- What is listed as watch and never blocks: STANDARD.md §11 (Machine gates).
 - A contact (marked c: one thing into, through or off another) that lasts 3 frames blocks from 6 px.
 - A change that stays 3 frames (a jump to a new place, a prop or figure in or out, a size, a pose snap, a change at a cut)
   blocks from 75 px, between the largest one Kai did not see (63 px) and the smallest one he complained about (97 px, S3-032).
@@ -88,14 +85,15 @@ assembled shot by shot passes its rows with `--rows`.
 | body / prop passes through (c) | pelvis, chest, head, knees or a held prop crosses a set mesh the render draws opaque and that did not move (a light cone, glass or a hidden mesh is not a surface); it stays inside while past the crossing spot along the way it went in; px = how far |
 | hand off its grip, prop in the body (c) | over 2 cm, over 1 cm (shot report (h), (i)); px = the gap on screen |
 | arm through arm (c) | one arm's axis comes within one arm thickness of the other arm's (two tubes, cast.js `LIMB_R`); a hand against the other hand is left out (both hands on one object); px = how far into the other arm |
-| arm in the set (c) | a point along an upper arm or forearm over 1 cm inside a solid the set built (box meshes + COLLIDE, engine/solids.js `armIn`), so a forearm through an edge with both ends clear counts; the hand end is left out while the hand is on its target or holds a prop; px = how deep the drawn arm (axis + one arm thickness) goes in |
 | body in the set (c) | a collision box; the engine gives no depth, so 3 frames decide |
 | camera jumps | inside a shot of a film assembled shot by shot (`edit` rows): 0.3 m and 3x its last step |
 | cord shakes (watch only, never blocks) | the shot report's cords line, 0.015 m/f² |
 
+Craft: STANDARD.md §7 (Collision).
+
 ## Judged gates
 
-- **Board.** `node styles/stick-man/tools/review/board.mjs films/<slug> --judge 3`. It renders `review/board.jpg`, 2 stills per line: A on the entry's `still` word, B at the line's prop peak. 3 independent headless reviewers judge it; a line is shown when 2 of 3 say so. The result goes to `review/board-verdict.json`. Rerun after any change to the reel data.
+- **Board.** `node styles/stick-man/tools/review/board.mjs films/<slug> --judge 3`. It renders `review/board.jpg`, 2 stills per line: A on the entry's `still` word, B at the line's prop peak. Craft: STANDARD.md §11 (Blind A/B). The result goes to `review/board-verdict.json`. Rerun after any change to the reel data.
 - **Style judge and blind test** `node styles/stick-man/tools/review/judge.mjs films/<slug> --in <mp4> --ref <private reference dir>`. The reference stays outside the repo.
 
 ## Who checks what

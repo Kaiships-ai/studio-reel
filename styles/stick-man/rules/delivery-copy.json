@@ -1,0 +1,24 @@
+{
+ "id": "delivery-copy",
+ "station": 12,
+ "term": "Delivery QC",
+ "kind": "process",
+ "taste": false,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/copycheck.mjs",
+ "rule": "A delivery copy is the approved film frame for frame (SSIM at least {ssim}, native 1080, the approved sound copied) before it reaches the upload folder",
+ "measure": "copycheck.mjs (a manual tool: no GATES.json gate runs it)",
+ "values": {
+  "ssim": "styles/stick-man/tools/gates/copycheck.mjs#SSIM_MIN"
+ },
+ "copies": [
+  "frame for frame \\(native"
+ ],
+ "reason": "a re-render drifted from the approved cut",
+ "from": [
+  "R88",
+  "K-no-public-post"
+ ],
+ "expiry": "2027-03-01"
+}

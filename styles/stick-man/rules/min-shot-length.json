@@ -1,9 +1,26 @@
 {
- "id": "min-shot-length", "kind": "hygiene", "layer": "gate", "on": true,
+ "id": "min-shot-length",
+ "station": 3,
+ "term": "Shot length",
+ "kind": "hygiene",
+ "taste": false,
+ "layer": "gate",
+ "on": true,
  "check": "styles/stick-man/tools/gates/prepro.mjs",
  "rule": "A shot lasts at least {min} frames ({fast} for an insert, a card or a whip)",
- "values": { "min": "styles/stick-man/tools/gates/prepro.mjs#MIN_SHOT_F", "fast": "styles/stick-man/tools/gates/prepro.mjs#MIN_FAST_F" },
- "copies": ["shot under \\d+ frames", "minimum length \\(\\d+ f", "shot length \\| ≥ \\d+ f"],
- "evidence": "a new image needs about half a second to be found (GATES.md ◇2a table); prepro.mjs T1 FAIL at ◇2a/◇2b",
- "review": "2027-03-01"
+ "measure": "prepro T1 on the shot list (◇2a, ◇2b)",
+ "values": {
+  "min": "styles/stick-man/tools/gates/prepro.mjs#MIN_SHOT_F",
+  "fast": "styles/stick-man/tools/gates/prepro.mjs#MIN_FAST_F"
+ },
+ "copies": [
+  "shot under \\d+ frames",
+  "minimum length \\(\\d+ f",
+  "shot length \\| ≥ \\d+ f"
+ ],
+ "reason": "a new image needs about half a second to be found (GATES.md ◇2a table); prepro.mjs T1 FAIL at ◇2a/◇2b",
+ "from": [
+  "R22"
+ ],
+ "expiry": "2027-03-01"
 }

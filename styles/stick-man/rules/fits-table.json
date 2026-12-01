@@ -1,0 +1,21 @@
+{
+ "id": "fits-table",
+ "station": 4,
+ "term": "Fits table",
+ "kind": "hygiene",
+ "taste": false,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/kit/film.js",
+ "rule": "A film combines only kit pairs the fits table holds pass or accepted; an unmeasured pair stops it",
+ "measure": "kit/film.js must() and fits.mjs against kit/compat.json",
+ "values": {},
+ "copies": [
+  "only kit pairs the fits table"
+ ],
+ "reason": "a pair nobody measured reached a film (CLAUDE.md row)",
+ "from": [
+  "CC50"
+ ],
+ "expiry": "2027-03-01"
+}

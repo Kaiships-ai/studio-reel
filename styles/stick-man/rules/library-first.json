@@ -1,0 +1,22 @@
+{
+ "id": "library-first",
+ "station": 7,
+ "term": "Blocking from library",
+ "kind": "process",
+ "taste": false,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/bible/check.mjs",
+ "rule": "Background characters and the lead's first blocking come from the motion library (five body types); the lead's acting is keyed on top; a new stock motion joins the library with its checks",
+ "measure": "bible/check.mjs (library-unused) and motionlib.mjs",
+ "values": {},
+ "copies": [
+  "come from the motion library"
+ ],
+ "reason": "Kai 14/11, 17/11 \"làm 1 lần dùng cả đời\"",
+ "from": [
+  "R68",
+  "M-motion-library"
+ ],
+ "expiry": "2027-03-01"
+}

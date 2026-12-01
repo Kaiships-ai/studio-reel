@@ -1,0 +1,21 @@
+{
+ "id": "fly-camera",
+ "station": 6,
+ "term": "Motivated camera move",
+ "kind": "differentiator",
+ "taste": false,
+ "layer": "test",
+ "on": true,
+ "check": "test/unit/stick-flight.test.mjs",
+ "rule": "`flyCam` flies one continuous camera through every waypoint without stopping or cutting; `faceCam` keeps a turning figure's face to the lens",
+ "measure": "stick-flight.test.mjs proves the tool; whether a film uses it is too-many-cuts",
+ "values": {},
+ "copies": [
+  "never stops or cuts"
+ ],
+ "reason": "the continuous flight Kai likes in rick clip",
+ "from": [
+  "R11"
+ ],
+ "expiry": "2027-03-01"
+}

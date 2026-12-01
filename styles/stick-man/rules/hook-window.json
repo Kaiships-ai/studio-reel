@@ -1,0 +1,28 @@
+{
+ "id": "hook-window",
+ "station": 1,
+ "term": "Premise and hook",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/scriptlint.mjs",
+ "rule": "The hook is the first line, {min}-{max} words, with danger and reward, no vague pronoun; the first shot changes inside {s} s",
+ "measure": "scriptlint S5 on the hook line; prepro H1 on the first shot",
+ "values": {
+  "min": "styles/stick-man/tools/gates/scriptlint.mjs#HOOK_MIN",
+  "max": "styles/stick-man/tools/gates/scriptlint.mjs#HOOK_MAX",
+  "s": "styles/stick-man/tools/gates/prepro.mjs#HOOK_S"
+ },
+ "copies": [
+  "hook[^.|]{0,60}(inside|within|in|under|<=|≤) ?(the first )?\\d ?s\\b",
+  "first sentence \\d+-\\d+ words"
+ ],
+ "reason": "Kai 01/12: hook 3 s (the copies said 2, 3 and 4 s, R46-R48)",
+ "from": [
+  "R46",
+  "R47",
+  "R48"
+ ],
+ "expiry": "2027-03-01"
+}

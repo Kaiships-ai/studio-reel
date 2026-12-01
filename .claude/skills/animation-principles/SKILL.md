@@ -5,18 +5,13 @@ description: Disney's 12 principles of animation (squash & stretch, anticipation
 
 # Animation principles (vendored)
 
-The 144 upstream skills sit unchanged under `skills/<category>/<name>/SKILL.md` (MIT: `LICENSE`, upstream `README.md`).
-Here they are reference files, not separate skills: read the ones the task needs.
-
-| Need | Read |
-|---|---|
-| One principle in depth | `skills/11-by-principle-focus/<name>/SKILL.md`: squash-stretch-mastery, anticipation-mastery, staging-mastery, straight-ahead-pose-mastery, follow-through-overlapping, slow-in-out-mastery, arc-mastery, secondary-action-mastery, timing-principle-mastery, exaggeration-mastery, solid-drawing-mastery, appeal-mastery |
-| All 12 for character work | `skills/03-by-role-persona/animator-traditional/SKILL.md` |
-| Camera, cutting, film language | `skills/03-by-role-persona/filmmaker/SKILL.md`, `skills/01-by-domain/video-motion-graphics/SKILL.md` |
-| 3D scenes | `skills/01-by-domain/3d-spatial/SKILL.md` |
-| Something feels off and the cause is unclear | `skills/02-by-thinking-style/problem-diagnosis/SKILL.md` |
-
-Most other upstream files are about UI and web motion; skip them for reels.
+The 12 upstream principle files sit unchanged under `skills/11-by-principle-focus/<name>/SKILL.md` (MIT: `LICENSE`,
+upstream `README.md`): squash-stretch-mastery, anticipation-mastery, staging-mastery, straight-ahead-pose-mastery,
+follow-through-overlapping, slow-in-out-mastery, arc-mastery, secondary-action-mastery, timing-principle-mastery,
+exaggeration-mastery, solid-drawing-mastery, appeal-mastery. Read the one the task needs. The other 132 upstream files
+(UI, web and tool motion, personas, domains) were removed 02/12: no reel step read them, and two contradicted the
+stick-man craft (make-reel-stick-man STANDARD.md §6, §7). Hair is rigid in stick-man films: follow-through applies to
+cloth, never to hair or caps (rule `hair-rigid`).
 
 ## Audit a reel against the 12
 

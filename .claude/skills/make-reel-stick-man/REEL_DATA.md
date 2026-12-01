@@ -94,7 +94,7 @@ hash that keeps the ◇2 reviews fresh (`BREAKDOWN` in `tools/gates/fresh.mjs`),
 | `grade.sky`, `grade.air` | tune the engine's sky dome (`{ glow, clouds }`) and air (`{ k, near, scale, desat }`) for this act, or `false` turns one off (`.claude/skills/verify/features/stick-man-depth.md`) |
 | `grade.roll` | `{ knee, ceil }`: this act's highlight roll-off over the kit's 0.55 / 0.85; a close-up filled by the white head takes a lower ceiling (`kit/README.md`) |
 | `backdrop` | `{ rows: [{ piece, at, rot, scale, tint }], tint }`: far town rows from `styles/stick-man/assets/backdrop/` past the set's walls; a dark `tint` about 0.17 at night. An act without it gets none; `kituse.mjs` id `depth` needs it in one act or a set that calls `backdrop()` (stick-man-depth.md) |
-| `style` | `{ ...STYLE_PRESETS.kaiships, life: 0.75 }`: Kai's dose of the 12 principles (`engine/motion.js` STYLE_PRESETS); physics stays the floor. `life` is the moving hold (0 off, up to 2); every act sets it (`kituse.mjs` id `life`) |
+| `style` | `{ ...STYLE_PRESETS.kaiships, life: 0.75 }` (`engine/motion.js` STYLE_PRESETS; STANDARD.md §7, Pose to pose and holds). `life` is the moving hold (0 off, up to 2) |
 | `faceStyle` | left out or `'s2'`: the rubber face, the default (`engine/facestyles/s2.js`, `y_` and `c_` designs); `'kit'`: the kit faces; any other name fails (`.claude/skills/verify/features/stick-man-face-style.md`) |
 | `cast` | `{ name: { spec, at, yaw, expr, focus, lead, costume } }` |
 | `anim` | the lead's acting: motion v2 keys (below) |
@@ -121,8 +121,8 @@ anim: { eng: polish([ hold(0, { ...KNEEL, pos: E0, yaw: -120, expr: 'sly', look:
 | `pose` + overrides | joint channels: `pos [x, y]`, `yaw`, `bob`, `spine {bend, side, twist}`, `neck {nod, tilt, turn}`, `pelvis`, `armL/armR {raise, swing (+ forward), elbow, roll}`, `legL/legR`, props (`x_hpR_saw: 1`) |
 | `ease` | `snap` (a cut: no in-between, follow-through and face start fresh), `slow` (slow in/out), `flow`, `in`, `out` |
 | `hold` | frames held before moving (polish writes it) |
-| `antic` | 0.1-0.35: a wind-up against the move; it shortens the action itself, so give the move enough `t` |
-| `t` | on the next key: move length in frames (default 7, strokes 4, big arm moves 14-22, a take 9) |
+| `antic` | a wind-up against the move (STANDARD.md §7, Timing); it shortens the action itself, so give the move enough `t` |
+| `t` | on the next key: move length in frames (default 7) |
 | `cycle` | `{ 'channel': [amplitude, period, phase] }` on top until the next key (breath, tremble) |
 | `expr`, `look` | the face (EXPR names; how each change is timed: [Face timing](#face-timing)) and the gaze target (an actor, a prop, `camera`) |
 | `take`, `small`, `exprSpeed` | on a key with `expr`: `take: true` makes any face a take, `take: false` makes a take face a fast change; `small: true` = a small take (no anticipation, 10 f); `exprSpeed: 'fast' \| 'normal' \| 'slow'` overrides the class. Beats take the same three fields |
@@ -134,18 +134,18 @@ Frames are at 30 fps, counted from the key.
 
 | Class | Faces | Timing |
 |---|---|---|
-| take | shock, scream, panic, from a face that is not one of them | anticipation 5 f before the key (lids squint, brows drop, mouth shuts, head dips, on twos), accent 4 f on ones to a 20 % overshoot, hold 3 f, settle 8 f on twos. No blink until the settle |
+| take | shock, scream, panic, from a face that is not one of them | anticipation before the key, accent, hold, settle (STANDARD.md §7, Twelve principles). No blink until the settle |
 | small | any key with `small: true` | no anticipation, accent 4 f, done at 10 f, the head almost still |
 | fast | pain, furious, angry, manic, laugh, excited; take to take | 6 f, overshoot 10 % |
 | normal | every other face | 10 f, overshoot 4 %; pupils 1 f early, brows on the key, lids 1 f late, mouth 2 f late |
 | slow | sad, bored, sleep, cry; a take or fast face released into a calm one | 16 f |
 
 - A change that starts while another is still moving starts from the face on screen, so keys may come close without a
-  pop. They still need room to read: a change reaches 90 % and holds 6 f before the next key (the `face timing` gate).
+  pop. Rule `face-pace` (SKILL.md § Rules) (the `face timing` gate).
 - A normal or slow change opens out of a blink that starts 1 f before the key (always when the eye kind changes, e.g.
   oval to `^`). Free blinks: a speaker every 60-100 f, a listener every 90-150 f; 7 f, closing faster than opening.
 - A look at a new target: the pupils move first, the head follows 2 f later; a big shift brings a long blink.
-- Budget per actor: 2-6 changes per 10 s, at most 4 takes a minute and 1 per 10 s (`face timing` gate).
+- Budget per actor: rule `face-pace` (SKILL.md § Rules) (`face timing` gate).
 
 Conventions: yaw 0 faces the camera side (-y), yaw -90 faces -x; `swing` + is forward. Keep `elbow` ≥ 15 and hands a fist
 away from head and belly (the IK flips otherwise). Off screen = a far `pos` on a key at a cut frame. `style: 'kaiships'`
@@ -180,10 +180,10 @@ in kg (it enters the centre of mass), `x_yaw<side>` turns an upright prop about 
 ## Hand-directed cameras (`direct`)
 
 `{ at: { f }, intent, why, cut: 'cut', cam: { pos, aim, lens, roll }, to, move: { from, dur, ease }, kick: [{ at, amp }] }`
-(Blender metres; `kit/acting/director.js`). Always write `cut: 'cut'` (the default `move` glides 16 frames between shots).
+(Blender metres; `kit/acting/director.js`). STANDARD.md §6 (Cutting pace).
 `intent` is the shot kind the gates read (`est`, `wide`, `ws`, `ms`, `mcu`, `cu`, `low`, `insert`, `top`); `why` starts with
 `P<n> · PURPOSE`. Camera-pass options: `OPT = { <shot>: { safe, emo, bold } }`, `KAI` picks, `?opt=<shot>:<name>` renders one
-(PROCESS.md section 3). A move must not pass through geometry and keeps to rule `camera-speed` (SKILL.md); bigger = a cut. A shot's `dof: { gain, band }` sets its lens blur round the look target and always wins over the lens's own
+(PROCESS.md section 3). Camera moves: rule `camera-speed` (SKILL.md § Rules). A shot's `dof: { gain, band }` sets its lens blur round the look target and always wins over the lens's own
 blur; `dof: { gain: 0 }` turns it off (stick-man-depth.md).
 
 ## Overlays (`overlays`, `engine/overlays.js`)

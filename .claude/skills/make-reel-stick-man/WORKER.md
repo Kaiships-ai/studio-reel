@@ -28,11 +28,9 @@ Everything else comes as a free-form spec from Studio.
 
 - Do not post or upload. Studio uploads to R2 and posts, after Kai taps Post; it writes `published`.
 - Do not message people or other sessions. Your only message is the `worker_done` report.
-- A command that may run over ~3 minutes runs in the background (`run_in_background: true`): a render, the Pro round
-  trip including its `orca terminal wait`, the full test suite, a CI watch, a push whose pre-push hook runs the tests.
-  Meanwhile do the next independent step, but never start a second render (one heavy render at a time). Send
-  `worker_done` only after every background job has reported. No foreground waits, no `sleep` loops.
-- Render at the review tier (rule `render-tiers`, SKILL.md); the final tier only when Kai asked for it in this job.
+- Long commands and background jobs: STANDARD.md §PM (Queue and machines). Send `worker_done` only after every
+  background job has reported.
+- Render at the review tier (rule `render-tiers`, SKILL.md).
 - Never edit `core/`, `styles/`, the engine or the kit for one film. A kit fault is its own PR with an independent
   review (`.agents/playbooks/stick-man-kit-fix.md`).
 - A new post copy starts as `waiting_kai`. Never set `kai_approved` or `posted` (see Roles).
@@ -46,14 +44,14 @@ Everything else comes as a free-form spec from Studio.
 
 - **Kai's notes** reach you only through Studio's spec, copied word for word, with the review page link. If Kai wrote
   in the page's boxes instead, the spec says so; read them there.
-- **Renders run on the Mac Pro only.** Kai's MacBook Air never renders video. If the Pro is down, send `worker_done` with
-  `status: blocked` and `problems: blocked: mac-pro down`. Do not render locally.
+- **Where renders run:** STANDARD.md §PM (Queue and machines). If the Pro is down, send `worker_done` with
+  `status: blocked` and `problems: blocked: mac-pro down`.
 - **A new version uses the current kit** (`origin/main`). Show what the kit changed against the previous version:
   `styles/stick-man/tools/review/abtest.mjs` (blind A|B); if it cannot run, a side sheet of the two versions.
   For more than two cuts, `styles/stick-man/tools/review/blindround.mjs <cuts> --out <dir>` gives the reviewer neutral
   names and a brief that asks for each film's notes before the next; `blindround.mjs check <dir>` closes the round only
   when every film's notes and the ranking are written.
-- **Before a cut ships, its on-screen claims are marked.** `styles/stick-man/tools/review/claims.mjs films/<film>` lists
+- **Claims** (STANDARD.md §1, Fact check): `styles/stick-man/tools/review/claims.mjs films/<film>` lists
   every overlay line with its times (`review/claims.md`). A story skeptic marks each one true, false or unclear against the
   story. `claims.mjs check films/<film>` fails while a line is blank or false.
 - **You run an independent reviewer.** It is a separate subagent that did not make the change, and it gets only the film

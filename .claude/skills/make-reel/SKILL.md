@@ -57,10 +57,9 @@ paths, the length, the hook score, one line on the concept, and any open ⚠ row
    captions, the hook built and checked as its own chapter, the CTA last. The on-screen hook lands by 3 s and the
    spoken hook line ends by 3.5 s (about 11 words). Anything that matters inside x 60–960, y 250–1320; captions in
    y 1320–1470 (Instagram's buttons cover the rest).
-4. **Captions in a reel are word-locked**: each strip is on screen exactly while its line is spoken, the spoken
-   word marked. DIRECTOR.md §7's 1.8 s subtitle hold does not apply to them (a strip held past its line shows the
-   wrong words under the next one), and the `.srt` keeps the same timing. Every other on-screen text still passes
-   `readcheck.mjs`. This is the rule, not an exception: don't log it in `TREATMENT.md` or `REVIEW.md`.
+4. **Captions in a reel**: rule `one-caption-word` (SKILL.md § Rules); STANDARD.md §10 (Reading speed). The `.srt`
+   keeps the same timing. Every other on-screen text still passes `readcheck.mjs`. Don't log captions in
+   `TREATMENT.md` or `REVIEW.md`.
 5. **Build with `core/render/reel.mjs`**, never a pipeline of your own (commands and details: `core/README.md`):
    - `vo/script.json` (format in `styles/kai-hand-draw/tools/make_vo.py`, voice rules in
      `styles/kai-hand-draw/VOICE.md`), then `node core/render/reel.mjs films/<name> vo`. It writes `src/vo.js`

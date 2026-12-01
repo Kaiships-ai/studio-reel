@@ -1,0 +1,21 @@
+{
+ "id": "brightness",
+ "station": 8,
+ "term": "Exposure",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/colourgate.mjs",
+ "rule": "Each scene is as bright as its colour script says (G9 per-scene luma); never a dark film by accident",
+ "measure": "colourgate G9 per-scene median luma",
+ "values": {},
+ "copies": [
+  "luma 1\\d\\d-1\\d\\d"
+ ],
+ "reason": "Kai v002 \"quá tối\"; rick luma 112-132",
+ "from": [
+  "W-dark"
+ ],
+ "expiry": "2027-03-01"
+}

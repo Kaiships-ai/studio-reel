@@ -33,8 +33,7 @@ approved on Hot Money ep01 r5 reel 1 (21/11, "v6 ok, ưng 9.5/10").
 - The turn (Kai 22/11, Hot Money A v10a: a face crammed on the hood's edge, a teller's eye a wide black band): s2's
   `turn()` holds the marks back from a hood's rim by naming the yaw to wrap at (`STYLE_DRAW.s2.wrap`, signed `eff`);
   `faces.js` wraps the whole drawing at that yaw. It never slides the flat drawing first (that took marks from the
-  drawing's edge and un-foreshortened them, up to 7.5x). `tools/gates/facegate.mjs` fails a readable face whose
-  `faceStretch` is over 1.3 for 3 frames (◇5).
+  drawing's edge and un-foreshortened them, up to 7.5x). `tools/gates/facegate.mjs` measures it (◇5; STANDARD.md §7, On model).
 - A bare head (no hood or cap plate, `spec.faceTop` unset) has no rim to hold the marks back: `turn()` wraps it at the
   head's full yaw (Kai 23/11, Ep1 v12 1:12: the teller on the phone, her face held at 0.30 rad while her head turned 1.1).
   Going round, its far eye fades out over `faces.js` `BARE_EDGE` (z 0.40-0.55; a cap's is 0.58-0.70: at 0.55 a bare head turned 65 deg to the lens went blank, Ep1 v12 f2154-2166) instead of thinning to a
@@ -42,8 +41,7 @@ approved on Hot Money ep01 r5 reel 1 (21/11, "v6 ok, ưng 9.5/10").
   The face shell's up is the head's own up (`cast.js` `aimShell`), so a face tilts with its head (it stayed level while
   the head tilted 13 deg; `layFace` takes no up, it always uses the head's). dbg rows add `faceLag` (rad the drawn face
   turned less than its turn target, `faceTurn` x the head's yaw), `faceRoll` (deg between the up the shell was laid with and
-  the head's, along the lens) and `facePlate` (`hood`, `cap` or null); facegate fails a bare head's lag over
-  0.12 rad and any roll over 6 deg for 3 frames.
+  the head's, along the lens) and `facePlate` (`hood`, `cap` or null); facegate measures both.
 
 ## How to get to it (user POV)
 
@@ -52,13 +50,11 @@ used to keep the old faces with `faceStyle: 'kit'`; since 25/11 that name is ret
 styles/stick-man/faces.html --view a --frames 12 --w 1560 --h 1300 --out faces.jpg` (s2; `--query style=kit` now draws s2 too).
 
 - Eyes (Kai 22/11, Hot Money ep01 A v9: "creepy" wide eyes): `engine/eyegeom.js` sets the open eye's pupil (`EYE.prx` x
-  `EYE.pry`, a wide-eyed design shrinks it by `EYE.shrink`) and the upper lid's rest on the pupil's top (`restLid`: at most
-  `capA` of the eye's height of white above the pupil, `capShock` for a design with white >= 0.6); `eye4` draws with it and
+  `EYE.pry`, a wide-eyed design shrinks it by `EYE.shrink`) and the upper lid's rest on the pupil's top (`restLid`); `eye4` draws with it and
   eases the rest lid out as the eye closes. The catch light sits at the pupil's upper edge. The lid's crease line now
   draws for the rest lid too, so a calm face shows its lid resting on the pupil (intended). A design that squeezes
   (x.eCr / x.eCrR) has no open eye and is not judged; the gate checks the held open eye, not every frame of a take. `tools/gates/eyegate.mjs` holds
-  every s2 design and every kit ring eye to `LIMITS` (calm: pupil >= 55 % of the eye's width, <= 10 % white above it;
-  fear/shock: >= 42 %, <= 30 %) and exits 1 on a failure.
+  every s2 design and every kit ring eye to `LIMITS` and exits 1 on a failure (rule `eye-no-stare`, SKILL.md § Rules).
 
 ## Driving it
 

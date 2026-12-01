@@ -1,0 +1,21 @@
+{
+ "id": "render-smoke",
+ "station": 10,
+ "term": "Render smoke",
+ "kind": "hygiene",
+ "taste": false,
+ "layer": "test",
+ "on": true,
+ "check": ".claude/skills/verify/draft.mjs",
+ "rule": "A change to rendering keeps `draft.mjs films/verify-smoke` and `films/rea-xray` passing (run it: CI has no GPU)",
+ "measure": "the verify draft run by the agent before the push",
+ "values": {},
+ "copies": [
+  "keeps .{0,40}draft\\.mjs films/verify-smoke"
+ ],
+ "reason": "a render change broke drafts with green CI",
+ "from": [
+  "CC24"
+ ],
+ "expiry": "2027-03-01"
+}

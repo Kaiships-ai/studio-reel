@@ -1,0 +1,23 @@
+{
+ "id": "one-caption-word",
+ "station": 10,
+ "term": "Captions",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/engine/captions.js",
+ "rule": "Word captions show at most {max} words a chunk, white, at about 70 % height; Kai's bar is one word",
+ "measure": "engine/captions.js chunking (MAX_WORDS); no gate counts words a chunk",
+ "values": {
+  "max": "styles/stick-man/engine/captions.js#MAX_WORDS"
+ },
+ "copies": [
+  "\\b1-3 words, white"
+ ],
+ "reason": "Kai bar: one caption word (kai-taste-rickclip)",
+ "from": [
+  "R45"
+ ],
+ "expiry": "2027-03-01"
+}

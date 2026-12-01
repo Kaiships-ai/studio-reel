@@ -1,14 +1,17 @@
-// The rule registry: one entry per stick-man rule (id, kind, layer, check, on/off, evidence, review date). The skill's
-// text for a rule is generated from its entry, with every number read from the code that enforces it, so the skill
-// can never state a value the check does not use. A rule with a check has no other prose: a hand copy fails.
+// The rule registry: one entry per stick-man rule that the craft standard does not state by itself: a studio patch or
+// Kai's taste. Every entry sits at one station of the backbone (STANDARD.md, 12 stations + the pm layer) under one of
+// that station's terms. The skill's text for a rule is generated from its entry, with every number read from the code
+// that enforces it, so the skill can never state a value the check does not use. A hand copy anywhere fails.
 //   node styles/stick-man/tools/gates/lib/rules.mjs           -> exit 1 on a problem, or when the skill's block differs
 //   node styles/stick-man/tools/gates/lib/rules.mjs --write   -> rewrites the generated block in the skill
 //   node styles/stick-man/tools/gates/lib/rules.mjs --list    -> one line per rule: id kind layer on check
 // Entry (styles/stick-man/rules/<id>.json):
-//   { id, kind: hygiene|differentiator|process, layer: code|lint|test|gate|gate-advisory|ai|kai|prose, on: true|false,
-//     check: <repo path of the tool or test>, rule: "text with {name} (or {name%} for a 0-1 share)",
+//   { id, station: 1-12 | "pm", term: <a term of that station in STANDARD.md>, kind: hygiene|differentiator|process,
+//     taste: true for Kai's taste, layer: code|lint|test|gate|gate-advisory|ai|kai|prose, on: true|false,
+//     check: <repo path of the tool or test>, rule: "text with {name} (or {name%} for a 0-1 share)", measure: "what is measured",
 //     values: { name: "<repo path>#<export>.<key>" (an array is searched by id) }, copies: [<regex of a hand copy>],
-//     evidence: "...", review: "YYYY-MM-DD", why_no_check (prose only), off: { why, by } (when on is false) }
+//     reason: "...", from: [census ids], expiry: "YYYY-MM-DD", why_no_check (prose only),
+//     off: { why, by: "Kai", page: <claude.ai link of what he saw> } (when on is false) }
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { STORE } from './ruleon.mjs';
@@ -17,13 +20,19 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../../../../..');
 export { STORE };
 export const DOC = path.join(ROOT, '.claude/skills/make-reel-stick-man/SKILL.md');
+export const STANDARD = path.join(ROOT, '.claude/skills/make-reel-stick-man/STANDARD.md');
+export const STATIONS = { 1: 'Script', 2: 'World bible', 3: 'Storyboard / Animatic', 4: 'Breakdown + order sheet', 5: 'Asset build',
+  6: 'Layout / Previs', 7: 'Performance / Animation', 8: 'Look', 9: 'Sound', 10: 'Edit, captions, export', 11: 'Review',
+  12: 'Publish + audience', pm: 'Production management' };
 export const KINDS = ['hygiene', 'differentiator', 'process'];
 export const LAYERS = ['code', 'lint', 'test', 'gate', 'gate-advisory', 'ai', 'kai', 'prose'];
 const BEGIN = '<!-- rules:begin (generated from styles/stick-man/rules/: node styles/stick-man/tools/gates/lib/rules.mjs --write) -->';
 const END = '<!-- rules:end -->';
-// where a hand copy of a rule would be read by an agent making a film; generated blocks are cut out first
-const DOC_DIRS = ['.claude/skills/make-reel-stick-man', '.claude/skills/animation-camera-pass', 'styles/stick-man/docs', '.agents/playbooks', 'packs/stick-man'];
+// where a hand copy of a rule would be read by an agent making a film: every .md under the skills, the stick-man style, the
+// playbooks and the pack (vendored upstream files and node_modules left out); generated blocks are cut out first
+const DOC_DIRS = ['.claude/skills', 'styles/stick-man', '.agents/playbooks', 'packs/stick-man'];
 const DOC_FILES = ['AGENTS.md', 'DIRECTOR.md', 'TECHNIQUE.md', '.claude/CLAUDE.md'];
+const SKIP = /(^|\/)(node_modules|animation-principles\/skills)(\/|$)/;
 const GENERATED = [[BEGIN, END], ['<!-- whochecks:begin', '<!-- whochecks:end -->']];
 
 export function load(dir = STORE) {
@@ -61,23 +70,45 @@ const strip = s => GENERATED.reduce((t, [a, b]) => {
     t = t.slice(0, i) + t.slice(i, j + b.length).replace(/[^\n]/g, '') + t.slice(j + b.length); }
   return t;
 }, s);
-const walk = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []) : [];
+const walk = d => fs.existsSync(d) && !SKIP.test(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []) : [];
+
+// STANDARD.md: the terms of each station ('## N. Name' sections, '| **Term** |' rows) and every repo path it names in backticks
+export function standard(file = STANDARD) {
+  const s = fs.readFileSync(file, 'utf8'), terms = {}, paths = new Set();
+  let st = null;
+  for (const l of s.split('\n')) {
+    const h = /^## (?:(\d+)\.|Layer:)/.exec(l);
+    if (h) st = h[1] ? Number(h[1]) : 'pm';
+    else if (l.startsWith('## ')) st = null;
+    const t = /^\| (?:◆ )?\*\*([^*]+)\*\* \|/.exec(l);
+    if (t && st != null) (terms[st] ??= new Set()).add(t[1]);
+    for (const m of l.matchAll(/`([^` ]+\.(?:mjs|js|py|json))`/g)) paths.add(m[1]);
+  }
+  return { terms, paths: [...paths] };
+}
+// a path named in STANDARD.md resolves from the repo root or from styles/stick-man/
+export const resolves = p => [path.join(ROOT, p), path.join(ROOT, 'styles/stick-man', p)].some(f => fs.existsSync(f));
 export const docFiles = (root = ROOT) => [...DOC_DIRS.flatMap(d => walk(path.join(root, d))), ...DOC_FILES.map(f => path.join(root, f)).filter(f => fs.existsSync(f))];
 
-export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/gates/GATES.json'), 'utf8')), docs = docFiles() } = {}) {
+export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/gates/GATES.json'), 'utf8')), docs = docFiles(), canon = standard() } = {}) {
   const out = [], seen = new Map(), anchors = new Map();
+  for (const p of canon.paths) if (p.includes('/') && !/^(review|films|vo)\//.test(p) && !p.includes('<') && !resolves(p)) out.push(`STANDARD.md names ${p}, which does not exist (a check that left)`);
   const runs = Object.entries(gates.gates).flatMap(([g, v]) => (v.run || []).map(x => ({ ...x, gate: g })));
   for (const r of rules) {
     const at = `rule ${r.id}`;
     if (!/^[a-z0-9-]+$/.test(r.id || '')) out.push(`${at}: id must be lower-case words joined by -`);
     if (seen.has(r.id)) out.push(`${at}: id used twice (${seen.get(r.id)}, ${r.file})`); seen.set(r.id, r.file);
     if (r.file && r.file !== `${r.id}.json`) out.push(`${at}: lives in ${r.file}, not ${r.id}.json`);
+    if (!(String(r.station) in STATIONS)) out.push(`${at}: station "${r.station}" is not one of ${Object.keys(STATIONS).join(', ')} (a rule with no station)`);
+    else if (!canon.terms[r.station]?.has(r.term)) out.push(`${at}: term "${r.term}" is not a term of station ${r.station} in STANDARD.md (${[...(canon.terms[r.station] || [])].join(', ')})`);
+    if (typeof r.taste !== 'boolean') out.push(`${at}: taste must be true or false`);
+    if (!r.measure) out.push(`${at}: measure says what is measured`);
     if (!KINDS.includes(r.kind)) out.push(`${at}: kind "${r.kind}" is not one of ${KINDS.join(', ')}`);
     if (!LAYERS.includes(r.layer)) out.push(`${at}: layer "${r.layer}" is not one of ${LAYERS.join(', ')}`);
     if (typeof r.on !== 'boolean') out.push(`${at}: on must be true or false`);
-    if (r.on === false && !(r.off?.why && r.off?.by)) out.push(`${at}: an off rule says why and who turned it off (off: { why, by })`);
-    if (!r.rule || !r.evidence) out.push(`${at}: rule and evidence are both needed`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.review || '')) out.push(`${at}: review must be a date YYYY-MM-DD`);
+    if (r.on === false && !(r.off?.why && r.off?.by === 'Kai' && /^https:\/\/claude\.ai\//.test(r.off?.page || ''))) out.push(`${at}: only Kai turns a rule off: off: { why, by: 'Kai', page: <the claude.ai page he saw> }`);
+    if (!r.rule || !r.reason) out.push(`${at}: rule and reason are both needed`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.expiry || '')) out.push(`${at}: expiry must be a date YYYY-MM-DD`);
     if (r.layer === 'prose') {
       if (!r.why_no_check) out.push(`${at}: a prose rule says why no check can exist (why_no_check)`);
     } else if (!r.check || !fs.existsSync(path.join(ROOT, r.check))) out.push(`${at}: check ${r.check} does not exist (orphan rule)`);
@@ -109,8 +140,10 @@ const where = r => r.layer === 'prose' ? 'none: ' + r.why_no_check : `\`${r.chec
 export async function render(rules) {
   const on = rules.filter(r => r.on), off = rules.filter(r => !r.on);
   const rows = [];
-  for (const r of on) rows.push(`| ${(await text(r)).text ?? r.rule} | ${r.kind} | ${r.layer} | ${where(r)} |`);
-  return [BEGIN, '| Rule | Kind | Layer | Enforced by |', '| --- | --- | --- | --- |', ...rows,
+  const order = Object.keys(STATIONS).map(String);
+  for (const r of [...on].sort((a, b) => order.indexOf(String(a.station)) - order.indexOf(String(b.station)) || a.id.localeCompare(b.id)))
+    rows.push(`| ${(await text(r)).text ?? r.rule} | ${r.station} · ${r.term} | ${r.taste ? 'Kai taste' : r.kind} | ${r.layer} | ${where(r)} |`);
+  return [BEGIN, '| Rule | Station · term | Kind | Layer | Enforced by |', '| --- | --- | --- | --- | --- |', ...rows,
     ...(off.length ? ['', `Off: ${off.map(r => `\`${r.id}\` (${r.off?.why})`).join(', ')}.`] : []), END].join('\n');
 }
 
@@ -123,7 +156,7 @@ export { isOn } from './ruleon.mjs';
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rules = load(), args = process.argv.slice(2);
-  if (args.includes('--list')) { for (const r of rules) console.log([r.id, r.kind, r.layer, r.on ? 'on' : 'OFF', r.check || '-'].join('\t')); process.exit(0); }
+  if (args.includes('--list')) { for (const r of rules) console.log([r.id, r.station, r.term, r.taste ? 'taste' : r.kind, r.layer, r.on ? 'on' : 'OFF', r.check || '-'].join('\t')); process.exit(0); }
   const doc = fs.readFileSync(DOC, 'utf8'), want = await render(rules), have = block(doc);
   if (args.includes('--write')) {
     if (!have) { console.error(`no ${BEGIN.slice(0, 20)}... block in ${DOC}`); process.exit(2); }
