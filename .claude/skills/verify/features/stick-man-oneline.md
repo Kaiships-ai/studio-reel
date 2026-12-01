@@ -96,3 +96,14 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   in 30 % and orbits 12 deg (`PLACE_MOVE`, `H2.flight` glide 0 and arc); interior wides stay under the walls' top. Places
   meet on a plain cut or a 6 / 12 frame dissolve instead of the whip; `--dof` sets the lens blur of every shot. Proof:
   `layergate.mjs` and `voidgate.mjs` on the draft, a strip at a place change, and the shots' frames: no object on a face.
+- Round 3 layers (P1q r3, all opt-in with the world or hero layers): `clutter` fills each world with many small things of its
+  own (`kit/sets/clutter.js`: wall frames, shelves, desk tops, grass, rubble, stalls; a ring of low things round each hero;
+  far ridges and skylines outdoors), never over 0.35 m between the camera and the lead; `palette` puts the mood worlds on one
+  film palette (`LOOKS_FILM`: shade, haze and grade shadow moved toward `FILM`) and lights each place brighter or darker by its
+  key (`KEY`: sun, sky and fill; never a grade on the picture), saturation down to rick's, and writes `bible.json`;
+  `establish` opens each place on a high wide (1.8 s) unless its first view is already wide; `hero1` builds the reel's one
+  hero finer (a clock: turned brass, a painted dial, a ticking second hand, ~27k triangles) with its own key and rim light on
+  only through its insert; `jobs` dresses the crowd in uniforms (`CROWDS.uniforms`, every look still from the fits table);
+  `hook` gives the first line the reel's hero and opens on a close of it. The void pass now also counts the objects and
+  meshes in view per frame (`objs` in `review/void.json`). Proof: `voidgate.mjs` (0 runs) and the objects per frame against
+  the draft without the layers, a strip of each place, the hero insert frames.

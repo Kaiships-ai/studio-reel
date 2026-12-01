@@ -37,9 +37,9 @@ void main(){
   #endif
   vec4 wp = modelMatrix * p; vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
-const F = `uniform float cls, oid; varying vec3 vW; void main(){ gl_FragColor = vec4(oid < 0.0 ? vW : vec3(oid, 0.0, 0.0), cls + (gl_FrontFacing ? 0.0 : 0.5)); }`;
+const F = `uniform float cls, oid, oid2; varying vec3 vW; void main(){ gl_FragColor = vec4(oid < 0.0 ? vW : vec3(oid, oid2, 0.0), cls + (gl_FrontFacing ? 0.0 : 0.5)); }`;
 const mats = new Map();
-const idMat = (cls, side, oid = -1) => { const k = cls + ':' + side + ':' + oid; if (!mats.has(k)) mats.set(k, new THREE.ShaderMaterial({ uniforms: { cls: { value: cls }, oid: { value: oid } }, vertexShader: V, fragmentShader: F, side })); return mats.get(k); };
+const idMat = (cls, side, oid = -1, oid2 = 0) => { const k = cls + ':' + side + ':' + oid + ':' + oid2; if (!mats.has(k)) mats.set(k, new THREE.ShaderMaterial({ uniforms: { cls: { value: cls }, oid: { value: oid }, oid2: { value: oid2 } }, vertexShader: V, fragmentShader: F, side })); return mats.get(k); };
 const box = new THREE.Box3(), sz = new THREE.Vector3();
 const stickOf = o => { for (let p = o; p; p = p.parent) if (p.userData?.stick) return p; return null; };
 const classOf = o => {
@@ -66,7 +66,15 @@ function footprint(list) {
     for (let i = Math.max(0, Math.floor((a - NEAR - x0) / CELL)); i <= Math.min(nx - 1, Math.floor((c + NEAR - x0) / CELL)); i++) g[j * nx + i] = 1;
   grid = { x0, y0, nx, ny, g }; gridKey = key; return grid;
 }
-const buf = new Float32Array(W * H * 4), bufD = new Float32Array(W * H * 4), bufF = new Float32Array(W * H * 4);
+const buf = new Float32Array(W * H * 4), bufD = new Float32Array(W * H * 4), bufF = new Float32Array(W * H * 4), bufO = new Float32Array(W * H * 4);
+// objects in view: an object counts when OBJ_PX of the frame shows it unfogged (0.03 %: 4 px at 90x160)
+const OBJ_PX = 0.0003, oMats = new WeakMap();
+const objMat = (o, cls, side, oid, oid2) => { let m = oMats.get(o); if (!m || m.side !== side) { m = new THREE.ShaderMaterial({ uniforms: { cls: { value: cls }, oid: { value: 0 }, oid2: { value: 0 } }, vertexShader: V, fragmentShader: F, side }); oMats.set(o, m); }
+  m.uniforms.cls.value = cls; m.uniforms.oid.value = oid; m.uniforms.oid2.value = oid2; return m; };
+// the scene is Scene > an act's group > (a set's root group with its pieces and walls | a placed prop | a figure): a container
+// is the act's group or a set's root (a plain group straight under the act's group, flagged noInk, with over 8 children)
+const isBox = q => !q.parent || q.type === 'Scene' || q.parent.type === 'Scene' || (q.parent.parent?.type === 'Scene' && q.isGroup && q.userData?.noInk && q.children.length > 8);
+const objOf = o => { let p = o; while (p.parent && !isBox(p.parent)) p = p.parent; return p; };
 const NEAR_K = 0.65, FAR_K = 1.5, FLOOR_Z = 0.12;
 const ray = new THREE.Vector3();
 function pass(list, double) {
@@ -87,7 +95,14 @@ window.__void = f => {
     const r = stickOf(x.o); let i = figs.indexOf(r); if (i < 0) { figs.push(r); i = figs.length - 1; } x.o.material = idMat(6, side, i); }
   renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
   renderer.readRenderTargetPixels(rt, 0, 0, W, H, bufF);
-  for (const x of list) x.o.material = x.m; for (const o of hidden) o.visible = true;
+  // objects in view (P1q r3, set dressing): every mesh but the sky and the figures drawn with its object's index (an object = the
+  // top group under the scene or under a set's root group: a placed prop, a dress piece, a wall), and with its own mesh index
+  const objs = new Map(); let meshK = 0;
+  for (const x of list) { const side = (Array.isArray(x.m) ? x.m[0] : x.m)?.side ?? THREE.FrontSide; if (x.cls === 1 || x.cls === 6) { x.o.visible = x.cls !== 1; x.o.material = idMat(x.cls, side, 0); continue; }
+    const r = objOf(x.o); if (!objs.has(r)) objs.set(r, objs.size + 1); x.o.material = objMat(x.o, x.cls, side, objs.get(r), ++meshK); }
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, bufO);
+  for (const x of list) { x.o.material = x.m; x.o.visible = true; } for (const o of hidden) o.visible = true;
   scene.background = bg; scene.fog = fog; renderer.autoClear = ac;
   const G = footprint(list), air = reel.stage.passes.air.uniforms, cp = camera.position;
   const k = air.k.value, near = air.near.value, scale = air.scale.value;
@@ -124,11 +139,16 @@ window.__void = f => {
     else if (d <= FAR_K * dm) midN++;
     else { const a = k * (1 - Math.exp(-Math.max(0, d - near) / scale)); if (1 - (1 - fogAt(d)) * (1 - a) <= FADE && Math.floor(c) !== 2) farN++; }
   }
+  const oPx = new Map(), mPx = new Map();
+  for (let p = 0; p < n; p++) { const v = bufO[4 * p], c = bufO[4 * p + 3]; if (c < 0.5 || Math.floor(c) === 1 || Math.floor(c) === 6 || v < 1) continue;
+    const d = dOf(p), a = k * (1 - Math.exp(-Math.max(0, d - near) / scale)); if (1 - (1 - fogAt(d)) * (1 - a) > FADE) continue;
+    const oi = Math.round(v), mi = Math.round(bufO[4 * p + 1]); oPx.set(oi, (oPx.get(oi) || 0) + 1); mPx.set(mi, (mPx.get(mi) || 0) + 1); }
+  const minPx = Math.max(1, OBJ_PX * n), objN = [...oPx.values()].filter(v => v >= minPx).length, meshN = [...mPx.values()].filter(v => v >= minPx).length;
   const fw = new THREE.Vector3(); camera.getWorldDirection(fw);
   let who; if (WHO) { const t = {}; for (let p = 0; p < n; p++) { const cd = bufD[4 * p + 3]; if (Math.floor(cd) === 4 && cd % 1 >= 0.5) { const o = list[Math.round(bufD[4 * p])]?.o; const nm = o ? `${o.name || o.type}<${o.parent?.name || ''}<${o.parent?.parent?.name || ''} ${o.geometry?.type}` : '?'; t[nm] = (t[nm] || 0) + 1; } }
     who = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 5); }
   return { f, sky: r4(sky), fog: r4(fogged), bare: r4(bare), back: r4(back), void: r4(sky + fogged + bare), cam: [+cp.x.toFixed(1), +(-cp.z).toFixed(1), +cp.y.toFixed(1)],
-    layers: { near: r4(nearN), mid: r4(midN), far: r4(farN), depth: dm != null ? +dm.toFixed(2) : null, figH, figCut, figs: per.filter(q => q.n >= 0.003 * n).length },
+    layers: { near: r4(nearN), mid: r4(midN), far: r4(farN), depth: dm != null ? +dm.toFixed(2) : null, figH, figCut, figs: per.filter(q => q.n >= 0.003 * n).length }, objs: { n: objN, meshes: meshN },
     eye: [+cp.x.toFixed(3), +(-cp.z).toFixed(3), +cp.y.toFixed(3), +fw.x.toFixed(4), +(-fw.z).toFixed(4), +fw.y.toFixed(4)], ...(who ? { who } : {}) };
 };
 window.__voidReady = true;

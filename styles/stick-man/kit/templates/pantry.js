@@ -46,7 +46,8 @@ export const ROLE_ABOUT = { everyman: 'the ordinary lead (cardigan or sweater)',
 export const ROLE_NAMES = Object.keys(ROLE_ABOUT);
 export const CROWDS = { street: ['neighbour', 'police', 'friend', 'student', 'office', 'nurse', 'worker', 'chef'],   // round 1: a street holds uniforms and hats too (a silhouette reads at a glance)
   office: ['office', 'manager', 'office', 'friend'], hospital: ['doctor', 'nurse', 'medic', 'nurse'],
-  police: ['police', 'police', 'office'], kitchen: ['chef', 'florist', 'chef'], school: ['student', 'student', 'friend'], site: ['builder', 'builder', 'worker'], airport: ['pilot', 'office', 'friend', 'neighbour'] };
+  police: ['police', 'police', 'office'],
+  uniforms: ['police', 'nurse', 'chef', 'student', 'builder', 'doctor', 'pilot', 'manager'], /* jobs layer (P1q r3): a crowd whose every job reads from its clothes */ kitchen: ['chef', 'florist', 'chef'], school: ['student', 'student', 'friend'], site: ['builder', 'builder', 'worker'], airport: ['pilot', 'office', 'friend', 'neighbour'] };
 // the lead's role from the line's words (first match), else everyman; the people beside the lead take these in turn
 export const ROLE_WORDS = [['medic', /\b(doctor|nurse|hospital|surgeon|medic)/i], ['office', /\b(office|boss|job|desk|meeting|coworker|work day)/i], ['worker', /\b(builder|construction|factory|plumber|mechanic)/i]];
 export const OTHERS = ['neighbour', 'office', 'medic', 'worker'];

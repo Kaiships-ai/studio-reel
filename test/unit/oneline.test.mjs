@@ -373,3 +373,24 @@ test('place layer, --join, --dof (world r2): an object at the lens through its o
   const F = H2.flight(shots, 0, 59, PLACE_MOVE); assert.deepEqual(F[30].cam.pos, shots[1].cam.pos, 'a cut lands on the shot');
   assert.ok(Math.abs(F[29].cam.pos[0]) > 0.1, 'the first shot orbits sideways as it pushes');
 });
+
+test('round 3 layers (opt-in, P1q r3): clutter, palette (+ bible), establish, hero1, hook each change only their own part; without them the draft is byte for byte the same', async () => {
+  const { LOOKS_MOOD, LOOKS_FILM, KEY, WORLD_NAMES } = await import('../../styles/stick-man/kit/templates/worlds.js');
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = i === 4 ? 'care-home/wall-clock' : 'street/bench'; l.insert = true; l.others = 0; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'mood'], base = buildFilm(structuredClone(P), words(P), 'w', 30, L);
+  const C = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'clutter']);
+  assert.ok(C.data.every(d => d.setOpts.clutter === true) && base.data.every(d => !('clutter' in d.setOpts)), 'clutter: a set option only with its layer');
+  assert.equal(C.files['reel.js'].replace(/,\n\s*"clutter": true/g, ''), base.files['reel.js'], 'clutter adds only the set option');
+  const Pa = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'palette']);
+  assert.match(Pa.files['reel.js'], /import \{ LOOKS_FILM as LOOKS \}/); assert.ok(Pa.files['bible.json'] && !base.files['bible.json'], 'the bible only with palette');
+  assert.deepEqual(JSON.parse(Pa.files['bible.json']).places.map(p => p.place), Pa.acts.map(A => A.state));
+  for (const k of WORLD_NAMES) { assert.equal(LOOKS_FILM[k].grade.exp, LOOKS_MOOD[k].grade.exp, `${k}: brightness by light, never by the grade's exposure`); assert.ok(LOOKS_FILM[k].grade.sat < 1, k);
+    if ((KEY[k] ?? 1) > 1) assert.ok(LOOKS_FILM[k].light.power > LOOKS_MOOD[k].light.power, `${k}: a day key is up`); if ((KEY[k] ?? 1) < 1) assert.ok(LOOKS_FILM[k].light.hemi < LOOKS_MOOD[k].light.hemi, `${k}: a night sky is down`); }
+  const H = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'hero1']), h1 = H.data.map(d => d.setOpts.hero1).filter(Boolean);
+  assert.equal(new Set(h1.map(h => h.name)).size, 1, 'one hero a reel'); assert.ok(h1.every(h => h.frames[1] > h.frames[0]));
+  const E = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'establish']);
+  E.data.forEach((d, i) => { const c = d.direct[0].cam, b = base.data[i].direct[0].cam, wide = Math.hypot(c.pos[0] - c.aim[0], c.pos[1] - c.aim[1]); assert.ok(wide >= 8 || JSON.stringify(c) === JSON.stringify(b), `act ${i} opens wide or was already wide`); });
+  const K = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'hook']), k0 = K.data[0];
+  assert.equal(k0.setOpts.hero1?.frames[0], k0.frames[0], 'the hook: the first act holds the hero from its first frame');
+  assert.ok(k0.setOpts.heroes.some(h => h[0] === k0.setOpts.hero1.name), 'the hero stands in the first place');
+});

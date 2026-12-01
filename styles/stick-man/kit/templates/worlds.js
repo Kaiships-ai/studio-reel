@@ -62,3 +62,21 @@ export const LOOKS_MOOD = Object.fromEntries(Object.entries(WORLDS).map(([k, w])
 // the rim light each world's set adds with the mood layer: colour and power (a directional light from behind and above)
 export const RIM = { home: [[1.0, 0.7, 0.42], 1.6], city: [[0.55, 0.75, 1.0], 2.0], office: [[1.0, 0.92, 0.8], 1.4], nature: [[1.0, 0.72, 0.4], 2.2],
   hall: [[1.0, 0.78, 0.5], 1.8], ruins: [[1.0, 0.55, 0.28], 2.2], rooftop: [[1.0, 0.55, 0.65], 1.8] };
+// palette layer (P1q round 3, rank 4 "colour script"): one film palette over the mood worlds. Rick's places differ in light
+// (hall, square, gate) but share one palette (red, gold, blue, warm shade); ours were seven unrelated grades. Each world keeps its
+// own key (sun colour and power, practicals) and moves its shade tint, sky, ground, haze and grade shadow FILM_K of the way to
+// the film's: a warm plum shade, an amber haze, a gold-white lit side.
+export const FILM = { shade: [0.46, 0.4, 0.66], lit: [1.08, 0.98, 0.84], sky: [0.56, 0.56, 0.78], ground: [0.5, 0.34, 0.24], haze: [0.86, 0.62, 0.42], shadow: [0.12, 0.06, 0.14], fill: [1.0, 0.72, 0.5] };
+export const FILM_K = 0.55;
+const mix = (a, b, k = FILM_K) => a.map((v, i) => +(v + (b[i] - v) * k).toFixed(3));
+// rickwhy (01/12): rick's places swing from dark to bright (p90-p10 of the frames' mean grey 76, ours 55) at a calmer saturation (HSV
+// S 106, ours 135). So each place is LIT brighter or darker by its key (KEY: the sun and lamps x k, the sky and fill x k for a
+// night place), never graded; only the grade's saturation comes down (SAT)
+export const KEY = { office: 1.9, nature: 1.8, hall: 1.2, ruins: 1.1, rooftop: 0.7, home: 0.55, city: 0.5 };
+export const SAT = { city: 0.68, home: 0.72, rooftop: 0.72 }, SAT_DAY = 0.8;
+const filmy = (k, { look, light, grade, haze }) => { const K = KEY[k] ?? 1, dim = K < 1 ? K : 1;   // a day place: the sun, sky and fill up; a night place: the sky and fill down, its lamps a little up
+  return { look, haze: { ...haze, color: mix(haze.color, FILM.haze) },
+    grade: { ...grade, sat: SAT[k] ?? SAT_DAY, shadow: { ...grade.shadow, c: mix(grade.shadow.c, FILM.shadow) } },
+    light: { ...light, power: +(light.power * K).toFixed(3), lamp: +(light.lamp * Math.min(1.25, Math.max(1, 1 / K))).toFixed(3), hemi: +(light.hemi * (K < 1 ? 0.8 * K : Math.min(1.4, K))).toFixed(3), fillPower: +(light.fillPower * (K < 1 ? dim : Math.min(1.4, K))).toFixed(3),
+      shade: mix(light.shade, FILM.shade), lit: mix(light.lit, FILM.lit), sky: mix(light.sky, FILM.sky), ground: mix(light.ground, FILM.ground), fill: mix(light.fill, FILM.fill) } }; };
+export const LOOKS_FILM = Object.fromEntries(Object.entries(LOOKS_MOOD).map(([k, w]) => [k, filmy(k, w)]));

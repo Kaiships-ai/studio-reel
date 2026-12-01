@@ -10,7 +10,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as H2 from '#kit/templates/h2.js';
-import { WORLDS, WORLD_NAMES, EXTRAS, LOOKS_MOOD } from '#kit/templates/worlds.js';
+import { WORLDS, WORLD_NAMES, EXTRAS, LOOKS_MOOD, FILM, KEY } from '#kit/templates/worlds.js';
 import { propNames, resolveProp } from '#kit/props/catalog.js';
 import { ROLES, OTHERS, roleOf, rows as filmRows, ROLE_NAMES, ROLE_ABOUT, CROWDS } from '#kit/templates/pantry.js';
 import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
@@ -158,6 +158,13 @@ export const DOFS = { off: { gain: 0 }, light: { gain: 0.35, band: [0.8, 1.3] },
 // 1 m out is 0.8 m up, so anything lower stands under the frame (measured 01/12: crates and hydrants gave 30 % of frames a near layer)
 export const INSERT_FG = { home: 'care-home/lamp-round-floor', office: 'care-home/lamp-round-floor' };   // an insert's near object: a thin one (a pole, a stand)
 export const SILL_FG = { home: 'care-home/lounge-chair', office: 'office/office-chair', city: 'street/crowd-pen', ruins: 'street/construction-barrier', nature: 'street/cart', hall: 'street/crowd-pen', rooftop: 'street/barrier-fixed' };
+// clutter layer (P1q r3): the object at the lens belongs to its world (round 2's review: "a floor lamp in the forest"); a
+// `piece:<kind>` is a kit/sets/dress.js piece (kit/sets/worlds.js builds it), its size in PIECE_DIMS
+export const PIECE_DIMS = { tree: [0.45, 0.45, 6.2], pine: [1.8, 1.8, 3.4], bush: [1.9, 1.1, 0.9] };   // a tree at the lens is built 1.6x: its trunk (the crown starts 3.8 m up, over the frame's top)
+export const FG_WORLD = { nature: ['piece:tree', 'piece:tree', 'piece:tree'], ruins: ['street/street-light', 'street/traffic-light', 'street/street-light-2'], city: ['street/street-lamp', 'street/traffic-light', 'street/ad-board'],
+  office: ['office/coat-rack-standing', 'supermarket/shelf-end-cap', 'office/houseplant'], home: ['care-home/lamp-round-floor', 'office/coat-rack-standing', 'office/houseplant'],
+  hall: ['supermarket/glass-cabinet', 'office/houseplant', 'care-home/lamp-round-floor'], rooftop: ['street/street-lamp', 'office/houseplant', 'street/street-light-2'] };
+export const SILL_WORLD = { ...SILL_FG, nature: 'piece:bush' }, INSERT_WORLD = { ...INSERT_FG, nature: 'piece:tree', ruins: 'street/street-light-2', city: 'street/street-light-2' };
 export const FG_PROPS = { home: ['care-home/lamp-round-floor', 'office/coat-rack-standing', 'supermarket/glass-cabinet'], city: ['street/street-lamp', 'care-home/lamp-round-floor', 'care-home/lamp-round-floor'],
   office: ['office/coat-rack-standing', 'supermarket/shelf-end-cap', 'care-home/lamp-round-floor'], nature: ['street/street-lamp', 'care-home/lamp-round-floor', 'office/coat-rack-standing'],
   hall: ['care-home/lamp-round-floor', 'supermarket/glass-cabinet', 'office/coat-rack-standing'], ruins: ['care-home/lamp-round-floor', 'street/street-lamp', 'care-home/lamp-round-floor'],
@@ -195,12 +202,13 @@ export function wordFrame(words, id, word, a, fps = 30) {
 
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
+const EST_F = 54, HOOK_F = [36];   // establish: a place's opening wide, 1.8 s (rick's square wide f450-505); hook: the hero close for 1.2 s, then the line's own views (3 views in 5 s)
 export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null } = {}) {   // join (world r2): how places meet, cut|d6|d12 (null: as before); dof: the lens blur on every shot, off|light|rick (null: as before)
   if (join && JOINS[join] == null) throw new Error(`--join: ${Object.keys(JOINS).join(', ')}`);
   if (dof && !DOFS[dof]) throw new Error(`--dof: ${Object.keys(DOFS).join(', ')}`);   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
-  const FG = WL && T.has('place') && T.has('camera');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
+  const FG = WL && T.has('place') && T.has('camera'), CLT = WL && T.has('clutter');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
   const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
   const ONE = one && WL && T.has('camera');   // one world (--world one): the spots of one city, one flight (kit/templates/oneworld.js)
@@ -208,6 +216,12 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   if (ONE) oneNorm(plan);   // pantry (P1q): the people are person()s of the Quầy's parts; H2.1's skyline and bank in the worlds
   const SH = { lead: 0, ins: 0, prev: null, ...(WL && T.has('place') ? { place: true } : {}) }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
   if (HL) heroNorm(plan);
+  // hero1 layer (P1q r3, rank 3): the reel's one hero prop, the hero of its longest still line with an insert (rick: one hero, many
+  // close shots); hook layer (rickwhy 01/12: rick opens with 3 shots in 5 s, one a close on the hero): the first line holds it too
+  const LF0 = lineFrames(plan, words, fps).lines, stillIns = HL ? plan.lines.filter(l => l.insert !== false && !MOVES[l.action] && l.hero).sort((p, q) => (LF0[q.id][1] - LF0[q.id][0]) - (LF0[p.id][1] - LF0[p.id][0])) : [];
+  const HERO1 = (T.has('hero1') || T.has('hook')) && stillIns[0] ? heroOf(stillIns[0].hero) : null, HOOK = HERO1 && T.has('hook') ? plan.lines[0].id : null;
+  if (HOOK) plan.lines[0] = { ...plan.lines[0], hero: stillIns[0].hero };
+  if (T.has('jobs') && plan.cast?.crowd && plan.cast.crowd !== 'none') plan.cast = { ...plan.cast, crowd: 'uniforms' };   // jobs layer (P1q r3, rank 6): every crowd member in a uniform that reads
   const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
   for (const l of plan.lines) worldOthers[l.world] = Math.max(worldOthers[l.world] || 0, Math.min(2, l.others || 0));
   const heroes = [];   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
@@ -275,13 +289,31 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const acts = [];
   for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); if (RL && l.crowd === true && plan.cast.crowd !== 'none') acts.at(-1).crowd = true; }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
+  // establish and hook layers (P1q r3): views put into the act's shot list (so the place layer's object at the lens, the dressing's
+  // keep-out and the flight all see them): every place opens on a wide (EST_F frames, high, the whole set behind the lead) unless
+  // its first view is already one (8 m or more from what it looks at); the hook opens the reel on a close of its hero
+  for (const A of acts) { if (!T.has('camera')) break;
+    const ds = direct.filter(d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1]), d0 = ds[0], end = ds[1]?.at.f ?? A.frames[1] + 1;
+    if (!d0 || d0.at.f !== A.frames[0]) continue;
+    const lead = anim.find(q => q.f >= A.frames[0] && q.f <= A.frames[1]), k = direct.indexOf(d0);
+    if (HOOK && A.lines.includes(HOOK)) { const h = heroes.find(q => q[5] === HOOK && q[0] === HERO1), f1 = A.frames[0] + HOOK_F[0];
+      if (h && end - f1 >= 15) { const [hx, hy, hz] = h.slice(1, 4);
+        direct.splice(k, 0, { at: { f: A.frames[0] }, b: f1, still: 0, intent: 'insert hook', why: `${HOOK} · hook: the hero first`, cut: 'cut', cam: { pos: [r2(hx - 0.2), r2(hy - 0.8), r2(hz + 0.42)], aim: [r2(hx), r2(hy), r2(hz + 0.27)], lens: 35 } });
+        d0.at = { f: f1 }; continue; } }
+    if (!T.has('establish') || d0.track) continue;
+    const c = d0.cam, far = Math.hypot(c.pos[0] - c.aim[0], c.pos[1] - c.aim[1]) >= 8, x = lead ? lead.pos[0] : 0;
+    if (!far && end - A.frames[0] >= EST_F + 30) { direct.splice(k, 0, { at: { f: A.frames[0] }, b: A.frames[0] + EST_F, still: 0, intent: 'establish', why: `${A.lines[0]} · establish ${A.state}`, cut: 'cut', cam: { pos: [r2(x + 1.2), -9.0, 3.0], aim: [r2(x + 1.2), 3.0, 1.3], lens: 24 } }); d0.at = { f: A.frames[0] + EST_F }; }
+  }
+  // hero1 layer (P1q r3, rank 3): the reel's one hero prop, the longest insert of at least 2 s (else the longest): built finer, its own light
+  const hero1Of = A => { if (!HERO1) return null; if (HOOK && A.lines.includes(HOOK)) return { name: HERO1, frames: [A.frames[0], A.frames[0] + HOOK_F[0]] };
+    const q = promises.find(q => q.kind === 'prop' && q.name === HERO1 && A.lines.includes(q.line)); return q ? { name: HERO1, frames: q.frames } : null; };
   const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
   // pantry layer: the world's rows of a film we made (kit/templates/pantry.js rows), only those whose file is here (film folders are git-ignored)
   const backdrop = A => { const rows = pantry ? filmRows(pantry, A.state).filter(r => fs.existsSync(path.join(ROOT, r.file))).map(({ piece, at, rot, tint }) => ({ piece, at, rot, tint })) : [];
     return rows.length ? { rows, tint: [1, 1, 1] } : null; };
   const heroOpt = q => BL && dropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
   const heroesOf = A => [...heroes.filter(q => A.lines.includes(q[5])).map(heroOpt), ...(FG ? fgOf(A).map(q => [...q.slice(0, 5), { during: q[5] }]) : [])];
-  const setOpts = A => WL ? { world: A.state, ...(heroesOf(A).length ? { heroes: heroesOf(A) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
+  const setOpts = A => WL ? { world: A.state, ...(heroesOf(A).length ? { heroes: heroesOf(A) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(WL && T.has('clutter') ? { clutter: true } : {}), ...(hero1Of(A) ? { hero1: hero1Of(A) } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // beat layer: where the dressing never goes in an act: [x, y, r] round the lead's spots, the people beside the lead, each hero and
   // every camera that frames the act (so no camera stands in a prop and nothing stands between it and the lead)
@@ -299,11 +331,12 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   // shot's line to its subject nor within 0.7 m of a camera of the act; an insert keeps its hero as its near layer
   const fgMemo = new Map();
   const fgOf = A => { if (fgMemo.has(A)) return fgMemo.get(A);
-    const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA), out = [], list = FG_PROPS[A.state] || FG_PROPS.city;
+    const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA), out = [], list = (CLT ? FG_WORLD : FG_PROPS)[A.state] || FG_PROPS.city, INS = CLT ? INSERT_WORLD : INSERT_FG, SILL = CLT ? SILL_WORLD : SILL_FG;
     // what stands where and when: every actor's keys (held to its next key), the act's heroes all through it
     const keyed = Object.entries({ you: anim, ...(extras(A).anim || {}) }).flatMap(([id, ks]) => [...ks].sort((p, q) => p.f - q.f).flatMap((q, i, a) => [q.pos, q.to].filter(Boolean).map(p => ({ p, f0: q.f, f1: a[i + 1]?.f ?? A.frames[1], crowd: /^c\d+$/.test(id) }))));
     const busy = [...keyed, ...heroes.filter(q => A.lines.includes(q[5])).map(q => ({ p: [q[1], q[2]], f0: A.frames[0], f1: A.frames[1] }))];
     ds.forEach((d, k) => {
+      if (d.intent === 'establish') return;   // a high wide: an object at its lens would fill it (a tree's crown at 3 m)
       const ins = /insert|macro/.test(d.intent || '');   // an insert: the object stands half way to the hero
       const win = [d.at.f, ds[k + 1]?.at.f ?? A.frames[1] + 1];
       // the camera's pose at share h of the shot (PLACE_MOVE: the push and the orbit, H2.flight): placed for the middle, kept clear at the start,
@@ -312,7 +345,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
         return [Q[0] + (m[0] - Q[0]) * Math.cos(ang) - (m[1] - Q[1]) * Math.sin(ang), Q[1] + (m[0] - Q[0]) * Math.sin(ang) + (m[1] - Q[1]) * Math.cos(ang), m[2]]; };
       const P = poseAt(0.5), poses = [poseAt(0), P, poseAt(1)], D = Math.hypot(Q[0] - P[0], Q[1] - P[1]); if (D < (ins ? 0.6 : 1.2)) return;
       const u = [(Q[0] - P[0]) / D, (Q[1] - P[1]) / D], r = [u[1], -u[0]], t0 = ins ? 0.45 * D : Math.min(1.3, Math.max(0.8, D / 3.5)), th = 18 / (d.cam.lens || 35) * (9 / 16);
-      const name = ins ? INSERT_FG[A.state] || 'care-home/lamp-round-floor' : list[k % list.length], [w, dp] = propDims(name), rad = Math.max(w, dp) / 2;
+      const name = ins ? INS[A.state] || 'care-home/lamp-round-floor' : list[k % list.length], [w, dp] = propDims(name), rad = Math.max(w, dp) / 2;
       const sides = A.people ? [-1, 1] : k % 2 ? [1, -1] : [-1, 1];
       for (const [sd, t] of sides.flatMap(x => ins ? [[x, t0], [x, t0 * 0.7]] : [[x, t0], [x, t0 * 0.75], [x, t0 * 1.3]])) {
         const off = sd * 0.6 * th * t, at = [r2(P[0] + u[0] * t + r[0] * off), r2(P[1] + u[1] * t + r[1] * off)];
@@ -327,7 +360,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       if (ins || out.at(-1)?.[5] === win) return;
       // else a low wide one across the frame's bottom (a sill: a railing, a chair back, a barrier), its top a fifth of the way up the
       // frame, under every shoulder on screen (rick's foreground table and railings)
-      const sill = SILL_FG[A.state] || 'street/construction-barrier', sh = propDims(sill)[2], tv = 18 / (d.cam.lens || 35), Z = P[2];
+      const sill = SILL[A.state] || 'street/construction-barrier', sh = propDims(sill)[2], tv = 18 / (d.cam.lens || 35), Z = P[2];
       const pitch = Math.atan2(Q[2] - Z, D), den = Math.tan(0.6 * Math.atan(tv) - pitch), ts = den > 0.05 ? (Z - sh) / den : -1;
       if (!(ts > 0.5 && ts < 0.55 * D)) return;
       const at = [r2(P[0] + u[0] * ts + r[0] * 0.25 * th * ts), r2(P[1] + u[1] * ts + r[1] * 0.25 * th * ts)], top = (sh - Z) / ts;
@@ -339,7 +372,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   // the camera: a cut a line (the street), or one flight through the act (h2 camera layer); `b`, `still` are only for the flight
   const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
     if (!T.has('camera')) return ds.map(({ b, still, track, trackN, ...d }) => d);
-    const fl = H2.flight(ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) })), A.frames[0], A.frames[1], FG ? PLACE_MOVE : undefined);
+    const legs = ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) }));
+    const fl = H2.flight(legs, A.frames[0], A.frames[1], FG ? PLACE_MOVE : undefined);
     return dof ? fl.map(e => ({ ...e, dof: DOFS[dof] })) : fl; };
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
@@ -453,8 +487,11 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   if (CL) CAST = castOf(plan, OUT.flatMap((A, i) => Object.entries(outData(A, i).anim)), RL ? roleById(plan, acts, ONE) : null, { stand: RL });
   const people = CAST ? personHead(CAST) : '';
   const act = (A, i) => JSON.stringify(outData(A, i), null, 1).replace(/^\{/, `{\n ${look(A)},`);
-  const LOOKS_IMPORT = WL && T.has('mood') ? 'LOOKS_MOOD as LOOKS' : 'LOOKS';   // mood layer (round 5): a strong key, a rim, lens blur on close shots
+  const LOOKS_IMPORT = WL && T.has('mood') ? (T.has('palette') ? 'LOOKS_FILM as LOOKS' : 'LOOKS_MOOD as LOOKS') : 'LOOKS';   // palette layer (P1q r3): one film palette over the mood worlds   // mood layer (round 5): a strong key, a rim, lens blur on close shots
   files['reel.js'] = `${head}import '/styles/stick-man/kit/fx/make.js';\nimport { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\n${people}export const CUTS = ${JSON.stringify([...plan.lines.map(l => LF[l.id][0]), end])};\nexport default ${act(OUT[0], 0)};\n`;
+  // palette layer (P1q r3, rank 5 "worldbuilding"): the reel's world bible, what every place shares and how each is lit
+  if (WL && T.has('palette')) files['bible.json'] = JSON.stringify({ title: plan.title, era: 'today, the morning everyone vanished', architecture: 'one modern city and its edges: towers of glass and brick, a park, streets, flats',
+    palette: { shade: FILM.shade, lit: FILM.lit, haze: FILM.haze, accent: 'warm practicals (lamps, fires, neon) in every place' }, hero: HERO1, places: acts.map(A => ({ place: A.state, about: WORLDS[A.state]?.about, key: KEY[A.state] ?? 1, frames: A.frames })) }, null, 1) + '\n';
   if (OUT.length > 1) files['reel2.js'] = `${head}import { ${LOOKS_IMPORT} } from '${LOOKS_FROM}';\n${people}export default { frames: ${JSON.stringify([OUT[1].frames[0], end])}, lines: ${JSON.stringify(OUT.slice(1).flatMap(A => A.lines))}, acts: [${OUT.slice(1).map((A, i) => act(A, i + 1)).join(', ')}] };\n`;
   const storyboard = { film: slug, fps, scenes: [], shots: [], last: end,
     lines: plan.lines.map(l => ({ id: l.id, see: l.see, set: WL ? `world-${l.world}` : `street-${l.time}`, size: l.size, act: { you: [l.action] }, must_show: promises.filter(p => p.line === l.id) })) };
@@ -562,7 +599,7 @@ export function heroOf(name) {
   return hit || HERO_SIGN;
 }
 /** [w, d, h] in metres: a .glb prop's box (the importer scaled it to metres), a built one's own size */
-export function propDims(name) { const r = resolveProp(name); return r.source === 'glb' ? r.entry.hi.map((h, i) => +(h - r.entry.lo[i]).toFixed(3)) : r.entry.size.slice(0, 3); }
+export function propDims(name) { if (String(name).startsWith('piece:')) return PIECE_DIMS[name.slice(6)].slice(); const r = resolveProp(name); return r.source === 'glb' ? r.entry.hi.map((h, i) => +(h - r.entry.lo[i]).toFixed(3)) : r.entry.size.slice(0, 3); }
 /** place a line's hero to the lead's left (0.9 m clear: the glide to its insert passes >= 1.5 m from the lead's head), front edge level
  *  with the lead, each next one further left (wo.left): { name, at, h, w, d } */
 function placeHero(l, at, wo, heroes) {
