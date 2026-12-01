@@ -125,3 +125,28 @@ test('a registry rule turned off is a loosening: it fails without Kai\'s row; ba
   const gone = { ...pinned }; delete gone[SW];
   assert.deepEqual(ledgerFaults(base, gone, []), []);
 });
+
+test('a switch the base never pinned counts as on: turning a rule off and running --write still fails without Kai\'s row (review 2 probe)', () => {
+  const SW = 'rules/low-camera.json#/on', noPin = { ...pinned }; delete noPin[SW];
+  const base = relock(noPin);
+  assert.deepEqual(ids(ledgerFaults(base, { ...noPin, [SW]: false }, [])), [SW], 'low-camera off on a branch whose base lacks the pin');
+  assert.deepEqual(ledgerFaults(base, { ...noPin, [SW]: true }, []), [], 'a new rule that is on only adds a check');
+  assert.deepEqual(ledgerFaults(base, { ...noPin, [SW]: false }, [{ limit: SW, from: true, to: false, page, by: 'Kai' }]), []);
+});
+
+test('a repo copy whose base pins no switch: low-camera on:false fails against the merge base, so --write (refused on a fault) cannot pin it', () => {
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-off-'));
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: box, encoding: 'utf8', env: noGitEnv() }); assert.equal(r.status, 0, r.stderr); };
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(box, f)), { recursive: true }); fs.writeFileSync(path.join(box, f), t); };
+  const ROOTDIR = path.resolve(path.dirname(LOCK), '../../../..');
+  for (const f of [...FILES, LOCK_REL, 'styles/stick-man/tools/gates/limits.approvals.json']) put(f, fs.readFileSync(path.join(ROOTDIR, f), 'utf8'));
+  const base = JSON.parse(fs.readFileSync(LOCK, 'utf8')); for (const k of Object.keys(base.limits)) if (k.startsWith('rules/')) delete base.limits[k];
+  put(LOCK_REL, JSON.stringify(base));   // the base branch as on main before #251: no switch pinned
+  put('styles/stick-man/rules/low-camera.json', JSON.stringify({ id: 'low-camera', on: true }));
+  git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'base');
+  put('styles/stick-man/rules/low-camera.json', JSON.stringify({ id: 'low-camera', on: false }));
+  const cur = current(box);
+  assert.equal(cur['rules/low-camera.json#/on'], false);
+  const faults = ledgerFaults(baseLock('main', box).lock, cur, []);
+  assert.deepEqual(ids(faults), ['rules/low-camera.json#/on'], '--write refuses while this fault stands, so the off switch never gets pinned');
+});

@@ -11,6 +11,8 @@
 // The registry's rule switches are limits too (review 1 of #251: cutgate skips C1-C3 when its rule is off, so turning a
 // rule off is a loosening): every styles/stick-man/rules/<id>.json pins `rules/<id>.json#/on`; on -> off needs a row by Kai,
 // as any loosening does; off -> on is tighter, and a rule file that goes away counts as on (lib/ruleon.mjs: no entry is on).
+// A switch the base branch never pinned counts as on there too, so a branch that turns a rule off and runs --write
+// still fails without the row.
 // Not pinned yet: the limits written as constants in tools/gates/*.mjs (about 47, e.g. bodylife.mjs SHAPE_CM).
 // A limit is a leaf of a limits file (a number, a string, a list item), named <file>#/<json pointer>; prose (`about`,
 // `why`, `from`, `frames` strings) is not a limit. Which way a limit loosens is LOOSER below; any other limit loosens
@@ -91,6 +93,8 @@ export function ledgerFaults(lock, cur, approvals) {
   }
   for (const [id, v] of Object.entries(cur)) {
     if (id in (lock.limits || {})) continue;
+    // a switch the base never pinned was on there (a gate reads a missing rule as on): off here is a loosening (review 2 of #251)
+    if (looserOf(id) === 'off') { if (v === false && !approved(approvals, id, true, false)) fault(id, `rule turned off (its gate stops checking it), and the base branch has it on: ${ASK}`); continue; }
     if (GROWS.some(p => id.startsWith(p)) && !approved(approvals, id, null, v)) fault(id, `new ${key(v)}, and a new entry here lets more pass: ${ASK}`);
   }   // any other new limit only adds a check: the tree's lock pins it (treeFaults)
   return out;
