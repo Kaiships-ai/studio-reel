@@ -244,10 +244,7 @@ const DRESS = {
   },
   // SH160: the night town painted beyond the bars
   bars(K) {
-    let st = null; K.root.traverse(x => { const p = x.geometry?.parameters; if (x.isMesh && x.geometry.type === 'CylinderGeometry' && Math.abs(p.radiusTop - 1.5) < 1e-6 && Math.abs(p.height - 1) < 1e-6) { st = x.material; x.visible = false; } });
-    if (st) { const sp = new THREE.Shape(); sp.moveTo(-1.5, 5.25); sp.lineTo(1.5, 5.25); sp.lineTo(1.5, 4.2); sp.absarc(0, 4.2, 1.5, 0, Math.PI * 0.5, false); sp.lineTo(0, 5.25); sp.lineTo(-1.5, 5.25);
-      const sp2 = new THREE.Shape(); sp2.moveTo(-1.5, 4.2); sp2.absarc(0, 4.2, 1.5, Math.PI, Math.PI * 0.5, true); sp2.lineTo(-1.5, 5.25); sp2.lineTo(-1.5, 4.2);
-      for (const shp of [sp, sp2]) { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: 1, bevelEnabled: false }), st); m.position.set(0, 0, -1); K.add(m); } }   // the arch's corners: an open round top
+    K.root.traverse(x => { const p = x.geometry?.parameters; if (x.isMesh && x.geometry.type === 'CylinderGeometry' && Math.abs(p.radiusTop - 1.5) < 1e-6 && Math.abs(p.height - 1) < 1e-6) x.visible = false; });   // the brick disc over the cell (review r1): the night range shows instead
     cardAt(K, [-10, 70, -4], 160, 34, basicCard(rangeNoFog([0.28, 0.3, 0.55], { seed: 25, peaks: 4 })), [0, -4, 2.9]);
     cardAt(K, [0, 34, 0], 70, 20, basicCard(town({ wall: [0.42, 0.44, 0.66], roof: [0.25, 0.27, 0.48], win: '#ffb45a', seed: 19, n: 40 })), [0, -4, 2.9]); mark(K); },
   // SH170: night hills painted beyond the wall walk
