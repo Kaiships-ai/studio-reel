@@ -1,0 +1,21 @@
+{
+ "about": "Assets that passed stations/accept.mjs; breakdown.mjs reads them as the pantry. Import the file into assets/props with tools/run/import_props.py.",
+ "items": [
+  {
+   "id": "accepted/M86-wall-walk-tower",
+   "cat": "set",
+   "name": "stone wall walk by a tower",
+   "words": [
+    "stone",
+    "wall",
+    "walk",
+    "tower"
+   ],
+   "era": "period",
+   "accepted": "films/rick-remix/specs/M86-wall-walk-tower.verdict.json",
+   "file": "styles/stick-man/kit/sets/outdoor-castle.js",
+   "size": null,
+   "import": "pending"
+  }
+ ]
+}

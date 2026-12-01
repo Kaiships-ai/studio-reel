@@ -1,6 +1,6 @@
 # Props: the shared catalog
 
-169 set props by one name, `<place>/<slug>`: 108 CC0 `.glb` models in `assets/props/<place>/` and 61 code-built ones
+176 set props by one name, `<place>/<slug>`: 108 CC0 `.glb` models in `assets/props/<place>/` and 68 code-built ones
 (`kit/props/built.js`, marked * below). A film never cares which kind a prop is. Code: `kit/props/catalog.js`.
 
 ## Use
@@ -104,6 +104,7 @@ A code-built prop is in `COLLIDE` like a `.glb`; its own box meshes are marked h
 | `lab` | 16 | bio-cabinet*, bunsen-burner*, chemistry-set, eyewash*, gantry*, incubator*, industrial-microscope, jars, korean-fire-extinguisher, lab-bench*, measuring-cup, potion-bottle, propane-tank, stool, tripod-stand, vintage-microscope |
 | `misc` | 18 | backpack, book, books, bottle, briefcase, cake-birthday, cardboard-box*, cardboard-boxes, crate, hand-truck, phone, plastic-thermos, plate-square, present, safe, scuba-tanks, smartphone, suit-case |
 | `office` | 17 | bookcase-open, coat-rack-standing, computer-keyboard*, computer-screen, cubicle*, desk, desk-chair, desk-fan, glass-wall*, houseplant, laptop, metal-office-desk, mug*, office-chair, printer, wall-corkboard, whiteboard* |
+| `outdoor` | 7 | bush*, fence*, grave*, hand-cart*, haystack*, laundry-line*, market-stall* |
 | `street` | 32 | ad-board, barrier-fixed, barrier-single, bench, bench-2, bouquet*, candle-jar*, candles, car-hatchback, cart, child-shoe*, construction-barrier*, crowd-pen*, dumpster, fire-hydrant, flowers, food-truck*, jar*, market-stand, police-tower*, scaffolding*, screen-truck*, standing-picture-frame, street-lamp, street-light, street-light-2, sushi-truck, taxi, traffic-cone, traffic-light, trashcan-large, truss-post |
 | `supermarket` | 18 | can-fridge, cash-register, checkout-belt*, cooler-box*, counter-straight, crate-of-tomatoes, fruit-crate, glass-cabinet*, mirror, nappy-stack*, security-camera*, shelf-end-cap*, shelf-stocked*, shelf-tall, shop-trolley*, shopping-basket*, standing-chalkboard, steel-frame-shelves |
 

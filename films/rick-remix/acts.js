@@ -11,6 +11,7 @@ import { FIX, CAP_LINE } from '/films/rick-remix/fixes.js';
 import { WAY as SET3 } from '/films/rick-remix/set3.js';
 import { CANON, CU_LENS, CU_KINDS, relens as relensTo } from '/films/rick-remix/canon.js';
 import { L2 } from '/films/rick-remix/l2.js';   // ?try=L2:1 (l2.js)
+import { ALLOUT, PEAK } from '/films/rick-remix/a1.js';   // ?try=ALLOUT:1 (a1.js)
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 // the defaults are each conflict's winner (CONFLICTS.md); ?try= overrides one
@@ -245,3 +246,15 @@ if (CANON) for (const A of [HALL, ...ACTS]) {
   A.setOpts = { ...A.setOpts, canon: true };
   A.direct = A.direct.map(x => CU_KINDS.includes(x.intent) ? { ...x, cam: relensTo(x.cam, CU_LENS), to: x.to && relensTo(x.to, CU_LENS) } : x);
 }
+
+// ---- ALLOUT lane A1 (a1.js): the outdoor worlds' per-frame pieces (the sun's rays, birds) run from one anim on every act
+if (ALLOUT) for (const A of [HALL, ...ACTS]) A.make = { ...(A.make || {}), a1anim: { kind: 'ao_anim', prop: 'a1Anim' } };
+// the farm's sunset (rick SH140, SH190, SH230 are warm, saturated, a pink haze): the grade a little warmer and fuller, the haze pink
+if (ALLOUT) { const g = FARM.grade || {}; FARM.grade = { ...g, sat: +((g.sat ?? 1) * 1.22).toFixed(3), tint: [1.06, 0.97, 0.9] }; FARM.haze = { ...FARM.haze, color: [1, 0.8, 0.66] }; }
+// SH070: a1.js builds the courtyard to the horizon under its own dome (r 650); the stage's 70 m sky dome under it is never seen in
+// the picture, but it is the nearest sky the void pass reads (its id pass writes the dome's depth), so it is switched off here
+if (ALLOUT) BALCONY.grade = { ...(BALCONY.grade || {}), sky: false };
+// SH200 from the hill as rick: the lens up on the wooded hill over the city (a1.js ruins), the same lens and rise
+if (ALLOUT) { const x = RUINS.direct[0]; RUINS.direct[0] = { ...x, cam: { pos: [0, -90, 34], aim: [0, 60, -4], lens: 35 }, to: { pos: [0, -90, 34], aim: [0, 60, 3], lens: 35 } }; }
+// SH230 looks up the peak where it now stands (behind the castle, a1.js PEAK), the same lens and tilt down to the jar after
+if (ALLOUT) { const k = FARM.direct.findIndex(x => x.why.includes('SH230 ')), x = FARM.direct[k]; FARM.direct[k] = { ...x, cam: { ...x.cam, aim: [PEAK[0], PEAK[1], PEAK[2] * 0.75] }, to: { ...x.to, aim: [PEAK[0], PEAK[1], PEAK[2] * 0.7] } }; }

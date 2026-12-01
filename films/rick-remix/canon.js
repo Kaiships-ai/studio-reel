@@ -10,6 +10,7 @@ import { tex, rng } from '/styles/stick-man/kit/sets/kit.js';
 import { paintStone, paintGround } from '/films/rick-remix/fixes.js';
 import { L2 } from '/films/rick-remix/l2.js';
 import { builtGroup } from '/styles/stick-man/kit/props/built.js';
+import { ALLOUT, a1Dress } from '/films/rick-remix/a1.js';   // ?try=ALLOUT:1 lane A1's outdoor worlds (a1.js); off: nothing changes
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
 const TRY = Object.fromEntries((QS.get('try') || '').split(',').filter(Boolean).map(x => x.split(':')));
@@ -180,7 +181,7 @@ function jarDragons(K) {
     const S = (h.children[0].geometry.parameters.radius || 0.16) / 0.16, s = 0.62 * S; d.scale.setScalar(s);
     d.position.set(0.52 * S - 0.41 * s, -0.06 * S + 0.13 * s, 0); h.add(d); }   // its mouth on the ball (l2.js: the ball sits at 0.41, -0.13 of the head)
 }
-async function hooks(K, o, place) { if (L2) jarDragons(K); }
+async function hooks(K, o, place) { if (L2) jarDragons(K); if (ALLOUT) await a1Dress(K, o, place); }
 const DRESS = {
   // the hall: Set3's floor in warm stone (not near white), the blue runner with its red border from the door to the throne step
   hall(K, o) {
