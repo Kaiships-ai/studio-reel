@@ -1,7 +1,7 @@
 // Station 4, the order sheet (styles/stick-man/stations/breakdown.mjs, STANDARD.md §4): every shot's needs diffed against the
 // real pantry index (stations/pantry.mjs). Held on a three-shot film in a temp folder, written like rick-remix's
 // (storyboard.json + bible/WORLD.md): a sculpted hero with no pantry piece is missing, a modern piece never dresses a period
-// bible, a hand prop with blocked fits rows is blocked, the look layer the kit draws but nobody measured is unproven.
+// bible, a hand prop with passing fits rows is had (rick's one-hand lantern), the look layer the kit draws but nobody measured is unproven.
 // Controls: the same checks on a pantry with every item marked accepted, or with no era, must fail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,7 +71,9 @@ function checkOrder(O) {
   assert.match(need(O, 'S2', 'prop', 'curtain').reason, /another era/);
   assert.equal(need(O, 'S2', 'prop', 'chalice').status, 'missing', 'the bible adds the goblet the storyboard left out');
   assert.equal(need(O, 'S2', 'prop', 'candle').status, 'have', 'kit candles fit any era');
-  assert.equal(need(O, 'S3', 'handprop', 'lantern').status, 'blocked', 'hand|lantern rows are blocked in kit/compat.json');
+  // A3 (p1q all-out): L1 wrote 'blocked' before L2 measured rick's one-hand lantern; with hand|handLantern rows pass in
+  // kit/compat.json (L2, af878a5a) the pantry has it (the paper sky lantern's hand|lantern rows stay blocked)
+  assert.equal(need(O, 'S3', 'handprop', 'lantern').status, 'have', 'hand|handLantern rows pass in kit/compat.json');
   for (const s of ['S2', 'S3']) assert.equal(need(O, s, 'look', 'contact shadow').status, 'unproven', `${s}: the foot blob was never measured`);
   for (const s of ['S1', 'S2', 'S3']) assert.equal(need(O, s, 'look', 'atmosphere').status, 'unproven');
   assert.equal(need(O, 'S1', 'look', 'contact shadow'), undefined, 'an insert with no one in it needs no foot shadow');

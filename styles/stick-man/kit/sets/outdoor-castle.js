@@ -217,11 +217,15 @@ export function arcade({ a = [0, 0], b = [40, 0], h = 9, d = 7, bay = 3.2, P = P
 
 // ---------------------------------------------------------------- a ring track (the jar's floor rails, SH210): a turned iron channel
 // of radius r, w wide, its two lips riveted every `step` degrees; a ball rolls in its groove. Origin at the ring's centre, flat on z = 0.
-export function ringTrack({ r = 2.3, w = 0.16, h = 0.07, step = 15, seed = 71 } = {}) {
-  const g = new THREE.Group(), iron = paintMat('a1ringiron', stoneMap({ base: [0.44, 0.42, 0.46], rows: 1, cols: 12, seed, mortar: [0.3, 0.28, 0.3] }).map, { rough: 0.45 }), rivet = paintMat('a1rivet', null, { color: [0.62, 0.52, 0.3], rough: 0.4 });
+export function ringTrack({ r = 2.3, w = 0.16, h = 0.07, seg = 56, rivets = 24 } = {}) {
+  // the rivets are painted on the lips (the small-prop budget is 800 triangles: 7 profile faces x 2 x 56 = 784)
   const a = r - w / 2, b = r + w / 2, p = [[a, 0], [a, h], [a + 0.03, h], [a + 0.04, h * 0.35], [b - 0.04, h * 0.35], [b - 0.03, h], [b, h], [b, 0]].map(([x, y]) => new THREE.Vector2(x, y));
-  const t = new THREE.Mesh(new THREE.LatheGeometry(p, 96), iron); uvs(t.geometry, 24, 1); g.add(t);
-  for (let d = 0; d < 360; d += step) for (const rr of [a + 0.015, b - 0.015]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), rivet); const q = d * Math.PI / 180; k.position.set(Math.cos(q) * rr, h + 0.002, Math.sin(q) * rr); g.add(k); }
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const map = texOf(canvas(256, 256, (g, W, H) => { g.fillStyle = css([0.44, 0.42, 0.46]); g.fillRect(0, 0, W, H);
+    for (let k = 0; k < 40; k++) { g.fillStyle = css(k % 2 ? [0.52, 0.5, 0.54] : [0.36, 0.34, 0.38], 1, 0.35); g.fillRect(0, (k * 37) % H, W, 2); }   // brushed iron
+    g.fillStyle = css([0.24, 0.22, 0.26]); g.fillRect(0, H * (1 - 5 / 7), W, H * 3 / 7 - H * 1 / 7 + 2);   // the groove, darker
+    for (const v of [1.5 / 7, 5.5 / 7]) { const y = H * (1 - v); g.fillStyle = css([0.2, 0.16, 0.14]); g.beginPath(); g.arc(W / 2 + 3, y + 3, 30, 0, 7); g.fill();
+      g.fillStyle = css([0.72, 0.6, 0.34]); g.beginPath(); g.arc(W / 2, y, 28, 0, 7); g.fill(); g.fillStyle = css([0.95, 0.86, 0.6]); g.beginPath(); g.arc(W / 2 - 9, y - 9, 8, 0, 7); g.fill(); } }));
+  const t = new THREE.Mesh(new THREE.LatheGeometry(p, seg), paintMat('a1ringiron', map, { rough: 0.45 })); uvs(t.geometry, rivets, 1);
+  t.castShadow = t.receiveShadow = true; const g = new THREE.Group(); g.add(t);
   g.userData.a1 = 'ringtrack'; return g;
 }
