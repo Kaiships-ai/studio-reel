@@ -44,10 +44,10 @@ voice; `--strict 1` (WARN counts as FAIL) is for Kai to ask for, never a default
 | Check | Threshold | Why |
 |---|---|---|
 | every voice line covered | ≥ 1 shot under each line | nothing said without a picture |
-| shot length | ≥ 15 f (8 f for INS, CARD, whip) | a new image needs about half a second to be found |
+| shot length | rule `min-shot-length` (SKILL.md) | a new image needs about half a second to be found |
 | static hold | ≤ 4.5 s or a written reason | dead stretches lose the viewer |
 | cards | ≤ 8 s in a row, ≤ 25 % of the film | explain in pictures first |
-| on-screen text | ≤ 15 characters/s, ≥ 25 f, inside the text-safe box (x 6-87 %, y 14-65 %) | readable on a phone, not under the app's UI |
+| on-screen text | ≤ 15 characters/s, ≥ 25 f, rule `text-safe-box` (SKILL.md) | readable on a phone, not under the app's UI |
 | continuity | no screen-direction flip or axis jump without a stated reason | reversed axes read as mistakes |
 | intensity | no visual peak before the climax after the hook | the climax needs somewhere to go |
 

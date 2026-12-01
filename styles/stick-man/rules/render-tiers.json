@@ -1,0 +1,11 @@
+{
+ "id": "render-tiers", "kind": "process", "layer": "code", "on": true,
+ "check": "styles/stick-man/tools/render/tiers.mjs",
+ "rule": "Render by purpose: T0 data, T1 stills, T2 {pw}x{ph} proof, T3 {rw}x{rh} review (what Kai and the pixel gates see), T4 {fw}x{fh} only on Kai's own words (`shot.mjs --tier final --kai-ok \"<his words>\"`, normally for Post); shot.mjs refuses anything else",
+ "values": { "pw": "styles/stick-man/tools/render/tiers.mjs#TIERS.proof.w", "ph": "styles/stick-man/tools/render/tiers.mjs#TIERS.proof.h",
+   "rw": "styles/stick-man/tools/render/tiers.mjs#TIERS.review.w", "rh": "styles/stick-man/tools/render/tiers.mjs#TIERS.review.h",
+   "fw": "styles/stick-man/tools/render/tiers.mjs#TIERS.final.w", "fh": "styles/stick-man/tools/render/tiers.mjs#TIERS.final.h" },
+ "copies": ["T2 \\d+p proof", "^- \\d+p only\\. \\d+p"],
+ "evidence": "memory medium-render-tiny-prs (never full render unless Kai says); tiers.mjs resolveTier refuses T4 without --kai-ok (test/unit/stick-render-tiers.test.mjs)",
+ "review": "2027-03-01"
+}

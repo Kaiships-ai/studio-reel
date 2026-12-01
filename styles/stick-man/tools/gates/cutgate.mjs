@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { finalRender } from '#tools/render/renders.mjs';
 import { run } from '../../../../kit/env.mjs';
 import { compress } from './faults.mjs';
+import { isOn } from './lib/rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 export const CUT_SCORE = 0.30, CUT_MERGE_S = 0.2, WINDOW_S = 15, LOW_DEG = 5, FACE_VISIBLE = 0.5;
@@ -29,11 +30,11 @@ export const CUT_EDGE = 0.02, EXIT_H = 0.012;
 
 const KAI_PICK = 'Kai 17/11 picked the bible escape cut (4 cuts in 15.4 s, longest take 6.7 s) over v7 (11 cuts, 2.3 s)';
 export const LIMITS = [
-  { id: 'C1', what: `hard cuts in the worst ${WINDOW_S} s`, key: 'worstWindow', max: 4,
+  { id: 'C1', what: `hard cuts in the worst ${WINDOW_S} s`, key: 'worstWindow', max: 4, rule: 'too-many-cuts',
     source: `${KAI_PICK}; v002 (16 in its worst 15 s) "cắt cảnh quá nhiều" 16/11; Rick clips 0-1` },
-  { id: 'C2', what: 'longest take (s)', key: 'longestTake', min: 6.5,
+  { id: 'C2', what: 'longest take (s)', key: 'longestTake', min: 6.5, rule: 'too-many-cuts',
     source: `${KAI_PICK}; v002's longest is 4.8 s; Rick clips 38-64 s` },
-  { id: 'C3', what: 'low camera, share of lead frames', key: 'lowShare', max: 0.25,
+  { id: 'C3', what: 'low camera, share of lead frames', key: 'lowShare', max: 0.25, rule: 'low-camera',
     source: 'rejected: v002 16/11 "góc máy toàn góc máy thấp" (about half its shots labelled low or dutch; its reel data is gone), an old pilot film 53 % (real low shots); passed without a note: v7 5 %, its escape cut 10 %, the bible cut 1 %; a low angle stays a beat tool (animation-camera-pass), so not 0' },
   { id: 'C4', what: 'longest face cut off (s)', key: 'faceCutRun', max: 1,
     source: '"cam lia dưới, mà mặt nhân vật lại ở trên?" 12/11 (a held shot with the head out of frame, not measured); v7 0.1 s, the bible cut 0.03 s; a frame or two passing during a flight is not seen' },
@@ -168,6 +169,7 @@ export function measure({ dur, scores, rows = null, W, H, fps = 30 }) {
 export function judge(m) {
   return LIMITS.map(l => {
     const got = m[l.key];
+    if (l.rule && !isOn(l.rule)) return { ...l, got, ok: true, off: true };   // turned off in the rule registry (styles/stick-man/rules/)
     if (got == null) return { ...l, got: null, ok: null };
     return { ...l, got, ok: l.max != null ? got <= l.max : got >= l.min };
   });
@@ -178,7 +180,7 @@ const want = l => l.max != null ? `≤ ${fmt(l.key, l.max)}` : `≥ ${fmt(l.key,
 
 export function table(m, rows) {
   return ['| Check | Got | Limit | Result | Limit from |', '| --- | --- | --- | --- | --- |',
-    ...rows.map(r => `| ${r.id} ${r.what} | ${fmt(r.key, r.got)} | ${want(r)} | ${r.ok == null ? 'not measured' : r.ok ? 'PASS' : 'FAIL'} | ${r.source} |`), '',
+    ...rows.map(r => `| ${r.id} ${r.what} | ${fmt(r.key, r.got)} | ${want(r)} | ${r.off ? `OFF (rule ${r.rule})` : r.ok == null ? 'not measured' : r.ok ? 'PASS' : 'FAIL'} | ${r.source} |`), '',
     `Hard cuts (${m.cuts.length} in ${m.dur.toFixed(1)} s, ${m.cutsPerMin.toFixed(1)} a minute): ${m.cuts.map(c => c.t.toFixed(2)).join(' ') || 'none'}.`,
     `Worst ${WINDOW_S} s from ${m.win.from.toFixed(1)} s. Longest take ${m.take.from.toFixed(1)}-${m.take.to.toFixed(1)} s.`,
     ...(m.angleTakes ? ['', `Angle families by take: ${m.angleTakes.map(t => `${t.t0.toFixed(1)} ${t.family ?? 'no lead'}`).join(' · ')}.${m.angleWorst.n ? ` Most: ${m.angleWorst.n} x ${m.angleWorst.family} from ${m.angleWorst.from.toFixed(1)} s.` : ''}`] : [])];

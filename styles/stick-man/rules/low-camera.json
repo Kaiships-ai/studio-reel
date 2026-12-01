@@ -1,0 +1,9 @@
+{
+ "id": "low-camera", "kind": "differentiator", "layer": "gate", "on": true,
+ "check": "styles/stick-man/tools/gates/cutgate.mjs",
+ "rule": "Eye level is the default: the camera looks up at the lead's head (by more than {deg}°) on at most {share%} % of the lead's frames",
+ "values": { "deg": "styles/stick-man/tools/gates/cutgate.mjs#LOW_DEG", "share": "styles/stick-man/tools/gates/cutgate.mjs#LIMITS.C3.max" },
+ "copies": ["under \\d+ ?% low camera", "low camera on at most", "low.{0,30}\\d+ ?% of the lead"],
+ "evidence": "v002 16/11 'góc máy toàn góc máy thấp' rejected; v7 5 %, the bible cut 1 % passed (cutgate.mjs LIMITS C3); rick clip eye level (memory kai-taste-rickclip)",
+ "review": "2027-03-01"
+}

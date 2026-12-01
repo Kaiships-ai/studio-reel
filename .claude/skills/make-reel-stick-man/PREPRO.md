@@ -256,8 +256,8 @@ without the signature, and `colourgate.mjs` checks the final against it at ◇5.
 - **Vertical frame.** Stack in depth and height, not side by side: foreground at the bottom, subject in the middle,
   context above. Faces sit in the upper-middle third, inside the text-safe box. Wide shots should still hold the figure
   large enough to read (the kit's small-figure gate: under ~30 % of the height, hand over within ~4 s).
-- **Safe zones.** Text, numbers and faces live in the text-safe box (x 6-87 %, y 14-65 %): Meta's Reels/Stories diagram
-  joined with TikTok's button column. Action may use the full frame. Check every panel with the overlay on.
+- **Safe zones.** Text, numbers and faces live in the text-safe box (rule `text-safe-box`, SKILL.md): Meta's Reels/Stories
+  diagram joined with TikTok's button column. Action may use the full frame. Check every panel with the overlay on.
 - **Headroom and lead room.** Room in front of the look and the travel; less headroom as the shot tightens.
 - **Clean background behind faces** (SKILL.md rule): a busy background behind a face kills the read at phone size.
 
@@ -298,7 +298,7 @@ action (seven trips drawn as seven quick cuts), never as an equation alone. Show
 
 ### 4.6 Timing
 
-- Work in **frames** (30 fps). A shot under 15 frames reads only as an insert or a whip.
+- Work in **frames** (30 fps). The shortest shot is rule `min-shot-length` (SKILL.md); a shorter one reads only as an insert or a whip.
 - A new image needs about half a second to be found; an image with words needs the reading time on top.
 - On-screen text: ≤ 15 characters per second, at least 25 frames. (Broadcast and streaming guides put adult reading
   speed around 15-20 cps; we take the slow end because the viewer is also watching the picture and hearing the voice.)
@@ -366,7 +366,7 @@ A shot added after the story scores were locked gets a score between its nearest
 | Id | Check | Fix |
 |---|---|---|
 | T0 | a shot can't be placed | give it `f0`, a valid `at` anchor (a word of the line), or `dur` on the shot before |
-| T1 | order, minimum length (15 f; 8 f for INS, CARD, whip) | merge with the next shot, or move its anchor later |
+| T1 | order, minimum length (rule `min-shot-length`) | merge with the next shot, or move its anchor later |
 | T2 | static hold over 4.5 s | add a move, a second key panel, a cut to a reaction or insert, or `hold: "why"` if the breath is the point |
 | T3 | the film ends before the voice | raise `last` or the last shot's length |
 | B1 | scene without `feel` | write the scene brief ([1.0]) |

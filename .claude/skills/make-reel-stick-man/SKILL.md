@@ -114,6 +114,18 @@ next episode (`firstrun.mjs check`).
 
 Each rule names what enforces it; `test/unit/stick-touchpoints.test.mjs` fails a row that names no tool, test or
 independent review. Why each rule exists, with the film that paid for it, is in the `WHOCHECKS.json` sources and git.
+Rules in the registry (`styles/stick-man/rules/`, one file each) are generated here with the numbers their check uses;
+the hand table below moves into it cluster by cluster.
+
+<!-- rules:begin (generated from styles/stick-man/rules/: node styles/stick-man/tools/gates/lib/rules.mjs --write) -->
+| Rule | Kind | Layer | Enforced by |
+| --- | --- | --- | --- |
+| Eye level is the default: the camera looks up at the lead's head (by more than 5°) on at most 25 % of the lead's frames | differentiator | gate | `styles/stick-man/tools/gates/cutgate.mjs` |
+| A shot lasts at least 15 frames (8 for an insert, a card or a whip) | hygiene | gate | `styles/stick-man/tools/gates/prepro.mjs` |
+| Render by purpose: T0 data, T1 stills, T2 480x854 proof, T3 720x1280 review (what Kai and the pixel gates see), T4 1080x1920 only on Kai's own words (`shot.mjs --tier final --kai-ok "<his words>"`, normally for Post); shot.mjs refuses anything else | process | code | `styles/stick-man/tools/render/tiers.mjs` |
+| Words and numbers on screen stay in the text-safe box (x 6-87 %, y 14-65 %) on every frame, zooms included; word captions have their own band below it (`engine/captions.js`), which `textgate.mjs` leaves out | hygiene | gate | `styles/stick-man/tools/gates/prepro.mjs` |
+| At most 4 hard cuts in any 15 s of the film, and one take of 6.5 s or more | differentiator | gate | `styles/stick-man/tools/gates/cutgate.mjs` |
+<!-- rules:end -->
 
 | Rule | Enforced by |
 |---|---|
@@ -137,7 +149,6 @@ independent review. Why each rule exists, with the film that paid for it, is in 
 | Every claim on screen (a threat, a rule, a number) is marked true against the story before the cut ships | `claims.mjs` |
 | A blind round of cuts gets each film's written notes before the next film, then one ranking | `blindround.mjs` |
 | Explain in pictures first; a card last, ≤ 8 s of cards in a row and ≤ 25 % of the film | `prepro.mjs` |
-| Words, numbers and faces stay in the text-safe box (x 6-87 %, y 14-65 %) on every frame, zooms included | `animatic.mjs` |
 | A word on screen never sits on a face, under the app's buttons or on another card, no word carries a middle dot or bullet, and every line reads at 4.5:1 against the picture behind it | `textgate.mjs` |
 | The animatic is locked on the final voice, timed in frames, with burn-in | `prepro.mjs` |
 | A delivery copy is the approved film frame for frame (native 1080, the approved sound copied, motion fields from the approved pass) before it reaches the upload folder | `copycheck.mjs` |
@@ -152,7 +163,6 @@ independent review. Why each rule exists, with the film that paid for it, is in 
 | A new set, prop, fx or verb goes in the kit catalog with its rule, never for one film's taste | `styles/stick-man/bible/check.mjs` |
 | The film's colour follows the colour script signed with the S1 look, lit in the acts (light + grade, `grade.exp` ≤ 1.5), never graded onto the rendered picture; a look change starts from a whole-look prototype at S1, never from number tweaks | `colourgate.mjs` (per-scene ranges and brightness from the script); `exposureWarnings` in `engine/play.js` (`test/unit/stick-exposure.test.mjs`) |
 | A run log is written only through `logline.mjs`; old lines are never edited | `logline.mjs` |
-| Render by purpose: T0 data, T1 stills, T2 480p proof, T3 720p review (what the pixel gates and K2 see); T4 1080p only on Kai's own request, normally for Post (`shot.mjs --tier final --kai-ok "<his words>"`) | `render/tiers.mjs` |
 | The film never goes empty under its words: no holes, the bed within 18 dB of the voice, a close as full as the film (`floor` in music.json fills the holes) | `floorgate.mjs` |
 
 Open, no check yet (a kit-fix PR): frames, audio and wording of a reference are never copied, and `ref-private/` is

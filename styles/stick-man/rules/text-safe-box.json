@@ -1,0 +1,10 @@
+{
+ "id": "text-safe-box", "kind": "hygiene", "layer": "gate", "on": true,
+ "check": "styles/stick-man/tools/gates/prepro.mjs",
+ "rule": "Words and numbers on screen stay in the text-safe box (x {x0%}-{x1%} %, y {y0%}-{y1%} %) on every frame, zooms included; word captions have their own band below it (`engine/captions.js`), which `textgate.mjs` leaves out",
+ "values": { "x0": "styles/stick-man/engine/safezone.js#TEXT_SAFE.x0", "x1": "styles/stick-man/engine/safezone.js#TEXT_SAFE.x1",
+   "y0": "styles/stick-man/engine/safezone.js#TEXT_SAFE.y0", "y1": "styles/stick-man/engine/safezone.js#TEXT_SAFE.y1" },
+ "copies": ["text-safe box \\(x \\d+"],
+ "evidence": "Meta Reels/Stories diagram + TikTok button column (engine/safezone.js:1-3); H2 V2.1 24/11 end card at y 77-83 % under the app's UI (WHOCHECKS text-placement)",
+ "review": "2027-03-01"
+}
