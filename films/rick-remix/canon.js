@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { tex, rng } from '/styles/stick-man/kit/sets/kit.js';
 import { paintStone, paintGround } from '/films/rick-remix/fixes.js';
 import { L2 } from '/films/rick-remix/l2.js';
+import { alloutA2 } from '/films/rick-remix/allout-a2.js';   // p1q all-out lane A2 (?try=ALLOUT:1); off: nothing runs
 import { builtGroup } from '/styles/stick-man/kit/props/built.js';
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
@@ -180,7 +181,7 @@ function jarDragons(K) {
     const S = (h.children[0].geometry.parameters.radius || 0.16) / 0.16, s = 0.62 * S; d.scale.setScalar(s);
     d.position.set(0.52 * S - 0.41 * s, -0.06 * S + 0.13 * s, 0); h.add(d); }   // its mouth on the ball (l2.js: the ball sits at 0.41, -0.13 of the head)
 }
-async function hooks(K, o, place) { if (L2) jarDragons(K); }
+async function hooks(K, o, place) { if (L2) jarDragons(K); await alloutA2(K, o, place); }
 const DRESS = {
   // the hall: Set3's floor in warm stone (not near white), the blue runner with its red border from the door to the throne step
   hall(K, o) {
