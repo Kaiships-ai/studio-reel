@@ -151,6 +151,61 @@ const PAINT = {
   }),
 };
 
+// ---------------------------------------------------------------- round 2 (independent review, 01/12): what the review found missing
+const R2 = {
+  // fine gold scales for the hero dragon: pale gold, thin rims, no ink straw (its colour and its bump)
+  fineScales: () => tex(1024, 1024, (g, w, h) => {
+    const s = 64; g.fillStyle = '#b88430'; g.fillRect(0, 0, w, h);
+    for (let j = 0; j < h / (s * 0.55) + 2; j++) for (let i = -1; i < w / s + 1; i++) { const x = i * s + (j % 2) * s / 2, y = j * s * 0.55;
+      const gr = g.createRadialGradient(x, y + s * 0.15, 1, x, y, s * 0.6); gr.addColorStop(0, '#fff0b8'); gr.addColorStop(0.5, '#f0c868'); gr.addColorStop(1, '#a87428');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, s * 0.55, 0, Math.PI); g.lineTo(x - s * 0.55, y - s * 0.3); g.lineTo(x + s * 0.55, y - s * 0.3); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(110,64,16,0.5)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, s * 0.55, 0.2, Math.PI - 0.2); g.stroke(); }
+  }, { repeat: [1.6, 1.1] }),
+  // what the gold reflects: a warm fire-lit hall (dim top, a bright band of flame and candles, dark floor)
+  hallEnv: () => { const t = tex(512, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3a2818'); gr.addColorStop(0.42, '#a87a48'); gr.addColorStop(0.5, '#ffe2a0'); gr.addColorStop(0.6, '#8a5a30'); gr.addColorStop(1, '#2a160a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (const [x, y, r] of [[60, 150, 40], [300, 160, 55], [420, 120, 30]]) { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, 'rgba(255,250,220,1)'); f.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = f; g.fillRect(0, 0, w, h); } }); t.mapping = THREE.EquirectangularReflectionMapping; return t; },
+  // dark gilded wood for the throne: deep gold with one highlight band, not the bright leaf
+  goldDark: () => tex(512, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#5a3a12'); gr.addColorStop(0.3, '#9a6a24'); gr.addColorStop(0.5, '#c4963e'); gr.addColorStop(0.7, '#8a5e1e'); gr.addColorStop(1, '#4a300e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(40,22,6,0.9)'; g.lineWidth = 10; g.strokeRect(0, 0, w, h); g.strokeStyle = 'rgba(255,220,140,0.35)'; g.lineWidth = 3; g.strokeRect(18, 18, w - 36, h - 36); }),
+  // a gold lion face for the arm posts
+  lion: () => tex(256, 256, (g, w, h) => { g.fillStyle = '#6a4416'; g.fillRect(0, 0, w, h); const c = w / 2;
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; g.fillStyle = k % 2 ? '#a8742a' : '#c89640'; g.beginPath(); g.ellipse(c + Math.cos(a) * 82, c + Math.sin(a) * 82, 36, 20, a, 0, 7); g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke(); }
+    g.fillStyle = '#d8a850'; g.beginPath(); g.arc(c, c, 62, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#3a2008';
+    for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(c + sd * 24, c - 12, 9, 6, 0, 0, 7); g.fill(); }
+    g.beginPath(); g.moveTo(c - 14, c + 10); g.lineTo(c + 14, c + 10); g.lineTo(c, c + 26); g.closePath(); g.fill(); g.strokeStyle = '#3a2008'; g.lineWidth = 4; g.beginPath(); g.moveTo(c, c + 26); g.lineTo(c, c + 36); g.moveTo(c - 18, c + 44); g.quadraticCurveTo(c, c + 34, c + 18, c + 44); g.stroke(); }),
+  // the carpet's red rosette, set in front of the emperor
+  rosette: () => tex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); const c = w / 2; g.fillStyle = '#8e1f22'; g.strokeStyle = '#d6a64a'; g.lineWidth = 6; g.beginPath(); g.arc(c, c, 118, 0, 7); g.fill(); g.stroke();
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.fillStyle = '#c23a34'; g.beginPath(); g.ellipse(c + Math.cos(a) * 60, c + Math.sin(a) * 60, 42, 22, a, 0, 7); g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke(); }
+    g.fillStyle = '#e2b55a'; g.beginPath(); g.arc(c, c, 26, 0, 7); g.fill(); g.stroke(); }),
+  // a soft round shadow (the contact shadow under a standing figure) and a soft light (fire glow, haze)
+  blob: (rgbA, rgbB) => tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, rgbA); gr.addColorStop(1, rgbB); g.fillStyle = gr; g.fillRect(0, 0, w, h); }),
+  // fire tongues: yellow-white cores, orange edges, a soft glow round them
+  flame: () => tex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); const r = rng(71); const gl = g.createRadialGradient(w / 2, h * 0.8, 4, w / 2, h * 0.75, w * 0.55); gl.addColorStop(0, 'rgba(255,190,90,0.55)'); gl.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gl; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9; i++) { const x = w * (0.2 + 0.6 * r()), b = h * 0.92, t = h * (0.15 + 0.4 * r()), ww = w * (0.07 + 0.06 * r());
+      for (const [k, c] of [[1, 'rgba(255,120,30,0.95)'], [0.55, 'rgba(255,215,90,1)'], [0.25, 'rgba(255,250,215,1)']]) { g.fillStyle = c; g.beginPath(); g.moveTo(x - ww * k, b); g.quadraticCurveTo(x - ww * k * 1.2, b - (b - t) * 0.5, x + (r() - 0.5) * ww * 0.6, b - (b - t) * (0.55 + 0.45 * k)); g.quadraticCurveTo(x + ww * k * 1.2, b - (b - t) * 0.5, x + ww * k, b); g.closePath(); g.fill(); } } }),
+  // a grass tuft (night blue-green blades) on a clear card
+  tuft: () => tex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); const r = rng(51); for (let i = 0; i < 24; i++) { const x = 18 + r() * 92; g.strokeStyle = r() > 0.5 ? '#5f9a92' : '#2c5a62'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + (r() - 0.5) * 20, h * 0.6, x + (r() - 0.5) * 40, h * (0.15 + 0.4 * r())); g.stroke(); } }),
+};
+// round-2 materials. A pbr material keeps three's own shading (set.js gives its noToon back after toKitLook): shiny gold
+function r2Mats(K, M) {
+  const env = R2.hallEnv(), fs = R2.fineScales(), pbr = o => { const m = new THREE.MeshStandardMaterial(o); m.userData.noToon = true; m.userData.pbr = true; return m; };
+  M.dragon = pbr({ color: new THREE.Color(1.0, 0.7, 0.26), bumpMap: fs, bumpScale: 0.7, metalness: 0.9, roughness: 0.26, envMap: env, envMapIntensity: 1.6 });
+  M.dragonHorn = pbr({ color: new THREE.Color(0.95, 0.78, 0.42), metalness: 0.8, roughness: 0.22, envMap: env, envMapIntensity: 1.6 });
+  M.ball = pbr({ color: new THREE.Color(0.62, 0.36, 0.12), metalness: 0.85, roughness: 0.2, envMap: env, envMapIntensity: 1.4 });
+  M.goldDark = K.mat([1, 1, 1], 0.4, { map: R2.goldDark(), metal: 0.3 }); M.lion = K.mat([1, 1, 1], 0.5, { map: R2.lion() });
+  const clear = (map, o = {}) => { const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, ...o }); m.userData.noToon = true; return m; };
+  M.shadowBlob = clear(R2.blob('rgba(20,8,10,0.9)', 'rgba(20,8,10,0)')); M.rosette = clear(R2.rosette(), { depthWrite: true, alphaTest: 0.2 });
+  M.fireGlow = clear(R2.blob('rgba(255,220,140,0.9)', 'rgba(255,140,40,0)'), { blending: THREE.AdditiveBlending });
+  M.flame = clear(R2.flame(), { toneMapped: false });
+  M.haze = clear(R2.blob('rgba(255,200,130,0.1)', 'rgba(255,190,120,0)'));
+  M.tuft = new THREE.MeshStandardMaterial({ map: R2.tuft(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }); M.tuft.userData.noToon = true;
+  return M;
+}
+// a camera-facing card (fire glow, haze): no ink, no prepass
+function billboard(K, at, w, h, m, parent = K.root) { const x = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); x.position.copy(K.B(...at)); Object.assign(x.userData, { noInk: true, noPrepass: true }); x.onBeforeRender = (_r, _s, cam) => x.quaternion.copy(cam.quaternion); parent.add(x); return x; }
+// a flat card on the floor (a contact shadow, a rug emblem)
+function floorCard(K, at, w, h, m) { const x = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); x.position.copy(K.B(...at)); x.rotation.x = -Math.PI / 2; Object.assign(x.userData, { noInk: true, noPrepass: true }); x.receiveShadow = true; K.root.add(x); return x; }
+
 // ---------------------------------------------------------------- materials per way
 async function mats(K, way) {
   const flat = (c, rough = 0.7, o = {}) => K.mat(c, rough, o);
@@ -205,62 +260,73 @@ function dragonHead(K, M, parent) {
   const sph = (r, a = 28) => new THREE.SphereGeometry(r, a, Math.round(a * 0.7));
   // a sphere that narrows toward +x (a snout): y and z shrink by k from its back to its tip
   const taper = (r, k, a = 32) => { const geo = sph(r, a), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getX(i) / r + 1) / 2, f = 1 - k * t; p.setY(i, p.getY(i) * f); p.setZ(i, p.getZ(i) * f); } geo.computeVertexNormals(); return geo; };
-  S(sph(0.2), M.scales, [0.0, 0.1, 0], [1.25, 0.9, 1.0]);                         // cranium
-  S(taper(0.22, 0.4), M.scales, [0.36, 0.06, 0], [1.6, 0.5, 0.62]);               // upper snout, narrowing to the nose
-  S(sph(0.09), M.scales, [0.66, 0.06, 0], [1.0, 0.8, 1.35]);                      // nose pad
+  S(sph(0.2), M.dragon, [0.0, 0.1, 0], [1.25, 0.9, 1.0]);                         // cranium
+  S(taper(0.22, 0.4), M.dragon, [0.36, 0.06, 0], [1.6, 0.5, 0.62]);               // upper snout, narrowing to the nose
+  S(sph(0.09), M.dragon, [0.66, 0.06, 0], [1.0, 0.8, 1.35]);                      // nose pad
   for (const z of [-1, 1]) { S(sph(0.034, 14), M.eye, [0.73, 0.1, z * 0.055], [0.5, 1, 1]);   // nostrils
-    S(taper(0.09, 0.5), M.scales, [0.12, 0.2, z * 0.1], [1.7, 0.6, 0.7], [0, 0, -0.15]);   // brow ridges over the eyes
+    S(taper(0.09, 0.5), M.dragon, [0.12, 0.2, z * 0.1], [1.7, 0.6, 0.7], [0, 0, -0.15]);   // brow ridges over the eyes
     S(sph(0.03, 14), M.eye, [0.2, 0.14, z * 0.15], [1.2, 0.6, 0.6]); }
   const jaw = new THREE.Group(); jaw.position.set(-0.02, -0.03, 0); jaw.rotation.z = -0.5; g.add(jaw);
-  S(taper(0.2, 0.45), M.scales, [0.3, -0.06, 0], [1.55, 0.3, 0.5], [0, 0, 0], jaw);
+  S(taper(0.2, 0.45), M.dragon, [0.3, -0.06, 0], [1.55, 0.3, 0.5], [0, 0, 0], jaw);
   S(sph(0.12), M.mouth, [0.3, -0.01, 0], [2.1, 0.32, 0.62], [0, 0, 0], jaw);
   S(sph(0.14), M.mouth, [0.28, -0.04, 0], [2.0, 0.5, 0.62]);                      // the mouth between the jaws
   const tooth = (L, r) => new THREE.ConeGeometry(r, L, 10);
   for (let t = 0; t < 6; t++) for (const z of [-1, 1]) { const x = 0.14 + 0.085 * t, zz = z * (0.115 - 0.012 * t), L = t === 5 ? 0.1 : 0.05 + 0.01 * (t % 2);
     S(tooth(L, 0.016), M.teeth, [x, -0.04 - L / 2, zz], [1, 1, 1], [Math.PI, 0, 0]);
     S(tooth(L * 0.9, 0.014), M.teeth, [x + 0.02, 0.0 + L * 0.45, zz * 0.92], [1, 1, 1], [0, 0, 0], jaw); }
-  for (const z of [-1, 1]) { const horn = S(new THREE.ConeGeometry(0.05, 0.55, 14), M.gold, [-0.22, 0.32, z * 0.12], [1, 1, 1], [z * 0.15, 0, 1.15]); horn.castShadow = true; }
-  for (let k = 0; k < 3; k++) S(new THREE.ConeGeometry(0.03, 0.14, 10), M.gold, [-0.02 - 0.12 * k, 0.29 - 0.02 * k, 0], [1, 1, 1], [0, 0, 0.35]);
-  S(new THREE.CylinderGeometry(0.18, 0.22, 0.6, 24), M.scales, [-0.32, 0.1, 0], [1, 1, 1], [0, 0, 1.25]);   // the neck into the jar
+  for (const z of [-1, 1]) { const horn = S(new THREE.ConeGeometry(0.05, 0.55, 14), M.dragonHorn, [-0.22, 0.32, z * 0.12], [1, 1, 1], [z * 0.15, 0, 1.15]); horn.castShadow = true; }
+  for (let k = 0; k < 3; k++) S(new THREE.ConeGeometry(0.03, 0.14, 10), M.dragonHorn, [-0.02 - 0.12 * k, 0.29 - 0.02 * k, 0], [1, 1, 1], [0, 0, 0.35]);
+  S(new THREE.CylinderGeometry(0.18, 0.22, 0.6, 24), M.dragon, [-0.32, 0.1, 0], [1, 1, 1], [0, 0, 1.25]);   // the neck into the jar
   const ball = S(sph(0.095, 32), M.ball, [0.46, -0.1, 0]);
   return { g, ball };
 }
 
 // ---------------------------------------------------------------- SH110: the throne end of the hall (throne at [0, ty])
 async function throneEnd(K, M, way, ty) {
+  const G = way === 'c' ? M.goldDark : M.gold;
   if (way === 'b') { await piece(K, `${HERE}/blend/throne.glb`, [0, 0, 0], { raw: true }); }
   else {
     const tb = ty + 0.55;   // the back plate's back face
-    ext(K, gableShape(2.3, 2.95, 0.85), 0.14, M.gold, [0, tb, 0]);                                           // the gold back plate with its peak
+    ext(K, gableShape(2.3, 2.95, 0.85), 0.14, G, [0, tb, 0]);                                           // the gold back plate with its peak
     ext(K, archShape(1.62, 2.3, { z0: 0.85 }), 0.06, M.quilt, [0, tb - 0.14, 0]);                            // the red quilted arch
     const ring = new THREE.Shape(); ring.absarc(0, 3.25, 0.24, 0, Math.PI * 2, false); const hole = new THREE.Path(); hole.absarc(0, 3.25, 0.15, 0, Math.PI * 2, true); ring.holes.push(hole);
-    ext(K, ring, 0.05, M.gold, [0, tb - 0.14, 0]); mesh(K, new THREE.CircleGeometry(0.15, 24), M.iron, [0, tb - 0.15, 3.25], { rotX: 0 });
+    ext(K, ring, 0.05, G, [0, tb - 0.14, 0]); mesh(K, new THREE.CircleGeometry(0.15, 24), M.iron, [0, tb - 0.15, 3.25], { rotX: 0 });
     ext(K, shieldShape(0.42, 0.5), 0.04, M.crest, [0, tb - 0.2, 2.4]);                                        // the blue crest
     for (const sx of [-1, 1]) {
-      K.box([sx * 1.02 - 0.13, ty + 0.25, 0], [sx * 1.02 + 0.13, ty + 0.55, 3.0], M.gold);                     // the side posts
-      K.cyl([sx * 1.02, ty + 0.4, 3.35], 0.17, 0.7, M.gold, { r2: 0.0, seg: 4 }); K.sphere([sx * 1.02, ty + 0.4, 3.72], 0.05, M.gold);
-      K.cyl([sx * 1.02, ty + 0.4, 3.04], 0.19, 0.08, M.gold, { seg: 4 });
-      K.box([sx * 1.02 - 0.1, ty - 0.55, 0.3], [sx * 1.02 + 0.1, ty - 0.35, 1.05], M.gold);                     // arm posts
-      K.box([sx * 1.02 - 0.08, ty - 0.55, 0.95], [sx * 1.02 + 0.08, ty + 0.3, 1.05], M.gold);                   // arm rails
+      K.box([sx * 1.02 - 0.13, ty + 0.25, 0], [sx * 1.02 + 0.13, ty + 0.55, 3.0], G);                     // the side posts
+      K.cyl([sx * 1.02, ty + 0.4, 3.35], 0.17, 0.7, G, { r2: 0.0, seg: 4 }); K.sphere([sx * 1.02, ty + 0.4, 3.72], 0.05, G);
+      K.cyl([sx * 1.02, ty + 0.4, 3.04], 0.19, 0.08, G, { seg: 4 });
+      K.box([sx * 1.02 - 0.1, ty - 0.55, 0.3], [sx * 1.02 + 0.1, ty - 0.35, 1.05], G);                     // arm posts
+      K.box([sx * 1.02 - 0.08, ty - 0.55, 0.95], [sx * 1.02 + 0.08, ty + 0.3, 1.05], G);                   // arm rails
     }
-    K.box([-0.9, ty - 0.45, 0.3], [0.9, ty + 0.4, 0.62], M.gold); K.box([-0.85, ty - 0.5, 0.62], [0.85, ty + 0.4, 0.82], M.velvet, { r: 0.06 });   // seat
-    K.box([-1.3, ty - 0.75, 0], [1.3, ty + 0.6, 0.3], M.gold);                                                // the step
+    K.box([-0.9, ty - 0.45, 0.3], [0.9, ty + 0.4, 0.62], G); K.box([-0.85, ty - 0.5, 0.62], [0.85, ty + 0.4, 0.82], M.velvet, { r: 0.06 });   // seat
+    K.box([-1.3, ty - 0.75, 0], [1.3, ty + 0.6, 0.3], G);                                                // the step
     if (way === 'a') {
       for (const sx of [-1, 1]) await piece(K, `${HERE}/cc0/models/lion_head/lion_head.gltf`, [sx * 1.02, ty - 0.45, 1.05], { h: 0.3, yaw: 0 });
       await piece(K, `${HERE}/cc0/models/brass_goblets/brass_goblets.gltf`, [-1.02, ty - 0.2, 1.05], { h: 0.22 });
     } else {
-      for (const sx of [-1, 1]) { K.sphere([sx * 1.02, ty - 0.45, 1.2], 0.13, M.gold, { sz: 1.1 }); K.sphere([sx * 1.02, ty - 0.55, 1.2], 0.06, M.gold); }
-      K.lathe([-1.02, ty - 0.2, 1.05], [[0, 0], [0.06, 0], [0.02, 0.03], [0.015, 0.1], [0.07, 0.14], [0.08, 0.22], [0.07, 0.22], [0.0, 0.16]], M.gold);
+      for (const sx of [-1, 1]) { K.sphere([sx * 1.02, ty - 0.42, 1.22], 0.15, G, { sz: 1.1 }); mesh(K, new THREE.CircleGeometry(0.15, 28), M.lion, [sx * 1.02, ty - 0.575, 1.22]); }   // lion-head finials
+      K.lathe([-1.02, ty - 0.2, 1.05], [[0, 0], [0.06, 0], [0.02, 0.03], [0.015, 0.1], [0.07, 0.14], [0.08, 0.22], [0.07, 0.22], [0.0, 0.16]], G);
     }
   }
   // the wall behind: the red fleur-de-lis hanging framed in gold, grey stone either side, curtains at the edges
-  K.box([-3.0, ty + 1.2, 0], [3.0, ty + 1.35, 6.5], M.fleurs, { r: 0 }); K.box([-3.1, ty + 1.15, 6.5], [3.1, ty + 1.4, 6.7], M.gold);
+  K.box([-3.0, ty + 1.2, 0], [3.0, ty + 1.35, 6.5], M.fleurs, { r: 0 }).receiveShadow = false;   // r2: no hard shadow edge on it (the review's seam) K.box([-3.1, ty + 1.15, 6.5], [3.1, ty + 1.4, 6.7], M.gold);
   K.box([-9, ty + 1.4, 0], [9, ty + 1.7, 12], M.stoneHall, { r: 0 });
   const curt = way === 'a' ? M.velvet : K.mat([0.5, 0.06, 0.07], 0.8, way === 'c' ? { map: PAINT.banner([0.55, 0.06, 0.08]) } : {});
   for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) K.cyl([sx * (3.2 + 0.26 * k), ty + 0.9 - 0.05 * k, 3.25], 0.15, 6.5, curt, { seg: 14 });
   // the carpet from the step toward the camera
-  const c = K.box([-1.5, ty - 9, 0.002], [1.5, ty - 0.75, 0.02], M.carpet, { r: 0 }); if (way === 'c') { /* the painted carpet reads once along its length */ }
-  K.point([0, ty - 3.5, 3.2], [1.0, 0.82, 0.6], 16, 12); K.point([-2.5, ty - 1, 4.5], [1.0, 0.7, 0.45], 6, 8);
+  const cw = way === 'c' ? 0.95 : 1.5, c = K.box([-cw, ty - 9, 0.002], [cw, ty - 0.75, 0.02], M.carpet, { r: 0 });   // r2: narrow enough that its red border shows if (way === 'c') { /* the painted carpet reads once along its length */ }
+  if (way === 'c') {
+    // r2 dressing: a red curtain at the left edge, a stone column at the right, the rug's rosette, the emperor's contact shadow
+    for (const [x, r] of [[-1.72, 0.12], [-1.55, 0.1], [-1.42, 0.08]]) K.cyl([x, ty + 0.95, 3.25], r, 6.5, M.velvet, { seg: 14 });
+    K.cyl([-1.55, ty + 0.95, 6.4], 0.2, 0.3, G, { seg: 14 });
+    K.cyl([1.72, ty + 0.95, 3.25], 0.28, 6.5, M.stoneHall, { seg: 20 }); K.box([1.4, ty + 0.65, 0], [2.04, ty + 1.25, 0.35], M.stoneHall);
+    floorCard(K, [0.42, ty - 2.75, 0.03], 0.62, 0.62, M.rosette);
+    floorCard(K, [0, ty - 1.8 + 0.02, 0.028], 0.95, 0.5, M.shadowBlob);
+    // the key on the emperor (the brightest thing in frame), with a shadow cast back onto the step and throne; the hall fill lower
+    K.spot([0.6, ty - 5.2, 4.6], [0, ty - 1.8, 0.9], [1.0, 0.9, 0.78], 60, { angle: 16, pen: 0.7, dist: 14 });
+    K.point([0, ty - 3.5, 3.2], [1.0, 0.82, 0.6], 9, 12); K.point([-2.5, ty - 1, 4.5], [1.0, 0.7, 0.45], 4, 8);
+  } else { K.point([0, ty - 3.5, 3.2], [1.0, 0.82, 0.6], 16, 12); K.point([-2.5, ty - 1, 4.5], [1.0, 0.7, 0.45], 6, 8); }
   return c;
 }
 
@@ -300,12 +366,27 @@ async function castleNight(K, M, way) {
     for (const sx of [-1, 1]) { const x = gx + sx * (gw / 2 + 0.7); K.box([x - 0.05, wy - 0.25, 3.6], [x + 0.05, wy - 0.05, 4.2], M.iron); K.sphere([x, wy - 0.2, 4.4], 0.14, K.glow([1.0, 0.62, 0.22], 2.6), { sz: 1.6 }); K.point([x, wy - 1.0, 4.3], [1.0, 0.6, 0.25], 10, 9); }
     K.point([gx, wy - 1.5, 2.2], [1.0, 0.58, 0.25], 8, 7);
   }
+  if (way === 'c') {
+    // r2 skyline in layers: houses with steep slate roofs just over the wall, a tall rear keep and turrets, then the town card
+    const lit = K.glow([1.0, 0.68, 0.32], 1.8);
+    for (const [x, d, w, h] of [[-7.5, 4, 3.2, 11.5], [-4.6, 6, 2.6, 12.5], [8.0, 4.5, 3.0, 11.0], [12.5, 6, 2.8, 12.2], [-13, 5, 3.4, 10.8], [17.5, 5, 3.0, 11.4], [1.2, 7, 2.4, 12.8], [-16.5, 7, 2.6, 12.0]]) {
+      K.box([x - w / 2, wy + d, 0], [x + w / 2, wy + d + 3, h], M.tower); ext(K, gableShape(w + 0.4, 0.01, 2.6), 3.2, M.slate, [x, wy + d + 3.1, h]);
+      for (const k of [-1, 1]) K.box([x + k * w * 0.22 - 0.2, wy + d - 0.02, h - 2.2], [x + k * w * 0.22 + 0.2, wy + d - 0.01, h - 1.5], lit, { r: 0 }); }
+    for (const [x, d, r, h] of [[3.6, 9, 2.4, 18], [-9.5, 8, 1.3, 15], [14.5, 9, 1.4, 14.5], [6.8, 7, 1.0, 13.5]]) {
+      K.cyl([x, wy + d, h / 2], r, h, M.tower, { seg: 20 }); K.cyl([x, wy + d, h + r * 1.6], r * 1.25, r * 3.2, M.slate, { r2: 0.02, seg: 20 });
+      K.box([x - 0.22, wy + d - r - 0.02, h - 3], [x + 0.22, wy + d - r - 0.01, h - 2.2], lit, { r: 0 }); }
+    // ground detail: tufts along both verges, pebbles on the road
+    for (let y = -2; y < 22; y += 0.7) for (const side of [-1, 1]) { const x = side * (2.75 + 0.6 * Math.abs(Math.sin(y * 2.3))); const t = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), M.tuft); t.position.copy(K.B(x, y, 0.17)); t.userData.noInk = true; K.root.add(t); }
+    const peb = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), K.mat([0.62, 0.6, 0.82], 0.9), 220), mm = new THREE.Matrix4(), rr = rng(61);
+    for (let i = 0; i < 220; i++) { const y = -2 + rr() * 24, sz = 0.03 + 0.05 * rr(); mm.compose(K.B((rr() - 0.5) * 4.6, y, 0.01), new THREE.Quaternion(), new THREE.Vector3(sz * 1.3, sz * 0.45, sz)); peb.setMatrixAt(i, mm); }
+    peb.receiveShadow = true; K.root.add(peb);
+  }
   // the town behind the wall: a painted card, lit windows
   K.card([0, wy + 14, 9], 70, 17.5, M.town, { emissive: 0.55, transparent: true });
   // haystack, bushes, the fence down the left of the road, a stone
   if (way === 'b') { await piece(K, `${HERE}/blend/haystack.glb`, [-4.6, 16, 0], { h: 2.6 }); for (const [x, y, s] of [[-7.4, 18, 1.6], [-1.6, 20, 1.3], [6.8, 19, 1.4], [8.6, 21, 1.2]]) await piece(K, `${HERE}/blend/bush.glb`, [x, y, 0], { h: s }); }
   else {
-    K.sphere([-4.6, 16, 0], 2.2, M.hay, { sz: 1.2, sx: 1.25 });
+    if (way === 'c') K.sphere([5.4, 17.5, 0], 1.7, M.hay, { sz: 1.2, sx: 1.25 }); else K.sphere([-4.6, 16, 0], 2.2, M.hay, { sz: 1.2, sx: 1.25 });   // r2: way c puts it right of the road, clear of his head
     for (const [x, y, s] of [[-7.4, 18, 1.0], [-1.6, 20, 0.8], [6.8, 19, 0.9], [8.6, 21, 0.8]]) {
       if (way === 'a') await piece(K, `${HERE}/cc0/models/wild_rooibos_bush/wild_rooibos_bush.gltf`, [x, y, 0], { h: s * 1.6, tint: [0.35, 0.55, 0.7] });
       else for (let k = 0; k < 3; k++) K.sphere([x + (k - 1) * s * 0.6, y, s * (0.7 + 0.15 * k)], s * (0.7 - 0.08 * k), M.bush, { sz: 0.85 });
@@ -326,7 +407,7 @@ async function castleNight(K, M, way) {
 // the hero head stands at angle HERO_A round the jar (jar heads 4 and 5 hide: set.js), its snout turned to HERO_D (Blender degrees)
 export const HERO_A = 115, HERO_D = 135, HIDE_HEADS = [4, 5], THRONE_BACK = 0.9;   // the throne 0.9 m behind b1a's, the emperor stays
 export async function set3Hall(K, o, ty) {
-  const M = await mats(K, WAY); await throneEnd(K, M, WAY, ty + THRONE_BACK);
+  const M = r2Mats(K, await mats(K, WAY)); await throneEnd(K, M, WAY, ty + THRONE_BACK);
   // the hero dragon of SH020 replaces the jar head that faces the brazier (jar head 6 points -x: set.js passes it to hide)
   const at = o.jarAt ?? [0.9, 0.3, 0], A = HERO_A * DEG, hp = [at[0] + 0.95 * Math.cos(A), at[1] + 0.95 * Math.sin(A), 1.32];
   const g = K.group(hp, 0); g.rotation.y = HERO_D * DEG;   // the snout toward +y and the camera (SH020 looks along +x at it)
@@ -344,15 +425,28 @@ export async function set3Hall(K, o, ty) {
   // the floor and side walls of the hall in this way's surfaces
   K.box([-14, -14, -0.2], [14, 16, 0.001], M.floor, { r: 0 });
   if (WAY === 'a') { await piece(K, `${HERE}/cc0/models/stone_fire_pit/stone_fire_pit.gltf`, [-1.7, 0.6, 0.5], { h: 0.5 }); for (const y of [-2, 2]) await piece(K, `${HERE}/cc0/models/wooden_candlestick/wooden_candlestick.gltf`, [-3.0, y, 0], { h: 1.9 }); }
-  // SH020's background (the camera looks along +x): a tall lattice window on the east wall, a brazier low behind the head
-  const lat = K.group([9.0, 1.6, 0], 0); const win = K.glow([1.0, 0.92, 0.75], 1.25);
+  // SH020's background (the camera looks along +x): r2, a warm fire-lit hall. A lattice window low in value, stone columns and
+  // candle stands lit by the fire, a fire pan behind the ball at bottom left with its glow, a warm haze between
+  const win = K.glow([1.0, 0.78, 0.5], 0.55);
   K.box([9.02, 0.2, 1.6], [9.06, 3.0, 6.8], win, { r: 0 });
   for (let y = 0.2; y <= 3.01; y += 0.35) K.box([8.95, y - 0.04, 1.6], [9.01, y + 0.04, 6.8], M.iron, { r: 0 });
   for (let z = 1.6; z <= 6.81; z += 0.5) K.box([8.95, 0.2, z - 0.04], [9.01, 3.0, z + 0.04], M.iron, { r: 0 });
-  void lat;
-  const bz = [2.6, 2.1]; K.cyl([bz[0], bz[1], 0.25], 0.05, 0.5, M.iron); K.cyl([bz[0], bz[1], 0.56], 0.3, 0.14, M.gold, { r2: 0.18 });
-  for (let k = 0; k < 7; k++) K.sphere([bz[0] + 0.12 * Math.cos(k * 1.9), bz[1] + 0.12 * Math.sin(k * 1.9), 0.7 + 0.04 * k], 0.1 - 0.008 * k, K.glow([1.0, 0.78 - 0.05 * k, 0.22], 2.0), { sz: 1.9 });
-  K.point([bz[0] - 0.5, bz[1] - 0.3, 1.1], [1.0, 0.6, 0.25], 7, 4);
+  for (const y of [-1.2, 4.2]) K.cyl([6.4, y, 3.5], 0.42, 7, M.stoneHall, { seg: 24 });
+  const flames = [];
+  for (const [x, y] of [[5.2, 3.3], [5.6, -0.4]]) { K.cyl([x, y, 0.8], 0.03, 1.6, M.iron); K.cyl([x, y, 1.6], 0.28, 0.04, M.iron);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, cx = x + 0.22 * Math.cos(a), cy = y + 0.22 * Math.sin(a); K.cyl([cx, cy, 1.75], 0.035, 0.26, K.mat([0.95, 0.9, 0.8], 0.6));
+      flames.push(K.sphere([cx, cy, 1.94], 0.035, K.glow([1.0, 0.82, 0.4], 2.2), { sz: 1.8 })); billboard(K, [cx, cy, 1.95], 0.5, 0.5, M.fireGlow); } }
+  const bz = [1.9, 1.85]; K.cyl([bz[0], bz[1], 0.1], 0.06, 0.2, M.iron); K.cyl([bz[0], bz[1], 0.22], 0.6, 0.12, M.iron, { r2: 0.4 });   // a low fire pan: its flames sit under the ball in frame, as rick's
+  for (const [dy, w, hh] of [[0, 1.8, 0.75], [0.45, 1.3, 0.6], [-0.4, 1.2, 0.55]]) flames.push(billboard(K, [bz[0] + 0.05, bz[1] + dy, 0.26 + hh * 0.44], w, hh, M.flame));
+  billboard(K, [bz[0], bz[1], 0.5], 2.6, 1.6, M.fireGlow); billboard(K, [bz[0] + 0.3, bz[1], 0.8], 3.6, 2.4, M.fireGlow);
+  billboard(K, [5.0, 1.6, 1.8], 9, 6, M.haze);
+  const fl = K.group([0, 0, 0]); K.anim('set3Fire', fl, f => { for (let i = 0; i < flames.length; i++) flames[i].scale.y = 1 + 0.18 * Math.sin(f * 0.7 + i * 1.7); });
+  // the fire lights the dragon from below left; a warm rim from behind; the ball glows in the mouth
+  K.point([0.5, 2.3, 0.55], [1.0, 0.62, 0.26], 9, 3.5);   // under the head, toward the camera: it lights the jaw, not the jar K.point([3.5, 0.2, 2.6], [1.0, 0.8, 0.5], 4, 7);
+  K.point([0.15, 1.45, 1.0], [1.0, 0.7, 0.35], 2.5, 1.6);
+  // the jar: pale grey as rick's, its upper gold band off (edge-on it drew a rod through the hero's eye)
+  const jarG2 = K.props.jar; if (jarG2) jarG2.traverse(x => { if (!x.isMesh) return; if (x.geometry?.type === 'TorusGeometry' && x.position.y > 1.4) x.visible = false;
+    if (x.geometry?.type === 'LatheGeometry' && x.parent === jarG2) { x.material = x.material.clone(); x.material.color.setRGB(0.48, 0.48, 0.5); } });
   return M;
 }
-export async function set3Street(K, o) { const M = await mats(K, WAY); await castleNight(K, M, WAY); return M; }
+export async function set3Street(K, o) { const M = r2Mats(K, await mats(K, WAY)); await castleNight(K, M, WAY); return M; }

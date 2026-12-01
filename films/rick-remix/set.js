@@ -211,7 +211,7 @@ function wallwalk(K) {
   return sky;
 }
 function nightstreet(K, o = {}) {
-  if (o.set3) return toonSky(K, { zenith: '#0e2468', mid: '#28408e', horizon: '#5060a8', clouds: 3, stars: 160, moon: true });   // set3Street builds the rest
+  if (o.set3) return toonSky(K, { zenith: '#0e2468', mid: '#28408e', horizon: '#5060a8', clouds: 3, stars: 160, moon: false });   // set3Street builds the rest, its own moon (r2: the sky's was a second disc)
   const P = !!o.paint;   // PAINT:1 painted surfaces (fixes.js)
   const sky = toonSky(K, { zenith: '#101c4a', mid: '#2a3f7c', horizon: '#4a5f9a', clouds: 4, stars: 200, moon: true });
   const st = K.mat(P ? [1, 1, 1] : [0.55, 0.52, 0.62], 0.85, { map: P ? paintStone([0.62, 0.6, 0.78], { seed: 12 }) : SURF.brick('#7e7896', '#545070'), repeat: [8, 3] });
@@ -268,7 +268,7 @@ export async function build(stage, o = {}) {
   else if (P === 'jarin') jarIn(K, glow);
   if (o.set3 && P === 'hall') { await set3Hall(K, o, o.throneY ?? 9.5); for (const i of HIDE_HEADS) { const h = K.props.jar?.userData.heads?.[i]; if (h) h.h.visible = false; } }
   if (o.set3 && P === 'nightstreet') await set3Street(K, o);
-  if (o.set3) toKitLook(K.root);   // Set3: every way in the kit's toon ramp and ink (rick's inked look), the people untouched
+  if (o.set3) { toKitLook(K.root); K.root.traverse(x => { if (x.material?.userData?.pbr) x.material.userData.noToon = true; }); }   // r2: the dragon's gold keeps three's shading   // Set3: every way in the kit's toon ramp and ink (rick's inked look), the people untouched
   if (o.paint) toKitLook(K.root);   // PAINT:1 the kit's toon ramp and ink on this place's set (fixes.js)
   return { props: K.props };
 }
