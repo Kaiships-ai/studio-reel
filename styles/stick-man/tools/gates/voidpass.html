@@ -1,0 +1,106 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>void pass</title>
+<style>html, body { margin: 0; background: #000; overflow: hidden; }</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
+</head><body>
+<script type="module">
+// The void pass (tools/gates/voidgate.mjs): the film's own page, posed frame by frame (window.__frame), then the scene drawn
+// once more with an id material into a float target: per pixel the world point and what it hit (sky / ground / built).
+// window.__void(f) -> { w, h, sky: share of the frame that is sky or nothing below +3 deg (where a place should stand),
+//   fog: share hidden by fog and air (fade > FADE), bare: ground farther than NEAR m from every built thing,
+//   back: share where the camera sees the back of a one-sided face (a cut wall, a set's open side) }
+// Classes (the alpha's whole part; + 0.5 on a back face): sky = a back-faced dome drawn first (renderOrder <= -10) or nothing; ground = a big flat mesh (under 0.6 m tall,
+// over 30 m across); built = everything else (sets, buildings: 3; props and people under BIG m: 5).
+import { boot } from '/styles/stick-man/engine/play.js';
+import * as THREE from 'three';
+const Q = new URLSearchParams(location.search), film = Q.get('film');
+const WHO = Q.get('who') === '1';   // &who=1: name the meshes whose backs are seen (debug)
+const BIG = 3;   // a built thing this big (m) is set: its back seen is a set edge; smaller (a prop, a plant, a figure's cloth) is not, class 5
+const FADE = 0.85, NEAR = 6, LOW_DEG = 3, CELL = 1;
+const reel = await boot({ film, width: innerWidth, height: innerHeight, catalog: () => import('/styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG) });
+document.body.appendChild(reel.stage.renderer.domElement);
+const { renderer, scene, camera } = reel.stage, W = innerWidth, H = innerHeight;
+const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: true });
+const V = `#include <common>
+#include <skinning_pars_vertex>
+varying vec3 vW;
+void main(){
+  #include <skinbase_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec4 p = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  p = instanceMatrix * p;
+  #endif
+  vec4 wp = modelMatrix * p; vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+const F = `uniform float cls, oid; varying vec3 vW; void main(){ gl_FragColor = vec4(oid < 0.0 ? vW : vec3(oid, 0.0, 0.0), cls + (gl_FrontFacing ? 0.0 : 0.5)); }`;
+const mats = new Map();
+const idMat = (cls, side, oid = -1) => { const k = cls + ':' + side + ':' + oid; if (!mats.has(k)) mats.set(k, new THREE.ShaderMaterial({ uniforms: { cls: { value: cls }, oid: { value: oid } }, vertexShader: V, fragmentShader: F, side })); return mats.get(k); };
+const box = new THREE.Box3(), sz = new THREE.Vector3();
+const classOf = o => {
+  const m = Array.isArray(o.material) ? o.material[0] : o.material;
+  if (m?.side === THREE.BackSide && o.renderOrder <= -10) return 1;
+  if (o.isSkinnedMesh) return 5;
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.getSize(sz);
+  return sz.y < 0.6 && Math.hypot(sz.x, sz.z) > 30 ? 2 : Math.max(sz.x, sz.y, sz.z) >= BIG ? 3 : 5;
+};
+// the built footprint of what is on screen (Blender x, y = three x, -z), 1 m cells, cached per set of visible roots
+let grid = null, gridKey = '';
+function footprint(list) {
+  const key = list.length + ':' + list.slice(0, 50).map(o => o.id).join(',');
+  if (key === gridKey) return grid;
+  const boxes = [];
+  for (const o of list) { if (o.cls !== 3 && o.cls !== 5 || o.o.isSkinnedMesh) continue; box.copy(o.o.geometry.boundingBox).applyMatrix4(o.o.matrixWorld); box.getSize(sz);
+    if (sz.x > 400 || sz.z > 400) continue; boxes.push([box.min.x, -box.max.z, box.max.x, -box.min.z]); }
+  const x0 = Math.min(...boxes.map(b => b[0])) - NEAR - 2, y0 = Math.min(...boxes.map(b => b[1])) - NEAR - 2;
+  const x1 = Math.max(...boxes.map(b => b[2])) + NEAR + 2, y1 = Math.max(...boxes.map(b => b[3])) + NEAR + 2;
+  const nx = Math.ceil((x1 - x0) / CELL), ny = Math.ceil((y1 - y0) / CELL), g = new Uint8Array(nx * ny);
+  for (const [a, b, c, d] of boxes) for (let j = Math.max(0, Math.floor((b - NEAR - y0) / CELL)); j <= Math.min(ny - 1, Math.floor((d + NEAR - y0) / CELL)); j++)
+    for (let i = Math.max(0, Math.floor((a - NEAR - x0) / CELL)); i <= Math.min(nx - 1, Math.floor((c + NEAR - x0) / CELL)); i++) g[j * nx + i] = 1;
+  grid = { x0, y0, nx, ny, g }; gridKey = key; return grid;
+}
+const buf = new Float32Array(W * H * 4), bufD = new Float32Array(W * H * 4);
+const ray = new THREE.Vector3();
+function pass(list, double) {
+  for (const x of list) { const { o, cls, m } = x; const side = (Array.isArray(m) ? m[0] : m)?.side ?? THREE.FrontSide; const front = side === THREE.FrontSide; o.material = double && front && cls === 3 ? idMat(4, THREE.DoubleSide, WHO ? list.indexOf(x) : -1) : idMat(cls, double && front ? THREE.DoubleSide : side); }
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
+}
+window.__void = f => {
+  window.__frame(f);
+  const list = [], hidden = [], bg = scene.background, fog = scene.fog;
+  scene.traverseVisible(o => { if (o.isMesh) list.push({ o, m: o.material, cls: classOf(o) }); else if (o.isLine || o.isPoints || o.isSprite) { hidden.push(o); } });
+  for (const o of hidden) o.visible = false;
+  scene.background = null; scene.fog = null;
+  const ac = renderer.autoClear; renderer.autoClear = true;
+  pass(list, false); renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+  pass(list, true); renderer.readRenderTargetPixels(rt, 0, 0, W, H, bufD);
+  for (const x of list) x.o.material = x.m; for (const o of hidden) o.visible = true;
+  scene.background = bg; scene.fog = fog; renderer.autoClear = ac;
+  const G = footprint(list), air = reel.stage.passes.air.uniforms, cp = camera.position;
+  const k = air.k.value, near = air.near.value, scale = air.scale.value;
+  const fogAt = d => !fog ? 0 : fog.isFogExp2 ? 1 - Math.exp(-((fog.density * d) ** 2)) : Math.min(1, Math.max(0, (d - fog.near) / (fog.far - fog.near)));
+  let sky = 0, fogged = 0, bare = 0, back = 0; const n = W * H, sinLow = Math.sin(LOW_DEG * Math.PI / 180);
+  for (let p = 0; p < n; p++) {
+    const c = buf[4 * p + 3], cd = bufD[4 * p + 3];
+    if (Math.floor(cd) === 4 && cd % 1 >= 0.5) back++;   // the back of a one-sided built face
+    if (c < 0.5 || Math.floor(c) === 1) {   // sky or nothing: void only below LOW_DEG above the horizon
+      const px = p % W, py = Math.floor(p / W);
+      ray.set((px + 0.5) / W * 2 - 1, (py + 0.5) / H * 2 - 1, 0.5).unproject(camera).sub(cp).normalize();
+      if (ray.y < sinLow) sky++; continue;
+    }
+    const x = buf[4 * p], y = buf[4 * p + 1], z = buf[4 * p + 2], d = Math.hypot(x - cp.x, y - cp.y, z - cp.z);
+    const a = k * (1 - Math.exp(-Math.max(0, d - near) / scale)), fade = 1 - (1 - fogAt(d)) * (1 - a);
+    if (fade > FADE) { fogged++; continue; }
+    if (Math.floor(c) === 2) { const i = Math.floor((x - G.x0) / CELL), j = Math.floor((-z - G.y0) / CELL);
+      if (i < 0 || j < 0 || i >= G.nx || j >= G.ny || !G.g[j * G.nx + i]) bare++; }
+  }
+  const r4 = v => +(v / n).toFixed(4);
+  let who; if (WHO) { const t = {}; for (let p = 0; p < n; p++) { const cd = bufD[4 * p + 3]; if (Math.floor(cd) === 4 && cd % 1 >= 0.5) { const o = list[Math.round(bufD[4 * p])]?.o; const nm = o ? `${o.name || o.type}<${o.parent?.name || ''}<${o.parent?.parent?.name || ''} ${o.geometry?.type}` : '?'; t[nm] = (t[nm] || 0) + 1; } }
+    who = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 5); }
+  return { f, sky: r4(sky), fog: r4(fogged), bare: r4(bare), back: r4(back), void: r4(sky + fogged + bare), cam: [+cp.x.toFixed(1), +(-cp.z).toFixed(1), +cp.y.toFixed(1)], ...(who ? { who } : {}) };
+};
+window.__voidReady = true;
+</script>
+</body></html>

@@ -10,7 +10,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as H2 from '#kit/templates/h2.js';
-import { WORLDS, WORLD_NAMES, EXTRAS } from '#kit/templates/worlds.js';
+import { WORLDS, WORLD_NAMES, EXTRAS, LOOKS_MOOD } from '#kit/templates/worlds.js';
 import { propNames, resolveProp } from '#kit/props/catalog.js';
 import { ROLES, OTHERS, roleOf, rows as filmRows } from '#kit/templates/pantry.js';
 import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
@@ -179,7 +179,8 @@ export function wordFrame(words, id, word, a, fps = 30) {
 
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
-export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false } = {}) {   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
+export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null } = {}) {   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
+  if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
   const CL = T.has('cast'), PL = WL && T.has('pantry');
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
@@ -299,7 +300,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   // one flight through its spots with a flyCam hop (out of the spot, over the city, into the next) at every spot change
   let OUT = acts, outData = actData;
   if (ONE) {
-    const X = OW.layout(acts.map(A => A.state)), xOf = id => X[acts.findIndex(A => A.lines.includes(id))], sh = (p, x) => p && [r2(p[0] + x), ...p.slice(1)];
+    const X = (link && link !== 'portal' ? OW.layoutCity : OW.layout)(acts.map(A => A.state)), xOf = id => X[acts.findIndex(A => A.lines.includes(id))], sh = (p, x) => p && [r2(p[0] + x), ...p.slice(1)];
     for (const q of promises) { const x = xOf(q.line); if (q.at) q.at = sh(q.at, x); if (q.src) q.src = q.src.map(s => sh(s, x)); }
     OUT = OW.actGroups(acts).map(g => ({ state: plan.world, runs: g.map(i => acts[i]), xs: g.map(i => X[i]), lines: g.flatMap(i => acts[i].lines), frames: [acts[g[0]].frames[0], acts[g.at(-1)].frames[1]] }));
     outData = (M, gi) => {
@@ -309,9 +310,22 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
         (anim[nid] ||= []).push(...keys.map(q => ({ ...q, pos: sh(q.pos, x[k]), ...(q.to ? { to: sh(q.to, x[k]) } : {}) })));
         cast[nid] = { ...d.cast[id], spec: sp(nid, d.cast[id].spec), at: sh(d.cast[id].at, x[k]) }; } });
       const cams = new Map(ds.flatMap((d, k) => d.direct.map(e => [e.at.f, { ...e, cam: { ...e.cam, pos: sh(e.cam.pos, x[k]), aim: sh(e.cam.aim, x[k]) } }])));
+      const doors = [];
+      const EASE = { both: u => u * u * (3 - 2 * u), in: u => u * u, out: u => 1 - (1 - u) * (1 - u) };   // in: leaves at rest, ends fast (into the dark); out: the reverse
+      const ease = (fine, f0, n, S, k = 'both') => { for (let f = f0; f <= f0 + n; f++) { const u = (f - f0) / n, e = fine[Math.round(EASE[k](u) * n * S)]; cams.set(f, { ...e, at: { f } }); } };
       for (let k = 1; k < M.runs.length; k++) {   // the hop into spot k
-        const aB = M.runs[k].frames[0], f0 = Math.max(aB - OW.HOP.pre, M.runs[k - 1].frames[0] + 8), f1 = Math.min(aB + OW.HOP.post, M.runs[k].frames[1] - 8);
+        const aB = M.runs[k].frames[0], wa = M.runs[k - 1].state, wb = M.runs[k].state, long = link && OW.linkOf(link, wa, wb) === 'street' ? 1.25 : 1;
+        const f0 = Math.max(aB - Math.round(OW.HOP.pre * long), M.runs[k - 1].frames[0] + 8), f1 = Math.min(aB + Math.round(OW.HOP.post * long), M.runs[k].frames[1] - 8);
         if (f1 - f0 < 10 || !cams.has(f0) || !cams.has(f1)) continue;
+        // a street hop too short for the avenue between the spots (over 2 m a frame on average, 3 at the eased peak, reads as a whip): a doorway instead
+        const how = link && OW.linkOf(link, wa, wb) === 'street' && OW.streetLength(cams.get(f0).cam, cams.get(f1).cam, x[k - 1], x[k], wa, wb) / (f1 - f0) > 2.0 ? 'portal' : link && OW.linkOf(link, wa, wb);
+        if (how === 'portal' && aB - f0 >= 8 && f1 - aB >= 8) {   // out through a dark doorway, the cut inside the dark, in through the next one
+          const [wo, wi] = OW.portalWaypoints(cams.get(f0).cam, cams.get(f1).cam, x[k - 1], x[k], wa, wb, f0, aB, f1), S = 10;
+          ease(flyCam(wo.map(w => ({ ...w, f: (w.f - f0) * S })), 0, (aB - 1 - f0) * S, { intent: 'portal', why: `one world: out of the ${wa} through a dark doorway` }), f0, aB - 1 - f0, S, 'in');
+          ease(flyCam(wi.map(w => ({ ...w, f: (w.f - aB) * S })), 0, (f1 - aB) * S, { intent: 'portal', why: `one world: into the ${wb} through a dark doorway` }), aB, f1 - aB, S, 'out');
+          doors.push({ world: wa, x: x[k - 1], kind: 'out' }, { world: wb, x: x[k], kind: 'in' }); continue;
+        }
+        if (how === 'street') { const S = 10, n = f1 - f0; ease(flyCam(OW.streetWaypoints(cams.get(f0).cam, cams.get(f1).cam, x[k - 1], x[k], wa, wb, 0, n * S), 0, n * S, { intent: 'hop', why: `one world: along the avenue to the ${wb}` }), f0, n, S); continue; }
         // flown on a 10x finer clock and read through an ease in and out: the hop leaves and lands at rest (round A1: a CU that
         // started the hop at full speed read as a hard cut)
         const S = 10, n = f1 - f0, fine = flyCam(OW.hopWaypoints(cams.get(f0).cam, cams.get(f1).cam, 0, n * S), 0, n * S, { intent: 'hop', why: `one world: the camera flies to the ${M.runs[k].state}` });
@@ -321,7 +335,11 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       return { ...d0, title: `${slug} one ${plan.world}`, name: plan.world, frames: M.frames, show: [gi ? { from: M.frames[0], dissolve: 0 } : { from: 0 }],
         set: 'world-one', setModule: '/styles/stick-man/kit/sets/oneworld.js', lines: M.lines, cast, anim,
         setOpts: { sky: plan.world, ...(T.has('surface') ? { surface: true } : {}), ...(T.has('mood') ? { mood: true } : {}),
-          spots: ds.map((d, k) => { const { surface: _s, mood: _m, ...so } = d.setOpts; return { ...so, x: x[k], from: M.runs[k].frames[0] }; }) },
+          spots: ds.map((d, k) => { const { surface: _s, mood: _m, ...so } = d.setOpts, w = M.runs[k].state;   // a doorway's path stays clear of the dressing
+            if (so.dense && doors.some(q => q.kind === 'out' && q.world === w && q.x === x[k])) { const [dx, dy] = OW.DOOR[w].out; so.dense = { ...so.dense, keep: [...so.dense.keep, ...[1.2, 3.4, 5.6, 7.8].map(d => [dx, r2(dy - d), 1.5])] }; }
+            return { ...so, x: x[k], from: M.runs[k].frames[0] }; }),
+          ...(doors.length ? { doors } : {}), ...(link && link !== 'portal' ? { city: true } : {}) },
+        ...(link && LOOKS_MOOD[plan.world]?.haze ? { haze: { ...LOOKS_MOOD[plan.world].haze, near: LOOKS_MOOD[plan.world].haze.near * 2, far: LOOKS_MOOD[plan.world].haze.far * 2.5 } } : {}),
         direct: [...cams.values()].sort((a, b) => a.at.f - b.at.f) };
     };
   }

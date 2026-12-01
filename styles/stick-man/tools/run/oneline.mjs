@@ -7,6 +7,8 @@
 // some of its layers (light, frame, camera, set, world; hero only when named) for an A|B. --size WxH: the render size (default 270x480).
 // --world one: ONE world for the whole reel (the plan's world: its light and sky) with a spot in it per beat, built once side by
 // side, one camera flight spot to spot (kit/templates/oneworld.js, kit/sets/oneworld.js); needs the camera and world (or hero) layers.
+// --link portal|city|mixed (with --world one): how the camera gets from spot to spot without showing the world's edge
+// (kit/templates/oneworld.js LINKS): dark doorways, an avenue through a city of blocks, or both; left out, the hop over the city.
 // --pantry <dir>: with the pantry layer, a film's asset folder (from the repo root) whose pieces stand in the worlds (kit/templates/pantry.js).
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
 // file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · build (reel.js,
@@ -34,6 +36,7 @@ const ALL = [...LAYERS, 'hero', 'beat', 'surface', 'mood', 'fill', 'cast', 'pant
 if (TPL.some(l => !ALL.includes(l))) { console.error(`--layers: ${ALL.join(', ')}`); process.exit(2); }
 const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero'), one: A.world === 'one' };   // one: ONE world for the reel, a spot in it per beat, one flight (kit/templates/oneworld.js)
 if (A.world != null && A.world !== 'one') { console.error('--world: one'); process.exit(2); }
+if (A.link != null && (!WO.one || !['portal', 'city', 'mixed'].includes(A.link))) { console.error('--link portal|city|mixed (with --world one)'); process.exit(2); }
 if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
 const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
@@ -41,7 +44,7 @@ if (error) { console.error(error); process.exit(2); }
 const base = (A.out ? path.basename(A.out) : LINE.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 6).join('-')) || 'oneline';
 let slug = base; for (let k = 2; fs.existsSync(path.join(ROOT, 'films', slug)); k++) slug = `${base}-${k}`;
 const FILM = path.join(ROOT, 'films', slug), rel = `films/${slug}`;
-const LOG = { line: LINE, format: A.format, film: rel, template: TPL.length ? { name: 'h2', layers: TPL, ...(A.pantry ? { pantry: A.pantry } : {}), ...(WO.one ? { world: 'one' } : {}) } : null, size: [W, H], started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
+const LOG = { line: LINE, format: A.format, film: rel, template: TPL.length ? { name: 'h2', layers: TPL, ...(A.pantry ? { pantry: A.pantry } : {}), ...(WO.one ? { world: 'one' } : {}), ...(A.link ? { link: A.link } : {}) } : null, size: [W, H], started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
 const T0 = Date.now(), save = () => { LOG.total_s = +((Date.now() - T0) / 1000).toFixed(1); fs.writeFileSync(path.join(FILM, 'oneline.json'), JSON.stringify(LOG, null, 1) + '\n'); };
 function stage(name, fn) {
   const t = Date.now(); console.log(`[oneline] ${name} ...`);
@@ -110,7 +113,7 @@ const words = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/words.json'), 'utf8
 
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
-  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one });
+  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null });
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
   fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(B.storyboard, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');

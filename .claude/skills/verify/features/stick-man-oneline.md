@@ -66,3 +66,10 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   once side by side along x (no two overlap), the camera flies spot to spot (a `flyCam` hop out of the spot's open front, over
   the city, into the next), at most two acts (one hard cut). Proof: step through a spot change (no frame jumps more than a few
   metres), the act change is the only cut, and the draft's map (spots, lead marks, camera path) shows one city.
+- One world links (P1q world r1, opt-in: `--link portal|city|mixed` with `--world one`): `portal` leaves a spot through a dark
+  doorway on its far side and arrives through one on the next spot's camera side, the one frame that jumps is inside the dark
+  on both sides; `city` stands the spots on one avenue in a city of blocks (interiors in a building with a shop front) and flies
+  along it (a hop over 2 m a frame falls back to a doorway); `mixed` takes doorways round an interior, the avenue between two
+  outdoor spots. All three push the world's haze out (near x2, far x2.5). Proof: `node styles/stick-man/tools/gates/voidgate.mjs
+  films/<slug>` (no 3 frames in a row over 10 % void or 0.5 % set backs) and a strip at each spot change (the doorway goes black,
+  no window or wall shows inside it).

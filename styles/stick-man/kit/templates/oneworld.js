@@ -51,3 +51,64 @@ export const SKY = {
   hall: { zenith: '#2a0a0a', mid: '#4a1810', horizon: '#6a3018', clouds: 0 }, ruins: { zenith: '#6a7f94', mid: '#c89a72', horizon: '#f0b070', clouds: 8 },
   rooftop: { zenith: '#1e1650', mid: '#6a3a8a', horizon: '#ff9a8a', clouds: 6 },
 };
+
+// ---- how the camera gets from one spot to the next (P1q world r1, Kai 01/12: "1 world mà để lộ là chúng ta đang 'ở' mô phỏng
+// thì dở"): `oneline.mjs --world one --link portal|city|mixed`; no --link keeps the hop above (over the city, through fog).
+//   portal  out through a dark doorway of the spot, in through a dark doorway of the next: the cut sits in the dark
+//   city    the spots stand on one avenue in a city of blocks (kit/sets/oneworld.js city); interiors behind a façade with a
+//           shop front; the camera flies out at street level, along the avenue, in through the next front
+//   mixed   outdoor to outdoor along the avenue, anything with an interior through doorways; the city stands round both
+export const LINKS = ['portal', 'city', 'mixed'];
+export const INTERIOR = new Set(['home', 'office', 'hall']);
+// the doorways in each spot's own frame: out [x, y] the opening's centre on the far side (facing the camera, -y), in [x, y]
+// on the camera side (facing the set, +y); free: no wall behind it (a hut is built round the doorway)
+export const DOOR = {
+  home: { out: [-2.4, 4.6], in: [3, -11.6] }, office: { out: [-2.4, 6.2], in: [3, -11.6] }, hall: { out: [-0.85, 6.8], in: [3, -11.6] },
+  city: { out: [-2.4, 7.45], in: [3, -13.2] }, rooftop: { out: [1.2, 5.8], in: [3, -13.2], free: true },
+  nature: { out: [-2.4, 7.5], in: [3, -13.2], free: true }, ruins: { out: [-2.4, 7.5], in: [3, -13.2], free: true },
+};
+export const DOOR_SIZE = { w: 1.6, h: 2.4, d: 1.8 };   // the dark opening and how deep its dark box is
+// city: each spot's footprint in its own frame (x from EXT, y from its front to the back of what it builds): no block stands in it
+export const FOOT_Y = { home: [-13, 6], office: [-13, 7.5], hall: [-13, 8.5], city: [-15, 15], rooftop: [-15, 66], nature: [-15, 60], ruins: [-15, 45] };
+export const AVENUE = { y0: -32, y1: -15, camY: -23, camZ: 2.6 };   // the street in front of every spot, the camera's lane on it
+export const CITY_GAP = 18;   // a block between two spots
+/** the link of the hop from spot a to spot b under a --link mode: 'portal' | 'street' */
+export const linkOf = (mode, a, b) => mode === 'portal' || (mode === 'mixed' && (INTERIOR.has(a) || INTERIOR.has(b))) ? 'portal' : 'street';
+/** portal waypoints: [exit list, entry list] for flyCam; the camera is inside the dark of the out door at fCut - 1 and of the
+ *  in door at fCut (the one frame that jumps is dark on both sides) */
+export function portalWaypoints(a, b, xa, xb, wa, wb, f0, fCut, f1) {
+  const o = DOOR[wa].out, i = DOOR[wb].in, D = DOOR_SIZE, z = 1.45, ya = o[1] - D.d, yb = i[1] + D.d;   // ya, yb: the openings
+  const ox = xa + o[0], ix = xb + i[0], m0 = Math.round(f0 + 0.55 * (fCut - f0)), m1 = Math.round(fCut + 0.4 * (f1 - fCut));
+  return [[
+    { f: f0, pos: a.pos, aim: a.aim, lens: a.lens },
+    { f: m0, pos: [ox, ya - 3.2, z + 0.2], aim: [ox, o[1], z], lens: 26 },
+    { f: fCut - 1, pos: [ox, ya + 0.85, z], aim: [ox, o[1] + 4, z], lens: 26 },
+  ], [
+    { f: fCut, pos: [ix, yb - 0.85, z], aim: [ix, yb + 4, z], lens: 26 },   // 0.85 m inside the in door's dark
+    { f: m1, pos: [ix, yb + 2.6, z + 0.2], aim: [ix + (b.aim[0] - ix) * 0.5, b.aim[1], b.aim[2]], lens: 26 },
+    { f: f1, pos: b.pos, aim: b.aim, lens: b.lens },
+  ]];
+}
+/** street waypoints: out of the spot's front to the avenue, along it, in through the next spot's front (shop front for an
+ *  interior); each waypoint's frame by the path length before it, so the speed is even (the ease in the plan adds the rest) */
+export function streetWaypoints(a, b, xa, xb, wa, wb, f0, f1) {
+  const A = AVENUE, ca = xa + DOOR[wa].in[0], cb = xb + DOOR[wb].in[0], dir = Math.sign(cb - ca) || 1;
+  const W = [
+    { pos: a.pos, aim: a.aim, lens: a.lens },
+    { pos: [ca, FOOT_Y[wa][0] + 2, A.camZ], aim: [ca + dir * 14, FOOT_Y[wa][0] - 6, A.camZ], lens: 26 },   // level, already turning to the street (a gaze down the spot's front floor read as bare)
+    { pos: [ca + dir * 4, A.camY, A.camZ], aim: [ca + dir * 30, A.camY + 2, 2.2], lens: 24 },
+    { pos: [cb - dir * 4, A.camY, A.camZ], aim: [cb + dir * 6, A.camY + 8, 2.0], lens: 24 },
+    { pos: [cb, FOOT_Y[wb][0] + 2, A.camZ], aim: [cb, FOOT_Y[wb][0] + 40, A.camZ], lens: 26 },
+    { pos: b.pos, aim: b.aim, lens: b.lens },
+  ];
+  const len = [0]; for (let i = 1; i < W.length; i++) len.push(len[i - 1] + Math.max(3, Math.hypot(...W[i].pos.map((v, k) => v - W[i - 1].pos[k]))));
+  return W.map((w, i) => ({ ...w, f: Math.round(f0 + (f1 - f0) * len[i] / len.at(-1)) }));
+}
+/** the path length of a street hop (m), to judge its speed */
+export const streetLength = (a, b, xa, xb, wa, wb) => { const W = streetWaypoints(a, b, xa, xb, wa, wb, 0, 1); let L = 0; for (let i = 1; i < W.length; i++) L += Math.hypot(...W[i].pos.map((v, k) => v - W[i - 1].pos[k])); return L; };
+/** x of each spot when they stand in a city (a block between two spots) */
+export function layoutCity(spots) {
+  const X = [];
+  spots.forEach((s, k) => { X.push(k ? +(X[k - 1] + EXT[spots[k - 1]][1] - EXT[s][0] + CITY_GAP).toFixed(2) : 0); });
+  return X;
+}

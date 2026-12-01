@@ -262,3 +262,27 @@ test('one world (--world one, P1q A1): the spots of one city side by side, at mo
   assert.ok(Math.abs(dark.at[0] - base.promises.find(q => q.kind === 'prop' && q.line === dark.line).at[0] - x) < 0.01, 'a promise is measured where its spot stands');
   assert.throws(() => buildFilm(JSON.parse(JSON.stringify(P)), words(P), 'w', 30, ['light', 'world'], { one: true }), /needs the world/);
 });
+
+test('one world links (--link portal|city|mixed, P1q world r1): a portal jumps only inside the dark of two doorways, a street hop rides the avenue, mixed takes doorways only round an interior; no --link is the hop as before', async () => {
+  const OW = await import('../../styles/stick-man/kit/templates/oneworld.js');
+  const P = plan(); P.world = 'city'; P.lines.forEach((l, i) => { l.spot = ['office', 'office', 'nature', 'nature', 'hall', 'city', 'rooftop', 'rooftop', 'home'][i]; l.hero = 'street/bench'; l.insert = true; l.others = i === 4 ? 1 : 0; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'surface', 'mood'], cp = () => JSON.parse(JSON.stringify(P));
+  assert.deepEqual(buildFilm(cp(), words(P), 'w', 30, L, { one: true, link: null }).files, buildFilm(cp(), words(P), 'w', 30, L, { one: true }).files, 'no link: as before');
+  assert.throws(() => buildFilm(cp(), words(P), 'w', 30, L, { one: true, link: 'teleport' }), /--link/);
+  const D = OW.DOOR_SIZE, inDark = (p, d, x) => { const [dx, dy] = OW.DOOR[d.world][d.kind], y0 = d.kind === 'out' ? dy - D.d : dy;
+    return Math.abs(p[0] - (x + dx)) < D.w / 2 && p[1] > y0 && p[1] < y0 + D.d && p[2] > 0 && p[2] < D.h; };
+  for (const link of OW.LINKS) {
+    const one = buildFilm(cp(), words(P), 'w', 30, L, { one: true, link });
+    for (const d of one.data) {
+      const doors = d.setOpts.doors || [];
+      assert.equal(!!d.setOpts.city, link !== 'portal', `${link}: the city of blocks`);
+      for (let i = 1; i < d.direct.length; i++) { const a = d.direct[i - 1].cam.pos, b = d.direct[i].cam.pos;
+        if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 6) continue;
+        assert.ok(doors.some(q => q.kind === 'out' && inDark(a, q, q.x)) && doors.some(q => q.kind === 'in' && inDark(b, q, q.x)), `${link}: a jump at ${d.direct[i].at.f} outside the dark`); }
+      const spots = d.setOpts.spots.map(s => s.world);
+      for (let k = 1; k < spots.length; k++) { const how = OW.linkOf(link, spots[k - 1], spots[k]);
+        assert.equal(doors.some(q => q.kind === 'in' && q.world === spots[k]), how === 'portal', `${link}: ${spots[k - 1]} -> ${spots[k]} ${how}`); }
+    }
+  }
+  assert.equal(OW.linkOf('mixed', 'city', 'rooftop'), 'street'); assert.equal(OW.linkOf('mixed', 'city', 'office'), 'portal'); assert.equal(OW.linkOf('city', 'hall', 'office'), 'street');
+});
