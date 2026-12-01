@@ -37,7 +37,8 @@ export function a3Ruins(K) {
   const light = [-0.55, -0.35, 0.75];
   const col = smokeColumn(K.root, { at: [0, 68, 2], height: 90, r0: 5, r1: 15, n: 52, life: 260, wind: [0.06, 0], swirl: 4, dark: 0.3, f0: 1421, seed: 7, light,
     palette: { lit: [1, 0.9, 0.76], mid: [0.97, 0.79, 0.65], shade: [0.8, 0.62, 0.62] }, darkPalette: { lit: [0.84, 0.72, 0.74], mid: [0.68, 0.57, 0.64], shade: [0.52, 0.43, 0.53] } });   // rick SH200: peach lit, mauve on its far side
-  const dust = dustSkirt(K.root, { at: [0, 66, 0], R: 34, r0: 3, r1: 9, n: 28, life: 160, f0: 1421, seed: 11, light });
+  const dust = dustSkirt(K.root, { at: [0, 66, 0], R: 20, r0: 2, r1: 5,   // integrator: a lower, tighter skirt so A1's rubble mound and broken towers show (rick SH200)
+    n: 28, life: 160, f0: 1421, seed: 11, light });
   const rocks = debris(K.root, { at: [0, 67, 6], n: 46, f0: 1405, span: 60, size: [0.7, 2.4], spread: 11, up: [14, 26], seed: 23 });
   keep(rubble(K.root, { at: [0, 66, 0], n: 80, R: 13, H: 7 }));
   tick(K, 'smokeCol', col, dust, rocks);   // RUINS.make already runs 'smokeCol' (acts.js, SMOKE/CANON)
