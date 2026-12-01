@@ -134,6 +134,14 @@ export function clutter(name, ctx) {
       for (let x = -8; x < 15; x += 2.2) for (const y of [2.0, 4.0]) one('candela', [x, y, 0], 0);
     },
     nature() {
+      if (ctx.unify) {   // unify (P1q A/B): the city's park, not a forest: lawn things, planters, benches, bins, the towers behind
+        band(['grass', 'flowers', 'papers', 'stone'], -12, 20, 0.5, -3.5, -1.2, { rad: 0.25 });
+        band(['planter', 'bench', 'bin', 'flowers', 'bush', 'bollard', 'grass'], -12, 20, 0.6, 0.6, 3.0, { rad: 0.4 });
+        band(['grass', 'flowers', 'papers'], -12, 20, 0.35, 0.2, 0.9, { rad: 0.25 }); ring(['grass', 'flowers', 'papers', 'stone']);
+        band(['tree', 'bush', 'planter', 'bench', 'signpost', 'hedge', 'fountain'], -14, 22, 0.9, 3.0, 8.0, { rad: 0.6, tall: true });
+        facade(10.5, -30, 40, 14, [1.0, 0.78, 0.45]);
+        sky(30, 40, 90, 30, 80, CITY, [1.0, 0.78, 0.45]); return;
+      }
       band(['grass', 'grass', 'fern', 'flowers', 'mushroom', 'stone'], -12, 20, 0.45, -3.5, -1.2, { rad: 0.25 });
       band(['grass', 'fern', 'flowers', 'stump', 'log', 'stone', 'mushroom', 'grass'], -12, 20, 0.4, 0.6, 3.0, { rad: 0.35 });
       band(['grass', 'flowers', 'fern', 'stone', 'mushroom'], -12, 20, 0.3, 0.2, 0.9, { rad: 0.25 }); ring(['grass', 'flowers', 'fern', 'stone', 'mushroom']);

@@ -396,7 +396,7 @@ test('round 3 layers (opt-in, P1q r3): clutter, palette (+ bible), establish, he
 });
 
 test('A/B layers (opt-in, P1q A/B): tex and unify only add their set options (unify: one palette); without them the draft is byte for byte the same', async () => {
-  const { LOOKS_ONE, LOOKS_MOOD, LOOKS_FILM, FILM, ONE_K, ONE_SAT, WORLD_NAMES } = await import('../../styles/stick-man/kit/templates/worlds.js');
+  const { LOOKS_ONE, LOOKS_MOOD, FILM, ONE_K, ONE_SAT, KEY_ONE, WORLD_NAMES } = await import('../../styles/stick-man/kit/templates/worlds.js');
   const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.others = 0; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; });
   const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'mood', 'palette', 'clutter'], base = buildFilm(structuredClone(P), words(P), 'w', 30, L);
   const T = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'tex']), U = buildFilm(structuredClone(P), words(P), 'w', 30, [...L, 'unify']);
@@ -405,7 +405,7 @@ test('A/B layers (opt-in, P1q A/B): tex and unify only add their set options (un
   assert.match(U.files['reel.js'], /import \{ LOOKS_ONE as LOOKS \}/); assert.doesNotMatch(T.files['reel.js'], /LOOKS_ONE/);
   const gap = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   for (const k of WORLD_NAMES) { const o = LOOKS_ONE[k], m = LOOKS_MOOD[k];
-    assert.equal(o.grade.sat, ONE_SAT, `${k}: one saturation`); assert.equal(o.light.power, LOOKS_FILM[k].light.power, `${k}: keeps its own key`);
+    assert.equal(o.grade.sat, ONE_SAT, `${k}: one saturation`); assert.equal(o.light.power, +(m.light.power * KEY_ONE[k]).toFixed(3), `${k}: lit at the one hour`); assert.ok(KEY_ONE[k] >= 0.85, `${k}: never a night key`);
     for (const p of ['shade', 'lit', 'sky', 'ground', 'fill']) assert.ok(gap(o.light[p], FILM[p]) <= (1 - ONE_K) * gap(m.light[p], FILM[p]) + 1e-3, `${k} ${p}: ${ONE_K} of the way to the film's`); }
 });
 

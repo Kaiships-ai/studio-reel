@@ -58,7 +58,7 @@ const cracked = (c, seed = 4) => tex(512, 512, (g, w, h) => { const r = rng(seed
 export const ARCH = [[0.55, 0.36, 0.3], [0.46, 0.4, 0.42], [0.6, 0.5, 0.42], [0.38, 0.34, 0.4]];
 export const ONE_SKY = { zenith: '#41548a', mid: '#b08a90', horizon: '#f3b47a', clouds: 12, rim: '#ffd2a0', seed: 57 };
 export async function build(stage, o = {}) {
-  const name = WORLDS[o.world] ? o.world : 'home', W = WORLDS[name], day = name === 'office' || name === 'nature' || name === 'ruins';
+  const name = WORLDS[o.world] ? o.world : 'home', W = WORLDS[name], day = !!o.unify || name === 'office' || name === 'nature' || name === 'ruins';   // unify: one hour, every place by day
   const K = createKit(stage, { env: day ? { top: [0.6, 0.7, 0.9], mid: [0.85, 0.75, 0.62], bottom: [0.42, 0.34, 0.26] } : { top: [0.1, 0.1, 0.2], mid: [0.3, 0.2, 0.22], bottom: [0.12, 0.08, 0.08] }, envK: day ? 0.9 : 0.6 });
   stage.scene.background = null; farStage(stage);
   const r = rng(o.seed ?? 21), P = propKit(stage, []), lamps = [], glows = [];
@@ -74,7 +74,8 @@ export async function build(stage, o = {}) {
   // tex layer (P1q A/B): a textured CC0 model (kit/props/textured.js) stands in for each flat prop, piece and small thing it names
   const TX = o.tex ? await (await import('/styles/stick-man/kit/props/textured.js')).texKit(stage) : null;
   const flatH = n => { const e = resolveProp(n)?.entry; return e?.hi && e?.lo ? e.hi[2] - e.lo[2] : null; };
-  const piece = (kind, at, rot = 0, opts = {}) => { const t = TX?.has('piece:' + kind) ? TX.place('piece:' + kind, at, rot, { s: opts.s ?? 1 }) : null; if (t) return t;
+  const piece = (kind, at, rot = 0, opts = {}) => { if (U && kind === 'pine') kind = 'tree';   // unify: a city park has no pine forest
+    const t = TX?.has('piece:' + kind) ? TX.place('piece:' + kind, at, rot, { s: opts.s ?? 1 }) : null; if (t) return t;
     const g = pieceGroup(kind, opts); g.position.copy(B(...at)); g.rotation.y = rot * Math.PI / 180; K.add(g, K.root); return g; };
   const put = (n, at, deg = 0, opt = {}) => { const t = TX?.has(n) && flatH(n) ? TX.place(n, at, deg, { h: flatH(n) * (opt.scale ?? 1) }) : null; if (t) return t;
     try { return P.place(n, at, deg, { solid: false, ...opt }); } catch (e) { console.warn(`worlds: ${n}: ${e.message}`); return null; } };
@@ -96,8 +97,8 @@ export async function build(stage, o = {}) {
       await loadP(['kitchen-home/sofa', 'care-home/armchair', 'care-home/rug-round', 'office/bookcase-open', 'office/houseplant', 'kitchen-home/table', 'kitchen-home/radio', 'misc/books', 'care-home/night-stand', 'kitchen-home/kettle', 'misc/cardboard-boxes']);
       room(K, { x0: -9, x1: 15, y0: -12, y1: 4.6, h: 3.6, wall: S.wall || K.mat([0.62, 0.74, 0.72], 0.9, { map: stripes('#6f9a96', '#5f8783') }), floor: S.floor || K.mat([0.9, 0.62, 0.4], 0.6, { map: planks(), repeat: [6, 4] }), ceil: K.mat([0.5, 0.36, 0.3], 0.9) });
       K.box([-9, 4.45, 0], [15, 4.6, 0.14], K.mat([0.4, 0.22, 0.14], 0.6));
-      windowY(K, { cx: -5.6, y: 4.45, z0: 0.9, w: 2.2, h: 1.9, frame: K.mat([0.95, 0.92, 0.86], 0.6), view: cityView(false), viewK: 1.5 });
-      windowY(K, { cx: 11.6, y: 4.45, z0: 0.9, w: 2.2, h: 1.9, frame: K.mat([0.95, 0.92, 0.86], 0.6), view: cityView(false, 7), viewK: 1.5 });
+      windowY(K, { cx: -5.6, y: 4.45, z0: 0.9, w: 2.2, h: 1.9, frame: K.mat([0.95, 0.92, 0.86], 0.6), view: cityView(U), viewK: 1.5 });
+      windowY(K, { cx: 11.6, y: 4.45, z0: 0.9, w: 2.2, h: 1.9, frame: K.mat([0.95, 0.92, 0.86], 0.6), view: cityView(U, 7), viewK: 1.5 });
       put('kitchen-home/sofa', [1.0, 3.7, 0], 0); put('care-home/armchair', [6.2, 3.3, 0], 340); put('care-home/rug-round', [1.2, 1.6, 0], 0, { scale: 2.2, shadow: false });
       put('office/bookcase-open', [-7.6, 4.2, 0], 0); put('office/bookcase-open', [13.6, 4.2, 0], 0); put('office/houseplant', [-4.0, 4.0, 0], 0, { scale: 1.6 }); put('office/houseplant', [9.6, 4.0, 0], 0, { scale: 1.6 });
       put('kitchen-home/table', [1.0, 2.0, 0], 0, { scale: 0.55 }); put('kitchen-home/radio', [0.7, 2.0, 0.42], 20); put('misc/books', [1.3, 2.0, 0.42], 0); put('care-home/night-stand', [8.6, 3.9, 0], 0); put('misc/cardboard-boxes', [-6.4, 2.8, 0], 15);
@@ -140,12 +141,12 @@ export async function build(stage, o = {}) {
       await loadP(['street/flowers', 'street/bench-2']);
       K.box([-60, -30, -0.05], [80, 120, 0], S.ground || K.mat([0.5, 0.66, 0.3], 1, { map: tex(512, 512, (g, w) => { g.fillStyle = '#7f9e4a'; g.fillRect(0, 0, w, w); const q = rng(8); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${70 + 90 * q() | 0},${110 + 80 * q() | 0},${30 + 40 * q() | 0},0.4)`; g.fillRect(q() * w, q() * w, 2, 6); } }), repeat: [40, 40] }), { r: 0, cast: false });
       K.box([-60, -1.4, 0], [80, 0.2, 0.02], S.path || K.mat([0.8, 0.7, 0.55], 0.95, { map: SURF.plaster([0.78, 0.66, 0.5], 6), repeat: [30, 1] }), { r: 0, cast: false });
-      for (let k = 0; k < 70; k++) { const x = -24 + 60 * r(), y = 3 + 30 * r() ** 1.4; if (y < 4 && x > -3 && x < 11) continue; const kind = r() < 0.55 ? 'pine' : 'tree', yaw = r() * 360, sc = 1.4 + 1.4 * r(); if (U && y > 15) continue; piece(U ? 'tree' : kind, [x, y, 0], yaw, { s: sc }); }   // unify: a city park (broadleaf trees, the towers behind)
+      for (let k = 0; k < 70; k++) { const x = -24 + 60 * r(), y = 3 + 30 * r() ** 1.4; if (y < 4 && x > -3 && x < 11) continue; const kind = r() < 0.55 ? 'pine' : 'tree', yaw = r() * 360, sc = 1.4 + 1.4 * r(); if (U && y > 8.4) continue; piece(U ? 'tree' : kind, [x, y, 0], yaw, { s: sc }); }   // unify: a city park (broadleaf trees, the towers and a pavement behind)
       for (let k = 0; k < 18; k++) piece('rock', [-14 + 34 * r(), 1.6 + 8 * r(), 0], r() * 360, { s: 0.5 + r() });
       for (let k = 0; k < 14; k++) piece(r() < 0.5 ? 'bush' : 'flowerbed', [-12 + 30 * r(), 1.8 + 5 * r(), 0], r() * 360, {});
       for (const x of [-4, 2.5, 7.5, 12]) put('street/flowers', [x, 2.2 + r(), 0], r() * 40);
       put('street/bench-2', [4.2, 2.6, 0], 0);
-      if (U) { towers(17, -46, 60, 10, 26, 301); towers(34, -70, 90, 18, 44, 302, 0.3); await loadP(['street/street-lamp']); for (const x of [-7, 2.6, 12.4]) put('street/street-lamp', [x, 3.4, 0], 0); for (let x = -30; x < 44; x += 2.4) piece('bollard', [x, 15.4, 0], 0, {}); }
+      if (U) { towers(10.5, -46, 60, 10, 26, 301); towers(24, -70, 90, 18, 44, 302, 0.3); K.box([-60, 8.6, 0], [80, 10.4, 0.14], K.mat([0.6, 0.56, 0.52], 0.8, { map: SURF.tiles([0.62, 0.58, 0.54], '#6a625a', 4, 2), repeat: [60, 1] }), { r: 0, cast: false }); await loadP(['street/street-lamp']); for (const x of [-7, 2.6, 12.4]) put('street/street-lamp', [x, 3.4, 0], 0); for (let x = -30; x < 44; x += 2.4) piece('bollard', [x, 8.4, 0], 0, {}); }
       else for (const [x, y, s, c] of [[-30, 90, 40, [0.42, 0.55, 0.62]], [20, 110, 55, [0.48, 0.58, 0.68]], [60, 95, 38, [0.4, 0.52, 0.6]], [0, 70, 26, [0.36, 0.5, 0.4]]]) K.sphere([x, y, -s * 0.35], s, K.mat(c, 1), { sz: 0.55, seg: 24 });
       piece('birds', [3, 14, 7], 0);
       K.sphere([28, 140, 22], 7, glowMat([1.0, 0.85, 0.55], 1.6));
