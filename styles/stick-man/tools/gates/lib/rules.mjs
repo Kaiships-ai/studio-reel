@@ -11,10 +11,11 @@
 //     evidence: "...", review: "YYYY-MM-DD", why_no_check (prose only), off: { why, by } (when on is false) }
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { STORE } from './ruleon.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../../../../..');
-export const STORE = path.join(ROOT, 'styles/stick-man/rules');
+export { STORE };
 export const DOC = path.join(ROOT, '.claude/skills/make-reel-stick-man/SKILL.md');
 export const KINDS = ['hygiene', 'differentiator', 'process'];
 export const LAYERS = ['code', 'lint', 'test', 'gate', 'gate-advisory', 'ai', 'kai', 'prose'];
@@ -118,10 +119,7 @@ export function block(s) {
   return a < 0 || b < a ? null : s.slice(a, b + END.length);
 }
 
-export function isOn(id, dir = STORE) {
-  const f = path.join(dir, `${id}.json`);
-  return !fs.existsSync(f) || JSON.parse(fs.readFileSync(f, 'utf8')).on !== false;
-}
+export { isOn } from './ruleon.mjs';
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rules = load(), args = process.argv.slice(2);

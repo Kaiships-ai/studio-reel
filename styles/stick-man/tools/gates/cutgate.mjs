@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { finalRender } from '#tools/render/renders.mjs';
 import { run } from '../../../../kit/env.mjs';
 import { compress } from './faults.mjs';
-import { isOn } from './lib/rules.mjs';
+import { isOn } from './lib/ruleon.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 export const CUT_SCORE = 0.30, CUT_MERGE_S = 0.2, WINDOW_S = 15, LOW_DEG = 5, FACE_VISIBLE = 0.5;
