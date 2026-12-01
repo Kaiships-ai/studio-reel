@@ -235,3 +235,33 @@ test('cast and pantry layers (opt-in, P1q): the people are person()s whose every
   assert.ok(Pn.data.every(d => !d.backdrop), 'a row whose file is not there is left out');
   assert.ok(buildFilm(P, words(P), 'w', 30, [...L, 'cast', 'pantry']).data.every(d => !d.backdrop), 'no --pantry folder, no rows');
 });
+
+test('roles layer (opt-in, P1 A1): the script names the lead\'s role, 2-4 roles and a crowd kind; each person is the role\'s first look the fits table holds for its clips; a crowd only where a line asks; without it the draft is byte for byte the same', async () => {
+  const { castOf, roleById, crowdOf, CROWD_N, castFaults } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const { personKey, pair, refused, shapeOf } = await import('../../styles/stick-man/kit/cast/compat.js');
+  const { expand } = await import('../../styles/stick-man/kit/cast/wardrobe.js');
+  const { ROLES, CROWDS, ROLE_NAMES } = await import('../../styles/stick-man/kit/templates/pantry.js');
+  const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'rooftop' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size;
+    l.with = i === 4 ? ['doctor', 'police'] : i === 7 ? ['chef'] : []; l.crowd = i >= 6; });
+  const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'surface', 'mood', 'cast'], C = buildFilm(P, words(P), 'w', 30, L);
+  assert.equal(buildFilm(P, words(P), 'w', 30, [...L, 'roles']).files['reel.js'], C.files['reel.js'], 'roles without a cast block in the plan: the cast layer as it was');
+  const Pr = { ...structuredClone(P), cast: { lead: 'everyman', roles: ['doctor', 'police', 'chef'], crowd: 'hospital' } }, R = buildFilm(Pr, words(Pr), 'w', 30, [...L, 'roles']);
+  assert.deepEqual(castFaults(Pr), []);
+  assert.equal(castFaults({ lines: [], cast: { lead: 'king', roles: ['doctor'], crowd: 'zoo' } }).length, 4, 'an unknown lead, too few roles, an unknown crowd, a role never shown');
+  assert.deepEqual(castFaults({ ...Pr, lines: [{ id: 'L01', with: ['pilot', 'doctor', 'police', 'chef'] }] }).map(e => e.split(' ').slice(0, 3).join(' ')), ['cast.crowd is hospital', 'line 1 (L01):'], 'a crowd no line fills, a with of more than 2 or not of the roles');
+  assert.match(validate({ ...P, lead: undefined, lines: P.lines }, F, { hero: true, roles: true }).join('\n'), /no cast block/);
+  const ids = d => Object.keys(d.cast).sort();
+  assert.deepEqual(ids(R.data[1]), ['doctor', 'police', 'you'], 'the roles a line names stand beside the lead');
+  assert.deepEqual(ids(R.data[2]), ['c1', 'c2', 'c3', 'c4', 'c5', 'chef', 'you'], 'the crowd only in the act whose lines ask for it');
+  assert.ok(R.data[0].cast.c1 == null && Object.keys(R.data[2].cast).filter(k => /^c\d$/.test(k)).length === CROWD_N);
+  const CAST = castOf(Pr, R.data.flatMap(d => Object.entries(d.anim)), roleById(Pr, R.acts.map((A, i) => ({ ...A, crowd: !!R.data[i].cast.c1 }))));
+  for (const [id, { role, look, clips }] of Object.entries(CAST)) {
+    const key = personKey({ body: 'adult', girth: look.girth, outfit: look.outfit });
+    assert.deepEqual(refused([pair('face', 'adult', 'adult'), ...expand(look.outfit).map(shapeOf).map(g => pair('outfit', g, 'adult')), ...clips.map(n => pair('clip', key, n)), ...clips.map(n => pair('hair', look.hair[0], n))]), [], `${id} ${JSON.stringify(look)}`);
+    assert.equal(role, id === 'you' ? 'everyman' : /^c\d$/.test(id) ? CROWDS.hospital[(+id.slice(1) - 1) % CROWDS.hospital.length] : id);
+  }
+  assert.ok(ROLE_NAMES.every(r => ROLES[r]?.length), 'every role the script may name has looks');
+  for (const r of ['doctor', 'police', 'chef']) assert.ok(ROLES[r].some(L => JSON.stringify(L) === JSON.stringify(CAST[r].look)), `${r} wears one of its own looks, never one a crowd member took first`);
+  assert.equal(crowdOf(Pr).length, CROWD_N);
+  const keep = R.data[2].setOpts.dense.keep; for (const { at } of crowdOf(Pr)) assert.ok(keep.some(([x, y]) => x === at[0] && y === at[1]), 'the dressing keeps clear of the crowd');
+});

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import * as H2 from '#kit/templates/h2.js';
 import { WORLDS, WORLD_NAMES, EXTRAS } from '#kit/templates/worlds.js';
 import { propNames, resolveProp } from '#kit/props/catalog.js';
-import { ROLES, OTHERS, roleOf, rows as filmRows } from '#kit/templates/pantry.js';
+import { ROLES, OTHERS, roleOf, rows as filmRows, ROLE_NAMES, ROLE_ABOUT, CROWDS } from '#kit/templates/pantry.js';
 import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
 import { expand } from '#kit/cast/wardrobe.js';
 
@@ -48,7 +48,8 @@ export function readFormat(name) {
 }
 
 /** the catalog as the model sees it: names it may use and one line on each */
-export function catalog({ worlds = false, hero = false } = {}) {
+export function catalog({ worlds = false, hero = false, roles = false } = {}) {
+  if (hero && roles) return { ...catalog({ hero: true }), leads: undefined, roles: ROLE_ABOUT, crowds: Object.fromEntries(Object.entries(CROWDS).map(([k, v]) => [k, [...new Set(v)].join(', ')])) };
   if (hero) return { worlds: Object.fromEntries(WORLD_NAMES.map(k => [k, WORLDS[k].about + (WORLDS[k].dark ? '' : ' (no dark/light)')])), actions: Object.keys(HERO_CLIPS), expr: HERO_EXPRS,
     hero: propNames().map(n => n.split('/')[1]), must_show: { figure: SHOWS.figure, dark: 'every lamp and sign in the world goes out', light: 'one warm lamp comes on' }, leads: SPECS, moods: MOODS };
   if (worlds) return { worlds: Object.fromEntries(WORLD_NAMES.map(k => [k, WORLDS[k].about + (WORLDS[k].dark ? '' : ' (no dark or light promises here)')])), actions: CLIPS, expr: EXPRS, sizes: SIZES,
@@ -58,8 +59,8 @@ export function catalog({ worlds = false, hero = false } = {}) {
 }
 
 /** the one prompt: the format, the catalog, the line, the JSON shape. No process docs. */
-export function prompt(line, F, { worlds = false, hero = false } = {}) {
-  if (hero) return heroPrompt(line, F);
+export function prompt(line, F, { worlds = false, hero = false, roles = false } = {}) {
+  if (hero) return heroPrompt(line, F, roles);
   const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
     ...(worlds ? { world: WORLD_NAMES.join('|'), people: 0 } : { time: 'day|night' }), action: Object.keys(CLIPS)[0], expr: EXPRS[0], size: SIZES[1], see: 'what the picture shows, one sentence', must_show: [{ kind: 'figure' }] }] };
   return [`Write a vertical stick-figure reel for this idea: "${line}"`, '',
@@ -77,14 +78,15 @@ export function prompt(line, F, { worlds = false, hero = false } = {}) {
 
 // round 3 (hero layer): each line shows the thing its words name, big (a catalog prop at real size, a close insert on it), the
 // lead's face acting it (approved expressions only), and the people the line implies beside the lead
-function heroPrompt(line, F) {
-  const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
-    world: WORLD_NAMES.join('|'), hero: 'laptop', insert: true, expr: 'shock', others: 0, action: Object.keys(HERO_CLIPS)[0] }] };
+function heroPrompt(line, F, roles = false) {
+  const shape = { title: 'short', mood: MOODS.join('|'), ...(roles ? { cast: { lead: 'everyman', roles: ['doctor', 'police'], crowd: `${Object.keys(CROWDS).join('|')}|none` } } : { lead: SPECS[0] }), lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
+    world: WORLD_NAMES.join('|'), hero: 'laptop', insert: true, expr: 'shock', ...(roles ? { with: [], crowd: false } : { others: 0 }), action: Object.keys(HERO_CLIPS)[0] }] };
   // the catalog and the rules first, the format and the line last: drafts share the prompt's head, so it is read from the cache
-  return [`KIT CATALOG (use only these names): ${JSON.stringify(catalog({ hero: true }))}`, '',
+  return [`KIT CATALOG (use only these names): ${JSON.stringify(catalog({ hero: true, roles }))}`, '',
     'Every story beat happens in its OWN world: the lines of one beat share it, the next beat moves on. At least 3 worlds, at most 3 lines in one, never come back to a world you left.',
     'hero: the one object the line names or implies, from hero (the closest one). insert: true when the picture should cut close on it (most lines).',
-    'expr: the face that fits the line. others: 0-2 people beside the lead when the line implies people (0 when alone). style: at most 4 words after the prefix.',
+    roles ? 'cast: lead = the role of the viewer\'s character (from roles); roles = 2-4 OTHER roles from roles the story meets (in memories, a twist, a dream, the people the line talks about); crowd = the crowd kind a busy place fills with, or none. Per line: with = 0-2 of cast.roles standing beside the lead in that line (the people the line names or implies; [] when alone); crowd = true when the place should be full of people (a busy street, a hospital, a party). Every role in cast.roles stands in at least one line\'s with, and a crowd other than none fills at least one line: even a story about being alone shows the people it is about (a memory, a flashback, a dream, the life before); crowd none only when no line can show people. expr: the face that fits the line. style: at most 4 words after the prefix.'
+      : 'expr: the face that fits the line. others: 0-2 people beside the lead when the line implies people (0 when alone). style: at most 4 words after the prefix.',
     'A line saying the lights go out adds "must_show":[{"kind":"dark","word":"<word>"}], a light coming on [{"kind":"light","word":"<word>"}], only in a world that allows it; other lines leave must_show out.',
     'Word counts: stay inside length.words. Reply with JSON only, no prose, in the shape below.', '',
     `FORMAT (${F.format}): ${JSON.stringify({ what: F.what, length: F.length, music: F.music, hook: F.hook, ending: F.ending, beats: F.beats, rules: F.rules || [] })}`, '',
@@ -99,13 +101,14 @@ export function parseReply(text) {
 }
 
 /** the plan against the catalog and the format: [] or the faults, one line each */
-export function validate(plan, F, { worlds = false, hero = false } = {}) {
+export function validate(plan, F, { worlds = false, hero = false, roles = false } = {}) {
   if (hero) { worlds = true; heroNorm(plan); }
   const E = [], L = plan?.lines;
   if (!Array.isArray(L) || !L.length) return ['no lines'];
+  if (roles && !plan.cast) E.push('no cast block { lead, roles, crowd }');
   if (worlds && new Set(L.map(l => l.world)).size < 3) E.push('fewer than 3 worlds');
   if (!MOODS.includes(plan.mood)) E.push(`mood "${plan.mood}" is not one of ${MOODS.join(', ')}`);
-  if (!SPECS.includes(plan.lead)) E.push(`lead "${plan.lead}" is not one of ${SPECS.join(', ')}`);
+  if (plan.cast) E.push(...castFaults(plan)); else if (!SPECS.includes(plan.lead)) E.push(`lead "${plan.lead}" is not one of ${SPECS.join(', ')}`);
   const [lo, hi] = F.length.lines, words = L.reduce((n, l) => n + String(l.text || '').split(/\s+/).filter(Boolean).length, 0);
   if (L.length < lo || L.length > hi) E.push(`${L.length} lines; the format wants ${lo}-${hi}`);
   if (words < F.length.words[0] * 0.8 || words > F.length.words[1] * 1.2) E.push(`${words} words; the format wants ${F.length.words.join('-')}`);
@@ -174,7 +177,7 @@ export function wordFrame(words, id, word, a, fps = 30) {
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
 export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null } = {}) {   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
-  const CL = T.has('cast'), PL = WL && T.has('pantry');
+  const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
   let CAST = null; const sp = (id, f) => CAST ? CAST[id].name : f;   // pantry (P1q): the people are person()s of the Quầy's parts; H2.1's skyline and bank in the worlds
   const SH = { lead: 0, ins: 0, prev: null }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
   if (HL) heroNorm(plan);
@@ -243,7 +246,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
-  for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); }
+  for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); if (RL && l.crowd === true && plan.cast.crowd !== 'none') acts.at(-1).crowd = true; }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
   const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
   // pantry layer: the world's rows of a film we made (kit/templates/pantry.js rows), only those whose file is here (film folders are git-ignored)
@@ -257,6 +260,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const keepOut = A => { const inA = d => (d.at?.f ?? d.f) >= A.frames[0] && (d.at?.f ?? d.f) <= A.frames[1], k = [];
     for (const q of anim.filter(inA)) { k.push([q.pos[0], q.pos[1], 0.9]); if (q.to) k.push([(q.pos[0] + q.to[0]) / 2, q.pos[1], 0.9 + Math.abs(q.to[0] - q.pos[0]) / 2], [q.to[0], q.to[1], 0.9]); }
     if (A.people) for (const [x, dy] of REACT_AT) k.push([x, r2(-0.6 + dy), 0.7]);
+    if (RL && A.crowd) for (const { at } of crowdOf(plan)) k.push([at[0], at[1], 0.7]);
     for (const q of heroes.filter(q => A.lines.includes(q[5]))) { const [w, d] = propDims(q[0]); k.push([q[1], q[2], 0.4 + Math.max(w, d) / 2]); }
     for (const d of direct.filter(inA)) { k.push([d.cam.pos[0], d.cam.pos[1], 0.8]); if (d.track) k.push([d.track.pos[0], d.track.pos[1], 0.8]); }
     return k.map(v => v.map(r2)); };
@@ -279,15 +283,17 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       anim[id] = [{ f: A.frames[0], clip: k % 2 ? 'Gest_Talk_Loop' : 'Idle_Stand_Loop', body: 'adult', pos: [x, y], yaw, expr: k % 2 ? 'happy' : 'neutral' }]; }
     return { cast, anim }; };
   // hero layer: the people the line implies stand just behind the lead's right shoulder, faces to the camera, and react to each line
-  const reactors = A => { const cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead), y0 = -0.6;
-    for (let k = 0; k < Math.min(A.people || 0, REACT_AT.length); k++) { const [x, dy, yaw] = REACT_AT[k], id = `p${k + 1}`, at = [x, r2(y0 + dy)];
+  const reactors = A => { const cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead), y0 = -0.6, named = RL ? actRoles(plan, A) : null;
+    for (let k = 0; k < Math.min(RL ? named.length : A.people || 0, REACT_AT.length); k++) { const [x, dy, yaw] = REACT_AT[k], id = RL ? named[k] : `p${k + 1}`, at = [x, r2(y0 + dy)];
       cast[id] = { spec: sp(id, others[k % others.length]), at, yaw, expr: 'neutral' };
       anim[id] = plan.lines.filter(l => A.lines.includes(l.id)).map(l => { const [clip, expr] = reactTo(l.expr); return { f: LF[l.id][0], clip, body: 'adult', pos: at, yaw, expr }; }); }
+    if (RL && A.crowd) crowdOf(plan).forEach(({ id, at, yaw }, k) => { cast[id] = { spec: sp(id, others[k % others.length]), at, yaw, expr: 'neutral' };   // the crowd: further back, reacting a beat behind or chatting
+      anim[id] = plan.lines.filter(l => A.lines.includes(l.id)).map((l, i) => { const [clip, expr] = k % 2 ? ['Gest_Talk_Loop', 'happy'] : reactTo(l.expr); return { f: LF[l.id][0] + (i ? 6 * (k % 3) : 0), clip, body: 'adult', pos: at, yaw, expr }; }); });
     return { cast, anim }; };
   const look = A => `...LOOKS.${A.state}`, LOOKS_FROM = WL ? '/styles/stick-man/kit/templates/worlds.js' : T.has('light') ? '/styles/stick-man/kit/templates/h2.js' : '/styles/stick-man/kit/sets/street.js';
   const files = {};
   // cast layer (pantry): every person of the film, picked once over all its acts' clips, defined in each reel file (person() takes the same definition twice)
-  if (CL) CAST = castOf(plan, acts.flatMap((A, i) => Object.entries(actData(A, i).anim)));
+  if (CL) CAST = castOf(plan, acts.flatMap((A, i) => Object.entries(actData(A, i).anim)), RL ? roleById(plan, acts) : null);
   const people = CAST ? personHead(CAST) : '';
   const act = (A, i) => JSON.stringify(actData(A, i), null, 1).replace(/^\{/, `{\n ${look(A)},`);
   const LOOKS_IMPORT = WL && T.has('mood') ? 'LOOKS_MOOD as LOOKS' : 'LOOKS';   // mood layer (round 5): a strong key, a rim, lens blur on close shots
@@ -305,11 +311,12 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
 // person plays in the film, its hair through each clip. A look another person already wears is taken only when no other fits.
 const LOOK_FAULT = (look, clips) => { const key = personKey({ body: 'adult', girth: look.girth, outfit: look.outfit }), style = look.hair[0];
   return refused([pair('face', 'adult', 'adult'), ...expand(look.outfit).map(shapeOf).map(g => pair('outfit', g, 'adult')), ...clips.map(n => pair('clip', key, n)), ...clips.map(n => pair('hair', style, n))]); };
-export function castOf(plan, entries) {
+export function castOf(plan, entries, byId = null) {   // byId (roles layer): { id: role } for every person but the lead, whose role is plan.cast.lead
   const clips = {}; for (const [id, keys] of entries) for (const k of keys) (clips[id] ||= new Set()).add(k.clip);
-  const lead = roleOf(`${plan.title || ''} ${plan.lines.map(l => l.text).join(' ')}`), others = OTHERS.filter(r => r !== lead), used = new Set(), out = {};
-  Object.keys(clips).sort((a, b) => (a === 'you' ? -1 : b === 'you' ? 1 : a.localeCompare(b))).forEach((id, k) => {
-    const role = id === 'you' ? lead : others[(k - 1) % others.length], need = [...clips[id]].sort();
+  const lead = byId ? plan.cast.lead : roleOf(`${plan.title || ''} ${plan.lines.map(l => l.text).join(' ')}`), others = OTHERS.filter(r => r !== lead), used = new Set(), out = {};
+  const rank = id => (id === 'you' ? 0 : byId && /^c\d+$/.test(id) ? 2 : 1);   // the lead, the named people, then the crowd (it takes the looks they leave)
+  Object.keys(clips).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).forEach((id, k) => {
+    const role = id === 'you' ? lead : byId ? byId[id] : others[(k - 1) % others.length], need = [...clips[id]].sort();
     const fits = [...ROLES[role], ...ROLES.everyman, ...ROLES.neighbour].filter(L => !LOOK_FAULT(L, need).length);
     const look = fits.find(L => !used.has(JSON.stringify(L))) ?? fits[0];
     if (!look) throw new Error(`cast layer: no look of ${role}, everyman or neighbour fits ${id}'s clips (${need.join(', ')}) in kit/compat.json`);
@@ -321,6 +328,17 @@ export function castOf(plan, entries) {
 export const personHead = CAST => `import { person, toonHair } from '/styles/stick-man/kit/film.js';\n${Object.values(CAST).map(({ name, look, clips }) =>
   `person(${JSON.stringify({ name, body: 'adult', outfit: look.outfit, ...(look.girth ? { girth: look.girth } : {}), clips }).replace(/}$/, `, hair: [toonHair(${JSON.stringify(look.hair[0])}, ${JSON.stringify(look.hair[1])})] })`)};`).join('\n')}\n`;
 export const PROP_H = { chair: 0.92, bench: 0.5 };
+// ---- roles layer (P1 A1) ----
+/** the roles beside the lead in an act: its lines' with, first seen first, at most 2 (REACT_AT) */
+export const actRoles = (plan, A) => [...new Set(plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => l.with || []))].slice(0, REACT_AT.length);
+// the crowd's spots: [x, y, yaw] behind the reactors (y 1.5-2.9 from the lead's line at -0.6), in pairs turned to each other, clear of the
+// lead's walk (y -0.6) and the reactors (REACT_AT); CROWD_N people an act
+export const CROWD_AT = [[-2.3, 1.7, 25], [-1.4, 2.3, -30], [2.1, 1.9, -25], [3.0, 2.5, 30], [0.4, 2.9, 0], [4.6, 1.6, -15]];
+export const CROWD_N = 5;
+/** an act's crowd: [{ id, role, at, yaw }], dressed from the plan's crowd kind in turn (kit/templates/pantry.js CROWDS) */
+export const crowdOf = plan => CROWD_AT.slice(0, CROWD_N).map(([x, y, yaw], k) => ({ id: `c${k + 1}`, role: CROWDS[plan.cast.crowd][k % CROWDS[plan.cast.crowd].length], at: [x, y], yaw }));
+/** every person's role but the lead's: a reactor is its role, a crowd member its kind's */
+export function roleById(plan, acts) { const out = {}; for (const A of acts) { for (const r of actRoles(plan, A)) out[r] = r; if (A.crowd) for (const c of crowdOf(plan)) out[c.id] = c.role; } return out; }
 
 // ---- hero layer (round 3) ----
 // faces the kit's face sheet approved (tools/series/kitfaces/review/faces-approved.json) that engine/faces.js draws
@@ -329,7 +347,19 @@ export const HERO_EXPRS = ['neutral', 'calm', 'happy', 'grin', 'laugh', 'excited
 export const HERO_SIGN = 'supermarket/standing-chalkboard';   // a noun the catalog lacks: a text-free sign, never nothing
 export const STAND = 'misc/crate';   // a small hero stands on a crate (0.6 m), never on the floor
 /** hero layer: every line shows the lead (the model lists only dark and light, to keep the reply short) */
-export function heroNorm(plan) { for (const l of plan?.lines || []) if (!l.must_show?.some(m => m?.kind === 'figure')) l.must_show = [{ kind: 'figure' }, ...(Array.isArray(l.must_show) ? l.must_show : [])]; return plan; }
+export function heroNorm(plan) { for (const l of plan?.lines || []) { if (!l.must_show?.some(m => m?.kind === 'figure')) l.must_show = [{ kind: 'figure' }, ...(Array.isArray(l.must_show) ? l.must_show : [])]; if (plan.cast && Array.isArray(l.with)) l.others = Math.min(2, l.with.length); } return plan; }
+// roles layer: the plan's cast block { lead, roles: 2-4, crowd } and each line's with (0-2 of cast.roles) and crowd
+export function castFaults(plan) {
+  const C = plan.cast, E = [];
+  if (!ROLE_NAMES.includes(C.lead)) E.push(`cast.lead "${C.lead}" is not one of ${ROLE_NAMES.join(', ')}`);
+  if (!Array.isArray(C.roles) || C.roles.length < 2 || C.roles.length > 4 || C.roles.some(r => !ROLE_NAMES.includes(r) || r === C.lead) || new Set(C.roles).size !== C.roles.length) E.push(`cast.roles must be 2-4 different roles of ${ROLE_NAMES.join(', ')}, not the lead's`);
+  if (C.crowd !== 'none' && !CROWDS[C.crowd]) E.push(`cast.crowd "${C.crowd}" is not one of ${Object.keys(CROWDS).join(', ')}, none`);
+  const shown = new Set((plan.lines || []).flatMap(l => (Array.isArray(l.with) ? l.with : [])));
+  if (Array.isArray(C.roles) && C.roles.some(r => !shown.has(r))) E.push(`cast.roles ${C.roles.filter(r => !shown.has(r)).join(', ')} never stand in a line's with`);
+  if (CROWDS[C.crowd] && !(plan.lines || []).some(l => l.crowd === true)) E.push(`cast.crowd is ${C.crowd} but no line has crowd: true`);
+  (plan.lines || []).forEach((l, i) => { if (l.with != null && (!Array.isArray(l.with) || l.with.length > 2 || l.with.some(r => !(C.roles || []).includes(r)))) E.push(`line ${i + 1} (${l.id}): with must be 0-2 of cast.roles`); });
+  return E;
+}
 /** the catalog prop a line's hero names: the name itself, else one whose slug holds the word (or the word the slug), else the sign */
 export function heroOf(name) {
   const n = String(name || '').toLowerCase().trim(), all = propNames();

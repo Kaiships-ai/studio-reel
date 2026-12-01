@@ -61,3 +61,8 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   <a film's asset folder>` (H2.1's `r5/world/assets` in its git-ignored copy) the outdoor worlds get that film's night
   skyline rows and the hall its bank counter (a missing file leaves its row out; the kit names no film). Proof: the same `--plan` with and without them, side by side; the reel files start with
   one `person(` line per person and the lead wears the role's outfit.
+- Roles and crowd (P1 A1, opt-in: `...,hero,...,cast,roles`): the one model call also writes `cast: { lead, roles (2-4),
+  crowd }` and each line's `with` (0-2 of the roles beside the lead) and `crowd`; each role is the first look of its list in
+  `kit/templates/pantry.js` (`ROLES`, the Quầy's job look first) that the fits table holds for its clips, and an act whose
+  lines ask for a crowd gets `CROWD_N` people at the back dressed from `CROWDS[crowd]` in turn. Proof: the reel files hold a
+  `person(` per role and crowd member, the roles' ids in the acts' casts, and the frames show the job outfits.

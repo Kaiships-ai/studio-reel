@@ -22,6 +22,30 @@ export const ROLES = {
   worker: [{ outfit: ['shirt:work'], girth: 1.35, hair: ['crop', HAIR.ginger] }, { outfit: ['cardigan:slate', 'shirt:work'], girth: 1.12, hair: ['curly', HAIR.black] }],
   neighbour: [{ outfit: ['sweater:coral'], hair: ['woman', HAIR.brown] }, { outfit: ['sweater:navy'], hair: ['girl', HAIR.ginger] }, { outfit: ['shirt:work'], girth: 1.35, hair: ['elder', HAIR.grey] }],
 };
+// roles layer (P1 A1, Kai 01/12): the jobs a script names, each the Quầy's job look first (kit/cast/sheetcells.js LOOKS, as the
+// wardrobe dresses it), then looks that already move. castOf takes the first whose every pair the fits table holds for the clips the
+// person plays, so a job look reaches a draft the moment fits.mjs measures it usable, with no code change; a role none of whose looks
+// fits falls back to everyman, then neighbour. A crowd kind is the roles its people are dressed from, in turn.
+const JOB = (job, hair, girth) => ({ outfit: [`job:${job}`], hair, ...(girth ? { girth } : {}) });
+Object.assign(ROLES, {
+  doctor: [JOB('doctor', ['elder', HAIR.grey]), ...ROLES.medic.slice().reverse()],
+  nurse: [JOB('nurse', ['woman', HAIR.brown]), ROLES.medic[0]],
+  police: [JOB('police', ['crop', HAIR.black]), { outfit: ['shirt:office:sky', 'tie:navy', 'pens'], hair: ['crop', HAIR.black] }],
+  pilot: [JOB('pilot', ['side', HAIR.dark])],
+  builder: [JOB('worker', ['crop', HAIR.ginger]), ...ROLES.worker],
+  chef: [JOB('chef', ['curly', HAIR.dark])],
+  manager: [JOB('manager', ['side', HAIR.black]), ...ROLES.office],
+  student: [JOB('student', ['girl', HAIR.ginger]), JOB('student-blazer', ['crop', HAIR.brown]), { outfit: ['shirt:office:sky', 'tie:crimson', 'cardigan:forest'], hair: ['girl', HAIR.brown] }],
+  florist: [JOB('florist', ['woman', HAIR.ginger])],
+  friend: [{ outfit: ['dress:coral'], hair: ['woman', HAIR.dark] }, { outfit: ['sweater:sky', 'skirt:plum'], hair: ['girl', HAIR.brown] }, { outfit: ['sweater:navy', 'scarf:mustard'], hair: ['side', HAIR.ginger] }, ...ROLES.neighbour],
+});
+export const ROLE_ABOUT = { everyman: 'the ordinary lead (cardigan or sweater)', office: 'office worker, shirt and tie', medic: 'medic in scrubs or a lab coat',
+  worker: 'worker in a work shirt', neighbour: 'neighbour in a sweater', doctor: 'doctor in a white coat', nurse: 'nurse in scrubs and cap', police: 'police officer, cap and badge',
+  pilot: 'airline pilot, cap and jacket', builder: 'builder, hi-vis vest and hard hat', chef: 'chef, white jacket and toque', manager: 'boss in a blazer',
+  student: 'student, backpack', florist: 'shopkeeper in an apron', friend: 'a friend or partner in casual clothes' };
+export const ROLE_NAMES = Object.keys(ROLE_ABOUT);
+export const CROWDS = { street: ['neighbour', 'friend', 'office', 'worker'], office: ['office', 'manager', 'office', 'friend'], hospital: ['doctor', 'nurse', 'medic', 'nurse'],
+  police: ['police', 'police', 'office'], kitchen: ['chef', 'florist', 'chef'], school: ['student', 'student', 'friend'], site: ['builder', 'builder', 'worker'], airport: ['pilot', 'office', 'friend', 'neighbour'] };
 // the lead's role from the line's words (first match), else everyman; the people beside the lead take these in turn
 export const ROLE_WORDS = [['medic', /\b(doctor|nurse|hospital|surgeon|medic)/i], ['office', /\b(office|boss|job|desk|meeting|coworker|work day)/i], ['worker', /\b(builder|construction|factory|plumber|mechanic)/i]];
 export const OTHERS = ['neighbour', 'office', 'medic', 'worker'];
