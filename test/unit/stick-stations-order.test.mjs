@@ -1,0 +1,154 @@
+// Station 4, the order sheet (styles/stick-man/stations/breakdown.mjs, STANDARD.md §4): every shot's needs diffed against the
+// real pantry index (stations/pantry.mjs). Held on a three-shot film in a temp folder, written like rick-remix's
+// (storyboard.json + bible/WORLD.md): a sculpted hero with no pantry piece is missing, a modern piece never dresses a period
+// bible, a hand prop with blocked fits rows is blocked, the look layer the kit draws but nobody measured is unproven.
+// Controls: the same checks on a pantry with every item marked accepted, or with no era, must fail.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const { breakdown, readBible, needsOf } = await import('../../styles/stick-man/stations/breakdown.mjs');
+const { loadPantry } = await import('../../styles/stick-man/stations/pantry.mjs');
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const BIBLE = `# WORLD
+
+## One place
+
+A storybook kingdom. Everything is drawn as a clean 2D cartoon painting: dark-brown ink line on every edge.
+
+## One era
+
+Late-medieval storybook: stone, iron, gold leaf.
+
+## One palette
+
+| Where | Middle frame mean Y | Top colours (share) | Reads as |
+|---|---|---|---|
+| Hall (S1, S2) | 120 | #574235 23 %, #cfb079 11 % | warm grey, gold |
+| Night (S3) | 90 | #5a5d9e 19 % | blue-violet |
+
+Rules: indoors = wine red + gold; night = blue-violet.
+
+## Per-shot build list
+
+### S1 (f 0-30): insert
+
+| | Build |
+|---|---|
+| Props | gold dragon head: scaled skin, rows of white fangs, two horns; a bronze ball in the mouth |
+| Light | warm key from below-left (the brazier) |
+
+### S2 (f 30-60): the king on the throne
+
+| | Build |
+|---|---|
+| Props | gothic throne: dark gold frame, red quilted (button-tufted) back; a gold chalice on the arm; red curtain at the left edge |
+| Light | soft frontal warm |
+`;
+const SB = { film: 'fixture', shots: [
+  { id: 'S1', kind: 'insert', size: 'CU', set: 'palace hall', props: ['gold dragon head', 'brazier flames'], light: 'warm gold highlights from the brazier below', cast: [], panels: ['shots/S1_m.jpg'] },
+  { id: 'S2', kind: 'action', size: 'MCU', set: 'throne', props: ['throne', 'red curtains', 'candles'], light: 'soft frontal warm, bright', cast: ['king (red robe with gold sash)'], panels: ['shots/S2_m.jpg'] },
+  { id: 'S3', kind: 'action', size: 'WS', set: 'night street before the wall', props: ['castle wall'], light: 'cool blue moon from left', cast: ['walker (sad, with lantern)'], panels: ['shots/S3_m.jpg'] }] };
+
+function film() {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'stations-order-'));
+  fs.mkdirSync(path.join(d, 'bible')); fs.writeFileSync(path.join(d, 'bible/WORLD.md'), BIBLE);
+  fs.writeFileSync(path.join(d, 'storyboard.json'), JSON.stringify(SB));
+  fs.writeFileSync(path.join(d, 'cast.js'), "export const king = person({}), walker = person({});\n");
+  return d;
+}
+const need = (O, shot, cat, word) => O.shots.find(s => s.id === shot).needs.find(n => n.cat === cat && n.name.includes(word));
+const line = (O, cat, word) => O.missing.find(l => l.cat === cat && l.name.includes(word));
+
+// what the order sheet must say about the fixture; throws on the first miss
+function checkOrder(O) {
+  assert.equal(need(O, 'S1', 'prop', 'dragon head').status, 'missing', 'a sculpted hero with no pantry piece');
+  assert.ok(line(O, 'prop', 'dragon head').detail.includes('rows of white fangs'), 'the bible detail rides on the line');
+  assert.equal(line(O, 'prop', 'dragon head').hero, true, 'the insert names its hero');
+  assert.equal(need(O, 'S2', 'prop', 'curtain').status, 'missing', 'a hospital curtain never dresses a medieval hall');
+  assert.match(need(O, 'S2', 'prop', 'curtain').reason, /another era/);
+  assert.equal(need(O, 'S2', 'prop', 'chalice').status, 'missing', 'the bible adds the goblet the storyboard left out');
+  assert.equal(need(O, 'S2', 'prop', 'candle').status, 'have', 'kit candles fit any era');
+  assert.equal(need(O, 'S3', 'handprop', 'lantern').status, 'blocked', 'hand|lantern rows are blocked in kit/compat.json');
+  for (const s of ['S2', 'S3']) assert.equal(need(O, s, 'look', 'contact shadow').status, 'unproven', `${s}: the foot blob was never measured`);
+  for (const s of ['S1', 'S2', 'S3']) assert.equal(need(O, s, 'look', 'atmosphere').status, 'unproven');
+  assert.equal(need(O, 'S1', 'look', 'contact shadow'), undefined, 'an insert with no one in it needs no foot shadow');
+  assert.equal(need(O, 'S1', 'fx', 'fire').status, 'missing', 'the kit has no flame');
+  assert.equal(need(O, 'S2', 'light', 'key').status, 'have', 'a frontal key is the engine light');
+  assert.equal(need(O, 'S2', 'cast', 'king').status, 'film', 'the film designs its own people');
+  assert.equal(need(O, 'S2', 'wardrobe', 'robe').status, 'missing');
+}
+
+test('order sheet: the fixture film lists its misses from the real pantry', async () => {
+  const d = film(), O = await breakdown(d);
+  checkOrder(O);
+  assert.equal(O.era, 'period');
+  assert.ok(O.missing.every(l => /^M\d\d-/.test(l.id) && l.shots.length && l.reason), 'every line has an id, its shots and why');
+});
+
+test('order sheet: control, a pantry that calls everything accepted hides the misses (must fail)', async () => {
+  const d = film(), P = (await loadPantry()).map(p => ({ ...p, accepted: p.accepted || 'forced', blocked: [] }));
+  const O = await breakdown(d, { pantry: P });
+  assert.equal(need(O, 'S2', 'look', 'contact shadow').status, 'have');
+  assert.throws(() => checkOrder(O), { name: 'AssertionError' });
+});
+
+test('order sheet: control, without the era check a modern curtain passes (must fail)', async () => {
+  const d = film(), P = (await loadPantry()).map(p => ({ ...p, era: 'any' }));
+  const O = await breakdown(d, { pantry: P });
+  assert.equal(need(O, 'S2', 'prop', 'curtain').status, 'have');
+  assert.throws(() => checkOrder(O), { name: 'AssertionError' });
+});
+
+test('order sheet: an accepted asset joins the pantry and leaves the list', async () => {
+  const d = film(), P = await loadPantry({ added: path.join(d, 'none.json') });
+  P.push({ id: 'accepted/M01-dragon-head', cat: 'prop', name: 'gold dragon head', words: ['gold', 'dragon', 'head'], era: 'period', accepted: 'specs/M01.verdict.json' });
+  const O = await breakdown(d, { pantry: P });
+  assert.equal(need(O, 'S1', 'prop', 'dragon head').status, 'have');
+  assert.equal(line(O, 'prop', 'dragon head'), undefined);
+});
+
+test('order sheet: the CLI writes order.json and holds the film while lines are open (exit 1)', () => {
+  const d = film(), r = spawnSync(process.execPath, [path.join(ROOT, 'styles/stick-man/stations/breakdown.mjs'), d], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  const O = JSON.parse(fs.readFileSync(path.join(d, 'order.json'), 'utf8'));
+  assert.ok(O.missing.length > 0); assert.match(r.stdout, /order lines \(era period\)/);
+});
+
+test('bible reader: shot tables, palette rows, era', () => {
+  const d = film(), B = readBible(path.join(d, 'bible/WORLD.md'));
+  assert.deepEqual(B.palette.map(p => p.shots), [['S1', 'S2'], ['S3']]);
+  assert.equal(B.shots.S2.props.find(p => p.name === 'gothic throne').detail[1], 'red quilted (button-tufted) back');
+  assert.equal(B.shots.S2.props.find(p => p.name.includes('chalice')).name, 'gold chalice');
+  assert.match(B.rules, /^Rules: indoors/);
+  const N = needsOf(SB.shots[2], B);
+  assert.ok(N.some(n => n.cat === 'handprop' && n.name === 'lantern' && n.hero));
+});
+
+test('order sheet: one real thing is one line (brazier, its bowl, flames and light; castle and its battlement wall)', async () => {
+  const { mergeLines } = await import('../../styles/stick-man/stations/breakdown.mjs');
+  const L = (cat, name, key, shots, detail = []) => ({ cat, name, key, status: 'missing', reason: 'none', shots, detail, hero: false });
+  const lines = [L('prop', 'brazier', 'brazier', ['S1'], ['iron']), L('prop', 'brazier flames', 'brazier fire', ['S2']), L('prop', 'brazier bowl', 'brazier bowl', ['S2'], ['three legs']),
+    L('light', 'brazier light', 'brazier', ['S2']), L('prop', 'castle wall', 'castle wall', ['S3'], ['crenellations']), L('prop', 'battlement wall', 'crenellation wall', ['S4']),
+    L('prop', 'wall torches', 'wall torch', ['S3']), L('prop', 'torches', 'torch', ['S5']), L('prop', 'red wall hanging', 'wall hanging', ['S2']),
+    L('wardrobe', 'topknot cap', 'topknot cap', ['S1']), L('wardrobe', 'plumed cap', 'plumed cap', ['S4'])];
+  const M = mergeLines(lines), of = w => M.filter(l => l.names.some(n => n.includes(w)));
+  assert.equal(of('brazier').length, 1, 'four brazier lines are one');
+  assert.deepEqual(of('brazier')[0].shots, ['S1', 'S2']); assert.deepEqual(of('brazier')[0].detail, ['iron', 'three legs']);
+  assert.equal(of('brazier')[0].cat, 'prop', 'the object leads, its light rides on it');
+  assert.equal(of('castle').length, 1); assert.ok(of('castle')[0].names.includes('battlement wall'));
+  assert.equal(of('torch').length, 1, 'a wall torch is a torch'); assert.ok(!of('torch')[0].names.includes('castle wall'));
+  assert.equal(of('hanging')[0].names.length, 1, 'a wall hanging is not a wall');
+  assert.equal(of('cap').length, 2, 'two caps for two people stay two lines');
+  // control: the sheet with no merge keeps the duplicates (must fail the one-line check)
+  const raw = lines.map(l => ({ ...l, names: [l.name] }));
+  assert.throws(() => assert.equal(raw.filter(l => l.names.some(n => n.includes('brazier'))).length, 1), { name: 'AssertionError' });
+});
+
+test('order sheet: a backlight is the engine key, never an object to order', () => {
+  const B = { shots: {} }, N = needsOf({ id: 'S9', set: 'hill', props: [], light: 'backlit sunset, orange to purple, warm and glowing', cast: [] }, B);
+  const lights = N.filter(n => n.cat === 'light');
+  assert.equal(lights.length, 1); assert.equal(lights[0].generic, true); assert.equal(lights[0].practical, undefined);
+});

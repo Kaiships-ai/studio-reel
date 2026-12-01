@@ -1,0 +1,166 @@
+// Station 4, breakdown + order sheet (STANDARD.md §4): every shot's needs (cast, wardrobe, set, hero prop, lights, FX and
+// the look layer every shot needs), diffed against the pantry index (pantry.mjs) into films/<name>/order.json.
+//   node styles/stick-man/stations/breakdown.mjs films/<name> [--storyboard <json>] [--bible <WORLD.md>] [--out <json>]
+//   -> order.json { film, era, shots: [{ id, needs }], missing: [order line], counts }; exit 1 while missing is not empty
+// Inputs: the film's storyboard.json (station 3: set, props, light, cast, acting, kind) and its world bible (station 2:
+// bible/WORLD.md with "## One era", "## One palette" and one "### SHxxx" build table per shot: Props, Background, Light, Cast).
+// A need is 'have' only when an ACCEPTED pantry item of the bible's era covers it. Otherwise it is an order line:
+//   missing  - nothing in the pantry (or only pieces of another era: a hospital curtain in a medieval hall)
+//   unproven - the kit draws it, but nothing ever measured it against a reference (it must pass station 5 first)
+//   blocked  - a hand prop whose fits rows (kit/compat.json) are blocked for the hand
+// A film-local stand-in (the film builds its own) never counts as the pantry: it is noted as standIn on the line.
+import fs from 'node:fs'; import path from 'node:path';
+import { ROOT, readJson, words, core, key, covers, splitTop, slug } from './lib.mjs';
+import { loadPantry } from './pantry.mjs';
+
+const GARMENT = /\b(cap|hat|crown|helmet|robe|sash|armou?r|skirt|plume|shirt|coat|dress|cloak|boots?|gown|tunic|apron|scarf|tie)s?\b/;
+const LIGHTW = new Set(['light', 'backlit', 'sunset', 'sunrise', 'highlight', 'pool', 'glow', 'spot', 'key', 'fill', 'rim', 'backlight', 'sconce', 'lamp', 'lit', 'sun', 'moon', 'moonlight', 'daylight', 'sunlight', 'candlelight', 'medium', 'backdrop', 'bright',
+  'catch', 'specular', 'amber', 'cooler', 'warmer', 'shadow']);
+const DIRW = new Set(['left', 'right', 'below', 'above', 'top', 'front', 'frontal', 'behind', 'side', 'centre', 'center', 'overhead', 'from', 'round', 'walker', 'gate', 'back', 'sky', 'carpet', 'red', 'gold', 'hall', 'scale', 'focus']);
+const GENERIC_LIGHT = /\b(key|fill|rim|sun|moon|moonlight|daylight|sunlight|backlit|backlight|frontal|front light|top-left|top-front|soft)\b/;
+// effects a shot's words call for: [name, pattern]
+const FXW = [['fire', /\b(flames?|fire|campfire|burning)\b/], ['smoke', /\bsmoke\b/], ['dust', /\bdust\b/], ['rain', /\brain\b/],
+  ['wet ground glints', /\b(wet|puddles?|glints?)\b/], ['haze', /\b(haze|hazy|mist|fog)\b/], ['glow', /\bglow(ing)?\b/], ['debris', /\b(rubble|debris)\b/], ['ray', /\brays\b/]];
+const CUT = /\s+\b(with|on|in|at|behind|running|each|from|round|left of|right of|pushing|holding|filling|under|beside|between|across|along|before|seen|to|if)\b\s+/i;
+
+// one bible item: 'gothic throne: dark gold frame, ...' or 'stone castle wall with crenellations' or 'lit windows (warm)'
+function item(text) {
+  let [name, ...rest] = text.split(':'); const detail = rest.length ? splitTop(rest.join(':'), ',') : [];
+  const paren = [...name.matchAll(/\(([^)]*)\)/g)].map(m => m[1]); name = name.replace(/\([^)]*\)/g, ' ');
+  const m = name.match(CUT); if (m) { detail.unshift(name.slice(m.index).trim()); name = name.slice(0, m.index); }
+  return { name: name.replace(/^\s*(a|an|the)\s+/i, '').trim(), detail: [...detail, ...paren].map(d => d.trim()).filter(Boolean) };
+}
+const items = cell => splitTop(cell.replace(/^out of focus:\s*/i, ''), ';').flatMap(seg => seg.includes(':') ? [item(seg)] : splitTop(seg, ',').map(item)).filter(i => core(i.name).length);
+
+// bible/WORLD.md -> { era, rules, palette: [{ where, shots, colours }], shots: { SH020: { props, background, light, cast } } }
+export function readBible(file) {
+  const md = fs.readFileSync(file, 'utf8'), sec = h => (md.split(/^## /m).find(s => s.startsWith(h)) || '').split('\n').slice(1).join('\n').trim();
+  const row = (tbl, name) => (tbl.match(new RegExp(`^\\| ${name} \\| (.*) \\|\\s*$`, 'm')) || [])[1] || '';
+  const palette = sec('One palette').split('\n').filter(l => /^\| [^-|]/.test(l) && !/^\| Where/.test(l)).map(l => { const c = l.split('|').map(x => x.trim());
+    return { where: c[1], shots: c[1].match(/\b[A-Z]{1,3}\d+\b/g) || [], colours: c[3].match(/#[0-9a-f]{6}/gi) || [], reads: c[4] }; });
+  const shots = {};
+  for (const part of md.split(/^### /m).slice(1)) {
+    const id = (part.match(/^([A-Z]{1,3}\d+)\b/) || [])[1]; if (!id) continue;
+    shots[id] = { props: items(row(part, 'Props')), background: items(row(part, 'Background')), light: splitTop(row(part, 'Light'), ',;'), cast: row(part, 'Cast'), frame: row(part, 'Frame') };
+  }
+  return { era: sec('One era'), place: sec('One place'), rules: (sec('One palette').split(/\n\s*\n/).find(p => p.startsWith('Rules:')) || '').replace(/\s*\n\s*/g, ' '), palette, shots };
+}
+export const eraOf = bible => /medieval|ancient|storybook|kingdom|castle|feudal|antique|victorian|roman|dynasty/i.test(`${bible.era} ${bible.place}`) ? 'period' : 'modern';
+
+// the needs of one shot: [{ cat, name, detail, hero, from }]
+export function needsOf(shot, bible) {
+  const B = bible.shots[shot.id] || { props: [], background: [], light: [], cast: '' }, out = [];
+  const add = (cat, name, detail = [], from = 'storyboard', extra = {}) => {
+    const k = key(name); if (!k) return;
+    const same = out.find(n => n.cat === cat && (covers(core(n.name), core(name)) || covers(core(name), core(n.name))));
+    if (same) { same.detail = [...new Set([...same.detail, ...detail])]; same.from = [...new Set([...same.from.split('+'), from])].join('+'); Object.assign(same, extra); return; }
+    out.push({ cat, name: name.trim(), detail, hero: false, from, ...extra });
+  };
+  if (shot.set) add('set', splitTop(shot.set, ',')[0].split(CUT)[0]);
+  for (const c of shot.cast || []) {
+    const who = c.split('(')[0].trim(), groups = [...c.matchAll(/\(([^)]*)\)/g)].map(m => m[1]);
+    add('cast', who.replace(/^(two|three|four)\s+/i, ''), [], 'storyboard', { count: /^two/i.test(who) ? 2 : 1 });
+    for (const g of groups) for (const part of splitTop(g, ',')) {
+      if (GARMENT.test(part)) add('wardrobe', part.split(/\s+with\s+/)[0], part.includes(' with ') ? [part] : [], 'storyboard', { who });
+      const held = !GARMENT.test(part) && part.match(/\bwith (?:a |an |the )?([a-z ]+)$/i); if (held && !GARMENT.test(held[1])) add('handprop', held[1], [], 'storyboard', { who, hero: true });
+    }
+  }
+  const text = [shot.acting?.do, shot.purpose].join(' ').toLowerCase();
+  (shot.props || []).forEach((p, i) => { const it = item(p); add(/\b(smoke|dust|cloud)\b/i.test(it.name) ? 'fx' : 'prop', it.name, it.detail, 'storyboard', { hero: (shot.kind === 'insert' && i === 0) || core(it.name).some(w => words(text).includes(w)) }); });
+  for (const it of [...B.props, ...B.background]) add('prop', it.name, it.detail, 'bible');
+  // a prop the cast holds is a hand prop, not a set prop
+  for (const h of out.filter(n => n.cat === 'handprop')) { const i = out.findIndex(n => n.cat === 'prop' && key(n.name) === key(h.name)); if (i >= 0) { h.detail.push(...out[i].detail); out.splice(i, 1); } }
+  // lights: a generic light is the engine's key; a practical (torch pool, brazier highlight) needs its source object
+  for (const [l, from] of [...splitTop(shot.light || '', ',').map(l => [l, 'storyboard']), ...B.light.map(l => [l, 'bible'])]) {
+    if (FXW.some(([, re]) => re.test(l))) continue;    // 'wet street glints' is an effect, read below
+    const src = core(l).filter(w => !LIGHTW.has(w) && !DIRW.has(w));
+    if (src.length) add('light', `${src.join(' ')} light`, [l], from, { practical: src.join(' ') });
+    else if (GENERIC_LIGHT.test(l)) add('light', 'key light', [l], from, { generic: true });
+  }
+  const all = [shot.set, ...(shot.props || []), shot.light, ...[...B.props, ...B.background].flatMap(i => [i.name, ...i.detail]), ...B.light].join(' ; ').toLowerCase();
+  for (const [name, re] of FXW) if (re.test(all)) add('fx', name, [all.match(re)[0]], 'storyboard+bible');
+  // the look layer STANDARD.md §8 asks of every shot: air between camera and background, and a grounded figure
+  add('look', 'atmosphere', ['haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)'], 'standard');
+  if ((shot.cast || []).length) add('look', 'contact shadow', ['every figure touching the ground casts a soft shadow under it (STANDARD.md §8 Contact shadow)'], 'standard');
+  return out;
+}
+
+// one need against the pantry -> { status, via, reason }
+export function resolve(need, pantry, era, filmSrc) {
+  const nc = need.generic ? ['light'] : core(need.practical || need.name);
+  if (need.cat === 'cast') return new RegExp(`\\b${nc[nc.length - 1]}`, 'i').test(filmSrc) ? { status: 'film', via: 'film cast.js', reason: 'the film designs its own people (station 2 model sheet)' } : { status: 'missing', reason: 'no person of this name in the film' };
+  const cats = { prop: ['prop'], set: ['set', 'prop'], wardrobe: ['wardrobe'], handprop: ['handprop'], light: need.practical ? ['prop', 'handprop', 'fx'] : ['light'], fx: ['fx', 'look'], look: ['look'] }[need.cat];
+  // wardrobe needs all its words: a 'topknot cap' is not a 'police cap'
+  const hits = pantry.filter(p => cats.includes(p.cat) && covers(p.words, nc));
+  const fit = hits.filter(p => p.era === 'any' || p.era === era || era === 'modern');
+  const ok = fit.filter(p => p.accepted && !(p.cat === 'handprop' && p.blocked?.length && !p.accepted));
+  if (ok.length) return { status: 'have', via: ok.map(p => p.id).slice(0, 3) };
+  const blocked = fit.filter(p => p.cat === 'handprop' && p.blocked?.length);
+  if (blocked.length) return { status: 'blocked', via: blocked.map(p => p.id), reason: `the fits table blocks it: ${blocked.flatMap(p => p.blocked).join('; ')}` };
+  if (fit.length) return { status: 'unproven', via: fit.map(p => p.id).slice(0, 3), reason: `the kit draws it (${fit.map(p => `${p.id} in ${p.from}`).slice(0, 2).join(', ')}) but no acceptance test ever measured it against a reference` };
+  if (hits.length) return { status: 'missing', reason: `only pieces of another era: ${hits.map(p => p.id).slice(0, 3).join(', ')} (${hits[0].era}; the bible is ${era})` };
+  return { status: 'missing', reason: `nothing in the pantry is a '${nc.join(' ')}'` };
+}
+
+// One real thing is one order line: 'brazier', 'brazier bowl', 'brazier flames' and 'brazier light' are one brazier;
+// 'castle', 'castle wall' and 'battlement wall' one castle. Lines of one class (objects: prop, hand prop, practical light;
+// sets; each other cat alone) share a thing when they share an anchor word: a core word that names two or more of the
+// class's lines. Of a line's anchors the first in the name wins ('castle wall' is a castle, 'brazier bowl' a brazier),
+// a place word last ('wall torch' is a torch). Wardrobe, cast, FX and look lines never merge (a topknot cap is not a
+// plumed cap). The merged line keeps every name, shot and detail, and the worst status.
+const CLASS = { prop: 'object', handprop: 'object', light: 'object', set: 'set', fx: 'fx' };
+const PLACE_WORD = new Set(['wall', 'side', 'ground', 'floor', 'top', 'end', 'room', 'body', 'foreground']);
+const ANCHOR_ALIAS = { crenellation: 'castle', battlement: 'castle', flame: 'fire' };
+const RANK = { missing: 0, blocked: 1, unproven: 2 }, CAT_RANK = { handprop: 0, prop: 1, light: 2 };
+export function mergeLines(lines) {
+  const cls = l => CLASS[l.cat] || `${l.cat}:${l.key}`, wordsOf = l => core(l.key).map(w => ANCHOR_ALIAS[w] || w);
+  const uses = new Map();
+  for (const l of lines) for (const w of new Set(wordsOf(l))) { const k = `${cls(l)}:${w}`; uses.set(k, (uses.get(k) || 0) + 1); }
+  const groups = new Map();
+  for (const l of lines) {
+    // a place word anchors only the line it heads: 'stone wall' and 'side walls' are walls, a 'wall hanging' is not
+    const ws = wordsOf(l), anchors = ws.filter(w => uses.get(`${cls(l)}:${w}`) >= 2 && (!PLACE_WORD.has(w) || w === ws.at(-1)));
+    const a = anchors.sort((x, y) => PLACE_WORD.has(x) - PLACE_WORD.has(y) || ws.indexOf(x) - ws.indexOf(y))[0];
+    const g = `${cls(l)}:${a || l.key}`; (groups.get(g) || groups.set(g, []).get(g)).push(l);
+  }
+  return [...groups.entries()].map(([g, ls]) => {
+    if (ls.length === 1) return { ...ls[0], names: [ls[0].name] };
+    const lead = [...ls].sort((x, y) => (CAT_RANK[x.cat] ?? 9) - (CAT_RANK[y.cat] ?? 9) || y.shots.length - x.shots.length)[0];
+    const worst = [...ls].sort((x, y) => RANK[x.status] - RANK[y.status])[0];
+    return { ...lead, key: g.split(':')[1], names: [...new Set(ls.map(l => l.name))], status: worst.status, reason: worst.reason,
+      shots: [...new Set(ls.flatMap(l => l.shots))].sort(), detail: [...new Set(ls.flatMap(l => l.detail))], hero: ls.some(l => l.hero) };
+  });
+}
+
+export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
+  const SB = readJson(storyboard || path.join(filmDir, 'storyboard.json'));
+  const bfile = bible || [path.join(filmDir, 'bible/WORLD.md'), path.join(filmDir, 'WORLD.md')].find(f => fs.existsSync(f));
+  if (!bfile) throw new Error(`no world bible in ${filmDir} (bible/WORLD.md): station 2 comes first`);
+  const B = readBible(bfile), era = eraOf(B), P = pantry || await loadPantry();
+  const filmSrc = fs.readdirSync(filmDir, { recursive: true }).filter(f => /\.(m?js)$/.test(f) && !f.includes('node_modules')).map(f => fs.readFileSync(path.join(filmDir, f), 'utf8')).join('\n');
+  const shots = SB.shots.map(s => ({ id: s.id, kind: s.kind, needs: needsOf(s, B).map(n => ({ ...n, ...resolve(n, P, era, filmSrc) })) }));
+  const lines = new Map();
+  for (const s of shots) for (const n of s.needs) if (!['have', 'film'].includes(n.status)) {
+    const k = `${n.cat}:${key(n.practical || n.name)}`;
+    const L = lines.get(k) || { cat: n.cat, name: n.name, key: key(n.practical || n.name), status: n.status, shots: [], detail: [], hero: false, reason: n.reason, via: n.via };
+    L.shots.push(s.id); L.detail = [...new Set([...L.detail, ...n.detail])]; L.hero ||= n.hero; if (n.who) L.who = n.who; lines.set(k, L);
+  }
+  const head = l => core(l.key).pop();
+  const missing = mergeLines([...lines.values()]).sort((a, b) => b.shots.length - a.shots.length || a.key.localeCompare(b.key)).map((l, i) => ({
+    id: `M${String(i + 1).padStart(2, '0')}-${slug(l.key)}`, ...l,
+    standIn: head(l) && new RegExp(`\\b${head(l)}`, 'i').test(filmSrc) ? 'the film builds its own (not in the pantry)' : null }));
+  const counts = { shots: shots.length, needs: shots.reduce((t, s) => t + s.needs.length, 0) };
+  for (const s of shots) for (const n of s.needs) counts[n.status] = (counts[n.status] || 0) + 1;
+  counts.lines = missing.length;
+  return { film: SB.film || path.basename(filmDir), era, bible: path.relative(ROOT, bfile), storyboard: path.relative(ROOT, storyboard || path.join(filmDir, 'storyboard.json')), pantry: P.length, counts, missing, shots };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const a = process.argv.slice(2), dir = path.resolve(a[0] || ''), opt = k => { const i = a.indexOf(`--${k}`); return i > 0 ? a[i + 1] : undefined; };
+  if (!a[0] || !fs.existsSync(dir)) { console.error('usage: breakdown.mjs films/<name> [--storyboard f] [--bible f] [--out f]'); process.exit(2); }
+  const O = await breakdown(dir, { storyboard: opt('storyboard'), bible: opt('bible') });
+  const out = opt('out') || path.join(dir, 'order.json'); fs.writeFileSync(out, JSON.stringify(O, null, 1));
+  console.log(`order sheet ${path.relative(process.cwd(), out)}: ${O.counts.shots} shots, ${O.counts.needs} needs, have ${O.counts.have || 0}, film ${O.counts.film || 0}, missing ${O.counts.missing || 0}, unproven ${O.counts.unproven || 0}, blocked ${O.counts.blocked || 0} -> ${O.missing.length} order lines (era ${O.era})`);
+  for (const l of O.missing) console.log(`  ${l.id.padEnd(28)} ${l.status.padEnd(8)} ${l.cat.padEnd(8)} ${l.shots.join(' ')}`);
+  process.exit(O.missing.length ? 1 : 0);
+}
