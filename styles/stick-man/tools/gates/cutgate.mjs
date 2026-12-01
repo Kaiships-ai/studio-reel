@@ -166,10 +166,11 @@ export function measure({ dur, scores, rows = null, W, H, fps = 30 }) {
     angleTakes: ang.takes, angleRepeat: ang.worst.n, angleWorst: ang.worst, closeCut: cc, closeCutRun: cc[0]?.n ?? 0 };
 }
 
-export function judge(m) {
+// on: whether a rule of the registry is on (its tests pass () => true: they pin the limit's logic, not the switch)
+export function judge(m, on = isOn) {
   return LIMITS.map(l => {
     const got = m[l.key];
-    if (l.rule && !isOn(l.rule)) return { ...l, got, ok: true, off: true };   // turned off in the rule registry (styles/stick-man/rules/)
+    if (l.rule && !on(l.rule)) return { ...l, got, ok: true, off: true };   // turned off in the rule registry (styles/stick-man/rules/)
     if (got == null) return { ...l, got: null, ok: null };
     return { ...l, got, ok: l.max != null ? got <= l.max : got >= l.min };
   });

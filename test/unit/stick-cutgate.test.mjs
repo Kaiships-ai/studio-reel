@@ -8,7 +8,8 @@ const scores = (dur, cutAt, extra = []) => Array.from({ length: Math.round(dur *
   const t = i / fps, hit = cutAt.some(c => Math.abs(c - t) < 0.5 / fps) || extra.some(c => Math.abs(c - t) < 0.5 / fps);
   return { t, score: hit ? 0.6 : 0.02 };
 });
-const verdict = m => Object.fromEntries(judge(m).map(r => [r.id, r.ok]));
+const ON = () => true;   // the limits' logic, whatever the rule registry has on
+const verdict = m => Object.fromEntries(judge(m, ON).map(r => [r.id, r.ok]));
 
 test('a score over 0.30 is a cut; frames over it less than 0.2 s apart are one cut; whips under 0.30 are not', () => {
   const s = scores(5, [1, 1.1, 3]).map(x => (Math.abs(x.t - 4) < 0.02 ? { ...x, score: 0.25 } : x));
@@ -61,8 +62,8 @@ test('four takes of one angle family in five fails; three, like the A v9 banks r
 
 test('no camera rows is PARTIAL, never PASS; a FAIL still wins', () => {
   const cutsOnly = measure({ dur: 65, scores: scores(65, [44]) });
-  assert.equal(verdictOf(judge(cutsOnly)), 'PARTIAL');
-  assert.equal(verdictOf(judge(measure({ dur: 15.4, scores: scores(15.4, [1, 2, 3, 4, 5, 6]) }))), 'FAIL');
+  assert.equal(verdictOf(judge(cutsOnly, ON)), 'PARTIAL');
+  assert.equal(verdictOf(judge(measure({ dur: 15.4, scores: scores(15.4, [1, 2, 3, 4, 5, 6]) }), ON)), 'FAIL');
 });
 
 test('a film rendered in parts reads s<n>/ back to back in the render, and refuses a span that is not the render', async () => {

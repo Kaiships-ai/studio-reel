@@ -13,7 +13,7 @@ const film = (n, box, extra = {}) => Array.from({ length: n }, (_, f) => ({ f, p
   actors: { you: lead, ...(box(f) ? { lastman: { inFrame: true, head: box(f), ...extra } } : {}) } }));
 const c6 = rows => {
   const m = measure({ dur: rows.length / fps, scores: scores(rows.length / fps), rows, W, H });
-  return { m, row: judge(m).find(r => r.id === 'C6'), all: Object.fromEntries(judge(m).map(r => [r.id, r.ok])) };
+  return { m, row: judge(m, () => true).find(r => r.id === 'C6'), all: Object.fromEntries(judge(m, () => true).map(r => [r.id, r.ok])) };
 };
 const v1Box = [200, -0.4 * hh, 900, 0.6 * hh];
 
