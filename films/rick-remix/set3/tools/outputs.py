@@ -1,7 +1,7 @@
 # Set3 outputs: SSIM per shot (a, m, z; grey 270x480, the b1a scorer's SSIM) for ours and for b1a's remix, ab.mp4 (rick |
 # before | Set3 over the three shots, 720 tall), overlay.jpg (Set3 over rick at 50 %, the three middle frames), the blind pairs
 # for the final read (rick m beside ours m, a and z too).
-#   .pixi/envs/default/bin/python films/rick-remix/set3/tools/outputs.py <set3.mp4> <out_dir>
+#   .pixi/envs/default/bin/python films/rick-remix/set3/tools/outputs.py <set3.mp4> <out_dir> [<before.mp4>]
 import json, os, subprocess, sys
 import numpy as np
 from PIL import Image
@@ -13,6 +13,7 @@ REF, BEFORE = f'{P1Q}/refs/ref-VS1Z_Q-Klt8.mp4', f'{P1Q}/remix/remix.mp4'
 SB = json.load(open(f'{P1Q}/remix/storyboard.json'))['shots']
 SHOTS = ['SH020', 'SH110', 'SH180']
 ours, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
+if len(sys.argv) > 3: BEFORE = sys.argv[3]   # round 2: the round-1 render is the 'before'
 
 def frame(mp4, f, w=270, h=480):
     r = subprocess.run(['ffmpeg', '-v', 'error', '-i', mp4, '-vf', f'select=eq(n\\,{f}),scale={w}:{h}:flags=area', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True)
