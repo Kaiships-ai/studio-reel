@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { B, toon } from '#engine/look.js';
 import { P, tm, signTex } from '#kit/sets/dress.js';
 import { canvasTex } from '#kit/sets/canvas.js';
+import { CASTLE } from './castle.js';
 
 const Q = {
   steel: [0.50, 0.53, 0.56], steelD: [0.20, 0.21, 0.24], chrome: [0.64, 0.66, 0.68], rubber: [0.06, 0.06, 0.07],
@@ -567,6 +568,7 @@ export const BUILT = {
     [-2.6, -1.4, -0.2, 1.1, 2.0].forEach((x, i) => { k.tor([x, 0, 0.135], 0.125, 0.01, [Q.orange, Q.blue, Q.red, Q.yellow, Q.green][i]); if (i % 2 === 0) k.sph([x, -0.125, 0.07], 0.02, Q.steelD, { seg: 8 }); });
   } },
 };
+Object.assign(BUILT, CASTLE);                                // the storybook castle's hero pieces (castle.js)
 for (const [name, b] of Object.entries(BUILT)) b.name = name;
 
 // a code-built prop as a bare group (no scene): the catalog places it, the tests measure it

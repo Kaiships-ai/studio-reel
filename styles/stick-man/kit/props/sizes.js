@@ -93,6 +93,9 @@ export const PROP_HEIGHT = [
   ['a truck', /^street\/(food-truck|sushi-truck)$/, [2.6, 3.2]],
   ['a screen truck, a scaffold, a watch tower', /^street\/(screen-truck|scaffolding|police-tower)$/, [3, 4.2]],
   ['a lamp post, a mast', /^(arena\/screen-rig|street\/(street-light|street-light-2|street-lamp|traffic-light|truss-post))$/, [2.8, 4.8]],
+  ['a goblet, a chalice', /^castle\/goblet$/, [0.12, 0.3]],
+  ['a sculpted dragon head on its neck (a jar spout, a bust)', /^castle\/dragon-head$/, [0.6, 1.4]],
+  ['a throne (to its crest)', /^castle\/throne$/, [1.7, 3.2]],
   ['a stage under its truss', /^arena\/(concert-stage|stage)$/, [3.2, 5]],
 ];
 export const heightClasses = name => PROP_HEIGHT.filter(([, re]) => re.test(name));
@@ -189,11 +192,12 @@ export const FRONT = {
   'office/computer-keyboard': ['rear', [229, 162, 80]], 'office/glass-wall': ['rear', [129, 166, 218]], 'office/whiteboard': ['card'], 'street/bouquet': ['fore', [226, 173, 194]],
   'street/child-shoe': ['rear', [111, 118, 124]], 'street/food-truck': ['x'], 'street/police-tower': ['fore', [229, 203, 89]], 'street/scaffolding': ['fore', [229, 162, 80]], 'street/screen-truck': ['x'],
   'supermarket/checkout-belt': ['rear', [80, 89, 105]], 'supermarket/cooler-box': ['fore', [221, 101, 85]], 'supermarket/glass-cabinet': ['rear', [144, 108, 69]], 'supermarket/security-camera': ['fore', [118, 166, 223]],
+  'castle/throne': ['back'], 'castle/dragon-head': ['fore', [221, 215, 195]],
   'supermarket/shelf-end-cap': ['rear', [221, 221, 216]], 'supermarket/shelf-stocked': ['rear', [221, 221, 216]], 'supermarket/shop-trolley': ['rear', [221, 101, 85]],
 };
 // the first two reasons are measured (frontSigns finds no side with a mark, a part or more detail of its own)
 export const NO_FRONT = {
-  round: /^(care-home\/(lamp-round-floor|rug-round)|kitchen-home\/(kettle|stock-pot|table-lamp|water-bottle)|lab\/(potion-bottle|propane-tank|stool|tripod-stand)|misc\/(cake-birthday|plastic-thermos|plate-square)|office\/(coat-rack-standing|mug)|street\/(candle-jar|fire-hydrant|jar|street-lamp|traffic-cone|trashcan-large|truss-post))$/,
+  round: /^(castle\/goblet|care-home\/(lamp-round-floor|rug-round)|kitchen-home\/(kettle|stock-pot|table-lamp|water-bottle)|lab\/(potion-bottle|propane-tank|stool|tripod-stand)|misc\/(cake-birthday|plastic-thermos|plate-square)|office\/(coat-rack-standing|mug)|street\/(candle-jar|fire-hydrant|jar|street-lamp|traffic-cone|trashcan-large|truss-post))$/,
   'the same both ways': /^(hospital\/(bed-rail|privacy-curtain|wet-floor-sign)|kitchen-home\/table|lab\/bunsen-burner|misc\/(book|cardboard-boxes|crate|suit-case)|office\/(bookcase-open|cubicle)|street\/(ad-board|bench|bench-2|construction-barrier|crowd-pen|market-stand)|supermarket\/(counter-straight|crate-of-tomatoes|fruit-crate|shelf-tall|shopping-basket|standing-chalkboard))$/,
   'leaves all round, nothing tells one side (not measured)': /^office\/houseplant$/,
 };
