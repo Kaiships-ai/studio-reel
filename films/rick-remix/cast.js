@@ -1,0 +1,11 @@
+// rick-remix cast (b1a): the kit's person() with the nearest outfits the fits table holds. Rick's costumes the kit lacks
+// (topknot cap with a pin, a robe with a sash, a flat crown with beads, scale armour, a plumed cap) are logged in KIT-GAPS.md.
+import { person, toonHair, bun } from '/styles/stick-man/kit/film.js';
+import { FIX, crown, helmet } from '/films/rick-remix/fixes.js';
+const BLACK = [0.04, 0.035, 0.035];
+export const INV = person({ name: 'RR_INVENTOR', outfit: ['dress:2f5fb8'], hair: [bun(BLACK, 0)] });
+export const EMP = person({ name: 'RR_EMPEROR', outfit: ['dress:plum'], hair: [toonHair('crop', BLACK), ...(FIX.HAT ? [crown()] : [])] });   // HAT:1 the flat bead crown (fixes.js)
+export const GRD = FIX.HAT ? person({ name: 'RR_GUARD', outfit: ['shirt:work:silver', 'skirt:red'], hair: [helmet()] })   // HAT:1 the helmet with a red knob
+  : person({ name: 'RR_GUARD', outfit: ['shirt:work:silver', 'skirt:red', 'cap:police'] });
+export const CRT = [['sweater:forest', 'crop'], ['sweater:mustard', 'side'], ['cardigan:slate', 'curly'], ['sweater:coral', 'elder']].map(([o, h], i) =>
+  person({ name: `RR_COURT${i}`, outfit: [o], hair: [toonHair(h, [0.2, 0.12, 0.07])] }));

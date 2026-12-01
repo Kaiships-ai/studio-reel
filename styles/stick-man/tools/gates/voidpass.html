@@ -1,0 +1,156 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>void pass</title>
+<style>html, body { margin: 0; background: #000; overflow: hidden; }</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
+</head><body>
+<script type="module">
+// The void pass (tools/gates/voidgate.mjs): the film's own page, posed frame by frame (window.__frame), then the scene drawn
+// once more with an id material into a float target: per pixel the world point and what it hit (sky / ground / built).
+// window.__void(f) -> { w, h, sky: share of the frame that is sky or nothing below +3 deg (where a place should stand),
+//   fog: share hidden by fog and air (fade > FADE), bare: ground farther than NEAR m from every built thing,
+//   back: share where the camera sees the back of a one-sided face (a cut wall, a set's open side) }
+// Classes (the alpha's whole part; + 0.5 on a back face): sky = a back-faced dome drawn first (renderOrder <= -10) or nothing; ground = a big flat mesh (under 0.6 m tall,
+// over 30 m across); built = everything else (sets, buildings: 3; props under BIG m: 5); a figure (any mesh under a stick root): 6.
+// Layers (world r2, tools/gates/layergate.mjs): per frame the depth bands round the subject (the main figure, else the frame's
+// middle): near (between the lens and 0.65 x the subject's depth, off the floor), mid (0.65-1.5 x), far (past 1.5 x, built and
+// not void); the main figure's screen height; the camera's position and forward.
+import { boot } from '/styles/stick-man/engine/play.js';
+import * as THREE from 'three';
+const Q = new URLSearchParams(location.search), film = Q.get('film');
+const WHO = Q.get('who') === '1';   // &who=1: name the meshes whose backs are seen (debug)
+const BIG = 3;   // a built thing this big (m) is set: its back seen is a set edge; smaller (a prop, a plant, a figure's cloth) is not, class 5
+const FADE = 0.85, NEAR = 6, LOW_DEG = 3, CELL = 1;
+const reel = await boot({ film, width: innerWidth, height: innerHeight, catalog: () => import('/styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG) });
+document.body.appendChild(reel.stage.renderer.domElement);
+const { renderer, scene, camera } = reel.stage, W = innerWidth, H = innerHeight;
+const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: true });
+const V = `#include <common>
+#include <skinning_pars_vertex>
+varying vec3 vW;
+void main(){
+  #include <skinbase_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec4 p = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  p = instanceMatrix * p;
+  #endif
+  vec4 wp = modelMatrix * p; vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+const F = `uniform float cls, oid, oid2; varying vec3 vW; void main(){ gl_FragColor = vec4(oid < 0.0 ? vW : vec3(oid, oid2, 0.0), cls + (gl_FrontFacing ? 0.0 : 0.5)); }`;
+const mats = new Map();
+const idMat = (cls, side, oid = -1, oid2 = 0) => { const k = cls + ':' + side + ':' + oid + ':' + oid2; if (!mats.has(k)) mats.set(k, new THREE.ShaderMaterial({ uniforms: { cls: { value: cls }, oid: { value: oid }, oid2: { value: oid2 } }, vertexShader: V, fragmentShader: F, side })); return mats.get(k); };
+const box = new THREE.Box3(), sz = new THREE.Vector3();
+const stickOf = o => { for (let p = o; p; p = p.parent) if (p.userData?.stick) return p; return null; };
+const classOf = o => {
+  const m = Array.isArray(o.material) ? o.material[0] : o.material;
+  if (m?.side === THREE.BackSide && o.renderOrder <= -10) return 1;
+  if (stickOf(o)) return 6;
+  if (o.isSkinnedMesh) return 5;
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.getSize(sz);
+  return sz.y < 0.6 && Math.hypot(sz.x, sz.z) > 30 ? 2 : Math.max(sz.x, sz.y, sz.z) >= BIG ? 3 : 5;
+};
+// the built footprint of what is on screen (Blender x, y = three x, -z), 1 m cells, cached per set of visible roots
+let grid = null, gridKey = '';
+function footprint(list) {
+  const key = list.length + ':' + list.slice(0, 50).map(o => o.id).join(',');
+  if (key === gridKey) return grid;
+  const boxes = [];
+  for (const o of list) { if (o.cls !== 3 && o.cls !== 5 || o.o.isSkinnedMesh) continue; box.copy(o.o.geometry.boundingBox).applyMatrix4(o.o.matrixWorld); box.getSize(sz);
+    if (sz.x > 400 || sz.z > 400) continue; boxes.push([box.min.x, -box.max.z, box.max.x, -box.min.z]); }
+  const x0 = Math.min(...boxes.map(b => b[0])) - NEAR - 2, y0 = Math.min(...boxes.map(b => b[1])) - NEAR - 2;
+  const x1 = Math.max(...boxes.map(b => b[2])) + NEAR + 2, y1 = Math.max(...boxes.map(b => b[3])) + NEAR + 2;
+  const nx = Math.ceil((x1 - x0) / CELL), ny = Math.ceil((y1 - y0) / CELL), g = new Uint8Array(nx * ny);
+  for (const [a, b, c, d] of boxes) for (let j = Math.max(0, Math.floor((b - NEAR - y0) / CELL)); j <= Math.min(ny - 1, Math.floor((d + NEAR - y0) / CELL)); j++)
+    for (let i = Math.max(0, Math.floor((a - NEAR - x0) / CELL)); i <= Math.min(nx - 1, Math.floor((c + NEAR - x0) / CELL)); i++) g[j * nx + i] = 1;
+  grid = { x0, y0, nx, ny, g }; gridKey = key; return grid;
+}
+const buf = new Float32Array(W * H * 4), bufD = new Float32Array(W * H * 4), bufF = new Float32Array(W * H * 4), bufO = new Float32Array(W * H * 4);
+// objects in view: an object counts when OBJ_PX of the frame shows it unfogged (0.03 %: 4 px at 90x160)
+const OBJ_PX = 0.0003, oMats = new WeakMap();
+const objMat = (o, cls, side, oid, oid2) => { let m = oMats.get(o); if (!m || m.side !== side) { m = new THREE.ShaderMaterial({ uniforms: { cls: { value: cls }, oid: { value: 0 }, oid2: { value: 0 } }, vertexShader: V, fragmentShader: F, side }); oMats.set(o, m); }
+  m.uniforms.cls.value = cls; m.uniforms.oid.value = oid; m.uniforms.oid2.value = oid2; return m; };
+// the scene is Scene > an act's group > (a set's root group with its pieces and walls | a placed prop | a figure): a container
+// is the act's group or a set's root (a plain group straight under the act's group, flagged noInk, with over 8 children)
+const isBox = q => !q.parent || q.type === 'Scene' || q.parent.type === 'Scene' || (q.parent.parent?.type === 'Scene' && q.isGroup && q.userData?.noInk && q.children.length > 8);
+const objOf = o => { let p = o; while (p.parent && !isBox(p.parent)) p = p.parent; return p; };
+const NEAR_K = 0.65, FAR_K = 1.5, FLOOR_Z = 0.12;
+const ray = new THREE.Vector3();
+function pass(list, double) {
+  for (const x of list) { const { o, cls, m } = x; const side = (Array.isArray(m) ? m[0] : m)?.side ?? THREE.FrontSide; const front = side === THREE.FrontSide; o.material = double && front && cls === 3 ? idMat(4, THREE.DoubleSide, WHO ? list.indexOf(x) : -1) : idMat(cls, double && front ? THREE.DoubleSide : side); }
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
+}
+window.__void = f => {
+  window.__frame(f);
+  const list = [], hidden = [], bg = scene.background, fog = scene.fog;
+  scene.traverseVisible(o => { if (o.isMesh) list.push({ o, m: o.material, cls: classOf(o) }); else if (o.isLine || o.isPoints || o.isSprite) { hidden.push(o); } });
+  for (const o of hidden) o.visible = false;
+  scene.background = null; scene.fog = null;
+  const ac = renderer.autoClear; renderer.autoClear = true;
+  pass(list, false); renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+  pass(list, true); renderer.readRenderTargetPixels(rt, 0, 0, W, H, bufD);
+  const figs = [];   // the figures: each stick root's meshes drawn with its index
+  for (const x of list) { const side = (Array.isArray(x.m) ? x.m[0] : x.m)?.side ?? THREE.FrontSide; if (x.cls !== 6) { x.o.material = idMat(x.cls, side); continue; }
+    const r = stickOf(x.o); let i = figs.indexOf(r); if (i < 0) { figs.push(r); i = figs.length - 1; } x.o.material = idMat(6, side, i); }
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, bufF);
+  // objects in view (P1q r3, set dressing): every mesh but the sky and the figures drawn with its object's index (an object = the
+  // top group under the scene or under a set's root group: a placed prop, a dress piece, a wall), and with its own mesh index
+  const objs = new Map(); let meshK = 0;
+  for (const x of list) { const side = (Array.isArray(x.m) ? x.m[0] : x.m)?.side ?? THREE.FrontSide; if (x.cls === 1 || x.cls === 6) { x.o.visible = x.cls !== 1; x.o.material = idMat(x.cls, side, 0); continue; }
+    const r = objOf(x.o); if (!objs.has(r)) objs.set(r, objs.size + 1); x.o.material = objMat(x.o, x.cls, side, objs.get(r), ++meshK); }
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, bufO);
+  for (const x of list) { x.o.material = x.m; x.o.visible = true; } for (const o of hidden) o.visible = true;
+  scene.background = bg; scene.fog = fog; renderer.autoClear = ac;
+  const G = footprint(list), air = reel.stage.passes.air.uniforms, cp = camera.position;
+  const k = air.k.value, near = air.near.value, scale = air.scale.value;
+  const fogAt = d => !fog ? 0 : fog.isFogExp2 ? 1 - Math.exp(-((fog.density * d) ** 2)) : Math.min(1, Math.max(0, (d - fog.near) / (fog.far - fog.near)));
+  let sky = 0, fogged = 0, bare = 0, back = 0; const n = W * H, sinLow = Math.sin(LOW_DEG * Math.PI / 180);
+  for (let p = 0; p < n; p++) {
+    const c = buf[4 * p + 3], cd = bufD[4 * p + 3];
+    if (Math.floor(cd) === 4 && cd % 1 >= 0.5) back++;   // the back of a one-sided built face
+    if (c < 0.5 || Math.floor(c) === 1) {   // sky or nothing: void only below LOW_DEG above the horizon
+      const px = p % W, py = Math.floor(p / W);
+      ray.set((px + 0.5) / W * 2 - 1, (py + 0.5) / H * 2 - 1, 0.5).unproject(camera).sub(cp).normalize();
+      if (ray.y < sinLow) sky++; continue;
+    }
+    const x = buf[4 * p], y = buf[4 * p + 1], z = buf[4 * p + 2], d = Math.hypot(x - cp.x, y - cp.y, z - cp.z);
+    const a = k * (1 - Math.exp(-Math.max(0, d - near) / scale)), fade = 1 - (1 - fogAt(d)) * (1 - a);
+    if (fade > FADE) { fogged++; continue; }
+    if (Math.floor(c) === 2) { const i = Math.floor((x - G.x0) / CELL), j = Math.floor((-z - G.y0) / CELL);
+      if (i < 0 || j < 0 || i >= G.nx || j >= G.ny || !G.g[j * G.nx + i]) bare++; }
+  }
+  const r4 = v => +(v / n).toFixed(4);
+  // layers: the main figure (most pixels), its depth (median) and screen height; else the depth of the frame's middle
+  const dOf = p => Math.hypot(buf[4 * p] - cp.x, buf[4 * p + 1] - cp.y, buf[4 * p + 2] - cp.z), hit = p => { const c = buf[4 * p + 3]; return c >= 0.5 && Math.floor(c) !== 1; };
+  const per = figs.map(() => ({ n: 0, y0: H, y1: -1, d: [] }));
+  for (let p = 0; p < n; p++) { const c = bufF[4 * p + 3]; if (Math.floor(c) !== 6 || !hit(p)) continue; const q = per[Math.round(bufF[4 * p])]; if (!q) continue; const py = Math.floor(p / W);
+    q.n++; q.y0 = Math.min(q.y0, py); q.y1 = Math.max(q.y1, py); if (q.n % 3 === 1) q.d.push(dOf(p)); }
+  const main = per.reduce((a, q) => (q.n > (a?.n || 0) ? q : a), null), med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
+  let dm = main && main.n >= 0.003 * n ? med(main.d) : null, figH = null, figCut = null;
+  if (dm != null) { figH = +((main.y1 - main.y0 + 1) / H).toFixed(3); figCut = main.y0 === 0 || main.y1 === H - 1; }
+  else { const ds = []; for (let py = Math.floor(H * 0.3); py < H * 0.7; py++) for (let px = Math.floor(W * 0.3); px < W * 0.7; px++) { const p = py * W + px; if (hit(p)) ds.push(dOf(p)); } dm = med(ds); }
+  let nearN = 0, midN = 0, farN = 0;
+  if (dm != null) for (let p = 0; p < n; p++) {
+    if (!hit(p)) continue; const d = dOf(p), c = buf[4 * p + 3];
+    if (d < NEAR_K * dm) { if (buf[4 * p + 1] > FLOOR_Z && Math.floor(c) !== 2) nearN++; }
+    else if (d <= FAR_K * dm) midN++;
+    else { const a = k * (1 - Math.exp(-Math.max(0, d - near) / scale)); if (1 - (1 - fogAt(d)) * (1 - a) <= FADE && Math.floor(c) !== 2) farN++; }
+  }
+  const oPx = new Map(), mPx = new Map();
+  for (let p = 0; p < n; p++) { const v = bufO[4 * p], c = bufO[4 * p + 3]; if (c < 0.5 || Math.floor(c) === 1 || Math.floor(c) === 6 || v < 1) continue;
+    const d = dOf(p), a = k * (1 - Math.exp(-Math.max(0, d - near) / scale)); if (1 - (1 - fogAt(d)) * (1 - a) > FADE) continue;
+    const oi = Math.round(v), mi = Math.round(bufO[4 * p + 1]); oPx.set(oi, (oPx.get(oi) || 0) + 1); mPx.set(mi, (mPx.get(mi) || 0) + 1); }
+  const minPx = Math.max(1, OBJ_PX * n), objN = [...oPx.values()].filter(v => v >= minPx).length, meshN = [...mPx.values()].filter(v => v >= minPx).length;
+  const fw = new THREE.Vector3(); camera.getWorldDirection(fw);
+  let who; if (WHO) { const t = {}; for (let p = 0; p < n; p++) { const cd = bufD[4 * p + 3]; if (Math.floor(cd) === 4 && cd % 1 >= 0.5) { const o = list[Math.round(bufD[4 * p])]?.o; const nm = o ? `${o.name || o.type}<${o.parent?.name || ''}<${o.parent?.parent?.name || ''} ${o.geometry?.type}` : '?'; t[nm] = (t[nm] || 0) + 1; } }
+    who = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 5); }
+  return { f, sky: r4(sky), fog: r4(fogged), bare: r4(bare), back: r4(back), void: r4(sky + fogged + bare), cam: [+cp.x.toFixed(1), +(-cp.z).toFixed(1), +cp.y.toFixed(1)],
+    layers: { near: r4(nearN), mid: r4(midN), far: r4(farN), depth: dm != null ? +dm.toFixed(2) : null, figH, figCut, figs: per.filter(q => q.n >= 0.003 * n).length }, objs: { n: objN, meshes: meshN },
+    eye: [+cp.x.toFixed(3), +(-cp.z).toFixed(3), +cp.y.toFixed(3), +fw.x.toFixed(4), +(-fw.z).toFixed(4), +fw.y.toFixed(4)], ...(who ? { who } : {}) };
+};
+window.__voidReady = true;
+</script>
+</body></html>
