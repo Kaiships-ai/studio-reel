@@ -7,6 +7,7 @@ import { farStage } from '/styles/stick-man/kit/sets/street.js';
 import { toonSky } from '/styles/stick-man/kit/sets/surfaces.js';
 import { paintStone, paintGround, paintCobble, toKitLook, smokeColumn, rubble } from '/films/rick-remix/fixes.js';
 import { set3Hall, set3Street, HIDE_HEADS } from '/films/rick-remix/set3.js';   // ?try=SET3:a|b|c (set3.js); off: nothing changes
+import { paintPlace, canonDress } from '/films/rick-remix/canon.js';   // ?try=CANON:1 (canon.js); off: nothing changes
 
 export const SUN_DIR = [0.45, 0.6, -0.65], SUN_CENTER = [0, 2, 1], SUN_HALF = 14;
 export const MARKS = {}, PLACES = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-200, -200], [200, 200]]], COLLIDE = [];
@@ -266,9 +267,11 @@ export async function build(stage, o = {}) {
   else if (P === 'nightstreet') nightstreet(K, o);
   else if (P === 'ruins') ruins(K, glow, o);
   else if (P === 'jarin') jarIn(K, glow);
+  if (o.canon) paintPlace(K, P);   // CANON: the place's own surfaces painted, before Set3 adds its painted pieces
   if (o.set3 && P === 'hall') { await set3Hall(K, o, o.throneY ?? 9.5); for (const i of HIDE_HEADS) { const h = K.props.jar?.userData.heads?.[i]; if (h) h.h.visible = false; } }
   if (o.set3 && P === 'nightstreet') await set3Street(K, o);
-  if (o.set3) { toKitLook(K.root); K.root.traverse(x => { if (x.material?.userData?.pbr) x.material.userData.noToon = true; }); }   // r2: the dragon's gold keeps three's shading   // Set3: every way in the kit's toon ramp and ink (rick's inked look), the people untouched
+  if (o.canon) await canonDress(K, o, P);   // CANON: layers, backdrops and light per place (canon.js)
+  if (o.set3 || o.canon) { toKitLook(K.root); K.root.traverse(x => { if (x.material?.userData?.pbr) x.material.userData.noToon = true; }); }   // r2: the dragon's gold keeps three's shading   // Set3: every way in the kit's toon ramp and ink (rick's inked look), the people untouched
   if (o.paint) toKitLook(K.root);   // PAINT:1 the kit's toon ramp and ink on this place's set (fixes.js)
   return { props: K.props };
 }

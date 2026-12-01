@@ -9,9 +9,10 @@ import { tex, rng } from '/styles/stick-man/kit/sets/kit.js';
 import { loadGlb } from '/styles/stick-man/kit/sets/glb.js';
 import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';   // a skinned CC0 model keeps its own bones
 import { paintStone } from '/films/rick-remix/fixes.js';
+import { CANON } from '/films/rick-remix/canon.js';   // CANON:1 runs way c
 
 const QS = new URLSearchParams(globalThis.location?.search || '');
-export const WAY = (QS.get('try') || '').split(',').map(x => x.split(':')).find(([k]) => k === 'SET3')?.[1] || globalThis.RR_SET3 || null;   // RR_SET3: films/rick-set3c
+export const WAY = (QS.get('try') || '').split(',').map(x => x.split(':')).find(([k]) => k === 'SET3')?.[1] || globalThis.RR_SET3 || (CANON ? 'c' : null);   // RR_SET3: films/rick-set3c
 const HERE = '/films/rick-remix/set3';
 const DEG = Math.PI / 180;
 
@@ -446,7 +447,7 @@ export async function set3Hall(K, o, ty) {
   K.point([0.15, 1.45, 1.0], [1.0, 0.7, 0.35], 2.5, 1.6);
   // the jar: pale grey as rick's, its upper gold band off (edge-on it drew a rod through the hero's eye)
   const jarG2 = K.props.jar; if (jarG2) jarG2.traverse(x => { if (!x.isMesh) return; if (x.geometry?.type === 'TorusGeometry' && x.position.y > 1.4) x.visible = false;
-    if (x.geometry?.type === 'LatheGeometry' && x.parent === jarG2) { x.material = x.material.clone(); x.material.color.setRGB(0.48, 0.48, 0.5); } });
+    if (x.geometry?.type === 'LatheGeometry' && x.parent === jarG2 && !x.material.userData.canon) { x.material = x.material.clone(); x.material.color.setRGB(0.48, 0.48, 0.5); } });
   return M;
 }
 export async function set3Street(K, o) { const M = r2Mats(K, await mats(K, WAY)); await castleNight(K, M, WAY); return M; }
