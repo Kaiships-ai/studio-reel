@@ -126,7 +126,7 @@ function jarin(K) {
 
 function balcony(K) {
   hideWhere(K, ([x, y, z], [w, d, h]) => Math.hypot(x - 2.9, y - 1.05) < 0.4 && z > 1.0 && w < 0.7);
-  put(K, 'hall/statue', [2.95, 1.0, 1.1], { s: 0.62, yaw: -25 });
+  put(K, 'hall/statue', [0.62, 1.05, 1.1], { s: 0.36, yaw: -30 });   // on the rail right of the hero, inside SH070b's frame (rick's lion)
 }
 
 function ruins(K) {
