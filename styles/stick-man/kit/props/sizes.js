@@ -313,3 +313,8 @@ export function diagonalSplits(tris) {
   }
   return out;
 }
+
+// lane A2 (p1q all-out, 02/12): rick's hall props with no front join the two measured reasons (appended, the shared lines
+// above untouched): turned things the same all round, and things the same from both ends
+NO_FRONT.round = new RegExp(`(?:${NO_FRONT.round.source})|^hall/(jar|column|candelabrum|brazier|wine-bowl|cooking-pot|pendulum|iron-rod|ball)$`);
+NO_FRONT['the same both ways'] = new RegExp(`(?:${NO_FRONT['the same both ways'].source})|^hall/(arcade|carpet|long-table)$`);

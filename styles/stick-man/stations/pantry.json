@@ -27,7 +27,7 @@
    ],
    "era": "period",
    "accepted": "films/rick-remix/specs/M28-jar.verdict.json",
-   "file": "../../../../.claude/orchestrate/dream-studio/p1q/allout/A2/glb/set_jar.glb",
+   "file": "styles/stick-man/kit/sets/hall-jar.js",
    "size": [
     6.46,
     6.01,
@@ -44,7 +44,7 @@
    ],
    "era": "period",
    "accepted": "films/rick-remix/specs/M46-carpet.verdict.json",
-   "file": "../../../../.claude/orchestrate/dream-studio/p1q/allout/A2/glb/hall_carpet.glb",
+   "file": "styles/stick-man/kit/props/hall/props.js",
    "size": [
     2.4,
     0.02,
@@ -61,7 +61,7 @@
    ],
    "era": "period",
    "accepted": "films/rick-remix/specs/M74-pendulum.verdict.json",
-   "file": "../../../../.claude/orchestrate/dream-studio/p1q/allout/A2/glb/hall_pendulum.glb",
+   "file": "styles/stick-man/kit/props/hall/props.js",
    "size": [
     0.64,
     1.52,
@@ -80,7 +80,7 @@
    ],
    "era": "period",
    "accepted": "films/rick-remix/specs/M85-wall-hanging.verdict.json",
-   "file": "../../../../.claude/orchestrate/dream-studio/p1q/allout/A2/glb/hall_wall-hanging.glb",
+   "file": "styles/stick-man/kit/props/hall/props.js",
    "size": [
     3.2,
     3.73,

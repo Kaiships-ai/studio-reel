@@ -120,7 +120,8 @@ function jarin(K) {
   const pend = K.root.children.find(g => g.isGroup && g.children.some(m => m.isMesh && m.geometry?.type === 'SphereGeometry' && m.geometry.parameters.radius === 0.35));
   const keep = new Set(pend ? [pend] : []);
   hideWhere(K, () => true, keep);
-  if (pend) { for (const m of pend.children) m.visible = false; pendulumIn(K, pend, { length: 5.1, s: 1.3 }); }
+  if (pend) { for (const m of pend.children) m.visible = false; pendulumIn(K, pend, { length: 5.1, s: 1.3 });
+    K.anim('pendulum', pend, f => { pend.rotation.x = 0.06 * Math.sin((f - 1459) / 11); }); }   // rick's bob hangs near still under the camera (set.js swung it 0.32 rad, out of SH210's frame)
   jarInterior(K, { r: 3.2, floor: -1.0, top: 5, rodZ: -0.85, rise: 1.4, collarR: 0.5, ringR: 2.4 });
 }
 
@@ -133,7 +134,8 @@ function ruins(K) {
   // b1a's box shell and the 60 cubes of the falling palace (x -10..10, y 62..72)
   hideWhere(K, ([x, y, z], [w, d, h]) => Math.abs(x) < 11 && y > 61 && y < 73 && Math.max(w, d) < 5);
   ruinedPalace(K, [0, 69, 0], { s: 1.0 });
-  for (const [x, y, s, a] of [[-7, 63, 2.4, 20], [6, 62.5, 2.8, -30], [0, 61.5, 2.2, 70]]) put(K, 'hall/debris', [x, y, 0], { s, yaw: a });
+  // the rubble mounds in front of the broken walls, big enough to rise over the city wall from the hill (rick's heap)
+  for (const [x, y, s, a] of [[-6.5, 66.4, 7.2, 20], [5.5, 66.8, 7.8, -30], [0, 65.6, 6.6, 170], [-2, 69, 7, 80], [10, 67.8, 5.4, -120]]) put(K, 'hall/debris', [x, y, 0], { s, yaw: a });
 }
 
 const PLACES = { hall, farm, banquet, jarin, balcony, ruins };

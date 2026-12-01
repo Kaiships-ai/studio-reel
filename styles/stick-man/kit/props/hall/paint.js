@@ -37,17 +37,41 @@ export function stoneBlocks({ base = [0.62, 0.58, 0.55], rows = 4, cols = 2, see
   });
 }
 
-// the jar's painted metal: rick's pale blue-grey vessel, a soft cast gradient (lighter in the middle of each band), faint
-// horizontal casting seams, a worn pale dab here and there; tint the material for night
-export function jarMetal({ base = [0.55, 0.57, 0.61], seed = 21 } = {}) {
-  return once(`jar:${base}:${seed}`, () => texOf(canvas(1024, 512, (c, w, h) => {
-    const r = rng(seed), g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, css(base.map(v => v * 0.84))); g.addColorStop(0.3, css(base)); g.addColorStop(0.62, css(base.map(v => v * 1.04))); g.addColorStop(1, css(base.map(v => v * 0.8)));
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 40; i++) { c.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(30,36,52,0.06)'; c.beginPath(); c.ellipse(r() * w, r() * h, 30 + 80 * r(), 40 + 90 * r(), 0, 0, 7); c.fill(); }
-    for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h, l = 20 + 50 * r(); c.strokeStyle = r() > 0.55 ? `rgba(255,255,255,${0.07 * r()})` : `rgba(30,34,50,${0.08 * r()})`; c.lineWidth = 2 + 4 * r(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 6, y + l); c.stroke(); }
-    for (const y of [0.18, 0.42, 0.79]) { c.strokeStyle = 'rgba(40,40,58,0.28)'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, y * h); c.lineTo(w, y * h); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(0, y * h + 3); c.lineTo(w, y * h + 3); c.stroke(); }
-  }), { repeat: [1, 1] }));
+// rick's seismoscope cast in bronze: one wrap round the jar (u) by its height (v, 0 foot .. 1 lid top). Raised friezes in
+// relief (a cloud scroll round the belly, a key fret under the heads, waves on the shoulder, petals on the lid) give the
+// normal map; the colour is warm bronze rubbed bright on every raised edge, green-grey patina left in the recesses.
+// bands: [[v0, v1], ..] where the profile's raised rings sit (kept plain and bright)
+export function jarBronze({ bands = [], friezes = {}, seed = 23, W = 2048, H = 1024 } = {}) {
+  return once(`jarBronze:${seed}`, () => {
+    const r = rng(seed), hgt = canvas(W, H, c => {
+      c.fillStyle = '#6a6a6a'; c.fillRect(0, 0, W, H); c.lineCap = 'round'; c.lineJoin = 'round';
+      const Y = v => (1 - v) * H, rowOf = ([v0, v1]) => [Y(v1), Y(v0)];
+      for (const b of bands) { const [y0, y1] = rowOf(b); c.fillStyle = '#d8d8d8'; c.fillRect(0, y0, W, y1 - y0); c.fillStyle = '#ffffff'; c.fillRect(0, y0 + (y1 - y0) * 0.3, W, (y1 - y0) * 0.25); }
+      const raised = w => { c.strokeStyle = '#e6e6e6'; c.lineWidth = w; };
+      if (friezes.scroll) { const [y0, y1] = rowOf(friezes.scroll), m = (y0 + y1) / 2, a = (y1 - y0) * 0.34, n = 12;   // the cloud scroll: running spirals
+        for (let k = 0; k < n; k++) { const x = (k + 0.5) * W / n, s = k % 2 ? 1 : -1; raised(9);
+          c.beginPath(); for (let t = 0; t <= 1.001; t += 0.02) { const ang = t * Math.PI * 3.2, rad = a * (1 - t * 0.82); c.lineTo(x + Math.cos(ang) * rad * 1.1, m + s * Math.sin(ang) * rad); } c.stroke();
+          c.beginPath(); c.moveTo(x + a * 1.1, m); c.bezierCurveTo(x + W / n * 0.5, m - s * a * 1.2, x + W / n * 0.6, m + s * a * 1.2, x + W / n, m); c.stroke(); }
+        c.fillStyle = '#e6e6e6'; for (let k = 0; k < n * 3; k++) { c.beginPath(); c.arc(r() * W, y0 + 10 + r() * (y1 - y0 - 20), 4, 0, 7); c.fill(); } }
+      if (friezes.fret) { const [y0, y1] = rowOf(friezes.fret), h = y1 - y0, n = 28, cw = W / n; raised(7);   // the key fret
+        for (let k = 0; k < n; k++) { const x = k * cw; c.beginPath(); c.moveTo(x + cw * 0.1, y1 - h * 0.15); c.lineTo(x + cw * 0.1, y0 + h * 0.15); c.lineTo(x + cw * 0.85, y0 + h * 0.15); c.lineTo(x + cw * 0.85, y1 - h * 0.4); c.lineTo(x + cw * 0.4, y1 - h * 0.4); c.lineTo(x + cw * 0.4, y0 + h * 0.45); c.stroke(); } }
+      if (friezes.wave) { const [y0, y1] = rowOf(friezes.wave), h = y1 - y0, n = 24; raised(7);   // waves on the shoulder
+        for (let k = 0; k < n; k++) { const x = k * W / n; c.beginPath(); c.moveTo(x, y1 - h * 0.2); c.bezierCurveTo(x + W / n * 0.3, y0, x + W / n * 0.8, y0 + h * 0.2, x + W / n * 0.6, y0 + h * 0.55); c.arc(x + W / n * 0.48, y0 + h * 0.5, h * 0.13, 0, Math.PI * 1.6); c.stroke(); } }
+      if (friezes.petal) { const [y0, y1] = rowOf(friezes.petal), n = 16; raised(8);   // lotus petals round the lid
+        for (let k = 0; k < n; k++) { const x = (k + 0.5) * W / n, hw = W / n * 0.42; c.beginPath(); c.moveTo(x - hw, y1); c.quadraticCurveTo(x - hw, y0 + (y1 - y0) * 0.3, x, y0); c.quadraticCurveTo(x + hw, y0 + (y1 - y0) * 0.3, x + hw, y1); c.stroke(); c.beginPath(); c.moveTo(x, y0 + 14); c.lineTo(x, y1 - 10); c.stroke(); } }
+    });
+    const col = canvas(W, H, c => {   // the colour from the relief: patina low, bronze up, bright on the raised lines
+      const d = hgt.getContext('2d').getImageData?.(0, 0, W, H)?.data, img = c.createImageData?.(W, H), o = img?.data; if (!d || !o) return;   // a test's stub canvas: no bake
+      const pat = [0.36, 0.44, 0.38], mid = [0.55, 0.41, 0.27], hi = [0.88, 0.69, 0.42];
+      for (let i = 0; i < W * H; i++) { const t = d[i * 4] / 255, x = i % W, y = Math.floor(i / W), k = Math.min(1, Math.max(0, (t - 0.42) / 0.45));
+        const b = Math.sin(x * 0.011 + Math.sin(y * 0.017) * 2.1) * Math.sin(y * 0.013 + Math.sin(x * 0.007) * 1.7), p = Math.max(0, b - 0.25) * 1.3 * (1 - k);   // patina blotches, off the raised work
+        const grime = 0.96 + 0.04 * Math.sin(x * 0.003 + y * 0.002);
+        for (let q = 0; q < 3; q++) { const base = mid[q] + (hi[q] - mid[q]) * k; o[i * 4 + q] = Math.round(255 * Math.min(1, (base + (pat[q] - base) * Math.min(0.8, p)) * grime)); } o[i * 4 + 3] = 255; }
+      c.putImageData(img, 0, 0);
+      brushwork(c, W, H, r, { blobs: 40, strokes: 160, a: 0.07, len: 60 });
+    });
+    return { map: texOf(col), normal: normalFrom(hgt, 3.2) };
+  });
 }
 
 // red velvet hanging in folds: vertical ridges lit at their crest, deep valleys, a gold fringe band at the foot

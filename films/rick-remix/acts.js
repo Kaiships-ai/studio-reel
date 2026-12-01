@@ -272,3 +272,9 @@ if (A3) {
 }
 // FLAT:1 (flat.js): the flat-2D look test's stage options on the film's first act (createStage reads them from it)
 if (FLAT) HALL.look = { ...(HALL.look || {}), ...FLAT_LOOK };
+// ---- p1q all-out lane A2 (allout-a2.js, ?try=ALLOUT:1): SH200 from high on the hill as rick, the ruined palace in the
+// middle of the city below; off: nothing changes
+if (ALLOUT && ALLOUT !== '0' && globalThis.RR_SH200 !== 'a1') {   // integrator: A2's SH200 lens wins over A1's (RR_SH200='a1' shows A1's)
+  const at = (A, id) => A.direct.findIndex(x => x.why.includes(id + ' '));
+  RUINS.direct[at(RUINS, 'SH200')] = shot('SH200', 1415, 'cut', 0, 'wide', C([0, -8, 26], [0, 69, 8], 50), C([0, -8, 27], [0, 69, 10], 50), 1421, 1459, 'linear');
+}
