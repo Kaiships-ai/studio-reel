@@ -11,6 +11,7 @@ import { P, tm, signTex } from '#kit/sets/dress.js';
 import { canvasTex } from '#kit/sets/canvas.js';
 import { CASTLE } from './castle.js';
 import { OUTDOOR } from './outdoor/outdoor.js';   // p1q all-out lane A1
+import { HALL } from './hall/index.js';   // p1q all-out lane A2: rick's palace hall props
 
 const Q = {
   steel: [0.50, 0.53, 0.56], steelD: [0.20, 0.21, 0.24], chrome: [0.64, 0.66, 0.68], rubber: [0.06, 0.06, 0.07],
@@ -571,6 +572,7 @@ export const BUILT = {
 };
 Object.assign(BUILT, CASTLE);                                // the storybook castle's hero pieces (castle.js)
 Object.assign(BUILT, OUTDOOR);                               // p1q all-out lane A1: rick's outdoor props (outdoor/outdoor.js)
+Object.assign(BUILT, HALL);                                  // lane A2: rick's palace hall, its jar and toads, the feast, the ruins (hall/)
 for (const [name, b] of Object.entries(BUILT)) b.name = name;
 
 // a code-built prop as a bare group (no scene): the catalog places it, the tests measure it

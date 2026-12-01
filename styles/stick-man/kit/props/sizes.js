@@ -102,6 +102,31 @@ export const PROP_HEIGHT = [
   ['a laundry line (to its posts)', /^outdoor\/laundry-line$/, [1.3, 1.6]],
   ['a haystack', /^outdoor\/haystack$/, [1.4, 1.9]],
   ['a market stall (to its awning)', /^outdoor\/market-stall$/, [2.3, 2.9]],
+  // lane A2 (p1q all-out, 02/12): rick's palace hall, its jar and toads, the feast, the jar's insides, the ruins
+  ['a cast toad sat up, mouth to the sky', /^hall\/frog$/, [0.3, 0.6]],
+  ['a tall lidded bronze vessel (rick\'s seismoscope jar)', /^hall\/jar$/, [1.8, 3.2]],
+  ['a hall column with its capital', /^hall\/column$/, [3.2, 5]],
+  ['an arcade arch over one bay', /^hall\/arcade$/, [2.1, 3.8]],
+  ['a bay of a hall\'s stone wall', /^hall\/stone-wall$/, [3.2, 5]],
+  ['a tall arched window', /^hall\/lattice-window$/, [2, 3.5]],
+  ['a rose window', /^hall\/rose-window$/, [1.8, 3.3]],
+  ['an arched double door', /^hall\/door$/, [2.6, 5]],
+  ['a hall curtain', /^hall\/curtain$/, [3.2, 5]],
+  ['a hanging banner', /^hall\/banner$/, [2.3, 4.1]],
+  ['a wall hanging', /^hall\/wall-hanging$/, [2.6, 5]],
+  ['a carpet runner', /^hall\/carpet$/, [0.012, 0.03]],
+  ['a standing candelabrum', /^hall\/candelabrum$/, [1.4, 2.5]],
+  ['a wall torch in its ring', /^hall\/torch$/, [0.55, 1.0]],
+  ['a standing fire bowl', /^hall\/brazier$/, [0.8, 1.5]],
+  ['a long feast table', /^hall\/long-table$/, [0.6, 1.0]],
+  ['a roast bird on a platter', /^hall\/roast$/, [0.13, 0.27]],
+  ['a footed wine bowl', /^hall\/wine-bowl$/, [0.06, 0.12]],
+  ['a camp cooking pot with its bail', /^hall\/cooking-pot$/, [0.35, 0.65]],
+  ['a pendulum: bob, collar, rod', /^hall\/pendulum$/, [1.1, 2.0]],
+  ['an iron rod stood up', /^hall\/iron-rod$/, [0.65, 1.25]],
+  ['a small bronze ball', /^hall\/ball$/, [0.06, 0.12]],
+  ['a lion statue on its plinth', /^hall\/statue$/, [1.7, 3.1]],
+  ['a heap of broken stone', /^hall\/debris$/, [0.7, 1.4]],
   ['a stage under its truss', /^arena\/(concert-stage|stage)$/, [3.2, 5]],
 ];
 export const heightClasses = name => PROP_HEIGHT.filter(([, re]) => re.test(name));
@@ -200,12 +225,16 @@ export const FRONT = {
   'supermarket/checkout-belt': ['rear', [80, 89, 105]], 'supermarket/cooler-box': ['fore', [221, 101, 85]], 'supermarket/glass-cabinet': ['rear', [144, 108, 69]], 'supermarket/security-camera': ['fore', [118, 166, 223]],
   'castle/throne': ['back'], 'castle/dragon-head': ['fore', [221, 215, 195]],
   'outdoor/grave': ['back'], 'outdoor/market-stall': ['detail'], 'outdoor/haystack': ['detail'], 'outdoor/fence': ['detail'], 'outdoor/laundry-line': ['mass', [0, 0.3], '<'], 'outdoor/hand-cart': ['mass', [0, 1], '>'],   // p1q all-out lane A1
+  // lane A2 (p1q all-out, 02/12)
+  'hall/frog': ['mass', [0.6, 1], '<'], 'hall/stone-wall': ['detail'], 'hall/lattice-window': ['fore', [77, 71, 69]], 'hall/rose-window': ['mass', [0, 1], '<'], 'hall/door': ['mass', [0, 1], '<'],
+  'hall/curtain': ['card'], 'hall/wall-hanging': ['mass', [0.97, 1], '<'], 'hall/torch': ['mass', [0.6, 1], '<'], 'hall/roast': ['fore', [77, 133, 51]], 'hall/statue': ['mass', [0.75, 1], '<'],
+  'hall/banner': ['card'], 'hall/debris': ['detail'],
   'supermarket/shelf-end-cap': ['rear', [221, 221, 216]], 'supermarket/shelf-stocked': ['rear', [221, 221, 216]], 'supermarket/shop-trolley': ['rear', [221, 101, 85]],
 };
 // the first two reasons are measured (frontSigns finds no side with a mark, a part or more detail of its own)
 export const NO_FRONT = {
-  round: /^(outdoor\/bush|castle\/goblet|care-home\/(lamp-round-floor|rug-round)|kitchen-home\/(kettle|stock-pot|table-lamp|water-bottle)|lab\/(potion-bottle|propane-tank|stool|tripod-stand)|misc\/(cake-birthday|plastic-thermos|plate-square)|office\/(coat-rack-standing|mug)|street\/(candle-jar|fire-hydrant|jar|street-lamp|traffic-cone|trashcan-large|truss-post))$/,
-  'the same both ways': /^(hospital\/(bed-rail|privacy-curtain|wet-floor-sign)|kitchen-home\/table|lab\/bunsen-burner|misc\/(book|cardboard-boxes|crate|suit-case)|office\/(bookcase-open|cubicle)|street\/(ad-board|bench|bench-2|construction-barrier|crowd-pen|market-stand)|supermarket\/(counter-straight|crate-of-tomatoes|fruit-crate|shelf-tall|shopping-basket|standing-chalkboard))$/,
+  round: /^(outdoor\/bush|castle\/goblet|care-home\/(lamp-round-floor|rug-round)|kitchen-home\/(kettle|stock-pot|table-lamp|water-bottle)|lab\/(potion-bottle|propane-tank|stool|tripod-stand)|misc\/(cake-birthday|plastic-thermos|plate-square)|office\/(coat-rack-standing|mug)|street\/(candle-jar|fire-hydrant|jar|street-lamp|traffic-cone|trashcan-large|truss-post)|hall\/(jar|column|candelabrum|brazier|wine-bowl|cooking-pot|pendulum|iron-rod|ball))$/,   // hall/: lane A2
+  'the same both ways': /^(hospital\/(bed-rail|privacy-curtain|wet-floor-sign)|kitchen-home\/table|lab\/bunsen-burner|misc\/(book|cardboard-boxes|crate|suit-case)|office\/(bookcase-open|cubicle)|street\/(ad-board|bench|bench-2|construction-barrier|crowd-pen|market-stand)|supermarket\/(counter-straight|crate-of-tomatoes|fruit-crate|shelf-tall|shopping-basket|standing-chalkboard)|hall\/(arcade|carpet|long-table))$/,   // hall/: lane A2
   'leaves all round, nothing tells one side (not measured)': /^office\/houseplant$/,
 };
 // tris: [{ v: [[x, y, z] x 3] Blender, c: [r, g, b] sRGB 0..1 or null }]; null = the row holds, else what it measured
