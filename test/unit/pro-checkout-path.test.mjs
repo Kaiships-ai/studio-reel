@@ -10,8 +10,8 @@ import { noGitEnv } from '../../tools/run/git-env.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const ON_PURPOSE = new Set(['tools/run/preflight.mjs', 'test/unit/preflight.test.mjs', '.claude/CLAUDE.md', 'test/unit/pro-checkout-path.test.mjs']);
-const PRO_LINE = /mac-pro|PRO_REPO|\bthe Pro\b|\bMac Pro\b/;
-const OTHER = /(?:~|\/Users\/[\w.-]+)\/(?:Desktop\/kaiships\/)?studio-reel(?![-\w])/;
+const PRO_LINE = /mac-pro|PRO_REPO|\bthe Pro\b|\bMac Pro\b|\bPro:|host: .pro./;
+const OTHER = /(?:~|\$\{?HOME\}?|\/Users\/[\w.-]+)\/(?:Desktop\/kaiships\/)?studio-reel(?![-\w])/;
 export const faults = (rel, text) => text.split('\n').flatMap((l, i) => PRO_LINE.test(l) && OTHER.test(l) ? [`${rel}:${i + 1}: ${l.trim().slice(0, 140)}`] : []);
 
 test('no tracked file names a Mac Pro checkout other than ~/studio-reel-pro', () => {
@@ -27,6 +27,8 @@ test('control: the old Pro path put back is caught, the right one and Kai\'s mai
   assert.equal(faults('x', `PRO_REPO=${old}`).length, 1);
   assert.equal(faults('x', `orca terminal create --environment mac-pro --worktree path:${old}`).length, 1);
   assert.equal(faults('x', 'On the Pro run it from ~/studio-' + 'reel and pull').length, 1);
+  assert.equal(faults('x', 'PRO_REPO=$HOME/studio-' + 'reel').length, 1);
+  assert.equal(faults('x', 'Pro: cd "${HOME}/Desktop/kaiships/studio-' + 'reel"').length, 1);
   assert.deepEqual(faults('x', 'PRO_REPO=/Users/kienbeovl/studio-reel-pro; slots in ~/studio-reel-pro-jobs on the Pro'), []);
   assert.deepEqual(faults('x', `Kai's main checkout ${old} never runs a render`), []);
 });
