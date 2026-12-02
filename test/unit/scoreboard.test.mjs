@@ -51,7 +51,8 @@ test('film rows: a hand edit after the run counts as a manual fix', () => {
 
 // ---- the command end to end on a fake judge (CLAUDE_BIN): answers missing must never give a verdict or a 0 exit
 import { spawnSync } from 'node:child_process';
-import { run } from '../../kit/env.mjs';
+import { run, env } from '../../kit/env.mjs';
+const E = env(), skip = !(E.tools?.ffmpeg && E.tools?.ffprobe) && 'needs ffmpeg and ffprobe';   // the fast tier in CI has neither
 const SB = path.resolve(import.meta.dirname, '../../styles/stick-man/tools/review/scoreboard.mjs');
 const FAKE = `#!/usr/bin/env node
 const fs = require('fs'); let input = ''; process.stdin.on('data', d => input += d); process.stdin.on('end', () => {
@@ -73,7 +74,7 @@ const cli = (d, mode, args) => spawnSync(process.execPath, [SB, '--rick', path.j
   { env: { ...process.env, CLAUDE_BIN: d.fake, FAKE_MODE: mode, FAKE_LOCK: path.join(d.dir, `lock-${mode}-${args.length}`) }, encoding: 'utf8', timeout: 120000 });
 const board = (d, mode, args) => JSON.parse(fs.readFileSync(path.join(d.dir, `out-${mode}-${args.length}`, 'scoreboard.json'), 'utf8'));
 
-test('scoreboard command: 1 of 6 judges answering is UNMEASURED, exit 2; all failing exits non-zero; 6 of 6 gives a verdict', () => {
+test('scoreboard command: 1 of 6 judges answering is UNMEASURED, exit 2; all failing exits non-zero; 6 of 6 gives a verdict', { skip }, () => {
   const d = setup(), after = ['--after', path.join(d.dir, 'b.mp4')], both = ['--before', path.join(d.dir, 'a.mp4'), ...after];
   let r = cli(d, 'one', after);
   assert.equal(r.status, 2, r.stderr + r.stdout);
