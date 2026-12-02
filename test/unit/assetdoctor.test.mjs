@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 
 const { CONDITIONS, CONTROLS, controls, doctor } = await import('../../styles/stick-man/tools/gates/assetdoctor.mjs');
 
-test('assetdoctor: every condition has a control, and every control fails while its prop does not', async () => {
+test('assetdoctor: every condition has a control, and every control fails, for its own reason, while its prop does not', async () => {
   assert.deepEqual(Object.keys(CONTROLS).sort(), CONDITIONS.map(c => c.id).sort());
   const R = await controls();
   assert.deepEqual(R.filter(x => x.state !== 'FAIL').map(x => `${x.id}: control ${x.state} (${x.why})`), []);
   assert.deepEqual(R.filter(x => x.baseState === 'FAIL').map(x => `${x.id}: ${x.base} fails without the break`), []);
+  assert.deepEqual(R.filter(x => !x.reason).map(x => `${x.id}: "${x.why}" failed for another reason: ${x.measured}`), [], 'each control fails for the reason it names');
 });
 
 test('assetdoctor: a glb and a built prop pass every static condition; no dailies is UNMEASURED, never PASS', async () => {

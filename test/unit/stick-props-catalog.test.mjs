@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 
-const { readGlb, readBuilt, ALL, WHITE, BLACK, BUDGET } = await import('../../styles/stick-man/tools/gates/lib/propmeasure.mjs');
+const { readGlb, readBuilt, ALL, WHITE, BLACK, BUDGET, TOL } = await import('../../styles/stick-man/tools/gates/lib/propmeasure.mjs');
 const { BUILT, builtGroup } = await import('../../styles/stick-man/kit/props/built.js');
 const { catalog, propNames, resolveProp } = await import('../../styles/stick-man/kit/props/catalog.js');
 const { PROP_HEIGHT, ANY_SIZE, heightRange, heightClasses, SEAT, blackShare, frontSigns, poseFault, PROP_POSE, NEAR_BLACK, BLACK_OK, DARK, FRONT, NO_FRONT, frontFault, propLuma, diagonalSplits } = await import('../../styles/stick-man/kit/props/sizes.js');
@@ -27,12 +27,13 @@ const CODE_BUILT = {
 };
 
 test('catalog: every manifest entry has a file that parses and holds the manifest triangles and bounds', () => {
+  assert.deepEqual(TOL, { bounds: 0.01, floor: 0.01, centre: [0.08, 0.02], size: [0.15, 0.01], cover: 0.97 }, 'the tolerances only tighten');
   for (const [slug, v] of Object.entries(MAN.props)) {
     assert.equal(v.file, `${v.place}/${slug}.glb`, `${slug}: file is <place>/<slug>.glb`);
     const m = readGlb(path.join(ROOT, v.file));
     assert.equal(m.tris, v.tris, `${v.file}: ${m.tris} triangles, manifest says ${v.tris}`);
     assert.equal(fs.statSync(path.join(ROOT, v.file)).size, v.bytes, `${v.file}: bytes`);
-    for (let k = 0; k < 3; k++) assert.ok(Math.abs(m.lo[k] - v.lo[k]) < 0.01 && Math.abs(m.hi[k] - v.hi[k]) < 0.01, `${v.file}: bounds ${'xyz'[k]} ${m.lo[k].toFixed(3)}..${m.hi[k].toFixed(3)} vs manifest ${v.lo[k]}..${v.hi[k]}`);
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(m.lo[k] - v.lo[k]) < TOL.bounds && Math.abs(m.hi[k] - v.hi[k]) < TOL.bounds, `${v.file}: bounds ${'xyz'[k]} ${m.lo[k].toFixed(3)}..${m.hi[k].toFixed(3)} vs manifest ${v.lo[k]}..${v.hi[k]}`);
   }
   const onDisk = fs.readdirSync(ROOT, { recursive: true }).filter(f => f.endsWith('.glb')).map(f => f.split(path.sep).join('/')).sort();
   assert.deepEqual(onDisk, Object.values(MAN.props).map(v => v.file).sort(), 'every .glb on disk is in the manifest');
@@ -70,8 +71,8 @@ test('catalog: every prop stands at a real height, its pivot on the floor at its
     const h = m.hi[2] - m.lo[2], cls = heightClasses(name); if (cls.length !== 1) { bad.push(`${name}: in ${cls.length} height classes (PROP_HEIGHT), want 1`); if (!cls.length) continue; }
     const [lo, hi] = heightRange(name);
     if (!(h >= lo && h <= hi)) bad.push(`${name}: ${h.toFixed(2)} m tall, want ${lo}-${hi}`);
-    if (Math.abs(m.lo[2]) > 0.01) bad.push(`${name}: bottom at z ${m.lo[2].toFixed(3)} (pivot not on the floor)`);
-    for (const k of [0, 1]) { const c = (m.lo[k] + m.hi[k]) / 2, w = m.hi[k] - m.lo[k]; if (Math.abs(c) > 0.08 * w + 0.02) bad.push(`${name}: centre ${'xy'[k]} ${c.toFixed(2)} off the pivot`); }
+    if (Math.abs(m.lo[2]) > TOL.floor) bad.push(`${name}: bottom at z ${m.lo[2].toFixed(3)} (pivot not on the floor)`);
+    for (const k of [0, 1]) { const c = (m.lo[k] + m.hi[k]) / 2, w = m.hi[k] - m.lo[k]; if (Math.abs(c) > TOL.centre[0] * w + TOL.centre[1]) bad.push(`${name}: centre ${'xy'[k]} ${c.toFixed(2)} off the pivot`); }
   }
   assert.deepEqual(bad, []);
   for (const [cls, , [lo, hi]] of PROP_HEIGHT) assert.ok(lo >= 0.01 && hi <= 5 && hi / lo <= (cls === ANY_SIZE ? 6.5 : 3), `${cls}: ${lo}-${hi} m holds nothing`);
@@ -183,7 +184,7 @@ test('catalog: docs/PROPS.md lists the catalog: every name, every count', () => 
 
 test('catalog: a built prop is as big as its declared size (±15 %)', () => {
   for (const [name, b] of Object.entries(BUILT)) { const m = readBuilt(name);
-    for (let k = 0; k < 3; k++) { const s = m.hi[k] - m.lo[k]; assert.ok(Math.abs(s - b.size[k]) <= 0.15 * b.size[k] + 0.01, `${name}: ${'wdh'[k]} ${s.toFixed(3)} m, declared ${b.size[k]}`); } }
+    for (let k = 0; k < 3; k++) { const s = m.hi[k] - m.lo[k]; assert.ok(Math.abs(s - b.size[k]) <= TOL.size[0] * b.size[k] + TOL.size[1], `${name}: ${'wdh'[k]} ${s.toFixed(3)} m, declared ${b.size[k]}`); } }
 });
 
 test('catalog: no prop has a near-white or black base colour (valuegate blown object / crushed subject)', () => {
