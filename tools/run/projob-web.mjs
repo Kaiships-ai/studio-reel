@@ -43,7 +43,7 @@ export function snapshot(st, read, now = Date.now()) {
   const { running, queued, other, finished } = sorted(st);
   const row = (t, extra) => {
     const r = read(t), job = r.job || {};
-    return { id: name(t), task: t.id, group: t.group, slot: r.slot ?? null, by: job.by ?? null, timeout: job.timeout ? job.timeout * 60 : null,
+    return { id: name(t), task: t.id, group: t.group, slot: r.slot ?? null, by: job.by == null ? null : String(job.by).slice(0, 60), timeout: Number(job.timeout) > 0 ? Number(job.timeout) * 60 : null,
       last: r.last || '', logAge: r.logAge ?? null, progress: progress(r.oneline), ...extra(job) };
   };
   return {
@@ -51,7 +51,7 @@ export function snapshot(st, read, now = Date.now()) {
     groups: Object.keys(GROUPS).map(g => ({ name: g, busy: running.filter(t => t.group === g).length, parallel: st.groups[g]?.parallel_tasks ?? null, paused: st.groups[g]?.status === 'Paused' })),
     running: running.map(t => row(t, job => {
       const elapsed = secs(t.status[stateOf(t)]?.start, now);
-      return { state: stateOf(t) === 'Paused' ? 'paused' : job.timeout && elapsed > job.timeout * 60 ? 'over time' : 'running', elapsed };
+      return { state: stateOf(t) === 'Paused' ? 'paused' : Number(job.timeout) > 0 && elapsed > Number(job.timeout) * 60 ? 'over time' : 'running', elapsed };
     })),
     queued: queued.map(t => row(t, () => ({ state: 'queued', elapsed: secs(t.status.Queued?.enqueued_at, now), place: queued.filter(q => q.group === t.group).indexOf(t) + 1 }))),
     other: Object.entries(other).flatMap(([s, list]) => list.map(t => row(t, () => ({ state: s.toLowerCase(), elapsed: null })))),
@@ -66,8 +66,9 @@ export function reader(repo) {
     const done = stateOf(t) === 'Done', key = `${t.label}@${done ? t.status.Done.end : ''}`;
     if (!t.label) return {};
     if (done && kept.has(key)) return kept.get(key);
-    const info = jobInfo(repo, t.label), start = t.status[stateOf(t)]?.start;
-    const r = info.job ? { ...info, oneline: onelineOf(repo, info.job, start) } : {};
+    let r = {};
+    try { const info = jobInfo(repo, t.label); if (info.job) r = { ...info, oneline: null }; } catch { /* a broken folder empties its own row only */ }
+    try { if (r.job) r.oneline = onelineOf(repo, { ...r.job, id: t.label, film: String(r.job.film) }, t.status[stateOf(t)]?.start); } catch { /* no stage bar */ }
     if (done) { kept.set(key, r); if (kept.size > 64) kept.delete(kept.keys().next().value); }
     return r;
   };
@@ -77,13 +78,14 @@ const status = () => new Promise((ok, no) => execFile('pueue', ['status', '--jso
 
 export function serve({ hosts, port, repo = proCheckout(), pueue = status, every = 1000 }) {
   const clients = new Set(), read = reader(repo);
-  let timer = null, last = '';
-  const tick = async () => {
+  let timer = null, last = '', flight = null;
+  // one pueue call at a time: a request or a tick while one runs shares it, never starts another
+  const tick = () => flight ||= (async () => {
     let data;
     try { data = snapshot(await pueue(), read); } catch (e) { data = { at: new Date().toISOString(), error: `pueue status: ${String(e.message).split('\n')[0].slice(0, 200)}` }; }
     last = JSON.stringify(data);
     for (const res of clients) res.write(`data: ${last}\n\n`);
-  };
+  })().finally(() => { flight = null; });
   const handler = (req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }

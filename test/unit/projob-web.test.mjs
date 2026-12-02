@@ -105,3 +105,31 @@ test('a finished job\'s folder is read once', () => {
     assert.deepEqual(read({ ...t, label: undefined }), {}, 'a task with no label has no folder');
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
+
+test('one pueue call in flight however many requests come at once, and no tick starts over a running one', async () => {
+  let inFlight = 0, most = 0, calls = 0;
+  const pueue = async () => { calls++; most = Math.max(most, ++inFlight); await new Promise(r => setTimeout(r, 300)); inFlight--; return ST; };
+  const s = serve({ hosts: ['127.0.0.1'], port: 0, repo: tmpdir(), pueue, every: 20 });
+  try {
+    const [url] = await s.listening;
+    const one = () => new Promise((ok, no) => get(url + 'state', res => { let b = ''; res.on('data', d => b += d); res.on('end', () => ok(JSON.parse(b))); }).on('error', no));
+    const answers = await Promise.all(Array.from({ length: 50 }, one));
+    assert.ok(answers.every(a => a.running?.length === 3 || a.running?.length === 2), 'every request gets the rows');
+    assert.equal(most, 1, `${most} pueue calls at once`);
+    const stream = get(url + 'events', res => res.resume());
+    await new Promise(r => setTimeout(r, 1000));
+    stream.destroy();
+    assert.equal(most, 1, `the 20 ms ticks overlapped a 300 ms pueue call: ${most} at once`);
+    assert.ok(calls <= 6, `${calls} calls: ticks waited on the one in flight`);
+  } finally { s.close(); }
+});
+
+test('a job.json with odd fields breaks only its own row', () => {
+  const repo = tmp();
+  try {
+    jobAt(repo, 'r-gpu', 'hm', { id: undefined, film: 7, by: 42, timeout: '30' }, 'ok\n');
+    const s = snapshot(ST, reader(repo), NOW), r = s.running.find(x => x.id === 'r-gpu');
+    assert.deepEqual([r.by, r.timeout, r.state], ['42', 1800, 'running']);
+    assert.equal(s.finished.length, 2, 'the other rows still come');
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
