@@ -23,6 +23,12 @@ export function kitCm(id) {
 export const REAL_CM = {
   'dragon head': kitCm('castle/dragon-head'),
   dragon: kitCm('castle/dragon-head'),
+  // the Freeze Time film (sp-experiment order E1-E5, 02/12): the kit's own classes, and the one it has not built
+  'pocket watch': kitCm('freeze/pocket-watch'),
+  'bistro chair': kitCm('freeze/bistro-chair'),
+  bicycle: kitCm('freeze/bicycle'),
+  doormat: kitCm('freeze/doormat'),
+  pigeon: [22, 32, 'a feral pigeon standing, 22-32 cm (Freeze Time order E4)'],
   goblet: [14, 25, 'medieval standing cup / chalice 15-23 cm'],
   throne: [150, 250, 'a high-backed throne chair: Coronation Chair 2.05 m'],
   lantern: [25, 45, 'hand lantern 25-40 cm with its ring'],

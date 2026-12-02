@@ -1,0 +1,201 @@
+{
+ "v": 2,
+ "id": "accepted/freeze-time/E3-bicycle/bicycle.built.json/v1",
+ "state": "PASS",
+ "film": "freeze-time",
+ "sheet": "E3-bicycle",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/spec.json",
+  "sha256": "ef11ff9b490a5bffb6ea170ca2210c21c16dca6988aa86ac92db4ef09a8b7f88"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/asset/bicycle.built.json",
+  "sha256": "7d618a262f3c8cf594e7fa89db026e3785a3315ff1501b29d9ceaaf32bc4ee22",
+  "built": "freeze/bicycle"
+ },
+ "source": null,
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/frame.jpg",
+  "sha256": "4ea457046d00dda049894d06a7b26b22b839c4fc059c04e97ecf75314aa04e5e"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/dailies/close.jpg",
+   "sha256": "e867139e816259bc9a0a1e4964705c6ba537b90dfa18b2b391ae1d5ad0884513"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/dailies/still-0.jpg",
+   "sha256": "5a1f9c27cfb8584f819b01f17a45725642dbd03d2bda367434fd3eb344fbbc9f"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/dailies/still-119.jpg",
+   "sha256": "4d5dc9730424b3227302ca86a4dc52cafd95700419466aab1982c06a35231117"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/dailies/still-60.jpg",
+   "sha256": "4ea457046d00dda049894d06a7b26b22b839c4fc059c04e97ecf75314aa04e5e"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/dailies/strip.jpg",
+   "sha256": "e7c894e2e16acba96f5381aadbacc9577675ec8fcfad55402486b61dee239003"
+  }
+ ],
+ "doctor": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/dailies/doctor.json",
+  "sha256": "7f345abd986d1eb5cf1dcd49a4b2f2ffa898326d312230ee8384ad5878dd3a6f"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/refs/bicycle.jpg",
+   "sha256": "63f69c6dd6d126330253ab4455b637dd50ec3a8f77bc06a81d5a73ba822d31e4"
+  }
+ ],
+ "gltf": {
+  "size": [
+   1.7918,
+   1.0475,
+   0.6038
+  ],
+  "height": 1.0475,
+  "tris": 5812,
+  "bytes": null,
+  "missing": [],
+  "external": [],
+  "built": "freeze/bicycle",
+  "geometry": "6f1c7a968298e5704c134d10a2ae1298caba7af2b62386105e628931b97675a0"
+ },
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "7d618a262f3c8cf594e7fa89db026e3785a3315ff1501b29d9ceaaf32bc4ee22",
+    "source": "kit/props/built.js",
+    "author": null,
+    "from": "code-built: every map a kit canvas"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "PASS",
+   "value": 104.8,
+   "want": [
+    76,
+    143.8
+   ]
+  },
+  {
+   "name": "triangles",
+   "state": "PASS",
+   "value": 5812,
+   "want": "<= 6000"
+  },
+  {
+   "name": "file",
+   "state": "N/A",
+   "value": null,
+   "want": "a code-built prop: the kit loads it from code, no file"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "../../../../../../private/tmp/claude-501/sp-gd2/dailies/bicycle/still-60.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills, assetdoctor PASS",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:2e6dbecd-d1aa-4df7-8f5f-c8e7127f5a97",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a two-wheeled pedal bicycle with spoked wheels, frame, saddle, handlebar, pedals and a rear rack, the same kind of thing as the parked bikes in R.",
+    "colour": "The frame, chain guard and rear mudguard in X are white or cream, with black tyres and saddle. The front bicycle in R has a white frame and mudguards.",
+    "pattern": "X has a white step-through frame, black tyres, silver rims and spokes, a swept-back handlebar with black grips, a black saddle, a white chain guard, a rear rack with red reflectors, mudguards and no child seat. It stands upright, and a small stand appears near the rear wheel. The child seat and hi-vis vest in R are excluded by the order.",
+    "size": "In the middle view of W, the figures (about 1.75 m) are about 100 px tall. The bike is about 105 px long and 65 px to the handlebar, or roughly 1.8 m long and 1.1 m high. This matches a real city bicycle and the one in R.",
+    "era": "It is an ordinary modern city bicycle with a rear rack, chain guard and reflectors, with nothing out of its time."
+   },
+   "refSha256": "63f69c6dd6d126330253ab4455b637dd50ec3a8f77bc06a81d5a73ba822d31e4",
+   "frameSha256": "e867139e816259bc9a0a1e4964705c6ba537b90dfa18b2b391ae1d5ad0884513",
+   "wideSha256": "e7c894e2e16acba96f5381aadbacc9577675ec8fcfad55402486b61dee239003"
+  },
+  {
+   "judge": "sonnet:69802fd1-0628-48fa-bc40-0745d12df48d",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a two-wheeled pedal bicycle with spoked wheels, frame, saddle, handlebar and pedals. R shows city bicycles parked at a rack.",
+    "colour": "The frame, chain guard and rear mudguard in X are white or cream, with black tyres and saddle. The main foreground bicycle in R also has a white frame and mudguards with a black saddle and tyres.",
+    "pattern": "X has a white step-through frame, black tyres, silver rims and spokes, a swept-back handlebar with black grips, a black saddle, a white chain guard, mudguards, a rear rack with red reflectors and no child seat. It stands upright, with a small stand-like part near the rear wheel. The child seat and hi-vis vest in R are excluded by the order sheet.",
+    "size": "In the middle view of W, the figures (about 1.75 m) stand roughly 100-110 px tall. The bicycle is about 65 px to the handlebar and 105 px long, or roughly 1.05-1.1 m high and 1.75 m long. This matches a real city bicycle and the proportions in R.",
+    "era": "X is an ordinary city bicycle with a rear rack, chain guard, mudguards and reflectors. Nothing is out of place in a modern setting."
+   },
+   "refSha256": "63f69c6dd6d126330253ab4455b637dd50ec3a8f77bc06a81d5a73ba822d31e4",
+   "frameSha256": "e867139e816259bc9a0a1e4964705c6ba537b90dfa18b2b391ae1d5ad0884513",
+   "wideSha256": "e7c894e2e16acba96f5381aadbacc9577675ec8fcfad55402486b61dee239003"
+  },
+  {
+   "judge": "sonnet:ac3f1981-54b4-477d-be68-f4dfa77e5db9",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a two-wheeled pedal bicycle with a frame, spoked wheels, saddle, handlebar, pedals and a rear rack. R shows parked city bicycles.",
+    "colour": "The frame and rear mudguard in X are white or cream, with black tyres and saddle. The bicycle in R has a white frame and mudguards with black tyres and saddle.",
+    "pattern": "X has a white step-through frame, black tyres, silver rims and spokes, a swept-back handlebar with black grips, a black saddle, a white chain guard, a rear rack with red reflectors and no child seat. It stands upright, and a small stand appears to reach the ground near the rear wheel. The child seat and hi-vis vest seen in R are excluded by the order sheet.",
+    "size": "In the middle view of W, the figures (about 1.75 m) are about 100 px tall. The bicycle is about 64 px to the handlebar and 105 px long. Allowing for its slightly nearer position, that is about 1.05-1.1 m high and 1.75-1.8 m long, which matches a real city bicycle.",
+    "era": "It is an ordinary modern city bicycle with a rear rack, chain guard, mudguards and reflectors. Nothing is out of its time."
+   },
+   "refSha256": "63f69c6dd6d126330253ab4455b637dd50ec3a8f77bc06a81d5a73ba822d31e4",
+   "frameSha256": "e867139e816259bc9a0a1e4964705c6ba537b90dfa18b2b391ae1d5ad0884513",
+   "wideSha256": "e7c894e2e16acba96f5381aadbacc9577675ec8fcfad55402486b61dee239003"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-02T15:59:30.741Z"
+}

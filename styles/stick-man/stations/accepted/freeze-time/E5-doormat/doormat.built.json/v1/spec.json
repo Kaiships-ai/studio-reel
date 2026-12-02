@@ -1,0 +1,116 @@
+{
+ "id": "E5-doormat",
+ "name": "doormat",
+ "cat": "prop",
+ "status": "missing",
+ "why": "not in the pantry (decisive experiment, freeze-time topic)",
+ "shots": [
+  "L08"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/doormat.jpg"
+ ],
+ "size": {
+  "kind": "doormat",
+  "cm": [
+   1,
+   3
+  ],
+  "source": "a coir door mat: 1.5-2.5 cm thick, 45 x 75 cm",
+  "tol": 1.25
+ },
+ "style": {
+  "look": [
+   "Kit stick-man look: simple 3D toon shapes, soft painted colour, dark-brown ink edges, never pure black or white."
+  ],
+  "palette": [
+   {
+    "where": "freeze-time autumn street",
+    "colours": [
+     "#c98f4a",
+     "#8a5a3c",
+     "#6f8fa8",
+     "#d9c9a8",
+     "#4a3b4f"
+    ]
+   }
+  ],
+  "rules": "ink dark brown/plum, never pure black; no base colour near white or black"
+ },
+ "detail": [
+  "brown coir doormat, rubber-edged rectangle, a border of cut-out diamond holes in a lattice pattern round a plain centre"
+ ],
+ "budget": {
+  "tris": 6000,
+  "fileKB": 400,
+  "from": "styles/stick-man/tools/gates/props.limits.json",
+  "closeUp": null
+ },
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "day"
+   ],
+   "frame": "720x1280 dailies still"
+  },
+  "height": {
+   "cm": [
+    1,
+    3
+   ],
+   "pass": [
+    0.8,
+    3.8
+   ],
+   "tol": 1.25
+  },
+  "fits": null,
+  "catalog": [
+   "test/unit/stick-props-catalog.test.mjs"
+  ],
+  "measures": [],
+  "object": {
+   "refs": [
+    "refs/doormat.jpg"
+   ],
+   "judges": 3,
+   "questions": [
+    "object",
+    "colour",
+    "pattern",
+    "size",
+    "era"
+   ],
+   "colourBox": [
+    140,
+    180,
+    160,
+    60
+   ],
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails"
+  },
+  "look": {
+   "advisory": true,
+   "judges": 3
+  },
+  "width": {
+   "cm": [
+    40,
+    60
+   ],
+   "pass": [
+    32,
+    75
+   ],
+   "source": "a door mat 45 x 75 cm"
+  }
+ }
+}

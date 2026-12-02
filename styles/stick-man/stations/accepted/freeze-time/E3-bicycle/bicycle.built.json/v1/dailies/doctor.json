@@ -1,0 +1,133 @@
+{
+ "prop": "freeze/bicycle",
+ "src": "code",
+ "results": [
+  {
+   "id": "catalog",
+   "what": "the name resolves in the catalog",
+   "code": "kit/props/catalog.js resolveProp",
+   "state": "PASS",
+   "why": "in the catalog"
+  },
+  {
+   "id": "file",
+   "what": "the .glb parses and holds its manifest triangles, bytes and bounds",
+   "code": "lib/propmeasure.mjs readGlb, assets/props/manifest.json",
+   "state": "N/A",
+   "why": "code-built: no file"
+  },
+  {
+   "id": "height",
+   "what": "stands at the real height of exactly one kind (PROP_HEIGHT)",
+   "code": "kit/props/sizes.js PROP_HEIGHT",
+   "state": "PASS",
+   "why": "1.05 m in 0.95-1.15 (a city bicycle (to its handlebar))"
+  },
+  {
+   "id": "height-x2",
+   "what": "twice or half its size falls out of its kind",
+   "code": "kit/props/sizes.js PROP_HEIGHT, ANY_SIZE",
+   "state": "PASS",
+   "why": "x2 and x0.5 fall out of 0.95-1.15"
+  },
+  {
+   "id": "pivot",
+   "what": "its pivot on the floor at its bottom centre",
+   "code": "test/unit/stick-props-catalog.test.mjs (real height test)",
+   "state": "PASS",
+   "why": "on the floor, centred"
+  },
+  {
+   "id": "pose",
+   "what": "stands the way the real thing does (PROP_POSE)",
+   "code": "kit/props/sizes.js poseFault",
+   "state": "PASS",
+   "why": "upright, front, handle and flat rules hold"
+  },
+  {
+   "id": "near-black",
+   "what": "no base colour near black unless the real thing is black",
+   "code": "kit/props/sizes.js NEAR_BLACK, BLACK_OK",
+   "state": "PASS",
+   "why": "no colour at or under 0.105"
+  },
+  {
+   "id": "white-black",
+   "what": "no near-white or black base colour (valuegate blown object / crushed)",
+   "code": "lib/propmeasure.mjs WHITE, BLACK",
+   "state": "PASS",
+   "why": "121 colours in 0.07-0.905"
+  },
+  {
+   "id": "dark",
+   "what": "not too dark as a whole (area-weighted luminance)",
+   "code": "kit/props/sizes.js propLuma, DARK.min",
+   "state": "PASS",
+   "why": "0.705 >= 0.24"
+  },
+  {
+   "id": "black-area",
+   "what": "no large black part (share of its area under DARK.black)",
+   "code": "kit/props/sizes.js blackShare, DARK.area",
+   "state": "PASS",
+   "why": "0 % under 0.27 (< 25 %)"
+  },
+  {
+   "id": "front",
+   "what": "faces the front (FRONT, measured, and fails turned 180) or says why it has none (NO_FRONT, measured)",
+   "code": "kit/props/sizes.js FRONT, NO_FRONT, frontFault, frontSigns",
+   "state": "PASS",
+   "why": "FRONT x: holds, and fails turned 180"
+  },
+  {
+   "id": "diagonal",
+   "what": "no flat panel split along its diagonal in two colours",
+   "code": "kit/props/sizes.js diagonalSplits",
+   "state": "N/A",
+   "why": "code-built: the catalog test measures .glb panels only"
+  },
+  {
+   "id": "built-size",
+   "what": "a built prop is as big as its declared size (±15 %)",
+   "code": "kit/props/built.js BUILT[name].size",
+   "state": "PASS",
+   "why": "1.82 x 0.6 x 1.04 m as declared"
+  },
+  {
+   "id": "licence",
+   "what": "its list.json row, CC0, the manifest's licence and source the row's",
+   "code": "assets/props/list.json, tools/run/import_props.py",
+   "state": "N/A",
+   "why": "code-built: self-made"
+  },
+  {
+   "id": "budget",
+   "what": "load budget: a .glb <= 400 KB, a built prop <= 6000 triangles, assets/props <= 15 MB",
+   "code": "lib/propmeasure.mjs BUDGET",
+   "state": "PASS",
+   "why": "5812 triangles <= 6000"
+  },
+  {
+   "id": "collide",
+   "what": "few solid boxes (the parts caps) and its surface inside them (97 %, seats aside)",
+   "code": "lib/propmeasure.mjs boxFault on kit/props/collide.js propBoxes",
+   "state": "PASS",
+   "why": "14 boxes, its surface inside"
+  },
+  {
+   "id": "handgrip",
+   "what": "held, it is on the hand holding it (handgrip gate, GAP_CM)",
+   "code": "tools/gates/handgrip.mjs",
+   "state": "N/A",
+   "why": "not held in its dailies"
+  },
+  {
+   "id": "value",
+   "what": "its dailies: no glare, crushed subject, blown object or light riding a figure (valuegate)",
+   "code": "tools/gates/valuegate.mjs",
+   "state": "PASS",
+   "why": "16 samples clean"
+  }
+ ],
+ "state": "PASS"
+}

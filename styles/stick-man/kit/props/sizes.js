@@ -127,6 +127,12 @@ export const PROP_HEIGHT = [
   ['a small bronze ball', /^hall\/ball$/, [0.06, 0.12]],
   ['a lion statue on its plinth', /^hall\/statue$/, [1.7, 3.1]],
   ['a heap of broken stone', /^hall\/debris$/, [0.7, 1.4]],
+  // the Freeze Time film (freeze/, sp-experiment 02/12)
+  ['a pocket watch lying flat with its chain (case 12-20 mm thick, chain 3-5 mm)', /^freeze\/pocket-watch$/, [0.01, 0.03]],
+  // a Fermob Bistro folding chair is 89 cm to its back, its seat 45 cm (order line: 80-90 cm)
+  ['a folding cafe chair (to the top of its back)', /^freeze\/bistro-chair$/, [0.78, 0.95]],
+  ['a city bicycle (to its handlebar)', /^freeze\/bicycle$/, [0.95, 1.15]],
+  ['a coir doormat lying flat (1-3 cm thick: coir mats on a rubber edge)', /^freeze\/doormat$/, [0.01, 0.03]],
   ['a stage under its truss', /^arena\/(concert-stage|stage)$/, [3.2, 5]],
 ];
 export const heightClasses = name => PROP_HEIGHT.filter(([, re]) => re.test(name));
@@ -229,6 +235,9 @@ export const FRONT = {
   'hall/frog': ['mass', [0.6, 1], '<'], 'hall/stone-wall': ['detail'], 'hall/lattice-window': ['fore', [77, 71, 69]], 'hall/rose-window': ['mass', [0, 1], '<'], 'hall/door': ['mass', [0, 1], '<'],
   'hall/curtain': ['card'], 'hall/wall-hanging': ['mass', [0.97, 1], '<'], 'hall/torch': ['mass', [0.6, 1], '<'], 'hall/roast': ['fore', [77, 133, 51]], 'hall/statue': ['mass', [0.75, 1], '<'],
   'hall/banner': ['card'], 'hall/debris': ['detail'],
+  'freeze/pocket-watch': ['rear', [204, 168, 97]],   // the crown and bow (12 o'clock) at the back: the dial reads upright from the front
+  'freeze/bistro-chair': ['back'],
+  'freeze/bicycle': ['x'],   // a vehicle points +x, the saddle and rack sit behind the middle
   'supermarket/shelf-end-cap': ['rear', [221, 221, 216]], 'supermarket/shelf-stocked': ['rear', [221, 221, 216]], 'supermarket/shop-trolley': ['rear', [221, 101, 85]],
 };
 // the first two reasons are measured (frontSigns finds no side with a mark, a part or more detail of its own)
@@ -327,3 +336,8 @@ NO_FRONT['the same both ways'] = new RegExp(`(?:${NO_FRONT['the same both ways']
 export const COARSE = [
   [/^(hall\/(debris|jar|brazier)|outdoor\/(bush|grave|laundry-line|hand-cart|market-stall))$/, { parts: 6, trims: 4 }],
 ];
+
+// the Freeze Time film (sp-experiment 02/12): the coir doormat lies flat and its diamond lattice is the same turned 180
+// (appended, the shared lines above untouched)
+PROP_POSE.flat = new RegExp(`(?:${PROP_POSE.flat.source})|^freeze/doormat$`);
+NO_FRONT['the same both ways'] = new RegExp(`(?:${NO_FRONT['the same both ways'].source})|^freeze/doormat$`);

@@ -1,0 +1,211 @@
+{
+ "v": 2,
+ "id": "accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1",
+ "state": "PASS",
+ "film": "freeze-time",
+ "sheet": "E1-pocket-watch",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/spec.json",
+  "sha256": "d0ebbe190a12681b3c7f1926ecb0c128b4fb4477686702391da821aa3bc90182"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/asset/pocket-watch.built.json",
+  "sha256": "4bec52ac1e0351c5fb55014a07b91180772956a231f698498c18957c28934df4",
+  "built": "freeze/pocket-watch"
+ },
+ "source": null,
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/frame.jpg",
+  "sha256": "20fbb95de6cd30acc142b63a206e91bdf28c9149597cc90ff5bbd8a9ece8c3f3"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/dailies/close.jpg",
+   "sha256": "b320f66bed4d4bf809429399e68ce573ace66bfcf63e8730079342975a649694"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/dailies/still-0.jpg",
+   "sha256": "39e53e3c381ec9cf99ee9fd21698d86904fb700b931d39710ff6e20db25dc600"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/dailies/still-119.jpg",
+   "sha256": "2a37b50779984206e0acb283e1bb87ebfa90a4bc04d3dc3f5c0b4aafcc9a758e"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/dailies/still-60.jpg",
+   "sha256": "20fbb95de6cd30acc142b63a206e91bdf28c9149597cc90ff5bbd8a9ece8c3f3"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/dailies/strip.jpg",
+   "sha256": "14db80aac345f739a5d368a224c93b438c147104cfdc1662081f4cc86d0e8326"
+  }
+ ],
+ "doctor": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/dailies/doctor.json",
+  "sha256": "cb5183b0cb7962b9c0e96dc8ca12da979fbf49a4fe05b354e9f80e2bcd642eb3"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/refs/pocket-watch.jpg",
+   "sha256": "296eacc5d1dc0f4848bc415b930bf6f28e115a7aa7b315ebd581f0ac069fc202"
+  }
+ ],
+ "gltf": {
+  "size": [
+   0.0884,
+   0.0155,
+   0.1016
+  ],
+  "height": 0.0155,
+  "tris": 5568,
+  "bytes": null,
+  "missing": [],
+  "external": [],
+  "built": "freeze/pocket-watch",
+  "geometry": "30e14b03433488472ed340c36593243e97641398fe5766dc487030e0dc28aedf"
+ },
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "4bec52ac1e0351c5fb55014a07b91180772956a231f698498c18957c28934df4",
+    "source": "kit/props/built.js",
+    "author": null,
+    "from": "code-built: every map a kit canvas"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "PASS",
+   "value": 1.6,
+   "want": [
+    0.8,
+    3.8
+   ]
+  },
+  {
+   "name": "triangles",
+   "state": "PASS",
+   "value": 5568,
+   "want": "<= 6000"
+  },
+  {
+   "name": "file",
+   "state": "N/A",
+   "value": null,
+   "want": "a code-built prop: the kit loads it from code, no file"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "../../../../../../private/tmp/claude-501/sp-gd2/dailies/pocket-watch/still-60.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills, assetdoctor PASS",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "colour",
+   "state": "PASS",
+   "value": {
+    "want": 37.5,
+    "got": 37.5,
+    "gap": 0
+   },
+   "want": "top hue within 35 degrees of the reference box"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:10c683f3-a058-4f71-a0cf-4388a4559ac1",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a round gold case with a white dial, Roman numerals, two hands, a crown and bow at the top, and a long gold chain curling around it. It reads clearly as a pocket watch, like R.",
+    "colour": "The case, crown and chain in X are gold or yellow-brass, and the dial is white. R is also a gold watch and chain with a white dial.",
+    "pattern": "X has an open face lying flat, a white dial, black Roman numerals and a small seconds subdial. The black hands sit close to XII, with the minute hand just before it, consistent with about 11:58. There is a crown with a bow and a gold linked chain in a loose curl ending in a ring.",
+    "size": "In W the watch appears only as a tiny speck on the floor between the two figures, about 10 px wide where the figures are about 170-190 px (1.75 m) tall. That is roughly under 10 cm, which is consistent with a real pocket watch and its chain. Its detail can't be made out at this scale.",
+    "era": "X is a classic mechanical gold pocket watch with a chain, matching R. Such an object can plausibly exist in a modern setting, and nothing on it is out of its time."
+   },
+   "refSha256": "296eacc5d1dc0f4848bc415b930bf6f28e115a7aa7b315ebd581f0ac069fc202",
+   "frameSha256": "b320f66bed4d4bf809429399e68ce573ace66bfcf63e8730079342975a649694",
+   "wideSha256": "14db80aac345f739a5d368a224c93b438c147104cfdc1662081f4cc86d0e8326"
+  },
+  {
+   "judge": "sonnet:1a352196-ff3f-4e27-8e85-031c1a1e61aa",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a round gold-cased watch with a white dial, Roman numerals, two hands, a crown and bow at the top, and an attached chain with an end ring.",
+    "colour": "The case and chain in X are gold-yellow with a white dial and black markings, the same colour family as the gold watch in R.",
+    "pattern": "X has an open-face gold case lying face up, a white dial, black Roman numerals, black hands near XII (about 11:58), a small seconds subdial, a crown and bow, and a gold linked chain in a loose curl ending in a ring. The chain is thinner and some details are simpler.",
+    "size": "In W the watch is a tiny object on the floor between the figures, roughly 8-10 px wide beside figures about 180 px tall, or under about 10 cm for 1.75 m figures. This is in keeping with a small pocket watch and its chain, though too small to measure precisely.",
+    "era": "X is a traditional mechanical pocket watch with a chain, as in R. It has no anachronistic parts and is plausible as an object in a modern setting."
+   },
+   "refSha256": "296eacc5d1dc0f4848bc415b930bf6f28e115a7aa7b315ebd581f0ac069fc202",
+   "frameSha256": "b320f66bed4d4bf809429399e68ce573ace66bfcf63e8730079342975a649694",
+   "wideSha256": "14db80aac345f739a5d368a224c93b438c147104cfdc1662081f4cc86d0e8326"
+  },
+  {
+   "judge": "sonnet:c64ccee8-b8ff-414c-80e4-961f95358c32",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a round gold case with a white dial, Roman numerals, two hands, a crown and bow at the top, and a long attached chain. It reads clearly as a pocket watch, like R.",
+    "colour": "The case and chain in X are gold or yellow-brass with a white dial and black markings, the same colour family as R.",
+    "pattern": "X has an open-face gold watch lying face up, a white dial, black Roman numerals, black hands near XII (about 11:58), a small seconds subdial, a crown with a bow, and a gold linked chain laid in a loose curl ending in a ring. The links and dial details are simpler than in R.",
+    "size": "In W the watch is a tiny speck on the floor between the figures, roughly 10 px wide where a 1.75 m figure is about 180 px tall. That is around 10 cm including what is visible of the chain, which is small and hand-sized as a real pocket watch with its chain would be. It is too small in W to judge fine detail.",
+    "era": "X shows a classic mechanical pocket watch with a chain. Such an object exists in the modern era, and nothing on it is out of its time."
+   },
+   "refSha256": "296eacc5d1dc0f4848bc415b930bf6f28e115a7aa7b315ebd581f0ac069fc202",
+   "frameSha256": "b320f66bed4d4bf809429399e68ce573ace66bfcf63e8730079342975a649694",
+   "wideSha256": "14db80aac345f739a5d368a224c93b438c147104cfdc1662081f4cc86d0e8326"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-02T15:59:13.886Z"
+}

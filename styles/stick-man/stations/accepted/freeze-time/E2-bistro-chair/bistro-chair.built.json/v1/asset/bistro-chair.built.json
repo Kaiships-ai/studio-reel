@@ -1,0 +1,12 @@
+{
+ "built": "freeze/bistro-chair",
+ "from": "kit/props/built.js BUILT, measured by lib/propmeasure.mjs readBuilt",
+ "tris": 2960,
+ "size": [
+  0.4441,
+  0.8435,
+  0.4766
+ ],
+ "geometry": "9d3b89478385ebd6c177b97331bb424af52d2fada9816a04c373f6a436100227",
+ "outsideMaps": 0
+}

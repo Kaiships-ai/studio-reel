@@ -263,7 +263,7 @@
   "supermarket/cash-register": {"bad":["is","names:vintage cash register","names:antique cash register"],"why":"evidence names only \"Cash Register 01\"; vintage/mechanical not confirmed","draft":["vintage cash register","antique cash register"]},
   "set/rail": {"bad":["film","names:mesa","names:sandstone canyon wall","names:railroad track"],"why":"shared builders of the rail-gaps canyon set, not a general piece; bare scenery words match only part of it","draft":["railroad track","steam locomotive","4-4-0 steam locomotive","wooden passenger coach","sandstone canyon wall","mesa"]}
   },
- "noNames": ["arena/screen-rig","lab/gantry","lab/tripod-stand","street/truss-post","hall/jar"],
+ "noNames": ["arena/screen-rig","lab/gantry","lab/tripod-stand","street/truss-post","hall/jar","freeze/pocket-watch","freeze/bistro-chair","freeze/bicycle","freeze/doormat"],
  "forKai": {
   "street/car-hatchback": ["car"]
   },

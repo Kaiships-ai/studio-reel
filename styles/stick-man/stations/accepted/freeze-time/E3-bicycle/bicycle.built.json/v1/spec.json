@@ -1,0 +1,100 @@
+{
+ "id": "E3-bicycle",
+ "name": "bicycle",
+ "cat": "prop",
+ "status": "missing",
+ "why": "not in the pantry (decisive experiment, freeze-time topic)",
+ "shots": [
+  "L08"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/bicycle.jpg"
+ ],
+ "size": {
+  "kind": "bicycle",
+  "cm": [
+   95,
+   115
+  ],
+  "source": "a city bicycle: 95-115 cm to its handlebar, 170-185 cm long, 28 inch wheels",
+  "tol": 1.25
+ },
+ "style": {
+  "look": [
+   "Kit stick-man look: simple 3D toon shapes, soft painted colour, dark-brown ink edges, never pure black or white."
+  ],
+  "palette": [
+   {
+    "where": "freeze-time autumn street",
+    "colours": [
+     "#c98f4a",
+     "#8a5a3c",
+     "#6f8fa8",
+     "#d9c9a8",
+     "#4a3b4f"
+    ]
+   }
+  ],
+  "rules": "ink dark brown/plum, never pure black; no base colour near white or black"
+ },
+ "detail": [
+  "city bicycle parked upright on its kickstand, white step-through frame, black tyres, silver spokes and rims, swept-back handlebar, black saddle, chain guard, rear rack (no child seat)"
+ ],
+ "budget": {
+  "tris": 6000,
+  "fileKB": 400,
+  "from": "styles/stick-man/tools/gates/props.limits.json",
+  "closeUp": null
+ },
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "day"
+   ],
+   "frame": "720x1280 dailies still"
+  },
+  "height": {
+   "cm": [
+    95,
+    115
+   ],
+   "pass": [
+    76,
+    143.8
+   ],
+   "tol": 1.25
+  },
+  "fits": null,
+  "catalog": [
+   "test/unit/stick-props-catalog.test.mjs"
+  ],
+  "measures": [],
+  "object": {
+   "refs": [
+    "refs/bicycle.jpg"
+   ],
+   "judges": 3,
+   "questions": [
+    "object",
+    "colour",
+    "pattern",
+    "size",
+    "era"
+   ],
+   "colourBox": null,
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails"
+  },
+  "look": {
+   "advisory": true,
+   "judges": 3
+  }
+ }
+}
