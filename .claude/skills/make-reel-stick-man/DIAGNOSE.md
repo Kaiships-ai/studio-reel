@@ -47,7 +47,7 @@ picture should do.
 
 | Symptom | Confirm with | Likely causes (most likely first) | Fix | Stage |
 |---|---|---|---|---|
-| Audio alone is boring | audio-only | a beat without an obstacle; facts not attached to a wrong move; no rehook for > 15 s | rewrite the beat as want → obstacle → outcome; give the fact to an action | 1.1 (or 0) |
+| Audio alone is boring | audio-only | a beat without an obstacle; facts not attached to a wrong move; no rehook | rewrite the beat as want → obstacle → outcome; give the fact to an action | 1.1 (or 0) |
 | The viewer can't say what the scene was about | muted retell + audio-only | the scene opens two questions; no `key` in the brief | one question per scene; cut the second | 1.0 |
 | The ending doesn't land | swipe test at the end | the recap is a summary, not a scene; the choice is words, not images | stage the recap with its own feel and shot progression (PREPRO 4.5) | 1.4 |
 
@@ -55,24 +55,24 @@ picture should do.
 
 | Symptom | Confirm with | Likely causes | Fix | Stage |
 |---|---|---|---|---|
-| A long stretch of cards after the hook | `prepro.mjs` C5, swipe test | the script's retention template (two problems up front) was boarded literally | climb the explain ladder: event, object, counter, insert; interleave facts with the action, keep the clock running | 1.1 picture pass, 1.4 |
-| A number is said but not felt | explain audit | the number is shown as digits only | a picture of quantity (compare to a known thing, count by action) | 1.4 |
+| A long stretch of cards after the hook | `prepro.mjs` C5, swipe test | the script's retention template (two problems up front) was boarded literally | STANDARD.md §3 (Show, don't tell) | 1.1 picture pass, 1.4 |
+| A number is said but not felt | explain audit | the number is shown as digits only | STANDARD.md §3 (Show, don't tell) | 1.4 |
 | "Where did the $27,000 go?" | muted retell | a fact changes a counter with no action on screen | show the action that changes it (three deposits as three quick inserts) | 1.4 |
 
 ### Staging and composition
 
 | Symptom | Confirm with | Likely causes | Fix | Stage |
 |---|---|---|---|---|
-| "Who did that?" | muted retell | the source of the action is off screen; no reverse | the three-shot pattern: source → act → result | 1.4 |
-| The eye goes to the wrong place | 5-second read | brighter or more saturated thing elsewhere; the subject merges with the background | value and colour contrast on the subject; simplify the background; one focal point | 1.4 / 1.2 |
-| The pose doesn't read | silhouette test (fill the figure black) | limbs on the body, a frontal pose, prop against the torso | turn the body three-quarter, separate the limbs, hold the prop out | 1.4 (then 3.3) |
+| "Who did that?" | muted retell | the source of the action is off screen; no reverse | STANDARD.md §6 (Staging) | 1.4 |
+| The eye goes to the wrong place | 5-second read | brighter or more saturated thing elsewhere; the subject merges with the background | STANDARD.md §6 (Composition) | 1.4 / 1.2 |
+| The pose doesn't read | silhouette test (fill the figure black) | limbs on the body, a frontal pose, prop against the torso | STANDARD.md §6 (Composition) | 1.4 (then 3.3) |
 | Several scenes look alike | board sheet | the same framing reused (recap in one shot, three mid shots) | change size with the beat; each scene gets a signature angle | 1.4 |
 
 ### Continuity
 
 | Symptom | Confirm with | Likely causes | Fix | Stage |
 |---|---|---|---|---|
-| A jump at a cut | `prepro.mjs` C3, C6, C7; floor plan | axis crossed, direction flipped, < 30° change | legal crossing, keep the convention, change the angle or size | 1.4 / 1.6 |
+| A jump at a cut | `prepro.mjs` C3, C6, C7; floor plan | axis crossed, direction flipped | STANDARD.md §6 (180-degree rule) | 1.4 / 1.6 |
 | Facts disagree (DAY 3 vs the voice's day two) | script ↔ shot table | text on panels not tied to the script | every on-screen word lives in `text` of a shot and is checked against its line | 1.4 |
 
 ### Timing and rhythm
@@ -81,23 +81,23 @@ picture should do.
 |---|---|---|---|---|
 | Slideshow feel | animatic at 1x | one still per voice line, no moves, shots = lines | board per shot and per key; 2D moves; cut on action | 1.4 / 1.6 |
 | Text can't be read | `prepro.mjs` C9; phone test | too many words for the hold | fewer words, longer hold, or say it instead of writing it | 1.6 |
-| Everything changed when the real voice came | compare voice lengths | the animatic was locked on a scratch voice | re-anchor shots to words, re-run tools; lock only on the final voice | 1.5 / 1.6 |
-| The turn doesn't hit | animatic at 1x | no pause before it; the reveal shares a shot with the setup | a held beat or silence before; the reveal gets its own size and angle | 1.6 |
+| Everything changed when the real voice came | compare voice lengths | the animatic was locked on a scratch voice | re-anchor shots to words, re-run tools (STANDARD.md §3, Story reel) | 1.5 / 1.6 |
+| The turn doesn't hit | animatic at 1x | no pause before it; the reveal shares a shot with the setup | STANDARD.md §10 (Cut on action) | 1.6 |
 
 ### Camera
 
 | Symptom | Confirm with | Likely causes | Fix | Stage |
 |---|---|---|---|---|
 | The climax feels small | `intensity.svg` I1 / I2 | the biggest size or lens spent earlier | save the tightest size, longest lens, strongest angle for the climax | 1.6 camera-intent pass |
-| A move feels pointless | camera-pass E | no story reason (no look, travel or reveal) | lock it off, or motivate it | 1.6 |
+| A move feels pointless | camera-pass E | no story reason (no look, travel or reveal) | STANDARD.md §6 (Motivated camera move) | 1.6 |
 | "Camera will be done in stage 3" | the shot list has no sizes or lenses | camera intent deferred | camera intent is locked at ◇2b; stage 3 executes it | 1.6 |
 
 ### On the phone
 
 | Symptom | Confirm with | Likely causes | Fix | Stage |
 |---|---|---|---|---|
-| Captions or HUD hidden by the app | animatic `--safe 1` | text in the top 7 %, bottom 25 % or right 13 % | move into the text-safe box | 1.4 / 1.6 |
-| The figure reads as a speck | phone test; small-figure gate | an EWS held too long | hand over to a closer shot within ~4 s | 1.4 |
+| Captions or HUD hidden by the app | animatic `--safe 1` | text in the app's UI bands | move into the text-safe box (STANDARD.md §10, Title safe) | 1.4 / 1.6 |
+| The figure reads as a speck | phone test; small-figure gate | an EWS held too long | STANDARD.md §6 (Staging) | 1.4 |
 | Dark look loses the story | phone test | the grade swallowed the subject | keep the subject's value contrast inside the dark look; test L1a-style looks on locked shots | 1.2 |
 
 ## 4. Process smells (the workflow is the bug)
@@ -108,6 +108,6 @@ picture should do.
 | Everything approved in one click | a look approval hides a story problem | three gates, ◇2c after ◇2a |
 | Notes without a shot | the note can't be acted on, so it gets guessed | shot id + code + feeling |
 | Fixing downstream | polish can't fix a missing shot | fix in the stage that caused it |
-| Tuning numbers to pass | the gate passes, the film doesn't improve | never loosen a threshold; change the picture |
+| Tuning numbers to pass | the gate passes, the film doesn't improve | change the picture (rule `premise-stop`, SKILL.md § Rules) |
 | Many versions, no changelog | nobody knows what a round fixed | 3-5 lines per version |
 | Same issue a third round | the premise is wrong | `retakes.mjs` reports PREMISE after 2 rounds: K3 with 2-3 different approaches, go up a stage |

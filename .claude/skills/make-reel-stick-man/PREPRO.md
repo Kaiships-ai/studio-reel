@@ -27,8 +27,8 @@ section 8 the fixes for every `prepro.mjs` check. When something feels wrong and
 
 Four principles run through every step:
 
-1. **The unit of work is the shot**, not the voice line. A line may need three shots; two lines may share one. Every
-   decision, note and file names a shot id (`SH040`) and, when it matters, a frame.
+1. **Every decision, note and file names a shot id** (`SH040`) and, when it matters, a frame. Craft: STANDARD.md §3
+   (Shot list).
 2. **Fidelity follows lock** (section 6). Rough until locked, real after. A pretty panel nobody wants to throw away is the
    most expensive mistake in pre-production.
 3. **Story before look.** The look is chosen in parallel, but it is locked last and never changes the shot list.
@@ -42,42 +42,18 @@ Four principles run through every step:
 
 ### Shot size: what it is for
 
-| Size | Frame holds | Use it to | 9:16 note |
-|---|---|---|---|
-| EWS | the whole place, figure tiny | establish geography, scale, isolation | a figure under ~30 % of the height reads as a stick: hand over within ~4 s |
-| WS | the whole figure + surroundings | show where, who is where, travel | the natural shot for action in vertical: the body fills the height |
-| FS | the full body, little else | body acting, poses, a reaction with the whole body | |
-| TWO | two characters | a relation, a confrontation, cause and effect in one frame | stack them in depth (near/far), not side by side |
-| MS | waist up | gesture + face, explaining with hands | |
-| OTS | over one shoulder onto the other | dialogue, a threat facing the hero | |
-| MCU | chest up | a thought, a decision | |
-| CU | the face | emotion, a take | in vertical the face sits in the upper-middle third |
-| ECU | an eye, a mouth, a detail | peak emotion, the one detail that matters | |
-| INS | an object | a fact the viewer must read (a number, a list, a clock) | the thing fills the text-safe box |
-| POV | what a character sees | put the viewer in their shoes | carries no screen direction |
-| CARD | graphics only, no world | a title, a rule, a number that has no object | last resort for explaining (4.3) |
+Craft: STANDARD.md §6 (Shot size, Staging, Composition). Field values `prepro.mjs` accepts for `size`: EWS, WS, FS,
+TWO, MS, OTS, MCU, CU, ECU, INS, POV, CARD.
 
 ### Angle, lens, move
 
-| Angle | Reads as | Lens (36 mm-tall sensor) | Reads as | Move | Use when |
-|---|---|---|---|---|---|
-| eye | neutral, honest | 24 mm | space, speed, unease, figure dwarfed or looming | static | the action is the interest |
-| high | small, trapped, overview | 35 mm | natural storytelling, default | push | to tension, to a realisation |
-| low | power, threat, heroic | 50 mm | neutral, close to the eye | pull | reveal context, isolation, an ending |
-| top | map, pattern, plan | 85 mm | intimacy, emotion, compressed background | pan / truck | follow travel, link two things |
-| dutch | wrong, unstable | 135 mm | isolation, voyeur, peak (use once) | crane | scale, a change of state |
-| pov | subjective | | | handheld | panic, chaos, documentary |
-| | | | | whip | a fast link, a comic beat |
-
-Every move needs a reason in the story (a look, a reveal, a travel). A move without a reason is error E in the camera
-taxonomy.
+Craft: STANDARD.md §6 (Camera angle, Lens, Motivated camera move); rule `close-up-lens` (SKILL.md § Rules). Field
+values for `angle`: eye, high, low, top, dutch, pov. For `move`: static, push, pull, pan, truck, crane, handheld, whip.
 
 ### Intensity (the camera-pass model, used from day one)
 
-Story intensity (1-10) comes from the beat: stakes, tension, emotion, measured against the scene's feel. Visual intensity
-is the sum of five 0-2 factors (size, lens, angle, move, cut rhythm), computed by `prepro.mjs` from the shot list. The two
-curves should travel together; the picture peaks at the story's climax; the hook may spike; there is a release after the
-climax. Flags: FLAT, EARLY_PEAK, MISMATCH, NO_RELEASE (section 8).
+Craft: STANDARD.md §3 (Visual intensity curve). `prepro.mjs` computes the visual curve from the shot list and flags
+FLAT, EARLY_PEAK, MISMATCH, NO_RELEASE (section 8).
 
 ---
 
@@ -101,8 +77,7 @@ note answerable: *does this shot serve the feel of its scene?*
    hook spike, a dip to explain, rises at each flip, the climax as the peak, a release, the CTA.
 5. An independent reviewer confirms the feel lines (they are `(est.)` until it does; `prepro.mjs --lock-story agent:<id>`).
 
-**Standard.** Every scene has feel, whose, key, question. Exactly one climax. No two adjacent scenes with the same feel and
-the same intensity (that is a FLAT film in waiting).
+**Standard.** Craft: STANDARD.md §1 (Beat outline).
 **Output.** `storyboard.json` → `scenes` (REEL_DATA.md) + the intended curve as a one-line table on the page.
 **Gate.** The reviewer confirms the feel lines.
 **Mistakes.**
@@ -118,8 +93,7 @@ the same intensity (that is a FLAT film in waiting).
 the blind A/B). Then the **picture pass** [1.1p] on the locked script, line by line:
 1. Write `see`: what a muted viewer must see on this line.
 2. Classify the line: action, fact, number, compare, reaction, twist, recap, CTA.
-3. For every fact or number, choose an **explain device** from the ladder in 4.3, highest rung first. A line whose only
-   possible picture is a card is a script problem: rewrite the line so its fact happens to someone.
+3. For every fact or number, choose an **explain device** (Craft: STANDARD.md §3, Show, don't tell).
 4. Mark lines that need two shots (a cause and its effect, a setup and a reveal) and lines that can share a shot.
 
 **Standard.** Every line has `see` and a device. Cards only where no world object can carry the fact. No run of more than
@@ -169,7 +143,6 @@ outcome, and says where it had to guess. Every guess is a missing shot or a weak
 **Standard.**
 - Every shot has a purpose a viewer can get in its duration, and one focal point (4.2).
 - Every action shows cause and effect: who does it, the act, what it does (4.4).
-- Each scene establishes its space within its first two shots or says why not.
 - `prepro.mjs`: no FAIL; every WARN answered (fixed, or a one-line reason in the shot's `hold` / `noEst` / `axis_cross`).
 - The muted retell gets every beat with no guess on the plot points.
 
@@ -179,14 +152,12 @@ outcome, and says where it had to guess. Every guess is a missing shot or a weak
 - Panels are final renders → every script change costs a render, nobody wants to change anything → go back to grey.
 - One panel per voice line → shots inherit the line's length and the animatic becomes a slideshow → board per shot,
   per key.
-- Three similar mid shots in a row → the eye stops getting new information → vary size with the beat (C4, I2).
-- "Who did that?" in the retell → the source of an action is off screen → add the reverse or the wide (4.4).
+- Craft for staging and shot variety: STANDARD.md §6 (Staging, 180-degree rule).
 
 ### [1.5] Voice
 
-**Scratch first, final before lock.** Animatic v1 runs on a scratch voice (TTS or a human read at the real pace). The
-final voice is recorded (or chosen) **before** the timing pass ends, because every cut is anchored to its words.
-Re-anchor the shots (`at: "l07:bank"`) instead of retyping frames, then re-run `prepro.mjs` and `animatic.mjs`.
+Craft: STANDARD.md §3 (Story reel). When the final voice replaces the scratch voice, re-anchor the shots
+(`at: "l07:bank"`) instead of retyping frames, then re-run `prepro.mjs` and `animatic.mjs`.
 
 **Mistakes.** Locking the animatic on a robot voice that runs 3 s shorter than the real one → every shot is re-timed in
 stage 3 → lock on the final voice; if it's not available, the gate waits.
@@ -203,9 +174,8 @@ size, lens, move, frame in shot, version and timecode. Each version is a new fil
 2. **Timing pass.** Cut points on action and on the voice's stresses; holds where a fact must land; a breath before the
    turn; text on screen long enough to read (4.6). Shorten what the story pass found slow.
 3. **Camera-intent pass** (the 2D camera pass). With the final voice in: the intensity curve (`review/intensity.svg`),
-   continuity (axis, screen direction, eyelines), shot size progression, 30° rule, safe zone. For each flagged shot, 3
-   options (safe / emotional / bold) as panels in the animatic, the camera-pass reviewer picks (Kai sees the result at K1). This fixes the camera's *intent* (size,
-   angle, lens class, move, side of the line). Stage 3 executes it in 3D and only refines placement.
+   continuity (axis, screen direction, eyelines), shot size progression, safe zone. Put the options for each flagged
+   shot as panels in the animatic. Craft: STANDARD.md §6 (Layout review), §11 (Independent review).
 4. **Test screening.** A fresh agent (and, when possible, a person who has not read the script) watches muted, then
    with sound: retell, the question "where would you swipe away?", the HIDE/SPEND-style choice if the film ends on one.
 
@@ -213,7 +183,6 @@ size, lens, move, frame in shot, version and timecode. Each version is a new fil
 - `prepro.mjs` PASS on the final voice.
 - Length matches the brief to the frame; `CUTS` printed by `animatic.mjs` goes into `reel.js`.
 - The muted and the sound-on retell both get every beat; the swipe question finds no dead stretch over ~4 s.
-- Every shot has a status: CAM INTENT LOCK or FIX [items].
 
 **Mistakes.** See DIAGNOSE.md. The usual ones: animatic as slideshow (one still per line), cards in a block, recap in one
 framing, text in the UI bands, timing locked on the scratch voice.
@@ -225,12 +194,8 @@ Colour and value carry the curve: contrast rises with intensity, the climax owns
 unique colour, the release goes calm. Check against the look's limits at phone size.
 
 Then write the same in numbers, `colour-script.json` (SKILL.md [1.7], template
-`.claude/skills/make-reel-stick-man/templates/colour-script.json`): per scene the intent, R/B, saturation, black and
-brightness (`luma`) ranges, the hue families, the light events that may jump. The look is made in the light, not in
-post: each scene's light and grade go into its acts (`light` colours and powers, practical lamps, `grade`, with
-`grade.exp` at most 1.5), and post has no colour step at all: it joins the parts, draws the HUD and holds the locks
-(a hero car's paint). A new look is a new render from the acts (Hot Money ep01, 22/11: three post grades on the
-finished picture each moved the hue a little and left every value where it was, and Kai saw no difference). It carries the S1 signature (`approved: { by: "kai", at }`, the date Kai picked the series look); ◇2c stays OPEN
+`.claude/skills/make-reel-stick-man/templates/colour-script.json`). Craft: STANDARD.md §2 (Colour script); rule
+`colour-script` (SKILL.md § Rules). It carries the S1 signature (`approved: { by: "kai", at }`, the date Kai picked the series look); ◇2c stays OPEN
 without the signature, and `colourgate.mjs` checks the final against it at ◇5.
 
 ---
@@ -242,44 +207,25 @@ without the signature, and `colourgate.mjs` checks the final against it at ◇5.
 - **One question at a time.** Each section opens one question and closes or upgrades it (SCRIPT.md K3). Write it in
   the scene brief so the board can stage it.
 - **Want → obstacle → outcome** in every beat. If a beat has no obstacle it is exposition: give it one or merge it.
-- **Rehook** at every section boundary: a new danger, a counter that jumps, a reversal. Roughly every 10-15 s in this
-  format (SCRIPT.md K1 fact rhythm).
+- Rehook and fact rhythm: STANDARD.md §1 (Beat outline).
 - **Escalation is visual too.** Each flip should look bigger than the last (more police, tighter framing, faster cuts),
   not only sound bigger.
 - **The recap is a scene, not a summary.** It has a feel (dread, temptation), a whose, and its own shot progression.
 
 ### 4.2 Staging and composition in 9:16
 
-- **One focal point per shot.** Lead the eye with value contrast, colour contrast, size, sharpness, and lines. Test: blur
-  the panel, or squint; what you see first must be the purpose.
-- **Silhouette.** Poses read as a black shape: limbs off the body, a clear line of action, props held away from the torso.
+- Craft: STANDARD.md §6 (Composition, Staging).
 - **Vertical frame.** Stack in depth and height, not side by side: foreground at the bottom, subject in the middle,
-  context above. Faces sit in the upper-middle third, inside the text-safe box. Wide shots should still hold the figure
-  large enough to read (the kit's small-figure gate: under ~30 % of the height, hand over within ~4 s).
-- **Safe zones.** Text, numbers and faces live in the text-safe box (x 6-87 %, y 14-65 %): Meta's Reels/Stories diagram
-  joined with TikTok's button column. Action may use the full frame. Check every panel with the overlay on.
-- **Headroom and lead room.** Room in front of the look and the travel; less headroom as the shot tightens.
-- **Clean background behind faces** (SKILL.md rule): a busy background behind a face kills the read at phone size.
+  context above. Faces sit in the upper-middle third, inside the text-safe box.
+- **Safe zones.** Rule `text-safe-box` (SKILL.md § Rules). Check every panel with the overlay on.
 
 ### 4.3 Explaining in pictures (the ladder)
 
-Use the highest rung that can carry the fact:
-
-1. **It happens.** The fact is an event in the world: the bags are too heavy, so he staggers and drops one.
-2. **An object says it.** A tag reads 25 KG, the clock on the wall, the bank screen, a wanted poster.
-3. **A counter moves with an action.** HUD (BAGS 2/4, 2:18, SUSPICION 35 %) that changes on the frame the action happens.
-4. **An insert.** Cut to the object that proves it (the bait list with one serial circled), 1-2 s, then back.
-5. **A card.** Graphics only, when there is no object at all. ≤ 2.5 s each, never more than 8 s of cards in a row,
-   ≤ 25 % of the film, and the world clock keeps running around it (a beat of the hero between cards).
-
-Numbers get a picture of **quantity**: compare to a known thing (100 kg = four bags as heavy as a child each), count by
-action (seven trips drawn as seven quick cuts), never as an equation alone. Show the math as it accumulates.
+Craft: STANDARD.md §3 (Show, don't tell); rule `card-load` (SKILL.md § Rules).
 
 ### 4.4 Action, cause and effect, continuity
 
-- **Three shots for every important action:** source (who), act, result. A bullet-cam with no shooter fails the first.
-- **180° rule, 30° rule, screen direction, eyeline match** (camera-pass skill, section 3.5). Legal crossings: the camera
-  moves across in-shot, a character crosses on screen, a neutral shot on the line, a re-establishing wide.
+- Craft: STANDARD.md §6 (Staging, 180-degree rule, Eyeline match).
 - **Match on action**: cut in the middle of a movement, the second shot finishes it.
 - **Reveal**: hold on the reaction before showing the cause, or start on a detail and pull back.
 - **Chase / escape**: lock screen direction; alternate hunter and hunted; shorten shots toward the catch.
@@ -288,23 +234,19 @@ action (seven trips drawn as seven quick cuts), never as an equation alone. Show
 
 | Beat | Pattern |
 |---|---|
-| Hook | the strongest image first: a WS that shows danger + reward together, then a push or a CU on the threat |
 | Fact | action that causes the fact → insert or object that shows it → reaction |
 | Compare | a TWO or a split in depth, or two matched shots with the same size and angle (the only place a match is the point) |
 | Flip / twist | hold the plan's confident shot → the surprise in a different size and angle → the reaction in CU |
-| Climax | the tightest size, the longest lens or the strongest angle of the film, the fastest cutting, then a held beat |
 | Recap | wide (isolation) → CU (cost on the face) → insert (the proof) → the choice, staged as two images |
 | CTA | the choice as images, words inside the text-safe box, a held frame long enough to read |
 
+Hook and climax: STANDARD.md §1 (Premise and hook), §3 (Visual intensity curve).
+
 ### 4.6 Timing
 
-- Work in **frames** (30 fps). A shot under 15 frames reads only as an insert or a whip.
+- Work in **frames** (30 fps). Shortest shot: rule `min-shot-length` (SKILL.md § Rules).
 - A new image needs about half a second to be found; an image with words needs the reading time on top.
-- On-screen text: ≤ 15 characters per second, at least 25 frames. (Broadcast and streaming guides put adult reading
-  speed around 15-20 cps; we take the slow end because the viewer is also watching the picture and hearing the voice.)
-- Cut on the action or on the stressed word; never let a fact land on a cut.
-- A pause before the turn (a few frames of silence or a held frame) makes the turn hit.
-- Watch at 1x. Scrubbing hides every timing problem.
+- Craft: STANDARD.md §10 (Reading speed, Cut on action).
 
 ### 4.7 Animatic craft
 
@@ -355,7 +297,7 @@ A final-looking render before ◇2a is allowed only as a **style frame** for [1.
 | Gate | Locks | Evidence on the page | Pass when |
 |---|---|---|---|
 | ◇2a story + timing | scenes, shot order, length, voice | animatic vN (burn-in), `prepro.md`, `intensity.svg`, muted and sound-on retells, swipe test | prepro PASS on the final voice; retells get every beat; no swipe stretch the reviewer agrees with; the reviewer approves |
-| ◇2b shot lock | camera intent per shot (size, angle, lens class, move, axis side) | camera-intent pass OUT-1/3/4/5, options rendered in the animatic, the 3D previs and temp-music animatic (`previs.mjs`, `review/previs/previs.md`) | every shot CAM INTENT LOCK; climax is the visual peak; no continuity FAIL |
+| ◇2b shot lock | camera intent per shot (size, angle, lens class, move, axis side) | camera-intent pass OUT-1/3/4/5, options rendered in the animatic, the 3D previs and temp-music animatic (`previs.mjs`, `review/previs/previs.md`) | STANDARD.md §3 (Visual intensity curve), §6 (Layout review) |
 | ◇2c look + design | look, characters, sets, props, colour script | style frames on locked shots, sheets, colour script strip + `colour-script.json` with the S1 signature | the reviewer approves; nothing in it changes a locked shot |
 
 A shot added after the story scores were locked gets a score between its nearest locked neighbours (inclusive); prepro check K1 then reports it as INFO "added after lock, interpolated" instead of a FAIL, as long as every locked score, scene feel and shot scene is unchanged and no more than two shots are added between the same two locked shots (more is a FAIL: re-lock with the reviewer). Note it on the episode page (the curve does not change, it gains a point). A lock written before this rule has only a hash: re-lock once with `prepro.mjs --lock-story agent:<id>`. One reviewer may approve the three in one pass; each keeps its own row and evidence. ◇2c is never approved before
@@ -366,22 +308,22 @@ A shot added after the story scores were locked gets a score between its nearest
 | Id | Check | Fix |
 |---|---|---|
 | T0 | a shot can't be placed | give it `f0`, a valid `at` anchor (a word of the line), or `dur` on the shot before |
-| T1 | order, minimum length (15 f; 8 f for INS, CARD, whip) | merge with the next shot, or move its anchor later |
-| T2 | static hold over 4.5 s | add a move, a second key panel, a cut to a reaction or insert, or `hold: "why"` if the breath is the point |
+| T1 | order, minimum length (rule `min-shot-length`) | merge with the next shot, or move its anchor later |
+| T2 | static hold too long (rule `still-camera`, SKILL.md § Rules) | add a move, a second key panel, a cut to a reaction or insert, or `hold: "why"` if the breath is the point |
 | T3 | the film ends before the voice | raise `last` or the last shot's length |
 | B1 | scene without `feel` | write the scene brief ([1.0]) |
 | C1 | a voice line with no shot | add a shot or move an anchor so a shot plays under it |
 | C2 | missing or unknown fields | fill id, scene, size, angle, lens, move, purpose, see, story with the vocabulary in section 2 |
-| C3 | same size, angle and lens on the same subject across a cut | change the angle ≥ 30° or the size clearly, or cut away between them; a deliberate montage carries `montage: "why"` |
-| C4 | three or more shots of one size in a row | change the size with the beat (tighten as tension rises), or `montage: "why"` on each shot of a deliberate run |
-| C5 | more than 8 s of cards in a row, or cards over 25 % | climb the explain ladder (4.3): event, object, counter, insert |
+| C3 | same size, angle and lens on the same subject across a cut | change the angle or the size clearly, or cut away between them; a deliberate montage carries `montage: "why"` |
+| C4 | a run of shots of one size | change the size with the beat (tighten as tension rises), or `montage: "why"` on each shot of a deliberate run |
+| C5 | too many cards, or cards too long (rule `card-load`, SKILL.md § Rules) | climb the explain ladder (STANDARD.md §3): event, object, counter, insert |
 | C6 | screen direction flips | keep the convention from the floor plan; if the character really turns, show it (`turn: true`) |
-| C7 | the camera jumps the 180° line | one of the legal crossings (4.4), written in `axis_cross` |
-| C8 | a scene with no wide in its first two shots | add an establishing shot, or `noEst: "why"` on the scene (a continuation of the last place) |
-| C9 | text too fast, too short, wider than the box, or outside the text-safe box | fewer words, a smaller `size`, a longer hold; centre it on the box (x ≈ 0.465, not 0.5) |
+| C7 | the camera jumps the 180° line | one of the legal crossings (STANDARD.md §6, 180-degree rule), written in `axis_cross` |
+| C8 | a scene with no establishing shot | add an establishing shot, or `noEst: "why"` on the scene (a continuation of the last place) |
+| C9 | text too fast, too short, wider than the box, or outside the text-safe box (rule `text-safe-box`) | fewer words, a smaller `size`, a longer hold; centre it on the box (x ≈ 0.465, not 0.5) |
 | P1 | a shot without a panel, or a missing file | draw it (grey is fine) |
 | P2 | an action shot (or a hand-drawn move without `cam2d`) with one panel | draw the start and end keys, and the extreme for an action; a 2D move on one panel (`cam2d`) needs no second key |
-| H1 | the first shot doesn't start at 0, or holds over 3 s with no move | open on the strongest image with a change inside 3 s |
+| H1 | the first shot doesn't start at 0, or holds with no move | open on the strongest image with an early change (STANDARD.md §1, Premise and hook) |
 | I1 | EARLY_PEAK (after the hook) | lower that shot (wider, normal lens, steadier) or raise the climax (tighter, longer lens, stronger angle, faster cut) |
 | I2 | FLAT | vary size, lens, angle, move or rhythm along the run, following the story curve |
 | I3 | MISMATCH | the shot is much calmer or much louder than its beat: match it, or lower the beat's story score if the beat is calm |

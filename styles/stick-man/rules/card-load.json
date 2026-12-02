@@ -1,0 +1,25 @@
+{
+ "id": "card-load",
+ "station": 3,
+ "term": "Show, don't tell",
+ "kind": "differentiator",
+ "taste": false,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/prepro.mjs#CARD_SHARE",
+ "rule": "Cards are the last resort: at most {run} s of cards in a row and {share%} % of the film",
+ "measure": "prepro C5 on the shot list",
+ "values": {
+  "run": "styles/stick-man/tools/gates/prepro.mjs#CARD_RUN_S",
+  "share": "styles/stick-man/tools/gates/prepro.mjs#CARD_SHARE"
+ },
+ "copies": [
+  "cards? (≤|<=|at most) ?\\d+ ?s",
+  "(≤|<=) ?\\d+ ?% of the film"
+ ],
+ "reason": "Kai v002 \"quá nhiều chữ\"",
+ "from": [
+  "R41"
+ ],
+ "expiry": "2027-03-01"
+}

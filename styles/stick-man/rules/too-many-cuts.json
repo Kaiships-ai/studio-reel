@@ -1,0 +1,26 @@
+{
+ "id": "too-many-cuts",
+ "station": 6,
+ "term": "Cutting pace",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/cutgate.mjs#C1",
+ "rule": "At most {cuts} hard cuts in any {window} s of the film, and one take of {take} s or more",
+ "measure": "cutgate C1, C2 on the final mp4 (◇5); the per-type pace is declared in the script",
+ "values": {
+  "cuts": "styles/stick-man/tools/gates/cutgate.mjs#LIMITS.C1.max",
+  "window": "styles/stick-man/tools/gates/cutgate.mjs#WINDOW_S",
+  "take": "styles/stick-man/tools/gates/cutgate.mjs#LIMITS.C2.min"
+ },
+ "copies": [
+  "\\d+ hard cuts in any \\d+ ?s",
+  "take of [\\d.]+ ?s or more"
+ ],
+ "reason": "Kai 17/11 picked the bible escape cut (4 cuts in 15.4 s, longest take 6.7 s) over v7 (11 cuts); v002 16 cuts in 15 s 'cắt cảnh quá nhiều' (cutgate.mjs LIMITS C1, C2); rick 0.9 hard cuts a minute (bench/TABLE.md); Kai 01/12: cuts per minute per reel type (story <= 2, what-if <= 5, listicle <= 20, explainer <= 4, action unmeasured), cutgate stays the ceiling until it is built",
+ "from": [
+  "R20"
+ ],
+ "expiry": "2027-03-01"
+}

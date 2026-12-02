@@ -1,0 +1,23 @@
+{
+ "id": "first-run-notes",
+ "station": 11,
+ "term": "Notes and retakes",
+ "kind": "process",
+ "taste": false,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/tools/series/firstrun.mjs#LIMIT",
+ "rule": "K2 v1 passes with at most {max} Kai notes; each note gets a kind and a root, and a check before the next episode",
+ "measure": "firstrun.mjs LIMIT",
+ "values": {
+  "max": "styles/stick-man/tools/series/firstrun.mjs#LIMIT"
+ },
+ "copies": [
+  "at most \\d+ (Kai )?notes"
+ ],
+ "reason": "the first-run bar for a series",
+ "from": [
+  "R92"
+ ],
+ "expiry": "2027-03-01"
+}

@@ -532,23 +532,21 @@
   ]
  },
  "test/unit/stick-touchpoints.test.mjs": {
-  "secs": 16.7,
+  "secs": 6.2,
   "guards": [
    ".agents/playbooks",
    ".claude/skills/make-reel-stick-man",
+   ".claude/skills/verify",
    "kit",
    "pixi.lock",
    "styles/stick-man/bench",
    "styles/stick-man/bible",
    "styles/stick-man/engine",
-   "styles/stick-man/kit/cast",
-   "styles/stick-man/kit/look",
-   "styles/stick-man/kit/props",
+   "styles/stick-man/kit",
    "styles/stick-man/motion-lib",
    "styles/stick-man/tools",
-   "test/unit/stick-cloth.test.mjs",
-   "test/unit/stick-prop-rest.test.mjs",
-   "test/unit/stick-prop-roll.test.mjs",
+   "test/unit/stick-eyes.test.mjs",
+   "test/unit/stick-flight.test.mjs",
    "test/unit/stick-touchpoints.test.mjs"
   ]
  },

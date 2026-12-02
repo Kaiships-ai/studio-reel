@@ -15,6 +15,7 @@ import { defineGate, cli } from './lib/gate.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 // S1 words in a sentence (one idea); S2 new numbers in one line (the ear keeps one: 3 fails, 2 warns); S3 a run with no
 // action by "you"; S5 the hook line's words
+export const WPS_PLAN = 3.1;   // planned words a second (rule speech-rate)
 export const SENTENCE_WORDS = 15, NEW_NUMBERS = 3, RUN_LINES = 2, RUN_SEC = 8, HOOK_MIN = 6, HOOK_MAX = 15;
 const PAUSE = 0.35;
 const USAGE = 'usage: scriptlint.mjs films/<slug> [--script p] [--beats p] [--facts p] [--wps n] [--ref p ...] [--out p]';
@@ -51,7 +52,7 @@ function load(A, DIR) {
   const scriptPath = A.script || 'vo/script.json', S = J(scriptPath);
   if (!S) return { error: `no ${scriptPath}` };
   const B = J(A.beats || 'vo/beats.json'), FA = J(A.facts || 'vo/facts.json'), D = J('DECISIONS.json'), SB = J('storyboard.json');
-  const WPS = +(A.wps ?? (S.wps || 3.1));
+  const WPS = +(A.wps ?? (S.wps || WPS_PLAN));
   const sbClass = Object.fromEntries((SB?.lines || []).map(l => [l.id, l.class]));
   const lines = (S.lines || []).filter(l => (l.text || '').trim()).map((l, i) => ({ id: l.id, text: l.text, math: !!l.math, i, cls: l.class || sbClass[l.id] || null }));
   // time per line (estimate at the plan pace)

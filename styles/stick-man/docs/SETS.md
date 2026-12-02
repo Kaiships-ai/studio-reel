@@ -23,9 +23,10 @@ bare groups by the `fall` effect (`kit/fx/physfx.js`, `pieceGroup`).
 | Rule | Why |
 |---|---|
 | Dress in clusters that tell a story (cafe tables + A-board + bin with bags; bench + bikes + rack) | the reference reads as a real place |
-| Dress what the camera sees: behind the marks at head height, and the near floor with LOW pieces (≤ 0.5 m: papers, pigeons, hopscotch, puddles, bags) | a two-shot's lower half is floor; low pieces never cover a body |
 | Keep the cast's floor and walk paths clear (each set's comment names them); `collisions none` on the proof | gate |
 | Ground-level pieces on a .glb pavement sit at z 0.012 | the kit pavement top is a few mm over 0 |
+
+Dressing height and floor pieces: STANDARD.md §6 (Set dressing and hero prop).
 
 ## Physical effects (`kit/fx/physfx.js`, MAKE kinds; the "fx in world" gate)
 

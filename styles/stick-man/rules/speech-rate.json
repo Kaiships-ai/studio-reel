@@ -1,0 +1,24 @@
+{
+ "id": "speech-rate",
+ "station": 1,
+ "term": "Spoken script",
+ "kind": "hygiene",
+ "taste": false,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/scriptlint.mjs#WPS_PLAN",
+ "rule": "Lines are planned at {wps} words a second until the real voice is measured",
+ "measure": "scriptlint S4 times each line at the planned rate",
+ "values": {
+  "wps": "styles/stick-man/tools/gates/scriptlint.mjs#WPS_PLAN"
+ },
+ "copies": [
+  "\\b\\d\\.\\d words ?/ ?s",
+  "\\b\\d\\.\\d words a second"
+ ],
+ "reason": "a planning constant for voice length; rick speaks 3.6 words a second (taste question, RESULT.md)",
+ "from": [
+  "R53"
+ ],
+ "expiry": "2027-03-01"
+}

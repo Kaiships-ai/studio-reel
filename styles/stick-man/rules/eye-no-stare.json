@@ -1,0 +1,26 @@
+{
+ "id": "eye-no-stare",
+ "station": 5,
+ "term": "Cast assets",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "test",
+ "on": true,
+ "check": "test/unit/stick-eyes.test.mjs",
+ "rule": "An open eye never stares: the pupil fills at least {pw%} % of the eye's width and the lid leaves at most {wa%} % white above it ({spw%} % and {swa%} % in shock)",
+ "measure": "eyegate.mjs measures every face design as drawn (engine/eyegeom.js LIMITS)",
+ "values": {
+  "pw": "styles/stick-man/engine/eyegeom.js#LIMITS.calm.pupilW",
+  "wa": "styles/stick-man/engine/eyegeom.js#LIMITS.calm.whiteAbove",
+  "spw": "styles/stick-man/engine/eyegeom.js#LIMITS.shock.pupilW",
+  "swa": "styles/stick-man/engine/eyegeom.js#LIMITS.shock.whiteAbove"
+ },
+ "copies": [
+  "pupil fills (>=|≥|at least) ?\\d+ ?%"
+ ],
+ "reason": "Kai's goofy face; a staring eye failed review",
+ "from": [
+  "CC41"
+ ],
+ "expiry": "2027-03-01"
+}

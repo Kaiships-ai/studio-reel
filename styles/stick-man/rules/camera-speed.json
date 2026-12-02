@@ -1,0 +1,24 @@
+{
+ "id": "camera-speed",
+ "station": 6,
+ "term": "Motivated camera move",
+ "kind": "hygiene",
+ "taste": false,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/engine/camera.js#CAP",
+ "rule": "A camera move is never faster than {cap} px a frame at 720 wide: the engine paces every glide under it (a rush peaks near {rush}); a bigger change between two framings is a cut, and `kick` is for impacts only",
+ "measure": "engine pace() caps every glide; shotfaults \"camera jumps\"",
+ "values": {
+  "cap": "styles/stick-man/engine/camera.js#CAP",
+  "rush": "styles/stick-man/engine/camera.js#RUSH"
+ },
+ "copies": [
+  "\\d+ px/f(rame)? at 720"
+ ],
+ "reason": "reference move peaks p90 ~101 px/f at 1080 = 67 at 720 (engine/camera.js:349); PROCESS.md:97 and REEL_DATA.md:186 said 95, a copy that drifted from the engine's 67",
+ "from": [
+  "R09"
+ ],
+ "expiry": "2027-03-01"
+}

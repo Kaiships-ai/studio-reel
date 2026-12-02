@@ -39,7 +39,7 @@ Illustrative example of a full camera pass on a two-character dialogue scene. Us
 | SH070 | Medium | Eye level | 35 | Locked |
 | SH080 | Wide | Extreme high | 24 | Slow crane up + orbit 90 deg |
 
-IN-7: default kit 24/35/50/85/135, 36x24mm sensor.
+IN-7: lens kit and sensor: STANDARD.md §6 (Lens).
 
 ---
 

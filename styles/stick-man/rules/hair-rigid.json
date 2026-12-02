@@ -1,0 +1,20 @@
+{
+ "id": "hair-rigid",
+ "station": 2,
+ "term": "Model sheet",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/fits.mjs#noHair",
+ "rule": "Hair, caps and hood brims are rigid to the head (no jiggle, no follow-through), and every person reads with hair that fits its age and role",
+ "measure": "fits.mjs checkFilm (noHair); no rig spring on hair joints",
+ "values": {},
+ "copies": [],
+ "reason": "Kai 20/11 \"trông rất tệ\" on jiggling hair; settled",
+ "from": [
+  "CC51",
+  "M-no-hair-jiggle"
+ ],
+ "expiry": "2027-03-01"
+}

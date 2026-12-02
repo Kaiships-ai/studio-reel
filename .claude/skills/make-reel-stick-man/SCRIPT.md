@@ -14,14 +14,14 @@ process. It holds the rules R1-R10 and K1-K9 plus the steps, reviews and checks 
 ```
 
 The structure was locked at ◇1. Here the words are written, tested and locked. A script change after ◇S reopens ◇S
-(the tests are redone on the changed lines) and the voice is recorded again (`prepro.mjs` V1).
+(the tests are redone on the changed lines). Craft: STANDARD.md §3 (Story reel).
 
 ## 2. Steps
 
 | Step | Do | Output | Who checks |
 |---|---|---|---|
 | [1.1a] Beat outline | One beat per story move: `want`, `obstacle`, `outcome`, and the `link` to the beat before (`but` / `so`) with `because` (what in the beat before causes it). List the plants (anything set up that must pay off) and the vote options with their planted costs. Write this before any sentence. | `vo/beats.json` (REEL_DATA.md) | `scriptlint.mjs` S7-S9 |
-| [1.1b] Fact sheet | Every real fact: the claim, the lines that say it, a source you opened, the number recomputed, the wrong move by "you" it is tied to (K1), and **where else in the story this fact would catch you** (a fact you state must not be ignored later). | `vo/facts.json` | a fresh agent: `review/fact-check.md` |
+| [1.1b] Fact sheet | One entry per real fact (fields in section 7; Craft: STANDARD.md §1, Fact check), and **where else in the story this fact would catch you** (a fact you state must not be ignored later). | `vo/facts.json` | a fresh agent: `review/fact-check.md` |
 | [1.1c] Draft | Write `vo/script.json` from the beats with the rules in section 3. Give each line a `class` (action, reaction, twist, fact, number, compare, rule, recap, CTA). Run `node styles/stick-man/tools/gates/scriptlint.mjs films/<slug>` until it has no FAIL. Keep each draft (`review/script-drafts/vN.json`) with a 3-line changelog; every pass cuts. | script + `review/scriptlint.md` | the tool |
 | [1.1d] Skeptic pass | A fresh agent reads the script as the viewer who argues in the comments: every "but why?", every beat that just happens, every set-up not used, whether the vote is truly open. Each note is answered in the script or written off with a reason. | `review/skeptic.md` | the agent |
 | [1.1e] Table read + ear retell | Record a scratch take (`voice.py`) or, before a voice exists, give the timed text to a fresh agent who reads each line once, never back (simulated listening; say so in the file). It retells the story, the numbers it kept and lost, where it got lost, the words it would not get on first hearing. | `review/ear-retell.md` | the agent |
@@ -29,6 +29,8 @@ The structure was locked at ◇1. Here the words are written, tested and locked.
 | [1.1g] Blind A/B | A fresh agent gets the last locked script and the new one as X and Y (order random, no labels, no notes) and judges which keeps a phone viewer watching, which is clearer, which vote splits comments more. If the new one does not win, keep the old one and write why. | `review/script-ab.md` | the agent |
 | ◇S | `node styles/stick-man/tools/gates/stagegate.mjs films/<slug> S`: scriptlint PASS, beats and facts made, the four reviews by agents and newer than the script, the reviewer's READY. | `review/approvals.json` | reviewer |
 | [1.1p] Picture pass | PREPRO.md [1.1]: per line `see` and an explain device. Starts from the locked script. | `storyboard.json` `lines` | `prepro.mjs` |
+
+Craft for [1.1d]-[1.1g]: STANDARD.md §1 (Script test).
 
 The reviewer of [1.1b], [1.1d], [1.1e] and [1.1g] is never the writer, and gets only what a viewer would get (no notes,
 no intentions, no earlier review). Prompts: section 5.
@@ -42,8 +44,7 @@ is the retention graph (PUBLISH.md).
 
 **Language:** the script stays in its own language (Hot Money: English). Notes to Kai in Vietnamese.
 
-**Pace:** plan English at **3.1 words/s plus 0.35 s per line** (`scriptlint.mjs` S4); a script that fits the length only
-because the voice reads faster fails (the audience learned English at school). Vietnamese ≈ 4-5 syllables/s. Count
+**Pace:** rule `speech-rate` (SKILL.md § Rules). Vietnamese ≈ 4-5 syllables/s. Count
 words; never guess timestamps. When the voice is recorded, `review/script_timed.txt` shows the real pace.
 
 ### 3.0 Pick the format
@@ -58,10 +59,7 @@ Keep the original's format. Don't bolt a twist, a loved one and a kidnapping ont
 section labels, a HUD, "Day 1/2/3" or a vote for Part 2 is a knowledge series. The format is chosen at ◇1.
 
 ### R1. Simple words
-- A 10-year-old and someone who learned English at school understand every word instantly.
-- The most common word wins: "bags" not "duffel bags", "running" not "sprinting", "small street" not "alley".
-- No idioms ("at a snail's pace", "getaway car", "in the nick of time").
-- One idea per sentence, mostly 4-12 words, never over 15. Active voice, present tense, "you" as the subject.
+- Craft: STANDARD.md §1 (Spoken script).
 - Hard ideas are explained, not named: not "ransom" but "pay ten million, or you'll never see her again".
 - **One word, one meaning.** A key word keeps its meaning for the whole script ("clean money" cannot mean laundered money
   in one line and legal money three lines later).
@@ -76,7 +74,7 @@ section labels, a HUD, "Day 1/2/3" or a vote for Part 2 is a knowledge series. T
 - No formula lines: "Your move?", "Here's the thing", "Let that sink in".
 
 ### R3. Hook (first ~3 seconds)
-- First sentence: 6-15 words, said in ≤ 4 s. **Danger AND reward.** A big number alone is not enough.
+- First sentence: rule `hook-window` (SKILL.md § Rules); Craft: STANDARD.md §1 (Premise and hook).
 - **Picture first, threat second.** The first two lines let the viewer see where they are, what is in front of them, and
   something moving. The danger comes out of the picture rather than being announced.
 - No vague pronouns ("someone", "they", "it") before the viewer has seen who or what. Never open with "You wake up…".
@@ -98,43 +96,36 @@ section labels, a HUD, "Day 1/2/3" or a vote for Part 2 is a knowledge series. T
   world (a note, a timer, a car key). If a viewer would ask "but why?", fix it. The goal and the ending question match.
 
 ### R5. Escalation (but / therefore)
-- A new beat every 3-5 s: hope, then it dies, then worse. Each beat is caused by the one before: "but" or "so", never
-  "and then" (Parker and Stone). **No random disasters**: more police arrive *because* of something.
-- The character acts: grabs, runs, presses, drags. Each beat is bigger than the last. Rehook near the middle (~15-25 s):
-  the threat set up in the hook shows up for real.
+- Craft: STANDARD.md §1 (Beat outline). **No random disasters**: more police arrive *because* of something.
+- The character acts: grabs, runs, presses, drags. Each beat is bigger than the last.
 
 ### R6. Specific numbers that add up
 - Numbers, colours, sounds, distances instead of "very" or "a lot". They are true ($10M in $100 bills ≈ 100 kg).
 - A time limit is razor-close and the math lines up, so viewers argue. Deadlines in seconds or minutes.
-- **A razor-close sum must decide something.** If 238 of 240 s is set up, the race is won or lost by it.
 - The setting fits the logistics (place, distance, weight, time, physics). Invent names; no real banks, brands or people.
-- **For the ear:** one new number per sentence; the picture carries the sum, the voice says the result. Round where the
-  exact number doesn't matter.
+- Craft: STANDARD.md §1 (Spoken script), §3 (Show, don't tell).
 
 ### R7. Plant and payoff
-- Everything in the ending is set up earlier; nothing appears first at the end. Everything set up is used (or is a
-  series plant named in `beats.json`).
+- Craft: STANDARD.md §1 (Setup and payoff).
 
 ### R8. Ending
 - **Hard choice**: two options, both set up, both with a real cost, neither obviously right. **Nothing earlier may answer
   it** (a "Rule one: spend nothing" kills a "hide or spend" vote).
-- **Open question** (short, easy to answer in a comment) or **loop** (the last line runs into the first).
-- End right after the question. No "follow for Part 2".
+- Craft: STANDARD.md §1 (Ending).
 
 ### R9. Twist and personal stake (full story only)
 One reveal that changes how everything before it reads; one personal detail shown through action.
 
 ### R10. Production and safety
 - Production notes stay out of the voice lines. The picture shows what the words say at the same moment (muted viewers).
-- Imply, don't show: no gore, no weapons aimed at a person on screen, no harm to children, no rooftop-edge shots.
+- Rule `imply-dont-show` (SKILL.md § Rules).
 - In a series, change the situation and the obstacle each time, not just the names.
 
 ### Knowledge series (K1-K9)
 
 **Core loop (2-4 times):** you do X → what you don't know → consequence. Joined by "So", "Except", "But".
 
-**K1. Real facts, densely.** About one real fact every 10-15 s, 4-6 per episode. **Every fact lands on a move by
-"you"**; a fact told on its own is a lecture. Verify every fact and number ([1.1b]); mark anything unverified. Say how
+**K1. Real facts, densely.** Craft: STANDARD.md §1 (Beat outline, Fact check). Say how
 it works in one plain sentence; jargon only when explained at once ("structuring", then what it means).
 
 **K2. Structure** (rewritten Nov 2026: the old "Problems ~25 s" block contradicted K1 and stopped the clock):
@@ -142,7 +133,7 @@ it works in one plain sentence; jargon only when explained at once ("structuring
 | Part | Length | Job |
 |---|---|---|
 | Open | ~10 s | the big situation in the first sentence (R3), then a theme line that becomes the title card |
-| Problems | ~20-25 s | 2 problems, each a fact that **hits you while you act** (you lift the first bag: a hundred kilos). The facts may come early so the viewer knows the names before the action (pre-training), but the clock keeps running and no more than 2 lines (≤ 8 s) pass without an action by "you" (`scriptlint` S3). Then "Rule one" as a title card. |
+| Problems | ~20-25 s | 2 problems, each a fact that **hits you while you act** (you lift the first bag: a hundred kilos). The facts may come early so the viewer knows the names before the action (pre-training), but the clock keeps running and the clock keeps running (`scriptlint` S3). Then "Rule one" as a title card. |
 | Plan → flip → flip | ~30 s | "You" try something smart. A fact breaks it. You adapt. A second fact breaks that too (the rehook). |
 | Recap + vote | ~15 s | a calm status line with numbers, **one human detail**, two choices, the vote |
 
@@ -161,8 +152,7 @@ different words; both options set up and costly (R8).
 ending vote** (R8); if it does, reword the rule as a lesson ("every bill remembers where it came from") or give the
 voted option its own cost.
 
-**K8. Safety.** Every attempt to beat the law or the system fails, and the episode shows why. It explains how people get
-caught, never how to get away with it. No step-by-step crime method.
+**K8. Safety.** Rule `imply-dont-show` (SKILL.md § Rules).
 
 **K9. Amnesia exception.** Where "who am I?" is the season mystery, "No memory" can stay in the open, but the first
 sentence still leads with the money and the danger; each episode drops one small clue.
@@ -178,8 +168,7 @@ sentence still leads with the money and the danger; each episode drops one small
 - A self-check that praises what the script doesn't do; fake scores ("98 % viral"). The only real score is retention.
 
 ## 4. Craft notes for the stick-man format
-- The script is written for picture: a line whose only picture is a card is a script problem; rewrite it so the fact
-  happens to someone (PREPRO.md 4.3, the explain ladder).
+- The script is written for picture. Craft: STANDARD.md §3 (Show, don't tell).
 - The words and the picture land together (Mayer: temporal contiguity); on-screen text is a short key word, never the
   sentence the voice says (redundancy).
 - The recap is a scene, not a summary (PREPRO.md 4.1).
@@ -212,14 +201,14 @@ A FAIL kept on purpose (Kai's call at K3) is never patched away: record it in `D
 
 | Id | Check | Fix |
 |---|---|---|
-| S1 | a sentence over 15 words | split it; one idea per sentence |
-| S2 | 2+ new numbers in a line (FAIL at 3) | keep one number per sentence; the picture shows the sum, the voice says the result; mark the one sum line `math: true` |
-| S3 | > 2 lines or > 8 s with no action by "you" | let the fact land while you act; move a fact into an action line; cut |
-| S4 | longer than the approved maximum at 3.1 words/s | cut words, never speed the voice |
-| S5 | hook: length, vague pronoun, waking up | R3 |
+| S1 | a sentence too long (STANDARD.md §1, Spoken script) | split it; one idea per sentence |
+| S2 | too many new numbers in a line | keep one number per sentence; the picture shows the sum, the voice says the result; mark the one sum line `math: true` |
+| S3 | too long a run with no action by "you" | let the fact land while you act; move a fact into an action line; cut |
+| S4 | longer than the approved maximum (rule `speech-rate`, SKILL.md § Rules) | cut words, never speed the voice |
+| S5 | hook (rule `hook-window`, SKILL.md § Rules): length, vague pronoun, waking up | R3 |
 | S6 | dash, formula line, idiom, ALL CAPS, fragment list | R2 |
 | S7 | no beat outline; a beat joined by "and then" or with no cause; a line in no beat | [1.1a]; find the cause, or cut the beat |
-| S8 | a set-up never paid; a vote option not said or with no planted cost | R7, R8 |
+| S8 | a set-up never paid; a vote option not said or with no planted cost | STANDARD.md §1 (Setup and payoff), R8 |
 | S9 | the recap has no human detail, or the detail is not in the lines | K2 |
 | S10 | no fact sheet; a fact without a source URL, a check or a move by "you"; facts too sparse | [1.1b], K1 |
 | S11 | 6 words in a row match a reference transcript | rewrite in your own words (the series is a remix of a structure, never of sentences) |
@@ -242,7 +231,7 @@ land) is what [1.1b], [1.1d] and [1.1e] are for.
 Each rule above (R1-R8, K2, K7, S3, S7, S8) came from one of these. The ones that name a step or tool:
 
 - **A stated fact the story ignored.** [1.1b] asks where else each fact would catch you.
-- **A rewrite that fixed the causes and lost the viewer** (v4.1; v6 and v7 lost to v4 too). Never ship a rewrite on the writer's word: [1.1g] runs a blind A/B. After one loss, merge: keep the winner and port only the loser's proven fixes.
+- **A rewrite that fixed the causes and lost the viewer** (v4.1; v6 and v7 lost to v4 too). After one loss, merge: keep the winner and port only the loser's proven fixes.
 - **The script was never reviewed.** v4 had no independent review. → ◇S.
 - **The real take had no climax pause.** The scratch voice carried a 2.4 s silence the TTS take did not. → mark planned pauses as `pause_after` on the line in `vo/script.json`; `pause.py films/<slug>` (after `align.py`) inserts them in `vo/vo.wav` and shifts `vo/words.json`.
 - **Numbers read as digits.** Whisper wrote "238", "$9,000"; 28 words were estimated and ◇2a failed V2. → `align.py` turns digit tokens into words (`numwords.py`); the script's `say` map overrides a token that is read another way ("1980" → "nineteen eighty").

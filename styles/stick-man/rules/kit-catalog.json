@@ -1,0 +1,22 @@
+{
+ "id": "kit-catalog",
+ "station": 5,
+ "term": "Pantry",
+ "kind": "process",
+ "taste": false,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/bible/check.mjs#clip-not-in-catalog",
+ "rule": "A new set, prop, effect or verb goes into the kit catalog with its rule, never for one film's taste",
+ "measure": "bible/check.mjs refuses a part outside the catalog",
+ "values": {},
+ "copies": [
+  "goes in the kit catalog"
+ ],
+ "reason": "the pantry only grows and is reused",
+ "from": [
+  "R79",
+  "K-reuse-first-pantry"
+ ],
+ "expiry": "2027-03-01"
+}

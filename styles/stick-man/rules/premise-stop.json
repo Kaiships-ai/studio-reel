@@ -1,0 +1,22 @@
+{
+ "id": "premise-stop",
+ "station": 11,
+ "term": "Notes and retakes",
+ "kind": "process",
+ "taste": false,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/tools/review/retakes.mjs#premises",
+ "rule": "Two rounds on one shot and fault kind: stop, K3 with two or three different approaches; never loosen a threshold",
+ "measure": "retakes.mjs --premise at ◇4 and ◇5",
+ "values": {},
+ "copies": [
+  "two rounds on one shot"
+ ],
+ "reason": "rounds that polish a wrong premise",
+ "from": [
+  "R91",
+  "CC47"
+ ],
+ "expiry": "2027-03-01"
+}

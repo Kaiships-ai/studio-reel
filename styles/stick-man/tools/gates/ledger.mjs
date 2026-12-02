@@ -8,6 +8,11 @@
 // diff before he merges, as with test/golden/approvals.json. The tree's lock must be what --write makes of the files.
 //   node styles/stick-man/tools/gates/ledger.mjs            check (pre-push, test/unit/limit-ledger.test.mjs): exit 1 on a fault
 //   node styles/stick-man/tools/gates/ledger.mjs --write    pin the files' values in the lock; refuses while a fault stands
+// The registry's rule switches are limits too (review 1 of #251: cutgate skips C1-C3 when its rule is off, so turning a
+// rule off is a loosening): every styles/stick-man/rules/<id>.json pins `rules/<id>.json#/on`; on -> off needs a row by Kai,
+// as any loosening does; off -> on is tighter, and a rule file that goes away counts as on (lib/ruleon.mjs: no entry is on).
+// A switch the base branch never pinned counts as on there too, so a branch that turns a rule off and runs --write
+// still fails without the row.
 // Not pinned yet: the limits written as constants in tools/gates/*.mjs (about 47, e.g. bodylife.mjs SHAPE_CM).
 // A limit is a leaf of a limits file (a number, a string, a list item), named <file>#/<json pointer>; prose (`about`,
 // `why`, `from`, `frames` strings) is not a limit. Which way a limit loosens is LOOSER below; any other limit loosens
@@ -21,7 +26,9 @@ export const LOCK_REL = 'styles/stick-man/tools/gates/limits.lock.json';
 export const LOCK = path.join(HERE, 'limits.lock.json'), APPROVALS = path.join(HERE, 'limits.approvals.json');
 // the limits files the ledger covers, repo relative
 export const FILES = Object.freeze(['styles/stick-man/tools/gates/handgrip.limits.json', 'styles/stick-man/kit/compat-limits.json']);
+export const RULES_REL = 'styles/stick-man/rules';
 const PROSE = new Set(['about', 'why', 'from', 'frames']);
+const SWITCH = /^rules\/[a-z0-9-]+\.json#\/on$/;
 // 'higher': raising it loosens (a fault is a measure over it); 'lower': lowering it loosens. Every other limit: 'any'.
 export const LOOSER = Object.freeze({
   'handgrip.limits.json#/GAP_CM': 'higher',
@@ -33,6 +40,16 @@ export const LOOSER = Object.freeze({
 });
 // a new limit under these grows what passes (an accepted clip, an approved face): it is a loosening too
 const GROWS = ['compat-limits.json#/accepted/', 'compat-limits.json#/face/approved/'];
+// a rule switch loosens when it goes off; every other limit is LOOSER's or 'any'
+export const looserOf = id => LOOSER[id] || (SWITCH.test(id) ? 'off' : 'any');
+/** the registry's switches: { 'rules/<id>.json#/on': true|false } (no rules folder: none) */
+export function switches(root = ROOT) {
+  const dir = path.join(root, RULES_REL), out = {};
+  if (!fs.existsSync(dir)) return out;
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort())
+    out[`rules/${f}#/on`] = parse(`${RULES_REL}/${f}`, fs.readFileSync(path.join(dir, f), 'utf8')).on !== false;
+  return out;
+}
 export const ARTIFACT = /^https:\/\/claude\.ai\/(code\/)?artifact\/[\w-]+$/;
 
 /** a limits file's JSON -> { '<file>#/<pointer>': value } for every leaf that is a limit */
@@ -49,10 +66,11 @@ const parse = (f, text) => { try { return JSON.parse(text); } catch (e) { throw 
 export const current = (root = ROOT) => Object.assign({}, ...FILES.map(f => {
   if (!fs.existsSync(path.join(root, f))) throw new Error(`${f}: missing`);
   return leaves(f, parse(f, fs.readFileSync(path.join(root, f), 'utf8')));
-}));
+}), switches(root));
 
 const key = v => JSON.stringify(v ?? null);
-const tighter = (looser, from, to) => typeof from === 'number' && typeof to === 'number' && (looser === 'higher' ? to < from : looser === 'lower' ? to > from : false);
+const tighter = (looser, from, to) => looser === 'off' ? from === false && to === true
+  : typeof from === 'number' && typeof to === 'number' && (looser === 'higher' ? to < from : looser === 'lower' ? to > from : false);
 // approval rows chain from the pinned value to the current one (from: null for a new limit, to: null for a dropped one)
 function approved(rows, id, from, to) {
   const ok = rows.filter(a => a && a.by === 'Kai' && a.limit === id && 'from' in a && 'to' in a && ARTIFACT.test(a.page || ''));
@@ -67,14 +85,16 @@ export function ledgerFaults(lock, cur, approvals) {
   const out = [], fault = (limit, why) => out.push({ limit, why });
   if (!Object.keys(lock.limits || {}).length) fault('limits.lock.json', 'the base branch\'s lock pins nothing: a ledger is never emptied');
   for (const [id, e] of Object.entries(lock.limits || {})) {
-    if ((LOOSER[id] || 'any') !== e.looser) { fault(id, `pinned as loosening '${e.looser}', ledger.mjs says '${LOOSER[id] || 'any'}': a limit's direction changes only with Kai (relock with --write after his row)`); continue; }
-    if (!(id in cur)) { if (!approved(approvals, id, e.value, null)) fault(id, `dropped (was ${key(e.value)}): ${ASK}`); continue; }
-    const v = cur[id];
+    if (looserOf(id) !== e.looser) { fault(id, `pinned as loosening '${e.looser}', ledger.mjs says '${looserOf(id)}': a limit's direction changes only with Kai (relock with --write after his row)`); continue; }
+    if (!(id in cur) && e.looser !== 'off') { if (!approved(approvals, id, e.value, null)) fault(id, `dropped (was ${key(e.value)}): ${ASK}`); continue; }
+    const v = id in cur ? cur[id] : true;   // a rule with no file is on
     if (key(v) === key(e.value) || tighter(e.looser, e.value, v) || approved(approvals, id, e.value, v)) continue;
-    fault(id, `loosening ${key(e.value)} -> ${key(v)} ${e.looser === 'any' ? '(this limit has no tighter side: any change loosens it) ' : ''}${ASK}`);
+    fault(id, `${e.looser === 'off' ? 'rule turned off (its gate stops checking it): ' : ''}loosening ${key(e.value)} -> ${key(v)} ${e.looser === 'any' ? '(this limit has no tighter side: any change loosens it) ' : ''}${ASK}`);
   }
   for (const [id, v] of Object.entries(cur)) {
     if (id in (lock.limits || {})) continue;
+    // a switch the base never pinned was on there (a gate reads a missing rule as on): off here is a loosening (review 2 of #251)
+    if (looserOf(id) === 'off') { if (v === false && !approved(approvals, id, true, false)) fault(id, `rule turned off (its gate stops checking it), and the base branch has it on: ${ASK}`); continue; }
     if (GROWS.some(p => id.startsWith(p)) && !approved(approvals, id, null, v)) fault(id, `new ${key(v)}, and a new entry here lets more pass: ${ASK}`);
   }   // any other new limit only adds a check: the tree's lock pins it (treeFaults)
   return out;
@@ -119,7 +139,7 @@ const readJSON = (f, dflt) => fs.existsSync(f) ? parse(path.relative(ROOT, f), f
 export const NOTE = 'Written by ledger.mjs --write, never by hand. Values are judged against this file as it is on the base branch: a tighter value passes, a looser one needs a row by Kai in limits.approvals.json.';
 export function relock(cur) {
   const limits = {};
-  for (const id of Object.keys(cur).sort()) limits[id] = { looser: LOOSER[id] || 'any', value: cur[id] };
+  for (const id of Object.keys(cur).sort()) limits[id] = { looser: looserOf(id), value: cur[id] };
   return { note: NOTE, files: FILES, limits };
 }
 

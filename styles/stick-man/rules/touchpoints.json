@@ -1,0 +1,22 @@
+{
+ "id": "touchpoints",
+ "station": 11,
+ "term": "Touchpoints",
+ "kind": "process",
+ "taste": false,
+ "layer": "test",
+ "on": true,
+ "check": "test/unit/stick-touchpoints.test.mjs",
+ "rule": "Kai is asked only at S1, S2, K1, K2, K3 and Post; everything else is machine checks and an independent reviewer",
+ "measure": "stick-touchpoints test fails an approval point outside the list",
+ "values": {},
+ "copies": [
+  "asked only at S1 S2 K1 K2 K3"
+ ],
+ "reason": "Kai's time is the scarcest input",
+ "from": [
+  "R89",
+  "CC45"
+ ],
+ "expiry": "2027-03-01"
+}

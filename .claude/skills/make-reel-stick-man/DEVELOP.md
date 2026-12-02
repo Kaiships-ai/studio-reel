@@ -23,7 +23,7 @@ rules, formerly the `million-views-rule` skill) before [0.1]; this file adds the
 - **Three structures**: three real alternatives (not variations), each with what it gains and costs; one marked as the choice.
 - **Benchmark**: 1-2 works that set the bar; what to learn (composition, pacing, camera grammar, sound) and what not to take.
 - **Hooks**: at least two, of different hook types (SCRIPT.md R3). Each works muted in its first frame.
-- **Intensity curve**: every beat with a story intensity 1-10, one climax, a release after it.
+- **Intensity curve**: STANDARD.md §1 (Beat outline), §3 (Visual intensity curve).
 - **Decisions**: each approved decision has an id, the words, `by: kai`, the date, the source, `where` it lands (scenes) and,
   when a tool can verify it, a `check` (REEL_DATA.md, Decision log).
 
@@ -42,7 +42,7 @@ more each time). They are decisions: they go in `DECISIONS.json` with `where`, s
 `DECISIONS.json` is the memory between stages. Its rules:
 
 - An agent may add decisions as `proposed`; an independent reviewer makes them `approved` (`by: "agent:<id>"`), or Kai at a touchpoint (`by: "kai"`, copy his pick and the date from the page). The maker never approves its own.
-- A decision is dropped only by Kai (`status: dropped`, `droppedBy: kai`, why). Silently not doing it is a FAIL (D1/D2).
+- Dropping a decision (`status: dropped`, `droppedBy`, why): STANDARD.md §11 (Notes and retakes); D1/D2 fail when it is silently not done.
 - When an approved decision conflicts with a skill rule (D3: Kai approved 2D explainer cards, the skill caps cards at
   25 %), the tool reports the conflict and the reviewer picks, or it goes to Kai as K3 when it changes what he already
   approved; the loser is recorded on the decision.

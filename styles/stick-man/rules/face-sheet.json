@@ -1,0 +1,22 @@
+{
+ "id": "face-sheet",
+ "station": 2,
+ "term": "Model sheet",
+ "kind": "process",
+ "taste": false,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/facebeat.mjs#faces-approved.json",
+ "rule": "A new or changed face design reaches a film only after its face sheet is approved at S2",
+ "measure": "facebeat (◇4) against review/faces-approved.json written by facesheet.mjs",
+ "values": {},
+ "copies": [
+  "face design reaches a (film|render)"
+ ],
+ "reason": "a face Kai never saw reached a render (CLAUDE.md row, S2)",
+ "from": [
+  "R70",
+  "CC44"
+ ],
+ "expiry": "2027-03-01"
+}

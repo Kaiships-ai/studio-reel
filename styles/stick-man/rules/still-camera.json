@@ -1,0 +1,23 @@
+{
+ "id": "still-camera",
+ "station": 6,
+ "term": "Motivated camera move",
+ "kind": "differentiator",
+ "taste": false,
+ "layer": "gate-advisory",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/prepro.mjs#HOLD_S",
+ "rule": "A static hold longer than {hold} s needs a move, a cut or a written reason (to tighten to rick's near-zero still seconds: RESULT.md)",
+ "measure": "prepro T2 WARN on labelled moves",
+ "values": {
+  "hold": "styles/stick-man/tools/gates/prepro.mjs#HOLD_S"
+ },
+ "copies": [
+  "static hold (over|longer than) \\d"
+ ],
+ "reason": "ablation 01/12: holds the rule allowed cost camera -19, story -18; rick has 1 still window in 29",
+ "from": [
+  "R21"
+ ],
+ "expiry": "2027-03-01"
+}

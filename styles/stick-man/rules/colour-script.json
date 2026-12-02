@@ -1,0 +1,25 @@
+{
+ "id": "colour-script",
+ "station": 8,
+ "term": "Lighting",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/colourgate.mjs#CHECKS",
+ "rule": "Colour is lit in the acts from the signed colour script (grade exposure at most {exp}), never graded onto the rendered picture; brightness is per scene",
+ "measure": "colourgate.mjs per-scene ranges; kit/look/exposure.js warns over EXP_MAX",
+ "values": {
+  "exp": "styles/stick-man/kit/look/exposure.js#EXP_MAX"
+ },
+ "copies": [
+  "grade\\.exp`? ?(≤|<=) ?\\d"
+ ],
+ "reason": "Kai's look; a film-wide floor pulled every look back (22/11)",
+ "from": [
+  "R73",
+  "R74",
+  "CC49"
+ ],
+ "expiry": "2027-03-01"
+}

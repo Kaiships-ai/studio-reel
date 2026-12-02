@@ -1,0 +1,22 @@
+{
+ "id": "fresh-evidence",
+ "station": 11,
+ "term": "Independent review",
+ "kind": "process",
+ "taste": false,
+ "layer": "code",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/fresh.mjs#isFresh",
+ "rule": "Judged evidence is never written by the maker; an approval older than its evidence does not count; rerun the gates after any re-render",
+ "measure": "stagegate.mjs reads by: and timestamps",
+ "values": {},
+ "copies": [
+  "never written by the maker"
+ ],
+ "reason": "self-review passed faults Kai then found",
+ "from": [
+  "R90",
+  "K-independent-reviewer"
+ ],
+ "expiry": "2027-03-01"
+}

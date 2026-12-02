@@ -10,14 +10,9 @@ its row in `styles/stick-man/tools/gates/GATES.json`. It reads two sources:
 
 ## Sub-features
 
-- C1: at most 4 hard cuts in any 15 s window. A film average hides bursts, so the window is the length Kai judged.
-- C2: the longest take is 6.5 s or more.
-- C3: the camera looks up at the lead's head by more than 5° in at most 25 % of the frames with a lead in frame.
-- C4: no run longer than 1 s with less than half the lead's head box inside the frame.
-- C6: no close face cut by the frame edge for 3 frames or more: any actor whose head box is 20 % of the frame height or
-  more, with over 2 % of its height past an edge. A head whose centre moves over 1.2 % of the frame height in one frame
-  is leaving the frame (a run past the lens) and is left out. `review/cutgate.md` lists each failing run (actor, frames,
-  head size, how much is cut).
+- C1 to C4 and C6 (hard cuts in a window, the longest take, a low camera, the lead's head in frame, a close face cut by
+  the frame edge): limits in `cutgate.mjs`; rules `too-many-cuts` and `low-camera` (SKILL.md § Rules), STANDARD.md §6
+  (Composition). `review/cutgate.md` lists each failing run (actor, frames, head size, how much is cut).
 - Each limit's source (the Kai pick or note it comes from) is printed beside it in `review/cutgate.md`.
 - Verdicts: PASS (every row measured and in limits), FAIL, or PARTIAL (no FAIL, but C3 to C6 not measured because the
   camera could not be read; the reason is printed). Only PASS exits 0.

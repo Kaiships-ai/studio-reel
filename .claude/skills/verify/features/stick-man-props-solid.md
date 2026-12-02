@@ -54,11 +54,8 @@ engine built, not a hand list a film keeps.
   `[0, 0, 1]`, the slide over the grip) is rolled about the forearm so that axis faces up, or forward when the forearm
   is near vertical. Before, the shortest arc from up left the roll to chance: the kit's own Act_PistolShoot_Once held the
   pistol upside down (-1.00) at its aim frames.
-- Cut by the far plane (`__dbg` rows `farCut: [{ name, at, size, far }]`, shotfaults `cut by the far plane`): every
-  opaque mesh 2 m tall or more whose box reaches both nearer and further than the camera's far (80 m, look.js) with its
-  near part in the frustum. The dome (BackSide, drawn first, no depth) is left out, so is the floor. The engine's dome is
-  the only sky: a set's flat sky cards are hidden or come out (r5 CHASE 1481-1513, 1613-1637: motel.js's 220 x 60 m
-  cards at 60-70 m drew near-black over the dome with a straight edge).
+- Cut by the far plane (`__dbg` rows `farCut: [{ name, at, size, far }]`, shotfaults `cut by the far plane`): STANDARD.md §7 (Collision).
+  The dome (BackSide, drawn first, no depth) and the floor are left out.
 - Face sheet (`tools/series/facesheet.mjs`, `facebeat.mjs` (3)): rows carry `actors[n].exprDesign` (`faces.js designKey`, a hash
   of the expression's numbers). facebeat fails while a design held 15 frames on a readable head is not in
   `review/faces-approved.json` (by kai). `facesheet.mjs films/<slug> [--query k=v] [--no-bible-check '<reason>']` writes

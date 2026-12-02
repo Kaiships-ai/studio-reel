@@ -14,7 +14,7 @@ import { B } from './look.js';
 import { clamp, smoother, lerp, lerp3, DEG } from './verbs.js';
 
 const KICK = [1, -0.78, 0.55, -0.33, 0.16, -0.05];
-const RUSH = 60, CAP = 67;                                     // px/frame at 720 wide (pace()); KICK flips sign every frame, gone in 6
+export const RUSH = 60, CAP = 67;                                    // px/frame at 720 wide (pace()); KICK flips sign every frame, gone in 6
 const CAPTION = [0.66, 0.78];
 // framing guard (low angles and close-ups cut a head off the top): every keepIn head is fitted with its
 // top, hat included, at least 4 % below the frame's top edge; the camera backs off until it is
@@ -28,7 +28,7 @@ const INSERTS = new Set(['insert', 'macro']);
 // reads 2.02 (1.26 / 0.42 read 2.28, over the band); a 30 mm medium shot at 4 m gets 0.23, a 17 mm wide at 6 m 0.05
 export const LENS_BAND = [0.7, 1.6];
 export const lensBlur = (lens, dist) => clamp(0.9 * (lens / 30) ** 2 / Math.max(dist, 0.3), 0, 0.3);
-const KIND = {
+export const KIND = {
   two: { lens: 28, h: 1.25, size: 0.43, headY: 0.33, dof: 'lens' },
   ms: { lens: 30, h: 1.25, size: 0.43, headY: 0.32, dof: 'lens' },
   follow: { lens: 28, h: 1.22, size: 0.44, headY: 0.32, dof: 'lens' },

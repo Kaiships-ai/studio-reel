@@ -16,6 +16,7 @@ import { storyLockDiff } from './storylock.mjs';
 import { defineGate, runGate, cli } from './lib/gate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+export const HOOK_S = 3, CARD_SHARE = 0.25;   // rules hook-window, card-load
 export const CPS = 15, MIN_SHOT_F = 15, MIN_FAST_F = 8, CARD_RUN_S = 8, HOLD_S = 4.5, FAILS = 0;
 const CODE = ['tools/gates/prepro.mjs', 'tools/run/shotlist.mjs', 'tools/gates/storylock.mjs'];
 const USAGE = 'usage: prepro.mjs films/<slug> [--fps 30] [--out review/prepro.md] [--last <frame>] [--strict 1] [--gate 2a|2b] [--lock-story agent:<id>] [--json 1]';
@@ -105,7 +106,7 @@ export function measure(DIR, A = {}) {
     i = j;
   }
   const total = last, cardSec = shots.filter(s => s.size === 'CARD').reduce((a, s) => a + s.sec, 0);
-  if (cardSec / (total / fps) > 0.25) add('WARN', 'C5', 'film', `${Math.round(100 * cardSec / (total / fps))} % of the film is cards (aim ≤ 25 %)`);
+  if (cardSec / (total / fps) > CARD_SHARE) add('WARN', 'C5', 'film', `${Math.round(100 * cardSec / (total / fps))} % of the film is cards (aim ≤ ${Math.round(CARD_SHARE * 100)} %)`);
   // establishing per scene
   for (const c of (scenes.length ? scenes.map(x => x.id) : [...new Set(shots.map(s => s.scene))])) {
     const ss = shots.filter(s => s.scene === c);
@@ -115,7 +116,7 @@ export function measure(DIR, A = {}) {
   // hook
   const s0 = shots[0];
   if (s0.a !== 0) add('FAIL', 'H1', s0.id, 'the film does not start on a shot at frame 0');
-  if (s0.sec > 3 && (!s0.move || s0.move === 'static')) add('WARN', 'H1', s0.id, `first shot holds ${s0.sec.toFixed(1)} s without a move: the hook needs a change inside 3 s`);
+  if (s0.sec > HOOK_S && (!s0.move || s0.move === 'static')) add('WARN', 'H1', s0.id, `first shot holds ${s0.sec.toFixed(1)} s without a move: the hook needs a change inside ${HOOK_S} s`);
   // intensity flags
   const st = shots.map(s => Number(s.story) || 0), vv = shots.map(s => s.vis.v);
   const climax = SB.climax ? shots.findIndex(s => s.id === SB.climax) : st.indexOf(Math.max(...st));

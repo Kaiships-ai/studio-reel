@@ -1,0 +1,22 @@
+{
+ "id": "the-bar",
+ "station": 11,
+ "term": "Blind A/B",
+ "kind": "differentiator",
+ "taste": true,
+ "layer": "kai",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/stagegate.mjs#TOUCH",
+ "rule": "The bar is rick clip (and Ep1 H2 V2.1), side by side, muted, at 1x, by eye; numbers are agent-side only",
+ "measure": "Kai at K2 (stagegate reads his sign); the AI blind judge (tools/review/judge.mjs) runs first",
+ "values": {},
+ "copies": [
+  "only (quality )?bar is rick"
+ ],
+ "reason": "Kai 01/12 bar-is-rickclip",
+ "from": [
+  "M-bar-is-rickclip",
+  "R97"
+ ],
+ "expiry": "2027-03-01"
+}

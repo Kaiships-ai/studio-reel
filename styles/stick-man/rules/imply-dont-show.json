@@ -1,0 +1,21 @@
+{
+ "id": "imply-dont-show",
+ "station": 1,
+ "term": "Script test",
+ "kind": "hygiene",
+ "taste": false,
+ "layer": "ai",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/stagegate.mjs#independent",
+ "rule": "Imply, never show: no gore, no weapon aimed at a person, no rooftop-edge shot, no crime method",
+ "measure": "the independent ◇S skeptic review (evidence stagegate checks)",
+ "values": {},
+ "copies": [
+  "no weapons? aimed at a person"
+ ],
+ "reason": "platform safety, not craft",
+ "from": [
+  "R59"
+ ],
+ "expiry": "2027-03-01"
+}

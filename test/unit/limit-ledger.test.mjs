@@ -2,13 +2,14 @@
 // kit/compat-limits.json is pinned, and judged against the lock as it is on the base branch, not in the working tree; a
 // tighter value passes, a looser one fails unless Kai signed a row { limit, from, to, page, by: 'Kai' } naming a claude.ai
 // page. Controls: GAP_CM 1.5 -> 2.4 (the #208 r3 mutant) fails, also with the tree's lock loosened with it; a missing lock
-// or approvals file, an emptied lock, a dropped or a new accepted limit fail.
+// or approvals file, an emptied lock, a dropped or a new accepted limit fail. A registry rule turned off is a loosening
+// too (cutgate skips C1-C3 when too-many-cuts or low-camera is off): it fails without Kai's row.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
-import { ledgerFaults, treeFaults, baseLock, baseRef, codeFaults, current, relock, FILES, LOCK_REL, LOCK, APPROVALS } from '../../styles/stick-man/tools/gates/ledger.mjs';
+import { ledgerFaults, treeFaults, baseLock, baseRef, codeFaults, current, relock, switches, FILES, LOCK_REL, LOCK, APPROVALS } from '../../styles/stick-man/tools/gates/ledger.mjs';
 
 const tree = JSON.parse(fs.readFileSync(LOCK, 'utf8')), approvals = JSON.parse(fs.readFileSync(APPROVALS, 'utf8')), cur = current();
 const GAP = 'handgrip.limits.json#/GAP_CM', page = 'https://claude.ai/artifact/example';
@@ -109,4 +110,43 @@ test('a temp repo: limit and lock loosened together on a branch fail against the
     assert.deepEqual(ledgerFaults(baseLock('HEAD', box).lock, cur, []), [], 'judged against itself a branch passes: why CI ignores LEDGER_BASE');
     assert.equal(baseRef({ CI: 'true', LEDGER_BASE: 'HEAD', GITHUB_BASE_REF: 'release' }), 'origin/release');
   } finally { fs.rmSync(box, { recursive: true, force: true }); }
+});
+
+test('a registry rule turned off is a loosening: it fails without Kai\'s row; back on, or its file gone (no entry is on), passes', () => {
+  const SW = 'rules/too-many-cuts.json#/on';
+  assert.equal(switches()[SW], true, 'every rule file pins its switch');
+  assert.equal(tree.limits[SW]?.looser, 'off', 'the tree\'s lock pins it as a switch');
+  const base = relock({ ...pinned, [SW]: true });
+  assert.deepEqual(ids(ledgerFaults(base, { ...pinned, [SW]: false }, [])), [SW]);
+  assert.match(ledgerFaults(base, { ...pinned, [SW]: false }, [])[0].why, /rule turned off/);
+  assert.deepEqual(ledgerFaults(base, { ...pinned, [SW]: false }, [{ limit: SW, from: true, to: false, page, by: 'Kai' }]), []);
+  assert.deepEqual(ids(ledgerFaults(base, { ...pinned, [SW]: false }, [{ limit: SW, from: true, to: false, page, by: 'agent' }])), [SW]);
+  assert.deepEqual(ledgerFaults(relock({ ...pinned, [SW]: false }), { ...pinned, [SW]: true }, []), []);
+  const gone = { ...pinned }; delete gone[SW];
+  assert.deepEqual(ledgerFaults(base, gone, []), []);
+});
+
+test('a switch the base never pinned counts as on: turning a rule off and running --write still fails without Kai\'s row (review 2 probe)', () => {
+  const SW = 'rules/low-camera.json#/on', noPin = { ...pinned }; delete noPin[SW];
+  const base = relock(noPin);
+  assert.deepEqual(ids(ledgerFaults(base, { ...noPin, [SW]: false }, [])), [SW], 'low-camera off on a branch whose base lacks the pin');
+  assert.deepEqual(ledgerFaults(base, { ...noPin, [SW]: true }, []), [], 'a new rule that is on only adds a check');
+  assert.deepEqual(ledgerFaults(base, { ...noPin, [SW]: false }, [{ limit: SW, from: true, to: false, page, by: 'Kai' }]), []);
+});
+
+test('a repo copy whose base pins no switch: low-camera on:false fails against the merge base, so --write (refused on a fault) cannot pin it', () => {
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-off-'));
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: box, encoding: 'utf8', env: noGitEnv() }); assert.equal(r.status, 0, r.stderr); };
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(box, f)), { recursive: true }); fs.writeFileSync(path.join(box, f), t); };
+  const ROOTDIR = path.resolve(path.dirname(LOCK), '../../../..');
+  for (const f of [...FILES, LOCK_REL, 'styles/stick-man/tools/gates/limits.approvals.json']) put(f, fs.readFileSync(path.join(ROOTDIR, f), 'utf8'));
+  const base = JSON.parse(fs.readFileSync(LOCK, 'utf8')); for (const k of Object.keys(base.limits)) if (k.startsWith('rules/')) delete base.limits[k];
+  put(LOCK_REL, JSON.stringify(base));   // the base branch as on main before #251: no switch pinned
+  put('styles/stick-man/rules/low-camera.json', JSON.stringify({ id: 'low-camera', on: true }));
+  git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'base');
+  put('styles/stick-man/rules/low-camera.json', JSON.stringify({ id: 'low-camera', on: false }));
+  const cur = current(box);
+  assert.equal(cur['rules/low-camera.json#/on'], false);
+  const faults = ledgerFaults(baseLock('main', box).lock, cur, []);
+  assert.deepEqual(ids(faults), ['rules/low-camera.json#/on'], '--write refuses while this fault stands, so the off switch never gets pinned');
 });

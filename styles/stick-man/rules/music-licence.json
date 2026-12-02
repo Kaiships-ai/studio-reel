@@ -1,0 +1,21 @@
+{
+ "id": "music-licence",
+ "station": 9,
+ "term": "Music licence",
+ "kind": "hygiene",
+ "taste": false,
+ "layer": "gate",
+ "on": true,
+ "check": "styles/stick-man/tools/gates/kituse.mjs#music",
+ "rule": "Temp and final music is a credited kit track fitted with sound_fit.py and named in CREDITS",
+ "measure": "kituse id music fails an uncredited file",
+ "values": {},
+ "copies": [
+  "credited track from sound/RESEARCH"
+ ],
+ "reason": "a track must be cleared",
+ "from": [
+  "R85"
+ ],
+ "expiry": "2027-03-01"
+}

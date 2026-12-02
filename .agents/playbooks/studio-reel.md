@@ -32,7 +32,7 @@ Before each merge, merge the branch into a fresh `origin/main` in a scratch work
 ## Kai's Mac must not get hot
 
 - One heavy run at a time on Kai's Mac. One `journeys.mjs` at a time: it takes a machine lock and refuses a second run. It uses every core.
-- Mac Pro jobs run by group limits: `tools/run/projob.mjs add` on pueue (`docs/pro-queue.md`), `gpu` 2, `cpu` 3 and `light` 2 at once.
+- Mac Pro jobs: `tools/run/projob.mjs add` on pueue (`docs/pro-queue.md`); group limits: STANDARD.md §PM (Queue and machines).
 - Run only what the change touches, with `--only`. Never rerun a green journey when only an unrelated file changed.
 - `--full`, `--any` and the zip install are slow and hot: run them only when Kai asks or when a change is about that path. The install matrix belongs to CI (`test-all-os` label or a `v*` tag).
 - Before a heavy run, check the load with `uptime`. Say what is running and for how long when it will take over a minute.
