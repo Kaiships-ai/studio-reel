@@ -76,6 +76,8 @@ test('colour: the dailies top hue against a box on the reference', { skip: !ffmp
   const c = f => colourCheck(path.join(d, 'ref.png'), [0, 0, 80, 40], path.join(d, f)).state;
   assert.equal(c('blue.png'), 'PASS'); assert.equal(c('gold.png'), 'FAIL', 'a blue rug built gold');
   assert.equal(c('grey.png'), 'UNMEASURED', 'a grey asset is never a colour pass');
+  make('red-ref.png', '0xa01030'); make('red.png', '0xa03010');
+  assert.equal(colourCheck(path.join(d, 'red-ref.png'), [0, 0, 80, 40], path.join(d, 'red.png')).state, 'PASS', 'red at 345 and 8 degrees: the hue wraps round');
   spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x2030a0:s=150x90', '-vf', 'drawbox=x=50:y=0:w=50:h=90:color=0x20a030:t=fill,drawbox=x=100:y=0:w=50:h=90:color=0xc03020:t=fill', '-frames:v', '1', path.join(d, 'mix.png')]);
   assert.equal(c('mix.png'), 'UNMEASURED', 'a third of the colour is not the asset\'s: a small prop beside figures in other colours');
   assert.equal(colourCheck(path.join(d, 'ref.png'), null, path.join(d, 'blue.png')).state, 'N/A');

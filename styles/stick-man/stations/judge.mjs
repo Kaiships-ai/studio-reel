@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { sha256 } from './lib.mjs';
 
 export const QUESTIONS = ['object', 'colour', 'pattern', 'size', 'era'];
-// the questions that may block: those that agreed with Kai on every item he labelled (JUDGE.md, 02/12: object and pattern
+// the questions that may block: those that agreed with Kai on every item he labelled (PR #265, 02/12: object and pattern
 // said "no" to the hall pendulum Kai passed, so they are recorded as advisory until a labelled set shows they agree)
 export const BLOCKING = ['colour', 'size', 'era'];
 export const OBJECT_JUDGES = 3, LOOK_JUDGES = 3;
@@ -57,7 +57,7 @@ export function colourCheck(refFile, box, stills) {
 export const OBJECT_SYSTEM = 'You check whether a 3D asset is the RIGHT OBJECT for an order sheet. You never judge drawing style, rendering, ' +
   'lighting, line weight, polish, camera or background: image R is hand-painted, image X is our 3D toon render on a grey test stage, and that ' +
   'difference is expected and never a reason for "no". Answer with one JSON object only.';
-// the checklist (v2 in JUDGE.md: a simpler 3D cartoon than the reference is expected; only a mistake a viewer would call
+// the checklist (v2 in PR #265: a simpler 3D cartoon than the reference is expected; only a mistake a viewer would call
 // wrong is "no". v1 asked for every motif R has and blocked two items Kai passed on detail alone)
 export function objectPrompt(spec) {
   const detail = (spec.detail || []).join('; ') || 'none listed', size = spec.size?.cm ? `${spec.size.cm[0]}-${spec.size.cm[1]} cm (${spec.size.source || spec.size.kind})` : 'no number: judge against the figures and R';
@@ -74,10 +74,12 @@ export function objectPrompt(spec) {
     'Reply exactly: {"object":{"evidence":"...","answer":"yes|no|unsure"},"colour":{...},"pattern":{...},"size":{...},"era":{...}}';
 }
 const ANS = new Set(['yes', 'no', 'unsure']);
+// evidence is words the judge wrote: a string of at least 8 characters with a word in it, never a number, list or object
+export const isEvidence = e => typeof e === 'string' && e.trim().length >= 8 && /[a-z]{3}/i.test(e);
 export function objectRead(r) {   // a reply -> { answers: {q: yes|no|unsure}, evidence } or null when any answer is missing
   const answers = {}, evidence = {};
   for (const q of QUESTIONS) { const a = String(r?.[q]?.answer ?? '').trim().toLowerCase(), e = String(r?.[q]?.evidence ?? '').trim();
-    if (!ANS.has(a) || e.length < 8) return null; answers[q] = a; evidence[q] = e; }
+    if (!ANS.has(a) || !isEvidence(r?.[q]?.evidence)) return null; answers[q] = a; evidence[q] = e; }
   return { answers, evidence };
 }
 // the verdict from reads: each question by majority of distinct judges; a blocking question fails on a "no" majority and

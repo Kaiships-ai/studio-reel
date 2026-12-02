@@ -95,13 +95,13 @@ export function specOf(line, { filmDir, bible, storyboard, era }) {
     acceptance: {
       styleFrame: { with: who, light: shots.map(s => `${s.id}: ${s.light}`), frame: '720x1280, the shot\'s camera, the real figure beside the asset' },
       // RIGHT OBJECT (blocks): a yes/no checklist after the evidence, never a 1-10 closeness to rick's painted frame, which
-      // marked our 3D toon down for its style and flipped round its bar (JUDGE.md). colourBox: [x, y, w, h] on refs[0]
+      // marked our 3D toon down for its style and flipped round its bar (PR #265). colourBox: [x, y, w, h] on refs[0]
       // where the asset's main colour shows, written by whoever reads the reference; without it the colour is the judges' only
       object: { refs, judges: OBJECT_JUDGES, colourBox: null,
         rule: `each question by majority of distinct judges; on ${BLOCKING.join(', ')} a "no" majority fails and no majority either way is unmeasured; ${QUESTIONS.filter(q => !BLOCKING.includes(q)).join(' and ')} are recorded, advisory` },
       // FITS THE LOOK (advisory until it agrees with Kai on a labelled set): pairwise against our own anchors, both orders.
       // Which questions block and how many look judges is code (judge.mjs BLOCKING, LOOK_JUDGES), never the sheet
-      look: { advisory: true, anchors: 'an item Kai passed and one he rated worse (accept.mjs --look-anchors)',
+      look: { anchors: 'an item Kai passed and one he rated worse (accept.mjs --look-anchors)',
         rule: 'not beaten by the passed anchor and beats the worse one, over both orders' },
       height: size ? { cm: size.cm, pass: [+(size.cm[0] / size.tol).toFixed(1), +(size.cm[1] * size.tol).toFixed(1)], tol: size.tol } : null,
       fits: line.cat === 'handprop' ? { rows: [`hand|<built prop>|adult|hand`], need: 'pass or accepted in kit/compat.json (fits.mjs measures it)' } : null,

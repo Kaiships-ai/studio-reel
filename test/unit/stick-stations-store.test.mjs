@@ -147,4 +147,5 @@ test('review 2 of #265: a kept flat piece still holds its sheet\'s width, measur
   assert.equal(forge(k => { k.checks = k.checks.filter(c => c.name !== 'width'); }), null, 'no width check on a sheet with a width');
   const kept = path.resolve(ROOT, K.asset.file);
   assert.equal(forge(k => { box(kept, 0.02, 0.6); k.asset.sha256 = sha(kept); k.checks.find(c => c.name === 'licence').value.sha256 = sha(kept); }, kept), null, 'the kept rug swapped for one at half width');
+  assert.equal(forge(k => { box(kept, 0.02, 1.2, 0.3); k.asset.sha256 = sha(kept); k.checks.find(c => c.name === 'licence').value.sha256 = sha(kept); }, kept), null, 'the kept rug swapped for one 240 x 60 cm: the narrower side is its width');
 });

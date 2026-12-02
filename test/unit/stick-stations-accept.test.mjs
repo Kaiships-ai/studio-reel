@@ -253,6 +253,16 @@ test('colour box: the dailies against the reference, and a sheet with a box need
   assert.equal(passed({ ...row, sha256: sha(vf) }, S.store), null, 'a kept verdict without the colour row its sheet asks for');
 });
 
+test('review 3 of #265: evidence is words, and a sheet without the right-object check is not a sheet', async () => {
+  const S = setup();
+  for (const e of [{}, 123456789, [1, 2, 3, 4, 5], '........', '12345678 90']) {
+    const ev = Object.fromEntries(['object', 'colour', 'pattern', 'size', 'era'].map(q => [q, e]));
+    assert.equal(check(await R(S, { reads: S.reads(['yes', 'yes', 'yes'], { evidence: ev }) }), 'object'), 'UNMEASURED', JSON.stringify(e)); }
+  const sp = JSON.parse(fs.readFileSync(S.sf, 'utf8')); sp.acceptance.object.refs = [];
+  assert.ok(validateSpec(sp).some(b => /right-object/.test(b)), 'no references to judge against');
+  delete sp.acceptance.object; assert.ok(validateSpec(sp).some(b => /right-object/.test(b)), 'no right-object block');
+});
+
 test('review 2 of #265: a reads file is data: malformed is no reads, a read without evidence is no read', async () => {
   const S = setup(), f = path.join(S.d, 'r.json');
   for (const bad of ['{"reads":[null,1]}', '{"reads":{"a":1}}', 'not json']) { fs.writeFileSync(f, bad); const V = await R(S, { reads: f });
@@ -268,6 +278,10 @@ test('width: a flat piece at half its width fails, though its thickness passes',
   let V = await R(S); assert.equal(check(V, 'height'), 'PASS'); assert.equal(check(V, 'width'), 'PASS', '240 cm');
   box(S.asset, 0.02, 0.6); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);
   V = await R(S); assert.equal(check(V, 'height'), 'PASS'); assert.equal(check(V, 'width'), 'FAIL', '120 cm: the rug at half size');
+  box(S.asset, 0.02, 2.6); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);
+  assert.equal(check(await R(S), 'width'), 'FAIL', '520 cm: the rug at over twice its size');
+  box(S.asset, 0.02, 1.2, 0.3); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);
+  assert.equal(check(await R(S), 'width'), 'FAIL', '240 x 60 cm: the narrower side is the width');
 });
 
 test('fits the look is advisory: a malformed look file or one anchor never crashes or decides the verdict', async () => {

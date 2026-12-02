@@ -9,7 +9,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs';
 import { readGltf } from './accept.mjs';
-import { QUESTIONS, objectVerdict } from './judge.mjs';
+import { QUESTIONS, objectVerdict, isEvidence } from './judge.mjs';
 const ANSWERS = ['yes', 'no', 'unsure'];
 
 export const ADDED = path.join(HERE, 'pantry.json');
@@ -94,7 +94,7 @@ export function requiredChecks(S) {
 // case-folded) who saw one of these pictures and one of the sheet's references, one read per judge -> [read]
 export function countReads(reads, frameShas, refShas) {
   const seen = new Set(), id = r => `${r.judge ?? ''}`.trim().toLowerCase(), frames = frameShas instanceof Set ? frameShas : new Set([frameShas]);
-  return (Array.isArray(reads) ? reads : []).filter(r => r && QUESTIONS.every(q => ANSWERS.includes(r.answers?.[q]) && String(r.evidence?.[q] ?? '').trim().length >= 8) && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
+  return (Array.isArray(reads) ? reads : []).filter(r => r && QUESTIONS.every(q => ANSWERS.includes(r.answers?.[q]) && isEvidence(r.evidence?.[q])) && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
     && frames.has(r.frameSha256) && refShas.has(r.refSha256) && !seen.has(id(r)) && seen.add(id(r))).map(r => ({ ...r, judge: id(r) }));
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
