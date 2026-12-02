@@ -117,6 +117,21 @@ test('order sheet: the CLI writes order.json and holds the film while lines are 
   assert.ok(O.missing.length > 0); assert.match(r.stdout, /order lines \(era period\)/);
 });
 
+test('order sheet: a person is one the film declares, never a word in a comment (review 1: "kingdom guardrail")', async () => {
+  const { castOf } = await import('../../styles/stick-man/stations/breakdown.mjs');
+  assert.deepEqual([...castOf("// the kingdom guardrail\nexport const x = 1;\n")], []);
+  assert.deepEqual([...castOf("export const EMP = person({ name: 'RR_EMPEROR' }), king = person({});")].sort(), ['emp', 'emperor', 'king', 'rr']);
+  const d = film(); fs.writeFileSync(path.join(d, 'cast.js'), "// the kingdom guardrail walker\nexport const x = 1;\n");
+  const O = await breakdown(d, { pantry: await loadPantry({ added: path.join(d, 'none.json') }) });
+  assert.equal(need(O, 'S2', 'cast', 'king').status, 'missing');
+});
+
+test('order sheet: an empty storyboard is UNMEASURED (exit 2), never a clean sheet', () => {
+  const d = film(); fs.writeFileSync(path.join(d, 'storyboard.json'), JSON.stringify({ shots: [] }));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'styles/stick-man/stations/breakdown.mjs'), d], { encoding: 'utf8' });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+});
+
 test('bible reader: shot tables, palette rows, era', () => {
   const d = film(), B = readBible(path.join(d, 'bible/WORLD.md'));
   assert.deepEqual(B.palette.map(p => p.shots), [['S1', 'S2'], ['S3']]);

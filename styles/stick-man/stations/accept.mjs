@@ -39,7 +39,9 @@ function licenceOf(asset) {
   const id = path.basename(asset).replace(/\.(glb|gltf)$/, ''), dir0 = path.basename(path.dirname(asset));
   for (let d = path.dirname(asset), up = 0; up < 6 && d !== path.dirname(d); d = path.dirname(d), up++) {
     const f = path.join(d, 'LICENSES.json'); if (!fs.existsSync(f)) continue;
-    const row = readJson(f).items?.find(i => i.id === id || i.id === dir0 || id.endsWith(i.id) || id.includes(i.id)); if (row) return { licence: row.licence, source: row.source_url, from: path.relative(ROOT, f) };
+    const rows = (readJson(f).items || []).filter(i => i.id === id || i.id === dir0), row = rows[0];   // exact id only: a near name is another asset
+    if (new Set(rows.map(r => r.licence)).size > 1) return null;   // two rows disagree: unmeasured
+    if (row) return { licence: row.licence, source: row.source_url, from: path.relative(ROOT, f) };
   }
   return null;
 }
@@ -85,7 +87,7 @@ export async function accept(specFile, o = {}) {
   else add('styleFrame', 'PASS', path.relative(ROOT, frame), A.styleFrame.frame);
   let blind = o.blind ? readJson(o.blind) : null;
   if (!blind && o.judge > 0 && frame && fs.existsSync(frame)) blind = await judge(spec, specFile, frame, o.judge);
-  const scores = (blind?.reads || []).map(r => r.score).filter(Number.isFinite);
+  const scores = (blind?.reads || []).map(r => r.score).filter(x => Number.isFinite(x) && x >= 1 && x <= 10);   // a read is 1-10
   if (scores.length < A.blind.judges) add('blind', 'UNMEASURED', scores, `${A.blind.judges} reads`);
   else { const mean = scores.reduce((t, x) => t + x, 0) / scores.length; add('blind', mean >= A.blind.target && Math.min(...scores) >= A.blind.target - 2 ? 'PASS' : 'FAIL', +mean.toFixed(2), A.blind.rule); }
   const state = checks.some(c => c.state === 'FAIL') ? 'FAIL' : checks.some(c => c.state === 'UNMEASURED') ? 'UNMEASURED' : checks.length ? 'PASS' : 'UNMEASURED';
@@ -93,8 +95,7 @@ export async function accept(specFile, o = {}) {
   fs.writeFileSync(specFile.replace(/\.json$/, '.verdict.json'), JSON.stringify(verdict, null, 1));
   if (state === 'PASS') {   // the pantry only grows
     const pf = o.pantry || ADDED, P = fs.existsSync(pf) ? readJson(pf) : { about: 'Assets that passed stations/accept.mjs; breakdown.mjs reads them as the pantry. Import the file into assets/props with tools/run/import_props.py.', items: [] };
-    P.items = P.items.filter(i => i.id !== `accepted/${spec.id}`);
-    P.items.push({ id: `accepted/${spec.id}`, cat: spec.cat === 'light' ? 'prop' : spec.cat, name: spec.name, words: words(spec.name), era: spec.era === 'modern' ? 'modern' : spec.era,
+    if (!P.items.some(i => i.id === `accepted/${spec.id}`)) P.items.push({ id: `accepted/${spec.id}`, cat: spec.cat === 'light' ? 'prop' : spec.cat, name: spec.name, words: words(spec.name), era: spec.era === 'modern' ? 'modern' : spec.era,
       accepted: verdict.spec.replace(/\.json$/, '.verdict.json'), file: verdict.asset, size: G?.size || null, import: 'pending' });
     fs.writeFileSync(pf, JSON.stringify(P, null, 1) + '\n');
   }

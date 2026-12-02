@@ -99,3 +99,55 @@ test('acceptance: controls fail and never join the pantry', async () => {
   assert.notEqual(V.state, 'PASS');
   assert.equal(fs.existsSync(S.pantry), false, 'nothing failed or unmeasured joined the pantry');
 });
+
+test('acceptance: a near licence row is not the asset\'s (review 1: wooden-goblet read goblet\'s CC0 row)', async () => {
+  const S = setup(), wood = path.join(S.d, 'cc0/wooden-goblet.gltf'); box(wood, 0.2);
+  fs.writeFileSync(path.join(S.d, 'cc0/LICENSES.json'), JSON.stringify({ items: [{ id: 'goblet', licence: 'CC0 1.0' }, { id: 'wooden-goblet', licence: 'CC-BY 4.0' }] }));
+  let V = await accept(S.sf, { asset: wood, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  assert.equal(V.checks.find(c => c.name === 'licence').state, 'FAIL', 'its own CC-BY row');
+  fs.writeFileSync(path.join(S.d, 'cc0/LICENSES.json'), JSON.stringify({ items: [{ id: 'goblet', licence: 'CC0 1.0' }] }));
+  V = await accept(S.sf, { asset: wood, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  assert.equal(V.checks.find(c => c.name === 'licence').state, 'UNMEASURED', 'no row of its own');
+  fs.rmSync(path.join(S.d, 'cc0/LICENSES.json'));
+  V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  assert.equal(V.state, 'UNMEASURED', 'no licence at all is never a pass');
+  assert.equal(fs.existsSync(S.pantry), false);
+});
+
+test('acceptance: each limit is held at its edge (review 1 mutants)', async () => {
+  const S = setup(), A = S.spec.acceptance, run = (o = {}) => accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, ...o });
+  box(S.asset, A.height.pass[0] / 100 - 0.01);
+  assert.equal((await run()).checks.find(c => c.name === 'height').state, 'FAIL', 'under the low bound');
+  box(S.asset, 0.2);
+  const t = A.blind.target, at = [t, t, t];
+  assert.equal((await run({ blind: S.reads(at) })).checks.find(c => c.name === 'blind').state, 'PASS', 'a mean at the target passes');
+  assert.equal((await run({ blind: S.reads([99, 99, 99]) })).checks.find(c => c.name === 'blind').state, 'UNMEASURED', 'a read is 1-10');
+  const spec = JSON.parse(fs.readFileSync(S.sf, 'utf8')); spec.budget.tris = 11; fs.writeFileSync(S.sf, JSON.stringify(spec));
+  assert.equal((await run()).checks.find(c => c.name === 'triangles').state, 'FAIL', '12 triangles over a budget of 11');
+});
+
+test('pantry only grows: accept never removes a row, a row counts only with its PASS verdict, a removed or changed row fails', async () => {
+  const { pantryGrows, passed } = await import('../../styles/stick-man/stations/pantry.mjs');
+  const S = setup(); await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  const before = JSON.parse(fs.readFileSync(S.pantry, 'utf8'));
+  await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([8, 8, 8]), pantry: S.pantry });
+  assert.deepEqual(pantryGrows(before, JSON.parse(fs.readFileSync(S.pantry, 'utf8'))), [], 'a re-run keeps the row');
+  assert.ok(passed(before.items[0]));
+  // a hand-added row with no verdict, or a verdict that is not PASS, is not the pantry
+  const P = JSON.parse(fs.readFileSync(S.pantry, 'utf8'));
+  P.items.push({ ...P.items[0], id: 'accepted/fake', accepted: 'nowhere.verdict.json' }); fs.writeFileSync(S.pantry, JSON.stringify(P));
+  let rows = await loadPantry({ added: S.pantry });
+  assert.ok(rows.some(r => r.id === 'accepted/M01-goblet')); assert.ok(!rows.some(r => r.id === 'accepted/fake'));
+  await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([2, 2, 2]), pantry: S.pantry });   // the verdict file now says FAIL
+  rows = await loadPantry({ added: S.pantry });
+  assert.ok(!rows.some(r => r.id === 'accepted/M01-goblet'), 'its verdict failed since');
+  // controls: a removed or changed row
+  assert.deepEqual(pantryGrows(before, { items: [] }), ['accepted/M01-goblet removed']);
+  assert.deepEqual(pantryGrows(before, { items: [{ ...before.items[0], era: 'modern' }] }), ['accepted/M01-goblet changed']);
+  // the tree's pantry keeps every row the base branch has
+  const rel = 'styles/stick-man/stations/pantry.json', cwd = path.resolve(import.meta.dirname, '../..');
+  const base = process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main';
+  const { spawnSync } = await import('node:child_process'), g = spawnSync('git', ['show', `${base}:${rel}`], { cwd, encoding: 'utf8' });
+  const tree = fs.existsSync(path.join(cwd, rel)) ? JSON.parse(fs.readFileSync(path.join(cwd, rel), 'utf8')) : { items: [] };
+  if (g.status === 0) assert.deepEqual(pantryGrows(JSON.parse(g.stdout), tree), [], `${rel} lost or changed rows against ${base}`);
+});

@@ -6,7 +6,7 @@
 // but nothing ever measured it against a reference (STANDARD.md §8 Atmosphere and FX, Contact shadow: "style frame; Kai").
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, HERE, readJson, words } from './lib.mjs';
+import { KIT, HERE, ROOT, readJson, words } from './lib.mjs';
 
 export const ADDED = path.join(HERE, 'pantry.json');
 // the catalog's places are today's rooms and streets; a few pieces fit any era
@@ -21,6 +21,17 @@ const FX = { makeSmoke: 'smoke', makeExplosion: 'explosion', makeCrack: 'crack',
 function src(rel) { return fs.readFileSync(path.join(KIT, rel), 'utf8'); }
 const exportsOf = (rel, re) => [...src(rel).matchAll(re)].map(m => m[1]);
 
+// a station-5 row counts only with its PASS verdict file for the same asset (a hand-added row is not the pantry)
+export function passed(a) {
+  const f = typeof a.accepted === 'string' && path.resolve(ROOT, a.accepted);
+  if (!f || !fs.existsSync(f)) return false;
+  const V = readJson(f); return V.state === 'PASS' && V.asset === a.file;
+}
+// the pantry only grows: every row of before is in after, unchanged -> faults
+export function pantryGrows(before, after) {
+  const now = new Map((after.items || []).map(i => [i.id, JSON.stringify(i)]));
+  return (before.items || []).filter(i => now.get(i.id) !== JSON.stringify(i)).map(i => `${i.id} ${now.has(i.id) ? 'changed' : 'removed'}`);
+}
 export async function loadPantry({ added = ADDED } = {}) {
   // the catalog builds code props with a canvas; a canvas that draws nothing is enough to list them
   const ctx = new Proxy({}, { get: (_, k) => k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
@@ -62,6 +73,6 @@ export async function loadPantry({ added = ADDED } = {}) {
   if (cast.includes('export function contactTex')) rows.push({ id: 'look/contact', cat: 'look', name: 'contact shadow blob', words: words('contact shadow'), era: 'any', accepted: null, from: 'engine/cast.js contactTex' });
   if (look.includes('castShadow = true')) rows.push({ id: 'light/sun', cat: 'light', name: 'key light with shadow', words: words('key fill sun moon moonlight daylight backlight rim top front light'), era: 'any', accepted: 'engine/look.js', from: 'engine/look.js sun' });
   // station 5: every asset accept.mjs passed
-  if (fs.existsSync(added)) for (const a of readJson(added).items) rows.push({ ...a, words: a.words || words(a.name), from: path.relative(KIT, added) });
+  if (fs.existsSync(added)) for (const a of readJson(added).items) if (passed(a)) rows.push({ ...a, words: a.words || words(a.name), from: path.relative(KIT, added) });
   return rows;
 }

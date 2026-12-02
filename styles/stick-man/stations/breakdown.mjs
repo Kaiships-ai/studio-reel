@@ -85,10 +85,20 @@ export function needsOf(shot, bible) {
   return out;
 }
 
+// the people a film declares: `const king = person(` or `person({ name: 'RR_KING'`, comments left out; each name's words
+export function castOf(src) {
+  const code = codeOf(src), out = new Set();
+  const names = [...code.matchAll(/\b(\w+)\s*=\s*person\s*\(/g), ...code.matchAll(/person\s*\(\s*\{\s*name\s*:\s*['"`]([^'"`]+)/g)].map(m => m[1]);
+  for (const n of names)
+    for (const w of n.split(/[_\W]+|(?<=[a-z])(?=[A-Z])/)) if (w) out.add(w.toLowerCase());
+  return out;
+}
+const codeOf = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+
 // one need against the pantry -> { status, via, reason }
 export function resolve(need, pantry, era, filmSrc) {
   const nc = need.generic ? ['light'] : core(need.practical || need.name);
-  if (need.cat === 'cast') return new RegExp(`\\b${nc[nc.length - 1]}`, 'i').test(filmSrc) ? { status: 'film', via: 'film cast.js', reason: 'the film designs its own people (station 2 model sheet)' } : { status: 'missing', reason: 'no person of this name in the film' };
+  if (need.cat === 'cast') return castOf(filmSrc).has(nc[nc.length - 1].toLowerCase()) ? { status: 'film', via: 'film cast.js', reason: 'the film designs its own people (station 2 model sheet)' } : { status: 'missing', reason: 'no person of this name in the film' };
   const cats = { prop: ['prop'], set: ['set', 'prop'], wardrobe: ['wardrobe'], handprop: ['handprop'], light: need.practical ? ['prop', 'handprop', 'fx'] : ['light'], fx: ['fx', 'look'], look: ['look'] }[need.cat];
   // wardrobe needs all its words: a 'topknot cap' is not a 'police cap'
   const hits = pantry.filter(p => cats.includes(p.cat) && covers(p.words, nc));
@@ -148,7 +158,7 @@ export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
   const head = l => core(l.key).pop();
   const missing = mergeLines([...lines.values()]).sort((a, b) => b.shots.length - a.shots.length || a.key.localeCompare(b.key)).map((l, i) => ({
     id: `M${String(i + 1).padStart(2, '0')}-${slug(l.key)}`, ...l,
-    standIn: head(l) && new RegExp(`\\b${head(l)}`, 'i').test(filmSrc) ? 'the film builds its own (not in the pantry)' : null }));
+    standIn: head(l) && new RegExp(`\\b${head(l)}\\b`, 'i').test(codeOf(filmSrc)) ? 'the film builds its own (not in the pantry)' : null }));
   const counts = { shots: shots.length, needs: shots.reduce((t, s) => t + s.needs.length, 0) };
   for (const s of shots) for (const n of s.needs) counts[n.status] = (counts[n.status] || 0) + 1;
   counts.lines = missing.length;
@@ -159,6 +169,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2), dir = path.resolve(a[0] || ''), opt = k => { const i = a.indexOf(`--${k}`); return i > 0 ? a[i + 1] : undefined; };
   if (!a[0] || !fs.existsSync(dir)) { console.error('usage: breakdown.mjs films/<name> [--storyboard f] [--bible f] [--out f]'); process.exit(2); }
   const O = await breakdown(dir, { storyboard: opt('storyboard'), bible: opt('bible') });
+  if (!O.shots.length) { console.error(`UNMEASURED: ${dir} has no shots in its storyboard`); process.exit(2); }
   const out = opt('out') || path.join(dir, 'order.json'); fs.writeFileSync(out, JSON.stringify(O, null, 1));
   console.log(`order sheet ${path.relative(process.cwd(), out)}: ${O.counts.shots} shots, ${O.counts.needs} needs, have ${O.counts.have || 0}, film ${O.counts.film || 0}, missing ${O.counts.missing || 0}, unproven ${O.counts.unproven || 0}, blocked ${O.counts.blocked || 0} -> ${O.missing.length} order lines (era ${O.era})`);
   for (const l of O.missing) console.log(`  ${l.id.padEnd(28)} ${l.status.padEnd(8)} ${l.cat.padEnd(8)} ${l.shots.join(' ')}`);
