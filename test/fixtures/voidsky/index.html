@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+// the void pass's sky on a tiny scene: the stage's 70 m back-faced dome drawn first, a building 80 m out behind it. The centre
+// pixel's class: 3 (built) when the sky writes no depth, 1 (sky, read as void) when it does (?skyDepth=1, the control)
+import * as THREE from 'three';
+import { idMat, SKY } from '/styles/stick-man/tools/gates/voidid.js';
+const skyDepth = new URLSearchParams(location.search).get('skyDepth') === '1', W = 16, H = 16;
+const renderer = new THREE.WebGLRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.1, 900);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 16), idMat(SKY, THREE.BackSide, -1, 0, { skyDepth })); dome.renderOrder = -10;
+const house = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 4), idMat(3, THREE.FrontSide, -1, 0, { skyDepth })); house.position.set(0, 0, -80);
+scene.add(dome, house);
+const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: true }), buf = new Float32Array(W * H * 4);
+renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
+renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+const px = p => ({ a: buf[4 * p + 3], cls: Math.floor(buf[4 * p + 3]), z: +buf[4 * p + 2].toFixed(1) });
+// the centre: the building; the corner: open sky beside it (nothing but the dome)
+window.__centre = { ...px((H / 2) * W + W / 2), corner: px(0) };
+</script>

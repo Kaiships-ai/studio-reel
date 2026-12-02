@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A1 export</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
+</head><body>
+<!-- p1q lane A1: the outdoor props and pieces as .glb (three's GLTFExporter), so stations/accept.mjs reads their height,
+     triangles and bytes from the file: window.__glb = { name: base64 } (a1export.mjs) -->
+<script type="module">
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { builtGroup } from '#kit/props/built.js';
+import { tower, gatehouse, archWall, ringTrack, wall, PALETTES } from '#kit/sets/outdoor-castle.js';
+import { house } from '#kit/sets/outdoor-town.js';
+// a shader or glow material has no glTF form: the same geometry under a plain material (what is measured is the shape)
+const plain = root => { root.traverse(o => { if (o.isPoints || o.isSprite || o.isLight) o.visible = false; if (!o.isMesh) return;
+  const m = Array.isArray(o.material) ? o.material[0] : o.material; o.material = new THREE.MeshStandardMaterial({ color: m?.color || 0xcccccc }); }); return root; };
+const wrap = o => { const g = new THREE.Group(); g.add(o); return g; };
+const BUILD = {
+  haystack: () => builtGroup('outdoor/haystack'), fence: () => builtGroup('outdoor/fence'), grave: () => builtGroup('outdoor/grave'),
+  'hand-cart': () => builtGroup('outdoor/hand-cart'), 'laundry-line': () => builtGroup('outdoor/laundry-line'), bush: () => builtGroup('outdoor/bush'),
+  'market-stall': () => builtGroup('outdoor/market-stall'),
+  'ring-track': () => wrap(ringTrack({ r: 2.3, w: 0.2, h: 0.08 })),
+  tower: () => wrap(tower({ r: 2.4, h: 9, roof: 'cone', roofH: 7.5, crenel: false, P: PALETTES.night, night: true, seed: 66, windows: 2 })),
+  archway: () => wrap(archWall({ w: 3.0, spring: 3.9, W: 10, H: 9, thick: 1.0, P: PALETTES.night, seed: 51 })),
+  gatehouse: () => wrap(gatehouse({ w: 6.2, h: 8.2, W: 11.5, H: 15, D: 6, r: 3.7, Ht: 20, P: PALETTES.white, seed: 41 })),
+  'gate-arch': () => wrap(archWall({ w: 5, spring: 3.9, W: 7, H: 7.2, thick: 1.2, P: PALETTES.white, seed: 41, night: false })),
+  wall: () => wrap(wall({ a: [-6, 0], b: [6, 0], h: 10, t: 2.4, P: PALETTES.white, seed: 73 })),
+  house: () => wrap(house({ k: 1, w: 5, d: 6, h: 5, rh: 2.6, seed: 3 })),
+};
+try {
+  const out = {}, ex = new GLTFExporter();
+  for (const [name, f] of Object.entries(BUILD)) { const g = plain(f()); g.updateMatrixWorld(true);
+    const buf = await ex.parseAsync(g, { binary: true, onlyVisible: true }); let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); out[name] = btoa(s); }
+  window.__glb = out;
+} catch (e) { console.error('A1EXPORT', e.message, e.stack); window.__glbError = e.message; }
+</script></body></html>

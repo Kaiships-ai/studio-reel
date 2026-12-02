@@ -149,6 +149,8 @@ tmv/
 dev/
 # The stick-man pack's own files: packs/stick-man/<path> ships as <path> in Starter and Pro ([stick] below)
 packs/
+# P1 b1a: the rick 0-60 s remix, a hand-directed reel used to measure where the kit falls short (never shipped)
+films/rick-remix/
 
 [pro]
 .claude/skills/ig-plan/

@@ -1,0 +1,29 @@
+{
+ "format": "myth-vs-fact",
+ "source": "p1/beats/myth-vs-fact.md (3 debunk reels, 0.7-5.0 M views)",
+ "what": "One common belief, shown and said, then flipped: the true fact in one picture, why it is true in steps, a bonus surprise, and a callback to the opening picture.",
+ "length": { "seconds": [35, 50], "lines": [10, 14], "words": [100, 140] },
+ "voice": { "who": "nar", "speaker": "Achird", "style_prefix": "warm" },
+ "music": { "moods": ["upbeat", "eerie", "sad"], "default": "upbeat", "rule": "upbeat by default; eerie only when the fact is a danger" },
+ "hook": "Line 1 names the myth as a claim or a yes/no question within the first 1.5 s; its picture is the myth itself shown literally (the figure doing or believing it), centred.",
+ "caption": "Every spoken line captioned, no word highlight; a number or term in the fact gets said on its own line so it reads.",
+ "camera": "Mostly calm framing; the mechanism goes one size closer per step (WS, then FS, then MCU). The myth picture and the ending callback use the same size and place. Eye level.",
+ "ending": "The last line ties back to the opening picture or an everyday moment and ends on wonder or a punchline; no call to action.",
+ "beats": [
+  { "id": "myth", "share": 0.04, "lines": 1, "show": "the myth as a happy literal picture: the figure acting on the belief" },
+  { "id": "flip", "share": 0.10, "lines": 1, "show": "a visible 'no': the figure reacts (shakes the head, startles) over the myth picture" },
+  { "id": "fact", "share": 0.15, "lines": [1, 2], "show": "the true fact as one clean picture, with a number said" },
+  { "id": "mechanism", "share": 0.40, "lines": [3, 5], "show": "why it is true, cause then effect, each line one step closer" },
+  { "id": "bonus", "share": 0.22, "lines": [2, 3], "show": "an extra surprise or the real reason the myth exists, in a new setting (day to night)" },
+  { "id": "callback", "share": 0.09, "lines": 1, "show": "back to the opening picture, the figure calm, end on wonder" }
+ ],
+ "rules": [
+  "Every line's picture shows what the words say: if a line names a thing (a chair, a bench, a light going out, a window lighting up) list it in must_show, and pick only things the catalog can show.",
+  "Say the flip in plain words right after the myth ('Not quite.', 'Nope.').",
+  "The fact carries one number or one named term.",
+  "Day lines come before night lines.",
+  "(optional) Start the hook as a yes/no question.",
+  "(optional) The bonus moves to a bigger scale (one street to the whole town)."
+ ],
+ "gaps": ["G1", "G2", "G3", "G5", "G10"]
+}

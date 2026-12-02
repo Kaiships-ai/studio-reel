@@ -1,0 +1,52 @@
+{
+ "film": "rick-remix",
+ "ref": "refs/ref-VS1Z_Q-Klt8.mp4 frames 0-1799",
+ "measure": "tools/score.py",
+ "summary": {
+  "shots": 1,
+  "ssim_mean": 0.524,
+  "cut_abs_error_mean_f": null,
+  "mp4": "films/rick-remix/conflicts/c5b-sh210-move.mp4"
+ },
+ "shots": [
+  {
+   "id": "SH210",
+   "score": {
+    "ssim": {
+     "a": 0.461,
+     "m": 0.426,
+     "z": 0.685
+    },
+    "ssim_mean": 0.524,
+    "luma": {
+     "rick_mean": 107.6,
+     "ours_mean": 120.7,
+     "mean_diff": 13.1,
+     "rick_spread": 45.2,
+     "ours_spread": 36.6,
+     "spread_diff": -8.6
+    },
+    "chroma": {
+     "rick": 22.5,
+     "ours": 13.4,
+     "diff": -9.1
+    },
+    "cam_px_per_f_720": {
+     "rick": 5.48,
+     "ours": 4.79,
+     "diff": -0.69
+    },
+    "cut": {
+     "sheet_f0": 1459,
+     "rick_cross": 1464,
+     "ours_cross": 1462,
+     "error_f": -2,
+     "window": [
+      1452,
+      1478
+     ]
+    }
+   }
+  }
+ ]
+}

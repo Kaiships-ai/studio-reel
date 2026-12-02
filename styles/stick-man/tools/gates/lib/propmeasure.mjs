@@ -101,7 +101,9 @@ export async function boxFault(name, { C, g }) {
   if (C.length > (name === 'arena/concert-stage' || name === 'arena/stage' ? PARTS_BIG : PARTS_MAX) + TRIM_MAX + 2) return `${name}: ${C.length} boxes`;
   const seat = C.some(b => b.grace > 0); if (seat) return null;
   let all = 0, in_ = 0; const v = new THREE.Vector3();
-  g.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const q = [v.x, -v.z, v.y]; if (q[2] < TOL.band[0] || q[2] > TOL.band[1]) continue; all++; if (C.some(b => [0, 1, 2].every(k => q[k] > b.lo[k] - 0.002 && q[k] < b.hi[k] + 0.002))) in_++; } });
+  const { drawnSolid } = await import('#kit/props/drawn.js');
+  // its surface = its drawn solid (kit/props/drawn.js, the one filter collide.js boxes): a glow or flame card is light, not solid
+  g.traverse(m => { if (!drawnSolid(m)) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const q = [v.x, -v.z, v.y]; if (q[2] < TOL.band[0] || q[2] > TOL.band[1]) continue; all++; if (C.some(b => [0, 1, 2].every(k => q[k] > b.lo[k] - 0.002 && q[k] < b.hi[k] + 0.002))) in_++; } });
   if (all && C.length && in_ < TOL.cover * all) return `${name}: ${(100 * in_ / all).toFixed(0)} % of its vertices are in its boxes`;
   return null;
 }

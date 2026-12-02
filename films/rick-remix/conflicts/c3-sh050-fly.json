@@ -1,0 +1,52 @@
+{
+ "film": "rick-remix",
+ "ref": "refs/ref-VS1Z_Q-Klt8.mp4 frames 0-1799",
+ "measure": "tools/score.py",
+ "summary": {
+  "shots": 1,
+  "ssim_mean": 0.28,
+  "cut_abs_error_mean_f": null,
+  "mp4": "films/rick-remix/conflicts/c3-sh050-fly.mp4"
+ },
+ "shots": [
+  {
+   "id": "SH050",
+   "score": {
+    "ssim": {
+     "a": 0.377,
+     "m": 0.233,
+     "z": 0.23
+    },
+    "ssim_mean": 0.28,
+    "luma": {
+     "rick_mean": 90.1,
+     "ours_mean": 91.2,
+     "mean_diff": 1.2,
+     "rick_spread": 53.8,
+     "ours_spread": 48.9,
+     "spread_diff": -4.9
+    },
+    "chroma": {
+     "rick": 28.1,
+     "ours": 33.0,
+     "diff": 4.8
+    },
+    "cam_px_per_f_720": {
+     "rick": 2.8,
+     "ours": 3.29,
+     "diff": 0.48
+    },
+    "cut": {
+     "sheet_f0": 160,
+     "rick_cross": 164,
+     "ours_cross": 167,
+     "error_f": 3,
+     "window": [
+      154,
+      169
+     ]
+    }
+   }
+  }
+ ]
+}
