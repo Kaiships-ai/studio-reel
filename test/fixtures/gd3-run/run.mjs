@@ -1,7 +1,7 @@
 // GĐ3 run (sp-gd3, 03/12): oneline --stations on at 720x1280 on Kai's approved bulls script and take, then the picture gates.
 // Every step's exit and seconds go to {out}/run.json; nothing is fixed by hand after the start.
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
-const HERE = path.dirname(new URL(import.meta.url).pathname), OUT = process.argv[2], FILM = 'films/gd3-bulls-b', R = { started: new Date().toISOString(), steps: [] };
+const HERE = path.dirname(new URL(import.meta.url).pathname), OUT = process.argv[2], FILM = 'films/gd3-bulls-c', R = { started: new Date().toISOString(), steps: [] };
 fs.mkdirSync(OUT, { recursive: true });
 const step = (name, args, ms) => { const t = Date.now(), r = spawnSync(process.execPath, args, { stdio: 'inherit', timeout: ms });
   R.steps.push({ name, exit: r.status, signal: r.signal, s: +((Date.now() - t) / 1000).toFixed(1) }); fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify(R, null, 1)); };
