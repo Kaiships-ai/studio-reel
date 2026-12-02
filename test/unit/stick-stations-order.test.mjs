@@ -208,3 +208,15 @@ test('order sheet: a backlight is the engine key, never an object to order', () 
   const lights = N.filter(n => n.cat === 'light');
   assert.equal(lights.length, 1); assert.equal(lights[0].generic, true); assert.equal(lights[0].practical, undefined);
 });
+
+// Stations 4-5 are a dry run (PR #253): advisory, never a blocking gate yet. Nothing outside stations/, their tests and
+// their docs may load them, so no gate, stagegate, GATES.json or oneline stops a film on their verdict. Wiring them in is
+// the change that drops this test and its .claude/CLAUDE.md row, after the open review findings are closed.
+test('stations 4-5 are advisory: no gate, stagegate or oneline loads them yet', () => {
+  const r = spawnSync('git', ['grep', '-l', '-E', 'stations/(breakdown|accept|spec|pantry|lib)(\\.mjs)?'], { cwd: ROOT, encoding: 'utf8' });
+  assert.ok(r.status === 0 || r.status === 1, r.stderr);
+  const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
+    || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/');
+  const callers = r.stdout.split('\n').filter(Boolean).filter((f) => !allowed(f));
+  assert.deepEqual(callers, [], `stations 4-5 are advisory (dry run); these files load them: ${callers.join(', ')}`);
+});
