@@ -18,7 +18,7 @@ export const W = 720, H = 1280, LAST = 119, STILLS = [0, 60, 119];
 const out = path.resolve(flag('out', path.join(REPO, 'films/dailies', name.replace('/', '-'))));
 fs.mkdirSync(out, { recursive: true });
 const SHOT = 'styles/stick-man/tools/render/shot.mjs', FILM = ['--film', 'styles/stick-man/tools/run/dailies', '--query', `prop=${name}`];
-const step = (what, args) => { const t = Date.now(), r = run('node', [SHOT, ...FILM, ...args]); console.log(`${what}: exit ${r.status} (${((Date.now() - t) / 1000).toFixed(1)} s)`); if (r.status) process.exit(r.status); };
+const step = (what, args) => { const t = Date.now(), r = run('node', [SHOT, ...FILM, ...args]); console.log(`${what}: exit ${r.status} (${((Date.now() - t) / 1000).toFixed(1)} s)`); if (r.status !== 0) process.exit(r.status ?? 1); };
 
 step('rows', ['--frames', `0-${LAST}`, '--dbg', path.join(out, 'rows.jsonl')]);
 step('stills', ['--frames', STILLS.join(','), '--w', String(W), '--h', String(H), '--out', path.join(out, 'still-%d.jpg')]);
@@ -32,4 +32,4 @@ const d = run('node', [path.join(HERE, '../gates/assetdoctor.mjs'), name, '--dai
 fs.writeFileSync(path.join(out, 'doctor.json'), d.stdout);
 const V = JSON.parse(d.stdout), txt = [...V.results.map(x => `${x.id.padEnd(12)} ${x.state.padEnd(11)} ${x.why}`), `assetdoctor ${name}: ${V.state}`].join('\n') + '\n';
 fs.writeFileSync(path.join(out, 'doctor.txt'), txt); process.stdout.write(txt);
-process.exit(d.status);
+process.exit(d.status ?? 1);                                       // killed by a signal: no status, never a pass
