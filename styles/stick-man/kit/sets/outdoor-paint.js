@@ -5,16 +5,16 @@
 // Used by kit/sets/outdoor-*.js and kit/props/outdoor/; no film or default look reads them.
 import * as THREE from 'three';
 import { rng } from '#engine/rng.js';
+import { clamp01, canvas } from '#kit/props/craft/index.js';
+export { clamp01, canvas };
 
 const TEX = new Map();
 // one map per key per page: a painter runs once, every set that asks for the same key shares it
 export const once = (k, f) => TEX.get(k) || TEX.set(k, f()).get(k);
-export const clamp01 = v => Math.max(0, Math.min(1, v));
 export const css = (c, k = 1, a = 1) => `rgba(${Math.round(255 * clamp01(c[0] * k))},${Math.round(255 * clamp01(c[1] * k))},${Math.round(255 * clamp01(c[2] * k))},${a})`;
 export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const INK = [0.24, 0.13, 0.11];   // dark brown-plum ink, never black on a set (WORLD.md rules)
 
-export function canvas(w, h, draw) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); return cv; }
 export function texOf(cv, { srgb = true, repeat = true, aniso = 8 } = {}) {
   const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
