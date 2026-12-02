@@ -7,6 +7,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { ROOT, readJson, core } from './lib.mjs';
 import { readBible } from './breakdown.mjs';
 import { SIZE_TOL } from '../kit/props/sizes.js';
+import { QUESTIONS, BLOCKING, OBJECT_JUDGES } from './judge.mjs';
 
 // Real heights in cm, [smallest, largest] of the real thing as it stands, by kind (the longest name whose words the line
 // has wins). Same rule as kit/props/sizes.js PROP_HEIGHT: a kind is narrow, and accept.mjs passes inside
@@ -63,7 +64,6 @@ export const BACKDROP = new Set('moon sun mountain farm field city rooftop roof 
 // test/unit/stick-props-catalog.test.mjs). Never loosened here: a close-up hero that cannot fit says so on its sheet.
 export const BUDGET = { small: 800, furniture: 3000, large: 5000, fileKB: 400 };
 export const LICENCES = ['CC0 1.0', 'own'];
-export const BLIND_TARGET = 6;   // set3's bar was > 5/10 with rick; an asset beside a figure must clear it
 export const SIZED = new Set(['prop', 'handprop']);
 const sized = l => SIZED.has(l.cat) && !(core(l.name).some(w => BACKDROP.has(w)) && !sizeOf(l.name));
 
@@ -94,8 +94,15 @@ export function specOf(line, { filmDir, bible, storyboard, era }) {
     licence: LICENCES,
     acceptance: {
       styleFrame: { with: who, light: shots.map(s => `${s.id}: ${s.light}`), frame: '720x1280, the shot\'s camera, the real figure beside the asset' },
-      blind: { refs, judges: 3, target: BLIND_TARGET, rule: `mean of the judges' closeness to the reference >= ${BLIND_TARGET} / 10 and no read under ${BLIND_TARGET - 2}`,
-        question: 'Image R is a frame from an animated film. How close is image X to R in shape, detail, material and painting? 1-10.' },
+      // RIGHT OBJECT (blocks): a yes/no checklist after the evidence, never a 1-10 closeness to rick's painted frame, which
+      // marked our 3D toon down for its style and flipped round its bar (PR #265). colourBox: [x, y, w, h] on refs[0]
+      // where the asset's main colour shows, written by whoever reads the reference; without it the colour is the judges' only
+      object: { refs, judges: OBJECT_JUDGES, colourBox: null,
+        rule: `each question by majority of distinct judges; on ${BLOCKING.join(', ')} a "no" majority fails and no majority either way is unmeasured; ${QUESTIONS.filter(q => !BLOCKING.includes(q)).join(' and ')} are recorded, advisory` },
+      // FITS THE LOOK (advisory until it agrees with Kai on a labelled set): pairwise against our own anchors, both orders.
+      // Which questions block and how many look judges is code (judge.mjs BLOCKING, LOOK_JUDGES), never the sheet
+      look: { anchors: 'an item Kai passed and one he rated worse (accept.mjs --look-anchors)',
+        rule: 'not beaten by the passed anchor and beats the worse one, over both orders' },
       height: size ? { cm: size.cm, pass: [+(size.cm[0] / size.tol).toFixed(1), +(size.cm[1] * size.tol).toFixed(1)], tol: size.tol } : null,
       fits: line.cat === 'handprop' ? { rows: [`hand|<built prop>|adult|hand`], need: 'pass or accepted in kit/compat.json (fits.mjs measures it)' } : null,
       catalog: line.cat === 'prop' ? ['test/unit/stick-props-catalog.test.mjs (height class, pivot, base colour, budget) once imported'] : [],
@@ -113,7 +120,7 @@ export function validateSpec(s, filmDir) {
   if (SIZED.has(s.cat) && !s.size?.cm && s.size?.applies !== false) bad.push(`no real size for '${s.name}': add its kind to REAL_CM with a source`);
   if (!s.style?.palette?.length) bad.push('no bible palette');
   if (!s.licence?.length || s.licence.some(l => !LICENCES.includes(l))) bad.push(`licence must be within ${LICENCES.join(', ')}`);
-  if (!(s.acceptance?.blind?.target > 0) || !s.acceptance.blind.refs?.length) bad.push('no blind acceptance against the reference');
+  if (!(s.acceptance?.object?.judges > 0) || !s.acceptance.object.refs?.length) bad.push('no right-object check against the reference');
   if (SIZED.has(s.cat) && !(s.budget?.tris > 0)) bad.push('no load budget');
   return bad;
 }
