@@ -20,7 +20,7 @@ script-director script.json ──► voice-director: delivery · emphasis · pa
         ▼                                   ▼
    Kai approves (script-approved.json) ──► oneline.mjs --script s.json --voice-format
                                               ├─ voicetake.mjs: the format voice reads the tagged text once
-                                              └─ voiceqa.mjs: seconds · words heard · mood drops (WARN)
+                                              └─ voiceqa.mjs: seconds · words heard · mood drops · warning pitch (WARN)
 ```
 
 ## 1. The contract (per line, beside the script-director fields)
@@ -58,8 +58,8 @@ after the line's tag; v4 takes no SSML break).
    nhiên buồn". The fix kept the words, bridged the beat ("Loudest of all,") and tagged L03 `[excited, grinning]`:
    −1.95 semitones. Checked: `directionWarnings` (WARN), control `test/fixtures/voice-director/drop-L02-L03.json`.
 2. **Rick never drops the warning line's pitch.** The warning ("So he drops the tablecloth and freezes.") is quieter and
-   slower, never lower. Tag it `[hushed, slow]` or `[quiet, slower]`; never `lower`, `deep`, `grave`. Roger still read
-   `[hushed, slow]` 6-8 semitones under the narration: voiceqa warns on it; the next fix is in the tag, not the speed.
+   slower, never lower. Tag it with the warning recipe below; never `lower`, `deep`, `grave`. Roger read `[hushed, slow]`
+   7.84 semitones under L06 and 7.04 under L08 (bulls-r2 approved take): voiceqa's `warning pitch` flags it.
 3. **1-2 narrator-voiced character lines, normal "lầy".** The narrator does the character's voice for one short quoted
    line (`[as the farmer, laughing]`), playful, not a cartoon. Never 0, never 3.
 4. **One emphasis a sentence.** Two capitals in one sentence and v4 shouts the whole sentence.
@@ -75,9 +75,25 @@ Relative to the narration median of the same take (p1q/sd/voice-acting/RESULT.md
 |---|---|---|---|---|
 | narrate | 0 | 0 | 1.0× | `[warm, amused]`, `[brisk, amused]`, `[matter-of-fact]` |
 | escalation | +6 st | +1 dB | 1.08× | `[faster, rising]` (Roger rises only +1 st: push it) |
-| warning | **+5 st**, never under | −1 dB | 0.84× | `[hushed, slow]` (Roger −6 st: the far one) |
+| warning | **+5 st**, never under | −1 dB | 0.84× | none yet: `[hushed, slow]` fell 7.84 st; the recipe below is next |
 | character | +12 st | ≈0 | 1.09× | `[as the farmer, laughing]` |
 | you see | +2 st | 0 | 0.90× | `[slower, knowing]` |
+
+### The warning recipe (Roger eleven_v4)
+
+Rick's warning: **+5 st** over his narration, −1 dB, 0.84× the rate. The tag has to keep the pitch up and take only the
+volume and the speed down:
+
+| Do | Why |
+|---|---|
+| `delivery: "tense, quieter, slower"` | `tense` holds the pitch up; `quieter` takes the volume, `slower` the rate |
+| keep one `emphasis` on the beat word (`freezes`) | the capitals lift that word; never two |
+| never `hushed`, `whispering`, `softly` on a warning | on Roger they turn breathy and fall 6-8 st (bulls-r2 L07) |
+| never `lower`, `deep`, `grave`, `dark` | `directionWarnings` warns before any audio |
+
+After the take, voiceqa's `warning pitch` warns when a warning line sits more than `mood_drop.st` (2) semitones under the
+line before **or** after it. The recipe is not yet measured on a Roger take: the first take with it confirms or changes
+it (L07 proposal: `p1q/sd/exp/r2/L07-proposal.md`).
 
 ## 4. The voice per format
 
@@ -97,17 +113,20 @@ node styles/stick-man/tools/run/oneline.mjs "<topic>" --format ricksclips --scri
 node styles/stick-man/tools/run/voiceqa.mjs films/<slug> --format ricksclips            # again, after a re-take
 ```
 
-`--voice-format` is off by default: without it oneline's voice stage is byte-identical to before (Gemini, then Kokoro).
+`--voice-format` is off by default: without it oneline's voice stage writes exactly what it did before (Gemini, then
+Kokoro; a real run against faked voices in `test/unit/voicedirector.test.mjs`).
 With it: `voicetake.mjs` sends the tagged text once (one call, whole script, no splicing, no speed-up), writes
 `vo/take.mp3`, `vo/vo.wav`, `vo/words.json` (the rows align.py writes, from the provider's character times),
-`vo/take.json` (settings and the bill, no key). Any provider error → oneline logs `voice_format_error` and falls back
+`vo/take.json` (settings and the bill, no key). Any failure (provider, key, the direction.json write) → oneline logs `voice_format_error` and falls back
 to Gemini / Kokoro. Then `voiceqa.mjs` writes `vo/voice-qa.json` and a section of `vo/voice-qa.md`: the take's seconds
 against `target.seconds`, words heard (faster-whisper, ≥ `asr_min_pct`), and each line's narration pitch and loudness
-against the line before (`mood_drop`: 2 semitones, 2 dB; a warning line may be quieter, never lower). Warnings only,
+against the line before (`mood_drop`: 2 semitones, 2 dB), and each warning line's pitch against both neighbours
+(`warning pitch`: at most 2 semitones under either; it may be quieter, never lower). Warnings only,
 for now: Kai's ear is the judge; the numbers point at the line to re-tag.
 
 ## 6. Done means
 
 - `scriptdirector-check.mjs check` PASS, no `mood drop` or `warning` WARN.
-- The take: inside 60-66 s, words heard ≥ 95 %, the mood-drop warnings read and either fixed by a tag or named to Kai.
+- The take: inside 60-66 s, words heard ≥ 95 %, the mood-drop and warning-pitch warnings read and either fixed by a tag
+  or named to Kai.
 - Kai listens on the table-read page and approves; `script-approved.json` holds the script's hash.
