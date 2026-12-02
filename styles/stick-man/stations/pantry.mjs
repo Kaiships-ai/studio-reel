@@ -9,6 +9,8 @@ import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs';
 import { readGltf } from './accept.mjs';
+import { QUESTIONS, objectVerdict, isEvidence } from './judge.mjs';
+const ANSWERS = ['yes', 'no', 'unsure'];
 
 export const ADDED = path.join(HERE, 'pantry.json');
 export const STORE = path.join(HERE, 'accepted');
@@ -47,7 +49,7 @@ export function passed(a, store = STORE) {
   if (!files.every(e => inside(e) && kept(e)) || !V.dailies?.length || !V.refs?.length) return null;
   if (V.source && !kept(V.source)) return null;   // the kit code it was exported from changed: re-accept, a new version
   try { S = readJson(path.resolve(ROOT, V.specCopy.file)); } catch { return null; }
-  if (!S.acceptance?.blind || !(S.acceptance.blind.judges >= 1)) return null;
+  if (!S.acceptance?.object || !(S.acceptance.object.judges >= 1)) return null;
   // every check the sheet asks for is in the verdict and passed (N/A only where the sheet has nothing to hold it to)
   const C = new Map((Array.isArray(V.checks) ? V.checks : []).map(c => [c.name, c.state]));
   if ([...C.values()].some(st => st !== 'PASS' && st !== 'N/A')) return null;
@@ -65,30 +67,35 @@ export function passed(a, store = STORE) {
     if (G.external.length) return null;
     const H = S.acceptance.height?.pass, cm = G.height * 100;
     if (H && !(cm >= H[0] && cm <= H[1])) return null;
+    const Wd = S.acceptance.width?.pass, w = Math.min(G.size[0], G.size[2]) * 100;
+    if (Wd && !(w >= Wd[0] && w <= Wd[1])) return null;
     if (S.budget && !(G.tris <= S.budget.tris && G.bytes <= S.budget.fileKB * 1024)) return null;
   } else if (S.acceptance.height || S.budget) return null;   // a sized sheet needs a measurable file
   if (!S.licence?.includes(V.checks.find(c => c.name === 'licence').value?.licence)) return null;
-  // the reads again: one per judge, on this frame and a kept reference, and they still clear the sheet's bar
-  const reads = countReads(V.reads, V.styleFrame.sha256, new Set(V.refs.map(r => r.sha256))), B = S.acceptance.blind, sc = reads.map(r => r.score);
-  if (sc.length < B.judges || sc.reduce((t, x) => t + x, 0) / sc.length < B.target || Math.min(...sc) < B.target - 2) return null;
+  // the reads again: one per judge, on a kept picture (the style frame or a dailies still) and a kept reference, and the
+  // checklist they answer still passes every question
+  const reads = countReads(V.reads, new Set([V.styleFrame, ...V.dailies].map(e => e.sha256)), new Set(V.refs.map(r => r.sha256)));
+  if (objectVerdict(reads, S.acceptance.object.judges).state !== 'PASS') return null;
   return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
 }
 // the checks a sheet asks for -> [[name, N/A allowed]]: a set has no height and no budget
 export function requiredChecks(S) {
   const sized = S.cat === 'prop' || S.cat === 'handprop', A = S.acceptance || {};
-  const out = [['licence', false], ['styleFrame', false], ['dailies', false], ['blind', false]];
+  const out = [['licence', false], ['styleFrame', false], ['dailies', false], ['object', false]];
   out.push(A.height ? ['height', false] : ['height', !sized || S.size?.applies === false]);
   if (S.budget) out.push(['triangles', false], ['file', false]); else out.push(['budget', !sized]);
+  if (A.width) out.push(['width', false]);
+  if (A.object?.colourBox) out.push(['colour', false]);
   if (A.fits) out.push(['fits', false]);
   for (const m of A.measures || []) out.push([m.name, false]);
   return out;
 }
-// the reads that count: a score 1-10 from a named judge (ids compared trimmed, case-folded) who saw this style frame and
-// one of the sheet's references, one read per judge -> [read]
-export function countReads(reads, frameSha256, refShas) {
-  const seen = new Set(), id = r => `${r.judge ?? ''}`.trim().toLowerCase();
-  return (Array.isArray(reads) ? reads : []).filter(r => r && Number.isFinite(r.score) && r.score >= 1 && r.score <= 10 && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
-    && r.frameSha256 === frameSha256 && refShas.has(r.refSha256) && !seen.has(id(r)) && seen.add(id(r)));
+// the reads that count: a full checklist (every question yes, no or unsure, each after its evidence) from a named judge (ids compared trimmed,
+// case-folded) who saw one of these pictures and one of the sheet's references, one read per judge -> [read]
+export function countReads(reads, frameShas, refShas) {
+  const seen = new Set(), id = r => `${r.judge ?? ''}`.trim().toLowerCase(), frames = frameShas instanceof Set ? frameShas : new Set([frameShas]);
+  return (Array.isArray(reads) ? reads : []).filter(r => r && QUESTIONS.every(q => ANSWERS.includes(r.answers?.[q]) && isEvidence(r.evidence?.[q])) && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
+    && frames.has(r.frameSha256) && refShas.has(r.refSha256) && !seen.has(id(r)) && seen.add(id(r))).map(r => ({ ...r, judge: id(r) }));
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
 export function pantryGrows(before, after) {

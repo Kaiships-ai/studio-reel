@@ -53,7 +53,7 @@ test('controls: a removed or edited row, an edited or deleted kept verdict fail;
 });
 
 test('a changed asset is a new version beside the old one; the old version and its row are untouched', async () => {
-  const S = setup(), o = { frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, dailies: S.dailies, store: S.store };
+  const S = setup(), o = { frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, dailies: S.dailies, store: S.store };
   const V1 = await accept(S.sf, { ...o, asset: S.asset }); assert.equal(V1.state, 'PASS');
   const v1 = path.resolve(ROOT, V1.kept), bytes = fs.readFileSync(v1);
   assert.equal((await accept(S.sf, { ...o, asset: S.asset })).id, V1.id, 'the same file again is the same version');
@@ -70,16 +70,16 @@ test('a changed asset is a new version beside the old one; the old version and i
 
 test('a row whose kit source changed since it was accepted stops counting: re-accept makes the next version', async () => {
   const S = setup(), src = path.join(S.d, 'props.js'); fs.writeFileSync(src, 'export const goblet = 1;\n');
-  const V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, dailies: S.dailies, store: S.store, source: src });
+  const V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, dailies: S.dailies, store: S.store, source: src });
   assert.equal(V.state, 'PASS'); const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0];
   assert.ok(passed(row, S.store)); fs.appendFileSync(src, '// edited\n');
   assert.equal(passed(row, S.store), null, 'the source the asset came from changed');
-  const V2 = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, dailies: S.dailies, store: S.store, source: src });
+  const V2 = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, dailies: S.dailies, store: S.store, source: src });
   assert.match(V2.id, /\/v2$/); assert.ok(passed(JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[1], S.store));
 });
 
 test('review 1 of #263: a kept verdict edited by hand and re-hashed into its row never counts', async () => {
-  const S = setup(), V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, dailies: S.dailies, store: S.store });
+  const S = setup(), V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, dailies: S.dailies, store: S.store });
   assert.equal(V.state, 'PASS');
   const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted), K = JSON.parse(fs.readFileSync(vf, 'utf8'));
   const forge = (edit, rowEdit = r => r) => { const k = structuredClone(K); edit(k); const f = path.join(path.dirname(vf), 'verdict.json'); fs.writeFileSync(f, JSON.stringify(k));
@@ -88,14 +88,15 @@ test('review 1 of #263: a kept verdict edited by hand and re-hashed into its row
   const loose = path.relative(ROOT, S.asset);
   const cases = {
     'only the licence check left': k => { k.checks = k.checks.filter(c => c.name === 'licence'); },
-    'no blind, height or dailies check': k => { k.checks = k.checks.filter(c => !['blind', 'height', 'dailies'].includes(c.name)); },
+    'no object, height or dailies check': k => { k.checks = k.checks.filter(c => !['object', 'height', 'dailies'].includes(c.name)); },
     'height N/A on a sized prop': k => { k.checks.find(c => c.name === 'height').state = 'N/A'; },
     'a licence row for another file': k => { k.checks.find(c => c.name === 'licence').value.sha256 = 'f'.repeat(64); },
     'one judge in three spellings': k => { k.reads = k.reads.map((r, i) => ({ ...r, judge: ['a', 'a ', 'A'][i] })); },
     'reads of another reference': k => { k.reads = k.reads.map(r => ({ ...r, refSha256: 'e'.repeat(64) })); },
     'reads of another frame': k => { k.reads = k.reads.map(r => ({ ...r, frameSha256: 'e'.repeat(64) })); },
-    'reads under the bar': k => { k.reads = k.reads.map(r => ({ ...r, score: 3 })); },
-    'one read more than 2 under the bar, the mean still over it': k => { k.reads = k.reads.map((r, i) => ({ ...r, score: [10, 10, 3][i] })); },
+    'every judge: the wrong main colour': k => { k.reads = k.reads.map(r => ({ ...r, answers: { ...r.answers, colour: 'no' } })); },
+    'two judges of three: the size is off': k => { k.reads = k.reads.map((r, i) => ({ ...r, answers: { ...r.answers, size: i < 2 ? 'no' : 'yes' } })); },
+    'a read with a question dropped': k => { k.reads = k.reads.map(r => { const { size: _, ...answers } = r.answers; return { ...r, answers }; }); },
     'no dailies': k => { k.dailies = []; },
     'no references': k => { k.refs = []; },
     'state not PASS': k => { k.state = 'FAIL'; },
@@ -118,7 +119,7 @@ test('review 1 of #263: a kept verdict edited by hand and re-hashed into its row
 
 test('review 2 of #263: evidence kept anywhere but the store never counts, and a glTF with outside buffers is refused', async () => {
   const S = setup(), elsewhere = path.join(S.d, 'docs-store');
-  const V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: path.join(S.d, 'p2.json'), dailies: S.dailies, store: elsewhere });
+  const V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: path.join(S.d, 'p2.json'), dailies: S.dailies, store: elsewhere });
   assert.equal(V.state, 'PASS');
   const row = JSON.parse(fs.readFileSync(path.join(S.d, 'p2.json'), 'utf8')).items[0];
   assert.ok(passed(row, elsewhere), 'the control: counted against its own store');
@@ -127,8 +128,24 @@ test('review 2 of #263: evidence kept anywhere but the store never counts, and a
   const T = setup(), J = JSON.parse(fs.readFileSync(T.asset, 'utf8')), bin = Buffer.from(J.buffers[0].uri.split(',')[1], 'base64');
   fs.writeFileSync(path.join(path.dirname(T.asset), 'goblet.bin'), bin); J.buffers[0].uri = 'goblet.bin'; fs.writeFileSync(T.asset, JSON.stringify(J));
   T.lic([{ id: 'goblet', sha256: sha(T.asset), licence: 'CC0 1.0' }]);
-  const W = await accept(T.sf, { asset: T.asset, frame: T.frame, blind: T.reads([7, 7, 7]), pantry: T.pantry, dailies: T.dailies, store: T.store });
+  const W = await accept(T.sf, { asset: T.asset, frame: T.frame, reads: T.reads(['yes', 'yes', 'yes']), pantry: T.pantry, dailies: T.dailies, store: T.store });
   assert.equal(W.checks.find(c => c.name === 'asset')?.state, 'FAIL', 'its geometry lives in goblet.bin, which a kept .gltf would not carry');
   assert.equal(fs.existsSync(T.pantry), false);
 });
 
+
+test('review 2 of #265: a kept flat piece still holds its sheet\'s width, measured on the kept file', async () => {
+  const S = setup(), ed = f => { const sp = JSON.parse(fs.readFileSync(S.sf, 'utf8')); f(sp); fs.writeFileSync(S.sf, JSON.stringify(sp)); };
+  ed(sp => { sp.acceptance.height = { pass: [0.8, 3.8] }; sp.acceptance.width = { pass: [144, 500] }; });
+  box(S.asset, 0.02, 1.2); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);
+  const V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, dailies: S.dailies, store: S.store });
+  assert.equal(V.state, 'PASS', JSON.stringify(V.checks));
+  const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted), K = JSON.parse(fs.readFileSync(vf, 'utf8'));
+  const forge = (edit, file) => { const keep = file && fs.readFileSync(file); const k = structuredClone(K); edit(k); fs.writeFileSync(vf, JSON.stringify(k));
+    const ok = passed({ ...row, sha256: sha(vf) }, S.store); fs.writeFileSync(vf, JSON.stringify(K, null, 1) + '\n'); if (file) fs.writeFileSync(file, keep); return ok; };
+  assert.ok(forge(() => {}), 'the control: the same verdict re-hashed counts');
+  assert.equal(forge(k => { k.checks = k.checks.filter(c => c.name !== 'width'); }), null, 'no width check on a sheet with a width');
+  const kept = path.resolve(ROOT, K.asset.file);
+  assert.equal(forge(k => { box(kept, 0.02, 0.6); k.asset.sha256 = sha(kept); k.checks.find(c => c.name === 'licence').value.sha256 = sha(kept); }, kept), null, 'the kept rug swapped for one at half width');
+  assert.equal(forge(k => { box(kept, 0.02, 1.2, 0.3); k.asset.sha256 = sha(kept); k.checks.find(c => c.name === 'licence').value.sha256 = sha(kept); }, kept), null, 'the kept rug swapped for one 240 x 60 cm: the narrower side is its width');
+});
