@@ -8,7 +8,8 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs';
-import { readGltf } from './accept.mjs';
+import { readGltf, builtAsset } from './accept.mjs';
+import os from 'node:os';
 import { QUESTIONS, objectVerdict, isEvidence } from './judge.mjs';
 const ANSWERS = ['yes', 'no', 'unsure'];
 
@@ -38,7 +39,9 @@ const kept = e => e && typeof e.file === 'string' && typeof e.sha256 === 'string
 // came from) is there with its sha256; the licence row names the asset's sha256; the reads come from distinct judges on
 // that frame and those references. What the row is (name, cat, era, words) comes from the kept sheet -> row | null
 // store: the folder kept versions must sit in (stations/accepted/ beside stations/pantry.json)
-export function passed(a, store = STORE) {
+// built: { <place/slug>: builtAsset(...) } measured now for the code-built rows (loadPantry); a code-built row without its
+// measure is not counted
+export function passed(a, store = STORE, built = {}) {
   const f = typeof a.accepted === 'string' && path.resolve(ROOT, a.accepted);
   if (!f || !fs.existsSync(f) || typeof a.sha256 !== 'string' || sha256(f) !== a.sha256) return null;
   let V, S; try { V = readJson(f); } catch { return null; }
@@ -55,7 +58,7 @@ export function passed(a, store = STORE) {
   // every check the sheet asks for is in the verdict and passed (N/A only where the sheet has nothing to hold it to)
   const C = new Map((Array.isArray(V.checks) ? V.checks : []).map(c => [c.name, c.state]));
   if ([...C.values()].some(st => st !== 'PASS' && st !== 'N/A')) return null;
-  for (const [name, na] of requiredChecks(S)) if (!(C.get(name) === 'PASS' || (na && C.get(name) === 'N/A'))) return null;
+  for (const [name, na] of requiredChecks(S, { built: !!V.asset.built })) if (!(C.get(name) === 'PASS' || (na && C.get(name) === 'N/A'))) return null;
   if (C.get('licence') !== 'PASS' || V.checks.find(c => c.name === 'licence').value?.sha256 !== V.asset.sha256) return null;
   // what the kept files are, measured again, never read from the verdict: the frame and dailies are real pictures,
   // assetdoctor said PASS, and the kept asset itself holds the sheet's height and budget
@@ -72,6 +75,16 @@ export function passed(a, store = STORE) {
     const Wd = S.acceptance.width?.pass, w = Math.min(G.size[0], G.size[2]) * 100;
     if (Wd && !(w >= Wd[0] && w <= Wd[1])) return null;
     if (S.budget && !(G.tris <= S.budget.tris && G.bytes <= S.budget.fileKB * 1024)) return null;
+  } else if (V.asset.built) {
+    // a code-built prop: the kit builds it again now, and its drawn geometry must be the one accepted (accept.mjs builtAsset)
+    let K; try { K = readJson(af); } catch { return null; }
+    const B = built[V.asset.built];
+    if (!B || B.error || B.outside || K.built !== V.asset.built || B.G.geometry !== K.geometry) return null;
+    const H = S.acceptance.height?.pass, cm = B.G.height * 100;
+    if (H && !(cm >= H[0] && cm <= H[1])) return null;
+    const Wd = S.acceptance.width?.pass, w = Math.min(B.G.size[0], B.G.size[2]) * 100;
+    if (Wd && !(w >= Wd[0] && w <= Wd[1])) return null;
+    if (S.budget && !(B.G.tris <= S.budget.tris)) return null;
   } else if (S.acceptance.height || S.budget) return null;   // a sized sheet needs a measurable file
   if (!S.licence?.includes(V.checks.find(c => c.name === 'licence').value?.licence)) return null;
   // the reads again: one per judge, on a kept picture (the style frame or a dailies still) and a kept reference, and the
@@ -81,11 +94,12 @@ export function passed(a, store = STORE) {
   return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
 }
 // the checks a sheet asks for -> [[name, N/A allowed]]: a set has no height and no budget
-export function requiredChecks(S) {
+// built: a code-built prop, which has no file to weigh (its file check is N/A)
+export function requiredChecks(S, { built = false } = {}) {
   const sized = S.cat === 'prop' || S.cat === 'handprop', A = S.acceptance || {};
   const out = [['licence', false], ['styleFrame', false], ['dailies', false], ['object', false]];
   out.push(A.height ? ['height', false] : ['height', !sized || S.size?.applies === false]);
-  if (S.budget) out.push(['triangles', false], ['file', false]); else out.push(['budget', !sized]);
+  if (S.budget) out.push(['triangles', false], ['file', built]); else out.push(['budget', !sized]);
   if (A.width) out.push(['width', false]);
   if (A.object?.colourBox) out.push(['colour', false]);
   if (A.fits) out.push(['fits', false]);
@@ -158,6 +172,10 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   if (cast.includes('export function contactTex')) rows.push({ id: 'look/contact', cat: 'look', name: 'contact shadow blob', words: words('contact shadow'), era: 'any', accepted: null, from: 'engine/cast.js contactTex' });
   if (look.includes('castShadow = true')) rows.push({ id: 'light/sun', cat: 'light', name: 'key light with shadow', words: words('key fill sun moon moonlight daylight backlight rim top front light'), era: 'any', accepted: 'engine/look.js', from: 'engine/look.js sun' });
   // station 5: every asset accept.mjs passed
-  if (fs.existsSync(added)) for (const a of readJson(added).items) { const r = passed(a, path.join(path.dirname(added), 'accepted')); if (r && !rows.some(x => x.id === r.id)) rows.push({ ...r, from: path.relative(KIT, added) }); }
+  // a code-built row is measured from the kit build now (accept.mjs builtAsset), before passed() compares it
+  const items = fs.existsSync(added) ? readJson(added).items : [], built = {};
+  for (const a of items) { let n = null; try { n = readJson(path.resolve(ROOT, a.accepted)).asset?.built; } catch { /* passed() refuses it */ }
+    if (typeof n === 'string' && !(n in built)) { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pantry-built-')); built[n] = await builtAsset(n, tmp); fs.rmSync(tmp, { recursive: true, force: true }); } }
+  for (const a of items) { const r = passed(a, path.join(path.dirname(added), 'accepted'), built); if (r && !rows.some(x => x.id === r.id)) rows.push({ ...r, from: path.relative(KIT, added) }); }
   return rows;
 }

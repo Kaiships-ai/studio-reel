@@ -23,7 +23,7 @@ test('spec sheet: refs, real size, palette, budget, licence, blind target', () =
   assert.deepEqual(spec.refs, ['refs/S2_m.jpg']);
   assert.deepEqual(spec.size.cm, [14, 25]); assert.equal(spec.size.tol, SIZE_TOL);
   assert.deepEqual(spec.acceptance.height.pass, [+(14 / SIZE_TOL).toFixed(1), +(25 * SIZE_TOL).toFixed(1)]);
-  assert.equal(spec.budget.tris, BUDGET.small); assert.equal(spec.budget.fileKB, 400);
+  assert.equal(spec.budget.tris, BUDGET.tris); assert.equal(spec.budget.tris, 6000); assert.equal(spec.budget.fileKB, 400);
   assert.deepEqual(spec.licence, ['CC0 1.0', 'own']);
   assert.equal(spec.acceptance.styleFrame.with, 'king');
   assert.equal(spec.style.palette[0].colours[0], '#574235');

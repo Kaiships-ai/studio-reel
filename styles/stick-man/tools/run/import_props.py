@@ -9,7 +9,7 @@
 # (photo textures sampled over the face, one colour per flat panel, times the factor and vertex colour), the colours are
 # clustered into <= 8 flat materials (near ones merged), then clamped (max channel <= 0.90 sRGB, never pure black; near black
 # only on BLACK). A texture is kept only where the picture IS the
-# prop (KEEP_TEX, <= 256 px JPEG). Decimated to the budget (small <= 2k tris, furniture <= 6k, vehicles/large <= 10k).
+# prop (KEEP_TEX, <= 256 px JPEG). Decimated to the targets in tools/gates/props.limits.json (decimate: small, furniture, large).
 # Writes <out>/<place>/<slug>.glb, <out>/manifest.json (merged across calls) and <out>/LICENSES.md.
 import bpy, bmesh, sys, os, json, re, math, time
 import numpy as np
@@ -144,11 +144,17 @@ def target(it):
     v = [float(x) for x in re.findall(r'\d+(?:\.\d+)?', it['size_m'])[:3]]
     return v, ('Poly Haven' if it['source'] == 'Poly Haven' else 'estimate (list)')
 
+# decimation targets by size, from the kit's one budget file (tools/gates/props.limits.json, pinned by ledger.mjs);
+# a prop's own budget there (propTris) is the cap every import stays under, BUDGET overrides included
+LIMITS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'gates', 'props.limits.json')))
+DEC = LIMITS['decimate']
+assert all(v <= LIMITS['propTris'] for v in BUDGET.values()), 'an import BUDGET override over propTris (props.limits.json)'
+
 def budget(it, size):
     m = max(size)
-    if (VEHICLE.search(it['name']) and 'hand' not in it['name'].lower()) or (m >= 4.0 and min(size) >= 1.0): return 5000, 'vehicle/large'
-    if m <= 0.6: return 800, 'small'
-    return 3000, 'furniture'
+    if (VEHICLE.search(it['name']) and 'hand' not in it['name'].lower()) or (m >= 4.0 and min(size) >= 1.0): return DEC['large'], 'vehicle/large'
+    if m <= DEC['smallMaxM']: return DEC['small'], 'small'
+    return DEC['furniture'], 'furniture'
 
 # real-world height ranges (m) by name: the sanity pass flags a prop outside its range (orchestrator 25/11)
 REAL_H = [(r'\btable lamp\b', 0.3, 0.7), (r'\b(dining |kitchen )?table\b', 0.70, 0.80), (r'\bdesk\b(?! (chair|fan))', 0.70, 0.80),

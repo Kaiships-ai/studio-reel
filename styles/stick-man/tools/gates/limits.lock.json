@@ -2,7 +2,8 @@
  "note": "Written by ledger.mjs --write, never by hand. Values are judged against this file as it is on the base branch: a tighter value passes, a looser one needs a row by Kai in limits.approvals.json.",
  "files": [
   "styles/stick-man/tools/gates/handgrip.limits.json",
-  "styles/stick-man/kit/compat-limits.json"
+  "styles/stick-man/kit/compat-limits.json",
+  "styles/stick-man/tools/gates/props.limits.json"
  ],
  "limits": {
   "compat-limits.json#/accepted/clips/Move_CarryBag_Walk_Loop/body": {
@@ -260,6 +261,46 @@
   "handgrip.limits.json#/control/must": {
    "looser": "any",
    "value": "fail"
+  },
+  "props.limits.json#/decimate/furniture": {
+   "looser": "higher",
+   "value": 3000
+  },
+  "props.limits.json#/decimate/large": {
+   "looser": "higher",
+   "value": 5000
+  },
+  "props.limits.json#/decimate/small": {
+   "looser": "higher",
+   "value": 800
+  },
+  "props.limits.json#/decimate/smallMaxM": {
+   "looser": "lower",
+   "value": 0.6
+  },
+  "props.limits.json#/fileBytes": {
+   "looser": "higher",
+   "value": 409600
+  },
+  "props.limits.json#/propTris": {
+   "looser": "higher",
+   "value": 6000
+  },
+  "props.limits.json#/shelfTris": {
+   "looser": "higher",
+   "value": 3000
+  },
+  "props.limits.json#/shelves/0": {
+   "looser": "any",
+   "value": "supermarket/shelf-stocked"
+  },
+  "props.limits.json#/shelves/1": {
+   "looser": "any",
+   "value": "supermarket/shelf-end-cap"
+  },
+  "props.limits.json#/totalBytes": {
+   "looser": "higher",
+   "value": 15728640
   },
   "rules/brightness.json#/on": {
    "looser": "off",

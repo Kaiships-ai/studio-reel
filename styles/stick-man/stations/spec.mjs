@@ -4,7 +4,7 @@
 //   node styles/stick-man/stations/spec.mjs films/<name> [--order <json>] [--only M06,M08]
 //   -> films/<name>/specs/<line id>.json + specs/INDEX.json; exit 1 when a sheet fails validateSpec
 import fs from 'node:fs'; import path from 'node:path';
-import { ROOT, readJson, core } from './lib.mjs';
+import { ROOT, KIT, readJson, core } from './lib.mjs';
 import { readBible } from './breakdown.mjs';
 import { SIZE_TOL } from '../kit/props/sizes.js';
 import { QUESTIONS, BLOCKING, OBJECT_JUDGES } from './judge.mjs';
@@ -60,9 +60,13 @@ export const REAL_CM = {
 };
 // far pieces and ground: judged by scale in the style frame, never by a height
 export const BACKDROP = new Set('moon sun mountain farm field city rooftop roof castle army bird road path verge debris cloud palace track medallion pattern'.split(' '));
-// kit budgets (tools/run/import_props.py budget(): small <= 0.6 m 800 tris, furniture 3000, large 5000; one .glb <= 400 KB,
-// test/unit/stick-props-catalog.test.mjs). Never loosened here: a close-up hero that cannot fit says so on its sheet.
-export const BUDGET = { small: 800, furniture: 3000, large: 5000, fileKB: 400 };
+// the kit's load budget, one copy for the sheet, assetdoctor and the make-prop skill: tools/gates/props.limits.json (pinned by
+// ledger.mjs). Every prop, code-built or a .glb, holds propTris; a .glb file holds fileBytes. The importer's per-size
+// decimation targets in the same file are for downloads, never a sheet's budget (sp-experiment 02/12: the sheet said 800
+// for a small prop while the doctor said 6000, and 11 of 15 props failed a number their builders never saw)
+export const BUDGET_FILE = path.join(KIT, 'tools/gates/props.limits.json');
+const L = readJson(BUDGET_FILE);
+export const BUDGET = Object.freeze({ tris: L.propTris, fileKB: L.fileBytes / 1024 });
 export const LICENCES = ['CC0 1.0', 'own'];
 export const SIZED = new Set(['prop', 'handprop']);
 const sized = l => SIZED.has(l.cat) && !(core(l.name).some(w => BACKDROP.has(w)) && !sizeOf(l.name));
@@ -72,14 +76,13 @@ export function sizeOf(name) {
   for (const [k, v] of Object.entries(REAL_CM)) { const kw = k.split(' '); if (kw.every(w => c.includes(w)) && (!best || kw.length > best[0].split(' ').length)) best = [k, v]; }
   return best ? { kind: best[0], cm: best[1].slice(0, 2), source: best[1][2], tol: SIZE_TOL } : null;
 }
-const budgetOf = size => { const hi = size?.cm[1] ?? 0; return hi <= 60 ? ['small', BUDGET.small] : hi >= 400 ? ['large', BUDGET.large] : ['furniture', BUDGET.furniture]; };
 
 export function specOf(line, { filmDir, bible, storyboard, era }) {
   const shots = storyboard.shots.filter(s => line.shots.includes(s.id));
   const refs = shots.flatMap(s => ['m', 'a', 'z'].map(k => (s.panels || []).find(p => p.endsWith(`_${k}.jpg`))).filter(Boolean)).map(p => {
     const inFilm = path.join(filmDir, 'refs', path.basename(p)); return path.relative(filmDir, fs.existsSync(inFilm) ? inFilm : path.resolve(filmDir, p)); });
   const pal = bible.palette.filter(p => p.shots.some(id => line.shots.includes(id)));
-  const S = sized(line), size = S ? sizeOf(line.name) : null, [bclass, tris] = budgetOf(size);
+  const S = sized(line), size = S ? sizeOf(line.name) : null;
   const who = shots.flatMap(s => s.cast || []).map(c => c.split('(')[0].trim())[0] || 'an adult s2 figure, for scale';
   const look = (bible.place.match(/[^.]*\b(drawn|painting|ink)\b[^.]*\./gi) || []).map(s => s.trim());
   return {
@@ -89,7 +92,7 @@ export function specOf(line, { filmDir, bible, storyboard, era }) {
     size: S ? size : { applies: false, why: SIZED.has(line.cat) ? 'a far piece or ground: its scale is judged in the style frame' : `a ${line.cat} need has no real height; its scale is judged in the style frame` },
     style: { look, palette: (pal.length ? pal : bible.palette).map(p => ({ where: p.where, colours: p.colours })), rules: bible.rules },
     detail: line.detail,
-    budget: SIZED.has(line.cat) ? { class: bclass, tris, fileKB: BUDGET.fileKB, closeUp: shots.some(s => /^(CU|ECU|MCU|INSERT)$/i.test(s.size)) && line.hero
+    budget: SIZED.has(line.cat) ? { tris: BUDGET.tris, fileKB: BUDGET.fileKB, from: path.relative(ROOT, BUDGET_FILE), closeUp: shots.some(s => /^(CU|ECU|MCU|INSERT)$/i.test(s.size)) && line.hero
       ? 'seen in close-up as the hero: the kit budget may not hold its detail; a bigger budget is a Kai call, never taken here' : null } : null,
     licence: LICENCES,
     acceptance: {

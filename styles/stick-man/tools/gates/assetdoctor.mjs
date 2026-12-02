@@ -83,10 +83,11 @@ export const CONDITIONS = [
       if (r.v.licence !== row.licence) return fail('the manifest\'s licence is not the row\'s');
       if (r.v.source_url !== row.source_url) return fail('the manifest\'s source_url is not the row\'s');
       return pass(`${row.licence}, ${row.source}`); } },
-  { id: 'budget', what: `load budget: a .glb <= ${BUDGET.fileBytes / 1024} KB, a built prop <= ${BUDGET.builtTris} triangles, assets/props <= ${BUDGET.totalBytes / 2 ** 20} MB`, code: 'lib/propmeasure.mjs BUDGET',
+  { id: 'budget', what: `load budget: a prop (code-built or .glb) <= ${BUDGET.propTris} triangles, a .glb <= ${BUDGET.fileBytes / 1024} KB, assets/props <= ${BUDGET.totalBytes / 2 ** 20} MB`, code: 'props.limits.json via lib/propmeasure.mjs BUDGET',
     check: r => { if (r.total > BUDGET.totalBytes) return fail(`assets/props ${(r.total / 2 ** 20).toFixed(1)} MB`);
-      if (r.src === 'glb') return verdict(r.bytes > BUDGET.fileBytes && `${(r.bytes / 1024).toFixed(0)} KB`, `${(r.bytes / 1024).toFixed(0)} KB`);
-      const cap = BUDGET.shelves.includes(r.name) ? BUDGET.shelfTris : BUDGET.builtTris; return verdict(r.m.tris > cap && `${r.m.tris} triangles > ${cap}`, `${r.m.tris} triangles <= ${cap}`); } },
+      if (r.src === 'glb' && r.bytes > BUDGET.fileBytes) return fail(`${(r.bytes / 1024).toFixed(0)} KB`);
+      const cap = BUDGET.shelves.includes(r.name) ? BUDGET.shelfTris : BUDGET.propTris, kb = r.src === 'glb' ? `, ${(r.bytes / 1024).toFixed(0)} KB` : '';
+      return verdict(r.m.tris > cap && `${r.m.tris} triangles > ${cap}`, `${r.m.tris} triangles <= ${cap}${kb}`); } },
   { id: 'collide', what: 'few solid boxes (the parts caps) and its surface inside them (97 %, seats aside)', code: 'lib/propmeasure.mjs boxFault on kit/props/collide.js propBoxes',
     check: async r => { if (!r.boxes) return UN('not placed'); if (!r.boxes.C.length) return NA('no solid boxes (lies flat, hangs, or is too thin to be a solid)');
       const f = await boxFault(r.name, r.boxes); return verdict(f, `${r.boxes.C.length} boxes${r.boxes.C.some(b => b.grace > 0) ? ' (a seat)' : ', its surface inside'}`); } },
@@ -181,7 +182,8 @@ export const CONTROLS = {
   budget: [
     { base: 'supermarket/shelf-stocked', why: 'a stocked shelf one triangle over BUDGET.shelfTris', expect: new RegExp(`triangles > ${BUDGET.shelfTris}$`), make: r => ({ ...r, m: { ...r.m, tris: BUDGET.shelfTris + 1 } }) },
     { base: 'street/bench', why: 'a .glb one byte over BUDGET.fileBytes', expect: /KB$/, make: r => ({ ...r, bytes: BUDGET.fileBytes + 1 }) },
-    { base: 'hospital/iv-stand', why: 'a built prop one triangle over BUDGET.builtTris', expect: /triangles >/, make: r => ({ ...r, m: { ...r.m, tris: BUDGET.builtTris + 1 } }) },
+    { base: 'hospital/iv-stand', why: 'a built prop one triangle over BUDGET.propTris', expect: /triangles >/, make: r => ({ ...r, m: { ...r.m, tris: BUDGET.propTris + 1 } }) },
+    { base: 'street/bench', why: 'a .glb one triangle over BUDGET.propTris', expect: /triangles >/, make: r => ({ ...r, m: { ...r.m, tris: BUDGET.propTris + 1 } }) },
     { base: 'street/bench', why: 'assets/props one byte over BUDGET.totalBytes', expect: /assets\/props .* MB/, make: r => ({ ...r, total: BUDGET.totalBytes + 1 }) },
   ],
   collide: [

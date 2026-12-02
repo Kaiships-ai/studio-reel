@@ -1,0 +1,12 @@
+{
+ "about": "The kit prop load budget, one copy (sp-accept-fix 02/12): lib/propmeasure.mjs BUDGET (assetdoctor, the catalog test), station 5's spec sheet (spec.mjs, read by accept.mjs) and tools/run/import_props.py (decimation targets) read it. Pinned by ledger.mjs: raising a number loosens it and needs Kai's row in limits.approvals.json.",
+ "totalBytes": 15728640,
+ "fileBytes": 409600,
+ "propTris": 6000,
+ "shelfTris": 3000,
+ "shelves": ["supermarket/shelf-stocked", "supermarket/shelf-end-cap"],
+ "decimate": {
+  "why": "what import_props.py decimates a downloaded CC0 model to, by its longest side (small <= smallMaxM, large: a vehicle or >= 4 m); a target for the download, never the prop's acceptance budget (propTris)",
+  "small": 800, "furniture": 3000, "large": 5000, "smallMaxM": 0.6
+ }
+}

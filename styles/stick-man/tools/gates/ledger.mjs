@@ -1,6 +1,6 @@
-// The limit ledger (C1 lesson #208 r3: "GAP_CM 2.4 passes all tests"): every limit in handgrip.limits.json and
-// kit/compat-limits.json is pinned in limits.lock.json. The values are judged against the lock as it is on the base
-// branch (the merge base with origin/<GITHUB_BASE_REF> in CI, origin/main otherwise; before the lock existed there, the
+// The limit ledger (C1 lesson #208 r3: "GAP_CM 2.4 passes all tests"): every limit in handgrip.limits.json,
+// kit/compat-limits.json and props.limits.json (the kit prop load budget) is pinned in limits.lock.json. The values are
+// judged against the lock as it is on the base branch (the merge base with origin/<GITHUB_BASE_REF> in CI, origin/main otherwise; before the lock existed there, the
 // base's limits files), never against the lock in the working tree, so editing a limit and its lock together does not
 // pass. A limit may get tighter; loosening it (or dropping it, or changing a limit that has no tighter side, or adding an
 // accepted clip or face) needs a row { limit, from, to, page, by: 'Kai' } in limits.approvals.json, `page` being the
@@ -25,7 +25,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 export const LOCK_REL = 'styles/stick-man/tools/gates/limits.lock.json';
 export const LOCK = path.join(HERE, 'limits.lock.json'), APPROVALS = path.join(HERE, 'limits.approvals.json');
 // the limits files the ledger covers, repo relative
-export const FILES = Object.freeze(['styles/stick-man/tools/gates/handgrip.limits.json', 'styles/stick-man/kit/compat-limits.json']);
+export const FILES = Object.freeze(['styles/stick-man/tools/gates/handgrip.limits.json', 'styles/stick-man/kit/compat-limits.json', 'styles/stick-man/tools/gates/props.limits.json']);
 export const RULES_REL = 'styles/stick-man/rules';
 const PROSE = new Set(['about', 'why', 'from', 'frames']);
 const SWITCH = /^rules\/[a-z0-9-]+\.json#\/on$/;
@@ -37,6 +37,10 @@ export const LOOSER = Object.freeze({
   'compat-limits.json#/clip/TORSO_MM': 'higher', 'compat-limits.json#/clip/ARM_IN': 'higher',
   'compat-limits.json#/clip/AREA/0': 'lower', 'compat-limits.json#/clip/AREA/1': 'higher',
   'compat-limits.json#/mark/cover': 'higher',
+  // the prop load budget: more bytes or triangles let a heavier prop pass
+  'props.limits.json#/totalBytes': 'higher', 'props.limits.json#/fileBytes': 'higher', 'props.limits.json#/propTris': 'higher',
+  'props.limits.json#/shelfTris': 'higher', 'props.limits.json#/decimate/small': 'higher', 'props.limits.json#/decimate/furniture': 'higher',
+  'props.limits.json#/decimate/large': 'higher', 'props.limits.json#/decimate/smallMaxM': 'lower',
 });
 // a new limit under these grows what passes (an accepted clip, an approved face): it is a loosening too
 const GROWS = ['compat-limits.json#/accepted/', 'compat-limits.json#/face/approved/'];
