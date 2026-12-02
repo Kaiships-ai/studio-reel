@@ -18,6 +18,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   word, else the middle one): the feeling comes from the line's `delivery`, else its `expr`; it gives a face, a face-on motion-lib clip
   and a head mark as beats (marks hold `MIN_HOLD` frames, `engine/expressions.js`), and sets `headMarks: 'bold'`. A line with no aligned
   word is skipped and logged in `acting` (`skipped`). Layer off, the build is main's byte for byte.
+- Reused take: `--take <take.mp3>` (its `<take>-timeline.json` beside it; `voicetake.mjs` `reuseTake`) is the film's voice
+  with no provider call and no `.env`: the take's lines must be the script's word for word, and the take the script's approval
+  names; `mix.py` clips each word span to the decoded wav (a provider's last word may end past it).
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
