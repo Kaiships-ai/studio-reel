@@ -1,0 +1,115 @@
+{
+ "id": "M04-cape",
+ "name": "red cape",
+ "cat": "prop",
+ "status": "missing",
+ "why": "nothing in the pantry is called a 'red cape'",
+ "shots": [
+  "SH030",
+  "SH050",
+  "SH080",
+  "SH110"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/red-cape_m.jpg",
+  "refs/bull_m.jpg",
+  "refs/red-cape_m.jpg",
+  "refs/red-cape_m.jpg"
+ ],
+ "size": {
+  "kind": "cape",
+  "cm": [
+   80,
+   120
+  ],
+  "source": "the red muleta of the last act, about 90 x 50 cm on its stick",
+  "tol": 1.25
+ },
+ "style": {
+  "look": [],
+  "palette": [
+   {
+    "where": "SH030",
+    "colours": [
+     "#5d5563"
+    ]
+   },
+   {
+    "where": "SH050",
+    "colours": [
+     "#686270"
+    ]
+   },
+   {
+    "where": "SH080",
+    "colours": [
+     "#66606f"
+    ]
+   },
+   {
+    "where": "SH110",
+    "colours": [
+     "#6c6369"
+    ]
+   }
+  ],
+  "rules": ""
+ },
+ "detail": [],
+ "budget": {
+  "tris": 6000,
+  "fileKB": 400,
+  "from": "styles/stick-man/tools/gates/props.limits.json",
+  "closeUp": null
+ },
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "SH030: undefined",
+    "SH050: undefined",
+    "SH080: undefined",
+    "SH110: undefined"
+   ],
+   "frame": "720x1280, the shot's camera, the real figure beside the asset"
+  },
+  "object": {
+   "refs": [
+    "refs/red-cape_m.jpg",
+    "refs/bull_m.jpg",
+    "refs/red-cape_m.jpg",
+    "refs/red-cape_m.jpg"
+   ],
+   "judges": 3,
+   "colourBox": null,
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  },
+  "look": {
+   "anchors": "an item Kai passed and one he rated worse (accept.mjs --look-anchors)",
+   "rule": "not beaten by the passed anchor and beats the worse one, over both orders"
+  },
+  "height": {
+   "cm": [
+    80,
+    120
+   ],
+   "pass": [
+    64,
+    150
+   ],
+   "tol": 1.25
+  },
+  "fits": null,
+  "catalog": [
+   "test/unit/stick-props-catalog.test.mjs (height class, pivot, base colour, budget) once imported"
+  ],
+  "measures": []
+ }
+}

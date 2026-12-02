@@ -1,0 +1,37 @@
+{
+ "started": "2026-12-02T18:03:55.111Z",
+ "steps": [
+  {
+   "name": "claude-probe-1",
+   "exit": 0,
+   "s": 4.3,
+   "out": "{\"duration_api_ms\":2399,\"stop_reason\":\"end_turn\",\"session_id\":\"1d9fa723-bbcc-4647-9c33-21e1c5c7039c\",\"total_cost_usd\":0.00729266,\"usage\":{\"input_tokens\":2,\"cache_creation_input_tokens\":34613,\"cache_re"
+  },
+  {
+   "name": "oneline",
+   "exit": 2,
+   "signal": null,
+   "s": 521.6
+  },
+  {
+   "name": "framecheck",
+   "exit": 1,
+   "signal": null,
+   "s": 0.2
+  },
+  {
+   "name": "voidgate",
+   "exit": 0,
+   "signal": null,
+   "s": 44.3
+  },
+  {
+   "name": "layergate",
+   "exit": 1,
+   "signal": null,
+   "s": 44.1
+  }
+ ],
+ "claude_cli": "2.1.333 (Claude Code)",
+ "ended": "2026-12-02T18:14:09.691Z"
+}

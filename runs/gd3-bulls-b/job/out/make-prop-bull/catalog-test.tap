@@ -1,0 +1,606 @@
+TAP version 13
+# Subtest: catalog: every manifest entry has a file that parses and holds the manifest triangles and bounds
+ok 1 - catalog: every manifest entry has a file that parses and holds the manifest triangles and bounds
+  ---
+  duration_ms: 32.540083
+  type: 'test'
+  ...
+# Subtest: catalog: every code-built item of the prop list is built, in its place; replaced models stay out
+ok 2 - catalog: every code-built item of the prop list is built, in its place; replaced models stay out
+  ---
+  duration_ms: 0.791291
+  type: 'test'
+  ...
+# Subtest: catalog: catalog() lists every prop with place, size, tris and source; an unknown name throws with close matches
+not ok 3 - catalog: catalog() lists every prop with place, size, tris and source; an unknown name throws with close matches
+  ---
+  duration_ms: 8717.556291
+  type: 'test'
+  location: '/Users/kienbeovl/studio-reel-pro-jobs/gpu-0/test/unit/stick-props-catalog.test.mjs:57:1'
+  failureType: 'testCodeFailure'
+  error: 'gd3/bull'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: 'gd3/bull'
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file:///Users/kienbeovl/studio-reel-pro-jobs/gpu-0/test/unit/stick-props-catalog.test.mjs:60:31)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: catalog: every prop stands at a real height, its pivot on the floor at its bottom centre
+ok 4 - catalog: every prop stands at a real height, its pivot on the floor at its bottom centre
+  ---
+  duration_ms: 1111.512625
+  type: 'test'
+  ...
+# Subtest: catalog: a prop twice or half its size is outside its class, but for what comes in any size
+ok 5 - catalog: a prop twice or half its size is outside its class, but for what comes in any size
+  ---
+  duration_ms: 136.125375
+  type: 'test'
+  ...
+# Subtest: catalog: every prop stands the way the real thing does (PROP_POSE: upright, front, handle, flat)
+ok 6 - catalog: every prop stands the way the real thing does (PROP_POSE: upright, front, handle, flat)
+  ---
+  duration_ms: 59.382417
+  type: 'test'
+  ...
+# Subtest: catalog: no base colour near black unless the real thing is black (BLACK_OK)
+ok 7 - catalog: no base colour near black unless the real thing is black (BLACK_OK)
+  ---
+  duration_ms: 134.616333
+  type: 'test'
+  ...
+# Subtest: catalog: no prop is too dark as a whole (area-weighted luminance, DARK.ok by name)
+ok 8 - catalog: no prop is too dark as a whole (area-weighted luminance, DARK.ok by name)
+  ---
+  duration_ms: 129.4735
+  type: 'test'
+  ...
+# Subtest: catalog: no prop has a large black part (the share of its area under DARK.black)
+ok 9 - catalog: no prop has a large black part (the share of its area under DARK.black)
+  ---
+  duration_ms: 153.4485
+  type: 'test'
+  ...
+# Subtest: catalog: every prop faces the front (FRONT, measured) or says why it has none (NO_FRONT, measured too)
+ok 10 - catalog: every prop faces the front (FRONT, measured) or says why it has none (NO_FRONT, measured too)
+  ---
+  duration_ms: 305.364666
+  type: 'test'
+  ...
+# Subtest: catalog: no red cross: the first aid kit is a white cross on green
+ok 11 - catalog: no red cross: the first aid kit is a white cross on green
+  ---
+  duration_ms: 73.260667
+  type: 'test'
+  ...
+# Subtest: catalog: what the importer imports is tracked (assets/props/list.json): every .glb has its row, its licence is the row's, CC0
+ok 12 - catalog: what the importer imports is tracked (assets/props/list.json): every .glb has its row, its licence is the row's, CC0
+  ---
+  duration_ms: 1.14675
+  type: 'test'
+  ...
+# Subtest: catalog: no flat panel is split along its diagonal in two colours
+ok 13 - catalog: no flat panel is split along its diagonal in two colours
+  ---
+  duration_ms: 121.237291
+  type: 'test'
+  ...
+# Subtest: catalog: the wall clock reads 11:59: 12 marks, the hour hand just before 12, the minute hand at 59
+ok 14 - catalog: the wall clock reads 11:59: 12 marks, the hour hand just before 12, the minute hand at 59
+  ---
+  duration_ms: 0.48975
+  type: 'test'
+  ...
+# Subtest: catalog: docs/PROPS.md lists the catalog: every name, every count
+not ok 15 - catalog: docs/PROPS.md lists the catalog: every name, every count
+  ---
+  duration_ms: 2.720083
+  type: 'test'
+  location: '/Users/kienbeovl/studio-reel-pro-jobs/gpu-0/test/unit/stick-props-catalog.test.mjs:177:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    ... Skipped lines
+    
+      {
+        'care-home': [
+          'armchair',
+          'coffee-cart',
+          'cup-tea*',
+    ...
+        ],
+    -   gd3: [
+    -     'bull*'
+    -   ],
+        hall: [
+          'arcade*',
+          'ball*',
+          'banner*',
+          'brazier*',
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    arena:
+      0: 'concert-stage'
+      1: 'mic'
+      2: 'screen-rig'
+      3: 'speaker'
+      4: 'spotlight'
+      5: 'stage'
+    care-home:
+      0: 'armchair'
+      1: 'coffee-cart'
+      2: 'cup-tea*'
+      3: 'fancy-picture-frame*'
+      4: 'fire-door*'
+      5: 'lamp-round-floor'
+      6: 'lounge-chair'
+      7: 'memory-box*'
+      8: 'night-stand'
+      9: 'rockingchair'
+      10: 'rug-round'
+      11: 'serving-hatch*'
+      12: 'tea-set'
+      13: 'vintage-crutches'
+      14: 'walking-frame*'
+      15: 'wall-clock*'
+    castle:
+      0: 'dragon-head*'
+      1: 'goblet*'
+      2: 'throne*'
+    freeze:
+      0: 'bicycle*'
+      1: 'bistro-chair*'
+      2: 'doormat*'
+      3: 'pocket-watch*'
+    gd3:
+      0: 'bull*'
+    hall:
+      0: 'arcade*'
+      1: 'ball*'
+      2: 'banner*'
+      3: 'brazier*'
+      4: 'candelabrum*'
+      5: 'carpet*'
+      6: 'column*'
+      7: 'cooking-pot*'
+      8: 'curtain*'
+      9: 'debris*'
+      10: 'door*'
+      11: 'frog*'
+      12: 'iron-rod*'
+      13: 'jar*'
+      14: 'lattice-window*'
+      15: 'long-table*'
+      16: 'pendulum*'
+      17: 'roast*'
+      18: 'rose-window*'
+      19: 'statue*'
+      20: 'stone-wall*'
+      21: 'torch*'
+      22: 'wall-hanging*'
+      23: 'wine-bowl*'
+    hospital:
+      0: 'bassinet*'
+      1: 'bed-rail*'
+      2: 'bed-single'
+      3: 'bed-twin'
+      4: 'blind*'
+      5: 'clipboard*'
+      6: 'double-door*'
+      7: 'first-aid-kit'
+      8: 'gurney*'
+      9: 'industrial-storage-cart'
+      10: 'iv-stand*'
+      11: 'medical-box'
+      12: 'monitor'
+      13: 'monitor-stand*'
+      14: 'privacy-curtain*'
+      15: 'sanitiser*'
+      16: 'sign-hospital'
+      17: 'tool-cart'
+      18: 'wet-floor-sign'
+      19: 'wheelchair'
+    kitchen-home:
+      0: 'bottle-rack*'
+      1: 'calendar*'
+      2: 'chair'
+      3: 'dishrack*'
+      4: 'high-chair*'
+      5: 'kettle'
+      6: 'kitchen-fridge'
+      7: 'kitchen-microwave'
+      8: 'kitchen-sink*'
+      9: 'kitchen-stove'
+      10: 'pan*'
+      11: 'radio'
+      12: 'sauce-pan'
+      13: 'sofa'
+      14: 'steriliser*'
+      15: 'stock-pot*'
+      16: 'table'
+      17: 'table-lamp'
+      18: 'toaster*'
+      19: 'tv*'
+      20: 'washing-machine'
+      21: 'water-bottle'
+      22: 'wicker-basket-2'
+    lab:
+      0: 'bio-cabinet*'
+      1: 'bunsen-burner*'
+      2: 'chemistry-set'
+      3: 'eyewash*'
+      4: 'gantry*'
+      5: 'incubator*'
+      6: 'industrial-microscope'
+      7: 'jars'
+      8: 'korean-fire-extinguisher'
+      9: 'lab-bench*'
+      10: 'measuring-cup'
+      11: 'potion-bottle'
+      12: 'propane-tank'
+      13: 'stool'
+      14: 'tripod-stand'
+      15: 'vintage-microscope'
+    misc:
+      0: 'backpack'
+      1: 'book'
+      2: 'books'
+      3: 'bottle'
+      4: 'briefcase'
+      5: 'cake-birthday'
+      6: 'cardboard-box*'
+      7: 'cardboard-boxes'
+      8: 'crate'
+      9: 'hand-truck'
+      10: 'phone'
+      11: 'plastic-thermos'
+      12: 'plate-square'
+      13: 'present'
+      14: 'safe'
+      15: 'scuba-tanks'
+      16: 'smartphone'
+      17: 'suit-case'
+    office:
+      0: 'bookcase-open'
+      1: 'coat-rack-standing'
+      2: 'computer-keyboard*'
+      3: 'computer-screen'
+      4: 'cubicle*'
+      5: 'desk'
+      6: 'desk-chair'
+      7: 'desk-fan'
+      8: 'glass-wall*'
+      9: 'houseplant'
+      10: 'laptop'
+      11: 'metal-office-desk'
+      12: 'mug*'
+      13: 'office-chair'
+      14: 'printer'
+      15: 'wall-corkboard'
+      16: 'whiteboard*'
+    outdoor:
+      0: 'bush*'
+      1: 'fence*'
+      2: 'grave*'
+      3: 'hand-cart*'
+      4: 'haystack*'
+      5: 'laundry-line*'
+      6: 'market-stall*'
+    street:
+      0: 'ad-board'
+      1: 'barrier-fixed'
+      2: 'barrier-single'
+      3: 'bench'
+      4: 'bench-2'
+      5: 'bouquet*'
+      6: 'candle-jar*'
+      7: 'candles'
+      8: 'car-hatchback'
+      9: 'cart'
+      10: 'child-shoe*'
+      11: 'construction-barrier*'
+      12: 'crowd-pen*'
+      13: 'dumpster'
+      14: 'fire-hydrant'
+      15: 'flowers'
+      16: 'food-truck*'
+      17: 'jar*'
+      18: 'market-stand'
+      19: 'police-tower*'
+      20: 'scaffolding*'
+      21: 'screen-truck*'
+      22: 'standing-picture-frame'
+      23: 'street-lamp'
+      24: 'street-light'
+      25: 'street-light-2'
+      26: 'sushi-truck'
+      27: 'taxi'
+      28: 'traffic-cone'
+      29: 'traffic-light'
+      30: 'trashcan-large'
+      31: 'truss-post'
+    supermarket:
+      0: 'can-fridge'
+      1: 'cash-register'
+      2: 'checkout-belt*'
+      3: 'cooler-box*'
+      4: 'counter-straight'
+      5: 'crate-of-tomatoes'
+      6: 'fruit-crate'
+      7: 'glass-cabinet*'
+      8: 'mirror'
+      9: 'nappy-stack*'
+      10: 'security-camera*'
+      11: 'shelf-end-cap*'
+      12: 'shelf-stocked*'
+      13: 'shelf-tall'
+      14: 'shop-trolley*'
+      15: 'shopping-basket*'
+      16: 'standing-chalkboard'
+      17: 'steel-frame-shelves'
+  actual:
+    arena:
+      0: 'concert-stage'
+      1: 'mic'
+      2: 'screen-rig'
+      3: 'speaker'
+      4: 'spotlight'
+      5: 'stage'
+    castle:
+      0: 'dragon-head*'
+      1: 'goblet*'
+      2: 'throne*'
+    freeze:
+      0: 'bicycle*'
+      1: 'bistro-chair*'
+      2: 'doormat*'
+      3: 'pocket-watch*'
+    hall:
+      0: 'arcade*'
+      1: 'ball*'
+      2: 'banner*'
+      3: 'brazier*'
+      4: 'candelabrum*'
+      5: 'carpet*'
+      6: 'column*'
+      7: 'cooking-pot*'
+      8: 'curtain*'
+      9: 'debris*'
+      10: 'door*'
+      11: 'frog*'
+      12: 'iron-rod*'
+      13: 'jar*'
+      14: 'lattice-window*'
+      15: 'long-table*'
+      16: 'pendulum*'
+      17: 'roast*'
+      18: 'rose-window*'
+      19: 'statue*'
+      20: 'stone-wall*'
+      21: 'torch*'
+      22: 'wall-hanging*'
+      23: 'wine-bowl*'
+    care-home:
+      0: 'armchair'
+      1: 'coffee-cart'
+      2: 'cup-tea*'
+      3: 'fancy-picture-frame*'
+      4: 'fire-door*'
+      5: 'lamp-round-floor'
+      6: 'lounge-chair'
+      7: 'memory-box*'
+      8: 'night-stand'
+      9: 'rockingchair'
+      10: 'rug-round'
+      11: 'serving-hatch*'
+      12: 'tea-set'
+      13: 'vintage-crutches'
+      14: 'walking-frame*'
+      15: 'wall-clock*'
+    hospital:
+      0: 'bassinet*'
+      1: 'bed-rail*'
+      2: 'bed-single'
+      3: 'bed-twin'
+      4: 'blind*'
+      5: 'clipboard*'
+      6: 'double-door*'
+      7: 'first-aid-kit'
+      8: 'gurney*'
+      9: 'industrial-storage-cart'
+      10: 'iv-stand*'
+      11: 'medical-box'
+      12: 'monitor'
+      13: 'monitor-stand*'
+      14: 'privacy-curtain*'
+      15: 'sanitiser*'
+      16: 'sign-hospital'
+      17: 'tool-cart'
+      18: 'wet-floor-sign'
+      19: 'wheelchair'
+    kitchen-home:
+      0: 'bottle-rack*'
+      1: 'calendar*'
+      2: 'chair'
+      3: 'dishrack*'
+      4: 'high-chair*'
+      5: 'kettle'
+      6: 'kitchen-fridge'
+      7: 'kitchen-microwave'
+      8: 'kitchen-sink*'
+      9: 'kitchen-stove'
+      10: 'pan*'
+      11: 'radio'
+      12: 'sauce-pan'
+      13: 'sofa'
+      14: 'steriliser*'
+      15: 'stock-pot*'
+      16: 'table'
+      17: 'table-lamp'
+      18: 'toaster*'
+      19: 'tv*'
+      20: 'washing-machine'
+      21: 'water-bottle'
+      22: 'wicker-basket-2'
+    lab:
+      0: 'bio-cabinet*'
+      1: 'bunsen-burner*'
+      2: 'chemistry-set'
+      3: 'eyewash*'
+      4: 'gantry*'
+      5: 'incubator*'
+      6: 'industrial-microscope'
+      7: 'jars'
+      8: 'korean-fire-extinguisher'
+      9: 'lab-bench*'
+      10: 'measuring-cup'
+      11: 'potion-bottle'
+      12: 'propane-tank'
+      13: 'stool'
+      14: 'tripod-stand'
+      15: 'vintage-microscope'
+    misc:
+      0: 'backpack'
+      1: 'book'
+      2: 'books'
+      3: 'bottle'
+      4: 'briefcase'
+      5: 'cake-birthday'
+      6: 'cardboard-box*'
+      7: 'cardboard-boxes'
+      8: 'crate'
+      9: 'hand-truck'
+      10: 'phone'
+      11: 'plastic-thermos'
+      12: 'plate-square'
+      13: 'present'
+      14: 'safe'
+      15: 'scuba-tanks'
+      16: 'smartphone'
+      17: 'suit-case'
+    office:
+      0: 'bookcase-open'
+      1: 'coat-rack-standing'
+      2: 'computer-keyboard*'
+      3: 'computer-screen'
+      4: 'cubicle*'
+      5: 'desk'
+      6: 'desk-chair'
+      7: 'desk-fan'
+      8: 'glass-wall*'
+      9: 'houseplant'
+      10: 'laptop'
+      11: 'metal-office-desk'
+      12: 'mug*'
+      13: 'office-chair'
+      14: 'printer'
+      15: 'wall-corkboard'
+      16: 'whiteboard*'
+    outdoor:
+      0: 'bush*'
+      1: 'fence*'
+      2: 'grave*'
+      3: 'hand-cart*'
+      4: 'haystack*'
+      5: 'laundry-line*'
+      6: 'market-stall*'
+    street:
+      0: 'ad-board'
+      1: 'barrier-fixed'
+      2: 'barrier-single'
+      3: 'bench'
+      4: 'bench-2'
+      5: 'bouquet*'
+      6: 'candle-jar*'
+      7: 'candles'
+      8: 'car-hatchback'
+      9: 'cart'
+      10: 'child-shoe*'
+      11: 'construction-barrier*'
+      12: 'crowd-pen*'
+      13: 'dumpster'
+      14: 'fire-hydrant'
+      15: 'flowers'
+      16: 'food-truck*'
+      17: 'jar*'
+      18: 'market-stand'
+      19: 'police-tower*'
+      20: 'scaffolding*'
+      21: 'screen-truck*'
+      22: 'standing-picture-frame'
+      23: 'street-lamp'
+      24: 'street-light'
+      25: 'street-light-2'
+      26: 'sushi-truck'
+      27: 'taxi'
+      28: 'traffic-cone'
+      29: 'traffic-light'
+      30: 'trashcan-large'
+      31: 'truss-post'
+    supermarket:
+      0: 'can-fridge'
+      1: 'cash-register'
+      2: 'checkout-belt*'
+      3: 'cooler-box*'
+      4: 'counter-straight'
+      5: 'crate-of-tomatoes'
+      6: 'fruit-crate'
+      7: 'glass-cabinet*'
+      8: 'mirror'
+      9: 'nappy-stack*'
+      10: 'security-camera*'
+      11: 'shelf-end-cap*'
+      12: 'shelf-stocked*'
+      13: 'shelf-tall'
+      14: 'shop-trolley*'
+      15: 'shopping-basket*'
+      16: 'standing-chalkboard'
+      17: 'steel-frame-shelves'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///Users/kienbeovl/studio-reel-pro-jobs/gpu-0/test/unit/stick-props-catalog.test.mjs:181:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: catalog: a built prop is as big as its declared size (±15 %)
+ok 16 - catalog: a built prop is as big as its declared size (±15 %)
+  ---
+  duration_ms: 39.903416
+  type: 'test'
+  ...
+# Subtest: catalog: no prop has a near-white or black base colour (valuegate blown object / crushed subject)
+ok 17 - catalog: no prop has a near-white or black base colour (valuegate blown object / crushed subject)
+  ---
+  duration_ms: 90.580792
+  type: 'test'
+  ...
+# Subtest: catalog: load-time budget: assets/props <= 15 MB, one file <= 400 KB, every prop (built or .glb) <= 6000 triangles
+ok 18 - catalog: load-time budget: assets/props <= 15 MB, one file <= 400 KB, every prop (built or .glb) <= 6000 triangles
+  ---
+  duration_ms: 57.126125
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 16
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11270.20425

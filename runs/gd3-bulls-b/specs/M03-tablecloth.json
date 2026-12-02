@@ -1,0 +1,125 @@
+{
+ "id": "M03-tablecloth",
+ "name": "pink and yellow tablecloth",
+ "cat": "prop",
+ "status": "missing",
+ "why": "nothing in the pantry is called a 'pink yellow tablecloth'",
+ "shots": [
+  "SH010",
+  "SH040",
+  "SH060",
+  "SH070",
+  "SH120"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/pink-and-yellow-tablecloth_m.jpg",
+  "refs/pink-and-yellow-tablecloth_m.jpg",
+  "refs/bull_m.jpg",
+  "refs/bull_m.jpg",
+  "refs/pink-and-yellow-tablecloth_m.jpg"
+ ],
+ "size": {
+  "kind": "tablecloth",
+  "cm": [
+   120,
+   180
+  ],
+  "source": "a square tablecloth 120-180 cm a side, held up and waved",
+  "tol": 1.25
+ },
+ "style": {
+  "look": [],
+  "palette": [
+   {
+    "where": "SH010",
+    "colours": [
+     "#686270"
+    ]
+   },
+   {
+    "where": "SH040",
+    "colours": [
+     "#5d5464"
+    ]
+   },
+   {
+    "where": "SH060",
+    "colours": [
+     "#5b5363"
+    ]
+   },
+   {
+    "where": "SH070",
+    "colours": [
+     "#5b5363"
+    ]
+   },
+   {
+    "where": "SH120",
+    "colours": [
+     "#5e535d"
+    ]
+   }
+  ],
+  "rules": ""
+ },
+ "detail": [],
+ "budget": {
+  "tris": 6000,
+  "fileKB": 400,
+  "from": "styles/stick-man/tools/gates/props.limits.json",
+  "closeUp": null
+ },
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "SH010: undefined",
+    "SH040: undefined",
+    "SH060: undefined",
+    "SH070: undefined",
+    "SH120: undefined"
+   ],
+   "frame": "720x1280, the shot's camera, the real figure beside the asset"
+  },
+  "object": {
+   "refs": [
+    "refs/pink-and-yellow-tablecloth_m.jpg",
+    "refs/pink-and-yellow-tablecloth_m.jpg",
+    "refs/bull_m.jpg",
+    "refs/bull_m.jpg",
+    "refs/pink-and-yellow-tablecloth_m.jpg"
+   ],
+   "judges": 3,
+   "colourBox": null,
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  },
+  "look": {
+   "anchors": "an item Kai passed and one he rated worse (accept.mjs --look-anchors)",
+   "rule": "not beaten by the passed anchor and beats the worse one, over both orders"
+  },
+  "height": {
+   "cm": [
+    120,
+    180
+   ],
+   "pass": [
+    96,
+    225
+   ],
+   "tol": 1.25
+  },
+  "fits": null,
+  "catalog": [
+   "test/unit/stick-props-catalog.test.mjs (height class, pivot, base colour, budget) once imported"
+  ],
+  "measures": []
+ }
+}

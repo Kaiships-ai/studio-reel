@@ -1,0 +1,145 @@
+{
+ "id": "M02-bull",
+ "name": "bull",
+ "cat": "prop",
+ "status": "missing",
+ "why": "nothing in the pantry is called a 'bull'",
+ "shots": [
+  "SH020",
+  "SH050",
+  "SH060",
+  "SH070",
+  "SH080",
+  "SH090",
+  "SH100"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/bull_m.jpg",
+  "refs/bull_m.jpg",
+  "refs/bull_m.jpg",
+  "refs/bull_m.jpg",
+  "refs/red-cape_m.jpg",
+  "refs/bull_m.jpg",
+  "refs/bull_m.jpg"
+ ],
+ "size": {
+  "kind": "bull",
+  "cm": [
+   140,
+   165
+  ],
+  "source": "a Spanish fighting bull (toro de lidia), about 1.4-1.6 m at the withers",
+  "tol": 1.25
+ },
+ "style": {
+  "look": [],
+  "palette": [
+   {
+    "where": "SH020",
+    "colours": [
+     "#686270"
+    ]
+   },
+   {
+    "where": "SH050",
+    "colours": [
+     "#686270"
+    ]
+   },
+   {
+    "where": "SH060",
+    "colours": [
+     "#5b5363"
+    ]
+   },
+   {
+    "where": "SH070",
+    "colours": [
+     "#5b5363"
+    ]
+   },
+   {
+    "where": "SH080",
+    "colours": [
+     "#66606f"
+    ]
+   },
+   {
+    "where": "SH090",
+    "colours": [
+     "#625b69"
+    ]
+   },
+   {
+    "where": "SH100",
+    "colours": [
+     "#5d5564"
+    ]
+   }
+  ],
+  "rules": ""
+ },
+ "detail": [],
+ "budget": {
+  "tris": 6000,
+  "fileKB": 400,
+  "from": "styles/stick-man/tools/gates/props.limits.json",
+  "closeUp": null
+ },
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "SH020: undefined",
+    "SH050: undefined",
+    "SH060: undefined",
+    "SH070: undefined",
+    "SH080: undefined",
+    "SH090: undefined",
+    "SH100: undefined"
+   ],
+   "frame": "720x1280, the shot's camera, the real figure beside the asset"
+  },
+  "object": {
+   "refs": [
+    "refs/bull_m.jpg",
+    "refs/bull_m.jpg",
+    "refs/bull_m.jpg",
+    "refs/bull_m.jpg",
+    "refs/red-cape_m.jpg",
+    "refs/bull_m.jpg",
+    "refs/bull_m.jpg"
+   ],
+   "judges": 3,
+   "colourBox": null,
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  },
+  "look": {
+   "anchors": "an item Kai passed and one he rated worse (accept.mjs --look-anchors)",
+   "rule": "not beaten by the passed anchor and beats the worse one, over both orders"
+  },
+  "height": {
+   "cm": [
+    140,
+    165
+   ],
+   "pass": [
+    112,
+    206.3
+   ],
+   "tol": 1.25
+  },
+  "fits": null,
+  "catalog": [
+   "test/unit/stick-props-catalog.test.mjs (height class, pivot, base colour, budget) once imported"
+  ],
+  "measures": []
+ }
+}

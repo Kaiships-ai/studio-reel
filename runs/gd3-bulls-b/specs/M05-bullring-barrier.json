@@ -1,0 +1,105 @@
+{
+ "id": "M05-bullring-barrier",
+ "name": "bullring barrier",
+ "cat": "prop",
+ "status": "missing",
+ "why": "nothing in the pantry is called a 'bullring barrier'",
+ "shots": [
+  "SH010",
+  "SH020",
+  "SH120"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/pink-and-yellow-tablecloth_m.jpg",
+  "refs/bull_m.jpg",
+  "refs/pink-and-yellow-tablecloth_m.jpg"
+ ],
+ "size": {
+  "kind": "bullring barrier",
+  "cm": [
+   140,
+   170
+  ],
+  "source": "the barrera, the wooden fence round a bullring ring, about 1.5-1.6 m tall",
+  "tol": 1.25
+ },
+ "style": {
+  "look": [],
+  "palette": [
+   {
+    "where": "SH010",
+    "colours": [
+     "#686270"
+    ]
+   },
+   {
+    "where": "SH020",
+    "colours": [
+     "#686270"
+    ]
+   },
+   {
+    "where": "SH120",
+    "colours": [
+     "#5e535d"
+    ]
+   }
+  ],
+  "rules": ""
+ },
+ "detail": [],
+ "budget": {
+  "tris": 6000,
+  "fileKB": 400,
+  "from": "styles/stick-man/tools/gates/props.limits.json",
+  "closeUp": null
+ },
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "SH010: undefined",
+    "SH020: undefined",
+    "SH120: undefined"
+   ],
+   "frame": "720x1280, the shot's camera, the real figure beside the asset"
+  },
+  "object": {
+   "refs": [
+    "refs/pink-and-yellow-tablecloth_m.jpg",
+    "refs/bull_m.jpg",
+    "refs/pink-and-yellow-tablecloth_m.jpg"
+   ],
+   "judges": 3,
+   "colourBox": null,
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  },
+  "look": {
+   "anchors": "an item Kai passed and one he rated worse (accept.mjs --look-anchors)",
+   "rule": "not beaten by the passed anchor and beats the worse one, over both orders"
+  },
+  "height": {
+   "cm": [
+    140,
+    170
+   ],
+   "pass": [
+    112,
+    212.5
+   ],
+   "tol": 1.25
+  },
+  "fits": null,
+  "catalog": [
+   "test/unit/stick-props-catalog.test.mjs (height class, pivot, base colour, budget) once imported"
+  ],
+  "measures": []
+ }
+}

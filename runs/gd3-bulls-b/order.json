@@ -1,0 +1,506 @@
+{
+ "film": "gd3-bulls-b",
+ "era": "modern",
+ "eraText": "modern",
+ "bible": "films/gd3-bulls-b/bible/WORLD.md",
+ "storyboard": "films/gd3-bulls-b/stations/storyboard.json",
+ "pantry": 270,
+ "counts": {
+  "shots": 12,
+  "needs": 31,
+  "missing": 31,
+  "lines": 5
+ },
+ "missing": [
+  {
+   "id": "M01-atmosphere",
+   "cat": "look",
+   "name": "atmosphere",
+   "key": "atmosphere",
+   "status": "missing",
+   "shots": [
+    "SH010",
+    "SH020",
+    "SH030",
+    "SH040",
+    "SH050",
+    "SH060",
+    "SH070",
+    "SH080",
+    "SH090",
+    "SH100",
+    "SH110",
+    "SH120"
+   ],
+   "detail": [
+    "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+   ],
+   "hero": false,
+   "reason": "nothing in the pantry is called a 'atmosphere'",
+   "names": [
+    "atmosphere"
+   ],
+   "standIn": null
+  },
+  {
+   "id": "M02-bull",
+   "cat": "prop",
+   "name": "bull",
+   "key": "bull",
+   "status": "missing",
+   "shots": [
+    "SH020",
+    "SH050",
+    "SH060",
+    "SH070",
+    "SH080",
+    "SH090",
+    "SH100"
+   ],
+   "detail": [],
+   "hero": false,
+   "reason": "nothing in the pantry is called a 'bull'",
+   "names": [
+    "bull"
+   ],
+   "standIn": null
+  },
+  {
+   "id": "M03-tablecloth",
+   "cat": "prop",
+   "name": "pink and yellow tablecloth",
+   "key": "tablecloth",
+   "status": "missing",
+   "shots": [
+    "SH010",
+    "SH040",
+    "SH060",
+    "SH070",
+    "SH120"
+   ],
+   "detail": [],
+   "hero": false,
+   "reason": "nothing in the pantry is called a 'pink yellow tablecloth'",
+   "names": [
+    "pink and yellow tablecloth"
+   ],
+   "standIn": null
+  },
+  {
+   "id": "M04-cape",
+   "cat": "prop",
+   "name": "red cape",
+   "key": "cape",
+   "status": "missing",
+   "shots": [
+    "SH030",
+    "SH050",
+    "SH080",
+    "SH110"
+   ],
+   "detail": [],
+   "hero": false,
+   "reason": "nothing in the pantry is called a 'red cape'",
+   "names": [
+    "red cape"
+   ],
+   "standIn": null
+  },
+  {
+   "id": "M05-bullring-barrier",
+   "cat": "prop",
+   "name": "bullring barrier",
+   "key": "bullring barrier",
+   "status": "missing",
+   "shots": [
+    "SH010",
+    "SH020",
+    "SH120"
+   ],
+   "detail": [],
+   "hero": false,
+   "reason": "nothing in the pantry is called a 'bullring barrier'",
+   "names": [
+    "bullring barrier"
+   ],
+   "standIn": null
+  }
+ ],
+ "shots": [
+  {
+   "id": "SH010",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "pink and yellow tablecloth",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'pink yellow tablecloth'"
+    },
+    {
+     "cat": "prop",
+     "name": "bullring barrier",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bullring barrier'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH020",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "bull",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bull'"
+    },
+    {
+     "cat": "prop",
+     "name": "bullring barrier",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bullring barrier'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH030",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "red cape",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'red cape'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH040",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "pink and yellow tablecloth",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'pink yellow tablecloth'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH050",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "bull",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bull'"
+    },
+    {
+     "cat": "prop",
+     "name": "red cape",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'red cape'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH060",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "bull",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bull'"
+    },
+    {
+     "cat": "prop",
+     "name": "pink and yellow tablecloth",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'pink yellow tablecloth'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH070",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "bull",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bull'"
+    },
+    {
+     "cat": "prop",
+     "name": "pink and yellow tablecloth",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'pink yellow tablecloth'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH080",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "red cape",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'red cape'"
+    },
+    {
+     "cat": "prop",
+     "name": "bull",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bull'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH090",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "bull",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bull'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH100",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "bull",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bull'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH110",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "red cape",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'red cape'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH120",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "prop",
+     "name": "pink and yellow tablecloth",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'pink yellow tablecloth'"
+    },
+    {
+     "cat": "prop",
+     "name": "bullring barrier",
+     "detail": [],
+     "hero": false,
+     "from": "storyboard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'bullring barrier'"
+    },
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  }
+ ]
+}

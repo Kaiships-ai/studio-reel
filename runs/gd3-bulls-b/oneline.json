@@ -1,0 +1,616 @@
+{
+ "line": "Why Bulls Don't Actually Hate Red",
+ "format": "ricksclips",
+ "film": "films/gd3-bulls-b",
+ "template": null,
+ "size": [
+  720,
+  1280
+ ],
+ "started": "2026-12-02T18:03:59.556Z",
+ "stages": {
+  "film": 0,
+  "script": 0,
+  "voice": 0.1,
+  "storyreel": 7.8,
+  "stations": 513.6
+ },
+ "ai": {
+  "calls": [],
+  "tokens": 0,
+  "cost_usd": 0
+ },
+ "total_s": 521.5,
+ "plan": {
+  "style": "ricksclips",
+  "topic": "Why Bulls Don't Actually Hate Red",
+  "title": "Why Bulls Don't Actually Hate Red",
+  "mood": "eerie",
+  "lead": "OTIS",
+  "round": 2,
+  "angle": "the stranger who fights the bull with grandma's pink tablecloth",
+  "facts": [
+   {
+    "claim": "Bulls lack red cones (only green and blue); to them a red cape looks yellowish grey.",
+    "url": "https://www.wtamu.edu/~cbaird/sq/2012/12/12/what-is-it-about-red-that-makes-bulls-so-angry/",
+    "quote": "Bulls lack the red cones, but still have the green and blue cones. ... To them, a red cape looks yellowish-gray."
+   },
+   {
+    "claim": "The first cape, the capote, is magenta and gold; the small red muleta comes only in the last third.",
+    "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting",
+    "quote": "with the magenta and gold capote (dress cape) ... with a small red cape or muleta in one hand and a sword (estoque) in the other."
+   },
+   {
+    "claim": "The cape's movement is what irritates the bull; the red colour masks blood stains.",
+    "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting",
+    "quote": "The movement of the cape is what irritates bulls; the colour by itself has the purpose of masking blood stains."
+   },
+   {
+    "claim": "Still red, white and blue flags were all charged; a moved blue flag was chased while the still red one was ignored; a still person in red was left alone while moving cowboys were chased.",
+    "url": "http://kwc.org/mythbusters/2007/08/episode_85_red_rag_to_a_bull_h.html",
+    "quote": "The bulls charged the flags regardless of color ... The bull chased after it, completely ignoring the static red flag."
+   }
+  ],
+  "lines": [
+   {
+    "id": "L01",
+    "beat": "hook",
+    "text": "He walked into the bull ring waving his grandma's pink and yellow tablecloth.",
+    "delivery": "warm, amused",
+    "class": "narrate",
+    "emphasis": [
+     "tablecloth"
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Gest_Wave_Loop",
+    "expr": "happy",
+    "size": "WS",
+    "see": "A man in the ring waves a pink and yellow tablecloth.",
+    "sfx": "crowd gasp",
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "pink and yellow tablecloth"
+     },
+     {
+      "kind": "prop",
+      "name": "bullring barrier"
+     }
+    ],
+    "props": [
+     "pink and yellow tablecloth",
+     "bullring barrier"
+    ]
+   },
+   {
+    "id": "L02",
+    "beat": "story",
+    "text": "The gate bangs open, the bull trots out, and the whole village laughs.",
+    "delivery": "brisk, amused",
+    "class": "narrate",
+    "emphasis": [
+     "laughs"
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Idle_Stand_Loop",
+    "expr": "happy",
+    "size": "WS",
+    "see": "The gate swings open; the bull trots into the ring; villagers on the fence laugh.",
+    "sfx": "gate bang, crowd laughter",
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "bull"
+     },
+     {
+      "kind": "prop",
+      "name": "bullring barrier"
+     }
+    ],
+    "props": [
+     "bull",
+     "bullring barrier"
+    ]
+   },
+   {
+    "id": "L03",
+    "beat": "story",
+    "text": "Loudest of all, an old farmer on the fence holds out a red cape. \"Hey, picnic boy! Is the bull coming for lunch?\"",
+    "delivery": "excited, grinning",
+    "class": "character",
+    "emphasis": [
+     "red",
+     "picnic"
+    ],
+    "who": "farmer",
+    "parts": [
+     {
+      "text": "Loudest of all, an old farmer on the fence holds out a red cape."
+     },
+     {
+      "text": "\"Hey, picnic boy! Is the bull coming for lunch?\"",
+      "who": "farmer",
+      "delivery": "laughing"
+     }
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Gest_ShakeNo_Once",
+    "expr": "happy",
+    "size": "MS",
+    "see": "An old farmer sits on the fence holding a red cape out, still, and grins.",
+    "sfx": "crowd chuckle",
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "red cape"
+     }
+    ],
+    "props": [
+     "red cape"
+    ]
+   },
+   {
+    "id": "L04",
+    "beat": "story",
+    "text": "He just shakes his head and keeps swinging the tablecloth.",
+    "delivery": "deadpan",
+    "class": "narrate",
+    "emphasis": [
+     "swinging"
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Gest_ShakeNo_Once",
+    "expr": "neutral",
+    "size": "MS",
+    "see": "He shakes his head and keeps swinging the tablecloth.",
+    "sfx": "cloth whoosh",
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "pink and yellow tablecloth"
+     }
+    ],
+    "props": [
+     "pink and yellow tablecloth"
+    ]
+   },
+   {
+    "id": "L05",
+    "beat": "escalation",
+    "text": "The bull walks right past the farmer's red cape and charges the tablecloth.",
+    "delivery": "brisk, surprised",
+    "class": "narrate",
+    "emphasis": [
+     "past"
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "React_Startle_Once",
+    "expr": "shock",
+    "size": "WS",
+    "see": "The bull passes the farmer's still red cape and charges the swinging tablecloth.",
+    "sfx": "hooves thunder",
+    "fact": 3,
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "bull"
+     },
+     {
+      "kind": "prop",
+      "name": "red cape"
+     }
+    ],
+    "props": [
+     "bull",
+     "red cape"
+    ]
+   },
+   {
+    "id": "L06",
+    "beat": "escalation",
+    "text": "He swings it left, the bull goes left. He swings it right, the bull goes right. The laughing stops.",
+    "delivery": "faster, rising",
+    "class": "escalation",
+    "emphasis": [
+     "left",
+     "right"
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Gest_Wave_Loop",
+    "expr": "worried",
+    "size": "FS",
+    "see": "The bull follows the cloth left, then right; the crowd falls quiet.",
+    "sfx": "cloth whoosh, hooves",
+    "fact": 2,
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "bull"
+     },
+     {
+      "kind": "prop",
+      "name": "pink and yellow tablecloth"
+     }
+    ],
+    "props": [
+     "bull",
+     "pink and yellow tablecloth"
+    ]
+   },
+   {
+    "id": "L07",
+    "beat": "escalation",
+    "text": "So he drops the tablecloth and freezes. The bull sniffs him and walks off.",
+    "delivery": "hushed, slow",
+    "class": "warning",
+    "emphasis": [
+     "freezes"
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Idle_Stand_Loop",
+    "expr": "worried",
+    "size": "FS",
+    "see": "The tablecloth lies still; the man stands frozen; the bull sniffs him and turns away.",
+    "sfx": "silence, one snort",
+    "fact": 3,
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "bull"
+     },
+     {
+      "kind": "prop",
+      "name": "pink and yellow tablecloth"
+     }
+    ],
+    "props": [
+     "bull",
+     "pink and yellow tablecloth"
+    ]
+   },
+   {
+    "id": "L08",
+    "beat": "escalation",
+    "text": "Now the farmer gets brave and flaps his red cape. \"Over here, big guy!\" Big guy comes over, fast. The farmer goes up the fence.",
+    "delivery": "rising, faster",
+    "class": "escalation",
+    "emphasis": [
+     "brave",
+     "fast"
+    ],
+    "who": "farmer",
+    "parts": [
+     {
+      "text": "Now the farmer gets brave and flaps his red cape."
+     },
+     {
+      "text": "\"Over here, big guy!\"",
+      "who": "farmer",
+      "delivery": "cheerful"
+     },
+     {
+      "text": "Big guy comes over, fast. The farmer goes up the fence."
+     }
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "React_Startle_Once",
+    "expr": "shock",
+    "size": "WS",
+    "see": "The farmer flaps the red cape; the bull charges the fence; the farmer scrambles up it.",
+    "sfx": "hooves, wood creak",
+    "fact": [
+     2,
+     3
+    ],
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "red cape"
+     },
+     {
+      "kind": "prop",
+      "name": "bull"
+     }
+    ],
+    "props": [
+     "red cape",
+     "bull"
+    ]
+   },
+   {
+    "id": "L09",
+    "beat": "reveal",
+    "text": "You see, a bull's eyes have no red cones. To him, that red cape is a dull yellowish grey.",
+    "delivery": "slower, knowing",
+    "class": "you-see",
+    "emphasis": [
+     "red"
+    ],
+    "pause_before": 0.5,
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Gest_Talk_Loop",
+    "expr": "neutral",
+    "size": "MCU",
+    "see": "Bull's-eye view: the red cape drains to a dull yellowish grey.",
+    "sfx": "low hum",
+    "fact": 0,
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "bull"
+     }
+    ],
+    "props": [
+     "bull"
+    ]
+   },
+   {
+    "id": "L10",
+    "beat": "reveal",
+    "text": "What he chases is the swing. And the first cape real bullfighters use? Pink and gold.",
+    "delivery": "matter-of-fact",
+    "class": "narrate",
+    "emphasis": [
+     "swing",
+     "Pink"
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Gest_Point_Once",
+    "expr": "neutral",
+    "size": "MS",
+    "see": "A pink and gold cape swings; the bull follows the swing.",
+    "sfx": "cape snap",
+    "fact": [
+     1,
+     2
+    ],
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "bull"
+     }
+    ],
+    "props": [
+     "bull"
+    ]
+   },
+   {
+    "id": "L11",
+    "beat": "reveal",
+    "text": "The small red one comes out only in the last act, to hide the blood.",
+    "delivery": "lower, plain",
+    "class": "narrate",
+    "emphasis": [
+     "blood"
+    ],
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "React_Defeated_Once",
+    "expr": "sad",
+    "size": "CU",
+    "see": "A small red cloth; a dark stain soaks in and disappears.",
+    "sfx": "one heartbeat",
+    "fact": [
+     1,
+     2
+    ],
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "red cape"
+     }
+    ],
+    "props": [
+     "red cape"
+    ]
+   },
+   {
+    "id": "L12",
+    "beat": "reveal",
+    "text": "Turns out, grandma's tablecloth was the most professional thing in that ring.",
+    "delivery": "dry, amused",
+    "class": "narrate",
+    "emphasis": [
+     "professional"
+    ],
+    "pause_before": 1,
+    "style": "calm, friendly storyteller",
+    "time": "day",
+    "action": "Gest_LookBack_Once",
+    "expr": "happy",
+    "size": "MS",
+    "see": "Grandma holds up her pink and yellow tablecloth; the farmer, still on the fence, stares.",
+    "sfx": "cloth flap",
+    "must_show": [
+     {
+      "kind": "figure"
+     },
+     {
+      "kind": "prop",
+      "name": "pink and yellow tablecloth"
+     },
+     {
+      "kind": "prop",
+      "name": "bullring barrier"
+     }
+    ],
+    "props": [
+     "pink and yellow tablecloth",
+     "bullring barrier"
+    ]
+   }
+  ],
+  "changes": [
+   {
+    "at": "2026-12-02",
+    "line": "L03",
+    "why": "Kai: L02 -> L03 mood drops (dang vui tu nhien buon); narration was [plain]",
+    "from": "[plain] An old farmer on the fence holds out a **red** cape. [as the farmer, mocking] \"Hey, **picnic** boy! Is the bull coming for lunch?\"",
+    "to": "[excited, grinning] Loudest of all, an old farmer on the fence holds out a **red** cape. [as the farmer, laughing] \"Hey, **picnic** boy! Is the bull coming for lunch?\""
+   }
+  ]
+ },
+ "stations_needs": [],
+ "voice_engine": "take:r2fix-b.mp3",
+ "voice": "take length 66.64 s (reused 090145e73dd8)",
+ "storyreel": {
+  "state": "FAIL",
+  "faults": [
+   {
+    "id": "S1",
+    "where": "voice",
+    "msg": "the voice runs 66.6 s; the format wants 39-65 s"
+   },
+   {
+    "id": "S2",
+    "where": "L01",
+    "msg": "line 1 ends at 4.48 s; the hook must land by 3 s"
+   }
+  ],
+  "measures": {
+   "voice_s": 66.56,
+   "hook_s": 4.48,
+   "shortest_shot_f": 100,
+   "twist_hold_f": 19,
+   "reel": {
+    "frames": 2018,
+    "audio_s": 67.264
+   }
+  },
+  "prepro": "PASS, 0 fault(s)",
+  "mp4": "films/gd3-bulls-b/review/animatic_v001.mp4"
+ },
+ "stations": [
+  {
+   "station": "breakdown",
+   "start": "2026-12-02T18:04:07.871Z",
+   "machine": "Pro",
+   "usd": 0,
+   "tokens": 0,
+   "state": "PASS",
+   "manual_fixes": 0,
+   "note": "31 needs, have 0, candidate 0, missing 31 -> 5 lines",
+   "end": "2026-12-02T18:04:10.391Z",
+   "s": 2.5
+  },
+  {
+   "station": "order",
+   "start": "2026-12-02T18:04:10.392Z",
+   "machine": "Pro",
+   "usd": 0,
+   "tokens": 0,
+   "state": "PASS",
+   "manual_fixes": 0,
+   "note": "5 lines: M01-atmosphere missing, M02-bull missing, M03-tablecloth missing, M04-cape missing, M05-bullring-barrier missing",
+   "end": "2026-12-02T18:04:10.474Z",
+   "s": 0.1
+  },
+  {
+   "station": "order",
+   "item": "M01-atmosphere",
+   "start": "2026-12-02T18:04:10.475Z",
+   "machine": "Pro",
+   "usd": 0,
+   "tokens": 0,
+   "state": "SKIP",
+   "manual_fixes": 0,
+   "note": "look missing: not a prop; the film builds its own",
+   "end": "2026-12-02T18:04:10.475Z",
+   "s": 0
+  },
+  {
+   "station": "spec",
+   "start": "2026-12-02T18:04:10.475Z",
+   "machine": "Pro",
+   "usd": 0,
+   "tokens": 0,
+   "state": "PASS",
+   "manual_fixes": 0,
+   "note": "spec sheets films/gd3-bulls-b/specs: 4 written, 4 complete, 0 incomplete",
+   "end": "2026-12-02T18:04:10.516Z",
+   "s": 0
+  },
+  {
+   "station": "make-prop",
+   "item": "M02-bull",
+   "start": "2026-12-02T18:04:10.517Z",
+   "machine": "Pro",
+   "usd": 2.9068,
+   "tokens": 4802161,
+   "state": "PASS",
+   "manual_fixes": 0,
+   "claude": {
+    "cli": "2.1.333 (Claude Code)",
+    "asked": {
+     "model": "opus",
+     "effort": "medium"
+    },
+    "models": [
+     "claude-opus-5-5"
+    ]
+   },
+   "end": "2026-12-02T18:12:34.278Z",
+   "s": 503.8
+  },
+  {
+   "station": "assetdoctor",
+   "item": "M02-bull",
+   "start": "2026-12-02T18:12:34.278Z",
+   "machine": "Pro",
+   "usd": 0,
+   "tokens": 0,
+   "state": "FAIL",
+   "manual_fixes": 0,
+   "note": "assetdoctor gd3/bull: UNMEASURED, the run stops (assetdoctor gd3/bull (code): UNMEASURED)",
+   "end": "2026-12-02T18:12:41.033Z",
+   "s": 6.8
+  }
+ ],
+ "failed": {
+  "stage": "stations",
+  "error": "assetdoctor gd3/bull: UNMEASURED, the run stops (assetdoctor gd3/bull (code): UNMEASURED)"
+ }
+}

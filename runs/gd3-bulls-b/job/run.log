@@ -1,0 +1,129 @@
+[projob 2026-12-02T18:03:54.728Z] gd3-bullsb-0103 · gpu · gpu-0 · 3cb947b8199e11d90550ee8564b172ee0ad7c043 · ["node","test/fixtures/gd3-run/run.mjs","{out}"]
+[oneline] film ...
+[oneline] film 0 s
+[oneline] script ...
+[oneline] script 0 s
+[oneline] voice ...
+[oneline] voice 0.1 s
+[oneline] storyreel ...
+[oneline] story reel FAIL: films/gd3-bulls-b/review/animatic_v001.mp4
+  S1 voice: the voice runs 66.6 s; the format wants 39-65 s
+  S2 L01: line 1 ends at 4.48 s; the hook must land by 3 s
+[oneline] storyreel 7.8 s
+[oneline] stations (on) ...
+[oneline] station breakdown: PASS (31 needs, have 0, candidate 0, missing 31 -> 5 lines)
+[oneline] station order: PASS (5 lines: M01-atmosphere missing, M02-bull missing, M03-tablecloth missing, M04-cape missing, M05-bullring-barrier missing)
+[oneline] station order M01-atmosphere: SKIP (look missing: not a prop; the film builds its own)
+[oneline] station spec: PASS (spec sheets films/gd3-bulls-b/specs: 4 written, 4 complete, 0 incomplete)
+[oneline] station make-prop M02-bull: PASS
+[oneline] station assetdoctor M02-bull: FAIL (assetdoctor gd3/bull: UNMEASURED, the run stops (assetdoctor gd3/bull (code): UNMEASURED))
+[oneline] stations failed: assetdoctor gd3/bull: UNMEASURED, the run stops (assetdoctor gd3/bull (code): UNMEASURED)
+file:///Users/kienbeovl/studio-reel-pro-jobs/gpu-0/styles/stick-man/tools/gates/framecheck.mjs:70
+  if (r.status !== 0) throw new Error(`ffmpeg failed on ${mp4}: ${r.stderr}`);
+                            ^
+
+Error: ffmpeg failed on /Users/kienbeovl/studio-reel-pro-jobs/gpu-0/films/gd3-bulls-b/renders/gd3-bulls-b_draft_720.mp4: [in#0 @ 0x1566082d0] Error opening input: No such file or directory
+Error opening input file /Users/kienbeovl/studio-reel-pro-jobs/gpu-0/films/gd3-bulls-b/renders/gd3-bulls-b_draft_720.mp4.
+Error opening input files: No such file or directory
+
+    at readFrames (file:///Users/kienbeovl/studio-reel-pro-jobs/gpu-0/styles/stick-man/tools/gates/framecheck.mjs:70:29)
+    at Object.load (file:///Users/kienbeovl/studio-reel-pro-jobs/gpu-0/styles/stick-man/tools/gates/framecheck.mjs:82:14)
+    at evaluate (file:///Users/kienbeovl/studio-reel-pro-jobs/gpu-0/styles/stick-man/tools/gates/lib/gate.mjs:119:25)
+    at cli (file:///Users/kienbeovl/studio-reel-pro-jobs/gpu-0/styles/stick-man/tools/gates/lib/gate.mjs:141:19)
+    at file:///Users/kienbeovl/studio-reel-pro-jobs/gpu-0/styles/stick-man/tools/gates/framecheck.mjs:116:87
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.23.1
+void f0 0.0072
+void f150 0.0065
+void f300 0.0101
+void f450 0.0103
+void f600 0.0101
+void f750 0.0082
+void f900 0.0085
+void f1050 0.0084
+void f1200 0.0063
+void f1350 0.0065
+void f1500 0.0097
+void f1650 0.0103
+void f1800 0.0146
+void f1950 0.0102
+{
+ "gate": "voidgate",
+ "state": "PASS",
+ "ok": true,
+ "nothing": false,
+ "faults": [],
+ "checked": 4036,
+ "unmeasured": 0,
+ "gaps": [],
+ "limits": {
+  "VOID_MAX": 0.1,
+  "BACK_MAX": 0.005
+ },
+ "versions": {
+  "void": "19450c820c7d",
+  "back": "19450c820c7d"
+ }
+}
+void f0 0.0072
+void f150 0.0065
+void f300 0.0101
+void f450 0.0103
+void f600 0.0101
+void f750 0.0082
+void f900 0.0085
+void f1050 0.0084
+void f1200 0.0063
+void f1350 0.0065
+void f1500 0.0097
+void f1650 0.0103
+void f1800 0.0146
+void f1950 0.0102
+{
+ "gate": "layergate",
+ "state": "FAIL",
+ "ok": false,
+ "nothing": false,
+ "faults": [
+  {
+   "kind": "layers",
+   "frames": 2018,
+   "of": 2018,
+   "share": 1,
+   "want": "<= 0.1 of the frames under 3 layers",
+   "first": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  }
+ ],
+ "checked": 2018,
+ "unmeasured": 0,
+ "gaps": [],
+ "limits": {
+  "LAYERS_MIN": 3,
+  "MISS_MAX": 0.1
+ },
+ "versions": {
+  "layers": "2a1f1aef2ab3"
+ },
+ "info": {
+  "shots": 11,
+  "drifting": 11,
+  "figFrames": 2018,
+  "figMid4060": 0.305,
+  "figHMedian": 0.463,
+  "short": 2018,
+  "share3": 0
+ }
+}
+[projob 2026-12-02T18:14:09.708Z] exit 0

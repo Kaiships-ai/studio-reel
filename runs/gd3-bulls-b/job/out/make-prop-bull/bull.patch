@@ -1,0 +1,159 @@
+diff --git a/styles/stick-man/kit/props/built.js b/styles/stick-man/kit/props/built.js
+index 18a474f0..47d1c57d 100644
+--- a/styles/stick-man/kit/props/built.js
++++ b/styles/stick-man/kit/props/built.js
+@@ -13,6 +13,7 @@ import { CASTLE } from './castle.js';
+ import { OUTDOOR } from './outdoor/outdoor.js';   // p1q all-out lane A1
+ import { HALL } from './hall/index.js';   // p1q all-out lane A2: rick's palace hall props
+ import { FREEZE } from './freeze/index.js';   // the Freeze Time film's props (sp-experiment 02/12)
++import { GD3 } from './gd3/index.js';   // the gd3-bulls-b film's bull (GD3, 03/12)
+ 
+ const Q = {
+   steel: [0.50, 0.53, 0.56], steelD: [0.20, 0.21, 0.24], chrome: [0.64, 0.66, 0.68], rubber: [0.06, 0.06, 0.07],
+@@ -575,6 +576,7 @@ Object.assign(BUILT, CASTLE);                                // the storybook ca
+ Object.assign(BUILT, OUTDOOR);                               // p1q all-out lane A1: rick's outdoor props (outdoor/outdoor.js)
+ Object.assign(BUILT, HALL);                                  // lane A2: rick's palace hall, its jar and toads, the feast, the ruins (hall/)
+ Object.assign(BUILT, FREEZE);                                // the Freeze Time film: pocket watch, bistro chair, bicycle, doormat (freeze/)
++Object.assign(BUILT, GD3);                                   // the gd3-bulls-b film: the fighting bull (gd3/)
+ for (const [name, b] of Object.entries(BUILT)) b.name = name;
+ 
+ // a code-built prop as a bare group (no scene): the catalog places it, the tests measure it
+diff --git a/styles/stick-man/kit/props/gd3/bull.js b/styles/stick-man/kit/props/gd3/bull.js
+new file mode 100644
+index 00000000..d11ec24e
+--- /dev/null
++++ b/styles/stick-man/kit/props/gd3/bull.js
+@@ -0,0 +1,96 @@
++// gd3/bull: a Spanish fighting bull (toro de lidia) standing square, head a little low (the gd3-bulls-b film, order line
++// M02-bull). One signed-distance sculpt (barrel, the big neck hump, deep chest, haunch, four legs with knees and hocks,
++// the lowered head with its broad brow and muzzle, ears, dewlap) meshed under its budget and painted per vertex: a dark
++// warm brown coat, a chestnut sheen on the hump, back and haunch where the light falls (the reference bull), darker
++// legs and belly, a grey muzzle, hooves; crevices inked plum (craft INK). The horns are their own tapered meshes, a pale
++// cream with darker tips (a flat colour: the FRONT row finds them); the tail its own thin tube and tuft.
++// Three axes inside the maker: x along the bull (head to +x, as the kit's vehicles point +x), y up, z across.
++import * as THREE from 'three';
++import { v3, ell, sph, rcone, smin, smax, rotZ, sculptBudget, paintVerts, castPainted, flat, mesh, mix, smooth, clamp01, noise } from '../craft/index.js';
++
++const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
++const GEO = new Map();
++const cached = (k, f) => GEO.has(k) ? GEO.get(k) : GEO.set(k, f()).get(k);
++
++// the body budget: the horns (2 x 2 x 10 x 7) and tail (12 x 6 + tuft) take the rest of the kit's propTris
++const BODY_TRIS = 5200;
++const HEAD = [1.1, 0.98, 0];
++export function bullField(p) {
++  const P = { x: p.x, y: p.y, z: Math.abs(p.z) };
++  let d = ell(p, [-0.05, 1.06, 0], [0.82, 0.36, 0.33]);                                     // the barrel
++  d = smin(d, ell(p, [0.44, 1.24, 0], [0.46, 0.3, 0.34]), 0.16);                          // the morrillo: the neck hump over the shoulders
++  d = smin(d, ell(p, [0.5, 0.92, 0], [0.36, 0.36, 0.3]), 0.14);                            // the deep chest
++  d = smin(d, ell(p, [-0.62, 1.1, 0], [0.36, 0.34, 0.3]), 0.14);                           // the haunch
++  d = smin(d, ell(P, [-0.6, 0.98, 0.13], [0.28, 0.3, 0.16]), 0.1);                         // the thighs, each side
++  d = smin(d, ell(p, [0.05, 0.8, 0], [0.55, 0.16, 0.25]), 0.12);                           // the belly
++  d = smin(d, rcone(p, [0.62, 1.2, 0], [0.98, 1.0, 0], 0.27, 0.2), 0.12);                   // the neck, down to the head
++  d = smin(d, ell(p, [0.72, 0.86, 0], [0.22, 0.14, 0.12]), 0.08);                          // the dewlap under the neck
++  // the head, held a little low: a broad brow, the face narrowing to the muzzle
++  const h = rotZ(p, HEAD, -0.75);                                                          // the face's long axis down and forward
++  let hd = ell(h, HEAD, [0.13, 0.26, 0.16]);                                               // the long face
++  hd = smin(hd, ell(p, [1.06, 1.1, 0], [0.13, 0.11, 0.17]), 0.06);                          // the brow, the poll between the horns
++  hd = smin(hd, ell(p, [1.27, 0.8, 0], [0.11, 0.1, 0.12]), 0.06);                           // the muzzle
++  hd = smax(hd, -sph(P, [1.37, 0.79, 0.045], 0.024), 0.012);                                // nostrils
++  hd = smin(hd, ell(rotZ(P, [1.02, 1.08, 0.2], -0.3), [1.02, 1.08, 0.2], [0.04, 0.03, 0.08]), 0.02);   // ears, out to the sides under the horns
++  d = smin(d, hd, 0.07);
++  // the legs: forelegs straight with a knee, hind legs with the hock bent back
++  let l = rcone(P, [0.5, 0.86, 0.15], [0.52, 0.44, 0.15], 0.125, 0.075);                     // forearm
++  l = smin(l, sph(P, [0.52, 0.42, 0.15], 0.078), 0.04);                                     // knee
++  l = smin(l, rcone(P, [0.52, 0.42, 0.15], [0.53, 0.07, 0.15], 0.062, 0.056), 0.03);         // cannon
++  l = smin(l, ell(P, [0.55, 0.04, 0.15], [0.075, 0.045, 0.065]), 0.02);                    // hoof
++  let k = rcone(P, [-0.6, 0.86, 0.15], [-0.72, 0.48, 0.15], 0.14, 0.07), hock = [-0.72, 0.46, 0.15];   // gaskin, back to the hock
++  k = smin(k, sph(P, hock, 0.068), 0.03);
++  k = smin(k, rcone(P, hock, [-0.66, 0.07, 0.15], 0.058, 0.054), 0.03);                     // cannon, forward to the hoof
++  k = smin(k, ell(P, [-0.64, 0.04, 0.15], [0.075, 0.045, 0.065]), 0.02);                   // hoof
++  d = smin(d, smin(l, k, 0.01), 0.1);
++  d = smax(d, -p.y, 0.01);                                                                  // stands on the floor
++  return d + 0.006 * (noise(p.x * 14, p.y * 14, p.z * 14) - 0.5) * smooth(0.5, 0.9, p.y);   // muscle under the hide
++}
++const BOX = { lo: [-1.05, -0.02, -0.42], hi: [1.45, 1.6, 0.42] };
++
++// the coat, from the reference bull: dark warm brown, a chestnut sheen where the light falls on the hump, the back and the
++// haunch, darker on the legs and under the belly, the muzzle a grey; hooves dark horn. sRGB, never near black (INK only in
++// the crevices, by the bake)
++const COAT = [0.21, 0.165, 0.155], SHEEN = [0.44, 0.3, 0.24], LEG = [0.165, 0.135, 0.135], MUZZLE = [0.36, 0.33, 0.33], HOOF = [0.3, 0.26, 0.24];
++function coat(p, n, ao) {
++  const nz = noise(p.x * 9, p.y * 9, p.z * 9), dab = noise(p.x * 40, p.y * 40, p.z * 40);
++  let c = COAT.map(v => v * (0.9 + 0.2 * nz + 0.08 * (dab - 0.5)));
++  const lit = smooth(0.1, 0.85, n.y) * smooth(0.95, 1.25, p.y);                              // the top of the back and hump
++  const shoulder = smooth(0.35, 0.0, Math.hypot(p.x - 0.35, p.y - 1.25)), haunch = smooth(0.35, 0.0, Math.hypot(p.x + 0.62, p.y - 1.15));
++  c = mix3(c, SHEEN, clamp01(lit * 0.55 + (shoulder + haunch) * 0.35 * smooth(-0.2, 0.6, n.y + 0.4)) * (0.8 + 0.3 * dab));
++  c = mix3(c, LEG, smooth(0.7, 0.45, p.y) * (p.x < 0.85 ? 1 : 0));                         // legs and the belly's underside darker
++  c = mix3(c, LEG, smooth(-0.3, -0.85, n.y) * 0.6);
++  if (p.y < 0.1 && (Math.abs(p.x - 0.55) < 0.1 || Math.abs(p.x + 0.65) < 0.1)) c = HOOF;
++  c = mix3(c, MUZZLE, smooth(1.2, 1.3, p.x) * smooth(0.95, 0.85, p.y));                    // the grey muzzle
++  if (Math.hypot(p.x - 1.14, p.y - 1.0, Math.abs(p.z) - 0.135) < 0.028) c = [0.26, 0.14, 0.12];   // the eyes, dark plum-brown
++  return c;
++}
++
++// a horn: a tapered tube along a curve from its root, its tip darker (two meshes, two flat colours)
++const HORN = [[1.03, 1.13, 0.12], [1.02, 1.17, 0.26], [1.06, 1.26, 0.36], [1.15, 1.37, 0.38], [1.26, 1.45, 0.33]];
++function hornGeo(sz, from, to, r0, r1) {
++  const pts = HORN.map(([x, y, z]) => v3(x, y, sz * z)), curve = new THREE.CatmullRomCurve3(pts), seg = 10, rad = 7;
++  const sub = { getPoint: (t, o = v3()) => curve.getPoint(from + (to - from) * t, o), getTangent: (t, o) => curve.getTangent(from + (to - from) * t, o) };
++  const g = new THREE.TubeGeometry(Object.assign(new THREE.Curve(), sub), seg, 1, rad, false), P = g.attributes.position, c = v3(), q = v3();
++  for (let i = 0; i <= seg; i++) { const t = i / seg, r = r0 + (r1 - r0) * t; curve.getPoint(from + (to - from) * t, c);
++    for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; q.fromBufferAttribute(P, k).sub(c).multiplyScalar(r).add(c); P.setXYZ(k, q.x, q.y, q.z); } }
++  g.computeVertexNormals(); return g;
++}
++function tailGeo() {
++  const curve = new THREE.CatmullRomCurve3([v3(-0.9, 1.24, 0), v3(-0.98, 1.12, 0), v3(-1.0, 0.85, 0.02), v3(-0.99, 0.5, 0.03)]);
++  return new THREE.TubeGeometry(curve, 12, 0.022, 6, false);
++}
++
++export function bull(g) {
++  const G = cached('bull', () => ({
++    body: paintVerts(sculptBudget(bullField, BOX.lo, BOX.hi, BODY_TRIS, 0.016), bullField, coat, { inkAt: 0.42, step: 0.02, light: 0.2, seed: 21 }),
++    horn: [-1, 1].map(s => [hornGeo(s, 0, 0.78, 0.055, 0.024), hornGeo(s, 0.78, 1, 0.024, 0.004)]),
++    tail: tailGeo(), tuft: new THREE.SphereGeometry(0.06, 7, 5),
++  }));
++  g.add(mesh(G.body, castPainted('bull:hide', { metalness: 0, rough: 0.85, env: 0.35 }), [0, 0, 0], { name: 'bull:body' }));
++  const horn = flat('bull:horn', [0.86, 0.8, 0.66], { rough: 0.5 }), tip = flat('bull:horn-tip', [0.36, 0.3, 0.27], { rough: 0.5 });
++  for (const [base, end] of G.horn) { g.add(mesh(base, horn, [0, 0, 0], { name: 'bull:horn' })); g.add(mesh(end, tip, [0, 0, 0], { name: 'bull:horn-tip' })); }
++  const hair = flat('bull:tail', [0.27, 0.19, 0.16]);
++  g.add(mesh(G.tail, hair, [0, 0, 0], { name: 'bull:tail' }));
++  g.add(mesh(G.tuft, hair, [-0.99, 0.46, 0.03], { s: [0.8, 1.6, 0.8], name: 'bull:tuft' }));
++}
+diff --git a/styles/stick-man/kit/props/gd3/index.js b/styles/stick-man/kit/props/gd3/index.js
+new file mode 100644
+index 00000000..eaf744d8
+--- /dev/null
++++ b/styles/stick-man/kit/props/gd3/index.js
+@@ -0,0 +1,9 @@
++// The gd3-bulls-b film's props (GD3, 03/12): the fighting bull of its order line M02-bull. Same contract as built.js BUILT
++// (Blender metres, origin bottom centre, size held by the catalog test, <= propTris); built.js spreads GD3 into BUILT.
++import { settle } from '../craft/index.js';
++import { bull } from './bull.js';
++
++const make = f => k => { f(k.g); settle(k.g); };
++export const GD3 = {
++  'gd3/bull': { size: [2.42, 0.82, 1.54], make: make(bull) },
++};
+diff --git a/styles/stick-man/kit/props/sizes.js b/styles/stick-man/kit/props/sizes.js
+index 005219cf..6848a762 100644
+--- a/styles/stick-man/kit/props/sizes.js
++++ b/styles/stick-man/kit/props/sizes.js
+@@ -132,6 +132,9 @@ export const PROP_HEIGHT = [
+   // a Fermob Bistro folding chair is 89 cm to its back, its seat 45 cm (order line: 80-90 cm)
+   ['a folding cafe chair (to the top of its back)', /^freeze\/bistro-chair$/, [0.78, 0.95]],
+   ['a city bicycle (to its handlebar)', /^freeze\/bicycle$/, [0.95, 1.15]],
++  // the gd3-bulls-b film (gd3/, 03/12): a Spanish fighting bull (toro de lidia) is about 1.4-1.6 m at the withers (order
++  // line M02-bull); its horns rise little above them, held as it stands
++  ['a fighting bull standing (to its withers or horn tips)', /^gd3\/bull$/, [1.35, 1.8]],
+   ['a coir doormat lying flat (1-3 cm thick: coir mats on a rubber edge)', /^freeze\/doormat$/, [0.01, 0.03]],
+   ['a stage under its truss', /^arena\/(concert-stage|stage)$/, [3.2, 5]],
+ ];
+@@ -341,3 +344,7 @@ export const COARSE = [
+ // (appended, the shared lines above untouched)
+ PROP_POSE.flat = new RegExp(`(?:${PROP_POSE.flat.source})|^freeze/doormat$`);
+ NO_FRONT['the same both ways'] = new RegExp(`(?:${NO_FRONT['the same both ways'].source})|^freeze/doormat$`);
++
++// the gd3-bulls-b film (03/12): the bull points +x like the kit's vehicles (a side view is how a bull reads); its pale horns
++// sit at the head end (appended, the shared lines above untouched)
++FRONT['gd3/bull'] = ['side', [219, 204, 168], '>'];

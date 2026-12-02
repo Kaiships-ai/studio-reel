@@ -1,0 +1,50 @@
+[
+ {
+  "id": "M02-bull",
+  "cat": "prop",
+  "status": "missing",
+  "shots": 7,
+  "size": [
+   140,
+   165
+  ],
+  "valid": true,
+  "problems": []
+ },
+ {
+  "id": "M03-tablecloth",
+  "cat": "prop",
+  "status": "missing",
+  "shots": 5,
+  "size": [
+   120,
+   180
+  ],
+  "valid": true,
+  "problems": []
+ },
+ {
+  "id": "M04-cape",
+  "cat": "prop",
+  "status": "missing",
+  "shots": 4,
+  "size": [
+   80,
+   120
+  ],
+  "valid": true,
+  "problems": []
+ },
+ {
+  "id": "M05-bullring-barrier",
+  "cat": "prop",
+  "status": "missing",
+  "shots": 3,
+  "size": [
+   140,
+   170
+  ],
+  "valid": true,
+  "problems": []
+ }
+]

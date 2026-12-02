@@ -1,0 +1,20 @@
+condition    state       measured
+catalog      PASS        in the catalog
+file         N/A         code-built: no file
+height       PASS        1.54 m in 1.35-1.8 (a fighting bull standing (to its withers or horn tips))
+height-x2    PASS        x2 and x0.5 fall out of 1.35-1.8
+pivot        PASS        on the floor, centred
+pose         PASS        upright, front, handle and flat rules hold
+near-black   PASS        no colour at or under 0.105
+white-black  PASS        7 colours in 0.07-0.905
+dark         PASS        0.792 >= 0.24
+black-area   PASS        2 % under 0.27 (< 25 %)
+front        PASS        FRONT side: holds, and fails turned 180
+diagonal     N/A         code-built: the catalog test measures .glb panels only
+built-size   PASS        2.42 x 0.82 x 1.54 m as declared
+licence      N/A         code-built: self-made
+budget       PASS        5956 triangles <= 6000
+collide      PASS        36 boxes, its surface inside
+handgrip     UNMEASURED  no dailies (--dailies <dir> with rows.jsonl)
+value        UNMEASURED  no dailies (--dailies <dir> with dailies.mp4)
+assetdoctor gd3/bull (code): UNMEASURED
