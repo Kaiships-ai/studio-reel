@@ -2,13 +2,14 @@
 //   node styles/stick-man/tools/run/voiceqa.mjs films/<slug> --format <name> [--no-asr]
 // Reads vo/vo.wav, vo/words.json and vo/direction.json; voiceqa.py measures (seconds, ASR words heard, each line's narration
 // pitch and loudness, character parts left out); this file judges: the length in measured seconds against the format's
-// target, words heard against voice.direction.asr_min_pct, and mood drops between adjacent lines (voice.direction.mood_drop).
+// target, words heard against voice.direction.asr_min_pct, mood drops between adjacent lines (voice.direction.mood_drop), and a
+// warning line read more than mood_drop.st semitones under the line before or after it (warningPitch).
 // Writes vo/voice-qa.json and a "voice direction" section at the end of vo/voice-qa.md. Exit 0, or 2 when it cannot measure.
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
 import { readFormat } from './oneline-plan.mjs';
-import { narrationSpans, moodDrops, lengthWarnings } from './voicedirect.mjs';
+import { narrationSpans, moodDrops, warningPitch, lengthWarnings } from './voicedirect.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -16,7 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export function judge(M, F) {
   const D = F.voice?.direction || {}, W = [...lengthWarnings(M.seconds, F)];
   if (M.asr_pct != null && D.asr_min_pct && M.asr_pct < D.asr_min_pct) W.push(`words heard: ${M.asr_pct} %; the format wants ${D.asr_min_pct} % (re-take, never hand-fix)`);
-  W.push(...moodDrops(M.rows, D.mood_drop));
+  W.push(...moodDrops(M.rows, D.mood_drop), ...warningPitch(M.rows, D.mood_drop?.st));
   return { seconds: M.seconds, asr_pct: M.asr_pct ?? null, rows: M.rows, warnings: W };
 }
 

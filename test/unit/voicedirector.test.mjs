@@ -4,13 +4,14 @@
 // ElevenLabs layer is a mocked fetch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto';
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { readFormat } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { check, warnings } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
-import { tagged, clean, taggedScript, cleanScript, forModel, directionWarnings, wordsFromAlignment, narrationSpans, moodDrops } from '../../styles/stick-man/tools/run/voicedirect.mjs';
+import { tagged, clean, taggedScript, cleanScript, forModel, directionFaults, directionWarnings, wordsFromAlignment, narrationSpans, moodDrops, warningPitch, lengthWarnings } from '../../styles/stick-man/tools/run/voicedirect.mjs';
 import { voiceTake, elevenKey } from '../../styles/stick-man/tools/run/voicetake.mjs';
 import { judge } from '../../styles/stick-man/tools/run/voiceqa.mjs';
+import { voiceRun } from './oneline-voice-run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FX = path.join(ROOT, 'test/fixtures/voice-director');
@@ -65,7 +66,46 @@ test('measured mood drop on the real takes: the [plain] take warns at L03 (11.8 
   const rows = t => DROP.measured[t].rows.map(r => ({ ...r, class: cls[r.id] }));
   assert.match(moodDrops(rows('before'), lim).join('\n'), /mood drop: L03 is 11.83 semitones under L02/);
   assert.doesNotMatch(moodDrops(rows('after'), lim).join('\n'), /L03 is/);
-  assert.match(moodDrops(rows('after'), lim).join('\n'), /L07 is 7.84 semitones under L06 .*a warning is quieter and slower, never lower/, 'Rick never drops the warning\'s pitch');
+  assert.doesNotMatch(moodDrops(rows('after'), lim).join('\n'), /L07/, 'a warning line is judged by warningPitch, not twice');
+});
+
+test('the approved take\'s warning L07 is flagged against both neighbours (Rick: quieter and slower, never lower); voiceqa reports it', () => {
+  const cls = Object.fromEntries(bulls().lines.map(l => [l.id, l.class])), rows = DROP.measured.after.rows.map(r => ({ ...r, class: cls[r.id] }));
+  assert.deepEqual(warningPitch(rows, 2).map(w => w.split(' (')[0]), ['warning pitch: L07 is 7.84 semitones under L06', 'warning pitch: L07 is 7.04 semitones under L08']);
+  assert.match(judge({ seconds: 63, asr_pct: 99, rows }, F).warnings.join('\n'), /warning pitch: L07 is 7.84 semitones under L06 \(limit 2\).*warning recipe/);
+});
+
+// boundaries: each limit passes at the limit and warns one step past it (kills a limit scaled up, or < turned <=)
+const row = (id, f0, loud, cls = 'narrate') => ({ id, class: cls, f0, loud });
+test('moodDrops: 2 st and 2 dB pass, 2.01 warns, under the format\'s limits and the default; 6 st and 6 dB always warn', () => {
+  assert.deepEqual(F.voice.direction.mood_drop, { st: 2, db: 2 });
+  for (const lim of [F.voice.direction.mood_drop, undefined]) {
+    const md = rs => moodDrops(rs, lim);
+    assert.deepEqual(md([row('A', 5, -20), row('B', 3, -22)]), [], 'exactly 2 st and 2 dB down');
+    assert.deepEqual(md([row('A', 5, -20), row('B', 2.99, -20)]), ['mood drop: B is 2.01 semitones under A (limit 2)']);
+    assert.deepEqual(md([row('A', 5, -20), row('B', 5, -22.01)]), ['mood drop: B is 2.01 dB quieter than A (limit 2)']);
+    assert.equal(md([row('A', 9, -20), row('B', 3, -20)]).length, 1, '6 st');
+    assert.equal(md([row('A', 5, -20), row('B', 5, -26)]).length, 1, '6 dB');
+    assert.deepEqual(md([row('A', 5, -20), row('B', 9, -20), row('C', 12, -19)]), [], 'rising is never a drop');
+  }
+});
+test('warningPitch: 2 st under a neighbour passes, 2.01 warns, on either side; louder or quieter is not its business', () => {
+  assert.deepEqual(warningPitch([row('A', 5, -20), row('W', 3, -30, 'warning'), row('C', 5, -20)]), []);
+  assert.deepEqual(warningPitch([row('A', 5, -20), row('W', 2.99, -21, 'warning')]).map(w => w.split(' (')[0]), ['warning pitch: W is 2.01 semitones under A']);
+  assert.deepEqual(warningPitch([row('W', 2.99, -21, 'warning'), row('C', 5, -20)]).map(w => w.split(' (')[0]), ['warning pitch: W is 2.01 semitones under C']);
+  assert.deepEqual(warningPitch([row('A', 5, -20), row('N', 2.99, -21)]), [], 'only a warning line');
+  assert.equal(warningPitch([row('A', 9, -20), row('W', 3, -20, 'warning')], 2).length, 1, '6 st');
+});
+test('lengthWarnings: 60 and 66 s pass; 59.9 s (too short) and 66.1 s (too long) warn', () => {
+  assert.deepEqual(lengthWarnings(60, F), []); assert.deepEqual(lengthWarnings(66, F), []);
+  assert.deepEqual(lengthWarnings(59.9, F), ['length: the take is 59.9 s; the format wants 60-66 s (cut a story beat, never speed up)']);
+  assert.match(lengthWarnings(66.1, F).join(''), /the take is 66.1 s/);
+  assert.deepEqual(lengthWarnings(10, {}), [], 'no target, no warning');
+});
+test('directionFaults: pause_before is over 0 and at most 2 s', () => {
+  const at = v => { const S = bulls(); S.lines[8].pause_before = v; return directionFaults(S, F).filter(e => /pause_before/.test(e)); };
+  for (const v of [0.01, 0.5, 2]) assert.deepEqual(at(v), [], `${v} s`);
+  for (const v of [0, -0.5, 2.01]) assert.deepEqual(at(v), [`line 9 (L09): pause_before ${v} s (0-2)`], `${v} s`);
 });
 
 test('the length is measured in seconds on the take: 60-66 s; the word range is only the estimate at the voice\'s measured rate', () => {
@@ -144,18 +184,35 @@ test('a provider error throws without the key (oneline then falls back) and writ
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('flag off: oneline\'s voice stage is main\'s, byte for byte, but for the one guarded line (hash pinned on origin/main 02/12)', () => {
-  const code = fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/run/oneline.mjs'), 'utf8');
-  // The story reel (#252) runs the voice stage as takeVoice('voice') (and 'voice2' for one retake): the same body under
-  // `stage(name, ...)`; the header is read back as main's before the hash, so the body still has to match byte for byte.
-  const head = code.includes("const takeVoice = name => stage(name, () => {") ? 'stage(name, () => {' : "stage('voice', () => {";
-  if (head === 'stage(name, () => {') assert.match(code, /^takeVoice\('voice'\);/m, 'the first take is the voice stage');
-  const stage = code.slice(code.indexOf(head), code.indexOf('\n});', code.indexOf(head)) + 4).replace(head, "stage('voice', () => {") + '\n';
-  const added = stage.split('\n').filter(l => l.includes('voice-format'));
-  assert.deepEqual(added, ["  if (A['voice-format'] && formatVoice()) return;"]);
-  const off = stage.split('\n').filter(l => !l.includes('voice-format')).join('\n');
-  assert.equal(crypto.createHash('sha256').update(off).digest('hex'), '8c5020128e2b84844c0118e4279764cdce4f3c3c52677bc7a15f3444031c428a');
-  assert.match(code, /argv\[i\] === '--voice-format' \? \(A\[argv\[i\]\.slice\(2\)\] = true\)/, '--voice-format takes no value');
+// oneline's voice stage, run for real (oneline-voice-run.mjs: the repo's tools in a temp copy, python and ffmpeg faked)
+const MAIN = fs.readFileSync(path.join(FX, 'oneline.main-6772e662.mjs.txt'), 'utf8');   // origin/main before #255
+test('flag off: oneline\'s voice stage writes what main\'s did before #255, Gemini up and Gemini down (Kokoro)', () => {
+  for (const gemini of ['ok', 'down']) {
+    const now = voiceRun({ gemini }), main = voiceRun({ gemini, source: MAIN });
+    // #252 runs the story reel (station 3) right after the voice; in this sandbox it stops there (no browser for its
+    // panels), so what is compared is everything up to and including the voice stage: its files and its log keys.
+    // Left out: the build's acts and promises and the stop record (later stages), the H2 template's flag-off defaults.
+    assert.deepEqual(now.stages.slice(0, 4), ['film', 'script', 'voice', 'storyreel'], now.stderr);
+    assert.deepEqual(main.stages, ['film', 'script', 'voice', 'build', 'music'], main.stderr);
+    assert.deepEqual(now.vo, main.vo, `vo/ files, Gemini ${gemini}`);
+    const LATER = ['acts', 'promises', 'failed', 'template', 'size', 'storyreel', 'stopped', 'retake'];
+    const upToVoice = L => Object.fromEntries(Object.entries(L).filter(([k]) => !LATER.includes(k)));
+    assert.deepEqual(upToVoice(now.log), upToVoice(main.log), `oneline.json, Gemini ${gemini}`);
+    assert.equal(now.log.voice_engine, gemini === 'ok' ? 'gemini' : 'kokoro');
+    assert.ok(now.vo['vo/words.json'] && !now.vo['vo/direction.json']);
+  }
+});
+test('flag on: any failure in the format voice falls back to the flag-off voice, the direction.json write included', () => {
+  const off = voiceRun();
+  const noKey = voiceRun({ args: ['--voice-format'] });
+  assert.match(noKey.log.voice_format_error, /ELEVENLABS_API_KEY/);
+  const { 'vo/direction.json': dj, 'vo/take.txt': sent, ...rest } = noKey.vo;   // the format voice's own records stay beside
+  assert.equal(JSON.parse(dj).lines.length, 12); assert.equal(sent, APPROVED.sent_to_v4);
+  assert.deepEqual(rest, off.vo); assert.equal(noKey.log.voice_engine, 'gemini');
+  const broken = voiceRun({ args: ['--voice-format'], breakDirection: true });
+  assert.deepEqual(broken.stages, off.stages, broken.stderr);
+  assert.match(broken.log.voice_format_error, /EISDIR|illegal operation on a directory/);
+  assert.deepEqual(broken.vo, off.vo); assert.equal(broken.log.voice_engine, 'gemini');
 });
 
 test('the voice-director skill keeps Kai\'s lessons and stays under 200 lines; it is dev only', () => {

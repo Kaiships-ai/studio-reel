@@ -1,0 +1,134 @@
+// One line -> a draft stick-man reel (270x480). The AI writes only the script and the shot list, in ONE model call (one
+// repair call at most); scripts do the rest: set, casting, blocking, cameras, timing, voice, music, mix, render, check.
+//   node styles/stick-man/tools/run/oneline.mjs "<line>" --format what-if [--out films/<slug>] [--plan <plan.json>] [--voice kokoro]
+// --plan: skip the model and build from a plan you have (a test, or a rerun of oneline.json's plan).
+// --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
+// Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
+// file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · build (reel.js,
+// reel2.js, storyboard.json with each line's must_show, ambience) · music (bed.py by the plan's mood) · mix (mix.py) ·
+// rows (shot.mjs --dbg) · render (shot.mjs --mp4 270x480) · sheet (one frame per line) · check (tools/gates/pictures.mjs:
+// every promised picture on screen). Exit 1 when the check fails, 2 when a stage cannot run.
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { run } from '../../../../kit/env.mjs';
+import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
+import { evaluate } from '../gates/lib/gate.mjs';
+import { GATE } from '../gates/pictures.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
+const argv = process.argv.slice(2), A = {}, pos = [];
+for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (A[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
+const LINE = pos[0];
+if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <name> [--out films/<slug>] [--plan <plan.json>]'); process.exit(2); }
+const { format: F, error } = readFormat(A.format);
+if (error) { console.error(error); process.exit(2); }
+
+const base = (A.out ? path.basename(A.out) : LINE.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 6).join('-')) || 'oneline';
+let slug = base; for (let k = 2; fs.existsSync(path.join(ROOT, 'films', slug)); k++) slug = `${base}-${k}`;
+const FILM = path.join(ROOT, 'films', slug), rel = `films/${slug}`;
+const LOG = { line: LINE, format: A.format, film: rel, started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
+const T0 = Date.now(), save = () => { LOG.total_s = +((Date.now() - T0) / 1000).toFixed(1); fs.writeFileSync(path.join(FILM, 'oneline.json'), JSON.stringify(LOG, null, 1) + '\n'); };
+function stage(name, fn) {
+  const t = Date.now(); console.log(`[oneline] ${name} ...`);
+  try { const r = fn(); LOG.stages[name] = +((Date.now() - t) / 1000).toFixed(1); save(); console.log(`[oneline] ${name} ${LOG.stages[name]} s`); return r; }
+  catch (e) { LOG.stages[name] = +((Date.now() - t) / 1000).toFixed(1); LOG.failed = { stage: name, error: String(e.message || e).slice(0, 2000) }; if (fs.existsSync(FILM)) save(); console.error(`[oneline] ${name} failed: ${e.message || e}`); process.exit(2); }
+}
+const must = (r, what) => { if (r.error || r.status) throw new Error(`${what}: ${r.error?.message || ''}${(r.stderr || '').toString().trim().split('\n').slice(-6).join('\n')} (exit ${r.status})`); return r; };
+const py = (args, t = 300000) => must(run('python', args, { capture: true, timeout: t }), args[0].split('/').pop());
+const node = (args, t = 300000) => must(run('node', args, { capture: true, timeout: t }), args[0].split('/').pop());
+
+// ---- film
+stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]); if (!fs.existsSync(path.join(ROOT, '.env'))) throw new Error('no .env with GOOGLE_API_KEY in the library root (copy it from the main checkout)'); });
+
+// ---- script + shot list: the one model call
+function ask(text) {
+  const r = spawnSync('claude', ['-p', '--model', 'sonnet', '--output-format', 'json', '--tools', '', '--system-prompt', 'You write short-video scripts and shot lists. Reply with one JSON object only.',
+    '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', text], { cwd: os.tmpdir(), encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 << 20 });
+  if (r.error || r.status) throw new Error(`claude -p: ${r.error?.message || r.stderr?.slice(-400)} (exit ${r.status})`);
+  const J = JSON.parse(r.stdout), u = J.usage || {};
+  const tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+  LOG.ai.calls.push({ model: Object.keys(J.modelUsage || {})[0] || 'sonnet', input: u.input_tokens, output: u.output_tokens, cache_read: u.cache_read_input_tokens, cache_write: u.cache_creation_input_tokens, tokens, cost_usd: J.total_cost_usd, api_s: (J.duration_api_ms || 0) / 1000 });
+  LOG.ai.tokens += tokens; LOG.ai.cost_usd = +(LOG.ai.cost_usd + (J.total_cost_usd || 0)).toFixed(4);
+  return J.result;
+}
+const plan = stage('script', () => {
+  if (A.plan) return JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8'));
+  const P = prompt(LINE, F); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
+  let reply = ask(P), plan = null, faults;
+  try { plan = parseReply(reply); faults = validate(plan, F); } catch (e) { faults = [`the reply is not JSON: ${e.message}`]; }
+  if (faults.length) {   // one repair call, never more
+    console.log(`[oneline] plan faults, one repair call:\n  ${faults.join('\n  ')}`); LOG.repair = faults;
+    reply = ask(`${P}\n\nYour last reply:\n${reply}\n\nIt has these faults; fix every one and reply with the whole JSON again:\n- ${faults.join('\n- ')}`);
+    plan = parseReply(reply); faults = validate(plan, F);
+    if (faults.length) throw new Error(`the plan still has faults after one repair:\n  ${faults.join('\n  ')}`);
+  }
+  return plan;
+});
+LOG.plan = plan; save();
+
+// ---- voice: the script, one TTS take, word times
+stage('voice', () => {
+  const S = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/script.json'), 'utf8'));
+  S.cast = { nar: F.voice.speaker || 'Achird' };
+  S.lines = plan.lines.map(l => ({ id: l.id, who: 'nar', beat: l.beat, style: l.style || `${F.voice.style_prefix}`, text: l.text }));
+  fs.writeFileSync(path.join(FILM, 'vo/script.json'), JSON.stringify(S, null, 1) + '\n');
+  LOG.voice_engine = 'gemini';
+  if (A.voice !== 'kokoro') try { py([path.join(HERE, 'voice.py'), FILM, '--take', S.cast.nar], 100000); } catch (e) { LOG.voice_error = e.message.slice(0, 300); LOG.voice_engine = 'kokoro'; }
+  else LOG.voice_engine = 'kokoro';
+  if (LOG.voice_engine === 'kokoro') kokoro(S.lines);
+  const al = run('python', [path.join(HERE, 'align.py'), FILM], { capture: true, timeout: 300000 });
+  if (!fs.existsSync(path.join(FILM, 'vo/words.json'))) must(al, 'align.py');
+  LOG.voice = (al.stdout || '').split('\n').find(l => l.startsWith('take length')) || null;
+});
+// the offline voice when the Gemini TTS cannot be reached (core/tts/tts.py, Kokoro, full environment): one wav a line, 0.3 s apart
+function kokoro(lines) {
+  console.log('[oneline] voice: Gemini TTS failed or skipped, Kokoro offline voice');
+  const dir = path.join(FILM, 'vo', 'kokoro'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lines.json'), JSON.stringify(lines.map(l => ({ id: l.id, text: l.text, voice: F.voice.kokoro || 'am_michael', speed: 1.05 }))));
+  const FULL = path.join(ROOT, '.pixi', 'envs', 'full', process.platform === 'win32' ? 'python.exe' : 'bin/python');   // kokoro-onnx lives only there
+  must(spawnSync(FULL, [path.join(ROOT, 'core/tts/tts.py'), path.join(dir, 'lines.json'), dir], { cwd: ROOT, encoding: 'utf8', timeout: 240000 }), 'tts.py (Kokoro)');
+  const ins = lines.flatMap(l => ['-i', path.join(dir, `${l.id}.wav`)]);
+  const chain = lines.map((_, i) => `[${i}:a]aresample=24000,apad=pad_dur=0.3[a${i}]`).join(';') + ';' + lines.map((_, i) => `[a${i}]`).join('') + `concat=n=${lines.length}:v=0:a=1[o]`;
+  must(run('ffmpeg', ['-y', '-v', 'error', ...ins, '-filter_complex', chain, '-map', '[o]', '-ac', '1', '-ar', '48000', path.join(FILM, 'vo', 'vo.wav')], { capture: true, timeout: 120000 }), 'kokoro concat');
+}
+const words = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/words.json'), 'utf8'));
+
+// ---- build: set, casting, blocking, cameras, timing from the plan and the word times
+const B = stage('build', () => {
+  const B = buildFilm(plan, words, slug);
+  for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
+  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(B.storyboard, null, 1) + '\n');
+  fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
+  LOG.acts = B.acts; LOG.promises = B.promises.length; return B;
+});
+
+// ---- music bed by mood, mix
+stage('music', () => py([path.join(HERE, 'bed.py'), String((B.end + 1) / 30 + 0.5), plan.mood, path.join(FILM, 'audio/bed.wav')]));
+stage('mix', () => {
+  py([path.join(HERE, 'mix.py'), FILM, '--music-stem', path.join(FILM, 'audio/bed.wav')]);
+  const lv = fs.readFileSync(path.join(FILM, 'audio/levels.txt'), 'utf8');
+  LOG.mix = lv.split('\n').filter(l => /^(voice|music stem|mix|voice over)/.test(l)).map(l => l.replace(/\s+/g, ' ').trim());
+});
+
+// ---- rows, render, sheet
+const SHOT = path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), MP4 = path.join(FILM, 'renders', `${slug}_draft_270.mp4`);
+stage('rows', () => node([SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')]));
+stage('render', () => node([SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', '270', '--h', '480', '--pad-audio', '1'], 540000));
+const SHEET = path.join(FILM, 'renders', 'contact.jpg');
+stage('sheet', () => {
+  const mids = plan.lines.map(l => { const p = B.promises.find(x => x.line === l.id && x.f != null) || B.promises.find(x => x.line === l.id); return p.f != null ? Math.min(p.f + 14, p.frames[1] - 1) : Math.round((p.frames[0] + p.frames[1]) / 2); });
+  must(run('ffmpeg', ['-y', '-v', 'error', '-i', MP4, '-vf', `select=${mids.map(f => `eq(n\\,${f})`).join('+')},scale=270:480,tile=${mids.length}x1`, '-frames:v', '1', '-fps_mode', 'passthrough', SHEET], { capture: true, timeout: 120000 }), 'contact sheet');
+  LOG.sheet_frames = mids;
+});
+
+// ---- the check: every promised picture on screen
+const t = Date.now(), R = await evaluate(GATE, [rel, '--mp4', MP4]);
+LOG.stages.check = +((Date.now() - t) / 1000).toFixed(1);
+LOG.check = R.verdict ? { state: R.verdict.state, checked: R.verdict.checked, unmeasured: R.verdict.unmeasured, faults: R.verdict.faults } : { error: R.error };
+LOG.outputs = { mp4: path.relative(ROOT, MP4), sheet: path.relative(ROOT, SHEET), plan: `${rel}/oneline.json`, check: `${rel}/review/pictures.md` };
+save();
+console.log(`[oneline] ${rel}: ${LOG.total_s} s wall, AI ${LOG.ai.calls.length} call(s) ${LOG.ai.tokens} tokens $${LOG.ai.cost_usd}; words-have-pictures ${LOG.check.state || 'ERROR'}`);
+for (const f of LOG.check.faults || []) console.log(`  MISSING ${f.line} ${f.kind} ${f.what}: ${f.value} (wants ${f.want})`);
+console.log(`  ${LOG.outputs.mp4}\n  ${LOG.outputs.sheet}`);
+process.exit(LOG.check.state === 'PASS' ? 0 : LOG.check.state === 'FAIL' ? 1 : 2);
