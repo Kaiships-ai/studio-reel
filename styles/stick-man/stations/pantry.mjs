@@ -6,7 +6,7 @@
 // but nothing ever measured it against a reference (STANDARD.md §8 Atmosphere and FX, Contact shadow: "style frame; Kai").
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, HERE, ROOT, readJson, words, core } from './lib.mjs';
+import { KIT, HERE, ROOT, readJson, words } from './lib.mjs';
 
 export const ADDED = path.join(HERE, 'pantry.json');
 // the catalog's places are today's rooms and streets; a few pieces fit any era
@@ -33,7 +33,7 @@ export function passed(a) {
   const V = readJson(f), sf = V.spec && path.resolve(ROOT, V.spec);
   if (V.state !== 'PASS' || !V.asset || V.asset !== a.file || a.id !== acceptedId(V.spec, V.asset) || !sf || !fs.existsSync(sf)) return null;
   const S = readJson(sf);
-  return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
+  return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [words(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
 export function pantryGrows(before, after) {

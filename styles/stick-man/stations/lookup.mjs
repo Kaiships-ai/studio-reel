@@ -10,28 +10,42 @@
 // A generic light (key, sun, backlight) is the engine key light.
 // Measured on the 10-topic gold set (test/fixtures/station4/gold.json, labels by an independent AI): false HAVE 0, against
 // 9-10 for a model picking from the code list (test/unit/stick-stations-lookup.test.mjs).
-import { core } from './lib.mjs';
+import { core, words } from './lib.mjs';
 
+// a prop need may be a set only by the set's own name ('street'), never by one of its words ('rock' is no canyon)
 export const CATS = { prop: ['prop', 'set'], set: ['set'], wardrobe: ['wardrobe'], handprop: ['handprop'], fx: ['fx', 'look'], look: ['look'] };
 const OBJECT = new Set(['prop', 'handprop']);
-// a practical light (torch glow, brazier light) is light from an object: only a light item is it, never the object itself
-// (that object is its own need in the shot), so it stays an order line until the pantry holds such a light
-const LIGHT_CATS = { generic: ['light'], practical: ['light'] };
+// a practical light (torch glow, brazier light, a moon) is light from an object: only a light item of that very name is it,
+// never the object itself (its own need in the shot) and never the engine key, so it stays an order line
+// words that only say how a thing looks (colour, material, light, distance): an object is the same thing without them.
+// Every other word is kept on both sides: a high chair is not a chair, a long table not a table (lib.mjs core() drops them)
+const LOOK = new Set(('gold golden bronze brass iron stone wooden wood red blue green grey gray dark black white brown purple pink ' +
+  'orange violet yellow lilac navy painted pale warm cool soft bright dim lit wet distant far near gothic').split(' '));
+const bare = ws => ws.filter(w => !LOOK.has(w));
 
 export const fitsEra = (p, era) => p.era === 'any' || (!!era && p.era === era);
-// the names an item answers to, each a word list
-export const namesOf = p => OBJECT.has(p.cat) ? [p.forms?.[0] || core(p.name)] : [core(p.name), p.words, ...p.words.map(w => [w])];
+// the names an item answers to for this need, each a word list: an object its code's own name (adjectives kept, never a
+// catalog nickname); a wardrobe or light row its whole name; a set its name, and only a set need its single words; an FX
+// or look row its name, its word list or one of its words
+export function namesOf(p, need = {}) {
+  if (OBJECT.has(p.cat)) return [bare(p.forms?.[0] || words(p.name))];
+  if (p.cat === 'wardrobe' || p.cat === 'light') return [core(p.name)];
+  if (p.cat === 'set') return [core(p.name), ...(need.cat === 'set' ? [p.words, ...p.words.map(w => [w])] : [])];
+  return [core(p.name), p.words, ...p.words.map(w => [w])];
+}
 const same = (a, b) => a.length === b.length && a.every(w => b.includes(w)) && b.every(w => a.includes(w));
 
-// the need's core name and the cats it may be: { nc, cats }
+// the need's name and the cats it may be: { nc (core words), nw (words with only look words left out), cats }
 export function needName(need) {
-  if (need.cat === 'light') return need.generic ? { nc: ['light'], cats: LIGHT_CATS.generic } : { nc: core(need.practical || need.name).filter(w => w !== 'light'), cats: LIGHT_CATS.practical };
-  return { nc: core(need.name), cats: CATS[need.cat] || [] };
+  if (need.cat === 'light') { const n = need.practical || need.name, f = ws => ws.filter(w => w !== 'light');
+    return { nc: f(core(n)), nw: f(bare(words(n))), cats: ['light'] }; }
+  return { nc: core(need.name), nw: bare(words(need.name)), cats: CATS[need.cat] || [] };
 }
 // every pantry item whose own name is the need, any era -> [row]
 export function named(need, pantry) {
-  const { nc, cats } = needName(need); if (!nc.length) return [];
-  return pantry.filter(p => cats.includes(p.cat) && namesOf(p).some(f => same(f, nc)));
+  if (need.cat === 'light' && need.generic) return pantry.filter(p => p.cat === 'light');   // a key, sun or backlight is the engine key light
+  const { nc, nw, cats } = needName(need); if (!nc.length || !nw.length) return [];
+  return pantry.filter(p => cats.includes(p.cat) && namesOf(p, need).some(f => same(f, OBJECT.has(p.cat) ? nw : nc)));
 }
 // the one code for a need in a film of this era -> { code, row } | { code: 'new', other: [rows of another era] }
 export function lookup(need, pantry, era) {
