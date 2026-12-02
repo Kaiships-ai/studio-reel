@@ -6,12 +6,15 @@
 // but nothing ever measured it against a reference (STANDARD.md §8 Atmosphere and FX, Contact shadow: "style frame; Kai").
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, HERE, ROOT, readJson, words, core } from './lib.mjs';
+import { spawnSync } from 'node:child_process';
+import { KIT, HERE, ROOT, readJson, words, core, sha256 } from './lib.mjs';
 
 export const ADDED = path.join(HERE, 'pantry.json');
 // the catalog's places are today's rooms and streets; a few pieces fit any era
 const ERA_ANY = new Set(['street/candles', 'street/candle-jar', 'street/jar', 'misc/crate', 'misc/book', 'misc/books', 'street/flowers',
   'street/bouquet', 'supermarket/wicker-basket-2', 'lab/jars', 'kitchen-home/fruit-crate', 'supermarket/crate-of-tomatoes']);
+// hand props of any era (a phone, a megaphone, a beaker or a balloon are today's)
+const HAND_ANY = new Set(['cup', 'hammer', 'apple', 'chilli', 'medal', 'box', 'baby', 'lantern', 'handLantern', 'drumstick']);
 const SET_ERA = { street: 'modern', rail: 'modern', 'canyon-edge': 'any', backdrop: 'modern' };
 const SET_WORDS = { street: 'street road pavement', rail: 'rail railway track platform', 'canyon-edge': 'canyon cliff rock edge hill', backdrop: 'skyline city roof' };
 // engine and kit effects, by what they draw (kit/fx/*.js exports, engine/look.js passes)
@@ -21,22 +24,47 @@ const FX = { makeSmoke: 'smoke', makeExplosion: 'explosion', makeCrack: 'crack',
 function src(rel) { return fs.readFileSync(path.join(KIT, rel), 'utf8'); }
 const exportsOf = (rel, re) => [...src(rel).matchAll(re)].map(m => m[1]);
 
-// the pantry id of an accepted asset: its film, its spec sheet and the asset file (two films' M01 never collide)
-export const acceptedId = (specRel, assetRel) => `accepted/${path.basename(path.dirname(path.dirname(specRel)))}/${path.basename(specRel, '.json')}/${path.basename(assetRel)}`;
-// a station-5 row counts only through its own PASS verdict: the verdict names this row's id and file, its spec sheet
-// exists; what the row is (name, cat, era, words) comes from that sheet, never from the hand-written row -> row | null
+// the pantry id of an accepted asset: its film, its spec sheet, the asset file and the kept version (two films' M01 never collide)
+export const acceptedId = (film, sheet, asset, n) => `accepted/${film}/${sheet}/${asset}/v${n}`;
+const kept = e => e && typeof e.file === 'string' && typeof e.sha256 === 'string' && fs.existsSync(path.resolve(ROOT, e.file)) && sha256(path.resolve(ROOT, e.file)) === e.sha256;
+// a station-5 row counts only through its kept evidence (accept.mjs keep): the verdict file has the row's sha256, names
+// the row's id and file, and every file it names (asset, sheet, style frame, dailies, references, the kit source the asset
+// came from) is there with its sha256; the licence row names the asset's sha256; the reads come from distinct judges on
+// that frame and those references. What the row is (name, cat, era, words) comes from the kept sheet -> row | null
 export function passed(a) {
   const f = typeof a.accepted === 'string' && path.resolve(ROOT, a.accepted);
-  if (!f || !fs.existsSync(f)) return null;
-  const V = readJson(f), sf = V.spec && path.resolve(ROOT, V.spec);
-  if (V.state !== 'PASS' || !V.asset || V.asset !== a.file || a.id !== acceptedId(V.spec, V.asset) || !sf || !fs.existsSync(sf)) return null;
-  const S = readJson(sf);
+  if (!f || !fs.existsSync(f) || typeof a.sha256 !== 'string' || sha256(f) !== a.sha256) return null;
+  let V, S; try { V = readJson(f); } catch { return null; }
+  if (V.v !== 2 || V.state !== 'PASS' || V.id !== a.id || V.asset?.file !== a.file) return null;
+  if (![V.asset, V.specCopy, V.styleFrame, ...(V.dailies || []), ...(V.refs || [])].every(kept) || !V.dailies?.length || !V.refs?.length) return null;
+  if (V.source && !kept(V.source)) return null;   // the kit code it was exported from changed: re-accept, a new version
+  if (V.doctor && !kept(V.doctor)) return null;
+  try { S = readJson(path.resolve(ROOT, V.specCopy.file)); } catch { return null; }
+  if (!Array.isArray(V.checks) || !V.checks.length || !V.checks.every(c => c.state === 'PASS' || c.state === 'N/A')) return null;
+  if (V.checks.find(c => c.name === 'licence')?.value?.sha256 !== V.asset.sha256) return null;
+  const refs = new Set(V.refs.map(r => r.sha256)), judges = new Set((V.reads || []).filter(r => r.frameSha256 === V.styleFrame.sha256 && refs.has(r.refSha256)
+    && Number.isFinite(r.score) && r.score >= 1 && r.score <= 10).map(r => `${r.judge}`));
+  if (!(S.acceptance?.blind?.judges >= 1) || judges.size < S.acceptance.blind.judges) return null;
   return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
 export function pantryGrows(before, after) {
   const now = new Map((after.items || []).map(i => [i.id, JSON.stringify(i)]));
   return (before.items || []).filter(i => now.get(i.id) !== JSON.stringify(i)).map(i => `${i.id} ${now.has(i.id) ? 'changed' : 'removed'}`);
+}
+// every kept evidence file the base branch has is in the tree, byte for byte (git blob ids) -> faults
+export function storeKept(base, { cwd = ROOT, dir = path.relative(ROOT, path.join(HERE, 'accepted')), env = process.env } = {}) {
+  const git = (...a) => spawnSync('git', a, { cwd, env, encoding: 'utf8' });
+  const ls = git('ls-tree', '-r', base, '--', dir);
+  if (ls.status !== 0) return [`cannot read ${base}: ${ls.stderr.trim()}`];
+  const out = [];
+  for (const l of ls.stdout.split('\n').filter(Boolean)) {
+    const [, blob, file] = l.match(/^\d+ blob ([0-9a-f]+)\t(.+)$/) || [];
+    if (!file) continue;
+    if (!fs.existsSync(path.join(cwd, file))) { out.push(`${file} removed`); continue; }
+    if (git('hash-object', file).stdout.trim() !== blob) out.push(`${file} changed`);
+  }
+  return out;
 }
 export async function loadPantry({ added = ADDED, compat = readJson(path.join(KIT, 'kit/compat.json')).rows } = {}) {
   // the catalog builds code props with a canvas; a canvas that draws nothing is enough to list them
@@ -66,7 +94,7 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   for (const h of exportsOf('kit/cast/handprops.js', /^ {2}([a-zA-Z]+)\(\) \{/gm)) {
     const hand = compat.filter(r => r.kind === 'hand' && r.pair.split('|')[1] === h);
     const ok = hand.filter(r => r.verdict === 'pass' || r.verdict === 'accepted');
-    rows.push({ id: `handprop/${h}`, cat: 'handprop', name: h, words: words(h.replace(/([A-Z])/g, ' $1')), forms: [words(h.replace(/([A-Z])/g, ' $1'))], era: 'any', accepted: ok.length ? 'kit/compat.json' : null,
+    rows.push({ id: `handprop/${h}`, cat: 'handprop', name: h, words: words(h.replace(/([A-Z])/g, ' $1')), forms: [words(h.replace(/([A-Z])/g, ' $1'))], era: HAND_ANY.has(h) ? 'any' : 'modern', accepted: ok.length ? 'kit/compat.json' : null,
       blocked: hand.filter(r => r.verdict === 'blocked').map(r => `${r.pair} ${r.verdict} (${r.number} ${r.unit.split(',')[0]})`), from: 'kit/cast/handprops.js' });
   }
   const fxsrc = fs.readdirSync(path.join(KIT, 'kit/fx')).map(f => src(`kit/fx/${f}`)).join('\n');

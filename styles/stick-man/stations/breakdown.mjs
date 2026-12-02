@@ -58,7 +58,8 @@ export function needsOf(shot, bible) {
   const B = bible.shots[shot.id] || { props: [], background: [], light: [], cast: '' }, out = [];
   const add = (cat, name, detail = [], from = 'storyboard', extra = {}) => {
     const k = key(name); if (!k) return;
-    const same = out.find(n => n.cat === cat && (covers(core(n.name), core(name)) || covers(core(name), core(n.name))));
+    // one need per thing: the same core words, never a longer name folded into a shorter one (a plumed hat is not a hat)
+    const same = out.find(n => n.cat === cat && key(n.name).split(' ').sort().join(' ') === k.split(' ').sort().join(' '));
     if (same) { same.detail = [...new Set([...same.detail, ...detail])]; same.from = [...new Set([...same.from.split('+'), from])].join('+'); Object.assign(same, extra); return; }
     out.push({ cat, name: name.trim(), detail, hero: false, from, ...extra });
   };
@@ -104,7 +105,7 @@ export function castOf(src) {
 const codeOf = src => src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, (m, q, i, all) =>
   !q ? '' : /person\s*\(\s*\{\s*name\s*:\s*$/.test(all.slice(Math.max(0, i - 40), i)) ? m : q + q);
 
-const OBJECT = new Set(['prop', 'handprop']);
+const OBJECT = new Set(['prop', 'handprop', 'wardrobe']);   // named things: a 'cap' is not a 'police cap'
 // one need against the pantry -> { status, via, reason }
 export function resolve(need, pantry, era, filmSrc) {
   const nc = need.generic ? ['light'] : core(need.practical || need.name);
@@ -158,7 +159,9 @@ export function mergeLines(lines) {
 }
 
 export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
-  const SB = readJson(storyboard || path.join(filmDir, 'storyboard.json'));
+  const sbf = storyboard || path.join(filmDir, 'storyboard.json');
+  let SB; try { SB = readJson(sbf); } catch (e) { throw new Error(`the storyboard ${path.relative(ROOT, sbf)} cannot be read: ${e.message.split('\n')[0]}`); }
+  if (!SB || typeof SB !== 'object') throw new Error(`the storyboard ${path.relative(ROOT, sbf)} is not an object`);
   const bfile = bible || [path.join(filmDir, 'bible/WORLD.md'), path.join(filmDir, 'WORLD.md')].find(f => fs.existsSync(f));
   if (!bfile) throw new Error(`no world bible in ${filmDir} (bible/WORLD.md): station 2 comes first`);
   const B = readBible(bfile), era = eraOf(B), P = pantry || await loadPantry();
@@ -184,7 +187,9 @@ export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2), dir = path.resolve(a[0] || ''), opt = k => { const i = a.indexOf(`--${k}`); return i > 0 ? a[i + 1] : undefined; };
   if (!a[0] || !fs.existsSync(dir)) { console.error('usage: breakdown.mjs films/<name> [--storyboard f] [--bible f] [--out f]'); process.exit(2); }
-  const O = await breakdown(dir, { storyboard: opt('storyboard'), bible: opt('bible') });
+  // input that cannot be read (no bible, an empty or broken storyboard) is UNMEASURED, never a crash
+  let O; try { O = await breakdown(dir, { storyboard: opt('storyboard'), bible: opt('bible') }); }
+  catch (e) { console.error(`UNMEASURED: ${e.message}`); process.exit(2); }
   if (!O.shots.length) { console.error(`UNMEASURED: ${dir} has no shots in its storyboard`); process.exit(2); }
   if (!O.era) { console.error(`UNMEASURED: the bible's era does not say period or modern ("${O.eraText}")`); process.exit(2); }
   const out = opt('out') || path.join(dir, 'order.json'); fs.writeFileSync(out, JSON.stringify(O, null, 1));
