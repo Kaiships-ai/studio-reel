@@ -4,18 +4,21 @@
 //     an object (prop, hand prop, accepted asset) answers only to its code's name (forms[0]), never to a catalog
 //     nickname ('scuba-tanks' is not a 'tank'); a kit vocabulary row (set, wardrobe, light, FX, look) to its name, its
 //     word list, or one of its words alone ('road' is the street set, 'atmosphere' the haze pass);
-//   - in a cat the need may be (a place named as a thing is its set: a prop need 'street' is set/street);
-//   - of the film's era: 'any', the film's own, or anything for a modern film; no era: only 'any'.
-// A generic light (key, sun, backlight) is the engine key light; a practical light is its source object.
+//   - in a cat the need may be (a place named as a thing is its set: a prop need 'street' is set/street; a set need is
+//     only a set, never a prop: the 'throne' set is a throne room, not castle/throne);
+//   - of the film's era: 'any' or the film's own (a modern film's 'torch' is not a medieval wall torch); no era: only 'any'.
+// A generic light (key, sun, backlight) is the engine key light.
 // Measured on the 10-topic gold set (test/fixtures/station4/gold.json, labels by an independent AI): false HAVE 0, against
-// 6-7 for a model picking from the code list (test/unit/stick-stations-lookup.test.mjs).
+// 9-10 for a model picking from the code list (test/unit/stick-stations-lookup.test.mjs).
 import { core } from './lib.mjs';
 
-export const CATS = { prop: ['prop', 'set'], set: ['set', 'prop'], wardrobe: ['wardrobe'], handprop: ['handprop'], fx: ['fx', 'look'], look: ['look'] };
+export const CATS = { prop: ['prop', 'set'], set: ['set'], wardrobe: ['wardrobe'], handprop: ['handprop'], fx: ['fx', 'look'], look: ['look'] };
 const OBJECT = new Set(['prop', 'handprop']);
-const LIGHT_CATS = { generic: ['light'], practical: ['prop', 'handprop', 'fx'] };
+// a practical light (torch glow, brazier light) is light from an object: only a light item is it, never the object itself
+// (that object is its own need in the shot), so it stays an order line until the pantry holds such a light
+const LIGHT_CATS = { generic: ['light'], practical: ['light'] };
 
-export const fitsEra = (p, era) => era ? p.era === 'any' || p.era === era || era === 'modern' : p.era === 'any';
+export const fitsEra = (p, era) => p.era === 'any' || (!!era && p.era === era);
 // the names an item answers to, each a word list
 export const namesOf = p => OBJECT.has(p.cat) ? [p.forms?.[0] || core(p.name)] : [core(p.name), p.words, ...p.words.map(w => [w])];
 const same = (a, b) => a.length === b.length && a.every(w => b.includes(w)) && b.every(w => a.includes(w));

@@ -10,6 +10,15 @@ import * as THREE from 'three';
 export const VIS_MARGIN = 0.02;    // NDC: a point just past the frame edge still shows (the limb has thickness)
 export const VIS_EPS = 0.05;       // m: a surface this close in front of the point is the point's own skin, not a cover
 
+// a ray's hits on what is drawn and not left out: three's intersectObject(root, true) never looks at visibility, so it cast every
+// figure's skinned meshes (and hidden acts) for every ray, then a filter threw those hits away. Here a subtree that is hidden or
+// left out (skipRoot(o): a shown figure, a held prop) is never cast; the hits left, nearest first, are the same as
+// intersectObject's minus the hits opaque() or skipRoot drop (test/unit/stick-cast-set.test.mjs)
+export function castSet(raycaster, root, skipRoot) {
+  const out = [], go = o => { if (!o.visible || skipRoot(o)) return; if (o.layers.test(raycaster.layers) && o.raycast(raycaster, out) === false) return; for (const c of o.children) go(c); };
+  go(root); return out.sort((a, b) => a.distance - b.distance);
+}
+
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3();
 
 const view = new THREE.Vector3();

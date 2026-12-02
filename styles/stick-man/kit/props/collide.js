@@ -15,7 +15,7 @@
 //   - a thin prop (under THIN tall: a rug, a plate) and one wholly outside the band (over the heads) are none.
 import * as THREE from 'three';
 import { solidParts, KNEE } from './parts.js';
-import { SEAT } from './sizes.js';
+import { SEAT, COARSE } from './sizes.js';
 import { drawnSolid } from './drawn.js';
 
 export const QUARTER_TOL = 0.5, MAX_BOXES = 6, SEAT_MAX = 8, OVER_MAX = 4, THIN = 0.06, SEAT_GRACE = 0.02, BAND = [0.05, 1.8];
@@ -116,7 +116,7 @@ function body(cells) {
 const PARTS = new Map();
 const once = (key, f) => { if (!PARTS.has(key)) PARTS.set(key, f()); return PARTS.get(key); };
 function partsOf(g, name, k, top) {
-  const P = solidParts(ownTris(g), top / k, k).map(b => ({ lo: b.lo.map(v => v * k), hi: b.hi.map(v => v * k) })), raw = P.map(b => ({ lo: [...b.lo], hi: [...b.hi] })), over = (p, q, x) => Math.min(p.hi[x], q.hi[x]) - Math.max(p.lo[x], q.lo[x]);
+  const P = solidParts(ownTris(g), top / k, k, COARSE.find(([re]) => re.test(name))?.[1]).map(b => ({ lo: b.lo.map(v => v * k), hi: b.hi.map(v => v * k) })), raw = P.map(b => ({ lo: [...b.lo], hi: [...b.hi] })), over = (p, q, x) => Math.min(p.hi[x], q.hi[x]) - Math.max(p.lo[x], q.lo[x]);
   raw.forEach((p, n) => raw.forEach((q, m) => { if (n === m) return;
     for (const x of [0, 1, 2]) { const [u, v] = [0, 1, 2].filter(y => y !== x); if (!(over(p, q, u) > 0.01 && over(p, q, v) > 0.01) || Math.abs(q.lo[x] - p.hi[x]) > 0.03) continue;
       const mid = (q.lo[x] + p.hi[x]) / 2; if (x < 2) P[n].hi[x] = Math.max(P[n].hi[x], mid + LAP); P[m].lo[x] = Math.min(P[m].lo[x], (x < 2 ? mid : p.hi[x]) - LAP); } }));

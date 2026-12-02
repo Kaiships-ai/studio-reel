@@ -1,7 +1,7 @@
 // The pantry index (STANDARD.md §4 "one pantry index the order sheet reads"): every asset the kit already has, read from
 // the kit's own data, never from prose. One row per item:
 //   { id, cat, name, words, era, accepted: string | null, blocked?: [pair], from }
-// cat: prop | set | wardrobe | handprop | fx | look | light. era: 'modern' (built for today's places) or 'any'.
+// cat: prop | set | wardrobe | handprop | fx | look | light. era: 'modern' (built for today's places), 'period' or 'any'.
 // accepted names the check that accepted it (a test, the fits table, an acceptance verdict); null means the kit has it
 // but nothing ever measured it against a reference (STANDARD.md §8 Atmosphere and FX, Contact shadow: "style frame; Kai").
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
@@ -12,6 +12,8 @@ export const ADDED = path.join(HERE, 'pantry.json');
 // the catalog's places are today's rooms and streets; a few pieces fit any era
 const ERA_ANY = new Set(['street/candles', 'street/candle-jar', 'street/jar', 'misc/crate', 'misc/book', 'misc/books', 'street/flowers',
   'street/bouquet', 'supermarket/wicker-basket-2', 'lab/jars', 'kitchen-home/fruit-crate', 'supermarket/crate-of-tomatoes']);
+// the medieval pieces (#254: rick-remix's castle, hall and farm) are period; a modern film's 'torch' is not a wall torch
+const PLACE_ERA = { castle: 'period', hall: 'period', outdoor: 'period' };
 const SET_ERA = { street: 'modern', rail: 'modern', 'canyon-edge': 'any', backdrop: 'modern' };
 const SET_WORDS = { street: 'street road pavement', rail: 'rail railway track platform', 'canyon-edge': 'canyon cliff rock edge hill', backdrop: 'skyline city roof' };
 // engine and kit effects, by what they draw (kit/fx/*.js exports, engine/look.js passes)
@@ -47,7 +49,7 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   for (const p of catalog()) {
     const [place, s] = p.name.split('/');
     const nm = p.source === 'glb' ? readJson(path.join(KIT, 'assets/props/manifest.json')).props[s]?.name || s : s;
-    rows.push({ id: p.name, cat: 'prop', name: p.name, words: [...new Set([...words(s), ...words(nm)])], forms: [words(s), words(nm)], era: ERA_ANY.has(p.name) ? 'any' : 'modern',
+    rows.push({ id: p.name, cat: 'prop', name: p.name, words: [...new Set([...words(s), ...words(nm)])], forms: [words(s), words(nm)], era: ERA_ANY.has(p.name) ? 'any' : PLACE_ERA[place] || 'modern',
       accepted: 'test/unit/stick-props-catalog.test.mjs', place, size: p.size, from: 'kit/props/catalog.js' });
   }
   for (const f of fs.readdirSync(path.join(KIT, 'kit/sets'))) {

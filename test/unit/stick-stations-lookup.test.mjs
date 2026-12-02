@@ -10,8 +10,8 @@ const G = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/station4/gol
 const { lookup, needName, fitsEra } = await import('../../styles/stick-man/stations/lookup.mjs');
 const { core } = await import('../../styles/stick-man/stations/lib.mjs');
 const LABEL = new Map(G.labels.map(l => [l.k, l]));
-// measured when the lookup was chosen (RESULT: 10 topics, 699 needs): it finds 252 of the 262 needs whose gold is a code
-const FOUND_FLOOR = 252;
+// measured when the lookup was chosen (RESULT: 10 topics, 699 needs): it finds 302 of the 327 needs whose gold is a code
+const FOUND_FLOOR = 302;
 
 // every need (weighted by how often its topic needs it) against its gold label -> { falseHave: [..], miss, found, gold }
 function score(pick) {

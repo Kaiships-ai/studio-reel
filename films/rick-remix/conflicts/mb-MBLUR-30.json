@@ -1,0 +1,169 @@
+{
+ "film": "rick-remix",
+ "ref": "refs/ref-VS1Z_Q-Klt8.mp4 frames 0-1799",
+ "measure": "tools/score.py",
+ "summary": {
+  "shots": 4,
+  "ssim_mean": 0.367,
+  "cut_abs_error_mean_f": 0.33,
+  "mp4": "films/rick-remix/conflicts/mb-MBLUR-30.mp4"
+ },
+ "shots": [
+  {
+   "id": "SH020",
+   "score": {
+    "ssim": {
+     "a": 0.454,
+     "m": 0.454,
+     "z": 0.465
+    },
+    "ssim_mean": 0.458,
+    "luma": {
+     "rick_mean": 133.1,
+     "ours_mean": 102.9,
+     "mean_diff": -30.3,
+     "rick_spread": 49.4,
+     "ours_spread": 40.5,
+     "spread_diff": -8.8
+    },
+    "chroma": {
+     "rick": 24.1,
+     "ours": 20.3,
+     "diff": -3.8
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.78,
+     "ours": 1.07,
+     "diff": 0.29
+    },
+    "cut": {
+     "sheet_f0": 25,
+     "rick_cross": 26,
+     "ours_cross": 25,
+     "error_f": -1,
+     "window": [
+      19,
+      31
+     ]
+    }
+   }
+  },
+  {
+   "id": "SH030",
+   "score": {
+    "ssim": {
+     "a": 0.373,
+     "m": 0.351,
+     "z": 0.349
+    },
+    "ssim_mean": 0.358,
+    "luma": {
+     "rick_mean": 103.3,
+     "ours_mean": 90.4,
+     "mean_diff": -12.9,
+     "rick_spread": 40.6,
+     "ours_spread": 41.8,
+     "spread_diff": 1.2
+    },
+    "chroma": {
+     "rick": 21.3,
+     "ours": 25.4,
+     "diff": 4.1
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.11,
+     "ours": 0.03,
+     "diff": -0.08
+    },
+    "cut": {
+     "sheet_f0": 67,
+     "rick_cross": 61,
+     "ours_cross": 62,
+     "error_f": 1,
+     "window": [
+      58,
+      77
+     ]
+    }
+   }
+  },
+  {
+   "id": "SH040",
+   "score": {
+    "ssim": {
+     "a": 0.369,
+     "m": 0.375,
+     "z": 0.362
+    },
+    "ssim_mean": 0.369,
+    "luma": {
+     "rick_mean": 99.5,
+     "ours_mean": 100.8,
+     "mean_diff": 1.2,
+     "rick_spread": 49.4,
+     "ours_spread": 49.6,
+     "spread_diff": 0.2
+    },
+    "chroma": {
+     "rick": 14.3,
+     "ours": 17.9,
+     "diff": 3.7
+    },
+    "cam_px_per_f_720": {
+     "rick": 2.1,
+     "ours": 0.81,
+     "diff": -1.29
+    },
+    "cut": {
+     "sheet_f0": 92,
+     "rick_cross": 92,
+     "ours_cross": 92,
+     "error_f": 0,
+     "window": [
+      89,
+      95
+     ]
+    }
+   }
+  },
+  {
+   "id": "SH050",
+   "score": {
+    "ssim": {
+     "a": 0.377,
+     "m": 0.238,
+     "z": 0.231
+    },
+    "ssim_mean": 0.282,
+    "luma": {
+     "rick_mean": 90.1,
+     "ours_mean": 92.1,
+     "mean_diff": 2.0,
+     "rick_spread": 53.8,
+     "ours_spread": 48.3,
+     "spread_diff": -5.5
+    },
+    "chroma": {
+     "rick": 28.1,
+     "ours": 34.1,
+     "diff": 5.9
+    },
+    "cam_px_per_f_720": {
+     "rick": 2.8,
+     "ours": 2.83,
+     "diff": 0.03
+    },
+    "cut": {
+     "sheet_f0": 160,
+     "rick_cross": 164,
+     "ours_cross": 164,
+     "error_f": 0,
+     "window": [
+      154,
+      169
+     ]
+    }
+   }
+  }
+ ]
+}

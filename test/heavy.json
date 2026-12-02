@@ -84,9 +84,10 @@
   ]
  },
  "test/unit/stick-bible.test.mjs": {
-  "secs": 5.4,
+  "secs": 4.2,
   "guards": [
    ".claude/skills/animation-camera-pass",
+   "films",
    "kit",
    "styles/stick-man/assets/costume",
    "styles/stick-man/bible",
@@ -219,6 +220,10 @@
  },
  "test/unit/stick-floorgate.test.mjs": {
   "secs": 6.9,
+  "guards": "always"
+ },
+ "test/unit/stick-fx-nan.test.mjs": {
+  "secs": 0.8,
   "guards": "always"
  },
  "test/unit/stick-hair-body.test.mjs": {
@@ -419,6 +424,17 @@
    "test/unit/stick-parts-contract.test.mjs"
   ]
  },
+ "test/unit/stick-props-catalog.test.mjs": {
+  "secs": 6.8,
+  "guards": [
+   "styles/stick-man/assets/props",
+   "styles/stick-man/docs",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/tools/run",
+   "test/unit/stick-props-catalog.test.mjs"
+  ]
+ },
  "test/unit/stick-props-kit.test.mjs": {
   "secs": 18.1,
   "guards": [
@@ -518,6 +534,17 @@
    "test/unit/stick-shared-materials.test.mjs"
   ]
  },
+ "test/unit/stick-stations-order.test.mjs": {
+  "secs": 7.7,
+  "guards": [
+   "films/rick-remix",
+   "styles/stick-man/assets/props",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/stations",
+   "test/unit/stick-stations-order.test.mjs"
+  ]
+ },
  "test/unit/stick-toon-hair.test.mjs": {
   "secs": 16.1,
   "guards": [
@@ -549,6 +576,10 @@
    "test/unit/stick-flight.test.mjs",
    "test/unit/stick-touchpoints.test.mjs"
   ]
+ },
+ "test/unit/stick-voidsky.test.mjs": {
+  "secs": 0.8,
+  "guards": "always"
  },
  "test/unit/stick-wardrobe-age.test.mjs": {
   "secs": 12,

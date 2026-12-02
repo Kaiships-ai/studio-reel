@@ -1,0 +1,91 @@
+{
+ "film": "rick-remix",
+ "ref": "refs/ref-VS1Z_Q-Klt8.mp4 frames 0-1799",
+ "measure": "tools/score.py",
+ "summary": {
+  "shots": 2,
+  "ssim_mean": 0.395,
+  "cut_abs_error_mean_f": 6.0,
+  "mp4": "films/rick-remix/conflicts/c2-sh020-lens40.mp4"
+ },
+ "shots": [
+  {
+   "id": "SH020",
+   "score": {
+    "ssim": {
+     "a": 0.43,
+     "m": 0.431,
+     "z": 0.436
+    },
+    "ssim_mean": 0.432,
+    "luma": {
+     "rick_mean": 133.1,
+     "ours_mean": 98.7,
+     "mean_diff": -34.4,
+     "rick_spread": 49.4,
+     "ours_spread": 41.7,
+     "spread_diff": -7.7
+    },
+    "chroma": {
+     "rick": 24.1,
+     "ours": 21.5,
+     "diff": -2.6
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.78,
+     "ours": 0.73,
+     "diff": -0.05
+    },
+    "cut": {
+     "sheet_f0": 25,
+     "rick_cross": 26,
+     "ours_cross": 25,
+     "error_f": -1,
+     "window": [
+      19,
+      31
+     ]
+    }
+   }
+  },
+  {
+   "id": "SH030",
+   "score": {
+    "ssim": {
+     "a": 0.375,
+     "m": 0.351,
+     "z": 0.35
+    },
+    "ssim_mean": 0.359,
+    "luma": {
+     "rick_mean": 103.3,
+     "ours_mean": 90.4,
+     "mean_diff": -12.9,
+     "rick_spread": 40.6,
+     "ours_spread": 41.8,
+     "spread_diff": 1.2
+    },
+    "chroma": {
+     "rick": 21.3,
+     "ours": 25.4,
+     "diff": 4.1
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.11,
+     "ours": 0.06,
+     "diff": -0.06
+    },
+    "cut": {
+     "sheet_f0": 67,
+     "rick_cross": 61,
+     "ours_cross": 67,
+     "error_f": 6,
+     "window": [
+      58,
+      77
+     ]
+    }
+   }
+  }
+ ]
+}
