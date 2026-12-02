@@ -90,12 +90,16 @@ stage('voice', () => {
   LOG.voice = (al.stdout || '').split('\n').find(l => l.startsWith('take length')) || null;
 });
 // --voice-format: the format's voice reads the tagged script; true when the take and its word times are written
+// (any throw before the take is written, the direction.json write included, falls back like a provider error)
 function formatVoice() {
-  const keep = ['id', 'class', 'text', 'delivery', 'emphasis', 'pause_before', 'who', 'parts'];
-  fs.writeFileSync(path.join(FILM, 'vo/direction.json'), JSON.stringify({ lines: plan.lines.map(l => Object.fromEntries(keep.filter(k => l[k] != null).map(k => [k, l[k]]))) }, null, 1) + '\n');
-  const r = run('node', [path.join(HERE, 'voicetake.mjs'), FILM, '--format', A.format], { capture: true, timeout: 400000 });
-  if (r.error || r.status) {
-    LOG.voice_format_error = (r.stderr || r.error?.message || '').trim().slice(0, 300);
+  let r;
+  try {
+    const keep = ['id', 'class', 'text', 'delivery', 'emphasis', 'pause_before', 'who', 'parts'];
+    fs.writeFileSync(path.join(FILM, 'vo/direction.json'), JSON.stringify({ lines: plan.lines.map(l => Object.fromEntries(keep.filter(k => l[k] != null).map(k => [k, l[k]]))) }, null, 1) + '\n');
+    r = run('node', [path.join(HERE, 'voicetake.mjs'), FILM, '--format', A.format], { capture: true, timeout: 400000 });
+    if (r.error || r.status) throw new Error((r.stderr || r.error?.message || '').trim());
+  } catch (e) {
+    LOG.voice_format_error = String(e.message || e).slice(0, 300);
     console.log(`[oneline] voice: the format voice failed (${LOG.voice_format_error}); falling back to Gemini / Kokoro`);
     return false;
   }
