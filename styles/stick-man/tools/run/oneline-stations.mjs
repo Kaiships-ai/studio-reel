@@ -24,6 +24,13 @@ export const MODES = ['off', 'on', 'dry'];
 export const PROP_CAP_MIN = 45;   // sp-experiment 02/12: every one of the 15 makers had 45 min; all finished under 25
 const MAKE = new Set(['prop', 'handprop']);   // make-prop makes props; a set, look or light line is the film's own build
 
+// $ and tokens of the judge reads in some records (`reads[]`, each with cost_usd and tokens; a read without counts 0)
+export function judgeUse(files) {
+  let usd = 0, tokens = 0;
+  for (const f of files) { let reads = []; try { reads = JSON.parse(fs.readFileSync(f, 'utf8')).reads || []; } catch { /* no record */ }
+    for (const r of reads) { usd += r.cost_usd || 0; tokens += r.tokens || 0; } }
+  return { usd: +usd.toFixed(4), tokens };
+}
 export const machine = (host = os.hostname()) => /pro/i.test(host) ? 'Pro' : 'Air';
 
 /** drop from the plan (in place) every promised prop the draft has no piece for (oneline-plan.mjs PROP_H) -> [{ line, name }] */
@@ -62,7 +69,8 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
   };
   const node = (args, ms) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
   const state = code => code === 0 ? 'PASS' : code === 1 ? 'FAIL' : 'UNMEASURED';
-  const askCost = file => { try { return (JSON.parse(fs.readFileSync(file, 'utf8')).reads || []).reduce((s, r) => s + (r.cost_usd || 0), 0); } catch { return 0; } };
+  const use = (r, files) => Object.assign(r, judgeUse(files));
+  const records = () => { const d = path.join(FILM, 'shotcheck'); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.json')).map(f => path.join(d, f)) : []; };
   const dryRow = (r, cmd) => { r.state = 'DRY'; r.cmd = cmd.join(' '); r.note = 'not run: --stations dry'; };
 
   fs.mkdirSync(path.join(FILM, 'bible'), { recursive: true }); fs.mkdirSync(path.join(FILM, 'stations'), { recursive: true });
@@ -89,9 +97,9 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
     if (dry) return dryRow(r, ['node', ...dcmd, '&&', 'node', ...scmd]);
     if (!name || !ref) { r.state = 'UNMEASURED'; r.note = !ref ? 'no story reel panel for its shots' : `${code}: no kit prop to render`; return; }
     const d = node(dcmd, 600000); if (d.status !== 0 && d.status !== 1) { r.state = 'UNMEASURED'; r.note = `dailies exit ${d.status}`; return; }
+    const before = new Map(records().map(f => [f, fs.statSync(f).mtimeMs]));   // only the record this check wrote counts
     const s = node(scmd, 600000); r.state = state(s.status);
-    const recs = fs.existsSync(path.join(FILM, 'shotcheck')) ? fs.readdirSync(path.join(FILM, 'shotcheck')).filter(f => f.endsWith('.json')).map(f => path.join(FILM, 'shotcheck', f)) : [];
-    r.usd = +recs.reduce((t, f) => t + askCost(f), 0).toFixed(4);
+    use(r, records().filter(f => before.get(f) !== fs.statSync(f).mtimeMs));
   });
 
   // 3. the order: the needs again with the shot checks' records (a pass is HAVE now)
@@ -119,6 +127,8 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* no usage on a kill */ }
       if (m.error?.code === 'ETIMEDOUT' || m.signal) throw new Error(`make-prop ${l.id} (${name}): not made within its ${cap} min cap; the run stops, the bar is not lowered`);
       if (m.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the maker ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`);
+      const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);   // the maker never loosens a limit
+      if (g.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the limit ledger fails after the maker, the run stops: ${(g.stdout + g.stderr).trim().split('\n').slice(-3).join(' | ')}`);
       const k = node(['--input-type=module', '-e', `const m = await import(${JSON.stringify(path.join(ROOT, 'styles/stick-man/kit/props/catalog.js'))}); m.resolveProp(${JSON.stringify(name)});`], 60000);
       if (k.status !== 0) throw new Error(`make-prop ${l.id}: ${name} is not in the kit catalog after the maker: ${(k.stderr || '').trim().split('\n').at(-1)}`);
       r.state = 'PASS';
@@ -134,7 +144,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
     let kept = null;
     await row('accept', l.id, async r => { const cmd = [path.join(ST, 'accept.mjs'), rel(spec), '--built', name, '--frame', path.join(rel(D), 'still-60.jpg'), '--dailies', rel(D), '--judge', String(judges)];
       if (dry) return dryRow(r, ['node', ...cmd]);
-      const a = node(cmd, 900000); r.state = state(a.status); r.note = (a.stdout || '').trim().split('\n').at(-1); r.usd = +askCost(spec.replace(/\.json$/, '.verdict.json')).toFixed(4);
+      const a = node(cmd, 900000); r.state = state(a.status); r.note = (a.stdout || '').trim().split('\n').at(-1); use(r, [spec.replace(/\.json$/, '.verdict.json')]);
       kept = (r.note.match(/-> (accepted\/\S+)/) || [])[1] || null;
       if (r.state !== 'PASS') throw new Error(`accept ${l.id}: ${r.state}, the run stops (${r.note})`); });
     await row('pantry', l.id, async r => {

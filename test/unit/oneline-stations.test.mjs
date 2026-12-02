@@ -60,3 +60,13 @@ test('--stations on: a prop not made within its cap stops the run with a clear e
     const q = G.LOG.stations.find(r => r.station === 'make-prop'); assert.equal(q.usd, 0.5); assert.equal(q.tokens, 15);
   } finally { for (const d of [F.FILM, G.FILM, bin]) fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('a station row counts the $ and tokens of the judge records it is given, and only those', async () => {
+  const { judgeUse } = await import('../../styles/stick-man/tools/run/oneline-stations.mjs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'judgeuse-')), a = path.join(d, 'a.json'), b = path.join(d, 'b.json');
+  fs.writeFileSync(a, JSON.stringify({ reads: [{ cost_usd: 0.1, tokens: 100 }, { cost_usd: 0.2, tokens: 50 }] }));
+  fs.writeFileSync(b, JSON.stringify({ reads: [{ cost_usd: 1 }] }));
+  assert.deepEqual(judgeUse([a]), { usd: 0.3, tokens: 150 });
+  assert.deepEqual(judgeUse([a, b, path.join(d, 'none.json')]), { usd: 1.3, tokens: 150 });
+  fs.rmSync(d, { recursive: true, force: true });
+});

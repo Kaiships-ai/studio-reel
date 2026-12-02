@@ -136,3 +136,11 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   park of broadleaf trees instead of a forest and green ridges) and every place takes one palette (`LOOKS_ONE`: 0.9 of the film's
   shade, lit, sky, ground, haze, fill and shadow, one saturation), keeping its own key. Proof: `voidgate.mjs` on the draft, a strip
   of each place beside the draft without the layer, `test/unit/oneline.test.mjs` (no layer = byte for byte the same files).
+- Asset stations (`--stations on|dry`, off by default; `tools/run/oneline-stations.mjs`): after the story reel, breakdown
+  (lookup inside) -> shotcheck per candidate -> order -> spec -> per missing prop make-prop (code path, `--prop-cap` minutes,
+  default 45; the limit ledger must still pass after it) -> assetdoctor -> dailies -> accept `--built --judge 3` -> pantry. Each
+  station writes one row in oneline.json `stations` (start, end, s, machine, usd, tokens from the judge reads or the maker,
+  state, manual_fixes); any non-PASS or a maker past its cap stops the run (exit 2, `failed.stage: stations`). `dry` runs the
+  free stations and lists the rest as `DRY` rows with their command. `--refs <dir>` gives a reference picture per need,
+  `--bible`/`--era` the world. Flag off: nothing loads and oneline.json gains no key. Proof: a `--stations dry` run's rows,
+  `test/unit/oneline-stations.test.mjs` (the cap stop and its control, the $ and tokens a row counts).
