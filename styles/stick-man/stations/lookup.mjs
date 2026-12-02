@@ -13,6 +13,10 @@
 //   - a card with a film answers only in that film;
 //   - a light need, generic or practical, is a light row only by a name on its card (review 1 of #264: a cold moonlight
 //     was coded as the warm sun);
+//   - a need the film describes (a detail: "tv: a cracked tube television", "chair (electric chair)") is never a code: the
+//     detail may say it is another thing, and no card can read it; the rows its name reaches go back as candidates to look
+//     at (#264 review 2). Only a station-5 asset answers it: its spec sheet was written from this film's described line and
+//     its acceptance test checked it. The order sheet's own standard needs (contact shadow, atmosphere) carry no film detail;
 //   - a station-5 asset (accepted/<film>/<spec>/<file>) carries its own card: its spec sheet's name and era, in the film
 //     whose order line it was made for, nowhere else.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -52,7 +56,11 @@ export function named(need, pantry, cards, film = null) {
   return withCard.filter(({ row, card }) => cats.includes(row.cat) && namesIn(card, film).some(n => key(n) === name));
 }
 // the one code for a need in a film of this era -> { code, row, rows } | { code: 'new', other: [rows of another era or film] }
+export const described = need => need.from !== 'standard' && (need.detail || []).some(d => String(d).trim());
 export function lookup(need, pantry, era, { film = null, cards = null } = {}) {
   const all = named(need, pantry, cards, film), fit = all.filter(x => fitsEra(x.card, era) && fitsFilm(x.card, film)).map(x => x.row);
+  if (fit.length && described(need)) { const own = fit.filter(p => p.id.startsWith('accepted/'));
+    if (!own.length) return { code: 'new', other: [], candidates: fit };
+    return { code: own[0].id, row: own[0], rows: own }; }
   return fit.length ? { code: fit[0].id, row: fit[0], rows: fit } : { code: 'new', other: all.map(x => x.row) };
 }

@@ -109,10 +109,12 @@ test('order sheet: control, without the era check a modern curtain passes (must 
   const d = film(), curtain = { id: 'x/red-curtain', cat: 'prop', name: 'red curtain', words: ['red', 'curtain'], forms: [['red', 'curtain']], era: 'modern', accepted: 'x' };
   const real = await breakdown(d, { pantry: [...(await before254()), curtain], cards: withCards({ 'x/red-curtain': card(['red curtain'], ['modern']) }) });
   assert.match(need(real, 'S2', 'prop', 'curtain').reason, /another era/, 'a modern curtain never dresses a medieval hall');
+  // the fixture's curtain is described ('at the left edge'), so it is never a code; the era control runs on the bare name
+  assert.deepEqual(need(real, 'S2', 'prop', 'curtain').candidates, undefined, 'a modern curtain is not even a candidate');
   const C = Object.fromEntries(Object.entries(withCards({ 'x/red-curtain': card(['red curtain'], ['modern']) })).map(([k, c]) => [k, { ...c, era: ['modern', 'period'] }]));
-  const O = await breakdown(d, { pantry: [...(await before254()), curtain], cards: C });
-  assert.equal(need(O, 'S2', 'prop', 'curtain').status, 'have');
-  assert.throws(() => checkOrder(O), { name: 'AssertionError' });
+  const bare = { cat: 'prop', name: 'red curtain', detail: [] }, P = [...(await before254()), curtain];
+  assert.equal(resolve(bare, P, 'period', '', { cards: withCards({ 'x/red-curtain': card(['red curtain'], ['modern']) }) }).status, 'missing');
+  assert.equal(resolve(bare, P, 'period', '', { cards: C }).status, 'have', 'with every era on every card the modern curtain dresses the hall');
 });
 
 test("order sheet: #254's medieval pieces fit a period film by their card; rick's own pieces answer only in rick-remix", async () => {
@@ -181,9 +183,13 @@ test('a pantry object is the need only when its name says the same thing (review
 });
 
 test("the bible's era: named eras read, an unknown or empty one is UNMEASURED (exit 2)", () => {
-  for (const e of ['Viking Age', 'Edo-period Japan', '1890s Old West', 'Renaissance Florence', 'Bronze Age', 'Late-medieval storybook', 'Late-medieval storybook: candles. No glass panes, no electric light, no modern props.']) assert.equal(eraOf({ era: e }), 'period', e);
+  for (const e of ['Late-medieval storybook', 'Late-medieval storybook: candles. No glass panes, no electric light, no modern props.', 'Middle Ages village', 'feudal Europe', '1350s']) assert.equal(eraOf({ era: e }), 'period', e);
+  // #264 review 2: the period cards are a European medieval storybook kit, today's cards are today: any other era is held
+  for (const e of ['Viking Age', 'Edo-period Japan', '1890s Old West', 'Renaissance Florence', 'Bronze Age', 'Roman villa', 'Ancient Egypt', 'Stone Age',
+    'Mesopotamia, 2000 BC', 'The year 2000', 'Empire State Building rooftop', 'Imperial College lab', 'Han river Seoul cafe', 'Final frontier space opera',
+    'Galactic Empire, space opera', 'Knight Rider style highway', '2300 sci-fi future, space station', '22nd century']) assert.equal(eraOf({ era: e }), null, e);
   for (const e of ['Modern city, today', 'Present-day office', '2020s suburb']) assert.equal(eraOf({ era: e }), 'modern', e);
-  for (const e of ['', 'Somewhere nice', 'a modern castle']) assert.equal(eraOf({ era: e, place: '' }), null, JSON.stringify(e));
+  for (const e of ['', 'Somewhere nice', 'a modern medieval castle']) assert.equal(eraOf({ era: e, place: '' }), null, JSON.stringify(e));
   // #264 review 1: a card's 'modern' is today's object, so a 20th-century film is held, never handed a flat-screen TV
   for (const e of ['1950s America', '1980s office', '1990s office', '1930s Berlin', 'post-war London', '1969', 'mid-century suburb']) assert.equal(eraOf({ era: e }), null, e);
   const d = film(); fs.writeFileSync(path.join(d, 'bible/WORLD.md'), BIBLE.replace('Late-medieval storybook: stone, iron, gold leaf.', 'Hard to say.').replace('A storybook kingdom.', 'A place.'));

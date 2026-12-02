@@ -79,6 +79,20 @@ test('station 4 lookup: the review 3 cases stay new (a smartphone in a medieval 
   assert.equal(code('prop', 'grave', 'period'), 'new'); assert.equal(code('prop', 'rubble', 'period'), 'new');
 });
 
+// #264 review 2: the film's own description of a need may say it is another thing; no card reads it, so it is never a code
+test('station 4 lookup: a need the film describes is never a code; its candidates go back to look at', () => {
+  for (const [cat, name, detail, era] of [['prop', 'tv', ['a cracked tube television with rabbit ears'], 'modern'], ['prop', 'chair', ['electric chair'], 'modern'],
+    ['prop', 'safe', ['a bank vault door'], 'modern'], ['prop', 'stool', ['bar stool'], 'modern'], ['prop', 'crate', ['ammo crate'], 'modern'],
+    ['prop', 'backpack', ['jetpack'], 'modern'], ['prop', 'jar', ['specimen jar'], 'modern'], ['prop', 'mug', ['a hand-thrown clay mug'], 'modern'],
+    ['prop', 'book', ['leather-bound grimoire'], 'modern']]) {
+    const plain = lookup({ cat, name }, LIVE, era, { film: 'f' }), r = lookup({ cat, name, detail }, LIVE, era, { film: 'f' });
+    assert.notEqual(plain.code, 'new', `${name}: the bare name has a card (else this case proves nothing)`);
+    assert.equal(r.code, 'new', `${name}: ${detail}`); assert.deepEqual(r.candidates.map(p => p.id), plain.rows.map(p => p.id), `${name}: its candidates`);
+  }
+  assert.notEqual(lookup({ cat: 'look', name: 'contact shadow', detail: ['every figure touching the ground'], from: 'standard' }, LIVE, 'modern').code, 'new', "the order sheet's own standard need is no film description");
+  assert.equal(lookup({ cat: 'prop', name: 'tv', detail: ['  '] }, LIVE, 'modern').code, 'kitchen-home/tv', 'a blank detail says nothing');
+});
+
 test('station 4 lookup: review 1 and 2 probes stay new (a high chair, a rock, a cap, a beam, a wooden wall, a round table, a practical moon, no era)', () => {
   for (const [cat, name, era] of [['prop', 'rock', 'period'], ['prop', 'hill', 'period'], ['prop', 'platform', 'modern'], ['prop', 'track', 'modern'],
     ['prop', 'city', 'modern'], ['wardrobe', 'cap', 'modern'], ['wardrobe', 'hat', 'modern'], ['wardrobe', 'red cap', 'modern'],

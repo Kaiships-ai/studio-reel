@@ -48,14 +48,17 @@ export function readBible(file) {
   return { era: sec('One era'), place: sec('One place'), rules: (sec('One palette').split(/\n\s*\n/).find(p => p.startsWith('Rules:')) || '').replace(/\s*\n\s*/g, ' '), palette, shots };
 }
 // the bible's era: 'period', 'modern', or null when its words do not say (or say both); null holds the film (UNMEASURED)
-const PERIOD = /\b(medieval|ancient|storybook|kingdom|castle|feudal|antique|victorian|edwardian|georgian|regency|roman|greek|dynasty|edo|meiji|samurai|viking|renaissance|baroque|pharaoh\w*|egypt\w*|bronze age|iron age|stone age|prehistoric|tang|han|ming|qing|imperial|empire|colonial|old west|wild west|frontier|knights?|1[0-8]\d\ds?|1[0-9]th[- ]century)\b/i;
-const MODERN = /\b(modern|contemporary|present[- ]day|today|nowadays|20\d\ds?|office|suburb\w*|sci-?fi|future|futuristic)\b/i;
+// 'period' is what the period cards are: a European medieval storybook (rick's castle and hall); 'modern' is today. Any other
+// era (Roman, Edo, Viking, Victorian, prehistoric, the 20th century, the future, BC) has no cards and is held (#264 review 2)
+const PERIOD = /\b(medieval|mediaeval|middle ages|feudal|storybook kingdom|storybook castle|1[0-4]\d\ds|1[1-5]th[- ]century)\b/i;
+const OTHER = /\b(ancient|antique|victorian|edwardian|georgian|regency|roman|greek|dynasty|edo|meiji|samurai|viking|renaissance|baroque|pharaoh\w*|egypt\w*|bronze age|iron age|stone age|prehistoric|colonial|old west|wild west|1[5-8]\d\ds?|1[6-9]th[- ]century|\d+\s*(bc|bce)|sci-?fi|futur\w*|space (station|opera|ship)|2[1-9]\d\d|(2[1-9]|[3-9]\d)(st|nd|rd|th)[- ]century)\b/i;
+const MODERN = /\b(modern|contemporary|present[- ]day|today|nowadays|20[1-3]\ds?|office|suburb\w*)\b/i;
 // a word under 'no' is what the era is not: 'no modern props' says nothing modern
 // the 20th century is neither: a card's 'modern' is today's object (a flat-screen TV, a smartphone), 'period' is pre-industrial,
 // so a 1950s or 1980s film has no era a card can answer and is held (UNMEASURED), never handed today's things (#264 review 1)
 const C20 = /\b19\d\d(s|'s)?\b|\b(19\d\d|twentieth|20th)[- ]century\b|\b(fifties|sixties|seventies|eighties|nineties|mid-century|interwar|post-war|wartime)\b/i;
 export const eraOf = bible => { const t = (`${bible.era || ''}`.trim() ? bible.era : `${bible.place || ''}`).replace(/\b(no|not|never|without)\b[^.,;]*/gi, ' '), p = PERIOD.test(t), m = MODERN.test(t);
-  return C20.test(t) || p === m ? null : p ? 'period' : 'modern'; };
+  return C20.test(t) || OTHER.test(t) || p === m ? null : p ? 'period' : 'modern'; };
 
 // the needs of one shot: [{ cat, name, detail, hero, from }]
 export function needsOf(shot, bible) {
@@ -119,6 +122,7 @@ export function resolve(need, pantry, era, filmSrc, { film = null, cards = null 
   const blocked = fit.filter(p => p.cat === 'handprop' && p.blocked?.length);
   if (blocked.length) return { status: 'blocked', via: blocked.map(p => p.id), reason: `the fits table blocks it: ${blocked.flatMap(p => p.blocked).join('; ')}` };
   if (fit.length) return { status: 'unproven', via: fit.map(p => p.id).slice(0, 3), reason: `the kit draws it (${fit.map(p => `${p.id} in ${p.from}`).slice(0, 2).join(', ')}) but no acceptance test ever measured it against a reference` };
+  if (L.candidates) return { status: 'missing', candidates: L.candidates.map(p => p.id).slice(0, 3), reason: `the film describes it (${need.detail.join('; ')}): look at ${L.candidates.map(p => p.id).slice(0, 3).join(', ')} by eye, no card reads a detail` };
   if (L.other.length) return { status: 'missing', reason: `only pieces of another era or film: ${L.other.map(p => p.id).slice(0, 3).join(', ')} (${L.other[0].era}; the bible is ${era})` };
   return { status: 'missing', reason: `nothing in the pantry is a '${needName(need).name}'` };
 }
