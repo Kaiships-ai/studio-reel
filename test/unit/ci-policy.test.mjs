@@ -18,6 +18,8 @@ test('install.yml: no paths filter (`changes` is required), no branch pushes, fi
   const y = read('install.yml');
   assert.doesNotMatch(section(y, 'pull_request'), /paths(-ignore)?:/, 'install.yml pull_request must have no paths filter: the required check `changes` would never report on a PR that touches none of them');
   assert.match(y, /^  changes:\n/m, 'install.yml keeps the `changes` job that main requires');
+  const jobs = y.slice(y.indexOf('\njobs:')).split(/\n  (?=[\w-]+:\n)/).slice(1).map(b => b.split(':')[0]);
+  for (const j of jobs.filter(j => j !== 'changes')) assert.match(y, new RegExp(`\\n  ${j}:\\n    needs: \\[changes\\]`), `install.yml job ${j} must wait on \`changes\` (only that job runs on every PR)`);
   assert.match(y, /clean-install:\n    needs: \[changes\]\n    if: needs\.changes\.outputs\.run == 'true'/, 'install legs run only when `changes` decides so');
   assert.doesNotMatch(section(y, 'push'), /branches:/, 'install.yml must not run on branch pushes (tags only)');
   assert.match(y, /cancel-in-progress: true/);
