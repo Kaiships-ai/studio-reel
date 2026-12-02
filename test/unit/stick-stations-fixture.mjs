@@ -1,6 +1,6 @@
 // Shared fixture for the station 5 tests (stick-stations-accept, stick-stations-probes): a film folder in a temp dir with
 // a spec sheet for a gold chalice, a 20 cm box glTF, a CC0 licence row naming its sha256, a style frame, a dailies still,
-// a reference frame and blind reads from distinct judges bound to both by sha256. Not a test file itself.
+// a reference frame and right-object reads (judge.mjs checklist) from distinct judges bound to both by sha256. Not a test file itself.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 const { specOf } = await import('../../styles/stick-man/stations/spec.mjs');
@@ -37,8 +37,10 @@ export function setup() {
     bible: { place: 'A kingdom. Everything is drawn as a clean 2D cartoon painting.', rules: 'Rules: gold.', palette: [{ where: 'Hall (S2)', shots: ['S2'], colours: ['#574235'] }] } };
   const spec = specOf(line, ctx), sf = path.join(d, 'specs/M01-goblet.json'); fs.writeFileSync(sf, JSON.stringify(spec));
   const frame = path.join(d, 'frame.png'), ref = path.join(d, 'refs/S2_m.jpg');
-  // reads from distinct judges, each naming the frame and the reference it saw; o overrides fields of every read
-  const reads = (s, o = {}) => { const f = path.join(d, `blind-${s.join('-')}-${Math.random().toString(36).slice(2, 7)}.json`);
-    fs.writeFileSync(f, JSON.stringify({ reads: s.map((score, i) => ({ judge: `j${i + 1}`, score, frameSha256: sha(frame), refSha256: sha(ref), ...o })) })); return f; };
+  // checklist reads from distinct judges, each naming the frame and the reference it saw: an entry is 'yes' (every answer
+  // yes) or { question: answer } over all yes; o overrides fields of every read
+  const yes = { object: 'yes', colour: 'yes', pattern: 'yes', size: 'yes', era: 'yes' };
+  const reads = (s, o = {}) => { const f = path.join(d, `reads-${Math.random().toString(36).slice(2, 9)}.json`);
+    fs.writeFileSync(f, JSON.stringify({ reads: s.map((a, i) => ({ judge: `j${i + 1}`, answers: a === 'yes' ? yes : { ...yes, ...a }, frameSha256: sha(frame), refSha256: sha(ref), ...o })) })); return f; };
   return { d, spec, sf, reads, lic, pantry: path.join(d, 'pantry.json'), store: path.join(d, 'accepted'), asset, frame, ref, dailies: path.join(d, 'dailies') };
 }

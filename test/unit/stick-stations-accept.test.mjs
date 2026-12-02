@@ -1,7 +1,7 @@
 // Station 5, the spec sheet (styles/stick-man/stations/spec.mjs) and the acceptance runner (stations/accept.mjs),
 // STANDARD.md §5: a sheet carries refs, a real size, the bible's palette, a kit budget, a licence and a blind target; an
 // asset passes only when every check passed, and only then joins the pantry, where the next order sheet finds it.
-// Controls that must fail: the asset at 2 m, a CC-BY licence, a blind read under the floor, no blind reads at all
+// Controls that must fail: the asset at 2 m, a CC-BY licence, a checklist question most judges answer no, no reads at all
 // (UNMEASURED, never a pass), and a sheet with no size.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,9 +43,9 @@ test('glTF reader: height, triangles and bytes from the file', () => {
 });
 
 test('acceptance: every check passes -> PASS, and the asset joins the pantry the next order sheet reads', async () => {
-  const S = setup(), V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 6, 7]), pantry: S.pantry });
+  const S = setup(), V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry });
   assert.equal(V.state, 'PASS', JSON.stringify(V.checks));
-  assert.deepEqual(V.checks.map(c => c.name), ['licence', 'height', 'triangles', 'file', 'styleFrame', 'dailies', 'blind']);
+  assert.deepEqual(V.checks.map(c => c.name), ['licence', 'height', 'triangles', 'file', 'styleFrame', 'dailies', 'object']);
   const P = JSON.parse(fs.readFileSync(S.pantry, 'utf8')), id = V.id;
   assert.equal(P.items[0].id, id); assert.match(id, /^accepted\/stations-accept-\w+\/M01-goblet\/goblet\.gltf\/v1$/);
   const rows = await loadPantry({ added: S.pantry });
@@ -61,20 +61,20 @@ test('acceptance: every check passes -> PASS, and the asset joins the pantry the
 test('acceptance: controls fail and never join the pantry', async () => {
   const S = setup();
   box(path.join(S.d, 'cc0/goblet/goblet.gltf'), 2.0);
-  let V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  let V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry });
   assert.equal(V.state, 'FAIL'); assert.equal(V.checks.find(c => c.name === 'height').state, 'FAIL', 'a 2 m goblet');
   box(path.join(S.d, 'cc0/goblet/goblet.gltf'), 0.2);
-  V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), licence: 'CC-BY 4.0', pantry: S.pantry });
+  V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), licence: 'CC-BY 4.0', pantry: S.pantry });
   assert.equal(V.checks.find(c => c.name === 'licence').state, 'FAIL');
-  V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([9, 9, 3]), pantry: S.pantry });
-  assert.equal(V.state, 'FAIL', 'mean 7 but one read under target - 2');
-  V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([5, 5, 6]), pantry: S.pantry });
-  assert.equal(V.state, 'FAIL', 'mean under the target');
+  V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads([{ object: 'no' }, { object: 'no' }, 'yes']), pantry: S.pantry });
+  assert.equal(V.state, 'FAIL', 'two of three judges: not the object ordered');
+  V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads([{ pattern: 'no' }, { pattern: 'no' }, { pattern: 'no' }]), pantry: S.pantry });
+  assert.equal(V.state, 'FAIL', 'the pattern is missing');
   V = await accept(S.sf, { asset: S.asset, frame: S.frame, pantry: S.pantry });
-  assert.equal(V.state, 'UNMEASURED', 'no blind reads is never a pass');
-  V = await accept(S.sf, { asset: S.asset, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  assert.equal(V.state, 'UNMEASURED', 'no reads is never a pass');
+  V = await accept(S.sf, { asset: S.asset, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry });
   assert.equal(V.state, 'UNMEASURED', 'no style frame with the character');
-  V = await accept(S.sf, { asset: path.join(S.d, 'missing.glb'), frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  V = await accept(S.sf, { asset: path.join(S.d, 'missing.glb'), frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry });
   assert.notEqual(V.state, 'PASS');
   assert.equal(fs.existsSync(S.pantry), false, 'nothing failed or unmeasured joined the pantry');
 });
@@ -82,30 +82,31 @@ test('acceptance: controls fail and never join the pantry', async () => {
 test('acceptance: a near licence row is not the asset\'s (review 1: wooden-goblet read goblet\'s CC0 row)', async () => {
   const S = setup(), wood = path.join(S.d, 'cc0/wooden-goblet.gltf'); box(wood, 0.2);
   box(wood, 0.21); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }, { id: 'wooden-goblet', sha256: sha(wood), licence: 'CC-BY 4.0' }]);
-  let V = await accept(S.sf, { asset: wood, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  let V = await accept(S.sf, { asset: wood, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry });
   assert.equal(V.checks.find(c => c.name === 'licence').state, 'FAIL', 'its own CC-BY row');
   S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);
-  V = await accept(S.sf, { asset: wood, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  V = await accept(S.sf, { asset: wood, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry });
   assert.equal(V.checks.find(c => c.name === 'licence').state, 'UNMEASURED', 'no row of its own');
   fs.rmSync(path.join(S.d, 'cc0/LICENSES.json'));
-  V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry });
+  V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry });
   assert.equal(V.state, 'UNMEASURED', 'no licence at all is never a pass');
   assert.equal(fs.existsSync(S.pantry), false);
 });
 
 test('acceptance: each limit is held at its edge (review 1 mutants)', async () => {
-  const S = setup(), A = S.spec.acceptance, run = (o = {}) => accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, ...o });
+  const S = setup(), A = S.spec.acceptance, run = (o = {}) => accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, ...o });
   box(S.asset, A.height.pass[0] / 100 - 0.01);
   assert.equal((await run()).checks.find(c => c.name === 'height').state, 'FAIL', 'under the low bound');
   box(S.asset, 0.2);
-  const t = A.blind.target, at = [t, t, t];
-  assert.equal((await run({ blind: S.reads(at) })).checks.find(c => c.name === 'blind').state, 'PASS', 'a mean at the target passes');
-  assert.equal((await run({ blind: S.reads([99, 99, 99]) })).checks.find(c => c.name === 'blind').state, 'UNMEASURED', 'a read is 1-10');
+  const obj = async r => (await run({ reads: S.reads(r) })).checks.find(c => c.name === 'object').state;
+  assert.equal(await obj([{ size: 'no' }, 'yes', 'yes']), 'PASS', 'one "no" in three is no majority');
+  assert.equal(await obj([{ size: 'no' }, { size: 'no' }, 'yes']), 'FAIL', 'two "no" in three is');
+  assert.equal(await obj([{ era: 'maybe' }, 'yes', 'yes']), 'UNMEASURED', 'an answer is yes, no or unsure');
   const spec = JSON.parse(fs.readFileSync(S.sf, 'utf8')); spec.budget.tris = 11; fs.writeFileSync(S.sf, JSON.stringify(spec));
   assert.equal((await run()).checks.find(c => c.name === 'triangles').state, 'FAIL', '12 triangles over a budget of 11');
 });
 
-const R = (S, o = {}) => accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, ...o });
+const R = (S, o = {}) => accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, ...o });
 const check = (V, name) => V.checks.find(c => c.name === name)?.state;
 const editSpec = (S, f) => { const sp = JSON.parse(fs.readFileSync(S.sf, 'utf8')); f(sp); fs.writeFileSync(S.sf, JSON.stringify(sp)); };
 const ids = async S => (await loadPantry({ added: S.pantry })).filter(r => r.id.startsWith('accepted/')).map(r => r.id);
@@ -113,7 +114,7 @@ const ids = async S => (await loadPantry({ added: S.pantry })).filter(r => r.id.
 test('pantry only grows: a failed re-run, a second asset or a second film never drops a row; one row per asset', async () => {
   const S = setup(), V = await R(S), id = V.id;
   const kept = path.resolve(ROOT, JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0].accepted), at = JSON.parse(fs.readFileSync(kept, 'utf8')).at;
-  await new Promise(r => setTimeout(r, 5)); await R(S, { blind: S.reads([9, 9, 9]) });
+  await new Promise(r => setTimeout(r, 5)); await R(S, { reads: S.reads([{ era: 'unsure' }, 'yes', 'yes']) });
   assert.equal(JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items.length, 1, 'a re-run adds no second row');
   assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).at, at, 'the accepted verdict is never rewritten');
   const before = JSON.parse(fs.readFileSync(S.pantry, 'utf8'));
@@ -198,12 +199,15 @@ test('acceptance: height, triangles and file size are held at both edges', async
   assert.equal(check(await R(S), 'file'), 'FAIL', 'twice the file budget');
 });
 
-test('blind read: every judge reads 1-10, the lowest read is held', async () => {
-  const S = setup(), t = S.spec.acceptance.blind.target;
-  assert.equal(check(await R(S, { blind: S.reads([0, 10, 10]) }), 'blind'), 'UNMEASURED', 'a read of 0 is not a read');
-  assert.equal(check(await R(S, { blind: S.reads([7, 7]) }), 'blind'), 'UNMEASURED', 'fewer reads than judges');
-  assert.equal(check(await R(S, { blind: S.reads([10, 10, t - 3]) }), 'blind'), 'FAIL', 'one read 3 under the target');
-  assert.equal(check(await R(S, { blind: S.reads([10, 10, t - 2]) }), 'blind'), 'PASS', 'one read 2 under the target');
+test('right object: each question by majority of distinct judges, unsure is never a pass', async () => {
+  const S = setup();
+  assert.equal(check(await R(S, { reads: S.reads(['yes', 'yes']) }), 'object'), 'UNMEASURED', 'fewer reads than judges');
+  assert.equal(check(await R(S, { reads: S.reads([{ colour: 'unsure' }, { colour: 'unsure' }, 'yes']) }), 'object'), 'UNMEASURED', 'no majority either way');
+  assert.equal(check(await R(S, { reads: S.reads([{ colour: 'no' }, { colour: 'unsure' }, 'yes']) }), 'object'), 'UNMEASURED', 'one no, one unsure, one yes');
+  assert.equal(check(await R(S, { reads: S.reads([{ colour: 'no' }, { pattern: 'no' }, 'yes']) }), 'object'), 'PASS', 'one no on two different questions is no majority on either');
+  assert.equal(check(await R(S, { reads: S.reads([{ object: 'no' }, { object: 'no' }, { object: 'no' }]) }), 'object'), 'FAIL', 'the wrong object');
+  const r = S.reads(['yes', 'yes', 'yes']), J = JSON.parse(fs.readFileSync(r, 'utf8')); delete J.reads[0].answers.era; fs.writeFileSync(r, JSON.stringify(J));
+  assert.equal(check(await R(S, { reads: r }), 'object'), 'UNMEASURED', 'a read missing a question is not a read');
 });
 
 test('fits rows and look measures: nothing to read is UNMEASURED, a blocked row or a measure over its limit fails', async () => {

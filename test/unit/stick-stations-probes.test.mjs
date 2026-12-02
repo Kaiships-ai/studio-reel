@@ -13,7 +13,7 @@ const { ROOT } = await import('../../styles/stick-man/stations/lib.mjs');
 const { box, setup, sha } = await import('./stick-stations-fixture.mjs');
 const ST = path.join(ROOT, 'styles/stick-man/stations');
 const accept = (sf, o) => { const d = path.dirname(path.dirname(sf)); return acceptAt(sf, { dailies: path.join(d, 'dailies'), store: path.join(d, 'accepted'), ...o }); };
-const R = (S, o = {}) => accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, ...o });
+const R = (S, o = {}) => accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, ...o });
 const check = (V, name) => V.checks.find(c => c.name === name)?.state;
 const accepted = async S => (await loadPantry({ added: S.pantry })).filter(r => r.id.startsWith('accepted/'));
 let PANTRY; const pantry = async () => (PANTRY ??= await loadPantry());
@@ -85,11 +85,11 @@ test('R3.7 fits rows are the asset\'s own, never a namesake\'s in the kit', asyn
   assert.notEqual(check(await R(S, { asset: balloon }), 'fits'), 'PASS', "the kit's hand|balloon rows measured another file");
 });
 
-test('R3.8 blind reads need distinct judges, each on this frame', async () => {
+test('R3.8 right-object reads need distinct judges, each on this frame', async () => {
   const S = setup();
-  assert.notEqual(check(await R(S, { blind: S.reads([7, 7, 7], { judge: 'same' }) }), 'blind'), 'PASS', 'one judge three times');
-  assert.notEqual(check(await R(S, { blind: S.reads([7, 7, 7], { frameSha256: 'f'.repeat(64) }) }), 'blind'), 'PASS', 'reads of another frame');
-  assert.notEqual(check(await R(S, { blind: S.reads([7, 7, 7], { frameSha256: undefined, refSha256: undefined }) }), 'blind'), 'PASS', 'reads that name no frame');
+  assert.notEqual(check(await R(S, { reads: S.reads(['yes', 'yes', 'yes'], { judge: 'same' }) }), 'object'), 'PASS', 'one judge three times');
+  assert.notEqual(check(await R(S, { reads: S.reads(['yes', 'yes', 'yes'], { frameSha256: 'f'.repeat(64) }) }), 'object'), 'PASS', 'reads of another frame');
+  assert.notEqual(check(await R(S, { reads: S.reads(['yes', 'yes', 'yes'], { frameSha256: undefined, refSha256: undefined }) }), 'object'), 'PASS', 'reads that name no frame');
 });
 
 test('R3 minor: a style frame that is not a picture, and a modern hand prop in a period film', async () => {
