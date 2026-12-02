@@ -6,15 +6,23 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { ROOT, readJson, core } from './lib.mjs';
 import { readBible } from './breakdown.mjs';
-import { SIZE_TOL } from '../kit/props/sizes.js';
+import { SIZE_TOL, heightClasses } from '../kit/props/sizes.js';
 import { QUESTIONS, BLOCKING, OBJECT_JUDGES } from './judge.mjs';
 
 // Real heights in cm, [smallest, largest] of the real thing as it stands, by kind (the longest name whose words the line
 // has wins). Same rule as kit/props/sizes.js PROP_HEIGHT: a kind is narrow, and accept.mjs passes inside
 // [lo / SIZE_TOL, hi * SIZE_TOL]. A kind not here gets no size and its sheet is invalid until one is written.
+// A kind the kit itself builds reads its height from the kit's class (kit/props/sizes.js PROP_HEIGHT), never a second
+// copy here: M05 held rick's sculpted dragon head (99 cm, Kai passed it 02/12) to a 35-70 cm cast ornament written here.
+export function kitCm(id) {
+  const c = heightClasses(id);
+  if (c.length !== 1) throw new Error(`spec.mjs: '${id}' is in ${c.length} kit height classes (PROP_HEIGHT), want 1`);
+  const [what, , [lo, hi]] = c[0];
+  return [Math.round(lo * 1000) / 10, Math.round(hi * 1000) / 10, `the kit's ${id}, ${what} (kit/props/sizes.js PROP_HEIGHT)`];
+}
 export const REAL_CM = {
-  'dragon head': [35, 70, 'a cast ornament head on a 1.5-2.5 m bronze vessel (Zhang Heng seismoscope replicas: dragon heads ~ forearm size)'],
-  dragon: [35, 70, 'as the dragon heads round the vessel'],
+  'dragon head': kitCm('castle/dragon-head'),
+  dragon: kitCm('castle/dragon-head'),
   goblet: [14, 25, 'medieval standing cup / chalice 15-23 cm'],
   throne: [150, 250, 'a high-backed throne chair: Coronation Chair 2.05 m'],
   lantern: [25, 45, 'hand lantern 25-40 cm with its ring'],
