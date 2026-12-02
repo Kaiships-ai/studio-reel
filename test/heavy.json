@@ -1,4 +1,16 @@
 {
+ "test/unit/assetdoctor-catalog.test.mjs": {
+  "secs": 23,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/props",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/tools/gates",
+   "styles/stick-man/tools/render",
+   "test/unit/assetdoctor-catalog.test.mjs"
+  ]
+ },
  "test/unit/look-check-run.test.mjs": {
   "secs": 24.4,
   "guards": [
@@ -425,18 +437,19 @@
   ]
  },
  "test/unit/stick-props-catalog.test.mjs": {
-  "secs": 6.8,
+  "secs": 7.8,
   "guards": [
    "styles/stick-man/assets/props",
    "styles/stick-man/docs",
    "styles/stick-man/engine",
    "styles/stick-man/kit",
+   "styles/stick-man/tools/gates/lib",
    "styles/stick-man/tools/run",
    "test/unit/stick-props-catalog.test.mjs"
   ]
  },
  "test/unit/stick-props-kit.test.mjs": {
-  "secs": 18.1,
+  "secs": 26.2,
   "guards": [
    "styles/stick-man/assets/props",
    "styles/stick-man/engine",
