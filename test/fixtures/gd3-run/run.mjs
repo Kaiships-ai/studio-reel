@@ -13,6 +13,6 @@ fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify(R, null, 1));
 step('oneline', ['styles/stick-man/tools/run/oneline.mjs', "Why Bulls Don't Actually Hate Red", '--format', 'ricksclips', '--script', path.join(HERE, 'bulls-r2-needs.json'), '--auto',
   '--take', path.join(HERE, 'r2fix-b.mp3'), '--stations', 'on', '--refs', path.join(HERE, 'refs'), '--storyreel', 'warn', '--size', '720x1280', '--out', FILM], 200 * 60000);
 if (fs.existsSync(FILM)) fs.copyFileSync(path.join(HERE, 'manual-fixes.jsonl'), path.join(FILM, 'manual-fixes.jsonl'));
-for (const g of ['framecheck', 'voidgate', 'layergate']) step(g, [`styles/stick-man/tools/gates/${g}.mjs`, FILM, ...(g === 'framecheck' ? [] : ['--json', '1'])], 20 * 60000);
+for (const g of ['framecheck', 'voidgate', 'layergate']) step(g, [`styles/stick-man/tools/gates/${g}.mjs`, ...(g === 'framecheck' ? [path.join(FILM, 'renders', `${path.basename(FILM)}_draft_720.mp4`)] : [FILM, '--json', '1'])], 20 * 60000);
 { spawnSync('git', ['add', '-A', 'styles', 'kit', 'assets'], { encoding: 'utf8' }); const d = spawnSync('git', ['diff', '--cached', '--binary'], { encoding: 'buffer', maxBuffer: 1 << 28 }); fs.writeFileSync(path.join(OUT, 'made.patch'), d.stdout || ''); }   // what the makers added to the kit and the pantry
 R.ended = new Date().toISOString(); fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify(R, null, 1));
