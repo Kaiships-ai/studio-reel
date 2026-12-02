@@ -1,173 +1,185 @@
 # REFERENCE STYLE: RICKS CLIPS
 
-## 📌 OVERVIEW & CHANNEL DNA
-- **Channel Name:** Ricks Clips (@RicksClips3000)
-- **Format:** Short-Form Video (YouTube Shorts / TikTok / Reels)
-- **Target Duration:** 45 – 50 seconds (80 – 100 English words)
-- **Narrator Persona:** *"Just a regular guy who loves doing voiceovers"* — Calm, conversational, non-academic, friendly, intriguing.
+The 10 top shorts below are the real voice-over, taken from each video's YouTube transcript and checked against the
+video (02/12; auto-captions, `[sic]` marks a mishearing, `[music]` is YouTube's tag, not words). The rules are derived
+from these 10 scripts, and `scriptdirector-check.mjs measure ricksclips` takes the limits from them. To swap in a newer
+check, keep the layout (`### TOP n: <title> (<views>, <m:ss>, <url>)` + a table whose first column is the start time and
+whose column named "VO" holds the words) and rerun `measure`.
+
+## OVERVIEW & CHANNEL DNA
+- **Channel:** Ricks Clips. Format: vertical shorts, **39-65 s, 122-236 words, ~3.5 words a second**.
+- **Narrator:** one calm, friendly, conversational voice telling a story, not a lecture.
+
+## MACRO LEVEL: TOPIC SELECTION & PARADOX MATRIX
+Every topic passes **The Paradox Filter**: an everyday or familiar thing × a counter-intuitive result
+(gaps make a railroad safe, oil calms a storm, a warning sign doubles the crashes, a calming pink stops working).
+Pillars seen: ancient inventions, engineering paradoxes, legal loopholes, survival tricks, the brain, unsettling customs.
+
+## MESO LEVEL: STORY, THEN "YOU SEE", THEN THE TWIST
+1. **Hook (first sentence, 5-21 words):** an absurd action or claim, no intro ("He sawed gaps into a railroad every 39 ft.",
+   "They painted the jail cell pink."). Often "He ..." or "If you ...".
+2. **Story with people:** one character (he, or "you") does the odd thing; others laugh, mock or doubt him. Short
+   **dialogue inline**, often unquoted ("You're wrecking my railroad.", "Trust the oil.", "You go check. No, you go check.").
+3. **Escalation:** the doubters seem right first (the quiet trains win, the frogs drop for nothing), then the stakes rise.
+4. **"You see" pivot:** every one of the 10 explains the real mechanism after "You see" (8 of 10 in the second half),
+   with an everyday comparison (a coin and a sheet of paper, blowing on soup, a hairpin turn at 60).
+5. **Ending:** cut on the payoff or a dark twist (the debt buried with him, it only works for 15 minutes); no call to action.
+
+## MICRO LEVEL: COPYWRITING RULES
+- Sentences are mostly short (median 7-19 words), longest 21-30 words; plain spoken words, contractions.
+- Exact numbers do appear (39 ft, 300 lb, 15 minutes) next to everyday objects; use what lands fastest.
+- Action verbs and sounds: sawed, groaning, clangs, kicks sideways like a snake, clicketity clack.
+
+## TOP 10 SHORTS: REAL VOICE-OVER
+
+### TOP 1: The Ancient Jar That Warned an Empire (35,951,620 views, 1:04, https://www.youtube.com/shorts/VS1Z_Q-Klt8)
+- Topic Pillar: Ancient Artifacts & History Mysteries (from reference, not checked)
+
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | He put a bronze ball in a dragon's mouth and told the emperor, "If this ever falls out, run." The whole court burst out laughing. You see, there were eight | cần dịch lại |
+| 0:08 | dragons coiled around a giant bronze jar, each holding a ball over a frog's open mouth. But the emperor had the biggest army in the world, and he wasn't | cần dịch lại |
+| 0:16 | about to run from a jar. Weeks later, a ball fell, but nothing happened. Not even a ripple in the emperor's wine. | cần dịch lại |
+| 0:22 | Now, they laughed even harder. The emperor called it the world's most expensive toy and threw the inventor out of the city, jar and all. So he dragged | cần dịch lại |
+| 0:30 | it up a hill outside the walls and lived there alone. Then one night a ball dropped. Then another. Then all ate at once [sic, "all eight at once"]. He ran to the city gates, | cần dịch lại |
+| 0:38 | screaming for everyone to get out. Hey, it's the toy guy. Did your frogs get hungry again? The guards laughed him all the way back up the hill. The next | cần dịch lại |
+| 0:46 | morning, the palace was a pile of rubble. Inside the jar hung a heavy pendulum with a rod pointing at [music] each dragon. The slightest nudge and the | cần dịch lại |
+| 0:53 | pendulum swung into a rod. The rod snapped the dragon's jaw open and the ball dropped. One ball meant a nudge from [music] far away. | cần dịch lại |
 
 ---
 
-## 🎯 MACRO LEVEL: TOPIC SELECTION & PARADOX MATRIX
+### TOP 2: Why Perfect Railroads Don't Work (32,537,430 views, 1:05, https://www.youtube.com/shorts/7xS87iActkU)
+- Topic Pillar: Engineering Paradoxes (from reference, not checked)
 
-Ricks Clips NEVER presents dry facts. Every script MUST pass through **The Paradox Filter**:
-
-$$\text{Everyday / Familiar Element} \quad \times \quad \text{Counter-intuitive / Absurd Result}$$
-
----
-
-## 📐 MESO LEVEL: THE 4-BLOCK STRUCTURAL BLUEPRINT
-1. **Block 1: Disruptive Hook (00:00 - 00:04)**: State an absurd action / counter-intuitive fact immediately. NO intros.
-2. **Block 2: High Stakes & Context (00:04 - 00:15)**: Set up high stakes. Inject **1 line of angry direct dialogue**.
-3. **Block 3: Escalation & Visual Trial (00:15 - 00:35)**: Step-by-step physical test using sensory objects (coins, paper, splinters).
-4. **Block 4: The Reveal & Dark Punchline (00:35 - 00:50)**: Unveil the true mechanics / dark reality. Cut IMMEDIATELY at peak. ZERO CTA.
-
----
-
-## ✍️ MICRO LEVEL: COPYWRITING RULES
-- **Short Sentences:** 5 to 12 words max per sentence.
-- **Sensory Anchoring:** No exact numbers — use everyday objects (*"coin in May, sheet of paper in July"*).
-- **Direct Dialogue:** Insert quotes (*" 'You're wrecking my railroad!' "*).
-- **Action Verbs:** *sawed, groaning, smashes into splinters, flutters, snorts, kicks sideways*.
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | He saw gaps into a railroad every 39 ft. [auto-caption; "sawed"] | cần dịch lại |
+| 0:03 | You see, two companies are racing to build a railroad along a canyon so deep you can't see the bottom. And whoever finishes first gets the whole country's | cần dịch lại |
+| 0:11 | business. He's the youngest engineer on the job, and when his boss sees a finger-wide gap between every single rail, his face goes purple. You're | cần dịch lại |
+| 0:18 | wrecking my railroad. But he won't close a single one. The other company lays their rails end to end, perfectly smooth, and finishes first. Their trains | cần dịch lại |
+| 0:26 | glide across the canyon without a sound while his go clicketity clack over every [music] gap. The newspapers start calling it the clicketity clack line and everyone switches to the quiet trains. | cần dịch lại |
+| 0:36 | Then summer comes and something weird happens. His gaps start shrinking. In May, you can fit a coin in them. By July, barely a sheet of paper and his | cần dịch lại |
+| 0:44 | boss is thrilled. See, even your gaps know you were wrong. Meanwhile, on the perfect [music] railroad, the rails have started groaning in the afternoon sun, | cần dịch lại |
+| 0:52 | pushing against each other like they want to get out. On the hottest day anyone can remember, his gaps finally close. Rail touching [music] rail. And | cần dịch lại |
+| 0:59 | halfway across the canyon, the perfect railroad kicks sideways like a snake, right as a train rolls onto | cần dịch lại |
 
 ---
 
-## 📜 TOP 10 SHORTS VERBATIM CAPTIONS & TRANSCRIPTS
+### TOP 3: The Job Nobody Wants in Japan (19,295,217 views, 1:01, https://www.youtube.com/shorts/0m6G8pDtzNs)
+- Topic Pillar: Legal Loopholes & Social Hacks (from reference, not checked)
+
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | It's impossible to get fired in Japan, but companies found something way worse. | cần dịch lại |
+| 0:04 | Imagine your boss walks you past your desk to a tiny room with no computer and no work. Just a ticking clock and a [music] guy with his feet up scrolling | cần dịch lại |
+| 0:12 | on his phone like he's on vacation. Your new job, your boss says, is nothing. | cần dịch lại |
+| 0:16 | Just sit here until 6:00. And you're thinking, wait, I'm getting paid for this? At first, it's paradise. Then your co-workers start staring when you walk | cần dịch lại |
+| 0:24 | past. The emails stop and your old desk already has someone else's family photos on it. Every Friday, your boss pops his head in with a big smile to ask how | cần dịch lại |
+| 0:31 | you're enjoying your new role. Still, the guy in the corner has [music] been doing this for 3 years and looks happier than anyone in the building. So, if they want to pay you to do nothing, fine. You kick your feet up right next to him. | cần dịch lại |
+| 0:42 | Then, one Monday, you walk in and he's gone. His chair is pushed in, his desk is cleared, [music] and nobody will tell you where he went. You see, Japanese law | cần dịch lại |
+| 0:50 | makes it almost impossible to fire someone. But there's no law against making them miserable. So they take away your work and your friends and just wait because nobody can do nothing forever. | cần dịch lại |
 
 ---
 
-### TOP 1: The Ancient Jar That Warned an Empire (35M Views)
-- **Topic Pillar:** Ancient Artifacts & History Mysteries
+### TOP 4: Why Sailors Carried Storm Oil (17,288,822 views, 1:04, https://www.youtube.com/shorts/Mz72MuPgnGY)
+- Topic Pillar: Survival Paradoxes (from reference, not checked)
 
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:04** | 3D dragon jar with bronze ball in mouth | **He put a bronze ball in a dragon's mouth and told the emperor, "If this ever falls out, run."** | Anh ta đặt một viên bi đồng vào miệng con rồng và nói với hoàng đế: "Nếu viên bi này rơi ra, hãy chạy ngay." | Bronze clank |
-| **00:04 - 00:12** | Emperor laughing with court generals | **The whole court burst out laughing. You see, there were eight dragons coiled around a giant bronze jar, each holding a ball over a frog's open mouth.** | Cả triều đình bật cười nghiêng ngả. Bạn thấy đấy, có 8 con rồng uốn lượn quanh chiếc hũ đồng khổng lồ, mỗi con ngậm một viên bi trên miệng con cóc. | Loud court laughter |
-| **00:12 - 00:20** | Ball dropping into frog's mouth. Emperor unbothered | **But the emperor had the biggest army in the world, and he wasn't about to run from a jar. Weeks later, a ball fell, but nothing happened—not even a ripple in the emperor's wine.** | Nhưng hoàng đế có quân đội mạnh nhất thế giới, và ông không định chạy trốn một chiếc hũ. Nhẹ nhàng tuần sau một viên bi rơi, nhưng không có gì xảy ra—đến rượu cũng không sánh. | Metallic drop "Clack" |
-| **00:20 - 00:28** | Inventor dragged out of city walls with his jar | **Now they laughed even harder. The emperor called it the world's most expensive toy, and threw the inventor out of the city, jar and all.** | Giờ họ còn cười to hơn. Hoàng đế gọi đó là món đồ chơi đắt nhất thế giới và tống cổ nhà phát minh ra khỏi thành cùng chiếc hũ. | Heavy gate slam |
-| **00:28 - 00:38** | All 8 balls drop at once in the dark | **Then one night, a ball dropped... then another... then all eight at once! He ran to the city gates screaming for everyone to get out.** | Rồi một đêm, một viên bi rơi... rồi viên khác... rồi cả 8 viên rơi cùng lúc! Anh chạy đến cổng thành hét lên bảo mọi người di tản. | Rapid heavy metallic crashes |
-| **00:38 - 00:48** | Palace collapsing into rubble. Inside pendulum mechanism revealed | **Guards laughed him back up the hill. The next morning, the palace was a pile of rubble. Inside the jar hung a heavy pendulum—one ball meant a tremor far away, and that jar knew it first.** | Lính gác cười nhạo đuổi anh về. Sáng hôm sau, hoàng cung chỉ còn là đống đổ nát. Bên trong hũ là con lắc nặng—một viên bi nghĩa là một trận động đất từ xa, và chiếc hũ đã biết trước tiên. | Earth rumbling, stone collapse |
-
----
-
-### TOP 2: Why Perfect Railroads Don't Work (32M Views)
-- **Topic Pillar:** Engineering Paradoxes
-
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:04** | Saw blade cutting gap into steel rail | **He sawed gaps into a railroad every 39 feet.** | Anh ta cưa các khe hở trên đường ray cứ mỗi 12 mét. | Steel saw grinding |
-| **00:04 - 00:10** | Map showing 2 rail lines in deep canyon | **You see, two companies are racing to build a railroad along a canyon so deep you can't see the bottom, and whoever finishes first gets the whole country's business.** | Hai công ty đua nhau xây đường ray dọc hẻm núi sâu không thấy đáy, ai xong trước ôm trọn hợp đồng cả nước. | Wind canyon howl |
-| **00:10 - 00:17** | Boss purple-faced pointing at gap | **He's the youngest engineer on the job. And when his boss sees a finger-wide gap between every single rail, his face goes purple: "You're wrecking my railroad!" But he won't close a single one.** | Anh là kỹ sư trẻ nhất. Khi ông sếp thấy khe hở bằng ngón tay giữa từng thanh ray, mặt ông tím lịm: "Cậu đang phá hỏng đường ray của tôi!". Nhưng anh nhất quyết không lấp. | Angry thud |
-| **00:17 - 00:26** | Rival train gliding vs clickety-clack train | **The other company lays their rails end-to-end, perfectly smooth, and finishes first. Their trains glide across the canyon without a sound, while his go "clickety-clack" over every gap.** | Đối thủ đặt thanh ray nối tiếp láng mịn và về đích trước. Tàu họ lướt êm ru, trong khi tàu anh cứ "lạch cạch" qua từng khe hở. | Smooth glide vs "Clickety-clack" |
-| **00:26 - 00:32** | Newspaper: "The Clickety-Clack Line" | **The newspapers start calling it "The Clickety-Clack Line", and everyone switches to the quiet trains.** | Báo chí gọi đây là "Tuyến đường Lạch Cạch", và ai cũng chuyển sang đi tàu êm. | Paper rustle |
-| **00:32 - 00:40** | Gap shrinking: May (coin) -> July (paper) | **Then summer comes, and something weird happens. His gaps start shrinking. In May, you can fit a coin in them. By July, barely a sheet of paper.** | Mùa hè đến, điều kỳ lạ xảy ra. Các khe hở thu nhỏ lại. Tháng 5 vừa đồng xu, tháng 7 chỉ vừa tờ giấy. | Heat shimmer swell |
-| **00:40 - 00:50** | Rival track buckling like a snake | **Meanwhile, on the perfect railroad, the rails start groaning in the afternoon sun, pushing against each other like they want to get out. On the hottest day, his gaps finally close—rail touching rail. And halfway across the canyon, the perfect railroad kicks sideways like a snake right as a train rolls onto...** | Trong khi đó, đường ray "hoàn hảo" bắt đầu rên siết dưới nắng, xô đẩy nhau. Vào ngày nóng nhất, khe hở của anh khép lại. Và giữa hẻm núi, đường ray đối thủ quặt sang một bên như con rắn ngay khi tàu lao tới... | Groaning metal, snap |
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | He poured cooking oil into the sea with a pirate ship so close behind them he could hear the pirates laughing. His captain grabs him by the collar and | cần dịch lại |
+| 0:07 | goes, "We're about to get boarded and you're making soup." But he doesn't even look up. He just points at the black clouds. Steer into the storm. The captain yells that they'll never survive | cần dịch lại |
+| 0:16 | it. And all he gets back is, "Trust the oil." But then a grappling hook clangs off the railing. So the captain turns the wheel and the pirates couldn't be | cần dịch lại |
+| 0:23 | happier. Why waste a cannonball when the storm will do it for free? Deeper in the waves get taller than the mast and the crew is tying themselves to anything | cần dịch lại |
+| 0:31 | bolted down. But he's still pouring a little at a time, always on the side the wind is coming from. Then the pirates swing in to board. And up ahead, a wave | cần dịch lại |
+| 0:39 | big enough to swallow both ships rises out of the dark. You see, sailors really carried oil just for this. They called it storm oil. Ever blown on a bowl of | cần dịch lại |
+| 0:48 | soup? The broth ripples, but the oily spots stay perfectly smooth because your breath can't [music] grab them. And a wave can't crash if the wind can't grab | cần dịch lại |
+| 0:55 | it. So when the wave reaches their oily patch of sea, it just lifts the ship and sets it down. | cần dịch lại |
 
 ---
 
-### TOP 3: The Job Nobody Wants in Japan (19M Views)
-- **Topic Pillar:** Legal Loopholes & Social Hacks
+### TOP 5: The Window That Breaks Japan's Gambling Law (16,537,027 views, 0:45, https://www.youtube.com/shorts/eQR3pgMiUF0)
+- Topic Pillar: Legal Loopholes (from reference, not checked)
 
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:04** | Man sitting at empty desk looking at window | **He gets paid $50,000 a year to sit at a desk and do absolutely nothing.** | Anh ta được trả 50.000 USD một năm chỉ để ngồi tại bàn làm việc và không làm gì cả. | Ticking clock |
-| **00:04 - 00:12** | Manager frustrated unable to sign firing paper | **You see, in Japan, labor laws make it almost impossible for companies to fire full-time employees. So when a manager wants someone gone, they can't hand him a pink slip.** | Bạn thấy đấy, ở Nhật Bản, luật lao động khiến công ty gần như không thể sa thải nhân viên chính thức. Nên khi quản lý muốn đuổi ai, họ không thể trao thư sa thải. | Paper rip fail |
-| **00:12 - 00:22** | Desk placed in isolated corner facing window | **Instead, they give him a "window-seat job". They move his desk into an isolated room facing a window, take away all his work, and forbid him from bringing books, phones, or games.** | Thay vào đó, họ trao cho anh "công việc bên cửa sổ". Họ dời bàn anh vào phòng biệt lập nhìn ra cửa sổ, tước hết việc, và cấm mang sách, điện thoại hay game. | Footsteps, door closing |
-| **00:22 - 00:35** | Employees whispering behind glass door | **Day after day, he sits staring at the sky while the entire office walks past his glass door, whispering. The company isn't paying him to work—they're paying him to get bored and embarrassed enough to resign on his own.** | Ngày qua ngày, anh ngồi nhìn trời trong khi cả văn phòng đi qua cửa kính thì thầm. Công ty không trả tiền để anh làm việc—họ trả tiền để anh chán nản và xấu hổ tự nộp đơn nghỉ. | Whispering background |
-| **00:35 - 00:48** | Calendar pages flipping from 1 year to 6 years | **It's called "Madogiwa Zoku"—the Window Seat Tribe. Most people break within two months. But this man has been staring at that tree outside his window for six years, collecting his full salary without typing a single email.** | Nó được gọi là "Madogiwa Zoku"—Bộ tộc bên cửa sổ. Hầu hết sụp đổ sau 2 tháng. Nhưng người đàn ông này đã nhìn cái cây ngoài cửa sổ suốt 6 năm, nhận đủ lương mà không gõ một email nào. | Calendar flip, cash cha-ching |
-
----
-
-### TOP 4: Why Sailors Carried Storm Oil (17M Views)
-- **Topic Pillar:** Survival Paradoxes
-
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:05** | Cook pouring oil over ship side while pirates chase | **He poured cooking oil into the sea with a pirate ship so close behind them he could hear the pirates laughing.** | Anh ta đổ dầu ăn xuống biển khi tàu cướp biển đuổi sát phía sau đến mức nghe rõ tiếng chúng cười. | Waves crashing, pirate laughter |
-| **00:05 - 00:14** | Captain grabbing cook's collar in storm | **His captain grabs him by the collar and goes, "We're about to get boarded and you're making soup!" But he doesn't even look up—he just points at the black clouds: "Steer into the storm!"** | Thuyền trưởng túm cổ áo anh hét lên: "Chúng ta sắp bị cướp mà mi đang nấu súp à!". Nhưng anh không ngẩng lên—chỉ chỉ vào mây đen: "Lái vào trận bão đi!". | Thunder roar, rain pouring |
-| **00:14 - 00:26** | Pirates cheering as both ships enter giant waves | **The captain yells they'll never survive it, and all he gets back is, "Trust the oil." The pirates couldn't be happier—why waste a cannonball when the storm will do it for free?** | Thuyền trưởng gào lên sẽ không sống nổi, anh đáp lại: "Hãy tin vào dầu". Bọn cướp biển khoái chí—việc gì tốn đạn pháo khi cơn bão sẽ làm miễn phí? | Pirate cheering |
-| **00:26 - 00:38** | Cook pouring oil drop by drop on windward side | **Deeper in, the waves get taller than the mast. But he's still pouring, a little at a time, always on the side the wind is coming from.** | Càng vào sâu, sóng càng cao hơn cột buồm. Nhưng anh vẫn tiếp tục đổ từng chút một về phía gió thổi tới. | Splashing oil |
-| **00:38 - 00:50** | Monster wave lifting oil-slicked ship while crushing pirate ship | **You see, sailors called it storm oil. Ever blown on soup? The broth ripples, but oily spots stay smooth because breath can't grab them—and a wave can't crash if wind can't grab it. Their oily patch lifted the ship smoothly, while the wave crashed down on the pirates 50 yards behind.** | Thủy thủ gọi đó là dầu bão. Bạn từng thổi vào tô súp chưa? Nước súp gợn sóng nhưng vết dầu vẫn phẳng vì gió không bám được—và sóng không thể vỡ nếu gió không kéo được nó. Lớp dầu nâng tàu họ lên êm ái, trong khi ngọn sóng đập tan tàu cướp biển phía sau. | Massive ocean crash |
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | Gambling is illegal in Japan. Yet, there's a gambling hall on almost every street. Inside, thousands of machines are flashing and screaming while people carry out buckets full of steel balls. | cần dịch lại |
+| 0:10 | Police stroll right past the door, but nobody ever gets arrested. So, you win a bucket yourself and try to cash it in, but the counter won't give you a single | cần dịch lại |
+| 0:18 | yen. Instead, you can pick cookies, chocolate, a bottle of shampoo, or a few tiny plastic tokens. The guy in front of you takes the tokens and head straight | cần dịch lại |
+| 0:26 | outside. You follow him around the corner to a little window in a wall with no sign. You see, that window isn't part of the gambling hall. It's technically a | cần dịch lại |
+| 0:33 | separate shop that [music] just happens to buy those exact tokens. So, the hall only ever gives out prizes, and the shop is just buying one. He slides the tokens through. A hand slides over cash. | cần dịch lại |
 
 ---
 
-### TOP 5: The Window That Breaks Japan's Gambling Law (16M Views)
-- **Topic Pillar:** Legal Loopholes
+### TOP 6: Your Brain's Secret Idea Zone (16,878,126 views, 0:39, https://www.youtube.com/shorts/PL-Yro2meY4)
+- Topic Pillar: Brain & Psychology Traps (from reference, not checked)
 
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:04** | Man exiting Pachinko with teddy bear, entering alley with cash | **You walk out of a Japanese casino with a bag full of stuffed bears, and two minutes later, you walk away with a stack of hundred-dollar bills.** | Bạn bước ra khỏi sòng bài Nhật Bản với túi đầy gấu bông, và 2 phút sau bước đi với cọc tiền đô la. | Alley wind, cash rustle |
-| **00:04 - 00:12** | Police standing outside Pachinko parlor | **You see, gambling for cash is strictly illegal in Japan. If a Pachinko parlor gives a player a single dollar, the police outside will shut them down immediately.** | Cờ bạc ăn tiền bị cấm tuyệt đối ở Nhật. Nếu sòng Pachinko thưởng một đô la, cảnh sát đứng ngoài sẽ đóng cửa họ ngay. | Police siren chirp |
-| **00:12 - 00:22** | Player exchanging steel balls for plush toys | **So when you win thousands of silver steel balls, the parlor doesn't give you cash—they give you plastic toys or plush teddy bears.** | Nên khi thắng hàng ngàn viên bi thép, sòng không đưa tiền—họ đưa đồ chơi nhựa hoặc gấu bông. | Steel ball cascade sound |
-| **00:22 - 00:35** | Pushing bear through hole-in-the-wall window in dark alley | **But you don't take the bear home. You walk out the side door, turn down a dark narrow alley, and stop at a tiny hole-in-the-wall window. You push the bear through the slot. An anonymous hand reaches out and slides a thick envelope of cash back.** | Nhưng bạn không mang gấu về nhà. Bạn ra cửa hông, rẽ vào hẻm tối, dừng ở một cửa sổ nhỏ trên tường. Bạn đẩy gấu qua khe. Bàn tay ẩn danh thò ra thảy lại phong bì tiền dày. | Envelope slide "Swoosh" |
-| **00:35 - 00:48** | 3-party diagram (Casino -> Player -> Window -> Casino) | **That little window isn't owned by the casino—it's a separate business that buys plush toys and sells them back to the parlor. By splitting the operation into three entities, nobody breaks the law. It's a three-sided legal loop.** | Cửa sổ đó không thuộc về sòng bài—đó là công ty riêng mua lại đồ chơi rồi bán lại cho sòng. Bằng cách chia làm 3 bên, không ai vi phạm luật. Một tam giác lách luật hoàn hảo. | Stamps clinking |
-
----
-
-### TOP 6: Your Brain's Secret Idea Zone (16M Views)
-- **Topic Pillar:** Brain & Psychology Traps
-
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:05** | Edison sleeping with steel balls in hands over brass pans | **Thomas Edison fell asleep in a chair every afternoon holding two heavy steel balls in his hands—and the moment he drifted off, a loud crash woke him up.** | Thomas Edison chợp mắt mỗi chiều cầm 2 viên bi thép nặng—và ngay khi thiu thiu, tiếng động lớn làm ông giật mình tỉnh dậy. | Heavy metal pan "CLANG!" |
-| **00:05 - 00:15** | EEG brainwave transition between awake and deep sleep | **You see, Edison wasn't trying to rest. He was trying to catch his brain in a hidden state of consciousness called "hypnagogia"—the narrow bridge between awake and deep sleep.** | Edison không tìm cách nghỉ ngơi. Ông tìm cách bắt bộ não ở trạng thái tiềm thức gọi là "hypnagogia"—cây cầu hẹp giữa tỉnh táo và ngủ sâu. | Brainwave hum |
-| **00:15 - 00:28** | Random floating ideas connecting instantly in brain | **In this zone, your brain turns off logical filters and connects random, wild ideas that you would normally dismiss. But if you fall into deep sleep, you forget every single one of them.** | Trong vùng này, não tắt bộ lọc logic và kết nối các ý tưởng kỳ quặc mà bình thường bạn sẽ bỏ qua. Nhưng nếu ngủ sâu, bạn sẽ quên sạch chúng. | Spark electric connections |
-| **00:28 - 00:45** | Hands opening, steel balls dropping on pans, Edison grabbing pen | **So Edison held heavy steel balls over brass pans. As his muscles relaxed, his hands opened, the balls smashed into the pans with a deafening bang, and he woke up instantly—grabbing a pen to write down the brilliant idea before it faded.** | Nên Edison cầm bi thép trên chảo đồng. Khi cơ bắp thả lỏng, tay mở ra, viên bi đập vào chảo vang lên tiếng nổ chói tai, và ông tỉnh ngay—vội cầm bút ghi lại ý tưởng thiên tài trước khi tan biến. | Loud bang, pen scribbling |
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | If you fall asleep holding two steel balls, you might wake up a genius. You see, first you put two metal plates on the floor, sit down right above them, | cần dịch lại |
+| 0:07 | and hold a steel ball in each hand. Then you just let yourself drift off. Now, here's the weird part. The second you fall asleep, your hands go limp, the | cần dịch lại |
+| 0:16 | balls smash into the plates, and the noise jolts you awake. Sounds like the worst nap ever. But Thomas Edison was rumored to do it on purpose. That's | cần dịch lại |
+| 0:23 | because right before deep sleep, your brain hits a strange halfway state called hypnogogia, where it starts connecting ideas. It never would while you're awake. Normally, you sink right past it and forget everything. | cần dịch lại |
 
 ---
 
-### TOP 7: This Shape Saved Roller Coasters (14M Views)
-- **Topic Pillar:** Engineering & Geometry Paradoxes
+### TOP 7: This Shape Saved Roller Coasters (14M views, 1:03, https://www.youtube.com/shorts/QlDPMzGmYac)
+- Topic Pillar: Engineering & Geometry Paradoxes (from reference, not checked)
 
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:05** | Early 1890s coaster going through perfect circular loop | **In the 1890s, early roller coasters tried making loops in a perfect circle—and riders kept coming off with broken necks and severe whiplash.** | Những năm 1890, tàu siêu tốc cố làm vòng lặp hình tròn hoàn hảo—và hành khách chấn thương cổ nặng nề sau khi đi. | Coaster roar, neck crack |
-| **00:05 - 00:15** | G-Force meter shooting to 12G at the bottom of circular loop | **You see, when a coaster enters a perfectly round loop at top speed, the sudden sharp curve subjects human bodies to over 12 Gs of force—far more than a fighter jet pilot can survive.** | Khi vào vòng tròn hoàn hảo ở tốc độ cao, khúc ngoặt đường cong đột ngột ép cơ thể chịu lực trên 12G—nhiều hơn mức phi công phi cơ có thể chịu được. | Red alarm beep |
-| **00:15 - 00:30** | Engineer bending loop into teardrop / clothoid shape | **The coasters were breaking people, and park owners faced bankruptcy. Then, an engineer bent the loop into a teardrop shape called a "clothoid".** | Tàu làm chấn thương người chơi, chủ công viên sắp phá sản. Rồi một kỹ sư uốn vòng lặp thành hình giọt nước gọi là đường "clothoid". | Metal bending sound |
-| **00:30 - 00:45** | G-Force meter dropping from 12G to 3G smooth entrance | **By making the entrance curve wide and gentle, and narrowing the top, the G-force dropped from a deadly 12 Gs to a smooth, thrilling 3 Gs. It wasn't speed that almost killed roller coasters—it was the geometry of a circle.** | Bằng cách làm khúc vào rộng dịu và thu hẹp đỉnh, lực G giảm từ 12G chết người xuống 3G êm ái. Không phải tốc độ suýt giết chết tàu siêu tốc—mà là hình học của hình tròn. | Smooth coaster breeze |
-
----
-
-### TOP 8: What the Grave Bell Really Meant (14M Views)
-- **Topic Pillar:** Historical Customs & Unsettling Secrets
-
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:05** | Copper wire tied to corpse's wrist running up to cemetery bell | **In the 1800s, people were so terrified of being buried alive that coffins were built with a copper wire tied directly to the corpse's wrist, running up to a bell above the grave.** | Những năm 1800, người ta sợ bị chôn sống đến mức quan tài được gắn dây đồng nối trực tiếp từ cổ tay thi thể lên chiếc chuông trên mộ. | Eerie cemetery wind |
-| **00:05 - 00:15** | Gravedigger sitting with lantern listening at night | **You see, medical technology back then couldn't always tell if a patient in a coma was actually dead. So gravediggers were paid to sit in cemeteries all night, listening for a bell ringing beneath the dirt.** | Công nghệ y tế thời đó không phân biệt được người hôn mê hay đã chết. Phu đào mộ được trả tiền để ngồi ở nghĩa trang cả đêm, nghe tiếng chuông reo từ dưới đất. | Owl hoot, night crickets |
-| **00:15 - 00:30** | Bell ringing in dark, gravedigger digging up coffin | **If a bell chimed in the dark, the gravedigger would rush over, dig up the coffin, and save the suffocating survivor. That's where the phrase "saved by the bell" and working the "graveyard shift" comes from.** | Nếu chuông reo trong đêm, phu đào mộ sẽ lao tới đào quan tài cứu người sống sót. Đó là nguồn gốc câu "cứu bởi tiếng chuông" và "ca làm việc nghĩa trang". | Bell ringing "Ding-ding!" |
-| **00:30 - 00:45** | Gravedigger shivering as bell rings over old 5-day grave | **But the night shift gravediggers quickly learned a terrifying truth: sometimes, the bells rang... hours after the body had been dead for days.** | Nhưng những phu đào mộ ca đêm sớm nhận ra sự thật kinh hãi: đôi khi, tiếng chuông lại reo... từ những ngôi mộ đã chết được nhiều ngày. | Sudden cold wind blow |
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | He bent the roller [music] coaster's loop out of shape. You see, it's the first ride ever to go upside down, and it cost him everything. So, of course, his rival copies it bolt forbolt. | cần dịch lại |
+| 0:09 | But the night before opening, his test dummy comes back crushed like a soda can. But he can't miss the opening, so he grabs a hammer and beats the bottom | cần dịch lại |
+| 0:17 | into a long, lazy curve. Does he know what he's doing? Not really. His rival laughs, then sneaks in and cranks the sides together until the loop is tall | cần dịch lại |
+| 0:25 | and skinny, so the first cart will snap like a twig. The next morning, the town lines up at the rival's perfect circle, and the rival climbs in front to show | cần dịch lại |
+| 0:33 | off. The owner climbs into his, and as his cart tips over the first hill, he finally sees the tall, skinny loop ahead. But it's too late. You [music] | cần dịch lại |
+| 0:41 | see, a car can creep around a hairpin turn at five, but take it at 60 and it flips. A cart is fastest at the bottom of a loop, and a perfect circle puts a | cần dịch lại |
+| 0:49 | hairpin right there, which is what crushed the dummy. But his hammer made the bottom gentle, and the rival's squeeze moved the hairpin up top where | cần dịch lại |
+| 0:56 | the cart is crawling. So he floats over without a scratch, just as the rivals cart hits the bottom of that perfect circle. | cần dịch lại |
 
 ---
 
-### TOP 9: The Instinct That Makes You Crash (12M Views)
-- **Topic Pillar:** Brain & Psychology Traps
+### TOP 8: What the Grave Bell Really Meant (14,225,729 views, 0:59, https://www.youtube.com/shorts/GM9UKnZ6JFw)
+- Topic Pillar: Historical Customs & Unsettling Secrets (from reference, not checked)
 
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:05** | Single tree next to empty flat highway. Car steering right into it | **There is a single tree standing next to a miles-long empty highway, and drivers keep crashing straight into it.** | Có một cái cây duy nhất đứng cạnh xa lộ vắng kéo dài hàng dặm, và tài xế cứ đâm thẳng vào nó. | Car engine roar, screech |
-| **00:05 - 00:15** | Eyes locked on tree, hands turning wheel toward tree automatically | **You see, on an empty road, when drivers spot an obstacle, their brain enters a subconscious loop called "Target Fixation". Your brain forces your eyes to lock onto the dangerous object.** | Trên đường vắng, khi thấy chướng ngại vật, não vào trạng thái "Fixation Mục tiêu". Bắt mắt bạn khóa chặt vào vật nguy hiểm đó. | Heartbeat thudding |
-| **00:15 - 00:30** | Flashing sign "DON'T HIT THIS TREE" added. Crash rate doubles | **But human hands automatically steer wherever eyes are looking. The harder you stare at the tree hoping to avoid it, the firmer your hands turn the wheel straight toward it. When the sheriff put up a sign saying "DON'T HIT THIS TREE", crashes doubled.** | Nhưng tay người tự động bẻ lái theo hướng mắt nhìn. Bạn càng nhìn chằm chằm vào cây để né, tay càng bẻ lái thẳng vào nó. Khi cảnh sát treo biển "ĐỪNG ĐÂM CÂY NÀY", số tai nạn tăng gấp đôi. | Metal sign clanking |
-| **00:30 - 00:45** | Sheriff car testing it and crashing into stump | **Because the bright sign forced drivers to lock eyes on the tree even faster. Even the sheriff himself ended up hitting the stump.** | Vì biển hiệu sáng bắt mắt tài xế khóa nhìn vào cây nhanh hơn. Ngay cả cảnh sát trưởng cuối cùng cũng đâm vào gốc cây. | Glass shatter smash |
-
----
-
-### TOP 10: The Pink Prison Cell Experiment (11M Views)
-- **Topic Pillar:** Psychology & Behavior Traps
-
-| Timestamp | Visual Cue | Verbatim English Caption | Vietnamese Translation | Audio / SFX |
-| :--- | :--- | :--- | :--- | :--- |
-| **00:00 - 00:05** | Violent inmate thrown into bright bubblegum pink cell | **In 1979, prison guards threw the most violent, aggressive inmates into cells painted bright bubblegum pink—and within 15 minutes, the inmates collapsed onto the floor, completely calm.** | Năm 1979, cai tù ném những tù nhân hung hãn nhất vào phòng giam sơn màu hồng phấn—và trong 15 phút, họ ngã gục xuống sàn, hoàn toàn bình tĩnh. | Heavy iron door slam |
-| **00:05 - 00:18** | Adrenaline drop diagram in brain under Baker-Miller Pink light | **You see, researchers discovered a specific shade called Baker-Miller Pink that triggers an involuntary physiological reaction in the human brain. Staring at this pink hue suppresses adrenaline production.** | Các nhà nghiên cứu phát hiện sắc hồng Baker-Miller kích hoạt phản ứng sinh lý vô thức. Nhìn vào màu hồng này ức chế sản xuất adrenaline. | Calming synth wave |
-| **00:18 - 00:32** | Muscle tension dropping, inmate trying to punch wall but hands go soft | **And forces heart rates and muscle tension to drop dramatically. Even when inmates tried to stay enraged and fight, their muscles physically couldn't hold the tension.** | Và buộc nhịp tim cùng cơ bắp thả lỏng. Dù tù nhân cố giận giữ để đấm phá, cơ bắp họ vật lý không thể duy trì sự căng thẳng. | Heartbeat slowing down |
-| **00:32 - 00:45** | Inmate sleeping peacefully on pink floor | **The softest, most delicate color on earth became a pair of invisible handcuffs that no tough guy could break.** | Màu sắc dịu dàng nhất trái đất lại trở thành chiếc còng tay vô hình mà không kẻ ngông cuồng nào phá nổi. | Soft exhale sound |
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | They buried a man alive with a bell tied to his finger. You see, people were so scared of waking up in a coffin that graves came with a little bell on top, tied by a string to the body's finger. | cần dịch lại |
+| 0:10 | Except when his bell starts ringing at 2:00 in the morning, the guy next door decides it's probably the wind. Then it rings faster. And now the whole street | cần dịch lại |
+| 0:18 | is out on their porches going, "You go check." No, you go check. Somebody drags the doctor out of bed and he goes, "Bodies twitch. He's dead. I signed the | cần dịch lại |
+| 0:26 | paper myself." But his wife isn't on her porch. She's sitting in the dark with a shovel by the door because she knows that ring. Three short, one long. The | cần dịch lại |
+| 0:34 | exact signal they practiced. Wait, practiced? Well, he was never dead. He owed money to half the town. So, he faked his death. And the second that | cần dịch lại |
+| 0:42 | bell rang, she was supposed to grab the [music] shovel, dig him up, and skip town with him. Instead, she just sits there all night, listening to it ring | cần dịch lại |
+| 0:49 | fast, then slow, then once every few minutes until sunrise when it finally stops. You see, with him in the ground, every debt got buried right along with him. And the house was all hers. | cần dịch lại |
 
 ---
 
-## 🛠 CHECKLIST KIỂM DUYỆT KỊCH BẢN CHUẨN RICKS CLIPS
-- [ ] **Paradox Filter:** Đề tài có chứa nghịch lý $(A \times B)$ phá vỡ nhận thức không?
-- [ ] **Hook (< 3s):** Câu mở đầu đi thẳng vào vấn đề không lời chào/từ thừa?
-- [ ] **Sentence Length:** Mọi câu thoại tiếng Anh đều dưới 12 từ?
-- [ ] **Sensory Anchors:** Thay con số/metric bằng vật thể so sánh đời thường (đồng xu, tờ giấy, cọc tiền)?
-- [ ] **Micro-Dialogue:** Chèn ít nhất 1 câu thoại ngắn trực tiếp của nhân vật?
-- [ ] **No-CTA Ending:** Cắt đột ngột ngay sau câu chốt, tuyệt đối không kêu gọi subscribe?
+### TOP 9: The Instinct That Makes You Crash (12,980,198 views, 0:59, https://www.youtube.com/shorts/aD73kaL_PtY)
+- Topic Pillar: Brain & Psychology Traps (from reference, not checked)
+
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | If you plant a tree beside an empty road, cars will steer right into it. You see, the road runs dead straight for miles, and the only [music] thing beside | cần dịch lại |
+| 0:07 | it is this one tree, but somehow somebody hits it every week. So, the town nails a giant flashing arrow to it, so nobody can miss it. Yet, the crash is | cần dịch lại |
+| 0:16 | double. The tow truck guy starts parking out there with a lawn chair, and he's never made more money in his life. | cần dịch lại |
+| 0:21 | Eventually, the sheriff drives out to see what's going on. He goes 15 mph with both hands on the wheel and slams right into it. He climbs out, furious, grabs | cần dịch lại |
+| 0:30 | an axe off the tow truck, and chops the thing down while the tow truck guy watches his whole business fall over. | cần dịch lại |
+| 0:35 | The second his cruiser's fixed, the sheriff drives back out to enjoy his nice empty road and plows straight into the stump. So, how does this keep | cần dịch lại |
+| 0:43 | happening? Well, it's called target fixation. After miles of nothing, that tree sticks out like a lighthouse, especially with a giant flashing arrow | cần dịch lại |
+| 0:51 | pointing at it. So, every driver's eyes lock onto it and won't let go. And while they stare, their hands slowly turn the wheel toward it, [music] even when it's just a stump. | cần dịch lại |
+
+---
+
+### TOP 10: The Pink Prison Cell Experiment (11,921,979 views, 1:05, https://www.youtube.com/shorts/HxqtHI62otM)
+- Topic Pillar: Psychology & Behavior Traps (from reference, not checked)
+
+| Real start | Verbatim real VO (YouTube transcript) | Vietnamese |
+| :--- | :--- | :--- |
+| 0:00 | They painted the jail cell pink. And not just any pink. A scientist mixes exactly one pint of red into a gallon of white and makes the guards repaint the whole | cần dịch lại |
+| 0:08 | thing because the first coat was the wrong shade. The guards are thrilled. | cần dịch lại |
+| 0:12 | Barbie's going to love it in here. Then he gives them one strange rule. Every prisoner who goes in comes out after exactly 15 minutes and he waits at the | cần dịch lại |
+| 0:21 | door with a stopwatch. So the first guy they throw in is the biggest inmate in the building. 300 [music] lb of tattoos laughing at the walls. But when they | cần dịch lại |
+| 0:28 | pull him out 15 minutes later, the scientist asks the skinniest guard there to arm wrestle him and the guard slams his hand down in 2 seconds. Wait, what? | cần dịch lại |
+| 0:36 | Well, nobody can explain it. But within a year, jails all over the country are painting their cells by the truckload. | cần dịch lại |
+| 0:42 | Until one night, a guard forgets about the guy in the pink cell. At 15 minutes, he's sitting quietly. At 20, he's pacing. And by the time they open the | cần dịch lại |
+| 0:50 | door, he's trying to rip the bench out of the floor. You see, [music] the scientists swore this pink drained the fight out of anyone in 15 minutes. So | cần dịch lại |
+| 0:57 | jails used it to calm their most violent prisoners, but it only works for 15 minutes. | cần dịch lại |

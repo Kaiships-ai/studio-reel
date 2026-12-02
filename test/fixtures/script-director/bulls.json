@@ -30,13 +30,13 @@
   {
    "id": "L01",
    "beat": "hook",
-   "text": "A bull came charging into the ring, and ran right past the only man dressed in red.",
+   "text": "He walked into the bull ring in a bright red suit, and just stood there.",
    "style": "calm, conversational, intriguing",
    "time": "day",
    "action": "Idle_Stand_Loop",
    "expr": "shock",
    "size": "WS",
-   "see": "The man in red stands frozen; a bull's dust trail streaks past him.",
+   "see": "A man in a red suit stands dead still in the middle of the ring.",
    "sfx": "hooves thunder past",
    "fact": 2,
    "must_show": [
@@ -47,16 +47,15 @@
   },
   {
    "id": "L02",
-   "beat": "stakes",
-   "text": "He was standing dead still, while two cowboys in plain shirts waved their arms behind him.",
+   "beat": "story",
+   "text": "You'd think that's a death wish. The crowd sure does. Somebody yells, get out of there, you idiot!",
    "style": "calm, conversational",
    "time": "day",
-   "action": "Idle_Stand_Loop",
+   "action": "Gest_ShakeNo_Once",
    "expr": "fear",
    "size": "FS",
-   "see": "He holds dead still; two cowboys behind him flap their arms.",
+   "see": "The crowd on its feet, one man shouting through cupped hands.",
    "sfx": "crowd murmur",
-   "fact": 2,
    "must_show": [
     {
      "kind": "figure"
@@ -65,31 +64,32 @@
   },
   {
    "id": "L03",
-   "beat": "stakes",
-   "text": "The crowd went wild: \"Hit the red one!\" But the bull went straight for the cowboys.",
+   "beat": "story",
+   "text": "But he doesn't move. Not a finger. Behind him, two cowboys in plain shirts are waving their arms like crazy.",
    "style": "calm, amused",
    "time": "day",
-   "action": "Gest_ShakeNo_Once",
+   "action": "Idle_Stand_Loop",
    "expr": "worried",
    "size": "MS",
-   "see": "A shout from the stands; he shakes his head, still untouched.",
+   "see": "Two cowboys flap their arms behind the still man in red.",
    "sfx": "angry crowd shout",
    "must_show": [
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "fact": 2
   },
   {
    "id": "L04",
-   "beat": "trial",
-   "text": "So they planted three flags in the dirt, red, white and blue, and didn't touch them.",
+   "beat": "story",
+   "text": "The gate opens, the bull explodes out, and runs right past the man in red. It goes after both cowboys instead.",
    "style": "calm, conversational",
    "time": "day",
-   "action": "Gest_Point_Once",
+   "action": "React_Startle_Once",
    "expr": "neutral",
    "size": "WS",
-   "see": "Three flags on poles, hanging limp, side by side.",
+   "see": "The bull thunders past the red suit and goes for the waving cowboys.",
    "sfx": "pole thuds into dirt",
    "fact": 2,
    "must_show": [
@@ -100,14 +100,14 @@
   },
   {
    "id": "L05",
-   "beat": "trial",
-   "text": "The bull smashed into all three, one after another, like he had no favorite.",
+   "beat": "escalation",
+   "text": "So they stick three flags in the dirt, red, white and blue. The bull hits all three, one after another. No favorite.",
    "style": "calm, quick",
    "time": "day",
    "action": "React_Startle_Once",
    "expr": "shock",
    "size": "FS",
-   "see": "All three flags knocked flat in turn.",
+   "see": "Three flags in the dirt, knocked over one by one.",
    "sfx": "three cloth whumps",
    "fact": 2,
    "must_show": [
@@ -118,14 +118,14 @@
   },
   {
    "id": "L06",
-   "beat": "trial",
-   "text": "Then somebody shook only the blue flag. The bull chased blue and never looked back at red.",
+   "beat": "escalation",
+   "text": "Then somebody wiggles just the blue one. The bull chases blue around the whole ring and never even looks at red.",
    "style": "calm, intriguing",
    "time": "day",
    "action": "Gest_Wave_Loop",
    "expr": "happy",
    "size": "MS",
-   "see": "The blue flag waves; the red one hangs still and ignored.",
+   "see": "Only the blue flag wiggles; the bull chases it; the red one hangs still.",
    "sfx": "flag flaps, hooves",
    "fact": 2,
    "must_show": [
@@ -137,13 +137,13 @@
   {
    "id": "L07",
    "beat": "reveal",
-   "text": "You see, a bull's eyes have no red cones at all.",
+   "text": "You see, a bull's eyes don't have red cones. To him, that famous red cape is a dull, yellowish grey rag.",
    "style": "calm, explaining",
    "time": "day",
    "action": "Gest_Talk_Loop",
    "expr": "neutral",
    "size": "MCU",
-   "see": "Close on an eye: the red drains out of the picture.",
+   "see": "Close on the bull's eye; the red cape drains to a dull yellowish grey.",
    "sfx": "low hum",
    "fact": 0,
    "must_show": [
@@ -155,15 +155,15 @@
   {
    "id": "L08",
    "beat": "reveal",
-   "text": "To him, that famous red cape looks like a dull, yellowish-grey rag.",
+   "text": "What he hates is the swing. The first cape in a real bullfight isn't even red. It's pink and gold.",
    "style": "calm, explaining",
    "time": "day",
    "action": "Idle_LookAround_Loop",
    "expr": "neutral",
    "size": "MS",
-   "see": "The red cape turns a dull yellowish grey.",
+   "see": "A big magenta and gold cape swings; the bull follows the swing.",
    "sfx": "colour drain whoosh",
-   "fact": 0,
+   "fact": 3,
    "must_show": [
     {
      "kind": "figure"
@@ -173,13 +173,13 @@
   {
    "id": "L09",
    "beat": "reveal",
-   "text": "It's the swing that sets him off. The first cape he ever charges is pink and gold.",
+   "text": "The red one only comes out at the very end, with the sword.",
    "style": "calm, intriguing",
    "time": "day",
    "action": "Gest_LookBack_Once",
    "expr": "worried",
    "size": "FS",
-   "see": "A big magenta and gold cape swings; the bull follows the swing.",
+   "see": "A small red cape and a sword, held low.",
    "sfx": "cape snap",
    "fact": 3,
    "must_show": [
@@ -191,13 +191,13 @@
   {
    "id": "L10",
    "beat": "reveal",
-   "text": "The red one only comes out at the very end, because red is the color that hides his blood.",
+   "text": "Because by then the bull is bleeding, and red is the one color that hides it.",
    "style": "calm, low, dark",
    "time": "day",
    "action": "React_Defeated_Once",
    "expr": "sad",
    "size": "CU",
-   "see": "A small red cape held low; a dark stain soaks in and vanishes.",
+   "see": "A dark stain soaks into the red cloth and disappears.",
    "sfx": "silence, one heartbeat",
    "fact": 4,
    "must_show": [

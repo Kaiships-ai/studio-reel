@@ -1,25 +1,25 @@
 {
  "format": "ricksclips",
- "what": "A paradox short in the Ricks Clips manner: an everyday thing with a counter-intuitive result, told by a calm narrator, cut on the dark reveal.",
+ "what": "A paradox story in the Ricks Clips manner: one character does an absurd thing, everyone doubts him, 'You see' explains the real mechanism, cut on the payoff or a dark twist.",
  "length": {
   "seconds": [
-   45,
-   50
+   39,
+   65
   ],
   "lines": [
    8,
    14
   ],
   "words": [
-   100,
-   194
+   122,
+   236
   ]
  },
- "sentence_words_max": 34,
+ "sentence_words_max": 30,
  "voice": {
   "who": "nar",
   "speaker": "Achird",
-  "style_prefix": "calm, conversational"
+  "style_prefix": "calm, friendly storyteller"
  },
  "music": {
   "moods": [
@@ -30,10 +30,10 @@
   "default": "eerie",
   "rule": "eerie under the reveal; never upbeat on a dark punchline"
  },
- "hook": "Line 1 states the absurd action or counter-intuitive fact at once, no intro, inside the first 4 s.",
+ "hook": "Line 1's first sentence is the absurd action or claim, no intro (measured: at most hook_words_max words).",
  "caption": "One spoken phrase at a time, burnt in from the voice; no extra on-screen text.",
  "camera": "Eye level. The hook shows the absurd action itself; the trial goes close on the sensory objects; the reveal holds the result.",
- "ending": "Cut on the reveal's last word: no call to action, no outro.",
+ "ending": "Cut on the payoff or the dark twist: no call to action, no outro.",
  "beats": [
   {
    "id": "hook",
@@ -42,38 +42,40 @@
    "show": "the absurd action already happening"
   },
   {
-   "id": "stakes",
-   "share": 0.22,
-   "lines": [
-    1,
-    3
-   ],
-   "show": "the stakes and one line of angry direct speech"
-  },
-  {
-   "id": "trial",
-   "share": 0.4,
-   "lines": [
-    2,
-    4
-   ],
-   "show": "the step-by-step test with everyday objects"
-  },
-  {
-   "id": "reveal",
+   "id": "story",
    "share": 0.3,
    "lines": [
     2,
     4
    ],
-   "show": "the true mechanism and the dark punchline"
+   "show": "the character, the doubters, one line of inline dialogue"
+  },
+  {
+   "id": "escalation",
+   "share": 0.27,
+   "lines": [
+    2,
+    4
+   ],
+   "show": "the doubters seem right, then the stakes rise"
+  },
+  {
+   "id": "reveal",
+   "share": 0.35,
+   "lines": [
+    2,
+    4
+   ],
+   "show": "'You see': the real mechanism with an everyday comparison, then the twist"
   }
  ],
  "rules": [
-  "Short, plain sentences (the measured top 10 run up to 34 words); everyday objects instead of exact numbers where one can stand in.",
-  "At least one line of direct speech in quotes.",
+  "Plain spoken sentences, mostly short; never longer than sentence_words_max.",
+  "At least one line of inline dialogue.",
+  "'You see' opens the explanation.",
   "Every fact the script states is checked against a source URL kept in facts[]."
  ],
- "hook_words_max": 33,
- "measured": "written by scriptdirector-check.mjs measure ricksclips from 10 scripts in references/ricksclips.md; never by hand"
+ "hook_words_max": 21,
+ "measured": "written by scriptdirector-check.mjs measure ricksclips from 10 scripts in references/ricksclips.md; never by hand",
+ "pivot": "You see"
 }

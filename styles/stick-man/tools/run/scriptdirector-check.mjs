@@ -26,7 +26,8 @@ export function styleCheck(S, F) {
     if (!String(l.see || '').trim()) E.push(`${at}: no visual cue (see)`);
   });
   if (L[0]?.beat !== F.beats[0].id) E.push(`hook: line 1 is beat "${L[0]?.beat}", not "${F.beats[0].id}"`);
-  else if (F.hook_words_max > 0 && words(L[0].text) > F.hook_words_max) E.push(`hook: ${words(L[0].text)} words over ${F.hook_words_max}`);
+  else if (F.hook_words_max > 0 && words(sentences(L[0].text)[0]) > F.hook_words_max) E.push(`hook: first sentence of ${words(sentences(L[0].text)[0])} words over ${F.hook_words_max}`);
+  if (F.pivot && !new RegExp(`\\b${F.pivot}\\b`, 'i').test(L.map(l => l.text).join(' '))) E.push(`pivot: no "${F.pivot}" before the reveal`);
   return E;
 }
 
@@ -44,25 +45,29 @@ export function check(S, F) {
   return E;
 }
 
-/** a reference style file's verbatim scripts ("### TOP n" sections, one table row a timestamp block: time | visual | VO | ...)
- *  as scripts, and the limits measured from them. A verified reference swapped in is re-measured with `measure <style>`. */
+/** a reference style file's real scripts ("### TOP n: <title> (<views>, <m:ss>, <url>)" + a table: start time | ... | a column
+ *  named VO | ...) as scripts of one line a sentence, and the limits measured from them. Rerun `measure <style>` after a swap. */
 export function refScripts(md) {
-  return String(md).split(/^### TOP /m).slice(1).map(p => ({ name: p.split('\n')[0].trim(), lines: p.split('\n').filter(l => /^\|\s*\**\s*\d+:\d+/.test(l)).map((r, i) => {
-    const c = r.split('|'), t = c[1].replace(/\*/g, '').match(/(\d+):(\d+)\s*-\s*(\d+):(\d+)/);
-    return { id: `L${String(i + 1).padStart(2, '0')}`, beat: i ? 'x' : 'hook', see: c[2].trim(), text: c[3].replace(/\*\*/g, '').trim(), end: t ? +t[3] * 60 + +t[4] : null };
-  }) })).filter(r => r.lines.length);
+  return String(md).split(/^### TOP /m).slice(1).map(p => {
+    const rows = p.split('\n').filter(l => l.startsWith('|')), head = rows[0]?.split('|') || [], col = head.findIndex(c => /\bVO\b/.test(c));
+    const dur = p.split('\n')[0].match(/,\s*(\d+):(\d\d)\s*,/);
+    const vo = rows.filter(l => /^\|\s*\**\s*\d+:\d+/.test(l)).map(l => l.split('|')[col] || '').join(' ').replace(/\*\*/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+    return { name: p.split('\n')[0].trim(), seconds: dur ? +dur[1] * 60 + +dur[2] : null,
+      lines: sentences(vo).map((t, i) => ({ id: `L${String(i + 1).padStart(2, '0')}`, beat: i ? 'x' : 'hook', see: 'reference: voice-over only', text: t })) };
+  }).filter(r => r.lines.length);
 }
 export function measure(md) {
   const R = refScripts(md), tot = r => r.lines.reduce((n, l) => n + words(l.text), 0), lo = a => Math.min(...a), hi = a => Math.max(...a);
-  const W = R.map(tot), S = R.map(r => Math.max(...r.lines.flatMap(l => sentences(l.text).map(words)))), H = R.map(r => words(r.lines[0].text)), T = R.map(r => r.lines.at(-1).end).filter(x => x != null);
-  return { scripts: R.length, words: [lo(W), hi(W)], seconds: T.length ? [lo(T), hi(T)] : null, sentence_words_max: hi(S), hook_words_max: hi(H) };
+  const W = R.map(tot), S = R.map(r => hi(r.lines.map(l => words(l.text)))), H = R.map(r => words(r.lines[0].text)), T = R.map(r => r.seconds).filter(x => x != null);
+  return { scripts: R.length, words: [lo(W), hi(W)], seconds: T.length ? [lo(T), hi(T)] : null, sentence_words_max: hi(S), hook_words_max: hi(H),
+    pivot_in_all: R.every(r => /\byou see\b/i.test(r.lines.map(l => l.text).join(' '))) };
 }
 /** the format file's limits set from its reference (styles/stick-man/formats/<style>.json, .claude/skills/script-director/references/<style>.md) */
 export function remeasure(ROOT, style) {
   const ref = path.join(ROOT, '.claude/skills/script-director/references', `${style}.md`), fmt = path.join(ROOT, 'styles/stick-man/formats', `${style}.json`);
   const M = measure(fs.readFileSync(ref, 'utf8')), F = JSON.parse(fs.readFileSync(fmt, 'utf8'));
   F.length.words = M.words; if (M.seconds) F.length.seconds = M.seconds;
-  F.sentence_words_max = M.sentence_words_max; F.hook_words_max = M.hook_words_max;
+  F.sentence_words_max = M.sentence_words_max; F.hook_words_max = M.hook_words_max; if (M.pivot_in_all) F.pivot = 'You see'; else delete F.pivot;
   F.measured = `written by scriptdirector-check.mjs measure ${style} from ${M.scripts} scripts in references/${style}.md; never by hand`;
   fs.writeFileSync(fmt, JSON.stringify(F, null, 1) + '\n');
   return M;

@@ -44,7 +44,7 @@ STAGE 4: CRITIQUE & REVIEW PASS
 Route the request to a reference style in `references/`:
 
 1. **Ricks Clips Style (`references/ricksclips.md`)**
-   - *Use when:* The prompt involves paradoxes, engineering/physics secrets, legal loopholes, weird experiments, or dark/unsettling reveals (45-50s), or names "rick clip(s)".
+   - *Use when:* The prompt involves paradoxes, engineering/physics secrets, legal loopholes, weird experiments, or dark/unsettling reveals (39-65s), or names "rick clip(s)".
 
 That is the only style built. A request for another style: say it is not built yet and offer Ricks Clips.
 **A new style is one new file, `references/<style>.md`, plus its format `styles/stick-man/formats/<style>.json`
@@ -66,9 +66,9 @@ Before writing a single word of the script:
 ## STAGE 3: DRAFT GENERATION
 
 Load the style reference file and apply its **Macro → Meso → Micro** formula strictly. Ensure dual-column structure
-(Visual/Animation Cues + Voiceover). Read 2-3 of its verbatim top scripts first and match their length and rhythm:
-the measured bar is in the style's format file (`styles/stick-man/formats/ricksclips.json`, field `measured`), not the
-checklist prose.
+(Visual/Animation Cues + Voiceover). Read 2-3 of its real top scripts first and match their length and rhythm:
+the measured bar is in the style's format file (`styles/stick-man/formats/ricksclips.json`, written by `measure`), not
+a checklist.
 
 ---
 
@@ -88,7 +88,7 @@ node styles/stick-man/tools/run/scriptdirector-check.mjs check films/<slug>/scri
 ```
 
 It fails on: a contract fault (oneline's own `validate`), total words outside the style's range, a sentence over the
-style's word limit, a line with no visual cue, a missing or too long hook, a fact with no source URL. Fix and rerun
+style's word limit, a line with no visual cue, a missing or too long hook, no "You see" pivot, a fact with no source URL. Fix and rerun
 until PASS.
 
 ---
@@ -103,12 +103,12 @@ comment) plus `style`, `topic`, `facts`:
 ```json
 { "style": "ricksclips", "topic": "...", "title": "...", "mood": "eerie", "lead": "WARREN",
   "facts": [{ "claim": "...", "url": "https://..." }],
-  "lines": [{ "id": "L01", "beat": "hook", "text": "VO line", "style": "calm, conversational", "time": "day",
+  "lines": [{ "id": "L01", "beat": "hook", "text": "VO line", "style": "calm, friendly storyteller", "time": "day",
     "action": "Idle_Stand_Loop", "expr": "shock", "size": "WS", "see": "the visual cue", "sfx": "...", "fact": 0,
     "must_show": [{ "kind": "figure" }] }] }
 ```
 
-Beats are the format's ids in order (`hook`, `stakes`, `trial`, `reveal`); actions, expressions, sizes, leads and
+Beats are the format's ids in order (`hook`, `story`, `escalation`, `reveal`); actions, expressions, sizes, leads and
 must_show come only from the kit catalog (`catalog()` in oneline-plan.mjs). `fact` points into `facts[]`.
 
 **`script.md`: what Kai reads**:
