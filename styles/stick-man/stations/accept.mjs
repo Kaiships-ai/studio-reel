@@ -60,7 +60,7 @@ export function readGltf(file) {
 // (<slug>.built.json written in dir), maps: every map a kit canvas } or { error }
 export async function builtAsset(name, dir) {
   const { readBuilt } = await import('../tools/gates/lib/propmeasure.mjs'), { BUILT, builtGroup } = await import('#kit/props/built.js');
-  if (!BUILT[name]) return { error: `${name} is not a code-built prop (kit/props/built.js BUILT)` };
+  if (!Object.hasOwn(BUILT, name)) return { error: `${name} is not a code-built prop (kit/props/built.js BUILT)` };
   const m = readBuilt(name), r = v => Math.round(v * 1e5) / 1e5;
   const geometry = createHash('sha256').update(JSON.stringify(m.list.map(t => [t.v.map(p => p.map(r)), t.c && t.c.map(r), t.map]))).digest('hex');
   let outside = 0; builtGroup(name).traverse(o => { for (const mt of [].concat(o.material || [])) for (const k of Object.keys(mt)) if (mt[k]?.isTexture && typeof mt[k].image?.getContext !== 'function') outside++; });
@@ -86,6 +86,7 @@ function licenceOf(asset, sha) {
 }
 
 const IMG = /\.(jpe?g|png)$/i;
+export const CLOSE = /(^|\/)close\.(jpe?g|png)$/i;   // the dailies close-up (dailies.mjs close.jpg)
 const rel = f => path.relative(ROOT, f);
 const pic = f => { const s = fs.existsSync(f) && imageSize(f); return s && s.w >= 64 && s.h >= 64 ? s : null; };
 export async function accept(specFile, o = {}) {
@@ -156,14 +157,17 @@ export async function accept(specFile, o = {}) {
   const refs = (A.object.refs || []).map(r => path.resolve(filmDir, r)).filter(f => fs.existsSync(f)).map(f => ({ path: f, file: rel(f), sha256: sha256(f) }));
   // the dailies close-up (dailies.mjs close.jpg): the asset alone, framed to its size; colour and the object questions read
   // it, the size question the wide strip beside the figures
-  const seen = dfr.length ? (dfr.find(f => /strip\.(jpe?g|png)$/i.test(f)) || dfr.find(f => !/(^|\/)close\.(jpe?g|png)$/i.test(f)) || dfr[0]) : fsz ? frame : null;
-  const close = dfr.find(f => /(^|\/)close\.(jpe?g|png)$/i.test(f) && f !== seen) || null;
-  const seenShas = new Set([...dfr, ...(fsz ? [frame] : [])].map(sha256));
+  // the wide picture is never the close-up: with only a close-up in the dailies, the style frame (figures beside it) is
+  const isClose = f => CLOSE.test(f), wides = dfr.filter(f => !isClose(f));
+  const seen = wides.find(f => /strip\.(jpe?g|png)$/i.test(f)) || wides[0] || (fsz ? frame : null);
+  const close = seen ? dfr.find(isClose) || null : null;
+  // with a close-up, a read counts only when its object questions were read on the close-up and its size on this wide one
+  const seenShas = close ? new Set([sha256(close)]) : new Set([...dfr, ...(fsz ? [frame] : [])].map(sha256)), wideSha = close ? sha256(seen) : null;
   if (A.object.colourBox && refs.length && seen) { const c = colourCheck(refs[0].path, A.object.colourBox, close || seen); add('colour', c.state, c.value, c.want); }
   // a reads file is data: unreadable, or not { reads: [...] }, reads as no reads (UNMEASURED), never a crash
   let got = null; if (o.reads) { try { got = readJson(o.reads); } catch { got = {}; } if (!Array.isArray(got?.reads)) got = { reads: [] }; }
   if (!got && o.judge > 0 && seen && refs.length) got = { reads: await askObject(spec, refs[0].path, seen, o.judge, undefined, close) };
-  const counted = countReads(got?.reads, seenShas, new Set(refs.map(r => r.sha256))), O = objectVerdict(counted, A.object.judges);
+  const counted = countReads(got?.reads, seenShas, new Set(refs.map(r => r.sha256)), wideSha), O = objectVerdict(counted, A.object.judges);
   add('object', !(A.object.judges >= 1) ? 'UNMEASURED' : O.state, { reads: counted.length, questions: O.questions, advisory: O.advisory || [] }, A.object.rule);
   // fits the look: advisory, pairwise against our own anchors in both orders; recorded, never a fail
   let look = null; if (o.look) { try { look = readJson(o.look); } catch { look = {}; } }
@@ -195,7 +199,7 @@ function keep(V, { spec, specFile, asset, frame, dfr, doctor, refs, counted, o }
       source: srcSha ? { file: rel(source), sha256: srcSha } : null, styleFrame: put(frame, `frame${path.extname(frame).toLowerCase()}`),
       dailies: dfr.map(f => put(f, `dailies/${path.basename(f)}`)), doctor: doctor ? put(doctor, 'dailies/doctor.json') : null,
       refs: refs.filter(r => counted.some(x => x.refSha256 === r.sha256)).map(r => put(r.path, `refs/${path.basename(r.path)}`)), gltf: V.gltf, checks: V.checks,
-      reads: counted.map(({ judge, answers, evidence, refSha256, frameSha256 }) => ({ judge, answers, evidence, refSha256, frameSha256 })), advisory: V.advisory, at: V.at };
+      reads: counted.map(({ judge, answers, evidence, refSha256, frameSha256, wideSha256 }) => ({ judge, answers, evidence, refSha256, frameSha256, ...(wideSha256 ? { wideSha256 } : {}) })), advisory: V.advisory, at: V.at };
     fs.writeFileSync(path.join(dir, 'verdict.json'), JSON.stringify(K, null, 1) + '\n');
   }
   const vf = path.join(dir, 'verdict.json'), pf = o.pantry || ADDED;

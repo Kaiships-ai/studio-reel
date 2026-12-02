@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const { BUDGET: SHEET, BUDGET_FILE } = await import('../../styles/stick-man/stations/spec.mjs');
 const { accept: acceptAt, builtAsset } = await import('../../styles/stick-man/stations/accept.mjs');
 const { askObject, objectPrompt, colourCheck } = await import('../../styles/stick-man/stations/judge.mjs');
-const { loadPantry, passed } = await import('../../styles/stick-man/stations/pantry.mjs');
+const { loadPantry, passed, builtMeasures } = await import('../../styles/stick-man/stations/pantry.mjs');
 const { BUDGET } = await import('../../styles/stick-man/tools/gates/lib/propmeasure.mjs');
 const { FILES, looserOf, ledgerFaults, relock, current } = await import('../../styles/stick-man/tools/gates/ledger.mjs');
 const { BUILT } = await import('../../styles/stick-man/kit/props/built.js');
@@ -78,9 +78,15 @@ test('close-up: accept reads close.jpg from the dailies for the colour; a wrong-
   const S = setup(), sheet = JSON.parse(fs.readFileSync(S.sf, 'utf8'));
   fs.copyFileSync(fx('watch-ref.png'), S.ref); sheet.acceptance.object.colourBox = [0, 0, 64, 64]; fs.writeFileSync(S.sf, JSON.stringify(sheet));
   fs.copyFileSync(fx('watch-wide.jpg'), path.join(S.dailies, 'strip.jpg')); fs.copyFileSync(fx('watch-close.jpg'), path.join(S.dailies, 'close.jpg'));
-  const reads = S.reads(['yes', 'yes', 'yes'], { frameSha256: sha(path.join(S.dailies, 'close.jpg')) });
+  const reads = S.reads(['yes', 'yes', 'yes'], { frameSha256: sha(path.join(S.dailies, 'close.jpg')), wideSha256: sha(path.join(S.dailies, 'strip.jpg')) });
   const V = await accept(S, { asset: S.asset, reads }), c = n => V.checks.find(x => x.name === n);
   assert.equal(c('colour').state, 'PASS'); assert.equal(c('object').state, 'PASS'); assert.equal(V.state, 'PASS', JSON.stringify(V.checks));
+  const wideSha = sha(path.join(S.dailies, 'strip.jpg')), closeSha = sha(path.join(S.dailies, 'close.jpg'));
+  assert.equal(V.reads.length, 3); assert.equal((await loadPantry({ added: S.pantry })).filter(r => r.id === V.id).length, 1, 'the kept close-up reads count again in the pantry');
+  // controls (review 1): a read on the wide strip, or one that does not name the wide strip, never counts once there is a close-up
+  for (const [why, o] of [['read on the wide strip', { frameSha256: wideSha, wideSha256: wideSha }], ['no wide picture named', { frameSha256: closeSha, wideSha256: undefined }],
+    ['another wide picture', { frameSha256: closeSha, wideSha256: sha(S.frame) }]])
+    assert.equal((await accept(S, { asset: S.asset, reads: S.reads(['yes', 'yes', 'yes'], o) })).checks.find(x => x.name === 'object').state, 'UNMEASURED', why);
   fs.copyFileSync(hueTurned(fx('watch-close.jpg'), 180), path.join(S.dailies, 'close.jpg'));
   assert.equal((await accept(S, { asset: S.asset, reads })).checks.find(x => x.name === 'colour').state, 'FAIL');
   fs.rmSync(path.join(S.dailies, 'close.jpg'));
@@ -98,11 +104,14 @@ test('code-built: accepted from the kit build (triangles, real size, licence), t
   const now = await builtAsset('castle/goblet', fs.mkdtempSync(path.join(os.tmpdir(), 'acceptfix-')));
   assert.ok(passed(row, S.store, { 'castle/goblet': now }));
   assert.equal(passed(row, S.store, { 'castle/goblet': { ...now, G: { ...now.G, geometry: 'f'.repeat(64) } } }), null, 'the kit builds other geometry: not counted');
+  assert.equal(passed(row, S.store, { 'castle/goblet': { ...now, G: { ...now.G, tris: 6001 } } }), null, 'the kit build grew over the sheet budget: not counted');
+  assert.ok(passed(row, S.store, await builtMeasures([row])), 'builtMeasures: what the store test hands passed()');
 });
 
 test('code-built: controls, an unknown prop, a budget it is over, a map from outside and a size off the sheet never pass', async () => {
   let S = setup();
-  assert.equal((await accept(S, { built: 'castle/no-such-thing', reads: S.reads(['yes', 'yes', 'yes']) })).checks.find(x => x.name === 'asset').state, 'FAIL');
+  for (const name of ['castle/no-such-thing', 'constructor', 'toString'])
+    assert.equal((await accept(S, { built: name, reads: S.reads(['yes', 'yes', 'yes']) })).checks.find(x => x.name === 'asset').state, 'FAIL', name);
   S = setup(); const sheet = JSON.parse(fs.readFileSync(S.sf, 'utf8')); sheet.budget.tris = 1031; fs.writeFileSync(S.sf, JSON.stringify(sheet));
   let V = await accept(S, { built: 'castle/goblet', reads: S.reads(['yes', 'yes', 'yes']) });
   assert.equal(V.checks.find(x => x.name === 'triangles').state, 'FAIL', 'castle/goblet is 1032 triangles');

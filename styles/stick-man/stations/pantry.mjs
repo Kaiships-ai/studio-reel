@@ -8,7 +8,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs';
-import { readGltf, builtAsset } from './accept.mjs';
+import { readGltf, builtAsset, CLOSE } from './accept.mjs';
 import os from 'node:os';
 import { QUESTIONS, objectVerdict, isEvidence } from './judge.mjs';
 const ANSWERS = ['yes', 'no', 'unsure'];
@@ -78,7 +78,7 @@ export function passed(a, store = STORE, built = {}) {
   } else if (V.asset.built) {
     // a code-built prop: the kit builds it again now, and its drawn geometry must be the one accepted (accept.mjs builtAsset)
     let K; try { K = readJson(af); } catch { return null; }
-    const B = built[V.asset.built];
+    const B = Object.hasOwn(built, V.asset.built) ? built[V.asset.built] : null;
     if (!B || B.error || B.outside || K.built !== V.asset.built || B.G.geometry !== K.geometry) return null;
     const H = S.acceptance.height?.pass, cm = B.G.height * 100;
     if (H && !(cm >= H[0] && cm <= H[1])) return null;
@@ -89,9 +89,20 @@ export function passed(a, store = STORE, built = {}) {
   if (!S.licence?.includes(V.checks.find(c => c.name === 'licence').value?.licence)) return null;
   // the reads again: one per judge, on a kept picture (the style frame or a dailies still) and a kept reference, and the
   // checklist they answer still passes every question
-  const reads = countReads(V.reads, new Set([V.styleFrame, ...V.dailies].map(e => e.sha256)), new Set(V.refs.map(r => r.sha256)));
+  // with a kept close-up, the reads are on it and name the wide still the run read the size on (accept.mjs, the same rule)
+  const closeK = V.dailies.find(e => CLOSE.test(e.file)), wides = V.dailies.filter(e => !CLOSE.test(e.file)), wideK = wides.find(e => /strip\.(jpe?g|png)$/i.test(e.file)) || wides[0] || V.styleFrame;
+  const reads = closeK ? countReads(V.reads, new Set([closeK.sha256]), new Set(V.refs.map(r => r.sha256)), wideK.sha256)
+    : countReads(V.reads, new Set([V.styleFrame, ...V.dailies].map(e => e.sha256)), new Set(V.refs.map(r => r.sha256)));
   if (objectVerdict(reads, S.acceptance.object.judges).state !== 'PASS') return null;
   return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
+}
+// the code-built rows' measures, from the kit build now (accept.mjs builtAsset): what passed() compares a kept
+// code-built row with. Every caller of passed() on rows that may be code-built passes this map
+export async function builtMeasures(items) {
+  const built = {};
+  for (const a of items || []) { let n = null; try { n = readJson(path.resolve(ROOT, a.accepted)).asset?.built; } catch { /* passed() refuses it */ }
+    if (typeof n === 'string' && !Object.hasOwn(built, n)) { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pantry-built-')); built[n] = await builtAsset(n, tmp); fs.rmSync(tmp, { recursive: true, force: true }); } }
+  return built;
 }
 // the checks a sheet asks for -> [[name, N/A allowed]]: a set has no height and no budget
 // built: a code-built prop, which has no file to weigh (its file check is N/A)
@@ -108,10 +119,11 @@ export function requiredChecks(S, { built = false } = {}) {
 }
 // the reads that count: a full checklist (every question yes, no or unsure, each after its evidence) from a named judge (ids compared trimmed,
 // case-folded) who saw one of these pictures and one of the sheet's references, one read per judge -> [read]
-export function countReads(reads, frameShas, refShas) {
+// wideSha: with a dailies close-up, the wide picture each read must also name (its size question was read there)
+export function countReads(reads, frameShas, refShas, wideSha = null) {
   const seen = new Set(), id = r => `${r.judge ?? ''}`.trim().toLowerCase(), frames = frameShas instanceof Set ? frameShas : new Set([frameShas]);
   return (Array.isArray(reads) ? reads : []).filter(r => r && QUESTIONS.every(q => ANSWERS.includes(r.answers?.[q]) && isEvidence(r.evidence?.[q])) && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
-    && frames.has(r.frameSha256) && refShas.has(r.refSha256) && !seen.has(id(r)) && seen.add(id(r))).map(r => ({ ...r, judge: id(r) }));
+    && frames.has(r.frameSha256) && refShas.has(r.refSha256) && (!wideSha || r.wideSha256 === wideSha) && !seen.has(id(r)) && seen.add(id(r))).map(r => ({ ...r, judge: id(r) }));
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
 export function pantryGrows(before, after) {
@@ -172,10 +184,7 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   if (cast.includes('export function contactTex')) rows.push({ id: 'look/contact', cat: 'look', name: 'contact shadow blob', words: words('contact shadow'), era: 'any', accepted: null, from: 'engine/cast.js contactTex' });
   if (look.includes('castShadow = true')) rows.push({ id: 'light/sun', cat: 'light', name: 'key light with shadow', words: words('key fill sun moon moonlight daylight backlight rim top front light'), era: 'any', accepted: 'engine/look.js', from: 'engine/look.js sun' });
   // station 5: every asset accept.mjs passed
-  // a code-built row is measured from the kit build now (accept.mjs builtAsset), before passed() compares it
-  const items = fs.existsSync(added) ? readJson(added).items : [], built = {};
-  for (const a of items) { let n = null; try { n = readJson(path.resolve(ROOT, a.accepted)).asset?.built; } catch { /* passed() refuses it */ }
-    if (typeof n === 'string' && !(n in built)) { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pantry-built-')); built[n] = await builtAsset(n, tmp); fs.rmSync(tmp, { recursive: true, force: true }); } }
+  const items = fs.existsSync(added) ? readJson(added).items : [], built = await builtMeasures(items);
   for (const a of items) { const r = passed(a, path.join(path.dirname(added), 'accepted'), built); if (r && !rows.some(x => x.id === r.id)) rows.push({ ...r, from: path.relative(KIT, added) }); }
   return rows;
 }
