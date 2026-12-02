@@ -238,11 +238,35 @@
   "secs": 0.8,
   "guards": "always"
  },
- "test/unit/stick-hair-body.test.mjs": {
-  "secs": 129.3,
+ "test/unit/stick-hair-body-restamp.test.mjs": {
+  "secs": 14.9,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit"
+  ]
+ },
+ "test/unit/stick-hair-body-stamp.test.mjs": {
+  "secs": 84.5,
   "guards": [
    "kit",
    "styles/stick-man",
+   "test/unit"
+  ]
+ },
+ "test/unit/stick-hair-body.test.mjs": {
+  "secs": 68.5,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
    "test/unit"
   ]
  },
@@ -302,6 +326,18 @@
    "test/unit/hair-trip.mjs",
    "test/unit/stick-hair-trip-ponytail.test.mjs",
    "test/unit/wardrobe-measure.mjs"
+  ]
+ },
+ "test/unit/stick-hair-trip-side.test.mjs": {
+  "secs": 82.7,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit"
   ]
  },
  "test/unit/stick-handprops.test.mjs": {
