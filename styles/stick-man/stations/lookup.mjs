@@ -11,7 +11,8 @@
 //   - the row's cat must be one the need may be (CATS): a prop need is never a garment or a hand prop;
 //   - the film's era must be on the card (no era: only a card for every era);
 //   - a card with a film answers only in that film;
-//   - a generic light (key, sun, backlight) is the engine key light, when it has a card;
+//   - a light need, generic or practical, is a light row only by a name on its card (review 1 of #264: a cold moonlight
+//     was coded as the warm sun);
 //   - a station-5 asset (accepted/<film>/<spec>/<file>) carries its own card: its spec sheet's name and era, in the film
 //     whose order line it was made for, nowhere else.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -47,7 +48,6 @@ const namesIn = (card, film) => [...card.names, ...(film && card.filmNames?.[fil
 // every carded pantry row that answers to the need's whole name in this film, any era -> [{ row, card }]
 export function named(need, pantry, cards, film = null) {
   const withCard = pantry.map(row => ({ row, card: cardOf(row, cards) })).filter(x => x.card);
-  if (need.cat === 'light' && need.generic) return withCard.filter(x => x.row.cat === 'light');
   const { name, cats } = needName(need); if (!name) return [];
   return withCard.filter(({ row, card }) => cats.includes(row.cat) && namesIn(card, film).some(n => key(n) === name));
 }

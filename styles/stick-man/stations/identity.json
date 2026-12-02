@@ -30,7 +30,7 @@
   "hall/candelabrum": {"is":"a 1.9 m gold standing candelabrum with seven lit candles","era":["period"],"names":["candelabrum","candelabra","standing candelabrum","gold candelabrum"],"size":"furniture","hands":null,"film":null},
   "hall/column": {"is":"a 4.6 m cut-stone column on a plinth with a carved leaf capital","era":["period"],"names":["stone column","stone pillar"],"size":"building","hands":null,"film":null},
   "hall/cooking-pot": {"is":"a cast-iron camp pot on three stub feet with a bail handle and stew in it, 0.48 m","era":["modern","period"],"names":["cast-iron pot","camp pot","cast-iron cooking pot","stew pot"],"size":"carry","hands":1,"film":null,"filmNames":{"rick-remix":["cooking pot"]}},
-  "hall/debris": {"is":"a 2.9 m heap of broken cut-stone blocks with a fallen column drum","era":["period"],"names":["pile of rubble","stone rubble","rubble"],"size":"large","hands":null,"film":null},
+  "hall/debris": {"is":"a 2.9 m heap of broken cut-stone blocks with a fallen column drum","era":["period"],"names":["stone rubble"],"size":"large","hands":null,"film":null},
   "hall/door": {"is":"a 3.6 m arched double door of oak planks with iron strap hinges and ring pulls, in a stone surround","era":["period"],"names":["castle door","arched wooden double door","oak double door"],"size":"building","hands":null,"film":null},
   "hall/frog": {"is":"a 0.45 m grey cast-metal toad sculpture squatting with its mouth open to the sky (rick's seismoscope toad)","era":["period"],"names":["cast metal toad","toad statue","frog statue"],"size":"furniture","hands":null,"film":"rick-remix","filmNames":{"rick-remix":["frog statue"]}},
   "hall/lattice-window": {"is":"a 2.6 m round-headed window with leaded glass lit warm from behind, in a stone surround","era":["period"],"names":["leaded window","arched leaded window"],"size":"building","hands":null,"film":null,"filmNames":{"rick-remix":["lattice window"]}},
@@ -129,7 +129,7 @@
   "office/whiteboard": {"is":"wall whiteboard with a chart drawn on it, steel frame, marker tray, 1.5 x 1 m","era":["modern"],"names":["whiteboard with chart"],"size":"furniture","hands":null,"film":null},
   "outdoor/bush": {"is":"hand-painted round dark-green bush of four lumpy leaf balls, 1.85 m wide","era":["modern","period"],"names":["bush","shrub"],"size":"large","hands":null,"film":null},
   "outdoor/fence": {"is":"hand-painted rustic wooden fence, 3.3 m: five irregular round-topped posts, two rails","era":["modern","period"],"names":["wooden fence","rustic fence"],"size":"large","hands":null,"film":null,"filmNames":{"rick-remix":["fence"]}},
-  "outdoor/grave": {"is":"hand-painted pale grey gravestone with a carved cross on a low earth mound, moss patch","era":["modern","period"],"names":["grave"],"size":"furniture","hands":null,"film":null,"filmNames":{"rick-remix":["small grave-stone"]}},
+  "outdoor/grave": {"is":"hand-painted pale grey gravestone with a carved cross on a low earth mound, moss patch","era":["modern","period"],"names":[],"size":"furniture","hands":null,"film":null,"filmNames":{"rick-remix":["small grave-stone"]}},
   "outdoor/hand-cart": {"is":"hand-painted two-wheeled wooden hand cart: plank bed, spoked wheels with iron tyres, two shafts, 2.7 m long","era":["period"],"names":["hand cart","wooden hand cart"],"size":"large","hands":null,"film":null,"filmNames":{"rick-remix":["hand cart"]}},
   "outdoor/haystack": {"is":"hand-painted lumpy golden haystack dome with a twist on top, 1.8 m tall","era":["modern","period"],"names":["haystack"],"size":"large","hands":null,"film":null,"filmNames":{"rick-remix":["haystack"]}},
   "outdoor/laundry-line": {"is":"hand-painted two posts and a sagging rope with a blue tunic, towel and cloth on wooden pegs, 3 m","era":["period"],"names":["laundry line","clothesline"],"size":"large","hands":null,"film":null,"filmNames":{"rick-remix":["laundry"]}},
@@ -335,5 +335,9 @@
   "fx/makeSplash": "r2 ok",
   "look/contact": "r3 ok",
   "light/sun": "r2 ok"
+  },
+ "reviewOff": {
+  "outdoor/grave": {"names":["grave"],"why":"PR #264 review 1: a cross gravestone is not any grave (Jewish, Muslim, open, mass)"},
+  "hall/debris": {"names":["rubble","pile of rubble"],"why":"PR #264 review 1: cut-stone blocks and a column drum are not any rubble (a cottage collapse)"}
   }
 }

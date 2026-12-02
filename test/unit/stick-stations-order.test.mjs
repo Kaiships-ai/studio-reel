@@ -79,7 +79,7 @@ function checkOrder(O) {
   for (const s of ['S1', 'S2', 'S3']) assert.equal(need(O, s, 'look', 'atmosphere').status, 'missing', 'a mood word, never the sun shafts look/shafts draws (#262 review 3)');
   assert.equal(need(O, 'S1', 'look', 'contact shadow'), undefined, 'an insert with no one in it needs no foot shadow');
   assert.equal(need(O, 'S1', 'fx', 'fire').status, 'missing', 'the kit has no flame');
-  assert.equal(need(O, 'S2', 'light', 'key').status, 'have', 'a frontal key is the engine light');
+  assert.equal(need(O, 'S2', 'light', 'key').status, 'missing', 'a frontal key is a light no card names (#264 review 1: generic lights answer only by name)');
   assert.equal(need(O, 'S2', 'cast', 'king').status, 'film', 'the film designs its own people');
   assert.equal(need(O, 'S2', 'wardrobe', 'robe').status, 'missing');
 }
@@ -184,6 +184,8 @@ test("the bible's era: named eras read, an unknown or empty one is UNMEASURED (e
   for (const e of ['Viking Age', 'Edo-period Japan', '1890s Old West', 'Renaissance Florence', 'Bronze Age', 'Late-medieval storybook', 'Late-medieval storybook: candles. No glass panes, no electric light, no modern props.']) assert.equal(eraOf({ era: e }), 'period', e);
   for (const e of ['Modern city, today', 'Present-day office', '2020s suburb']) assert.equal(eraOf({ era: e }), 'modern', e);
   for (const e of ['', 'Somewhere nice', 'a modern castle']) assert.equal(eraOf({ era: e, place: '' }), null, JSON.stringify(e));
+  // #264 review 1: a card's 'modern' is today's object, so a 20th-century film is held, never handed a flat-screen TV
+  for (const e of ['1950s America', '1980s office', '1990s office', '1930s Berlin', 'post-war London', '1969', 'mid-century suburb']) assert.equal(eraOf({ era: e }), null, e);
   const d = film(); fs.writeFileSync(path.join(d, 'bible/WORLD.md'), BIBLE.replace('Late-medieval storybook: stone, iron, gold leaf.', 'Hard to say.').replace('A storybook kingdom.', 'A place.'));
   const r = spawnSync(process.execPath, [path.join(ROOT, 'styles/stick-man/stations/breakdown.mjs'), d], { encoding: 'utf8' });
   assert.equal(r.status, 2, r.stdout + r.stderr);

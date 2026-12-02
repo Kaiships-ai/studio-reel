@@ -49,10 +49,13 @@ export function readBible(file) {
 }
 // the bible's era: 'period', 'modern', or null when its words do not say (or say both); null holds the film (UNMEASURED)
 const PERIOD = /\b(medieval|ancient|storybook|kingdom|castle|feudal|antique|victorian|edwardian|georgian|regency|roman|greek|dynasty|edo|meiji|samurai|viking|renaissance|baroque|pharaoh\w*|egypt\w*|bronze age|iron age|stone age|prehistoric|tang|han|ming|qing|imperial|empire|colonial|old west|wild west|frontier|knights?|1[0-8]\d\ds?|1[0-9]th[- ]century)\b/i;
-const MODERN = /\b(modern|contemporary|present[- ]day|today|nowadays|19[3-9]\ds|20\d\ds?|office|suburb\w*|sci-?fi|future|futuristic)\b/i;
+const MODERN = /\b(modern|contemporary|present[- ]day|today|nowadays|20\d\ds?|office|suburb\w*|sci-?fi|future|futuristic)\b/i;
 // a word under 'no' is what the era is not: 'no modern props' says nothing modern
+// the 20th century is neither: a card's 'modern' is today's object (a flat-screen TV, a smartphone), 'period' is pre-industrial,
+// so a 1950s or 1980s film has no era a card can answer and is held (UNMEASURED), never handed today's things (#264 review 1)
+const C20 = /\b19\d\d(s|'s)?\b|\b(19\d\d|twentieth|20th)[- ]century\b|\b(fifties|sixties|seventies|eighties|nineties|mid-century|interwar|post-war|wartime)\b/i;
 export const eraOf = bible => { const t = (`${bible.era || ''}`.trim() ? bible.era : `${bible.place || ''}`).replace(/\b(no|not|never|without)\b[^.,;]*/gi, ' '), p = PERIOD.test(t), m = MODERN.test(t);
-  return p === m ? null : p ? 'period' : 'modern'; };
+  return C20.test(t) || p === m ? null : p ? 'period' : 'modern'; };
 
 // the needs of one shot: [{ cat, name, detail, hero, from }]
 export function needsOf(shot, bible) {

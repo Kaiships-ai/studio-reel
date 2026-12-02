@@ -74,6 +74,9 @@ test('station 4 lookup: the review 3 cases stay new (a smartphone in a medieval 
   assert.equal(lookup({ cat: 'prop', name: 'pendulum' }, [acc], 'period', { film: 'rick-remix' }).code, acc.id, 'the film that ordered it');
   assert.equal(lookup({ cat: 'prop', name: 'pendulum' }, [acc], 'period', { film: 'other' }).code, 'new', 'never another film');
   assert.equal(lookup({ cat: 'prop', name: 'pendulum' }, [{ ...acc, id: 'accepted/M74-pendulum' }], 'period', { film: 'rick-remix' }).code, 'new', 'no film in its id: no card');
+  assert.equal(lookup({ cat: 'prop', name: 'pendulum' }, [acc], 'modern', { film: 'rick-remix' }).code, 'new', 'its spec sheet\'s era only (#264 review 1 mutant)');
+  // #264 review 1: a cross gravestone is not any grave, cut-stone castle rubble not any rubble
+  assert.equal(code('prop', 'grave', 'period'), 'new'); assert.equal(code('prop', 'rubble', 'period'), 'new');
 });
 
 test('station 4 lookup: review 1 and 2 probes stay new (a high chair, a rock, a cap, a beam, a wooden wall, a round table, a practical moon, no era)', () => {
@@ -88,7 +91,9 @@ test('station 4 lookup: review 1 and 2 probes stay new (a high chair, a rock, a 
     assert.equal(code(cat, name, era), 'new', `${cat} ${name}`);
   assert.notEqual(code('prop', 'high chair', 'modern'), 'kitchen-home/chair', 'a high chair is not a chair');
   for (const w of ['moon', 'rim', 'key', 'daylight', 'fill']) assert.equal(code('light', `${w} light`, 'modern', 'f', { practical: w }), 'new', `a practical ${w} light is not the engine key`);
-  assert.equal(code('light', 'key light', 'period', 'f', { generic: true }), CARDS['light/sun'] ? 'light/sun' : 'new', 'a generic key light is the engine key, when carded');
+  // #264 review 1: a generic light is a light row only by a name on its card (a cold moonlight is not the warm sun)
+  for (const w of ['key light', 'moonlight', 'moon', 'rim light', 'backlight', 'fill light']) assert.equal(code('light', w, 'period', 'f', { generic: true }), 'new', `generic ${w}`);
+  assert.equal(code('light', 'sunlight', 'modern', 'f', { generic: true }), CARDS['light/sun']?.names.includes('sunlight') ? 'light/sun' : 'new', 'sunlight by its card name');
 });
 
 test('station 4 lookup: control, a row with no card never says HAVE, whatever its name (must fail without the card rule)', () => {
