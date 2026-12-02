@@ -103,6 +103,15 @@ test('review 1 of #263: a kept verdict edited by hand and re-hashed into its row
     'a failed check the sheet does not list': k => { k.checks.push({ name: 'spec', state: 'FAIL' }); },
   };
   for (const [what, edit] of Object.entries(cases)) assert.equal(forge(edit), null, what);
+  // review 3: the kept files themselves, swapped and re-hashed (the verdict still says PASS)
+  const swap = (rel, write, edit = () => {}) => { const fp = path.resolve(ROOT, rel), keep = fs.readFileSync(fp); write(fp);
+    const ok = forge(k => { for (const e of [k.asset, k.styleFrame, ...k.dailies]) if (e.file === rel) e.sha256 = sha(fp); for (const r of k.reads) if (rel === k.styleFrame.file) r.frameSha256 = sha(fp); edit(k); });
+    fs.writeFileSync(fp, keep); return ok; };
+  assert.equal(swap(K.styleFrame.file, fp => fs.writeFileSync(fp, 'hello')), null, 'a style frame that is text');
+  assert.equal(swap(K.dailies[0].file, fp => fs.writeFileSync(fp, 'x')), null, 'a dailies still that is text');
+  assert.equal(swap(K.asset.file, fp => box(fp, 5), k => { k.checks.find(c => c.name === 'licence').value.sha256 = sha(path.resolve(ROOT, K.asset.file)); }), null, 'a 5 m asset on a 20 cm sheet');
+  assert.equal(forge(k => { k.gltf = { height: 0.2, tris: 1, bytes: 1 }; }) && true, true, 'the gltf block is a note: the kept file is measured');
+  assert.equal(forge(k => { k.checks.find(c => c.name === 'licence').value.licence = 'CC-BY 4.0'; }), null, 'a licence the sheet does not allow');
   assert.equal(forge(k => { k.asset = { file: loose, sha256: sha(S.asset) }; }, r => ({ ...r, file: loose })), null, 'an asset outside its kept folder');
   assert.equal(forge(k => { k.id = 'accepted/x/M09/goblet.gltf/v1'; }, r => ({ ...r, id: 'accepted/x/M09/goblet.gltf/v1' })), null, 'an id that is not its folder');
 });

@@ -7,7 +7,8 @@
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
 import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { KIT, HERE, ROOT, readJson, words, core, sha256 } from './lib.mjs';
+import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs';
+import { readGltf } from './accept.mjs';
 
 export const ADDED = path.join(HERE, 'pantry.json');
 export const STORE = path.join(HERE, 'accepted');
@@ -52,6 +53,21 @@ export function passed(a, store = STORE) {
   if ([...C.values()].some(st => st !== 'PASS' && st !== 'N/A')) return null;
   for (const [name, na] of requiredChecks(S)) if (!(C.get(name) === 'PASS' || (na && C.get(name) === 'N/A'))) return null;
   if (C.get('licence') !== 'PASS' || V.checks.find(c => c.name === 'licence').value?.sha256 !== V.asset.sha256) return null;
+  // what the kept files are, measured again, never read from the verdict: the frame and dailies are real pictures,
+  // assetdoctor said PASS, and the kept asset itself holds the sheet's height and budget
+  const pic = e => { const z = imageSize(path.resolve(ROOT, e.file)); return !!z && z.w >= 64 && z.h >= 64; };
+  if (!pic(V.styleFrame) || !V.dailies.every(pic)) return null;
+  if (V.doctor) { try { if (readJson(path.resolve(ROOT, V.doctor.file)).state !== 'PASS') return null; } catch { return null; } }
+  if (path.basename(f) !== 'verdict.json') return null;
+  const af = path.resolve(ROOT, V.asset.file);
+  if (/\.(glb|gltf)$/.test(af)) {
+    let G; try { G = readGltf(af); } catch { return null; }
+    if (G.external.length) return null;
+    const H = S.acceptance.height?.pass, cm = G.height * 100;
+    if (H && !(cm >= H[0] && cm <= H[1])) return null;
+    if (S.budget && !(G.tris <= S.budget.tris && G.bytes <= S.budget.fileKB * 1024)) return null;
+  } else if (S.acceptance.height || S.budget) return null;   // a sized sheet needs a measurable file
+  if (!S.licence?.includes(V.checks.find(c => c.name === 'licence').value?.licence)) return null;
   // the reads again: one per judge, on this frame and a kept reference, and they still clear the sheet's bar
   const reads = countReads(V.reads, V.styleFrame.sha256, new Set(V.refs.map(r => r.sha256))), B = S.acceptance.blind, sc = reads.map(r => r.score);
   if (sc.length < B.judges || sc.reduce((t, x) => t + x, 0) / sc.length < B.target || Math.min(...sc) < B.target - 2) return null;
