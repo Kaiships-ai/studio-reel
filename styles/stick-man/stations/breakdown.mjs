@@ -62,7 +62,7 @@ const MODERN = /\b(modern|contemporary|present[- ]day|today|nowadays|20[1-3]\ds?
 // #264 review 3: "the 90s office", "Y2K office", "retro office", "cyberpunk 2045" read as today by "office", and "medieval
 // Japan" as the European storybook; they are held too. This list is only the code layer: the shot check's judges are asked
 // the bible's own era words, so a phrase it misses still meets a judge who reads "the 90s"
-const ELSE = /\b('?[2-9]0s|y2k|retro|vintage|cyberpunk|steampunk|dieselpunk|20[4-9]\d|japan\w*|chin(a|ese)|korea\w*|india\w*|cairo|arab\w*|persia\w*|ottoman|mongol\w*|aztec|maya\w*|inca\w*|africa\w*|islamic|byzantine|asia\w*|shogun\w*|heian|sengoku|kyoto|beijing|baghdad|constantinople)\b/i;
+const ELSE = /\b('?[2-9]0s|200\ds|noughties|y2k|retro|vintage|cyberpunk|steampunk|dieselpunk|20[4-9]\d|japan\w*|chin(a|ese)|korea\w*|india\w*|cairo|arab\w*|persia\w*|ottoman|mongol\w*|aztec|maya\w*|inca\w*|africa\w*|islamic|byzantine|asia\w*|shogun\w*|heian|sengoku|kyoto|beijing|baghdad|constantinople)\b/i;
 const C20 = /\b19\d\d(s|'s)?\b|\b(19\d\d|twentieth|20th)[- ]century\b|\b(fifties|sixties|seventies|eighties|nineties|mid-century|interwar|post-war|wartime)\b/i;
 export const eraOf = bible => { const t = (`${bible.era || ''}`.trim() ? bible.era : `${bible.place || ''}`).replace(/\b(no|not|never|without)\b[^.,;]*/gi, ' '), p = PERIOD.test(t), m = MODERN.test(t);
   return C20.test(t) || ELSE.test(t) || OTHER.test(t) || p === m ? null : p ? 'period' : 'modern'; };

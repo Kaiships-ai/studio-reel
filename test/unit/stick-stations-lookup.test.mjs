@@ -153,7 +153,7 @@ test('a record counts only for its film, need and code, on the files it saw, fro
   assert.equal(verdict(tv, row, ctx, nopic).judge.state, 'UNMEASURED', 'a still that is not a picture');
 });
 
-test('code layer: era from the card, held when the bible says neither; a film\'s own piece only in it; no card is never HAVE', () => {
+test('code layer: era from the card, held when the bible says neither; a film\'s own piece only in it; no card is never HAVE; an accepted asset needs its check too', () => {
   const ctx = (era, film = 'f') => ({ era, film });
   const goblet = { cat: 'prop', name: 'gold goblet' }, g = LIVE.find(p => p.id === 'castle/goblet');
   assert.equal(codeChecks(goblet, g, ctx('period')).era.state, 'PASS');
@@ -172,7 +172,11 @@ test('code layer: era from the card, held when the bible says neither; a film\'s
   // an accepted station-5 asset was judged on its own film's dailies: HAVE there, never in another film
   const acc = { id: 'accepted/rick-remix/M74-pendulum/pendulum.glb/v1', cat: 'prop', name: 'pendulum', era: 'period', accepted: 'x' };
   const pend = { cat: 'prop', name: 'pendulum' };
-  assert.equal(resolve({ ...pend, detail: [] }, [acc], 'period', '', { film: 'rick-remix' }).status, 'have');
+  assert.equal(resolve({ ...pend, detail: [] }, [acc], 'period', '', { film: 'rick-remix' }).status, 'candidate', 'an accepted asset is a candidate until this film\'s shot check');
+  assert.equal(resolve({ ...pend, detail: [] }, [acc], 'period', '', { film: 'rick-remix', records: records('rick-remix', [[pend, acc.id]], undefined, { era: 'period' }) }).status, 'have');
+  // review 2 of #269: a malformed record is UNMEASURED, never a crash
+  for (const bad of [5, { length: 1 }, 'x', [null]]) assert.equal(verdict(pend, acc, { era: 'period', film: 'rick-remix' }, { ...shotRecord('rick-remix', pend, acc.id, undefined, { era: 'period' }), dailies: bad }).judge.state, 'UNMEASURED', JSON.stringify(bad));
+  assert.equal(eraOf({ era: 'the 2000s office' }), null, 'the 2000s are held');
   assert.equal(resolve({ ...pend, detail: [] }, [acc], 'period', '', { film: 'other' }).status, 'missing', 'another film: its film check fails');
   assert.equal(resolve({ ...pend, detail: [] }, [acc], 'modern', '', { film: 'rick-remix' }).status, 'missing', 'its spec sheet\'s era only');
 });

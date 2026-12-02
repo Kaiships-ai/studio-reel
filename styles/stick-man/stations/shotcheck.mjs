@@ -11,8 +11,10 @@
 //     bible's own era words, so "the 90s office" is judged as the 90s). The object question also blocks when the lookup
 //     found the row only by its id's word (nobody checked what it is) or the film describes the need (a detail may say it
 //     is another thing).
-// A record (films/<film>/shotcheck/<need>--<code>.json) keeps the reads and the files they saw; the verdict is derived from
-// it here every time, with today's cards and bible, never read from a stored state.
+// A record (films/<film>/shotcheck/<need>--<code>.json) keeps the reads, the files they saw, and the bible era, era words
+// and need description they answered for (any of them changed: UNMEASURED, check again); the verdict is derived from it
+// here every time, with today's cards and bible, never read from a stored state. A station-5 asset is a candidate like any
+// row: its acceptance was against its spec sheet, not this need's current words.
 //   node styles/stick-man/stations/shotcheck.mjs films/<name> --need '<cat>|<name>' --code <pantry id> --dailies <dir> --ref <frame> (--judge 3 | --reads <json>)
 //   -> exit 0 PASS (the need is HAVE on the next order sheet), 1 FAIL (the need is ordered new), 2 UNMEASURED
 import fs from 'node:fs'; import path from 'node:path';
@@ -53,12 +55,10 @@ const detailKey = d => (Array.isArray(d) ? d : []).map(x => String(x).trim()).fi
 export function verdict(need, row, ctx, rec) {
   const code = codeChecks(need, row, ctx), cs = ['card', 'era', 'film', 'size'].map(k => code[k].state);
   let judge = { state: 'UNMEASURED', why: 'no shot check yet: render the dailies and judge them' };
-  // a station-5 asset made for this film's order line was judged on this film's dailies by its acceptance test
-  // (pantry.mjs passed() derives that again from its kept reads): that is its shot check
-  if (!rec && row.id.startsWith('accepted/') && row.accepted && code.film.state === 'PASS' && code.card.state === 'PASS') judge = { state: 'PASS', why: 'its station-5 acceptance in this film' };
   if (rec) {
-    const files = [...(rec.dailies || []), rec.ref];
-    if (rec.film !== ctx.film || rec.need !== needKey(need) || rec.code !== row.id) judge = { state: 'UNMEASURED', why: 'the record is for another film, need or code' };
+    const files = Array.isArray(rec.dailies) ? [...rec.dailies, rec.ref] : [];
+    if (!Array.isArray(rec.dailies) || !rec.dailies.every(d => d && typeof d === 'object') || !rec.ref || typeof rec.ref !== 'object') judge = { state: 'UNMEASURED', why: 'a malformed record' };
+    else if (rec.film !== ctx.film || rec.need !== needKey(need) || rec.code !== row.id) judge = { state: 'UNMEASURED', why: 'the record is for another film, need or code' };
     // the judges answered for one bible era and one description of the need: a changed bible or detail is a new check (review 1 of #269)
     else if ((rec.era ?? null) !== (ctx.era ?? null) || `${rec.eraText ?? ''}` !== `${ctx.eraText ?? ''}` || detailKey(rec.detail) !== detailKey(need.detail)) judge = { state: 'UNMEASURED', why: 'judged under another bible era or need description: check again' };
     else if (!rec.dailies?.length || !files.every(kept) || !rec.dailies.every(d => pic(path.resolve(ROOT, d.file)))) judge = { state: 'UNMEASURED', why: 'a dailies still or the reference is missing or changed' };

@@ -146,9 +146,12 @@ test("order sheet: #254's medieval pieces fit a period film by their card; rick'
   assert.equal(via('wall torch', 'modern'), undefined, 'never in a modern film');
 });
 
-test('order sheet: an accepted asset joins the pantry and leaves the list', async () => {
-  const d = film(), P = await loadPantry({ added: path.join(d, 'none.json') });
-  P.push({ id: 'accepted/fixture/M01/dragon-head.glb', cat: 'prop', name: 'gold dragon head', words: ['gold', 'dragon', 'head'], era: 'period', accepted: 'specs/M01.verdict.json' });
+test('order sheet: an accepted asset joins the pantry and leaves the list once its shot check passed', async () => {
+  const d = film(), P = await loadPantry({ added: path.join(d, 'none.json') }), id = 'accepted/fixture/M01/dragon-head.glb';
+  P.push({ id, cat: 'prop', name: 'gold dragon head', words: ['gold', 'dragon', 'head'], era: 'period', accepted: 'specs/M01.verdict.json' });
+  const O0 = await breakdown(d, { pantry: P }), n = need(O0, 'S1', 'prop', 'dragon head');
+  assert.equal(n.status, 'candidate', 'accepted is not yet this film\'s shot check');
+  fs.mkdirSync(path.join(d, DIR)); fs.writeFileSync(path.join(d, DIR, 'dh.json'), JSON.stringify(shotRecord('fixture', n, id, undefined, { era: O0.era, eraText: O0.eraText })));
   const O = await breakdown(d, { pantry: P });
   assert.equal(need(O, 'S1', 'prop', 'dragon head').status, 'have');
   assert.equal(line(O, 'prop', 'dragon head'), undefined);
