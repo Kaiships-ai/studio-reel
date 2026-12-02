@@ -92,7 +92,9 @@ export function settle(need, candidates, ctx, records = new Map()) {
 }
 
 // ---- CLI: run the check for one need and one candidate, write its record
-if (import.meta.url === `file://${process.argv[1]}`) {
+// run after this module has finished loading: breakdown.mjs imports this file, so a top-level await on it would deadlock
+if (import.meta.url === `file://${process.argv[1]}`) setImmediate(main);
+async function main() {
   const [filmArg, ...rest] = process.argv.slice(2), arg = k => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : null; };
   try {
     const { readBible, eraOf } = await import('./breakdown.mjs'), { loadPantry } = await import('./pantry.mjs');
