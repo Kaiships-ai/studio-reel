@@ -47,7 +47,7 @@ export function visualNeeds(plan) {
 }
 /** the build's plan (in place): each line that promised a need the stations made promises its kit prop (made: [{ need, kit }]) */
 export function madePlan(plan, needs, made) {
-  const kitOf = n => made.find(m => `-${needSlug(n)}-`.includes(`-${needSlug(m.need)}-`))?.kit;   // the order names a need by its core words ('cape' for 'red cape')
+  const kitOf = n => made.filter(m => `-${needSlug(n)}-`.includes(`-${needSlug(m.need)}-`)).sort((a, b) => needSlug(b.need).length - needSlug(a.need).length)[0]?.kit;   // the order names a need by its core words ('cape' for 'red cape'); the longest that fits ('bull horn' before 'bull')
   for (const [i, l] of needs.lines.entries()) for (const m of l.must_show || []) { const k = m.kind === 'prop' && kitOf(m.name);
     if (k && !plan.lines[i].must_show.some(q => q.name === k)) plan.lines[i].must_show.push({ kind: 'prop', name: k }); }
   return plan;

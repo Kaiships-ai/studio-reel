@@ -102,3 +102,23 @@ test('buildFilm: a made prop stands clear of the lead by its size, once per plac
   assert.ok(Math.abs(P[0].at[0]) >= 1.8 - 1e-9);   // 0.6 + 2.4 / 2 from the lead at x 0
   assert.equal((B.files['reel.js'].match(/x\/bull/g) || []).length >= 1, true);
 });
+
+test('made props: held by the act that promises them again, a new one past 4 m, the longest need wins, no duplicates', async () => {
+  const { buildFilm } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const { visualNeeds, madePlan } = await import('../../styles/stick-man/tools/run/oneline-stations.mjs');
+  const S = JSON.parse(fs.readFileSync(new URL('../fixtures/voice-director/bulls-r2.json', import.meta.url), 'utf8'));
+  let t = 0; const words = S.lines.flatMap(l => l.text.replace(/"/g, ' ').split(/\s+/).filter(Boolean).map((w, i) => ({ line: l.id, i, word: w, t0: t, t1: (t += 0.3), est: false })));
+  const plan = structuredClone(S); plan.lines.forEach((l, i) => { l.time = i < 6 ? 'day' : 'night'; });
+  plan.lines[4].must_show.push({ kind: 'prop', name: 'x/bull' }); plan.lines[7].must_show.push({ kind: 'prop', name: 'x/bull' });
+  const B = buildFilm(plan, words, 'test', 30, [], { dims: { 'x/bull': [2.4, 0.8, 1.5] } });
+  const held = Object.values(B.files).filter(v => v.includes('x/bull')).length;   // one file per act
+  const P = B.promises.filter(p => p.name === 'x/bull'), acts = B.acts.length;
+  assert.equal(P.length, 2);
+  assert.equal(acts, 2); assert.deepEqual(P[0].at, P[1].at); assert.equal(held, 2, 'each act that promises the reused prop holds it');
+  // the longest need that fits; a prop already listed is not added twice
+  const needs = visualNeeds({ lines: [{ must_show: [{ kind: 'prop', name: 'bull horn' }], props: ['bull horn', 'bull'] }] });
+  assert.equal(needs.lines[0].must_show.length, 2);
+  const out = madePlan({ lines: [{ must_show: [] }] }, needs, [{ need: 'bull', kit: 'x/bull' }, { need: 'bull horn', kit: 'x/horn' }]);
+  assert.deepEqual(out.lines[0].must_show.map(m => m.name), ['x/horn', 'x/bull']);
+  assert.deepEqual(madePlan(out, needs, [{ need: 'bull', kit: 'x/bull' }, { need: 'bull horn', kit: 'x/horn' }]).lines[0].must_show.map(m => m.name), ['x/horn', 'x/bull']);
+});

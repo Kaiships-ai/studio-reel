@@ -66,6 +66,7 @@ if (A.dof != null && !['off', 'light', 'rick'].includes(A.dof)) { console.error(
 if ('take' in A && !(A.take && /\.mp3$/i.test(A.take) && fs.existsSync(A.take))) { console.error('--take <take.mp3>: an existing .mp3 (its <take>-timeline.json beside it)'); process.exit(2); }
 if (A.stations != null && !['off', 'on', 'dry'].includes(A.stations)) { console.error('--stations off|on|dry (the asset stations before the build: oneline-stations.mjs)'); process.exit(2); }
 const STATIONS = A.stations === 'on' || A.stations === 'dry';
+if (A.stations === 'on' && (TPL.includes('world') || TPL.includes('hero'))) { console.error('--stations on places the props it makes on the street set only: not with the world or hero layer'); process.exit(2); }
 if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
 const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
@@ -216,7 +217,7 @@ if (STATIONS) {
   const { madePlan } = await import('./oneline-stations.mjs'), names = [...new Set((A.stations === 'on' && LOG.stations_made || []).map(m => m.kit))];
   if (names.length) {
   const d = run('node', ['--input-type=module', '-e', `const m = await import(${JSON.stringify(path.join(HERE, 'oneline-plan.mjs'))}); console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.map(n => [n, m.propDims(n)]))));`], { capture: true, timeout: 60000 });
-  if (d.status) { LOG.failed = { stage: 'stations', error: `made props: no sizes: ${(d.stderr || '').trim().slice(-300)}` }; save(); console.error(`[oneline] ${LOG.failed.error}`); process.exit(2); }
+  if (d.status !== 0 || d.error) { LOG.failed = { stage: 'stations', error: `made props: no sizes: ${(d.stderr || '').trim().slice(-300)}` }; save(); console.error(`[oneline] ${LOG.failed.error}`); process.exit(2); }
   DIMS = JSON.parse(d.stdout.trim().split('\n').at(-1)); madePlan(plan, NEEDS, LOG.stations_made); LOG.placed_made = plan.lines.flatMap(l => (l.must_show || []).filter(m => DIMS[m.name]).map(m => `${l.id} ${m.name}`)); save();
   }
 }
