@@ -84,9 +84,10 @@
   ]
  },
  "test/unit/stick-bible.test.mjs": {
-  "secs": 5.4,
+  "secs": 4.2,
   "guards": [
    ".claude/skills/animation-camera-pass",
+   "films",
    "kit",
    "styles/stick-man/assets/costume",
    "styles/stick-man/bible",
