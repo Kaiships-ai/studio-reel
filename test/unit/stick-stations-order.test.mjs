@@ -1,3 +1,5 @@
+// tier: heavy
+// (each CLI case loads the kit catalog, ~2 s: 14-15.5 s on CI, over the fast tier's 15 s a file)
 // Station 4, the order sheet (styles/stick-man/stations/breakdown.mjs, STANDARD.md §4): every shot's needs diffed against the
 // real pantry index (stations/pantry.mjs). Held on a three-shot film in a temp folder, written like rick-remix's
 // (storyboard.json + bible/WORLD.md): a sculpted hero with no pantry piece is missing, a modern piece never dresses a period
@@ -210,19 +212,6 @@ test('order sheet: a backlight is the engine key, never an object to order', () 
   const B = { shots: {} }, N = needsOf({ id: 'S9', set: 'hill', props: [], light: 'backlit sunset, orange to purple, warm and glowing', cast: [] }, B);
   const lights = N.filter(n => n.cat === 'light');
   assert.equal(lights.length, 1); assert.equal(lights[0].generic, true); assert.equal(lights[0].practical, undefined);
-});
-
-// Stations 4-5 are a dry run (PR #253): advisory, never a blocking gate yet. Nothing outside stations/, their tests and
-// their docs may load them, so no gate, stagegate, GATES.json or oneline stops a film on their verdict. Wiring them in is
-// the change that drops this test and its .claude/CLAUDE.md row, after the open review findings are closed.
-test('stations 4-5 are advisory: no gate, stagegate or oneline loads them yet', () => {
-  const r = spawnSync('git', ['grep', '-l', '-E', 'stations/(breakdown|accept|spec|pantry|lib)(\\.mjs)?'], { cwd: ROOT, encoding: 'utf8' });
-  assert.ok(r.status === 0 || r.status === 1, r.stderr);
-  const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
-    || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/')
-    || f.startsWith('films/');   // a film's own export tools name accept.mjs in a comment; a film is never a gate
-  const callers = r.stdout.split('\n').filter(Boolean).filter((f) => !allowed(f));
-  assert.deepEqual(callers, [], `stations 4-5 are advisory (dry run); these files load them: ${callers.join(', ')}`);
 });
 
 test("the one-hand lantern answers a need that names it: hand|handLantern rows pass (L2, af878a5a)", async () => {

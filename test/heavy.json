@@ -534,6 +534,17 @@
    "test/unit/stick-shared-materials.test.mjs"
   ]
  },
+ "test/unit/stick-stations-order.test.mjs": {
+  "secs": 7.7,
+  "guards": [
+   "films/rick-remix",
+   "styles/stick-man/assets/props",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/stations",
+   "test/unit/stick-stations-order.test.mjs"
+  ]
+ },
  "test/unit/stick-toon-hair.test.mjs": {
   "secs": 16.1,
   "guards": [
