@@ -39,8 +39,8 @@ export function setup() {
   const frame = path.join(d, 'frame.png'), ref = path.join(d, 'refs/S2_m.jpg');
   // checklist reads from distinct judges, each naming the frame and the reference it saw: an entry is 'yes' (every answer
   // yes) or { question: answer } over all yes; o overrides fields of every read
-  const yes = { object: 'yes', colour: 'yes', pattern: 'yes', size: 'yes', era: 'yes' };
+  const yes = { object: 'yes', colour: 'yes', pattern: 'yes', size: 'yes', era: 'yes' }, evidence = Object.fromEntries(Object.keys(yes).map(q => [q, `what the judge saw for ${q}`]));
   const reads = (s, o = {}) => { const f = path.join(d, `reads-${Math.random().toString(36).slice(2, 9)}.json`);
-    fs.writeFileSync(f, JSON.stringify({ reads: s.map((a, i) => ({ judge: `j${i + 1}`, answers: a === 'yes' ? yes : { ...yes, ...a }, frameSha256: sha(frame), refSha256: sha(ref), ...o })) })); return f; };
+    fs.writeFileSync(f, JSON.stringify({ reads: s.map((a, i) => ({ judge: `j${i + 1}`, answers: a === 'yes' ? yes : { ...yes, ...a }, evidence, frameSha256: sha(frame), refSha256: sha(ref), ...o })) })); return f; };
   return { d, spec, sf, reads, lic, pantry: path.join(d, 'pantry.json'), store: path.join(d, 'accepted'), asset, frame, ref, dailies: path.join(d, 'dailies') };
 }

@@ -131,7 +131,8 @@ export async function accept(specFile, o = {}) {
   const seen = dfr.length ? (dfr.find(f => /strip\.(jpe?g|png)$/i.test(f)) || dfr[0]) : fsz ? frame : null;
   const seenShas = new Set([...dfr, ...(fsz ? [frame] : [])].map(sha256));
   if (A.object.colourBox && refs.length && seen) { const c = colourCheck(refs[0].path, A.object.colourBox, seen); add('colour', c.state, c.value, c.want); }
-  let got = o.reads ? readJson(o.reads) : null;
+  // a reads file is data: unreadable, or not { reads: [...] }, reads as no reads (UNMEASURED), never a crash
+  let got = null; if (o.reads) { try { got = readJson(o.reads); } catch { got = {}; } if (!Array.isArray(got?.reads)) got = { reads: [] }; }
   if (!got && o.judge > 0 && seen && refs.length) got = { reads: await askObject(spec, refs[0].path, seen, o.judge) };
   const counted = countReads(got?.reads, seenShas, new Set(refs.map(r => r.sha256))), O = objectVerdict(counted, A.object.judges);
   add('object', !(A.object.judges >= 1) ? 'UNMEASURED' : O.state, { reads: counted.length, questions: O.questions, advisory: O.advisory || [] }, A.object.rule);
@@ -143,7 +144,7 @@ export async function accept(specFile, o = {}) {
   const votes = k => (Array.isArray(look?.[k]) ? look[k] : []).map(r => r?.vote).filter(v => ['candidate', 'anchor', 'same'].includes(v));
   const advisory = look ? { look: { state: lookVerdict(votes('vsPass'), votes('vsWorse')), vsPass: pairOutcome(votes('vsPass')), vsWorse: pairOutcome(votes('vsWorse')), reads: look } } : null;
   const state = checks.some(c => c.state === 'FAIL') ? 'FAIL' : checks.some(c => c.state === 'UNMEASURED') ? 'UNMEASURED' : checks.some(c => c.state === 'PASS') ? 'PASS' : 'UNMEASURED';
-  const verdict = { v: 2, spec: rel(specFile), specSha256: sha256(specFile), asset: there ? { file: rel(asset), sha256: assetSha } : null, gltf: G, state, checks, reads: got?.reads || [], advisory, at: new Date().toISOString() };
+  const verdict = { v: 2, spec: rel(specFile), specSha256: sha256(specFile), asset: there ? { file: rel(asset), sha256: assetSha } : null, gltf: G, state, checks, reads: (got?.reads || []).filter(r => r && typeof r === 'object'), advisory, at: new Date().toISOString() };
   fs.writeFileSync(latest, JSON.stringify(verdict, null, 1));   // the latest run, beside the sheet
   if (state === 'PASS') Object.assign(verdict, keep(verdict, { spec, specFile, asset, frame, dfr, doctor: doctor && path.join(D, 'doctor.json'), refs, counted, o }));
   return verdict;
@@ -183,7 +184,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const V = await accept(path.resolve(a[0]), { asset: opt('asset'), frame: opt('frame'), dailies: opt('dailies'), reads: opt('reads'), look: opt('look'), lookAnchors: opt('look-anchors')?.split(','), judge: +opt('judge') || 0, licence: opt('licence'), measures: opt('measures'),
     pantry: opt('pantry'), store: opt('store'), source: opt('source'), fitsName: opt('fits-name') });
   for (const c of V.checks) console.log(`  ${c.state.padEnd(10)} ${c.name.padEnd(11)} ${JSON.stringify(c.value)}  want ${JSON.stringify(c.want)}`);
-  for (const r of V.reads) console.log(`  read ${r.judge}: ${r.answers ? Object.entries(r.answers).map(([q, a]) => `${q} ${a}`).join(', ') : 'no answer'}`);
+  for (const r of V.reads) console.log(`  read ${r?.judge}: ${r?.answers && typeof r.answers === 'object' ? Object.entries(r.answers).map(([q, a]) => `${q} ${a}`).join(', ') : 'no answer'}`);
   if (V.advisory?.look) console.log(`  ADVISORY   look        ${V.advisory.look.state} (vs passed: ${V.advisory.look.vsPass}, vs worse: ${V.advisory.look.vsWorse})`);
   console.log(`${V.state}: ${path.basename(a[0])}${V.state === 'PASS' ? ` -> ${V.id} (${V.kept})` : ''}`);
   process.exit({ PASS: 0, FAIL: 1, UNMEASURED: 2 }[V.state]);

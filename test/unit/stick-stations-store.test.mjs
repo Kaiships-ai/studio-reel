@@ -133,3 +133,18 @@ test('review 2 of #263: evidence kept anywhere but the store never counts, and a
   assert.equal(fs.existsSync(T.pantry), false);
 });
 
+
+test('review 2 of #265: a kept flat piece still holds its sheet\'s width, measured on the kept file', async () => {
+  const S = setup(), ed = f => { const sp = JSON.parse(fs.readFileSync(S.sf, 'utf8')); f(sp); fs.writeFileSync(S.sf, JSON.stringify(sp)); };
+  ed(sp => { sp.acceptance.height = { pass: [0.8, 3.8] }; sp.acceptance.width = { pass: [144, 500] }; });
+  box(S.asset, 0.02, 1.2); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);
+  const V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, dailies: S.dailies, store: S.store });
+  assert.equal(V.state, 'PASS', JSON.stringify(V.checks));
+  const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted), K = JSON.parse(fs.readFileSync(vf, 'utf8'));
+  const forge = (edit, file) => { const keep = file && fs.readFileSync(file); const k = structuredClone(K); edit(k); fs.writeFileSync(vf, JSON.stringify(k));
+    const ok = passed({ ...row, sha256: sha(vf) }, S.store); fs.writeFileSync(vf, JSON.stringify(K, null, 1) + '\n'); if (file) fs.writeFileSync(file, keep); return ok; };
+  assert.ok(forge(() => {}), 'the control: the same verdict re-hashed counts');
+  assert.equal(forge(k => { k.checks = k.checks.filter(c => c.name !== 'width'); }), null, 'no width check on a sheet with a width');
+  const kept = path.resolve(ROOT, K.asset.file);
+  assert.equal(forge(k => { box(kept, 0.02, 0.6); k.asset.sha256 = sha(kept); k.checks.find(c => c.name === 'licence').value.sha256 = sha(kept); }, kept), null, 'the kept rug swapped for one at half width');
+});

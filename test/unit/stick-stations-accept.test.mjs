@@ -253,6 +253,15 @@ test('colour box: the dailies against the reference, and a sheet with a box need
   assert.equal(passed({ ...row, sha256: sha(vf) }, S.store), null, 'a kept verdict without the colour row its sheet asks for');
 });
 
+test('review 2 of #265: a reads file is data: malformed is no reads, a read without evidence is no read', async () => {
+  const S = setup(), f = path.join(S.d, 'r.json');
+  for (const bad of ['{"reads":[null,1]}', '{"reads":{"a":1}}', 'not json']) { fs.writeFileSync(f, bad); const V = await R(S, { reads: f });
+    assert.equal(check(V, 'object'), 'UNMEASURED', bad); assert.ok(Array.isArray(V.reads)); }
+  assert.equal(check(await R(S, { reads: path.join(S.d, 'missing.json') }), 'object'), 'UNMEASURED', 'a missing file');
+  assert.equal(check(await R(S, { reads: S.reads(['yes', 'yes', 'yes'], { evidence: undefined }) }), 'object'), 'UNMEASURED', 'answers with no evidence');
+  assert.equal(check(await R(S, { reads: S.reads(['yes', 'yes', 'yes'], { evidence: { object: 'x' } }) }), 'object'), 'UNMEASURED', 'evidence for one question only');
+});
+
 test('width: a flat piece at half its width fails, though its thickness passes', async () => {
   const S = setup(); editSpec(S, sp => { sp.acceptance.height = { pass: [0.8, 3.8] }; sp.acceptance.width = { pass: [144, 500] }; });
   box(S.asset, 0.02, 1.2); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);

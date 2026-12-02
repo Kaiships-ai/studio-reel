@@ -90,11 +90,11 @@ export function requiredChecks(S) {
   for (const m of A.measures || []) out.push([m.name, false]);
   return out;
 }
-// the reads that count: a full checklist (every question yes, no or unsure) from a named judge (ids compared trimmed,
+// the reads that count: a full checklist (every question yes, no or unsure, each after its evidence) from a named judge (ids compared trimmed,
 // case-folded) who saw one of these pictures and one of the sheet's references, one read per judge -> [read]
 export function countReads(reads, frameShas, refShas) {
   const seen = new Set(), id = r => `${r.judge ?? ''}`.trim().toLowerCase(), frames = frameShas instanceof Set ? frameShas : new Set([frameShas]);
-  return (Array.isArray(reads) ? reads : []).filter(r => r && QUESTIONS.every(q => ANSWERS.includes(r.answers?.[q])) && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
+  return (Array.isArray(reads) ? reads : []).filter(r => r && QUESTIONS.every(q => ANSWERS.includes(r.answers?.[q]) && String(r.evidence?.[q] ?? '').trim().length >= 8) && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
     && frames.has(r.frameSha256) && refShas.has(r.refSha256) && !seen.has(id(r)) && seen.add(id(r))).map(r => ({ ...r, judge: id(r) }));
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
