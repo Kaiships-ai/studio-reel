@@ -77,3 +77,29 @@ test('a row whose kit source changed since it was accepted stops counting: re-ac
   const V2 = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, dailies: S.dailies, store: S.store, source: src });
   assert.match(V2.id, /\/v2$/); assert.ok(passed(JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[1]));
 });
+
+test('review 1 of #263: a kept verdict edited by hand and re-hashed into its row never counts', async () => {
+  const S = setup(), V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, dailies: S.dailies, store: S.store });
+  assert.equal(V.state, 'PASS');
+  const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted), K = JSON.parse(fs.readFileSync(vf, 'utf8'));
+  const forge = (edit, rowEdit = r => r) => { const k = structuredClone(K); edit(k); const f = path.join(path.dirname(vf), 'verdict.json'); fs.writeFileSync(f, JSON.stringify(k));
+    const r = rowEdit({ ...row, sha256: sha(f) }); const ok = passed(r); fs.writeFileSync(vf, JSON.stringify(K, null, 1) + '\n'); return ok; };
+  assert.ok(forge(() => {}), 'the control: the same verdict re-hashed counts');
+  const loose = path.relative(ROOT, S.asset);
+  const cases = {
+    'only the licence check left': k => { k.checks = k.checks.filter(c => c.name === 'licence'); },
+    'no blind, height or dailies check': k => { k.checks = k.checks.filter(c => !['blind', 'height', 'dailies'].includes(c.name)); },
+    'height N/A on a sized prop': k => { k.checks.find(c => c.name === 'height').state = 'N/A'; },
+    'a licence row for another file': k => { k.checks.find(c => c.name === 'licence').value.sha256 = 'f'.repeat(64); },
+    'one judge in three spellings': k => { k.reads = k.reads.map((r, i) => ({ ...r, judge: ['a', 'a ', 'A'][i] })); },
+    'reads of another reference': k => { k.reads = k.reads.map(r => ({ ...r, refSha256: 'e'.repeat(64) })); },
+    'reads of another frame': k => { k.reads = k.reads.map(r => ({ ...r, frameSha256: 'e'.repeat(64) })); },
+    'reads under the bar': k => { k.reads = k.reads.map(r => ({ ...r, score: 3 })); },
+    'one read more than 2 under the bar, the mean still over it': k => { k.reads = k.reads.map((r, i) => ({ ...r, score: [10, 10, 3][i] })); },
+    'no dailies': k => { k.dailies = []; },
+    'no references': k => { k.refs = []; },
+  };
+  for (const [what, edit] of Object.entries(cases)) assert.equal(forge(edit), null, what);
+  assert.equal(forge(k => { k.asset = { file: loose, sha256: sha(S.asset) }; }, r => ({ ...r, file: loose })), null, 'an asset outside its kept folder');
+  assert.equal(forge(k => { k.id = 'accepted/x/M09/goblet.gltf/v1'; }, r => ({ ...r, id: 'accepted/x/M09/goblet.gltf/v1' })), null, 'an id that is not its folder');
+});

@@ -36,16 +36,40 @@ export function passed(a) {
   if (!f || !fs.existsSync(f) || typeof a.sha256 !== 'string' || sha256(f) !== a.sha256) return null;
   let V, S; try { V = readJson(f); } catch { return null; }
   if (V.v !== 2 || V.state !== 'PASS' || V.id !== a.id || V.asset?.file !== a.file) return null;
-  if (![V.asset, V.specCopy, V.styleFrame, ...(V.dailies || []), ...(V.refs || [])].every(kept) || !V.dailies?.length || !V.refs?.length) return null;
+  // every kept file sits in this version's own folder, and the folder is the id's film/sheet/asset/v<n>
+  const dir = path.dirname(f), inside = e => !!e && typeof e.file === 'string' && path.resolve(ROOT, e.file).startsWith(dir + path.sep);
+  if (!a.id.startsWith('accepted/') || !dir.endsWith(path.sep + a.id.slice('accepted/'.length).split('/').join(path.sep))) return null;
+  const files = [V.asset, V.specCopy, V.styleFrame, ...(V.dailies || []), ...(V.refs || []), ...(V.doctor ? [V.doctor] : [])];
+  if (!files.every(e => inside(e) && kept(e)) || !V.dailies?.length || !V.refs?.length) return null;
   if (V.source && !kept(V.source)) return null;   // the kit code it was exported from changed: re-accept, a new version
-  if (V.doctor && !kept(V.doctor)) return null;
   try { S = readJson(path.resolve(ROOT, V.specCopy.file)); } catch { return null; }
-  if (!Array.isArray(V.checks) || !V.checks.length || !V.checks.every(c => c.state === 'PASS' || c.state === 'N/A')) return null;
-  if (V.checks.find(c => c.name === 'licence')?.value?.sha256 !== V.asset.sha256) return null;
-  const refs = new Set(V.refs.map(r => r.sha256)), judges = new Set((V.reads || []).filter(r => r.frameSha256 === V.styleFrame.sha256 && refs.has(r.refSha256)
-    && Number.isFinite(r.score) && r.score >= 1 && r.score <= 10).map(r => `${r.judge}`));
-  if (!(S.acceptance?.blind?.judges >= 1) || judges.size < S.acceptance.blind.judges) return null;
+  if (!S.acceptance?.blind || !(S.acceptance.blind.judges >= 1)) return null;
+  // every check the sheet asks for is in the verdict and passed (N/A only where the sheet has nothing to hold it to)
+  const C = new Map((Array.isArray(V.checks) ? V.checks : []).map(c => [c.name, c.state]));
+  if ([...C.values()].some(st => st !== 'PASS' && st !== 'N/A')) return null;
+  for (const [name, na] of requiredChecks(S)) if (!(C.get(name) === 'PASS' || (na && C.get(name) === 'N/A'))) return null;
+  if (C.get('licence') !== 'PASS' || V.checks.find(c => c.name === 'licence').value?.sha256 !== V.asset.sha256) return null;
+  // the reads again: one per judge, on this frame and a kept reference, and they still clear the sheet's bar
+  const reads = countReads(V.reads, V.styleFrame.sha256, new Set(V.refs.map(r => r.sha256))), B = S.acceptance.blind, sc = reads.map(r => r.score);
+  if (sc.length < B.judges || sc.reduce((t, x) => t + x, 0) / sc.length < B.target || Math.min(...sc) < B.target - 2) return null;
   return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
+}
+// the checks a sheet asks for -> [[name, N/A allowed]]: a set has no height and no budget
+export function requiredChecks(S) {
+  const sized = S.cat === 'prop' || S.cat === 'handprop', A = S.acceptance || {};
+  const out = [['licence', false], ['styleFrame', false], ['dailies', false], ['blind', false]];
+  out.push(A.height ? ['height', false] : ['height', !sized || S.size?.applies === false]);
+  if (S.budget) out.push(['triangles', false], ['file', false]); else out.push(['budget', !sized]);
+  if (A.fits) out.push(['fits', false]);
+  for (const m of A.measures || []) out.push([m.name, false]);
+  return out;
+}
+// the reads that count: a score 1-10 from a named judge (ids compared trimmed, case-folded) who saw this style frame and
+// one of the sheet's references, one read per judge -> [read]
+export function countReads(reads, frameSha256, refShas) {
+  const seen = new Set(), id = r => `${r.judge ?? ''}`.trim().toLowerCase();
+  return (Array.isArray(reads) ? reads : []).filter(r => r && Number.isFinite(r.score) && r.score >= 1 && r.score <= 10 && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
+    && r.frameSha256 === frameSha256 && refShas.has(r.refSha256) && !seen.has(id(r)) && seen.add(id(r)));
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
 export function pantryGrows(before, after) {

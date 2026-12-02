@@ -11,7 +11,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ROOT, KIT, HERE, readJson, sha256, imageSize } from './lib.mjs';
-import { ADDED, acceptedId } from './pantry.mjs';
+import { ADDED, acceptedId, countReads } from './pantry.mjs';
 import { validateSpec, SIZED } from './spec.mjs';
 
 export const STORE = path.join(HERE, 'accepted');
@@ -75,14 +75,6 @@ async function judge(spec, refs, frame, n) {
 const IMG = /\.(jpe?g|png)$/i;
 const rel = f => path.relative(ROOT, f);
 const pic = f => { const s = fs.existsSync(f) && imageSize(f); return s && s.w >= 64 && s.h >= 64 ? s : null; };
-// the reads that count: a score 1-10 from a named judge who saw this style frame and one of the sheet's references,
-// one read per judge -> [read]
-export function countedReads(reads, frameSha256, refShas) {
-  const seen = new Set();
-  return (reads || []).filter(r => Number.isFinite(r.score) && r.score >= 1 && r.score <= 10 && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && `${r.judge}` !== ''
-    && r.frameSha256 === frameSha256 && refShas.has(r.refSha256) && !seen.has(`${r.judge}`) && seen.add(`${r.judge}`));
-}
-
 export async function accept(specFile, o = {}) {
   const checks = [], add = (name, state, value, want) => checks.push({ name, state, value, want });
   let spec = null; try { spec = readJson(specFile); } catch { /* not JSON: not a sheet */ }
@@ -144,7 +136,7 @@ export async function accept(specFile, o = {}) {
   const frameSha = fsz ? sha256(frame) : null;
   let blind = o.blind ? readJson(o.blind) : null;
   if (!blind && o.judge > 0 && fsz && refs.length) blind = await judge(spec, refs, frame, o.judge);
-  const counted = countedReads(blind?.reads, frameSha, new Set(refs.map(r => r.sha256))), scores = counted.map(r => r.score);
+  const counted = countReads(blind?.reads, frameSha, new Set(refs.map(r => r.sha256))), scores = counted.map(r => r.score);
   if (!(A.blind.judges >= 1) || scores.length < A.blind.judges) add('blind', 'UNMEASURED', scores, `${A.blind.judges} reads from distinct judges on this frame`);
   else { const mean = scores.reduce((t, x) => t + x, 0) / scores.length; add('blind', mean >= A.blind.target && Math.min(...scores) >= A.blind.target - 2 ? 'PASS' : 'FAIL', +mean.toFixed(2), A.blind.rule); }
   const state = checks.some(c => c.state === 'FAIL') ? 'FAIL' : checks.some(c => c.state === 'UNMEASURED') ? 'UNMEASURED' : checks.some(c => c.state === 'PASS') ? 'PASS' : 'UNMEASURED';
