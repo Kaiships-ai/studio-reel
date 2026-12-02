@@ -97,6 +97,19 @@ const isTest = f => /(^|\/)test\/.+\.test\.mjs$/.test(f);
 const fileOf = (f, root) => f.startsWith('~/') ? path.join(process.env.HOME || '', f.slice(2))
   : [path.join(root, f), path.join(root, 'styles/stick-man', f)].find(x => fs.existsSync(x));
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// code with its comments and import lines taken out (a pointer must land on what defines the check, never on a mention)
+const codeOnly = (src, file) => /\.(mjs|js|cjs)$/.test(file)
+  ? src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1').replace(/^\s*import\b[\s\S]*?from\s*['"][^'"]+['"];?/gm, '')
+  : /\.py$/.test(file) ? src.replace(/#.*$/gm, '').replace(/^\s*(from|import)\b.*$/gm, '') : src;
+// the symbol's first segment is declared: const/let/var/function/class/def, a key (`SYM:` / `SYM =`), a check id string,
+// or an export list; for a test file or a non-code file any whole-word hit counts
+export function defines(src, sym, file = '') {
+  const s = /^[\w$]+(\.[\w$]+)+$/.test(sym) ? sym.split('.')[0] : sym, w = esc(s), b = /^[\w$]/.test(s) ? '(?<![\\w$])' : '', a = /[\w$]$/.test(s) ? '(?![\\w$])' : '';
+  const code = codeOnly(src, file);
+  if (!/\.(mjs|js|cjs|py)$/.test(file)) return new RegExp(b + w + a).test(code);
+  return [`(?:const|let|var|function\\*?|class|def)\\s+${w}${a}`, `${b}${w}\\s*(?::|=(?!=))`, `['"\`/]${w}['"\`]`, `export\\s*\\{[^}]*${b}${w}${a}`,
+    `(?:const|let|var)\\s*\\{[^}]*${b}${w}${a}[^}]*\\}\\s*=`].some(re => new RegExp(re).test(code));
+}
 /** pointers -> problems: a line number, a missing file, a bare non-test file, or a symbol its file does not contain */
 export function pointerProblems(ptrs, root = ROOT) {
   const out = [];
@@ -107,8 +120,7 @@ export function pointerProblems(ptrs, root = ROOT) {
     if (file.startsWith('~/') && !fs.existsSync(abs)) continue;
     if (!abs || !fs.existsSync(abs)) { out.push(`${p}: ${file} does not exist`); continue; }
     if (!sym) { if (!isTest(file)) out.push(`${p}: name the symbol that does the check (path#symbol); only a test file stands alone`); continue; }
-    const b = w => /[\w$]/.test(w) ? '(?<![\\w$])' : '', a = w => /[\w$]/.test(w) ? '(?![\\w$])' : '';
-    if (!new RegExp(b(sym[0]) + esc(sym) + a(sym.at(-1))).test(fs.readFileSync(abs, 'utf8'))) out.push(`${p}: ${file} has no ${sym} (the check moved or was renamed)`);
+    if (!defines(fs.readFileSync(abs, 'utf8'), sym, abs)) out.push(`${p}: ${file} has no ${sym} (no declaration of it: a comment, an import or a passing mention is not the check; it moved or was renamed)`);
   }
   return out;
 }
@@ -167,13 +179,14 @@ export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.
 
 // Code is the source of truth (Kai 02/12): a doc line that names a value's code symbol (`MIN_SHOT_F`) next to a number
 // must state the number the code holds, so a doc can point at a limit but never carry a stale copy of it.
-const symOf = ref => [(ref.split('#')[1] || '').split('.').at(-1)].find(k => /^[A-Z][A-Z0-9_]{3,}$/.test(k));
+// the full key after '#' as a doc would name it (`MIN_SHOT_F`, `CAP`, `TIERS.final.w`): the table name alone never counts
+const symOf = ref => { const k = ref.split('#')[1] || ''; return /^[A-Z][A-Z0-9_]*(\.[\w$]+)*$/.test(k) ? k : null; };
 export async function numberDrift(rules, docs = docFiles()) {
   const vals = [];
   for (const r of rules) for (const ref of Object.values(r.values || {})) {
     const sym = symOf(ref); if (!sym) continue;
     let v; try { v = await valueOf(ref); } catch { continue; }
-    if (typeof v === 'number') vals.push({ id: r.id, sym, v, re: new RegExp(`(?<![\\w$])${sym}(?![\\w$])`) });
+    if (typeof v === 'number') vals.push({ id: r.id, sym, v, re: new RegExp(`(?<![\\w$.])${esc(sym)}(?![\\w$]|\\.[\\w$])`) });
   }
   const out = [];
   for (const f of docs) strip(fs.readFileSync(f, 'utf8')).split('\n').forEach((l, i) => {

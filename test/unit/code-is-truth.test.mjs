@@ -30,3 +30,20 @@ test('control: a doc stating a number that differs from code fails; the code val
   assert.deepEqual(await numberDrift([rule], [doc(`Shots last at least ${MIN_SHOT_F} f (MIN_SHOT_F).\n`)]), []);
   assert.deepEqual(await numberDrift([rule], [doc('Shot length: `prepro.mjs#MIN_SHOT_F`.\n')]), []);
 });
+
+test('review 1: every registry value is covered by its full key; dotted and short symbols drift too', async () => {
+  const tiers = RULES.find(r => Object.values(r.values || {}).some(v => v.endsWith('#TIERS.final.w')));
+  const cap = RULES.find(r => Object.values(r.values || {}).some(v => /#CAP$/.test(v)));
+  assert.ok(tiers && cap, 'the registry holds TIERS.final.w and CAP');
+  assert.match((await numberDrift([tiers], [doc('Final width: TIERS.final.w 999 px.\n')])).join(), /for TIERS\.final\.w/);
+  assert.match((await numberDrift([cap], [doc('At most CAP = 987654 of them.\n')])).join(), /for CAP/);
+  assert.deepEqual(await numberDrift([tiers], [doc('`TIERS` exits 1 on a fault.\n')]), [], 'the table name alone never counts');
+});
+
+test('review 1: a pointer must land on a declaration, never on a comment or an import', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'truth-'));
+  fs.writeFileSync(path.join(d, 'g.mjs'), "import { ONLY_IMPORTED } from './x.mjs';\n// ONLY_IN_COMMENT is the check\nexport const REAL = 3;\n");
+  assert.match(pointerProblems(['g.mjs#ONLY_IN_COMMENT'], d).join(), /has no ONLY_IN_COMMENT/);
+  assert.match(pointerProblems(['g.mjs#ONLY_IMPORTED'], d).join(), /has no ONLY_IMPORTED/);
+  assert.deepEqual(pointerProblems(['g.mjs#REAL'], d), []);
+});
