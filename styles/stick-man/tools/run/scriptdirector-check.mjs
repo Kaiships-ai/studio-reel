@@ -10,6 +10,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFormat, validate } from './oneline-plan.mjs';
+import { directionFaults, directionWarnings } from './voicedirect.mjs';
 
 const words = s => String(s || '').split(/\s+/).filter(Boolean).length;
 /** sentences of a VO line: split after . ! ? (a quote may close them) */
@@ -57,6 +58,7 @@ export function check(S, F) {
     else if (i && ids.indexOf(l.beat) < ids.indexOf(L[i - 1].beat)) E.push(`${at}: beat "${l.beat}" after "${L[i - 1].beat}" (beats go in the format's order)`);
   });
   for (const b of ids) if (L.length && !L.some(l => l.beat === b)) E.push(`beats: no "${b}" line`);
+  E.push(...directionFaults(S, F).map(f => `voice: ${f}`));   // voice-director's contract (voicedirect.mjs)
   const facts = Array.isArray(S?.facts) ? S.facts : [];
   if (!facts.length) E.push('facts: no verified fact');
   facts.forEach((f, i) => {
@@ -97,10 +99,15 @@ export function remeasure(ROOT, style) {
   return M;
 }
 
-/** soft faults: printed, never failing. Today: total words outside the format's target (inside its measured range) */
+/** soft faults: printed, never failing. The length estimate at the format voice's measured rate (the real take is measured
+ *  in seconds by voiceqa.mjs), and voice-director's lessons (voicedirect.mjs directionWarnings) */
 export function warnings(S, F) {
-  const W = [], n = (S?.lines || []).reduce((k, l) => k + words(l.text), 0), t = F.target?.words;
-  if (t && (n < t[0] || n > t[1])) W.push(`target: ${n} words; the default length is ${t[0]}-${t[1]} words (${F.target.seconds.join('-')} s): grow or cut by story beats, not by the explanation`);
+  const W = [], n = (S?.lines || []).reduce((k, l) => k + words(l.text), 0), t = F.target, rate = F.voice?.rate_wps;
+  if (t?.seconds && rate) {
+    const sec = n / rate;
+    if (sec < t.seconds[0] || sec > t.seconds[1]) W.push(`target: ${n} words, about ${sec.toFixed(1)} s at ${rate} words/s (an estimate); the default is ${t.seconds.join('-')} s on the real take (${t.words.join('-')} words): grow or cut by story beats, not by the explanation`);
+  }
+  W.push(...directionWarnings(S));
   return W;
 }
 

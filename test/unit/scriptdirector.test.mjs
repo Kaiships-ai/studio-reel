@@ -138,12 +138,13 @@ test('judge examples never hold a side being judged (matched by text, also a lig
   assert.ok(!pickExamples(R, [edited, 'x']).includes(jar));
 });
 
-test('about one minute is the default: outside the target words warns, never fails; inside it is quiet', () => {
-  const S = bulls();
-  assert.match(warnings(S, F).join('\n'), /target: 187 words; the default length is 205-225/);
+test('about one minute is the default: an estimate outside the target seconds warns, never fails; inside it is quiet', () => {
+  const S = bulls(), target = S => warnings(S, F).filter(w => w.startsWith('target'));
+  assert.deepEqual(target(S), [], '187 words, about 64.9 s at 2.88 words/s: inside 60-66 s');
+  S.lines[9].text += ' And the man in red? He never once got a scratch, not even close.';   // +14 words
+  assert.match(target(S).join('\n'), /target: 201 words, about 69.8 s at 2.88 words\/s \(an estimate\); the default is 60-66 s on the real take \(173-190 words\)/);
   assert.deepEqual(check(S, F), [], 'a warning is not a fault');
-  S.lines[9].text += ' And the man in red? He never once got a scratch, not even close.';   // +14 words: a beat, not a lecture
-  S.lines[8].text += ' Nobody in the ring noticed.';
-  assert.deepEqual(warnings(S, F), []);
-  assert.ok(F.target.seconds[0] >= F.length.seconds[0] && F.target.seconds[1] <= F.length.seconds[1], 'the target sits inside the measured range');
+  const T = bulls(); T.lines.splice(1, 2);
+  assert.match(target(T).join('\n'), /about 5\d\.\d s/);
+  assert.ok(F.target.seconds[0] >= F.length.seconds[0], 'the target starts inside the measured range (Kai\'s 66 s ceiling is 1 s over the longest real one)');
 });

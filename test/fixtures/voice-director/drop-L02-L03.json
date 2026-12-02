@@ -1,0 +1,196 @@
+{
+ "why": "Kai 02/12: \"dang vui tu nhien buon\"; the take measured L03 11.95 semitones under L02 (r2fix-b after the fix: 1.95)",
+ "lines": [
+  {
+   "id": "L02",
+   "beat": "story",
+   "text": "The gate bangs open, the bull trots out, and the whole village laughs.",
+   "delivery": "brisk, amused",
+   "class": "narrate",
+   "emphasis": [
+    "laughs"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Idle_Stand_Loop",
+   "expr": "happy",
+   "size": "WS",
+   "see": "The gate swings open; the bull trots into the ring; villagers on the fence laugh.",
+   "sfx": "gate bang, crowd laughter",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L03",
+   "beat": "story",
+   "text": "An old farmer on the fence holds out a red cape. \"Hey, picnic boy! Is the bull coming for lunch?\"",
+   "delivery": "plain",
+   "class": "character",
+   "emphasis": [
+    "red",
+    "picnic"
+   ],
+   "who": "farmer",
+   "parts": [
+    {
+     "text": "An old farmer on the fence holds out a red cape."
+    },
+    {
+     "text": "\"Hey, picnic boy! Is the bull coming for lunch?\"",
+     "who": "farmer",
+     "delivery": "mocking"
+    }
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Gest_ShakeNo_Once",
+   "expr": "happy",
+   "size": "MS",
+   "see": "An old farmer sits on the fence holding a red cape out, still, and grins.",
+   "sfx": "crowd chuckle",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  }
+ ],
+ "measured": {
+  "how": "voiceqa.py on the real takes (narration spans from the takes own alignment); parselmouth on the same takes gave L03-L02 -11.95 and -1.95 st",
+  "before": {
+   "take": "roger-v4.mp3 (L03 [plain])",
+   "seconds": 65.44,
+   "rows": [
+    {
+     "id": "L01",
+     "f0": 11.13,
+     "loud": -20.75
+    },
+    {
+     "id": "L02",
+     "f0": 13.52,
+     "loud": -20.43
+    },
+    {
+     "id": "L03",
+     "f0": 1.69,
+     "loud": -20.98
+    },
+    {
+     "id": "L04",
+     "f0": 3.15,
+     "loud": -22.78
+    },
+    {
+     "id": "L05",
+     "f0": 5.71,
+     "loud": -21.59
+    },
+    {
+     "id": "L06",
+     "f0": 7.27,
+     "loud": -22.51
+    },
+    {
+     "id": "L07",
+     "f0": -0.77,
+     "loud": -24.59
+    },
+    {
+     "id": "L08",
+     "f0": 6.97,
+     "loud": -21.85
+    },
+    {
+     "id": "L09",
+     "f0": 3.31,
+     "loud": -22.61
+    },
+    {
+     "id": "L10",
+     "f0": 8.02,
+     "loud": -23.39
+    },
+    {
+     "id": "L11",
+     "f0": 2.25,
+     "loud": -22.74
+    },
+    {
+     "id": "L12",
+     "f0": 4.7,
+     "loud": -21.4
+    }
+   ]
+  },
+  "after": {
+   "take": "r2fix-b.mp3 (L03 [excited, grinning]), approved",
+   "seconds": 66.56,
+   "rows": [
+    {
+     "id": "L01",
+     "f0": 8.64,
+     "loud": -20.49
+    },
+    {
+     "id": "L02",
+     "f0": 11.67,
+     "loud": -20.46
+    },
+    {
+     "id": "L03",
+     "f0": 9.68,
+     "loud": -20.91
+    },
+    {
+     "id": "L04",
+     "f0": 7.08,
+     "loud": -22.65
+    },
+    {
+     "id": "L05",
+     "f0": 7.83,
+     "loud": -21.5
+    },
+    {
+     "id": "L06",
+     "f0": 7.55,
+     "loud": -22.58
+    },
+    {
+     "id": "L07",
+     "f0": -0.29,
+     "loud": -25.35
+    },
+    {
+     "id": "L08",
+     "f0": 6.75,
+     "loud": -22.59
+    },
+    {
+     "id": "L09",
+     "f0": 3.08,
+     "loud": -23.16
+    },
+    {
+     "id": "L10",
+     "f0": 8.18,
+     "loud": -23.24
+    },
+    {
+     "id": "L11",
+     "f0": 1.95,
+     "loud": -23.11
+    },
+    {
+     "id": "L12",
+     "f0": 7.9,
+     "loud": -22.73
+    }
+   ]
+  }
+ }
+}

@@ -19,7 +19,83 @@
  "voice": {
   "who": "nar",
   "speaker": "Achird",
-  "style_prefix": "calm, friendly storyteller"
+  "style_prefix": "calm, friendly storyteller",
+  "provider": "elevenlabs",
+  "model": "eleven_v4",
+  "voice_name": "Roger",
+  "voice_id": "CwhRBWXzGAHq8TQ4Fs17",
+  "settings": {
+   "stability": 0
+  },
+  "output_format": "mp3_44100_128",
+  "endpoint": "/v1/text-to-speech/{voice_id}/with-timestamps",
+  "fallback": {
+   "provider": "gemini",
+   "speaker": "Achird"
+  },
+  "rate_wps": 2.88,
+  "cast": "Kai 02/12: Roger eleven_v4 won the casting (distance 1.00 to Ricks delivery table, 9 voice x model takes) and Kai approved its bulls-r2 take (r2fix-b, 192 words in 66.64 s = 2.88 words/s, rate_wps)",
+  "direction": {
+   "character_lines": [
+    1,
+    2
+   ],
+   "mood_drop": {
+    "st": 2,
+    "db": 2
+   },
+   "asr_min_pct": 95,
+   "words": [
+    "warm",
+    "amused",
+    "brisk",
+    "excited",
+    "grinning",
+    "deadpan",
+    "surprised",
+    "faster",
+    "rising",
+    "hushed",
+    "slow",
+    "slower",
+    "knowing",
+    "matter-of-fact",
+    "lower",
+    "plain",
+    "dry",
+    "laughing",
+    "cheerful",
+    "mocking",
+    "playful",
+    "quiet",
+    "quieter",
+    "softly",
+    "curious",
+    "serious",
+    "tense",
+    "urgent",
+    "proud",
+    "nervous",
+    "sad",
+    "gleeful",
+    "shocked",
+    "sarcastic",
+    "whispering",
+    "calm",
+    "teasing",
+    "smug",
+    "building",
+    "awed",
+    "fast",
+    "flat",
+    "neutral",
+    "casual",
+    "confident",
+    "impressed",
+    "dramatic",
+    "menacing"
+   ]
+  }
  },
  "music": {
   "moods": [
@@ -82,13 +158,13 @@
  "callback": false,
  "target": {
   "seconds": [
-   58,
-   63
+   60,
+   66
   ],
   "words": [
-   205,
-   225
+   173,
+   190
   ],
-  "why": "Kai 02/12: about one minute is the default; inside the measured range, a warning only"
+  "why": "Kai 02/12: about one minute, measured in seconds on the real take (voiceqa.mjs); words are only the estimate at voice.rate_wps; a warning, never a fault"
  }
 }
