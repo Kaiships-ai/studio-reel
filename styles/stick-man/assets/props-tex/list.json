@@ -1,0 +1,561 @@
+{
+ "about": "Textured CC0 props for the one-line drafts' `tex` layer (P1q A/B, 01/12): Poly Haven models that keep their own base-colour photo texture, each standing in for the flat catalog props, dress.js pieces (piece:) or clutter.js small things (c:) it names. Imported by tools/run/import_props_tex.py; the flat catalog (assets/props) is unchanged. CC0 only.",
+ "items": [
+  {
+   "id": "sofa_02",
+   "name": "Sofa 02",
+   "stands_for": [
+    "kitchen-home/sofa"
+   ],
+   "tris": 4000,
+   "tex_px": 512,
+   "size_mm": [
+    1807,
+    818,
+    709
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/sofa_02",
+   "author": "Kirill Sannikov",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "ArmChair_01",
+   "name": "Arm Chair 01",
+   "stands_for": [
+    "care-home/armchair",
+    "care-home/lounge-chair"
+   ],
+   "tris": 4000,
+   "tex_px": 512,
+   "size_mm": [
+    848,
+    766,
+    1065
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/ArmChair_01",
+   "author": "Kirill Sannikov",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "coffee_table_round_01",
+   "name": "Coffee Table Round 01",
+   "stands_for": [
+    "kitchen-home/table"
+   ],
+   "tris": 3000,
+   "tex_px": 512,
+   "size_mm": [
+    1301,
+    1301,
+    491
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/coffee_table_round_01",
+   "author": "Ulan Cabanilla",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "wooden_bookshelf_worn",
+   "name": "Wooden Bookshelf Worn",
+   "stands_for": [
+    "office/bookcase-open",
+    "piece:shelf"
+   ],
+   "tris": 4000,
+   "tex_px": 512,
+   "size_mm": [
+    1374,
+    581,
+    2063
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/wooden_bookshelf_worn",
+   "author": "Ulan Cabanilla",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "painted_wooden_nightstand",
+   "name": "Painted Wooden Nightstand",
+   "stands_for": [
+    "care-home/night-stand"
+   ],
+   "tris": 1000,
+   "tex_px": 256,
+   "size_mm": [
+    505,
+    509,
+    616
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/painted_wooden_nightstand",
+   "author": "Kirill Sannikov",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "Rockingchair_01",
+   "name": "Rockingchair 01",
+   "stands_for": [
+    "care-home/rockingchair"
+   ],
+   "tris": 4000,
+   "tex_px": 512,
+   "size_mm": [
+    708,
+    833,
+    995
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/Rockingchair_01",
+   "author": "Jorge Camacho",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "painted_wooden_chair_02",
+   "name": "Painted Wooden Chair 02",
+   "stands_for": [
+    "kitchen-home/chair"
+   ],
+   "tris": 1500,
+   "tex_px": 256,
+   "size_mm": [
+    639,
+    662,
+    1264
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/painted_wooden_chair_02",
+   "author": "Kirill Sannikov",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "metal_office_desk",
+   "name": "Metal Office Desk",
+   "stands_for": [
+    "office/desk",
+    "office/metal-office-desk"
+   ],
+   "tris": 4000,
+   "tex_px": 512,
+   "size_mm": [
+    2000,
+    947,
+    788
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/metal_office_desk",
+   "author": "Ulan Cabanilla",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "modern_arm_chair_01",
+   "name": "Modern Arm Chair 01",
+   "stands_for": [
+    "office/office-chair",
+    "office/desk-chair"
+   ],
+   "tris": 4000,
+   "tex_px": 512,
+   "size_mm": [
+    820,
+    987,
+    1023
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/modern_arm_chair_01",
+   "author": "Vibrant Nordic",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "drawer_cabinet",
+   "name": "Drawer Cabinet",
+   "stands_for": [
+    "c:cabinet"
+   ],
+   "tris": 3000,
+   "tex_px": 512,
+   "size_mm": [
+    1141,
+    488,
+    1881
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/drawer_cabinet",
+   "author": "Ulan Cabanilla",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "steel_frame_shelves_01",
+   "name": "Steel Frame Shelves 01",
+   "stands_for": [
+    "supermarket/steel-frame-shelves"
+   ],
+   "tris": 3000,
+   "tex_px": 512,
+   "size_mm": [
+    1097,
+    502,
+    2141
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/steel_frame_shelves_01",
+   "author": "James Ray Cock",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "cardboard_box_01",
+   "name": "Cardboard Box 01",
+   "stands_for": [
+    "misc/cardboard-box",
+    "misc/cardboard-boxes",
+    "c:box",
+    "c:boxes"
+   ],
+   "tris": 1200,
+   "tex_px": 256,
+   "size_mm": [
+    387,
+    516,
+    342
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/cardboard_box_01",
+   "author": "Rahul Chaudhary",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "metal_trash_can",
+   "name": "Metal Trash Can",
+   "stands_for": [
+    "street/trashcan-large",
+    "c:bin",
+    "piece:bin"
+   ],
+   "tris": 2000,
+   "tex_px": 256,
+   "size_mm": [
+    1847,
+    556,
+    906
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/metal_trash_can",
+   "author": "GurJas Studios",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "fire_hydrant",
+   "name": "Fire Hydrant",
+   "stands_for": [
+    "street/fire-hydrant",
+    "piece:hydrant"
+   ],
+   "tris": 2500,
+   "tex_px": 256,
+   "size_mm": [
+    875,
+    318,
+    799
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/fire_hydrant",
+   "author": "Gon\u00e7alo Fel\u00edcio",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "street_lamp_01",
+   "name": "Street Lamp 01",
+   "stands_for": [
+    "street/street-lamp",
+    "street/street-light"
+   ],
+   "tris": 3000,
+   "tex_px": 512,
+   "size_mm": [
+    704,
+    386,
+    3871
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/street_lamp_01",
+   "author": "Josh Dean",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "concrete_road_barrier_02",
+   "name": "Concrete Road Barrier 02",
+   "stands_for": [
+    "street/barrier-single",
+    "street/construction-barrier"
+   ],
+   "tris": 2000,
+   "tex_px": 512,
+   "size_mm": [
+    1567,
+    442,
+    1112
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/concrete_road_barrier_02",
+   "author": "Amal Kumar",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "painted_wooden_bench",
+   "name": "Painted Wooden Bench",
+   "stands_for": [
+    "street/bench",
+    "street/bench-2",
+    "piece:bench"
+   ],
+   "tris": 1000,
+   "tex_px": 512,
+   "size_mm": [
+    1165,
+    497,
+    889
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/painted_wooden_bench",
+   "author": "Kirill Sannikov",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "wooden_crate_01",
+   "name": "Wooden Crate 01",
+   "stands_for": [
+    "misc/crate",
+    "piece:crates",
+    "piece:crate"
+   ],
+   "tris": 1500,
+   "tex_px": 512,
+   "size_mm": [
+    825,
+    409,
+    350
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/wooden_crate_01",
+   "author": "James Ray Cock",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "Barrel_01",
+   "name": "Barrel_01",
+   "stands_for": [
+    "piece:barrel",
+    "c:barrelR"
+   ],
+   "tris": 2000,
+   "tex_px": 512,
+   "size_mm": [
+    563,
+    563,
+    880
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/Barrel_01",
+   "author": "Jorge Camacho",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "old_tyre",
+   "name": "Old Tyre",
+   "stands_for": [
+    "piece:tyres",
+    "c:tyre"
+   ],
+   "tris": 1500,
+   "tex_px": 256,
+   "size_mm": [
+    600,
+    165,
+    600
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/old_tyre",
+   "author": "MP",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "rock_07",
+   "name": "Rock 07",
+   "stands_for": [
+    "piece:rock",
+    "c:stone"
+   ],
+   "tris": 1500,
+   "tex_px": 512,
+   "size_mm": [
+    169,
+    321,
+    144
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/rock_07",
+   "author": "Jenelle van Heerden",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k",
+   "scale_free": true
+  },
+  {
+   "id": "tree_stump_01",
+   "name": "Tree Stump 01",
+   "stands_for": [
+    "c:stump"
+   ],
+   "tris": 2500,
+   "tex_px": 512,
+   "size_mm": [
+    1426,
+    1590,
+    573
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/tree_stump_01",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "dead_tree_trunk",
+   "name": "Dead Tree Trunk",
+   "stands_for": [
+    "c:log"
+   ],
+   "tris": 3000,
+   "tex_px": 512,
+   "size_mm": [
+    3051,
+    278,
+    290
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/dead_tree_trunk",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "ceramic_vase_01",
+   "name": "Ceramic Vase 01",
+   "stands_for": [
+    "c:vase"
+   ],
+   "tris": 1500,
+   "tex_px": 256,
+   "size_mm": [
+    205,
+    206,
+    401
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/ceramic_vase_01",
+   "author": "James Ray Cock",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "planter_pot_clay",
+   "name": "Planter Pot Clay",
+   "stands_for": [
+    "piece:pot",
+    "c:pot"
+   ],
+   "tris": 1500,
+   "tex_px": 256,
+   "size_mm": [
+    266,
+    263,
+    222
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/planter_pot_clay",
+   "author": "Amal Kumar",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "utility_box_01",
+   "name": "Utility Box 01",
+   "stands_for": [
+    "piece:mailbox",
+    "piece:newsbox"
+   ],
+   "tris": 1500,
+   "tex_px": 256,
+   "size_mm": [
+    520,
+    432,
+    1120
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/utility_box_01",
+   "author": "James Ray Cock",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "wooden_picnic_table",
+   "name": "Wooden Picnic Table",
+   "stands_for": [
+    "piece:cafetable",
+    "piece:picnic"
+   ],
+   "tris": 3000,
+   "tex_px": 512,
+   "size_mm": [
+    2241,
+    3022,
+    746
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/wooden_picnic_table",
+   "author": "Ulan Cabanilla",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  },
+  {
+   "id": "potted_plant_04",
+   "name": "Potted Plant 04",
+   "stands_for": [
+    "office/houseplant",
+    "c:plantS"
+   ],
+   "tris": 3000,
+   "tex_px": 512,
+   "size_mm": [
+    170,
+    186,
+    268
+   ],
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/potted_plant_04",
+   "author": "James Ray Cock",
+   "licence": "CC0 1.0",
+   "format": "glTF 1k"
+  }
+ ]
+}

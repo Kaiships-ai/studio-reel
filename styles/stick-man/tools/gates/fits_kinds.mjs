@@ -81,6 +81,7 @@ export const HAND_POSES = {
   tin: { adult: ['Act_HandOver_Once', 'Idle_Stand_Loop'], elder: OLD },
   balloon: { adult: ['Act_HandOver_Once', 'Idle_Stand_Loop'], elder: OLD, child: ['Move_Walk_Fwd_Loop'] },
   photoPrint: { elder: ['Act_Give_Once'] },
+  handLantern: { adult: ['Move_Walk_Fwd_Loop', 'Idle_Stand_Loop'], elder: ['Idle_Breath_Loop'] },   // one fist on its bail, at the side (rick SH180)
 };
 export const CONTROL_M = 0.03;   // the off control: the prop 3 cm off the fist on its film pose must fail; touching it must pass
 // the nearest point on a prop's drawn triangles to a world point (the same parts engine/grip.js measures: kit/props/drawn.js)

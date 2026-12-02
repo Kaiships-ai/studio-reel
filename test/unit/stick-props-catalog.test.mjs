@@ -1,3 +1,4 @@
+// tier: heavy
 // The stick-man kit's shared prop catalog (kit/props/catalog.js): the CC0 .glb props (assets/props/<place>/<slug>.glb)
 // and the code-built ones (kit/props/built.js), one name space '<place>/<slug>'. Every prop is held to: a file that parses
 // and matches the manifest's triangles, a real height by class (kit/props/sizes.js PROP_HEIGHT), its pivot on the floor, no
@@ -27,7 +28,7 @@ const CODE_BUILT = {
 };
 
 test('catalog: every manifest entry has a file that parses and holds the manifest triangles and bounds', () => {
-  assert.deepEqual(TOL, { bounds: 0.01, floor: 0.01, centre: [0.08, 0.02], size: [0.15, 0.01], cover: 0.97 }, 'the tolerances only tighten');
+  assert.deepEqual(TOL, { bounds: 0.01, floor: 0.01, centre: [0.08, 0.02], size: [0.15, 0.01], cover: 0.97, band: [0.06, 1.7] }, 'the tolerances only tighten');
   for (const [slug, v] of Object.entries(MAN.props)) {
     assert.equal(v.file, `${v.place}/${slug}.glb`, `${slug}: file is <place>/<slug>.glb`);
     const m = readGlb(path.join(ROOT, v.file));

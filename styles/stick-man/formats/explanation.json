@@ -1,0 +1,28 @@
+{
+ "format": "explanation",
+ "source": "p1/beats/explanation.md (3 'how X works' reels, 2.7-4.5 M views, one channel)",
+ "what": "How something everyday works: the viewer is put in a familiar moment ('You're about to...'), the hidden mechanism is shown as one concrete picture, then it scales up, and the last line is the twist or the human cost.",
+ "length": { "seconds": [26, 36], "lines": [8, 11], "words": [75, 100] },
+ "voice": { "who": "nar", "speaker": "Achird", "style_prefix": "fast" },
+ "music": { "moods": ["upbeat", "eerie", "sad"], "default": "upbeat", "rule": "upbeat for a playful mechanism; eerie or sad when the payoff is a cost" },
+ "hook": "Line 1 puts the viewer in an everyday action in second person ('You're about to...', 'If you...'), under 12 words, in the first 2 s; its picture is the figure doing that action, close, the key object readable. No title, no topic name on screen.",
+ "caption": "Lower third, 2-3 words at a time from the voice, white, no highlight; changes and numbers are things in the picture, not caption text.",
+ "camera": "Go close (CU) on the key object or the figure's face at its first mention. The figure looks into the lens at least once. Eye level.",
+ "ending": "Back to the one person who lives the result: the last line is the twist or the cost (never a recap), on the figure's face or body. No call to action.",
+ "beats": [
+  { "id": "hook", "share": 0.07, "lines": 1, "show": "the figure doing the everyday action, close" },
+  { "id": "setup", "share": 0.13, "lines": [1, 2], "show": "what normally happens, the figure in its normal state; the question behind it" },
+  { "id": "mechanism", "share": 0.33, "lines": [2, 3], "show": "the hidden mechanism as ONE concrete picture (a light, a prop, an action) that comes back at least twice" },
+  { "id": "scale-up", "share": 0.27, "lines": [2, 3], "show": "the mechanism repeated or getting worse; a comic beat lands here, around 60-70 % of the runtime" },
+  { "id": "payoff", "share": 0.20, "lines": [1, 2], "show": "the figure's face or body living the result: pleasure, doubt or loss" }
+ ],
+ "rules": [
+  "Every line's picture shows what the words say: if a line names a thing (a chair, a bench, a light going out, a window lighting up) list it in must_show, and pick only things the catalog can show.",
+  "One lead figure, the viewer, called 'you'.",
+  "The mechanism has one visual model and it repeats: name it the same way each time it comes back.",
+  "A comic beat at about 60-70 % of the runtime (a shrug, a yawn, a startle).",
+  "Day lines come before night lines.",
+  "(optional) A cause-and-effect chain gets one line per link."
+ ],
+ "gaps": ["G1", "G2", "G3", "G4", "G6", "G9"]
+}

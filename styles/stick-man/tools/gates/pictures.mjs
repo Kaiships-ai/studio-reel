@@ -7,6 +7,8 @@
 //           what the words promise is the change, and P0's windows never changed)
 //   light   bright pixels rise by >= LIGHT_MIN % of the frame from just before the word to the brightest frame after it
 //           (a light promised again once it is on: the bright share over the line >= LIGHT_MIN, it still reads as on)
+//   dark and light with `src: [[x, y, z], ...]` (and `srcR`, m, default 0.6): only lit pixels inside the sources' projected
+//           discs count, still as % of the whole frame (round 1: a bright cream wall read lights going out as a rise)
 //   prop    the prop (its spot and height in the promise) covers >= PROP_MIN of the frame height in some frame of the line;
 //           a promised prop with no spot (never placed) covers 0
 // A promise whose measure could not be taken (no rows, no frames) is unmeasured, never a pass.
@@ -19,7 +21,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
 import { defineGate, cli } from './lib/gate.mjs';
-import { figureBox, boxShare, litShare, propSize, textBoxes } from './lib/pictures.mjs';
+import { figureBox, boxShare, litShare, srcDiscs, propSize, textBoxes } from './lib/pictures.mjs';
 
 const CODE = ['tools/gates/pictures.mjs', 'tools/gates/lib/pictures.mjs'];
 const W = 135, H = 240, LEAD = 'you', SAMPLES = 6;
@@ -41,7 +43,12 @@ function grab(mp4, frames) {
 /** the measure of one promise from the rows (by frame) and the frames: a number, or null when nothing could be read */
 export function measure(p, rowAt, pix) {
   const [a, b] = p.frames, masks = f => [...Object.keys(rowAt[f]?.actors || {}).map(k => figureBox(rowAt[f], k)), ...textBoxes(rowAt[f] || {})];
-  const lit = f => rowAt[f] && pix[f] ? litShare(pix[f], W, H, masks(f)) : null;
+  const lit = f => {
+    if (!rowAt[f] || !pix[f]) return null;
+    if (!p.src) return litShare(pix[f], W, H, masks(f));
+    const d = srcDiscs(rowAt[f], p.src, p.srcR ?? 0.6, W, H);
+    return d ? litShare(pix[f], W, H, masks(f), d) : null;
+  };
   const ok = xs => xs.filter(x => x != null);
   if (p.kind === 'figure') { const v = ok(spread(a, b - 1, SAMPLES).map(f => rowAt[f] ? boxShare(figureBox(rowAt[f], p.who || LEAD)) : null)); return v.length ? median(v) : null; }
   if (p.kind === 'prop') { const v = ok(spread(a, b - 1, SAMPLES).map(f => rowAt[f] ? (p.at ? propSize(rowAt[f], p.at, p.h || 0.9) : 0) : null)); return v.length ? Math.max(...v) : null; }

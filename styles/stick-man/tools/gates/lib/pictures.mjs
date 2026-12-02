@@ -2,7 +2,11 @@
 // pixels and the dbg rows' camera. Pure functions, no fs.
 //   project(cam, px, P)          a world point (Blender metres, z up) -> [u, v] in the frame (0..1, v down), null behind the lens
 //   figureBox(row, actor)        the screen box [u0, v0, u1, v1] of a figure: feet to the top of the head, 0.45 m each side
-//   litShare(rgb, w, h, boxes)   % of the frame's pixels that are lit (luma over LIT_LUMA and warm), boxes (figures, captions) left out
+//   litShare(rgb, w, h, boxes, discs)  % of the frame's pixels that are lit (luma over LIT_LUMA and warm), boxes (figures,
+//                                captions) left out; with discs ([cx, cy, r] in pixels) only lit pixels inside them count,
+//                                still as % of the whole frame
+//   srcDiscs(row, src, srcR, w, h)  the promised light sources (world points, radius srcR m) as pixel discs through the row's
+//                                camera (project()); a source behind the lens or with its centre off screen gives none; null with no camera
 //   propSize(row, at, h)         the share of the frame height a thing of height h standing at `at` covers, 0 when its middle
 //                                is out of the frame (what the camera shows of it; it does not see a thing hiding it)
 // Honest limits: a lit pixel is any bright warm pixel (a lit window, a lamp, a sunlit cream wall); the measure is meant for
@@ -24,7 +28,7 @@ export function project(cam, px, P) {
 
 export function figureBox(row, actor) {
   const A = row.actors?.[actor], cam = row.camera;
-  if (!A || !cam || !row.px) return null;
+  if (!A?.pos || !cam || !row.px) return null;   // an actor off stage in this act (an extra of another world) has no box
   const top = A.headW ? [A.headW[0], A.headW[1], A.headW[2] + 0.3] : [A.pos[0], A.pos[1], 1.8];
   const { r } = basis(cam), pts = [];
   for (const P of [[A.pos[0], A.pos[1], 0], top]) for (const s of [-0.45, 0.45]) pts.push(project(cam, row.px, P.map((x, i) => x + s * r[i])));
@@ -40,15 +44,27 @@ export function boxShare(b) {
   return u1 > u0 && v1 > v0 ? +(v1 - v0).toFixed(4) : 0;
 }
 
-export function litShare(rgb, w, h, boxes = []) {
+export function litShare(rgb, w, h, boxes = [], discs = null) {
   const B = boxes.filter(Boolean).map(b => [Math.floor(b[0] * w), Math.floor(b[1] * h), Math.ceil(b[2] * w), Math.ceil(b[3] * h)]);
   let lit = 0, n = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (B.some(b => x >= b[0] && x < b[2] && y >= b[1] && y < b[3])) continue;
     const i = 3 * (y * w + x); n++;
+    if (discs && !discs.some(([cx, cy, r]) => (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r)) continue;
     if ((0.2126 * rgb[i] + 0.7152 * rgb[i + 1] + 0.0722 * rgb[i + 2]) / 255 > LIT_LUMA && rgb[i] >= rgb[i + 2] + WARM) lit++;
   }
   return n ? +(100 * lit / w / h).toFixed(3) : null;
+}
+
+export function srcDiscs(row, src, srcR, w, h) {
+  if (!row.camera || !row.px) return null;
+  const { r } = basis(row.camera), out = [];
+  for (const P of src || []) {
+    const c = project(row.camera, row.px, P), e = project(row.camera, row.px, P.map((x, i) => x + srcR * r[i]));
+    if (!c || !e || c[0] < 0 || c[0] > 1 || c[1] < 0 || c[1] > 1) continue;
+    out.push([c[0] * w, c[1] * h, Math.max(2, Math.hypot((e[0] - c[0]) * w, (e[1] - c[1]) * h))]);
+  }
+  return out;
 }
 
 export function propSize(row, at, h) {

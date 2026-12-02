@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import zlib from 'node:zlib';
 import * as THREE from 'three';
+import { drawnSolid } from '../../styles/stick-man/kit/props/drawn.js';
 
 const ctx = new Proxy({}, { get: (_, k) => k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
@@ -315,4 +316,23 @@ test('parent: a moved, turned or scaled parent throws (COLLIDE is world-space); 
   }
   const S = stage(), grp = new THREE.Group(), p = propKit(S, []); S.scene.add(grp); await p.load([n]);
   assert.equal(p.place(n, [0, 0, 0], 0, { parent: grp }).parent, grp);
+});
+
+// control for the drawn-solid filter above: the torch's flame made a solid card (normal blending) is outside its boxes, so
+// the torch fails the 97 % (the flame is not boxed, as no light is); the filter only drops light, never a solid part
+test('control: a torch whose flame were solid would leave 3 % of its surface outside its boxes', async () => {
+  const { C, g } = await placed('hall/torch', [0, 0, 0], 0, { shadow: false }); const v = new THREE.Vector3(); let all = 0, in_ = 0;
+  g.traverse(m => { if (m.name === 'flame') m.material = Object.assign(m.material.clone(), { blending: THREE.NormalBlending }); });
+  g.traverse(m => { if (!drawnSolid(m)) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const q = [v.x, -v.z, v.y]; if (q[2] < 0.06 || q[2] > 1.7) continue; all++; if (C.some(b => [0, 1, 2].every(k => q[k] > b.lo[k] - 0.002 && q[k] < b.hi[k] + 0.002))) in_++; } });
+  assert.ok(in_ < 0.97 * all, `${in_}/${all} inside`);
+});
+
+// sizes.js COARSE (p1q lanes, 02/12): the named lumpy props are measured with fewer parts and trims, still more than one box
+// (never one block with open space) and their whole drawn solid inside (the 97 % test above); every other prop keeps the
+// kit's caps. Control: the food truck, not named, keeps its 28 boxes
+test('COARSE: the named lane props drop to a few boxes, more than one; a prop not named keeps its own', async () => {
+  const { COARSE } = await import('../../styles/stick-man/kit/props/sizes.js');
+  for (const n of ['hall/debris', 'hall/jar', 'outdoor/bush', 'outdoor/grave', 'outdoor/laundry-line', 'outdoor/hand-cart', 'outdoor/market-stall', 'hall/brazier']) {
+    assert.ok(COARSE.some(([re]) => re.test(n)), n); const { C } = await placed(n, [0, 0, 0], 0, { shadow: false }); assert.ok(C.length > 1 && C.length <= 12, `${n}: ${C.length} boxes`); }
+  assert.ok(!COARSE.some(([re]) => re.test('street/food-truck'))); const { C } = await placed('street/food-truck', [0, 0, 0], 0, { shadow: false }); assert.equal(C.length, 28);
 });
