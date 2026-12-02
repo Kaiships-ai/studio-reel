@@ -1,8 +1,10 @@
 # The buyer's path on every OS: build the release zip, unzip it into a clean non-git folder, install with pixi,
 # make a reel (test/clean-install.mjs). Minutes are a monthly budget (macOS counts x10, Windows x2), so:
-#   - a PR that changes only docs or content runs nothing;
+#   - the job `changes` is a required check on main, so this workflow starts on every PR (a paths: filter would leave
+#     `changes` unreported and block a PR that touches none of those paths); a PR that changes only docs or content
+#     runs only that cheap Linux job (release/install-needed.mjs decides, no install leg starts);
 #   - unit, lint and release checks run on every PR in checks.yml (~1 min);
-#   - a PR on the paths below runs a tier's clean install on Linux only when its zip differs in more than .md and
+#   - a PR that changes shipped files (kit, core, tmv, release, tests ...) runs a tier's clean install on Linux only when its zip differs in more than .md and
 #     LICENSE files, or this file or the test changed (release/install-needed.mjs builds both zips at base and head);
 #   - a PR into a lane/** branch gets the same per-tier selection and never the five machines, label or not;
 #   - all five machines (Linux, Windows pwsh + Git Bash, macOS arm64 + Intel) run only for a v* tag, by hand
@@ -23,21 +25,6 @@ on:
   pull_request:
     branches: [main, 'lane/**']
     types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'kit/**'
-      - 'core/**'
-      - 'styles/kai-hand-draw/**'
-      - '.claude/skills/**'
-      - 'pixi.toml'
-      - 'pixi.lock'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'kit.manifest'
-      - 'release/**'
-      - 'test/**'
-      - 'tmv/**'
-      - '.github/workflows/install.yml'
-      - '!**/*.md'
   workflow_dispatch:
   schedule:
     - cron: '0 19 * * *'
