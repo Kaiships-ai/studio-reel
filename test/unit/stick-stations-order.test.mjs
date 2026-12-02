@@ -131,8 +131,8 @@ test("order sheet: #254's medieval pieces fit a period film by their card; rick'
   const P = await loadPantry(), via = (name, era = 'period', film = 'other') => judged({ cat: 'prop', name, detail: [] }, P, era, film).via;
   const { codeChecks } = await import('../../styles/stick-man/stations/shotcheck.mjs'), head = { cat: 'prop', name: 'gold dragon head' }, hr = P.find(p => p.id === 'castle/dragon-head');
   assert.equal(codeChecks(head, hr, { era: 'period', film: 'rick-remix' }).film.state, 'PASS', "rick's dragon head in rick's film");
-  // its 99 cm is over spec.mjs's dragon head (35-70 cm, Zhang Heng replicas): the same open call as JUDGE.md's M05 sheet, Kai's
-  assert.equal(codeChecks(head, hr, { era: 'period', film: 'rick-remix' }).size.state, 'FAIL', 'the size code measures');
+  // its 99 cm sits in spec.mjs's dragon head, read from the kit's own class (60-140 cm; Kai passed it 02/12, M05)
+  assert.equal(codeChecks(head, hr, { era: 'period', film: 'rick-remix' }).size.state, 'PASS', 'the size code measures');
   assert.equal(via('gold dragon head'), undefined, "never in another film: it is rick's sculpt");
   const dh = lookup({ cat: 'prop', name: 'dragon head' }, P, 'period', { film: 'rick-remix' }).candidates.find(c => c.id === 'castle/dragon-head');
   assert.equal(dh.by, 'id', 'a word the card does not say is not dropped: found only by its id, so the object judges decide');
