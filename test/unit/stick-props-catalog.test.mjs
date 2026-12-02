@@ -9,9 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 
-// built props paint cards on a canvas (kit/sets/canvas.js): a canvas that draws nothing is enough to measure geometry
-const ctx = new Proxy({}, { get: (_, k) => k === 'measureText' ? () => ({ width: 10 }) : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+const { readGlb, readBuilt, ALL, WHITE, BLACK, BUDGET, TOL } = await import('../../styles/stick-man/tools/gates/lib/propmeasure.mjs');
 const { BUILT, builtGroup } = await import('../../styles/stick-man/kit/props/built.js');
 const { catalog, propNames, resolveProp } = await import('../../styles/stick-man/kit/props/catalog.js');
 const { PROP_HEIGHT, ANY_SIZE, heightRange, heightClasses, SEAT, blackShare, frontSigns, poseFault, PROP_POSE, NEAR_BLACK, BLACK_OK, DARK, FRONT, NO_FRONT, frontFault, propLuma, diagonalSplits } = await import('../../styles/stick-man/kit/props/sizes.js');
@@ -28,61 +26,15 @@ const CODE_BUILT = {
   'kitchen-home': ['cb-highchair', 'cb-steriliser', 'cb-bottlerack', 'cb-calendar'],
   lab: ['cb-eyewash', 'cb-incubator', 'cb-biocabinet', 'cb-labbench', 'cb-gantry'],
 };
-const s8 = v => v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;   // linear -> sRGB
-const WHITE = 0.905, BLACK = 0.07;
-
-// a .glb read by hand: JSON + BIN chunks, triangles, Blender-space bounds (glTF is +Y up), flat base colours
-function readGlb(file) {
-  const b = fs.readFileSync(file);
-  assert.equal(b.readUInt32LE(0), 0x46546c67, `${file}: not a glb`); assert.equal(b.readUInt32LE(8), b.length, `${file}: length`);
-  const jn = b.readUInt32LE(12); assert.equal(b.readUInt32LE(16), 0x4e4f534a, `${file}: JSON chunk`);
-  const j = JSON.parse(b.subarray(20, 20 + jn).toString('utf8')), bn = b.readUInt32LE(20 + jn);
-  assert.equal(b.readUInt32LE(24 + jn), 0x004e4942, `${file}: BIN chunk`); assert.ok(bn >= j.buffers[0].byteLength, `${file}: BIN shorter than its buffer`);
-  for (const v of j.bufferViews) assert.ok((v.byteOffset || 0) + v.byteLength <= j.buffers[0].byteLength, `${file}: a view past the buffer`);
-  for (const n of j.nodes) assert.ok(!n.matrix && !n.rotation && !n.scale && !n.translation, `${file}: node ${n.name} has a transform (bounds would be wrong)`);
-  let tris = 0; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], colours = [];
-  for (const m of j.meshes) for (const p of m.primitives) {
-    const pos = j.accessors[p.attributes.POSITION]; tris += (p.indices != null ? j.accessors[p.indices].count : pos.count) / 3;
-    const bl = [[pos.min[0], -pos.max[2], pos.min[1]], [pos.max[0], -pos.min[2], pos.max[1]]];
-    for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], bl[0][k]); hi[k] = Math.max(hi[k], bl[1][k]); }
-  }
-  for (const mt of j.materials || []) { const pb = mt.pbrMetallicRoughness || {}; if (pb.baseColorTexture) continue;
-    colours.push({ name: mt.name, srgb: (pb.baseColorFactor || [1, 1, 1]).slice(0, 3).map(s8) }); }
-  return { tris, lo, hi, colours, list: glbTris(b, j, 28 + jn) };
-}
-// the same file as triangles: Blender axes, sRGB base colour (null where the material is a picture)
-function glbTris(b, j, o0) {
-  const A = { 5121: [Uint8Array, 1], 5123: [Uint16Array, 2], 5125: [Uint32Array, 4], 5126: [Float32Array, 4] }, N = { SCALAR: 1, VEC2: 2, VEC3: 3 }, out = [];
-  const read = i => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], [C, s] = A[a.componentType], o = b.byteOffset + o0 + (v.byteOffset || 0) + (a.byteOffset || 0); return new C(b.buffer.slice(o, o + a.count * N[a.type] * s)); };
-  for (const m of j.meshes) for (const p of m.primitives) {
-    const P = read(p.attributes.POSITION), ix = p.indices != null ? read(p.indices) : Uint32Array.from({ length: P.length / 3 }, (_, i) => i), pb = j.materials?.[p.material]?.pbrMetallicRoughness || {};
-    const c = pb.baseColorTexture ? null : (pb.baseColorFactor || [1, 1, 1]).slice(0, 3).map(s8);
-    for (let i = 0; i < ix.length; i += 3) out.push({ v: [0, 1, 2].map(k => { const q = 3 * ix[i + k]; return [P[q], -P[q + 2], P[q + 1]]; }), c, map: !c });
-  }
-  return out;
-}
-// a built prop measured like a glb: triangles, bounds, flat colours (painted cards carry a map and are skipped)
-function readBuilt(name) {
-  const g = builtGroup(name); g.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(g, true), colours = [], list = []; let tris = 0; const p = new THREE.Vector3();
-  g.traverse(o => { if (!o.isMesh) return; const ix = o.geometry.index; tris += (ix ? ix.count : o.geometry.attributes.position.count) / 3;
-    const mt = o.material, at = o.geometry.attributes.position, flat = mt.map || !mt.color || mt.transparent ? null : [mt.color.r, mt.color.g, mt.color.b].map(s8);
-    for (let i = 0; i < (ix ? ix.count : at.count); i += 3) list.push({ map: !!mt.map, v: [0, 1, 2].map(k => { p.fromBufferAttribute(at, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); return [p.x, -p.z, p.y]; }), c: flat });
-    if (mt.map || !mt.color) return; colours.push({ name: o.name || mt.type, srgb: [mt.color.r, mt.color.g, mt.color.b].map(s8) }); });
-  return { tris, lo: [box.min.x, -box.max.z, box.min.y], hi: [box.max.x, -box.min.z, box.max.y], colours, list };
-}
-const ALL = () => [
-  ...Object.entries(MAN.props).map(([slug, v]) => ({ name: `${v.place}/${slug}`, src: 'glb', m: readGlb(path.join(ROOT, v.file)), v })),
-  ...Object.keys(BUILT).map(name => ({ name, src: 'code', m: readBuilt(name), v: BUILT[name] })),
-];
 
 test('catalog: every manifest entry has a file that parses and holds the manifest triangles and bounds', () => {
+  assert.deepEqual(TOL, { bounds: 0.01, floor: 0.01, centre: [0.08, 0.02], size: [0.15, 0.01], cover: 0.97, band: [0.06, 1.7] }, 'the tolerances only tighten');
   for (const [slug, v] of Object.entries(MAN.props)) {
     assert.equal(v.file, `${v.place}/${slug}.glb`, `${slug}: file is <place>/<slug>.glb`);
     const m = readGlb(path.join(ROOT, v.file));
     assert.equal(m.tris, v.tris, `${v.file}: ${m.tris} triangles, manifest says ${v.tris}`);
     assert.equal(fs.statSync(path.join(ROOT, v.file)).size, v.bytes, `${v.file}: bytes`);
-    for (let k = 0; k < 3; k++) assert.ok(Math.abs(m.lo[k] - v.lo[k]) < 0.01 && Math.abs(m.hi[k] - v.hi[k]) < 0.01, `${v.file}: bounds ${'xyz'[k]} ${m.lo[k].toFixed(3)}..${m.hi[k].toFixed(3)} vs manifest ${v.lo[k]}..${v.hi[k]}`);
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(m.lo[k] - v.lo[k]) < TOL.bounds && Math.abs(m.hi[k] - v.hi[k]) < TOL.bounds, `${v.file}: bounds ${'xyz'[k]} ${m.lo[k].toFixed(3)}..${m.hi[k].toFixed(3)} vs manifest ${v.lo[k]}..${v.hi[k]}`);
   }
   const onDisk = fs.readdirSync(ROOT, { recursive: true }).filter(f => f.endsWith('.glb')).map(f => f.split(path.sep).join('/')).sort();
   assert.deepEqual(onDisk, Object.values(MAN.props).map(v => v.file).sort(), 'every .glb on disk is in the manifest');
@@ -120,8 +72,8 @@ test('catalog: every prop stands at a real height, its pivot on the floor at its
     const h = m.hi[2] - m.lo[2], cls = heightClasses(name); if (cls.length !== 1) { bad.push(`${name}: in ${cls.length} height classes (PROP_HEIGHT), want 1`); if (!cls.length) continue; }
     const [lo, hi] = heightRange(name);
     if (!(h >= lo && h <= hi)) bad.push(`${name}: ${h.toFixed(2)} m tall, want ${lo}-${hi}`);
-    if (Math.abs(m.lo[2]) > 0.01) bad.push(`${name}: bottom at z ${m.lo[2].toFixed(3)} (pivot not on the floor)`);
-    for (const k of [0, 1]) { const c = (m.lo[k] + m.hi[k]) / 2, w = m.hi[k] - m.lo[k]; if (Math.abs(c) > 0.08 * w + 0.02) bad.push(`${name}: centre ${'xy'[k]} ${c.toFixed(2)} off the pivot`); }
+    if (Math.abs(m.lo[2]) > TOL.floor) bad.push(`${name}: bottom at z ${m.lo[2].toFixed(3)} (pivot not on the floor)`);
+    for (const k of [0, 1]) { const c = (m.lo[k] + m.hi[k]) / 2, w = m.hi[k] - m.lo[k]; if (Math.abs(c) > TOL.centre[0] * w + TOL.centre[1]) bad.push(`${name}: centre ${'xy'[k]} ${c.toFixed(2)} off the pivot`); }
   }
   assert.deepEqual(bad, []);
   for (const [cls, , [lo, hi]] of PROP_HEIGHT) assert.ok(lo >= 0.01 && hi <= 5 && hi / lo <= (cls === ANY_SIZE ? 6.5 : 3), `${cls}: ${lo}-${hi} m holds nothing`);
@@ -233,11 +185,11 @@ test('catalog: docs/PROPS.md lists the catalog: every name, every count', () => 
 
 test('catalog: a built prop is as big as its declared size (±15 %)', () => {
   for (const [name, b] of Object.entries(BUILT)) { const m = readBuilt(name);
-    for (let k = 0; k < 3; k++) { const s = m.hi[k] - m.lo[k]; assert.ok(Math.abs(s - b.size[k]) <= 0.15 * b.size[k] + 0.01, `${name}: ${'wdh'[k]} ${s.toFixed(3)} m, declared ${b.size[k]}`); } }
+    for (let k = 0; k < 3; k++) { const s = m.hi[k] - m.lo[k]; assert.ok(Math.abs(s - b.size[k]) <= TOL.size[0] * b.size[k] + TOL.size[1], `${name}: ${'wdh'[k]} ${s.toFixed(3)} m, declared ${b.size[k]}`); } }
 });
 
 test('catalog: no prop has a near-white or black base colour (valuegate blown object / crushed subject)', () => {
-  const bad = [];
+  const bad = []; assert.deepEqual([WHITE, BLACK], [0.905, 0.07], 'the colour limits only tighten');
   for (const { name, m } of ALL()) for (const c of m.colours) { const mx = Math.max(...c.srgb);
     if (mx > WHITE) bad.push(`${name} ${c.name}: max channel ${mx.toFixed(3)} sRGB (near-white)`);
     if (mx < BLACK) bad.push(`${name} ${c.name}: max channel ${mx.toFixed(3)} sRGB (black)`); }
@@ -247,8 +199,9 @@ test('catalog: no prop has a near-white or black base colour (valuegate blown ob
 test('catalog: load-time budget: assets/props <= 15 MB, one file <= 400 KB, a built prop <= 6000 triangles', () => {
   const files = fs.readdirSync(ROOT, { recursive: true }).map(f => path.join(ROOT, f)).filter(f => fs.statSync(f).isFile());
   const total = files.reduce((s, f) => s + fs.statSync(f).size, 0);
-  assert.ok(total <= 15 * 2 ** 20, `assets/props ${(total / 2 ** 20).toFixed(1)} MB`);
-  for (const f of files.filter(f => f.endsWith('.glb'))) assert.ok(fs.statSync(f).size <= 400 * 1024, `${path.relative(ROOT, f)} ${(fs.statSync(f).size / 1024).toFixed(0)} KB`);
-  for (const name of Object.keys(BUILT)) { const t = readBuilt(name).tris; assert.ok(t <= 6000, `${name}: ${t} triangles`); }
-  for (const name of ['supermarket/shelf-stocked', 'supermarket/shelf-end-cap']) { const t = readBuilt(name).tris; assert.ok(t <= 3000, `${name}: ${t} triangles (a stocked shelf <= 3000)`); }
+  assert.deepEqual(BUDGET, { totalBytes: 15 * 2 ** 20, fileBytes: 400 * 1024, builtTris: 6000, shelfTris: 3000, shelves: ['supermarket/shelf-stocked', 'supermarket/shelf-end-cap'] }, 'the budget only tightens');
+  assert.ok(total <= BUDGET.totalBytes, `assets/props ${(total / 2 ** 20).toFixed(1)} MB`);
+  for (const f of files.filter(f => f.endsWith('.glb'))) assert.ok(fs.statSync(f).size <= BUDGET.fileBytes, `${path.relative(ROOT, f)} ${(fs.statSync(f).size / 1024).toFixed(0)} KB`);
+  for (const name of Object.keys(BUILT)) { const t = readBuilt(name).tris; assert.ok(t <= BUDGET.builtTris, `${name}: ${t} triangles`); }
+  for (const name of BUDGET.shelves) { const t = readBuilt(name).tris; assert.ok(t <= BUDGET.shelfTris, `${name}: ${t} triangles (a stocked shelf <= 3000)`); }
 });
