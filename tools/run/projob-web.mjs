@@ -112,9 +112,9 @@ const PAGE = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta n
 @media (prefers-color-scheme:dark){:root{--bg:#0c0a09;--fg:#e7e5e4;--mute:#a8a29e;--line:#292524;--card:#1c1917;--run:#60a5fa;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24;--bar:#292524}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace}
 header{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
-header b{font-size:14px}.g{display:flex;gap:4px;align-items:center}.dots{display:flex;gap:2px}.dot{width:9px;height:9px;border-radius:2px;background:var(--bar)}.dot.on{background:var(--run)}
+header b{font-size:14px}#groups{display:flex;flex-wrap:wrap;gap:4px 14px}.g{display:flex;gap:4px;align-items:center}.dots{display:flex;gap:2px}.dot{width:9px;height:9px;border-radius:2px;background:var(--bar)}.dot.on{background:var(--run)}
 #at{margin-left:auto;color:var(--mute)}#off{display:none;background:var(--bad);color:#fff;padding:2px 8px;border-radius:3px}body.off #off{display:inline}body.off main{opacity:.5}
-main{padding:6px 12px 20px}h2{font-size:11px;letter-spacing:.06em;color:var(--mute);margin:12px 0 4px;font-weight:600}
+main{padding:0 12px 20px}th{text-align:left;font-size:11px;letter-spacing:.06em;color:var(--mute);padding:14px 0 4px;font-weight:600}
 table{width:100%;border-collapse:collapse}td{padding:3px 8px 3px 0;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
 td.last{white-space:normal;word-break:break-all;color:var(--mute);width:100%}.s{font-weight:600}.running{color:var(--run)}.DONE{color:var(--ok)}.FAILED,.over{color:var(--bad)}.queued,.paused{color:var(--warn)}
 .pb{display:inline-block;width:70px;height:6px;background:var(--bar);border-radius:3px;vertical-align:middle;overflow:hidden}.pb i{display:block;height:100%;background:var(--run)}.pb.f i{background:var(--bad)}
@@ -129,12 +129,12 @@ function bar(p){const td=el('td','hide');if(!p)return td;const b=el('span','pb'+
 function row(r){const tr=el('tr');const st=r.state==='over time'?'over':r.state;
 tr.append(el('td','m',r.task),el('td','',r.id),el('td','m',r.group),el('td','m hide',r.slot||'-'),el('td','m hide',r.by||'-'),el('td','s '+st,r.state==='queued'&&r.place?'queued #'+r.place:r.state),
 el('td','',T(r.elapsed)+(r.timeout&&r.state!=='DONE'&&r.state!=='FAILED'?' / '+T(r.timeout):'')+(r.result&&r.state==='FAILED'?' '+r.result:'')),bar(r.progress),el('td','last',r.last));return tr}
-function part(title,rows,main){if(!rows.length)return;main.append(el('h2','',title+' '+rows.length));const t=el('table');rows.forEach(r=>t.append(row(r)));main.append(t)}
+function part(title,rows,t){if(!rows.length)return;const h=el('tr'),th=el('th','',title+' '+rows.length);th.colSpan=9;h.append(th);t.append(h);rows.forEach(r=>t.append(row(r)))}
 let seen=0;function draw(d){seen=Date.now();document.body.classList.remove('off');$('#at').textContent=new Date(d.at).toLocaleTimeString();
 const main=el('main');main.id='main';if(d.error){main.append(el('div','empty',d.error))}else{
 const g=$('#groups');g.textContent='';for(const x of d.groups){const s=el('span','g');s.append(el('span','',x.name));const ds=el('span','dots');for(let i=0;i<(x.parallel||0);i++)ds.append(el('span','dot'+(i<x.busy?' on':'')));s.append(ds,el('span','m',x.busy+'/'+(x.parallel??'?')+(x.paused?' paused':'')));g.append(s)}
 if(!d.running.length&&!d.queued.length&&!d.other.length)main.append(el('div','empty','không có job'));
-part('RUNNING',d.running,main);part('QUEUED',d.queued,main);part('OTHER',d.other,main);part('FINISHED',d.finished,main)}
+const t=el('table');part('RUNNING',d.running,t);part('QUEUED',d.queued,t);part('OTHER',d.other,t);part('FINISHED',d.finished,t);main.append(t)}
 $('#main').replaceWith(main)}
 const es=new EventSource('events');es.onmessage=e=>draw(JSON.parse(e.data));es.onerror=()=>document.body.classList.add('off');
 setInterval(()=>{if(Date.now()-seen>4000)document.body.classList.add('off')},1000);
