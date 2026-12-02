@@ -177,6 +177,14 @@ test('code layer: era from the card, held when the bible says neither; a film\'s
   // review 2 of #269: a malformed record is UNMEASURED, never a crash
   for (const bad of [5, { length: 1 }, 'x', [null]]) assert.equal(verdict(pend, acc, { era: 'period', film: 'rick-remix' }, { ...shotRecord('rick-remix', pend, acc.id, undefined, { era: 'period' }), dailies: bad }).judge.state, 'UNMEASURED', JSON.stringify(bad));
   assert.equal(eraOf({ era: 'the 2000s office' }), null, 'the 2000s are held');
+  // review 3 of #269: a folder as a still or reference, an object as era words or description
+  const base = () => shotRecord('rick-remix', pend, acc.id, undefined, { era: 'period' }), dir = path.dirname(base().ref.file), C0 = { era: 'period', film: 'rick-remix' };
+  for (const [what, mut] of [['dailies dir', r => { r.dailies = [{ file: dir, sha256: 'x' }]; }], ['ref dir', r => { r.ref = { file: dir, sha256: 'x' }; }],
+    ['detail object', r => { r.detail = [{ toString: null }]; }], ['eraText object', r => { r.eraText = { toString: null }; }]]) {
+    const r = base(); mut(r);
+    assert.equal(verdict(pend, acc, C0, r).judge.state, 'UNMEASURED', what);
+    assert.equal(settle(pend, [{ id: acc.id, row: acc, by: 'card' }], C0, new Map([[`prop|pendulum@${acc.id}`, r]])).status, 'candidate', `${what}: settle`);
+  }
   assert.equal(resolve({ ...pend, detail: [] }, [acc], 'period', '', { film: 'other' }).status, 'missing', 'another film: its film check fails');
   assert.equal(resolve({ ...pend, detail: [] }, [acc], 'modern', '', { film: 'rick-remix' }).status, 'missing', 'its spec sheet\'s era only');
 });

@@ -47,10 +47,13 @@ export function codeChecks(need, row, { era, film = null, cards = null } = {}) {
 // which judge questions block for this candidate
 export const blockFor = (need, by) => by === 'card' && !described(need) ? [...BLOCKING] : ['object', ...BLOCKING];
 
-const pic = f => { const z = fs.existsSync(f) && imageSize(f); return !!z && z.w >= 64 && z.h >= 64; };
-const kept = e => e && typeof e.file === 'string' && fs.existsSync(path.resolve(ROOT, e.file)) && sha256(path.resolve(ROOT, e.file)) === e.sha256;
+// a record is data: any file it names that is missing, a folder or unreadable is not kept (review 3 of #269), never a crash
+const pic = f => { try { const z = fs.statSync(f).isFile() && imageSize(f); return !!z && z.w >= 64 && z.h >= 64; } catch { return false; } };
+const kept = e => { try { const f = e && typeof e.file === 'string' && path.resolve(ROOT, e.file); return !!f && fs.statSync(f).isFile() && sha256(f) === e.sha256; } catch { return false; } };
 export const needKey = need => `${need.cat}|${key(need.name)}`;
-const detailKey = d => (Array.isArray(d) ? d : []).map(x => String(x).trim()).filter(Boolean).join(' ; ');
+// only strings count: anything else in a record is a description nobody judged
+const detailKey = d => !Array.isArray(d) ? '' : d.every(x => typeof x === 'string') ? d.map(x => x.trim()).filter(Boolean).join(' ; ') : null;
+const text = t => t == null ? '' : typeof t === 'string' ? t : null;
 // the verdict for one candidate from its record (null: never checked) -> { state, code, judge }
 export function verdict(need, row, ctx, rec) {
   const code = codeChecks(need, row, ctx), cs = ['card', 'era', 'film', 'size'].map(k => code[k].state);
@@ -60,7 +63,7 @@ export function verdict(need, row, ctx, rec) {
     if (!Array.isArray(rec.dailies) || !rec.dailies.every(d => d && typeof d === 'object') || !rec.ref || typeof rec.ref !== 'object') judge = { state: 'UNMEASURED', why: 'a malformed record' };
     else if (rec.film !== ctx.film || rec.need !== needKey(need) || rec.code !== row.id) judge = { state: 'UNMEASURED', why: 'the record is for another film, need or code' };
     // the judges answered for one bible era and one description of the need: a changed bible or detail is a new check (review 1 of #269)
-    else if ((rec.era ?? null) !== (ctx.era ?? null) || `${rec.eraText ?? ''}` !== `${ctx.eraText ?? ''}` || detailKey(rec.detail) !== detailKey(need.detail)) judge = { state: 'UNMEASURED', why: 'judged under another bible era or need description: check again' };
+    else if ((rec.era ?? null) !== (ctx.era ?? null) || text(rec.eraText) === null || text(rec.eraText) !== text(ctx.eraText) || detailKey(rec.detail) === null || detailKey(rec.detail) !== detailKey(need.detail)) judge = { state: 'UNMEASURED', why: 'judged under another bible era or need description: check again' };
     else if (!rec.dailies?.length || !files.every(kept) || !rec.dailies.every(d => pic(path.resolve(ROOT, d.file)))) judge = { state: 'UNMEASURED', why: 'a dailies still or the reference is missing or changed' };
     else {
       const reads = countReads(rec.reads, new Set(rec.dailies.map(d => d.sha256)), new Set([rec.ref.sha256]));
@@ -85,7 +88,9 @@ export function loadRecords(filmDir) {
 export function settle(need, candidates, ctx, records = new Map()) {
   const checked = [];
   for (const c of candidates) {
-    const V = verdict(need, c.row, ctx, records.get(`${needKey(need)}@${c.id}`));
+    // a record that still breaks the check is no check: UNMEASURED, never a crash of the order sheet
+    let V; try { V = verdict(need, c.row, ctx, records.get(`${needKey(need)}@${c.id}`)); }
+    catch (e) { V = { state: 'UNMEASURED', code: codeChecks(need, c.row, ctx), judge: { state: 'UNMEASURED', why: `an unreadable record: ${String(e?.message).slice(0, 80)}` } }; }
     checked.push({ id: c.id, by: c.by, state: V.state, code: Object.fromEntries(['card', 'era', 'film', 'size'].map(k => [k, V.code[k].state])), why: [...['card', 'era', 'film', 'size'].map(k => V.code[k]).filter(x => x.state === 'FAIL' || x.state === 'UNMEASURED').map(x => x.why), V.judge.state !== 'PASS' ? V.judge.why || `judges: ${V.judge.state}` : null].filter(Boolean) });
     if (V.state === 'PASS') return { status: 'have', via: [c.id], checked };
   }
