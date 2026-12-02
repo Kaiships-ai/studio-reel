@@ -13,5 +13,7 @@ scene.add(dome, house);
 const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: true }), buf = new Float32Array(W * H * 4);
 renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
 renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
-const p = (H / 2) * W + W / 2; window.__centre = { cls: Math.floor(buf[4 * p + 3]), z: +buf[4 * p + 2].toFixed(1) };
+const px = p => ({ a: buf[4 * p + 3], cls: Math.floor(buf[4 * p + 3]), z: +buf[4 * p + 2].toFixed(1) });
+// the centre: the building; the corner: open sky beside it (nothing but the dome)
+window.__centre = { ...px((H / 2) * W + W / 2), corner: px(0) };
 </script>

@@ -283,7 +283,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const up = BL && SH.prev !== 'track high', moveCam = HL && move && !lightAt ? (D => ({ pos: [r2(subj[0] + 0.2 * D), r2(subj[1] - D), up ? (SH.place ? 2.0 : 2.6) : 1.45], aim: [r2(subj[0]), subj[1], up ? (SH.place ? 1.0 : 0.8) : 1.0], lens: 28 }))((move + 1.4) / 0.7) : null;
     if (BL) SH.prev = moveCam ? `track ${up ? 'high' : 'eye'}` : lightAt ? 'light' : size;
     const dl = lightAt ? lightAt[0] - at[0] : 0, cam = moveCam ? moveCam : lightAt && !move ? { pos: [r2(at[0] + 0.12 * dl), r2(at[1] - 5.2), 1.35], aim: [r2(at[0] + 0.6 * dl), 4.0, 1.4], lens: 30 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
-    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: BL ? SH.prev : size.toLowerCase(), why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
+    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: BL ? SH.prev : (T.size ? size : lsz).toLowerCase(),   // no layer: the line's own size, as before (the camera may still frame a walk at FS)
+      why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
@@ -498,7 +499,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const tOf = f => +(f / fps).toFixed(2);
   const dayish = s => s === 'day' || ['office', 'nature', 'ruins'].includes(s);
   const ambience = { amb: OUT.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(A.state) ? 'street_day' : 'tension', dayish(A.state) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
-  return { files, storyboard, ambience, promises, end, acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })), data: OUT.map(outData) };
+  // the acts' data for tests and the layers (not part of the output: a plan with no layer writes what it wrote before)
+  return Object.defineProperty({ files, storyboard, ambience, promises, end, acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: OUT.map(outData), enumerable: false });
 }
 // cast layer (pantry): the role of each person (the lead's from the line, the others in turn), then the first look of the role
 // (else of everyman, then neighbour) whose every pair the fits table holds usable: the adult face, each garment, each clip the

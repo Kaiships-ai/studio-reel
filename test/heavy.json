@@ -222,6 +222,10 @@
   "secs": 6.9,
   "guards": "always"
  },
+ "test/unit/stick-fx-nan.test.mjs": {
+  "secs": 0.8,
+  "guards": "always"
+ },
  "test/unit/stick-hair-body.test.mjs": {
   "secs": 129.3,
   "guards": [
@@ -564,10 +568,7 @@
  },
  "test/unit/stick-voidsky.test.mjs": {
   "secs": 0.8,
-  "guards": [
-   "styles/stick-man/tools/render",
-   "test/unit"
-  ]
+  "guards": "always"
  },
  "test/unit/stick-wardrobe-age.test.mjs": {
   "secs": 12,
