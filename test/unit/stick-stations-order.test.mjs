@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-const { breakdown, readBible, needsOf } = await import('../../styles/stick-man/stations/breakdown.mjs');
+const { breakdown, readBible, needsOf, resolve, eraOf, castOf } = await import('../../styles/stick-man/stations/breakdown.mjs');
 const { loadPantry } = await import('../../styles/stick-man/stations/pantry.mjs');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -68,7 +68,6 @@ function checkOrder(O) {
   assert.ok(line(O, 'prop', 'dragon head').detail.includes('rows of white fangs'), 'the bible detail rides on the line');
   assert.equal(line(O, 'prop', 'dragon head').hero, true, 'the insert names its hero');
   assert.equal(need(O, 'S2', 'prop', 'curtain').status, 'missing', 'a hospital curtain never dresses a medieval hall');
-  assert.match(need(O, 'S2', 'prop', 'curtain').reason, /another era/);
   assert.equal(need(O, 'S2', 'prop', 'chalice').status, 'missing', 'the bible adds the goblet the storyboard left out');
   assert.equal(need(O, 'S2', 'prop', 'candle').status, 'have', 'kit candles fit any era');
   assert.equal(need(O, 'S3', 'handprop', 'lantern').status, 'blocked', 'hand|lantern rows are blocked in kit/compat.json');
@@ -96,7 +95,10 @@ test('order sheet: control, a pantry that calls everything accepted hides the mi
 });
 
 test('order sheet: control, without the era check a modern curtain passes (must fail)', async () => {
-  const d = film(), P = (await loadPantry()).map(p => ({ ...p, era: 'any' }));
+  const d = film(), curtain = { id: 'x/curtain', cat: 'prop', name: 'curtain', words: ['curtain'], forms: [['curtain']], era: 'modern', accepted: 'x' };
+  const real = await breakdown(d, { pantry: [...(await loadPantry()), curtain] });
+  assert.match(need(real, 'S2', 'prop', 'curtain').reason, /another era/, 'a modern curtain never dresses a medieval hall');
+  const P = [...(await loadPantry()), curtain].map(p => ({ ...p, era: 'any' }));
   const O = await breakdown(d, { pantry: P });
   assert.equal(need(O, 'S2', 'prop', 'curtain').status, 'have');
   assert.throws(() => checkOrder(O), { name: 'AssertionError' });
@@ -130,6 +132,45 @@ test('order sheet: an empty storyboard is UNMEASURED (exit 2), never a clean she
   const d = film(); fs.writeFileSync(path.join(d, 'storyboard.json'), JSON.stringify({ shots: [] }));
   const r = spawnSync(process.execPath, [path.join(ROOT, 'styles/stick-man/stations/breakdown.mjs'), d], { encoding: 'utf8' });
   assert.equal(r.status, 2, r.stdout + r.stderr);
+});
+
+test('a pantry object is the need only when its name says the same thing (review 2: stone wall <- wall clock)', async () => {
+  const P = await loadPantry(), via = (name, era = 'modern') => resolve({ cat: 'prop', name, detail: [] }, P, era, '');
+  for (const n of ['stone wall', 'lamp', 'chair']) for (const id of via(n).via || []) assert.doesNotMatch(id, /clock|table-lamp|high-chair|lounge|desk|office/, `${n} <- ${id}`);
+  assert.ok((via('chair').via || []).includes('kitchen-home/chair'), 'a chair is still a chair');
+  assert.equal(via('bench', 'period').status, 'missing', 'a modern bench never dresses a period film');
+  const old = { id: 'x/throne', cat: 'prop', name: 'throne', words: ['throne'], forms: [['throne']], era: 'period', accepted: 'x' };
+  assert.equal(resolve({ cat: 'prop', name: 'throne', detail: [] }, [old], 'modern', '').status, 'have', 'a modern film may use a period piece');
+  assert.equal(resolve({ cat: 'prop', name: 'throne', detail: [] }, [old], null, '').status, 'missing', 'no era: only what fits any era');
+  assert.equal(resolve({ cat: 'handprop', name: 'baby', detail: [] }, P, 'modern', '').status, 'blocked', 'a blocked fits row is never hidden by a pass');
+  assert.equal(P.find(r => r.id === 'handprop/cup').accepted, null, 'a hand prop with no passing fits row is not accepted');
+  const bare = await loadPantry({ compat: [] });
+  assert.ok(bare.filter(r => r.cat === 'wardrobe' || r.cat === 'handprop').every(r => !r.accepted), 'with no fits rows no garment or hand prop is accepted');
+  const chair = { id: 'x/chair', cat: 'prop', name: 'chair', words: ['chair'], forms: [['chair']], era: 'any', accepted: 'x' };
+  assert.equal(resolve({ cat: 'prop', name: 'chair cushion', detail: [] }, [chair], 'modern', '').status, 'missing', 'an object that says less is not the need');
+  assert.notEqual(resolve({ cat: 'wardrobe', name: 'topknot cap', detail: [] }, P, 'modern', '').status, 'have', 'a topknot cap is not a police cap');
+  assert.equal(resolve({ cat: 'set', name: 'night street', detail: [] }, P, 'modern', '').status !== 'missing', true, 'a set still answers to its words');
+});
+
+test("the bible's era: named eras read, an unknown or empty one is UNMEASURED (exit 2)", () => {
+  for (const e of ['Viking Age', 'Edo-period Japan', '1890s Old West', 'Renaissance Florence', 'Bronze Age', 'Late-medieval storybook', 'Late-medieval storybook: candles. No glass panes, no electric light, no modern props.']) assert.equal(eraOf({ era: e }), 'period', e);
+  for (const e of ['Modern city, today', 'Present-day office', '2020s suburb']) assert.equal(eraOf({ era: e }), 'modern', e);
+  for (const e of ['', 'Somewhere nice', 'a modern castle']) assert.equal(eraOf({ era: e, place: '' }), null, JSON.stringify(e));
+  const d = film(); fs.writeFileSync(path.join(d, 'bible/WORLD.md'), BIBLE.replace('Late-medieval storybook: stone, iron, gold leaf.', 'Hard to say.').replace('A storybook kingdom.', 'A place.'));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'styles/stick-man/stations/breakdown.mjs'), d], { encoding: 'utf8' });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+});
+
+test('cast and lights: old copies and strings are not the film, a storyboard with no shots list is UNMEASURED, a torch glow is a torch', async () => {
+  assert.deepEqual([...castOf('const s = "const king = person({})";')], [], 'a string literal');
+  const d = film(); fs.writeFileSync(path.join(d, 'cast.js'), 'export const x = 1;\n');
+  fs.mkdirSync(path.join(d, 'old')); fs.writeFileSync(path.join(d, 'old/cast-v1.js'), 'export const king = person({});\n');
+  const O = await breakdown(d, { pantry: await loadPantry({ added: path.join(d, 'none.json') }) });
+  assert.equal(need(O, 'S2', 'cast', 'king').status, 'missing', 'old/cast-v1.js is not the film');
+  fs.writeFileSync(path.join(d, 'storyboard.json'), '{}');
+  assert.equal(spawnSync(process.execPath, [path.join(ROOT, 'styles/stick-man/stations/breakdown.mjs'), d], { encoding: 'utf8' }).status, 2);
+  const n = needsOf({ id: 'S9', light: 'torch glow from the left', cast: [] }, { shots: {} });
+  assert.ok(n.some(x => x.cat === 'light' && x.practical === 'torch'), JSON.stringify(n));
 });
 
 test('bible reader: shot tables, palette rows, era', () => {
