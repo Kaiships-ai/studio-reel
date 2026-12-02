@@ -16,7 +16,9 @@ const NAME = 'studio-' + 'reel';
 // a path that ends in the checkout name: a home or Desktop/kaiships prefix, or homedir() joined with it
 // 1) NAME right after a path separator (any prefix: ~, $HOME, "$HOME", ${homedir()}, /Users, /home, /opt, /Volumes, C:\\Users, %USERPROFILE%),
 // except a URL (github.com/<org>/NAME) or a sibling (../NAME); 2) NAME as a bare quoted word on a line that reads the home dir (homedir, HOME, USERPROFILE)
-const PATH_RE = new RegExp(String.raw`(?<!\.\.)(?<!Kaiships-ai)[/\\]${NAME}(?![-\w]|\.md)|(?<=(?:homedir|HOME|USERPROFILE).*)['"\`]${NAME}['"\`]`, 'g');
+const PATH_RE = new RegExp(String.raw`(?<!\.\.)(?<!Kaiships-ai)[/\\]${NAME}(?![-\w]|\.md)`);
+const QUOTED_RE = new RegExp(String.raw`['"\`]${NAME}['"\`]`), HOMEY_RE = /homedir|HOME|USERPROFILE/;
+const bare = l => HOMEY_RE.test(l) && QUOTED_RE.test(l);
 // Kai's main checkout, named on purpose: [file, text the line holds, why]
 const ALLOWED = [
   ['tools/run/preflight.mjs', "join(homedir(), 'Desktop/kaiships/" + NAME + "')", 'the main checkout the preflight refuses'],
@@ -30,7 +32,8 @@ const ALLOWED = [
 // an allowed text is cut out of its line, so a second path on the same line still fails
 const rest = (rel, line) => ALLOWED.reduce((l, [f, t]) => f === rel ? l.split(t).join('') : l, line);
 export const faults = (rel, text) => text.split('\n').flatMap((l, i) => {
-  return [...rest(rel, l).matchAll(PATH_RE)].length ? [`${rel}:${i + 1}: ${l.trim().slice(0, 140)}`] : [];
+  const r = rest(rel, l.slice(0, 4000));
+  return r.includes(NAME) && (PATH_RE.test(r) || bare(r)) ? [`${rel}:${i + 1}: ${l.trim().slice(0, 140)}`] : [];
 });
 
 test('no tracked file names a studio-reel checkout path other than ~/studio-reel-pro, except Kai\'s main checkout on the allowed lines', () => {
