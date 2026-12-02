@@ -6,7 +6,7 @@
  "taste": false,
  "layer": "gate",
  "on": true,
- "check": "styles/stick-man/tools/gates/prepro.mjs#TEXT_SAFE",
+ "check": "styles/stick-man/tools/gates/prepro.mjs#C9",
  "rule": "Words and numbers on screen stay in the text-safe box (x {x0%}-{x1%} %, y {y0%}-{y1%} %) on every frame, zooms included; word captions have their own band below it (`engine/captions.js`), which `textgate.mjs` leaves out",
  "measure": "prepro C9 on words before render; textgate T2 after",
  "values": {

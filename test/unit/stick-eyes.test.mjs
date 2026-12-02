@@ -10,7 +10,7 @@ import { eyegate } from '../../styles/stick-man/tools/gates/eyegate.mjs';
 
 const S2 = await import('../../styles/stick-man/engine/facestyles/s2.js');
 
-test('every s2 design and every kit ring eye passes the creepy-eyes limits', async () => {
+test('eye-no-stare: every s2 design and every kit ring eye passes the creepy-eyes limits', async () => {
   const R = await eyegate();
   assert.ok(R.rows.length > 20);
   assert.deepEqual(R.rows.filter(r => !r.ok).map(r => `${r.name}: ${r.bad.join('; ')}`), []);

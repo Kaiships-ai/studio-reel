@@ -1,6 +1,8 @@
 // One line -> a draft stick-man reel (270x480). The AI writes only the script and the shot list, in ONE model call (one
 // repair call at most); scripts do the rest: set, casting, blocking, cameras, timing, voice, music, mix, render, check.
 //   node styles/stick-man/tools/run/oneline.mjs "<line>" --format what-if [--out films/<slug>] [--plan <plan.json>] [--voice kokoro]
+// --script <script.json>: a script-director script instead of the model call (scriptdirector-check.mjs: the same validator, then
+// Kai's approval, script-approved.json beside it; --auto skips the approval, for the N-reel mode).
 // --plan: skip the model and build from a plan you have (a test, or a rerun of oneline.json's plan).
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
 // --template h2: the light, framing, camera and set dressing of Hot Money Ep1 H2 V2.1 (kit/templates/h2.js); --layers a,b picks
@@ -10,6 +12,9 @@
 // --link portal|city|mixed (with --world one): how the camera gets from spot to spot without showing the world's edge
 // (kit/templates/oneworld.js LINKS): dark doorways, an avenue through a city of blocks, or both; left out, the hop over the city.
 // --pantry <dir>: with the pantry layer, a film's asset folder (from the repo root) whose pieces stand in the worlds (kit/templates/pantry.js).
+// --voice-format: the format's own voice (formats/<name>.json `voice`, e.g. Roger on ElevenLabs eleven_v4 for ricksclips) reads
+// the voice-directed script with its tags (voicetake.mjs), then voiceqa.mjs measures the take (warnings only). Any provider
+// error falls back to the Gemini / Kokoro voice, logged as voice_format_error. Off by default: without it nothing here changes.
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
 // file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · build (reel.js,
 // reel2.js, storyboard.json with each line's must_show, ambience) · music (bed.py by the plan's mood) · mix (mix.py) ·
@@ -23,10 +28,11 @@ import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-p
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
 import { LAYERS } from '#kit/templates/h2.js';
+import { loadScript } from './scriptdirector-check.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
-for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (A[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
+for (let i = 0; i < argv.length; i++) argv[i] === '--auto' || argv[i] === '--voice-format' ? (A[argv[i].slice(2)] = true) : argv[i].startsWith('--') ? (A[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
 const LINE = pos[0];
 if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <name> [--out films/<slug>] [--plan <plan.json>]'); process.exit(2); }
 const { format: F, error } = readFormat(A.format);
@@ -73,6 +79,7 @@ function ask(text) {   // the hero layer asks at low effort: its longer plan cos
   return J.result;
 }
 const plan = stage('script', () => {
+  if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error); return r.plan; }
   if (A.plan) return JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8'));
   const P = prompt(LINE, F, WO); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
   let reply = ask(P), plan = null, faults;
@@ -93,6 +100,7 @@ stage('voice', () => {
   S.cast = { nar: F.voice.speaker || 'Achird' };
   S.lines = plan.lines.map(l => ({ id: l.id, who: 'nar', beat: l.beat, style: l.style || `${F.voice.style_prefix}`, text: l.text }));
   fs.writeFileSync(path.join(FILM, 'vo/script.json'), JSON.stringify(S, null, 1) + '\n');
+  if (A['voice-format'] && formatVoice()) return;
   LOG.voice_engine = 'gemini';
   if (A.voice !== 'kokoro') try { py([path.join(HERE, 'voice.py'), FILM, '--take', S.cast.nar], 100000); } catch (e) { LOG.voice_error = e.message.slice(0, 300); LOG.voice_engine = 'kokoro'; }
   else LOG.voice_engine = 'kokoro';
@@ -101,6 +109,23 @@ stage('voice', () => {
   if (!fs.existsSync(path.join(FILM, 'vo/words.json'))) must(al, 'align.py');
   LOG.voice = (al.stdout || '').split('\n').find(l => l.startsWith('take length')) || null;
 });
+// --voice-format: the format's voice reads the tagged script; true when the take and its word times are written
+function formatVoice() {
+  const keep = ['id', 'class', 'text', 'delivery', 'emphasis', 'pause_before', 'who', 'parts'];
+  fs.writeFileSync(path.join(FILM, 'vo/direction.json'), JSON.stringify({ lines: plan.lines.map(l => Object.fromEntries(keep.filter(k => l[k] != null).map(k => [k, l[k]]))) }, null, 1) + '\n');
+  const r = run('node', [path.join(HERE, 'voicetake.mjs'), FILM, '--format', A.format], { capture: true, timeout: 400000 });
+  if (r.error || r.status) {
+    LOG.voice_format_error = (r.stderr || r.error?.message || '').trim().slice(0, 300);
+    console.log(`[oneline] voice: the format voice failed (${LOG.voice_format_error}); falling back to Gemini / Kokoro`);
+    return false;
+  }
+  LOG.voice_engine = `${F.voice.provider}:${F.voice.voice_name}:${F.voice.model}`;
+  LOG.voice = (r.stdout || '').trim().split('\n').at(-1);
+  const q = run('node', [path.join(HERE, 'voiceqa.mjs'), FILM, '--format', A.format], { capture: true, timeout: 700000 });
+  try { LOG.voice_qa = q.status ? { error: (q.stderr || '').trim().slice(0, 300) } : JSON.parse(fs.readFileSync(path.join(FILM, 'vo/voice-qa.json'), 'utf8')).warnings; }
+  catch (e) { LOG.voice_qa = { error: e.message }; }   // a warning step: it never stops the film
+  return true;
+}
 // the offline voice when the Gemini TTS cannot be reached (core/tts/tts.py, Kokoro, full environment): one wav a line, 0.3 s apart
 function kokoro(lines) {
   console.log('[oneline] voice: Gemini TTS failed or skipped, Kokoro offline voice');
