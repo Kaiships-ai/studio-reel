@@ -123,7 +123,7 @@ export function loadScript(file, { auto = false } = {}) {
   return { plan: S, format: F };
 }
 
-/** the takes Kai picks from: <dir>/take-N/script.json, at least 3, each passing, with different angles and different hooks */
+/** the takes of one idea: <dir>/take-N/script.json, at least 3, each passing, with different angles and different hooks */
 export function checkTakes(dir, n = 3) {
   const E = [], T = [];
   for (let k = 1; k <= n; k++) {
