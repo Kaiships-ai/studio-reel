@@ -10,9 +10,10 @@
 //     frame is not) where frame i differs from i-1 and from i+k (k = 1, 2) by more than POP_K x (the i-1 -> i+k
 //     difference) + POP_ADD, so a cut or a whip (which does not come back) is never a pop.
 // Inside a transition (the frames either side of the fault differ by over CUT luma on average: a cut, a whip) a fast dark
-// thing crossing a few tiles is motion: there only a black over BIG tiles (a third of the frame) counts, and no pop. Out of
+// thing crossing a few tiles is motion: there only a black over BIG tiles (24 of 64, ~3/8 of the frame) counts, and no pop. Out of
 // one, a black needs BLACK_TILES tiles (a fast dark prop crossing one to three tiles is not one; a smaller block shows as a pop).
-// Honest limit: a block under a third of the frame inside a whip is not seen.
+// Blind spots (.claude/CLAUDE.md row): a block under ~5 % (a ~2 % square), a ~5 % block only as a pop, a stripe under 10 %,
+// a block under BIG tiles inside a cut or whip, a block over a scene darker than ~DROP luma.
 // A gate on the contract (lib/gate.mjs), at ◇5 (GATES.json) on the film's final render (renders/, as postcheck):
 //   node styles/stick-man/tools/gates/framecheck.mjs films/<slug>    -> review/framecheck.md; exit 0 PASS / NOTHING, 1 FAIL, 2 UNMEASURED
 //   node styles/stick-man/tools/gates/framecheck.mjs <file.mp4>      the same check on one file
