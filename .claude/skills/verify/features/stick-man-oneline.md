@@ -10,6 +10,35 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
+- Template h2 (`--template h2`, `--layers light,frame,camera,set` for an A|B, `--size 360x640`): `kit/templates/h2.js`, the
+  light, framing, one-camera-an-act glide and street dressing taken from Hot Money Ep1 H2 V2.1; without the flag the draft is
+  the plain street, byte for byte. Its sun travels down (`light.sunDir`); the street's own `SUN_DIR` points up (no sunlight).
+- World layer (`--template h2` includes `world`): one place per story beat from `kit/templates/worlds.js` (home, city,
+  office, nature, hall, ruins, rooftop: own palette, practical lights, props), built by `kit/sets/worlds.js`; the model picks
+  `world` and `people` per line; the lead restarts at x 0 in each world, worlds change by a 10-frame dissolve, a dark or light
+  promise carries `src` (the world's lamps) and `pictures.mjs` reads those pixels, not the frame's warm share.
+- Beside the rick clips: `tools/gates/rickbar.py <mp4...> --bar <rows of the refs>` measures luma, colour, detail, cuts and
+  colour script and says in / low / high against the rick clips' band (a measure, not a stagegate gate).
+- Hero layer (opt-in, `--layers light,frame,camera,set,world,hero`; `--template h2` alone stays the world draft): the one
+  model call (low effort) also returns per line `hero` (a catalog prop name; an unknown noun falls back to a slug match, else
+  a text-free sign), `insert`, `expr` (faces the kit face sheet approved only) and `others` (0-2). The hero stands at real size
+  0.9 m left of the lead (a prop under 0.45 m on a crate); a still line glides establish (a world's first line) -> the lead's
+  MCU (lens 35 at 2.4 m) -> an insert on the hero (its top metre at most, from the side away from the lead), and promises the
+  hero's size on screen in that insert; the people stand behind the lead's right shoulder and react to each line's face.
+- Beat layer (opt-in, with hero: `--layers light,frame,camera,set,world,hero,beat`): every world gets a seeded scatter of its own
+  dressing in three bands (fore: low things on the camera side, mid: behind the lead's line, back: to the back wall), kept clear
+  of the lead's spots, the people, the heroes, every camera and the practicals; each still line's views take turns (a wide from
+  above on a world's first line, then cu / high / low / mcu for the lead, top / side for the insert), never one type twice in a
+  row; a lead the plan leaves standing acts instead (points at the hero, reacts, claps, shakes no); the hero drops into its
+  insert (hidden before, falls in 7 frames, squashes); worlds change on an 8-frame whip that switches at its peak (`snap`, no
+  frame holds two places). A walk or run is tracked from 2.6 m up.
+- Surface layer (opt-in, with world: `...,beat,surface`): `kit/sets/surfaces.js` draws every world surface with its own toon
+  pattern (boards, damask wallpaper with a wainscot, carpet tiles and panels, marble and stone courses, asphalt with cracks and
+  crossings, grass with blades and flowers, brick shells, quarry tiles), lays a rug or runner where the lead stands, and swaps
+  the sky for a cartoon dome with shaded clouds (stars by night). Without it the worlds are round 4's.
+- Mood layer (opt-in, with world: `...,surface,mood`): the reel imports `LOOKS_MOOD` (kit/templates/worlds.js): a weaker fill
+  and sky against the key, a low side sun in the day worlds (golden in the meadow), a little more bloom, lens blur when the
+  camera is under 5.5 m (`dofAuto`), sun shafts in the meadow, ruins, office and hall; the set adds a directional rim from behind the lead's line (`RIM`).
 - Music: `tools/run/bed.py` (eerie / sad / upbeat at -26 LUFS); `mix.py --music-stem` brings a stem off -26 +-2 LUFS to -26.
 - Story reel (station 3, `tools/run/oneline-storyreel.mjs`): after the voice, the shot list goes into `storyboard.json`
   (`scenes`, `shots`, one engine still per shot in `review/panels/`), `animatic.mjs` cuts `review/animatic_v001.mp4` to the
@@ -27,3 +56,72 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - `node --test test/unit/oneline-storyreel.test.mjs test/unit/scoreboard.test.mjs` (each story reel check has a control that fails).
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
 - A real run: `oneline.mjs "What if you were the last human on Earth ?" --format what-if`; look at `renders/contact.jpg`.
+- The template: the same with `--template h2 --size 360x640`, then `rickbar.py` on its mp4 with `--bar`.
+- The hero layer: the same with `--layers light,frame,camera,set,world,hero`; look at an insert frame per line (the named thing big).
+- The beat layer: the same with `--layers light,frame,camera,set,world,hero,beat`; step through a world change (one frame
+  smeared out of the old place, the next smeared into the new one) and an insert (the hero falls in).
+- Fill layer (opt-in, with beat: `...,fill`): the beat layer's dressing bands 0.6 as far apart (more things on the floor).
+- Surface and mood: `--layers light,frame,camera,set,world,hero,beat,surface,mood`; beside the same plan without them
+  (`--plan`), every floor and wall carries a pattern and the close shots soften the room behind the lead.
+- Cast and pantry (P1q, opt-in: `...,cast` and `...,cast,pantry`, `kit/templates/pantry.js`): with `cast` the lead and the
+  people beside it are `person()`s of the Quầy's parts (an outfit per role, a toon hair style, the s2 face); `castOf` in
+  `oneline-plan.mjs` takes a role's first look whose face, garments, clips and hair through each clip the fits table holds
+  usable, and the page's `person()` checks them again (a refused pair throws before the render). With `pantry` and `--pantry
+  <a film's asset folder>` (H2.1's `r5/world/assets` in its git-ignored copy) the outdoor worlds get that film's night
+  skyline rows and the hall its bank counter (a missing file leaves its row out; the kit names no film). Proof: the same `--plan` with and without them, side by side; the reel files start with
+  one `person(` line per person and the lead wears the role's outfit.
+- One world (P1q A1, opt-in: `--world one` with the camera and world or hero layers, `kit/templates/oneworld.js`,
+  `kit/sets/oneworld.js`): the plan names one `world` (the reel's light and sky) and a `spot` per line; every spot is built
+  once side by side along x (no two overlap), the camera flies spot to spot (a `flyCam` hop out of the spot's open front, over
+  the city, into the next), at most two acts (one hard cut). Proof: step through a spot change (no frame jumps more than a few
+  metres), the act change is the only cut, and the draft's map (spots, lead marks, camera path) shows one city.
+- One world links (P1q world r1, opt-in: `--link portal|city|mixed` with `--world one`): `portal` leaves a spot through a dark
+  doorway on its far side and arrives through one on the next spot's camera side, the one frame that jumps is inside the dark
+  on both sides; `city` stands the spots on one avenue in a city of blocks (interiors in a building with a shop front) and flies
+  along it (a hop over 2 m a frame falls back to a doorway); `mixed` takes doorways round an interior, the avenue between two
+  outdoor spots. All three push the world's haze out (near x2, far x2.5). Proof: `node styles/stick-man/tools/gates/voidgate.mjs
+  films/<slug>` (no 3 frames in a row over 10 % void or 0.5 % set backs) and a strip at each spot change (the doorway goes black,
+  no window or wall shows inside it).
+- Roles and crowd (P1 A1, opt-in: `...,hero,...,cast,roles`): the one model call also writes `cast: { lead, roles (2-4),
+  crowd }` and each line's `with` (0-2 of the roles beside the lead) and `crowd`; each role is the first look of its list in
+  `kit/templates/pantry.js` (`ROLES`, the Quầy's job look first) that the fits table holds for its clips, and an act whose
+  lines ask for a crowd gets `CROWD_N` people at the back dressed from `CROWDS[crowd]` in turn. Proof: the reel files hold a
+  `person(` per role and crowd member, the roles' ids in the acts' casts, and the frames show the job outfits.
+  Round 1 (same layers): a look whose clip the fits table blocks plays the first passing stand-in of the same beat
+  (`STAND_INS` in `oneline-plan.mjs`: a clap becomes a wave, a run a walk, a jump a surprise), so the job looks reach the
+  screen; a named role walks in from the side 3 s before the line that names it and out on the first line that does not;
+  the crowd is 4 standers in a back row plus 4 walkers crossing behind the lead (lanes y 1.35 and 2.0); the rows and the
+  render run side by side. Proof: `reel.js` / `reel2.js` play no clip the person's `person(` list leaves out, a role's keys
+  read stand off, walk in, its line, walk out; `oneline.json` stages show `rows+render`.
+- The dbg rows' `cross` ray (`engine/play.js`) is cast with `castSet` (`engine/visible.js`): hidden subtrees, shown figures
+  and held props are never cast, so the rows stage no longer grows with people x people (150 frames with 9 people: 37.8 s ->
+  13.9 s, the rows equal but for the random light ids). Proof: `test/unit/stick-cast-set.test.mjs`.
+- `reel.html?…&sil=1` (`shot.mjs --query sil=1`): every figure flat black on white, nothing else drawn, no captions: the
+  silhouette test of who is who.
+- Place layer, `--join`, `--dof` (P1q world r2, opt-in: `...,place` with the world or hero and camera layers;
+  `--join cut|d6|d12`, `--dof off|light|rick`): every shot gets an object at the lens (`FG_PROPS`, a tall one at 0.6 of the
+  frame's half width, else a low one across the bottom, `SILL_FG`), shown only through its own shot (`during` in
+  `kit/sets/worlds.js`), clear of every face and hero at the shot's start, middle and end; shots meet on cuts and each pushes
+  in 30 % and orbits 12 deg (`PLACE_MOVE`, `H2.flight` glide 0 and arc); interior wides stay under the walls' top. Places
+  meet on a plain cut or a 6 / 12 frame dissolve instead of the whip; `--dof` sets the lens blur of every shot. Proof:
+  `layergate.mjs` and `voidgate.mjs` on the draft, a strip at a place change, and the shots' frames: no object on a face.
+- Round 3 layers (P1q r3, all opt-in with the world or hero layers): `clutter` fills each world with many small things of its
+  own (`kit/sets/clutter.js`: wall frames, shelves, desk tops, grass, rubble, stalls; a ring of low things round each hero;
+  far ridges and skylines outdoors), never over 0.35 m between the camera and the lead; `palette` puts the mood worlds on one
+  film palette (`LOOKS_FILM`: shade, haze and grade shadow moved toward `FILM`) and lights each place brighter or darker by its
+  key (`KEY`: sun, sky and fill; never a grade on the picture), saturation down to rick's, and writes `bible.json`;
+  `establish` opens each place on a high wide (1.8 s) unless its first view is already wide; `hero1` builds the reel's one
+  hero finer (a clock: turned brass, a painted dial, a ticking second hand, ~27k triangles) with its own key and rim light on
+  only through its insert; `jobs` dresses the crowd in uniforms (`CROWDS.uniforms`, every look still from the fits table);
+  `hook` gives the first line the reel's hero and opens on a close of it. The void pass now also counts the objects and
+  meshes in view per frame (`objs` in `review/void.json`). Proof: `voidgate.mjs` (0 runs) and the objects per frame against
+  the draft without the layers, a strip of each place, the hero insert frames.
+- A/B layers (P1q A/B, opt-in with the world or hero layers): `tex` puts a textured CC0 model (Poly Haven, its own base-colour
+  photo kept; `assets/props-tex/`, imported by `tools/run/import_props_tex.py` from the tracked `list.json`, CC0 only, each file
+  <= 400 KB) in place of each flat catalog prop, dress.js piece or clutter.js small thing its row names (`kit/props/textured.js`:
+  scaled to the height of what it replaces, the flat one kept when that needs over 2x or under 0.4x; the random draws stay the
+  same, so the layout does not move). `unify` makes the reel one world: every outdoor place is part of one city at one hour (the
+  same brick-and-stone towers `ARCH` behind the park, round the street and as the wrecked shells; one golden-hour sky `ONE_SKY`; a
+  park of broadleaf trees instead of a forest and green ridges) and every place takes one palette (`LOOKS_ONE`: 0.9 of the film's
+  shade, lit, sky, ground, haze, fill and shadow, one saturation), keeping its own key. Proof: `voidgate.mjs` on the draft, a strip
+  of each place beside the draft without the layer, `test/unit/oneline.test.mjs` (no layer = byte for byte the same files).

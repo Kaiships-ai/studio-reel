@@ -1,0 +1,2013 @@
+{
+ "film": "rick-remix",
+ "ref": "refs/ref-VS1Z_Q-Klt8.mp4 frames 0-1799",
+ "measure": "tools/score.py",
+ "summary": {
+  "shots": 23,
+  "ssim_mean": 0.399,
+  "cut_abs_error_mean_f": 0.82,
+  "mp4": "films/rick-remix/renders/final_720.mp4"
+ },
+ "shots": [
+  {
+   "id": "SH010",
+   "score": {
+    "ssim": {
+     "a": 0.373,
+     "m": 0.364,
+     "z": 0.403
+    },
+    "ssim_mean": 0.38,
+    "luma": {
+     "rick_mean": 109.3,
+     "ours_mean": 100.5,
+     "mean_diff": -8.8,
+     "rick_spread": 49.7,
+     "ours_spread": 47.7,
+     "spread_diff": -2.0
+    },
+    "chroma": {
+     "rick": 17.2,
+     "ours": 17.1,
+     "diff": -0.1
+    },
+    "cam_px_per_f_720": {
+     "rick": 1.43,
+     "ours": 1.18,
+     "diff": -0.26
+    },
+    "cut": {
+     "sheet_f0": 0,
+     "error_f": 0
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.385,
+     "cut_error_f": 0
+    },
+    "v4": {
+     "ssim_mean": 0.385,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.385,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.385,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.385,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.38,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: topknot cap with a gold pin (kit/cast/hats.js HAT_KINDS has police, pilot, scrub, hard, toque; used extras.js bun at the back)",
+    "kit thi\u1ebfu: robe with a sash (wardrobe dress:<colour> is a dotted dress, no sash layer)",
+    "kit thi\u1ebfu: sculpted gold dragon head and toad statue (built from spheres and cones in set.js)",
+    "kit thi\u1ebfu: ornate throne-hall dressing (rose window, carved columns, patterned curtains): the hall is boxes and cylinders, flat red",
+    "l\u00e0m sai: inventor smaller and further left than rick; his hand never touches the dragon (no hand target on a film prop)"
+   ]
+  },
+  {
+   "id": "SH020",
+   "score": {
+    "ssim": {
+     "a": 0.455,
+     "m": 0.454,
+     "z": 0.462
+    },
+    "ssim_mean": 0.457,
+    "luma": {
+     "rick_mean": 133.1,
+     "ours_mean": 102.5,
+     "mean_diff": -30.7,
+     "rick_spread": 49.4,
+     "ours_spread": 40.4,
+     "spread_diff": -8.9
+    },
+    "chroma": {
+     "rick": 24.1,
+     "ours": 20.1,
+     "diff": -4.0
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.78,
+     "ours": 1.06,
+     "diff": 0.28
+    },
+    "cut": {
+     "sheet_f0": 25,
+     "rick_cross": 26,
+     "ours_cross": 25,
+     "error_f": -1,
+     "window": [
+      19,
+      31
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.38,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.463,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.44,
+     "cut_error_f": -1
+    },
+    "v5": {
+     "ssim_mean": 0.44,
+     "cut_error_f": -1
+    },
+    "v6": {
+     "ssim_mean": 0.44,
+     "cut_error_f": -1
+    },
+    "v7": {
+     "ssim_mean": 0.458,
+     "cut_error_f": -1
+    },
+    "final": {
+     "ssim_mean": 0.457,
+     "cut_error_f": -1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)",
+    "acts.js: inventor keyed off screen 23-91 (rick cheats him out of the insert and the reverse)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: sculpted dragon head (ours is a gold ellipsoid with a cone snout: SSIM limited by shape)",
+    "kit thi\u1ebfu: brazier fire with flames under the CU (only glow spheres)",
+    "l\u00e0m sai: the dragon is seen from the front-left, rick sees it in profile"
+   ],
+   "conflicts": {
+    "C1": {
+     "cut (A: keep the 1 s insert)": 0.44,
+     "nocut (B: no insert, longer take)": 0.363,
+     "winner": "cut"
+    },
+    "C2": {
+     "85 mm (A kit, AP-04)": 0.457,
+     "50 mm (kit snap)": 0.44,
+     "40 mm (C oneline CU)": 0.432,
+     "winner": "85 mm"
+    }
+   }
+  },
+  {
+   "id": "SH030",
+   "score": {
+    "ssim": {
+     "a": 0.372,
+     "m": 0.35,
+     "z": 0.348
+    },
+    "ssim_mean": 0.357,
+    "luma": {
+     "rick_mean": 103.3,
+     "ours_mean": 90.4,
+     "mean_diff": -12.9,
+     "rick_spread": 40.6,
+     "ours_spread": 41.4,
+     "spread_diff": 0.9
+    },
+    "chroma": {
+     "rick": 21.3,
+     "ours": 25.3,
+     "diff": 4.0
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.11,
+     "ours": 0.06,
+     "diff": -0.05
+    },
+    "cut": {
+     "sheet_f0": 67,
+     "rick_cross": 61,
+     "ours_cross": 62,
+     "error_f": 1,
+     "window": [
+      58,
+      77
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.356,
+     "cut_error_f": 6
+    },
+    "v3": {
+     "ssim_mean": 0.358,
+     "cut_error_f": 6
+    },
+    "v4": {
+     "ssim_mean": 0.358,
+     "cut_error_f": 6
+    },
+    "v5": {
+     "ssim_mean": 0.358,
+     "cut_error_f": 6
+    },
+    "v6": {
+     "ssim_mean": 0.358,
+     "cut_error_f": 6
+    },
+    "v7": {
+     "ssim_mean": 0.358,
+     "cut_error_f": 1
+    },
+    "final": {
+     "ssim_mean": 0.357,
+     "cut_error_f": 1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: guard armour and red-plumed cap (used shirt:work:silver, skirt:red, cap:police)",
+    "kit thi\u1ebfu: emperor's flat bead crown (used toon hair crop, no hat)",
+    "l\u00e0m sai: lid fills less of the frame; throne figures smaller"
+   ]
+  },
+  {
+   "id": "SH040",
+   "score": {
+    "ssim": {
+     "a": 0.367,
+     "m": 0.371,
+     "z": 0.361
+    },
+    "ssim_mean": 0.366,
+    "luma": {
+     "rick_mean": 99.5,
+     "ours_mean": 100.3,
+     "mean_diff": 0.8,
+     "rick_spread": 49.4,
+     "ours_spread": 49.7,
+     "spread_diff": 0.3
+    },
+    "chroma": {
+     "rick": 14.3,
+     "ours": 17.7,
+     "diff": 3.5
+    },
+    "cam_px_per_f_720": {
+     "rick": 2.1,
+     "ours": 0.92,
+     "diff": -1.18
+    },
+    "cut": {
+     "sheet_f0": 92,
+     "rick_cross": 92,
+     "ours_cross": 92,
+     "error_f": 0,
+     "window": [
+      89,
+      95
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.38,
+     "cut_error_f": 0
+    },
+    "v3": {
+     "ssim_mean": 0.373,
+     "cut_error_f": 0
+    },
+    "v4": {
+     "ssim_mean": 0.369,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.369,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.369,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.369,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.366,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: speed lines on the 141-149 zoom (no overlay kind draws speed lines)",
+    "kit thi\u1ebfu: sweat drop that holds through the push (face mark only)",
+    "l\u00e0m sai: the push lands on a closer MCU than rick"
+   ]
+  },
+  {
+   "id": "SH050",
+   "score": {
+    "ssim": {
+     "a": 0.374,
+     "m": 0.237,
+     "z": 0.228
+    },
+    "ssim_mean": 0.28,
+    "luma": {
+     "rick_mean": 90.1,
+     "ours_mean": 91.8,
+     "mean_diff": 1.8,
+     "rick_spread": 53.8,
+     "ours_spread": 48.2,
+     "spread_diff": -5.5
+    },
+    "chroma": {
+     "rick": 28.1,
+     "ours": 33.9,
+     "diff": 5.8
+    },
+    "cam_px_per_f_720": {
+     "rick": 2.8,
+     "ours": 2.69,
+     "diff": -0.11
+    },
+    "cut": {
+     "sheet_f0": 160,
+     "rick_cross": 164,
+     "ours_cross": 164,
+     "error_f": 0,
+     "window": [
+      154,
+      169
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.271,
+     "cut_error_f": -3
+    },
+    "v3": {
+     "ssim_mean": 0.254,
+     "cut_error_f": -2
+    },
+    "v4": {
+     "ssim_mean": 0.27,
+     "cut_error_f": -3
+    },
+    "v5": {
+     "ssim_mean": 0.27,
+     "cut_error_f": -3
+    },
+    "v6": {
+     "ssim_mean": 0.27,
+     "cut_error_f": -3
+    },
+    "v7": {
+     "ssim_mean": 0.282,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.28,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "l\u00e0m sai: guards cut at the frame edge, rick shows both whole",
+    "kit thi\u1ebfu: lean-on-each-other laugh (no two-person contact pose; hand keys only)",
+    "kit thi\u1ebfu: throne back pattern (flat red slab)"
+   ],
+   "conflicts": {
+    "C3": {
+     "whip (A cut grammar)": 0.281,
+     "fly (B one glide, 30 f)": 0.239,
+     "cut_error_f": {
+      "whip": 0,
+      "fly": 5
+     },
+     "winner": "whip"
+    }
+   }
+  },
+  {
+   "id": "SH060",
+   "score": {
+    "ssim": {
+     "a": 0.29,
+     "m": 0.297,
+     "z": 0.485
+    },
+    "ssim_mean": 0.357,
+    "luma": {
+     "rick_mean": 77.9,
+     "ours_mean": 93.4,
+     "mean_diff": 15.5,
+     "rick_spread": 43.1,
+     "ours_spread": 45.4,
+     "spread_diff": 2.3
+    },
+    "chroma": {
+     "rick": 15.7,
+     "ours": 18.4,
+     "diff": 2.7
+    },
+    "cam_px_per_f_720": {
+     "rick": 6.16,
+     "ours": 1.27,
+     "diff": -4.89
+    },
+    "cut": {
+     "sheet_f0": 224,
+     "rick_cross": 225,
+     "ours_cross": 224,
+     "error_f": -1,
+     "window": [
+      218,
+      232
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.351,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.36,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.359,
+     "cut_error_f": -1
+    },
+    "v5": {
+     "ssim_mean": 0.359,
+     "cut_error_f": -1
+    },
+    "v6": {
+     "ssim_mean": 0.359,
+     "cut_error_f": -1
+    },
+    "v7": {
+     "ssim_mean": 0.359,
+     "cut_error_f": -1
+    },
+    "final": {
+     "ssim_mean": 0.357,
+     "cut_error_f": -1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: 8 sculpted gold dragons + frogs (code-built)",
+    "kit thi\u1ebfu: long hall depth with torches and banners (shorter hall, flat columns)",
+    "l\u00e0m sai: the dolly runs slower than rick (measured 1.2 vs 6.2 px/f)"
+   ]
+  },
+  {
+   "id": "SH070",
+   "score": {
+    "ssim": {
+     "a": 0.417,
+     "m": 0.199,
+     "z": 0.435
+    },
+    "ssim_mean": 0.35,
+    "luma": {
+     "rick_mean": 157.6,
+     "ours_mean": 141.5,
+     "mean_diff": -16.1,
+     "rick_spread": 58.3,
+     "ours_spread": 68.1,
+     "spread_diff": 9.7
+    },
+    "chroma": {
+     "rick": 18.1,
+     "ours": 17.5,
+     "diff": -0.5
+    },
+    "cam_px_per_f_720": {
+     "rick": 6.2,
+     "ours": 0.76,
+     "diff": -5.45
+    },
+    "cut": {
+     "sheet_f0": 406,
+     "rick_cross": 407,
+     "ours_cross": 407,
+     "error_f": 0,
+     "window": [
+      398,
+      416
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.353,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.353,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.352,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.352,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.352,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.352,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.35,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: crowd army of figures (instanced boxes with helmets stand in)",
+    "kit thi\u1ebfu: painted city and mountain backdrop (boxes and cones)",
+    "l\u00e0m sai: crane up reads as a pull back; rick 6.2 px/f, ours 0.7"
+   ]
+  },
+  {
+   "id": "SH080",
+   "score": {
+    "ssim": {
+     "a": 0.264,
+     "m": 0.27,
+     "z": 0.547
+    },
+    "ssim_mean": 0.36,
+    "luma": {
+     "rick_mean": 96.2,
+     "ours_mean": 85.1,
+     "mean_diff": -11.1,
+     "rick_spread": 49.9,
+     "ours_spread": 45.9,
+     "spread_diff": -4.1
+    },
+    "chroma": {
+     "rick": 15.1,
+     "ours": 21.3,
+     "diff": 6.2
+    },
+    "cam_px_per_f_720": {
+     "rick": 1.06,
+     "ours": 0.13,
+     "diff": -0.93
+    },
+    "cut": {
+     "sheet_f0": 536,
+     "rick_cross": 536,
+     "ours_cross": 536,
+     "error_f": 0,
+     "window": [
+      530,
+      544
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.362,
+     "cut_error_f": 0
+    },
+    "v3": {
+     "ssim_mean": 0.359,
+     "cut_error_f": 0
+    },
+    "v4": {
+     "ssim_mean": 0.362,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.362,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.362,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.362,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.36,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: frog statue with a gold ball (code-built)",
+    "l\u00e0m sai: no guard far right in green"
+   ]
+  },
+  {
+   "id": "SH090",
+   "score": {
+    "ssim": {
+     "a": 0.405,
+     "m": 0.308,
+     "z": 0.288
+    },
+    "ssim_mean": 0.334,
+    "luma": {
+     "rick_mean": 86.7,
+     "ours_mean": 96.6,
+     "mean_diff": 9.9,
+     "rick_spread": 52.3,
+     "ours_spread": 61.5,
+     "spread_diff": 9.2
+    },
+    "chroma": {
+     "rick": 30.7,
+     "ours": 33.9,
+     "diff": 3.2
+    },
+    "cam_px_per_f_720": {
+     "rick": 6.45,
+     "ours": 6.8,
+     "diff": 0.35
+    },
+    "cut": {
+     "sheet_f0": 613,
+     "rick_cross": 613,
+     "ours_cross": 614,
+     "error_f": 1,
+     "window": [
+      607,
+      621
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.349,
+     "cut_error_f": 1
+    },
+    "v3": {
+     "ssim_mean": 0.35,
+     "cut_error_f": 1
+    },
+    "v4": {
+     "ssim_mean": 0.332,
+     "cut_error_f": 1
+    },
+    "v5": {
+     "ssim_mean": 0.332,
+     "cut_error_f": 1
+    },
+    "v6": {
+     "ssim_mean": 0.332,
+     "cut_error_f": 1
+    },
+    "v7": {
+     "ssim_mean": 0.332,
+     "cut_error_f": 1
+    },
+    "final": {
+     "ssim_mean": 0.334,
+     "cut_error_f": 1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: reflection in a wine bowl (no mirror or reflective liquid prop; the shot opens on a face CU instead)",
+    "kit thi\u1ebfu: a usable cup: handprops.js BUILD has cup, but the fits table has no hand|cup row (kit/README.md: untested stops a film), so person({ prop: cup }) refuses it"
+   ]
+  },
+  {
+   "id": "SH100",
+   "score": {
+    "ssim": {
+     "a": 0.344,
+     "m": 0.357,
+     "z": 0.362
+    },
+    "ssim_mean": 0.354,
+    "luma": {
+     "rick_mean": 95.0,
+     "ours_mean": 100.9,
+     "mean_diff": 5.9,
+     "rick_spread": 53.1,
+     "ours_spread": 55.4,
+     "spread_diff": 2.3
+    },
+    "chroma": {
+     "rick": 20.3,
+     "ours": 19.7,
+     "diff": -0.6
+    },
+    "cam_px_per_f_720": {
+     "rick": 1.95,
+     "ours": 0.32,
+     "diff": -1.62
+    },
+    "cut": {
+     "sheet_f0": 676,
+     "rick_cross": 677,
+     "ours_cross": 676,
+     "error_f": -1,
+     "window": [
+      668,
+      684
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.342,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.342,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.323,
+     "cut_error_f": -1
+    },
+    "v5": {
+     "ssim_mean": 0.354,
+     "cut_error_f": -1
+    },
+    "v6": {
+     "ssim_mean": 0.354,
+     "cut_error_f": -1
+    },
+    "v7": {
+     "ssim_mean": 0.354,
+     "cut_error_f": -1
+    },
+    "final": {
+     "ssim_mean": 0.354,
+     "cut_error_f": -1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: banquet props (roast, goblets) and a bench a figure falls off (no fall-off-seat clip; hand keys lean back)",
+    "kit thi\u1ebfu: posture sit on a film bench without a seat-height match (figures float or sink a little)"
+   ]
+  },
+  {
+   "id": "SH110",
+   "score": {
+    "ssim": {
+     "a": 0.273,
+     "m": 0.276,
+     "z": 0.276
+    },
+    "ssim_mean": 0.275,
+    "luma": {
+     "rick_mean": 78.7,
+     "ours_mean": 74.5,
+     "mean_diff": -4.2,
+     "rick_spread": 49.6,
+     "ours_spread": 39.0,
+     "spread_diff": -10.7
+    },
+    "chroma": {
+     "rick": 29.9,
+     "ours": 33.7,
+     "diff": 3.8
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.68,
+     "ours": 0.63,
+     "diff": -0.05
+    },
+    "cut": {
+     "sheet_f0": 722,
+     "rick_cross": 723,
+     "ours_cross": 722,
+     "error_f": -1,
+     "window": [
+      717,
+      729
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.265,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.271,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.276,
+     "cut_error_f": -1
+    },
+    "v5": {
+     "ssim_mean": 0.276,
+     "cut_error_f": -1
+    },
+    "v6": {
+     "ssim_mean": 0.276,
+     "cut_error_f": -1
+    },
+    "v7": {
+     "ssim_mean": 0.276,
+     "cut_error_f": -1
+    },
+    "final": {
+     "ssim_mean": 0.275,
+     "cut_error_f": -1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: emperor crown (see SH030)",
+    "l\u00e0m sai: throne and curtains fill more of the frame than rick"
+   ]
+  },
+  {
+   "id": "SH120",
+   "score": {
+    "ssim": {
+     "a": 0.28,
+     "m": 0.302,
+     "z": 0.286
+    },
+    "ssim_mean": 0.289,
+    "luma": {
+     "rick_mean": 152.6,
+     "ours_mean": 166.9,
+     "mean_diff": 14.3,
+     "rick_spread": 44.4,
+     "ours_spread": 45.4,
+     "spread_diff": 1.0
+    },
+    "chroma": {
+     "rick": 26.9,
+     "ours": 27.8,
+     "diff": 0.9
+    },
+    "cam_px_per_f_720": {
+     "rick": 2.25,
+     "ours": 0.07,
+     "diff": -2.18
+    },
+    "cut": {
+     "sheet_f0": 806,
+     "rick_cross": 807,
+     "ours_cross": 806,
+     "error_f": -1,
+     "window": [
+      801,
+      815
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.281,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.299,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.289,
+     "cut_error_f": -1
+    },
+    "v5": {
+     "ssim_mean": 0.289,
+     "cut_error_f": -1
+    },
+    "v6": {
+     "ssim_mean": 0.289,
+     "cut_error_f": -1
+    },
+    "v7": {
+     "ssim_mean": 0.289,
+     "cut_error_f": -1
+    },
+    "final": {
+     "ssim_mean": 0.289,
+     "cut_error_f": -1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: the jar rolling on a wagon through the gate (no rolling prop kind; jar left out)",
+    "kit thi\u1ebfu: a throw-out action (inventor shoved by guards): no shove clip",
+    "kit thi\u1ebfu: market stall props with goods (boxes and spheres)"
+   ]
+  },
+  {
+   "id": "SH130",
+   "score": {
+    "ssim": {
+     "a": 0.699,
+     "m": 0.706,
+     "z": 0.672
+    },
+    "ssim_mean": 0.692,
+    "luma": {
+     "rick_mean": 136.1,
+     "ours_mean": 125.1,
+     "mean_diff": -11.1,
+     "rick_spread": 80.3,
+     "ours_spread": 71.7,
+     "spread_diff": -8.6
+    },
+    "chroma": {
+     "rick": 36.2,
+     "ours": 31.0,
+     "diff": -5.2
+    },
+    "cam_px_per_f_720": {
+     "rick": 4.09,
+     "ours": 1.55,
+     "diff": -2.54
+    },
+    "cut": {
+     "sheet_f0": 892,
+     "rick_cross": 892,
+     "ours_cross": 892,
+     "error_f": 0,
+     "window": [
+      885,
+      900
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.696,
+     "cut_error_f": 0
+    },
+    "v3": {
+     "ssim_mean": 0.693,
+     "cut_error_f": 0
+    },
+    "v4": {
+     "ssim_mean": 0.692,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.692,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.692,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.692,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.692,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: walk on a slope (feet follow flat ground; figure stands on a tilted slab)",
+    "kit thi\u1ebfu: rope from the hand to the cart",
+    "l\u00e0m sai: the pull is a key slide; kit/compat.json holds Move_Walk_Fwd_Loop in a dress as accepted (clip|adult/g1/dress), unused"
+   ]
+  },
+  {
+   "id": "SH140",
+   "score": {
+    "ssim": {
+     "a": 0.344,
+     "m": 0.34,
+     "z": 0.334
+    },
+    "ssim_mean": 0.339,
+    "luma": {
+     "rick_mean": 128.7,
+     "ours_mean": 149.8,
+     "mean_diff": 21.1,
+     "rick_spread": 46.4,
+     "ours_spread": 56.5,
+     "spread_diff": 10.1
+    },
+    "chroma": {
+     "rick": 41.0,
+     "ours": 33.0,
+     "diff": -8.0
+    },
+    "cam_px_per_f_720": {
+     "rick": 1.37,
+     "ours": 0.04,
+     "diff": -1.33
+    },
+    "cut": {
+     "sheet_f0": 956,
+     "rick_cross": 956,
+     "ours_cross": 956,
+     "error_f": 0,
+     "window": [
+      949,
+      965
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.318,
+     "cut_error_f": 0
+    },
+    "v3": {
+     "ssim_mean": 0.328,
+     "cut_error_f": 0
+    },
+    "v4": {
+     "ssim_mean": 0.339,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.332,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.339,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.339,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.339,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: campfire with flames, a cooking pot over it (glow spheres)",
+    "kit thi\u1ebfu: painted pink castle on a hill (boxes)",
+    "l\u00e0m sai: sit posture on the ground reads as a stand"
+   ]
+  },
+  {
+   "id": "SH150",
+   "score": {
+    "ssim": {
+     "a": 0.355,
+     "m": 0.397,
+     "z": 0.436
+    },
+    "ssim_mean": 0.396,
+    "luma": {
+     "rick_mean": 82.5,
+     "ours_mean": 86.2,
+     "mean_diff": 3.7,
+     "rick_spread": 42.3,
+     "ours_spread": 54.0,
+     "spread_diff": 11.8
+    },
+    "chroma": {
+     "rick": 44.0,
+     "ours": 31.4,
+     "diff": -12.6
+    },
+    "cam_px_per_f_720": {
+     "rick": 4.19,
+     "ours": 3.95,
+     "diff": -0.24
+    },
+    "cut": {
+     "sheet_f0": 992,
+     "rick_cross": 993,
+     "ours_cross": 993,
+     "error_f": 0,
+     "window": [
+      986,
+      1000
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.354,
+     "cut_error_f": 0
+    },
+    "v3": {
+     "ssim_mean": 0.357,
+     "cut_error_f": 0
+    },
+    "v4": {
+     "ssim_mean": 0.398,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.399,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.399,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.399,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.396,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: Z sleep marks + waking take timing on a seated figure",
+    "kit thi\u1ebfu: moonlit night look preset (night() in acts.js lifts city look)",
+    "l\u00e0m sai: the count of dropped balls is not shown"
+   ]
+  },
+  {
+   "id": "SH160",
+   "score": {
+    "ssim": {
+     "a": 0.22,
+     "m": 0.185,
+     "z": 0.242
+    },
+    "ssim_mean": 0.216,
+    "luma": {
+     "rick_mean": 87.7,
+     "ours_mean": 84.9,
+     "mean_diff": -2.9,
+     "rick_spread": 37.9,
+     "ours_spread": 26.7,
+     "spread_diff": -11.3
+    },
+    "chroma": {
+     "rick": 24.9,
+     "ours": 30.4,
+     "diff": 5.4
+    },
+    "cam_px_per_f_720": {
+     "rick": 1.99,
+     "ours": 1.1,
+     "diff": -0.89
+    },
+    "cut": {
+     "sheet_f0": 1118,
+     "rick_cross": 1118,
+     "ours_cross": 1118,
+     "error_f": 0,
+     "window": [
+      1112,
+      1125
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.133,
+     "cut_error_f": 0
+    },
+    "v3": {
+     "ssim_mean": 0.133,
+     "cut_error_f": 0
+    },
+    "v4": {
+     "ssim_mean": 0.231,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.23,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.231,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.231,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.216,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: a run in a dress: clip|adult/g1/dress|Move_Run_Fwd_Loop is blocked in kit/compat.json (slide on keys)",
+    "kit thi\u1ebfu: lit night city seen through the bars (dark boxes)",
+    "l\u00e0m sai: the face never fills the bars"
+   ]
+  },
+  {
+   "id": "SH170",
+   "score": {
+    "ssim": {
+     "a": 0.394,
+     "m": 0.359,
+     "z": 0.372
+    },
+    "ssim_mean": 0.375,
+    "luma": {
+     "rick_mean": 94.3,
+     "ours_mean": 62.8,
+     "mean_diff": -31.5,
+     "rick_spread": 36.6,
+     "ours_spread": 37.9,
+     "spread_diff": 1.3
+    },
+    "chroma": {
+     "rick": 39.4,
+     "ours": 30.9,
+     "diff": -8.5
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.18,
+     "ours": 0.0,
+     "diff": -0.18
+    },
+    "cut": {
+     "sheet_f0": 1214,
+     "rick_cross": 1215,
+     "ours_cross": 1214,
+     "error_f": -1,
+     "window": [
+      1209,
+      1222
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.278,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.26,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.376,
+     "cut_error_f": -1
+    },
+    "v5": {
+     "ssim_mean": 0.365,
+     "cut_error_f": -1
+    },
+    "v6": {
+     "ssim_mean": 0.377,
+     "cut_error_f": -1
+    },
+    "v7": {
+     "ssim_mean": 0.377,
+     "cut_error_f": -1
+    },
+    "final": {
+     "ssim_mean": 0.375,
+     "cut_error_f": -1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: guard armour (see SH030)",
+    "kit thi\u1ebfu: high-angle battlement set (built from boxes)",
+    "l\u00e0m sai: near guard falls below the frame; rick has him big at lower right"
+   ]
+  },
+  {
+   "id": "SH180",
+   "score": {
+    "ssim": {
+     "a": 0.27,
+     "m": 0.261,
+     "z": 0.321
+    },
+    "ssim_mean": 0.284,
+    "luma": {
+     "rick_mean": 93.3,
+     "ours_mean": 42.5,
+     "mean_diff": -50.8,
+     "rick_spread": 40.1,
+     "ours_spread": 33.2,
+     "spread_diff": -6.8
+    },
+    "chroma": {
+     "rick": 35.9,
+     "ours": 38.2,
+     "diff": 2.4
+    },
+    "cam_px_per_f_720": {
+     "rick": 0.1,
+     "ours": 0.03,
+     "diff": -0.06
+    },
+    "cut": {
+     "sheet_f0": 1309,
+     "rick_cross": 1309,
+     "ours_cross": 1309,
+     "error_f": 0,
+     "window": [
+      1304,
+      1317
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.181,
+     "cut_error_f": 0
+    },
+    "v3": {
+     "ssim_mean": 0.192,
+     "cut_error_f": 0
+    },
+    "v4": {
+     "ssim_mean": 0.251,
+     "cut_error_f": 0
+    },
+    "v5": {
+     "ssim_mean": 0.283,
+     "cut_error_f": 0
+    },
+    "v6": {
+     "ssim_mean": 0.285,
+     "cut_error_f": 0
+    },
+    "v7": {
+     "ssim_mean": 0.285,
+     "cut_error_f": 0
+    },
+    "final": {
+     "ssim_mean": 0.284,
+     "cut_error_f": 0
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: a usable lantern: handprops.js BUILD has lantern, but hand|lantern|adult|hand is blocked in kit/compat.json",
+    "kit thi\u1ebfu: wet street glints (no puddle/reflection material in the kit)",
+    "l\u00e0m sai: rick is brighter blue (luma -51)"
+   ]
+  },
+  {
+   "id": "SH190",
+   "score": {
+    "ssim": {
+     "a": 0.356,
+     "m": 0.362,
+     "z": 0.381
+    },
+    "ssim_mean": 0.366,
+    "luma": {
+     "rick_mean": 153.5,
+     "ours_mean": 148.1,
+     "mean_diff": -5.4,
+     "rick_spread": 51.0,
+     "ours_spread": 55.5,
+     "spread_diff": 4.5
+    },
+    "chroma": {
+     "rick": 35.4,
+     "ours": 34.0,
+     "diff": -1.4
+    },
+    "cam_px_per_f_720": {
+     "rick": 1.31,
+     "ours": 0.03,
+     "diff": -1.28
+    },
+    "cut": {
+     "sheet_f0": 1381,
+     "rick_cross": 1382,
+     "ours_cross": 1381,
+     "error_f": -1,
+     "window": [
+      1375,
+      1391
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.359,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.357,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.367,
+     "cut_error_f": -1
+    },
+    "v5": {
+     "ssim_mean": 0.356,
+     "cut_error_f": -1
+    },
+    "v6": {
+     "ssim_mean": 0.367,
+     "cut_error_f": -1
+    },
+    "v7": {
+     "ssim_mean": 0.367,
+     "cut_error_f": -1
+    },
+    "final": {
+     "ssim_mean": 0.366,
+     "cut_error_f": -1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: smoke rising over the distant palace in the same shot (smoke only in SH200)",
+    "l\u00e0m sai: inventor not turning toward the city on screen"
+   ]
+  },
+  {
+   "id": "SH200",
+   "score": {
+    "ssim": {
+     "a": 0.585,
+     "m": 0.616,
+     "z": 0.689
+    },
+    "ssim_mean": 0.63,
+    "luma": {
+     "rick_mean": 187.6,
+     "ours_mean": 159.9,
+     "mean_diff": -27.8,
+     "rick_spread": 32.8,
+     "ours_spread": 49.3,
+     "spread_diff": 16.4
+    },
+    "chroma": {
+     "rick": 44.9,
+     "ours": 35.1,
+     "diff": -9.8
+    },
+    "cam_px_per_f_720": {
+     "rick": 7.77,
+     "ours": 5.41,
+     "diff": -2.36
+    },
+    "cut": {
+     "sheet_f0": 1421,
+     "rick_cross": 1421,
+     "ours_cross": 1418,
+     "error_f": -3,
+     "window": [
+      1416,
+      1428
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.575,
+     "cut_error_f": -1
+    },
+    "v3": {
+     "ssim_mean": 0.575,
+     "cut_error_f": -1
+    },
+    "v4": {
+     "ssim_mean": 0.628,
+     "cut_error_f": -3
+    },
+    "v5": {
+     "ssim_mean": 0.629,
+     "cut_error_f": -2
+    },
+    "v6": {
+     "ssim_mean": 0.629,
+     "cut_error_f": -3
+    },
+    "v7": {
+     "ssim_mean": 0.629,
+     "cut_error_f": -3
+    },
+    "final": {
+     "ssim_mean": 0.63,
+     "cut_error_f": -3
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)",
+    "styles/stick-man/kit/fx/physfx.js:385 smoke (column) via make + fire beat"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: building collapse effect (no collapse fx: physfx has fall/explosion, not a structure collapse)",
+    "kit thi\u1ebfu: soft smoke column (physfx smoke draws inked balls that read as balloons)",
+    "kit thi\u1ebfu: birds flying (flock exists but not used here)"
+   ]
+  },
+  {
+   "id": "SH210",
+   "score": {
+    "ssim": {
+     "a": 0.462,
+     "m": 0.427,
+     "z": 0.686
+    },
+    "ssim_mean": 0.525,
+    "luma": {
+     "rick_mean": 107.6,
+     "ours_mean": 120.9,
+     "mean_diff": 13.3,
+     "rick_spread": 45.2,
+     "ours_spread": 36.2,
+     "spread_diff": -9.0
+    },
+    "chroma": {
+     "rick": 22.5,
+     "ours": 13.4,
+     "diff": -9.1
+    },
+    "cam_px_per_f_720": {
+     "rick": 5.48,
+     "ours": 4.02,
+     "diff": -1.46
+    },
+    "cut": {
+     "sheet_f0": 1459,
+     "rick_cross": 1464,
+     "ours_cross": 1461,
+     "error_f": -3,
+     "window": [
+      1452,
+      1478
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.507,
+     "cut_error_f": -3
+    },
+    "v3": {
+     "ssim_mean": 0.507,
+     "cut_error_f": -3
+    },
+    "v4": {
+     "ssim_mean": 0.499,
+     "cut_error_f": -3
+    },
+    "v5": {
+     "ssim_mean": 0.524,
+     "cut_error_f": -2
+    },
+    "v6": {
+     "ssim_mean": 0.524,
+     "cut_error_f": -2
+    },
+    "v7": {
+     "ssim_mean": 0.524,
+     "cut_error_f": -2
+    },
+    "final": {
+     "ssim_mean": 0.525,
+     "cut_error_f": -3
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)",
+    "styles/stick-man/kit/fx/make.js:7 ao_anim (pendulum swings by frame)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: a mechanism kit (pendulum, levers, ring tracks): built in set.js",
+    "l\u00e0m sai: no rod nudge on screen"
+   ],
+   "conflicts": {
+    "C5": {
+     "moving long take (B)": 0.524,
+     "static hold (A violated)": 0.527,
+     "cam px/f rick 5.5": {
+      "move": 4.8,
+      "static": 0.0
+     },
+     "winner": "moving (SSIM tie within 0.003; camera speed decides)"
+    }
+   }
+  },
+  {
+   "id": "SH220",
+   "score": {
+    "ssim": {
+     "a": 0.52,
+     "m": 0.538,
+     "z": 0.505
+    },
+    "ssim_mean": 0.521,
+    "luma": {
+     "rick_mean": 123.7,
+     "ours_mean": 153.2,
+     "mean_diff": 29.4,
+     "rick_spread": 41.7,
+     "ours_spread": 50.7,
+     "spread_diff": 9.0
+    },
+    "chroma": {
+     "rick": 30.6,
+     "ours": 28.1,
+     "diff": -2.5
+    },
+    "cam_px_per_f_720": {
+     "rick": 3.16,
+     "ours": 0.19,
+     "diff": -2.98
+    },
+    "cut": {
+     "sheet_f0": 1667,
+     "rick_cross": 1665,
+     "ours_cross": 1667,
+     "error_f": 2,
+     "window": [
+      1661,
+      1673
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.505,
+     "cut_error_f": 2
+    },
+    "v3": {
+     "ssim_mean": 0.518,
+     "cut_error_f": 2
+    },
+    "v4": {
+     "ssim_mean": 0.52,
+     "cut_error_f": 2
+    },
+    "v5": {
+     "ssim_mean": 0.522,
+     "cut_error_f": 2
+    },
+    "v6": {
+     "ssim_mean": 0.52,
+     "cut_error_f": 2
+    },
+    "v7": {
+     "ssim_mean": 0.52,
+     "cut_error_f": 2
+    },
+    "final": {
+     "ssim_mean": 0.521,
+     "cut_error_f": 2
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: dragon jaw that snaps open and a ball that drops into the frog (no keyed jaw; static)",
+    "kit thi\u1ebfu: sculpted dragon (see SH020)"
+   ]
+  },
+  {
+   "id": "SH230",
+   "score": {
+    "ssim": {
+     "a": 0.808,
+     "m": 0.811,
+     "z": 0.407
+    },
+    "ssim_mean": 0.675,
+    "luma": {
+     "rick_mean": 172.3,
+     "ours_mean": 186.2,
+     "mean_diff": 13.9,
+     "rick_spread": 36.1,
+     "ours_spread": 39.4,
+     "spread_diff": 3.3
+    },
+    "chroma": {
+     "rick": 40.6,
+     "ours": 23.0,
+     "diff": -17.6
+    },
+    "cam_px_per_f_720": {
+     "rick": 8.55,
+     "ours": 2.22,
+     "diff": -6.33
+    },
+    "cut": {
+     "sheet_f0": 1751,
+     "rick_cross": 1751,
+     "ours_cross": 1752,
+     "error_f": 1,
+     "window": [
+      1745,
+      1759
+     ]
+    }
+   },
+   "tries": {
+    "v2": {
+     "ssim_mean": 0.687,
+     "cut_error_f": 2
+    },
+    "v3": {
+     "ssim_mean": 0.69,
+     "cut_error_f": 2
+    },
+    "v4": {
+     "ssim_mean": 0.676,
+     "cut_error_f": 1
+    },
+    "v5": {
+     "ssim_mean": 0.66,
+     "cut_error_f": 2
+    },
+    "v6": {
+     "ssim_mean": 0.676,
+     "cut_error_f": 1
+    },
+    "v7": {
+     "ssim_mean": 0.676,
+     "cut_error_f": 1
+    },
+    "final": {
+     "ssim_mean": 0.675,
+     "cut_error_f": 1
+    }
+   },
+   "used": [
+    "SK/REEL_DATA.md:180-187 direct shots (cam pos/aim/lens, cut kind, move <= 95 px/f at 720p)",
+    "styles/stick-man/kit/acting/director.js:6-21 cut | whip | dissolve | move inside a place",
+    "styles/stick-man/engine/play.js:993-998 act windows: a place change dissolves (n f centred on from) or whips",
+    "SK/PREPRO.md:62-68 lens kit 24/35/50/85/135 (every shot snapped to the nearest, framing kept: acts.js relens)",
+    "SK/REEL_DATA.md:110-128 anim keys (hold, key, expr, look)",
+    "SK/REEL_DATA.md:130-148 face timing classes",
+    "styles/stick-man/kit/film.js:1-16 person() through the fits table (films/rick-remix/cast.js)",
+    "styles/stick-man/docs/SETS.md:105-121 a film's own set on createKit (films/rick-remix/set.js)",
+    "styles/stick-man/kit/templates/worlds.js LOOKS_FILM (light, grade, haze per place)",
+    "gates run: tools/gates/cutgate.mjs --mp4 (C1, C2) on rick 0-60 s and on the remix; bible check via shot.mjs (no bible governs)"
+   ],
+   "gap": [
+    "kit thi\u1ebfu: rock slide down a mountain far away (no landslide fx)",
+    "kit thi\u1ebfu: painted mountain (a 7-sided cone)"
+   ]
+  }
+ ]
+}

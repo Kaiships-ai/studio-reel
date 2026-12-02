@@ -1,0 +1,52 @@
+{
+ "film": "rick-remix",
+ "ref": "refs/ref-VS1Z_Q-Klt8.mp4 frames 0-1799",
+ "measure": "tools/score.py",
+ "summary": {
+  "shots": 1,
+  "ssim_mean": 0.27,
+  "cut_abs_error_mean_f": null,
+  "mp4": "films/rick-remix/conflicts/c3-sh050-whip.mp4"
+ },
+ "shots": [
+  {
+   "id": "SH050",
+   "score": {
+    "ssim": {
+     "a": 0.342,
+     "m": 0.238,
+     "z": 0.231
+    },
+    "ssim_mean": 0.27,
+    "luma": {
+     "rick_mean": 90.1,
+     "ours_mean": 92.1,
+     "mean_diff": 2.0,
+     "rick_spread": 53.8,
+     "ours_spread": 48.5,
+     "spread_diff": -5.2
+    },
+    "chroma": {
+     "rick": 28.1,
+     "ours": 34.1,
+     "diff": 5.9
+    },
+    "cam_px_per_f_720": {
+     "rick": 2.8,
+     "ours": 2.47,
+     "diff": -0.33
+    },
+    "cut": {
+     "sheet_f0": 160,
+     "rick_cross": 164,
+     "ours_cross": 161,
+     "error_f": -3,
+     "window": [
+      154,
+      169
+     ]
+    }
+   }
+  }
+ ]
+}
