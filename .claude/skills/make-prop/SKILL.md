@@ -10,15 +10,15 @@ Station 3 of a missing prop (dev only): order line in, a pantry prop with its pr
 code it names; this file never repeats one. Work in a fresh worktree from `origin/main`; a prop lands by PR (an
 independent reviewer says CLEAN, CI green, ≤ 3 rounds).
 
-Where the pointers land: `assetdoctor.mjs`, `lib/propmeasure.mjs` and `dailies.mjs` with #256 / #260; the station files
-(`stations/breakdown.mjs`, `spec.mjs`, `accept.mjs`, `pantry.json`), `kit/props/hall/` and `kit/props/castle.js` with
-#253 / #254; `kit/props/craft/` with #258. Until those merge, read them on their branches.
+Paths: station files are `styles/stick-man/stations/` (on main); `assetdoctor.mjs` and `lib/propmeasure.mjs` are in
+`styles/stick-man/tools/gates/` (#256), `dailies.mjs` in `styles/stick-man/tools/run/` (#260); `kit/props/hall/`,
+`kit/props/castle.js` (#254) and `kit/props/craft/` (#258) are under `styles/stick-man/`; `projob.mjs` is the repo's
+`tools/run/projob.mjs`. Until those merge, read them on their branches.
 
 ## The bar
 
 - **Kai's eye**: the rick clip and Ep1 H2 V2.1 side by side, by eye. Hero props move the picture most: the sculpted gold
-  dragon head doubled its shots' blind score where a repaint barely moved (dev notes: memory `kai-taste-hero-props`,
-  SH020 3.0 to 6.33).
+  dragon head doubled its shots' blind score where a repaint barely moved (dev notes: memory `kai-taste-hero-props`).
 - **The machine**: `node styles/stick-man/tools/gates/assetdoctor.mjs <place/slug> --dailies <dir>` says PASS. Every
   condition there has a control that must fail (`--controls`); never loosen a limit to pass (`ledger.mjs`).
 - **Pantry only grows**: a prop is added, never edited for one film; a change to an approved prop is a new prop.
@@ -27,13 +27,13 @@ Where the pointers land: `assetdoctor.mjs`, `lib/propmeasure.mjs` and `dailies.m
 
 | # | Step | Do | Tool | Ends in |
 |---|---|---|---|---|
-| 1 | Analyse | Read the order line and its spec sheet: what the camera sees, how big on screen, held or set, which shots. Tier it: **hero** (fills a third of a frame or is held: sculpt + paint), **standard** (mid ground: shape + painted map), **background** (silhouette + one colour). | `stations/breakdown.mjs`, `stations/spec.mjs` (order and spec sheet); rick's frame of the shot | `brief.md` part 1: tier, size, shots, reference frame |
+| 1 | Analyse | Read the order line and its spec sheet: what the camera sees, how big on screen, held or set, which shots. Tier it: **hero** (fills a third of a frame or is held: sculpt + paint), **standard** (mid ground: shape + painted map), **background** (silhouette + one colour). | `styles/stick-man/stations/breakdown.mjs`, `spec.mjs` (order and spec sheet); rick's frame of the shot | `brief.md` part 1: tier, size, shots, reference frame |
 | 2 | Plan | Pick the path (table below). Find the height kind in `PROP_HEIGHT` and the front rule in `FRONT` / `NO_FRONT` (`kit/props/sizes.js`): a prop with no row there cannot pass, so add the row first: its own kind with the real thing's range and its source, never the `ANY_SIZE` kind. Budget: `BUDGET` in `tools/gates/lib/propmeasure.mjs`. | `kit/props/sizes.js`, `lib/propmeasure.mjs` | `brief.md` part 2: path, kind row, front rule, budget |
 | 3 | Brief | One page: name `<place>/<slug>`, size w x d x h m, palette sampled from rick's frame, the parts list (silhouette first, then breaks, then detail), done-when = assetdoctor PASS + dailies looked at beside the reference. | this file's art bible | `brief.md` complete, before any modelling |
 | 4 | Delegate | CODE: the craft library. BLENDER: skills `prop-artist`, `sculpting`, `hand-painted-style`, `asset-optimization`, `export-pipeline` (and `blender-director`'s references for MCP). | skills | the maker function or the .blend |
-| 5 | Make | CODE: a maker in `kit/props/<group>/` that builds a THREE group from `kit/props/craft/` helpers, spread into `BUILT` (`kit/props/built.js`). BLENDER: `get_addon_status`, `get_scene_info`, model, `look` at it, export to `films/kit-props-src/<id>/<id>.glb` (the importer's `--src`); a row in `assets/props/list.json` with that `id`, place, name, `size_m`, source, `source_url`, author and licence (our own model: `CC0 1.0`, author us: the importer refuses any licence not starting `CC0`); then, headless, `Blender -b --factory-startup --python styles/stick-man/tools/run/import_props.py -- --ids <id>` writes the kit .glb and the manifest (`styles/stick-man/docs/PROPS.md` § Add a prop). Never edit a .glb by hand. | `kit/props/craft/`, Blender MCP, `import_props.py` | the prop in `catalog()` |
-| 6 | Check | Static: `assetdoctor.mjs <place/slug>` (every condition but the dailies). Dailies: `dailies.mjs <place/slug>` on the Mac Pro (`tools/run/projob.mjs add --kind gpu`), then look at the stills beside rick's frame. Fix and repeat; after 3 failed rounds on one condition, rethink the approach, never the limit. | `assetdoctor.mjs`, `tools/run/dailies.mjs`, `projob.mjs` | `doctor.json` PASS, stills, mp4 |
-| 7 | Deliver | PR with the doctor table and the stills; the pantry line (`stations/pantry.json`) after the verdict; the proof page shows the stills at once, marked "chờ soát độc lập". | `gh`, `stations/accept.mjs` | PR + pantry line |
+| 5 | Make | CODE: a maker in `kit/props/<group>/` that builds a THREE group from `kit/props/craft/` helpers, spread into `BUILT` (`kit/props/built.js`). BLENDER: `get_addon_status`, `get_scene_info`, model, `look` at it, export to `films/kit-props-src/<id>/<id>.glb` (the importer's `--src`). Add a row to `styles/stick-man/assets/props/list.json`: `id`, `place`, `name` (the slug is made from it, lowercased and hyphenated), `size_m` (w x d x h in metres: the importer scales the model to it), `source`, `source_url`, `author`, `licence` (our own model: `CC0 1.0`, source and author us, `source_url` the PR; the importer refuses any licence not starting `CC0`). From the repo root, headless: `Blender -b --factory-startup --python styles/stick-man/tools/run/import_props.py -- --ids <id>`; it writes the kit .glb, `manifest.json` and `LICENSES.md` (`styles/stick-man/docs/PROPS.md` § Add a prop). A wrong turn, front or size is fixed in the importer's tables (`ROT`, `ORIENT`, `SIZE`, `BUDGET` in `import_props.py`), Never edit a .glb by hand. | `kit/props/craft/`, Blender MCP, `import_props.py` | the prop in `catalog()` |
+| 6 | Check | Static: `assetdoctor.mjs <place/slug>` (every condition but the dailies). Dailies: `node styles/stick-man/tools/run/dailies.mjs <place/slug>` on the Mac Pro (`tools/run/projob.mjs add --kind gpu`), then look at the stills beside rick's frame. Fix and repeat; after 3 failed rounds on one condition, rethink the approach, never the limit. | `assetdoctor.mjs`, `styles/stick-man/tools/run/dailies.mjs`, `tools/run/projob.mjs` | `doctor.json` PASS, stills, mp4 |
+| 7 | Deliver | PR with the doctor table and the stills; the pantry line (`styles/stick-man/stations/pantry.json`) after the verdict; the proof page shows the stills at once, marked "chờ soát độc lập". | `gh`, `styles/stick-man/stations/accept.mjs` | PR + pantry line |
 
 ## The craft library (`kit/props/craft/`, PR stacked on #254)
 
@@ -57,7 +57,7 @@ Read a maker that uses them before writing one: `kit/props/hall/sculpt.js` (frog
 |---|---|---|
 | Organic hero: a head, an animal, a statue, food | CODE: sculpt (signed distance + surface nets) and painted maps | dragon head, frog, lion, roast passed every machine check and lifted the blind read (allout A2, L2) |
 | Turned or cut: a jar, a pot, a goblet, a column, an arch, a window, a door | CODE: lathe and extrude, painted maps | hall jar, column, arcade, candelabrum (allout A2) |
-| Cloth that hangs: a banner, a curtain, a carpet | CODE: flat or folded sheet with a painted map | carpet PASS 6/6/6 (allout A2) |
+| Cloth that hangs: a banner, a curtain, a carpet | CODE: flat or folded sheet with a painted map | carpet, the one allout A2 line that passed acceptance |
 | Hard surface with many parts: a vehicle, a machine | BLENDER, or a CC0 model first | parts and bevels are cheaper in Blender; the importer clusters colours and decimates to the budget |
 | An everyday object any shop sells | the CC0 catalog first (`assets/props/list.json`, imported ones in `manifest.json`), else BLENDER | a new one is one list row |
 
