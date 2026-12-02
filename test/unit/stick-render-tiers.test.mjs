@@ -179,7 +179,7 @@ test('Mac Pro job: outputs stay in the episode, the plan syncs, pulls and copies
   assert.deepEqual(steps.map(s => s.what), ['pack', 'job', 'mkdir', 'send', 'start', 'wait', 'fetch', 'unpack']);
   assert.ok(by.pack.cmd.includes('--exclude=hm-ep01/renders'), 'the Pro keeps its own renders and cache sidecars');
   assert.ok(by.send.cmd.at(-1) === 'pro:stick-sync/hm-ep01-1/');
-  assert.deepEqual(by.start.cmd.slice(0, 7), ['orca', 'terminal', 'create', '--environment', 'mac-pro', '--worktree', 'path:/Users/kienbeovl/Desktop/kaiships/studio-reel']);
+  assert.deepEqual(by.start.cmd.slice(0, 7), ['orca', 'terminal', 'create', '--environment', 'mac-pro', '--worktree', 'path:/Users/kienbeovl/studio-reel-pro']);
   assert.match(by.start.cmd[by.start.cmd.indexOf('--command') + 1], /^git pull --ff-only -q origin main && node styles\/stick-man\/tools\/render\/pro\.mjs --remote \$HOME\/stick-sync\/hm-ep01-1; exit$/);
   assert.equal(by.job.json.kit, 'abc');
 });

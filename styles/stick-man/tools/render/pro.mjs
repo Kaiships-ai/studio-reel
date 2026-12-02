@@ -17,7 +17,7 @@ import { gitEnv } from './cache.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const SHOT = 'styles/stick-man/tools/render/shot.mjs', SELF = 'styles/stick-man/tools/render/pro.mjs';
-export const DEFAULTS = { env: 'mac-pro', host: 'pro', repo: '/Users/kienbeovl/Desktop/kaiships/studio-reel', 'timeout-min': 120, 'min-free-gb': 5 };
+export const DEFAULTS = { env: 'mac-pro', host: 'pro', repo: '/Users/kienbeovl/studio-reel-pro', 'timeout-min': 120, 'min-free-gb': 5 };
 const OUT_FLAGS = ['mp4', 'out', 'dbg', 'report', 'cues'];
 
 const flags = list => { const A = {}; for (let i = 0; i < list.length; i += 2) A[list[i].replace(/^--/, '')] = list[i + 1]; return A; };

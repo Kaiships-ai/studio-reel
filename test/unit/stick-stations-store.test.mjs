@@ -149,3 +149,16 @@ test('review 2 of #265: a kept flat piece still holds its sheet\'s width, measur
   assert.equal(forge(k => { box(kept, 0.02, 0.6); k.asset.sha256 = sha(kept); k.checks.find(c => c.name === 'licence').value.sha256 = sha(kept); }, kept), null, 'the kept rug swapped for one at half width');
   assert.equal(forge(k => { box(kept, 0.02, 1.2, 0.3); k.asset.sha256 = sha(kept); k.checks.find(c => c.name === 'licence').value.sha256 = sha(kept); }, kept), null, 'the kept rug swapped for one 240 x 60 cm: the narrower side is its width');
 });
+
+test('a kept version whose doctor.json says FAIL never counts, even re-hashed into its verdict and row (orchestrator mutant 02/12)', async () => {
+  const S = setup(); fs.writeFileSync(path.join(S.dailies, 'doctor.json'), JSON.stringify({ state: 'PASS' }));
+  const V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry, dailies: S.dailies, store: S.store });
+  assert.equal(V.state, 'PASS');
+  const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted), K = JSON.parse(fs.readFileSync(vf, 'utf8'));
+  assert.ok(K.doctor, 'the kept version holds the doctor.json');
+  assert.ok(passed(row, S.store), 'the control: the PASS doctor.json counts');
+  const df = path.resolve(ROOT, K.doctor.file);
+  fs.writeFileSync(df, JSON.stringify({ state: 'FAIL' }));
+  const k = structuredClone(K); k.doctor.sha256 = sha(df); fs.writeFileSync(vf, JSON.stringify(k));
+  assert.equal(passed({ ...row, sha256: sha(vf) }, S.store), null, 'doctor.json FAIL, every hash valid');
+});
