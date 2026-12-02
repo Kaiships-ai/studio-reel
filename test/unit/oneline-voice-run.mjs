@@ -42,6 +42,10 @@ function sandbox({ source, breakDirection }) {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'oneline-voice-'));
   for (const d of ['styles/stick-man/tools', 'styles/stick-man/formats']) fs.cpSync(path.join(ROOT, d), path.join(box, d), { recursive: true });
   fs.mkdirSync(path.join(box, 'kit')); fs.copyFileSync(path.join(ROOT, 'kit/env.mjs'), path.join(box, 'kit/env.mjs'));
+  // oneline-plan.mjs reads the kit through the style's `#kit/*` imports (#254): its package.json, and the kit and engine
+  // linked read-only (the run writes only under films/)
+  fs.copyFileSync(path.join(ROOT, 'styles/stick-man/package.json'), path.join(box, 'styles/stick-man/package.json'));
+  for (const d of ['kit', 'engine', 'motion-lib']) fs.symlinkSync(path.join(ROOT, 'styles/stick-man', d), path.join(box, 'styles/stick-man', d));
   const tpl = '.claude/skills/make-reel-stick-man/templates/status.json';   // new_film.mjs reads it
   fs.mkdirSync(path.dirname(path.join(box, tpl)), { recursive: true }); fs.copyFileSync(path.join(ROOT, tpl), path.join(box, tpl));
   fs.writeFileSync(path.join(box, RUN, 'oneline.mjs'), source);
