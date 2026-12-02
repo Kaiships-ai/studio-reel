@@ -130,3 +130,14 @@ test('--stations on refuses the world and hero layers before any work; dry and o
   for (const layer of ['world', 'hero']) { const r = go('--stations', 'on', '--layers', layer); assert.equal(r.status, 2); assert.match(r.stderr, /street set only/); }
   const dry = go('--stations', 'dry', '--layers', 'world'); assert.equal(dry.status, 2); assert.doesNotMatch(dry.stderr, /street set only/);   // the unknown format stops it, after the guard, before any work
 });
+
+test('the static assetdoctor leaves out only what needs dailies; any other miss or fail stops the prop', async () => {
+  const { staticDoctor } = await import('../../styles/stick-man/tools/run/oneline-stations.mjs');
+  const ok = { id: 'height', state: 'PASS', why: '1.54 m' }, na = { id: 'file', state: 'N/A', why: 'code-built' };
+  const hg = { id: 'handgrip', state: 'UNMEASURED', why: 'no dailies (--dailies <dir> with rows.jsonl)' }, val = { id: 'value', state: 'UNMEASURED', why: 'no dailies (--dailies <dir> with dailies.mp4)' };
+  assert.equal(staticDoctor({ results: [ok, na, hg, val] }).state, 'PASS');   // gd3-bullsb-0103's bull
+  assert.equal(staticDoctor({ results: [ok, hg, { id: 'front', state: 'FAIL', why: 'faces +y' }] }).state, 'FAIL');
+  assert.equal(staticDoctor({ results: [ok, { id: 'collide', state: 'UNMEASURED', why: 'no boxes' }] }).state, 'UNMEASURED');
+  assert.equal(staticDoctor({ results: [hg, val] }).state, 'UNMEASURED');   // nothing measured is never a pass
+  assert.equal(staticDoctor({ results: [] }).state, 'UNMEASURED');
+});

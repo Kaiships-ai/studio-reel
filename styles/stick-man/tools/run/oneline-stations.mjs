@@ -52,6 +52,16 @@ export function madePlan(plan, needs, made) {
     if (k && !plan.lines[i].must_show.some(q => q.name === k)) plan.lines[i].must_show.push({ kind: 'prop', name: k }); }
   return plan;
 }
+/** the static assetdoctor (before the prop has dailies): PASS when every condition passes or does not apply, the dailies ones
+ *  left out (handgrip, value: UNMEASURED with "no dailies"); the dailies station runs the doctor again with them, and there
+ *  they must pass (GĐ3 03/12: gd3-bullsb-0103 stopped a made bull here, on the two conditions only dailies can measure) */
+export function staticDoctor(V) {
+  const rest = (V.results || []).filter(x => !(x.state === 'UNMEASURED' && /no dailies/.test(x.why || '')));
+  const bad = rest.filter(x => x.state !== 'PASS' && x.state !== 'N/A'), wait = (V.results || []).length - rest.length;
+  if (!rest.length) return { state: 'UNMEASURED', note: 'no condition measured' };
+  if (bad.length) return { state: bad.some(x => x.state === 'FAIL') ? 'FAIL' : 'UNMEASURED', note: bad.map(x => `${x.id} ${x.state}: ${x.why}`).join('; ').slice(0, 300) };
+  return { state: 'PASS', note: `static: ${rest.length} conditions pass or N/A${wait ? `; ${wait} wait for the dailies` : ''}` };
+}
 export const needSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** a station storyboard from the run's plan and shot list: one shot per line, its promised props as the shot's props; a
  *  prop with a reference picture in refs/ (<need>_m.jpg, spec.mjs reads it) has it as the shot's panel */
@@ -148,9 +158,10 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       if (k.status !== 0) throw new Error(`make-prop ${l.id}: ${name} is not in the kit catalog after the maker: ${(k.stderr || '').trim().split('\n').at(-1)}`);
       r.state = 'PASS';
     });
-    await row('assetdoctor', l.id, async r => { const cmd = [path.join(GATES, 'assetdoctor.mjs'), name];
+    await row('assetdoctor', l.id, async r => { const cmd = [path.join(GATES, 'assetdoctor.mjs'), name, '--json', '1'];
       if (dry) return dryRow(r, ['node', ...cmd]);
-      const a = node(cmd, 300000); r.state = state(a.status); r.note = (a.stdout || '').trim().split('\n').at(-1);
+      const a = node(cmd, 300000); let V = null; try { V = JSON.parse(a.stdout); } catch { /* no verdict */ }
+      Object.assign(r, V ? staticDoctor(V) : { state: state(a.status), note: (a.stderr || a.stdout || '').trim().split('\n').at(-1) });
       if (r.state !== 'PASS') throw new Error(`assetdoctor ${name}: ${r.state}, the run stops (${r.note})`); });
     await row('dailies', l.id, async r => { const cmd = [path.join(RUN, 'dailies.mjs'), name, '--out', rel(D)];
       if (dry) return dryRow(r, ['node', ...cmd]);
