@@ -4,6 +4,8 @@
 // its transform, its material's parameters and every canvas draw call behind its textures (a recording canvas, as the
 // catalog test's stub but logging each call and property set). The fingerprints in test/fixtures/craft/hashes.json were
 // written on the commit named in it, before the move; a moved hash means a prop changed. CRAFT_WRITE=1 rewrites the file.
+// Every float is rounded to 1e-5 first (as look-fingerprint.mjs does): libm's sin, cos and pow differ in the last bits
+// between macOS and Linux, so exact bytes match only on one OS. Not seen: a change under 1e-5.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process';
@@ -12,8 +14,9 @@ import * as THREE from 'three';
 
 // a recording canvas: each canvas logs its calls and property sets in order; getImageData answers nothing (as the stub)
 const LOGS = [];
+const r5 = x => (typeof x === 'number' ? Math.round(x * 1e5) / 1e5 : typeof x === 'string' ? x.replace(/-?\d+\.\d+(e-?\d+)?/g, m => String(Math.round(+m * 1e5) / 1e5)) : x);
 function recCtx(log) {
-  const val = v => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean' || v == null ? v : v?.__rec ?? (v?.__canvas != null ? `cv${v.__canvas}` : String(v));
+  const val = v => typeof v === 'number' || typeof v === 'string' ? r5(v) : typeof v === 'boolean' || v == null ? v : v?.__rec ?? (v?.__canvas != null ? `cv${v.__canvas}` : String(v));
   return new Proxy({}, {
     get: (_, k) => {
       if (typeof k === 'symbol') return undefined;
@@ -41,17 +44,17 @@ const OP = await import(K + 'sets/outdoor-paint.js');
 
 const FIX = fileURLToPath(new URL('../fixtures/craft/hashes.json', import.meta.url));
 const sha = x => crypto.createHash('sha256').update(x).digest('hex');
-const bytes = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+const bytes = a => a instanceof Float32Array || a instanceof Float64Array ? JSON.stringify(Array.from(a, r5)) : Buffer.from(a.buffer, a.byteOffset, a.byteLength);
 const canvasHash = cv => cv?.__canvas != null ? sha(`${cv.width}x${cv.height}|${JSON.stringify(LOGS[cv.__canvas])}`) : String(cv);
 
 // a three object as plain data: textures by their canvas's draw log, colours and vectors by value; ids and versions left out
 const SKIP = new Set(['uuid', 'id', 'version', '_listeners', 'source', 'onBuild', 'pmremVersion', 'isRenderTargetTexture', 'updateRanges']);
 function plain(v, seen = new Set()) {
-  if (v == null || typeof v !== 'object') return typeof v === 'function' ? `fn:${sha(v.toString())}` : v;
+  if (v == null || typeof v !== 'object') return typeof v === 'function' ? `fn:${sha(v.toString())}` : r5(v);
   if (ArrayBuffer.isView(v)) return sha(bytes(v));
-  if (v.isTexture) return { tex: canvasHash(v.image), ...Object.fromEntries(['colorSpace', 'wrapS', 'wrapT', 'anisotropy', 'mapping', 'flipY', 'magFilter', 'minFilter', 'generateMipmaps'].map(k => [k, v[k]])), repeat: v.repeat.toArray(), offset: v.offset.toArray(), center: v.center.toArray(), rotation: v.rotation };
-  if (v.isColor) return ['c', v.r, v.g, v.b];
-  if (v.isVector2 || v.isVector3 || v.isVector4 || v.isMatrix3 || v.isMatrix4 || v.isQuaternion || v.isEuler) return v.toArray();
+  if (v.isTexture) return { tex: canvasHash(v.image), ...Object.fromEntries(['colorSpace', 'wrapS', 'wrapT', 'anisotropy', 'mapping', 'flipY', 'magFilter', 'minFilter', 'generateMipmaps'].map(k => [k, v[k]])), repeat: v.repeat.toArray().map(r5), offset: v.offset.toArray().map(r5), center: v.center.toArray().map(r5), rotation: r5(v.rotation) };
+  if (v.isColor) return ['c', r5(v.r), r5(v.g), r5(v.b)];
+  if (v.isVector2 || v.isVector3 || v.isVector4 || v.isMatrix3 || v.isMatrix4 || v.isQuaternion || v.isEuler) return v.toArray().map(r5);
   if (seen.has(v)) return '<cycle>'; seen.add(v);
   if (Array.isArray(v)) return v.map(x => plain(x, seen));
   const o = {}; for (const k of Object.keys(v).sort()) if (!SKIP.has(k) && !k.startsWith('_')) o[k] = plain(v[k], seen);
@@ -64,7 +67,7 @@ function geoData(g) {
 function objectHash(root) {
   root.updateMatrixWorld(true); const rows = [];
   root.traverse(o => {
-    const row = { type: o.type, name: o.name, m: o.matrixWorld.toArray(), vis: o.visible, cast: o.castShadow, recv: o.receiveShadow, order: o.renderOrder, ud: plain(o.userData) };
+    const row = { type: o.type, name: o.name, m: o.matrixWorld.toArray().map(r5), vis: o.visible, cast: o.castShadow, recv: o.receiveShadow, order: o.renderOrder, ud: plain(o.userData) };
     if (o.geometry) row.geo = geoData(o.geometry);
     if (o.material) row.mat = (Array.isArray(o.material) ? o.material : [o.material]).map(m => ({ type: m.type, ...plain(m) }));
     if (o.isInstancedMesh) row.inst = [o.count, sha(bytes(o.instanceMatrix.array)), o.instanceColor ? sha(bytes(o.instanceColor.array)) : null];
