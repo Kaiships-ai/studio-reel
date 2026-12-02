@@ -7,6 +7,12 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 
 ## Sub-features
 
+- Script-director scripts: `--script <script.json> [--auto]` takes a `.claude/skills/script-director` script instead of the
+  model call; `tools/run/scriptdirector-check.mjs` checks it with the same `validate` plus the style's measured bar and
+  source URLs, and refuses it unless `script-approved.json` holds its hash or `--auto` is passed.
+- Voice-director: script lines carry `delivery`, `emphasis`, `pause_before`, `parts`/`who` (`tools/run/voicedirect.mjs`;
+  `.claude/skills/voice-director`); `--voice-format` reads the tagged script with the format's voice (`voicetake.mjs`,
+  ElevenLabs, falls back to Gemini / Kokoro) and `voiceqa.mjs` measures the take (seconds, words heard, mood drops).
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
@@ -54,6 +60,8 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 ## Verify
 
 - `node --test test/unit/oneline-storyreel.test.mjs test/unit/scoreboard.test.mjs` (each story reel check has a control that fails).
+- `node --test test/unit/scriptdirector.test.mjs` (10 reference scripts pass, one control per check fails, flag-off hash).
+- `node --test test/unit/voicedirector.test.mjs` (bulls-r2 derives Kai's approved tagged text, a control per rule, mocked ElevenLabs).
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
 - A real run: `oneline.mjs "What if you were the last human on Earth ?" --format what-if`; look at `renders/contact.jpg`.
 - The template: the same with `--template h2 --size 360x640`, then `rickbar.py` on its mp4 with `--bar`.

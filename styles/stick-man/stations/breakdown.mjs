@@ -17,6 +17,7 @@ const GARMENT = /\b(cap|hat|crown|helmet|robe|sash|armou?r|skirt|plume|shirt|coa
 const LIGHTW = new Set(['light', 'backlit', 'sunset', 'sunrise', 'highlight', 'pool', 'glow', 'spot', 'key', 'fill', 'rim', 'backlight', 'sconce', 'lamp', 'lit', 'sun', 'moon', 'moonlight', 'daylight', 'sunlight', 'candlelight', 'medium', 'backdrop', 'bright',
   'catch', 'specular', 'amber', 'cooler', 'warmer', 'shadow']);
 const DIRW = new Set(['left', 'right', 'below', 'above', 'top', 'front', 'frontal', 'behind', 'side', 'centre', 'center', 'overhead', 'from', 'round', 'walker', 'gate', 'back', 'sky', 'carpet', 'red', 'gold', 'hall', 'scale', 'focus']);
+const SOURCE = new Set(['torch', 'lantern', 'candle', 'brazier', 'fire', 'lamp', 'sconce', 'fireplace', 'hearth', 'chandelier', 'candelabrum', 'neon', 'sign', 'screen', 'window', 'streetlight', 'bulb']);
 const GENERIC_LIGHT = /\b(key|fill|rim|sun|moon|moonlight|daylight|sunlight|backlit|backlight|frontal|front light|top-left|top-front|soft)\b/;
 // effects a shot's words call for: [name, pattern]
 const FXW = [['fire', /\b(flames?|fire|campfire|burning)\b/], ['smoke', /\bsmoke\b/], ['dust', /\bdust\b/], ['rain', /\brain\b/],
@@ -45,7 +46,12 @@ export function readBible(file) {
   }
   return { era: sec('One era'), place: sec('One place'), rules: (sec('One palette').split(/\n\s*\n/).find(p => p.startsWith('Rules:')) || '').replace(/\s*\n\s*/g, ' '), palette, shots };
 }
-export const eraOf = bible => /medieval|ancient|storybook|kingdom|castle|feudal|antique|victorian|roman|dynasty/i.test(`${bible.era} ${bible.place}`) ? 'period' : 'modern';
+// the bible's era: 'period', 'modern', or null when its words do not say (or say both); null holds the film (UNMEASURED)
+const PERIOD = /\b(medieval|ancient|storybook|kingdom|castle|feudal|antique|victorian|edwardian|georgian|regency|roman|greek|dynasty|edo|meiji|samurai|viking|renaissance|baroque|pharaoh\w*|egypt\w*|bronze age|iron age|stone age|prehistoric|tang|han|ming|qing|imperial|empire|colonial|old west|wild west|frontier|knights?|1[0-8]\d\ds?|1[0-9]th[- ]century)\b/i;
+const MODERN = /\b(modern|contemporary|present[- ]day|today|nowadays|19[3-9]\ds|20\d\ds?|office|suburb\w*|sci-?fi|future|futuristic)\b/i;
+// a word under 'no' is what the era is not: 'no modern props' says nothing modern
+export const eraOf = bible => { const t = (`${bible.era || ''}`.trim() ? bible.era : `${bible.place || ''}`).replace(/\b(no|not|never|without)\b[^.,;]*/gi, ' '), p = PERIOD.test(t), m = MODERN.test(t);
+  return p === m ? null : p ? 'period' : 'modern'; };
 
 // the needs of one shot: [{ cat, name, detail, hero, from }]
 export function needsOf(shot, bible) {
@@ -72,8 +78,9 @@ export function needsOf(shot, bible) {
   for (const h of out.filter(n => n.cat === 'handprop')) { const i = out.findIndex(n => n.cat === 'prop' && key(n.name) === key(h.name)); if (i >= 0) { h.detail.push(...out[i].detail); out.splice(i, 1); } }
   // lights: a generic light is the engine's key; a practical (torch pool, brazier highlight) needs its source object
   for (const [l, from] of [...splitTop(shot.light || '', ',').map(l => [l, 'storyboard']), ...B.light.map(l => [l, 'bible'])]) {
-    if (FXW.some(([, re]) => re.test(l))) continue;    // 'wet street glints' is an effect, read below
     const src = core(l).filter(w => !LIGHTW.has(w) && !DIRW.has(w));
+    // 'wet street glints' is an effect, read below; 'torch glow' is an effect with a source object that still needs ordering
+    if (FXW.some(([, re]) => re.test(l)) && !src.some(w => SOURCE.has(w))) continue;
     if (src.length) add('light', `${src.join(' ')} light`, [l], from, { practical: src.join(' ') });
     else if (GENERIC_LIGHT.test(l)) add('light', 'key light', [l], from, { generic: true });
   }
@@ -85,15 +92,33 @@ export function needsOf(shot, bible) {
   return out;
 }
 
+// the people a film declares: `const king = person(` or `person({ name: 'RR_KING'`, comments left out; each name's words
+export function castOf(src) {
+  const code = codeOf(src), out = new Set();
+  const names = [...code.matchAll(/\b(\w+)\s*=\s*person\s*\(/g), ...code.matchAll(/person\s*\(\s*\{\s*name\s*:\s*['"`]([^'"`]+)/g)].map(m => m[1]);
+  for (const n of names)
+    for (const w of n.split(/[_\W]+|(?<=[a-z])(?=[A-Z])/)) if (w) out.add(w.toLowerCase());
+  return out;
+}
+// code only: comments out, string contents out except a person({ name: '...' })
+const codeOf = src => src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, (m, q, i, all) =>
+  !q ? '' : /person\s*\(\s*\{\s*name\s*:\s*$/.test(all.slice(Math.max(0, i - 40), i)) ? m : q + q);
+
+const OBJECT = new Set(['prop', 'handprop']);
 // one need against the pantry -> { status, via, reason }
 export function resolve(need, pantry, era, filmSrc) {
   const nc = need.generic ? ['light'] : core(need.practical || need.name);
-  if (need.cat === 'cast') return new RegExp(`\\b${nc[nc.length - 1]}`, 'i').test(filmSrc) ? { status: 'film', via: 'film cast.js', reason: 'the film designs its own people (station 2 model sheet)' } : { status: 'missing', reason: 'no person of this name in the film' };
+  if (need.cat === 'cast') return castOf(filmSrc).has(nc[nc.length - 1].toLowerCase()) ? { status: 'film', via: 'film cast.js', reason: 'the film designs its own people (station 2 model sheet)' } : { status: 'missing', reason: 'no person of this name in the film' };
   const cats = { prop: ['prop'], set: ['set', 'prop'], wardrobe: ['wardrobe'], handprop: ['handprop'], light: need.practical ? ['prop', 'handprop', 'fx'] : ['light'], fx: ['fx', 'look'], look: ['look'] }[need.cat];
   // wardrobe needs all its words: a 'topknot cap' is not a 'police cap'
-  const hits = pantry.filter(p => cats.includes(p.cat) && covers(p.words, nc));
-  const fit = hits.filter(p => p.era === 'any' || p.era === era || era === 'modern');
-  const ok = fit.filter(p => p.accepted && !(p.cat === 'handprop' && p.blocked?.length && !p.accepted));
+  // an object (prop, hand prop, an accepted asset) is the need only when its name says the same thing, no more and no
+  // less: a 'wall clock' is not a 'stone wall', a 'table lamp' not a 'lamp'; kit vocabularies (sets, wardrobe, light, FX,
+  // look) list the words they answer to
+  // forms: the item's names as word lists (a kit name keeps every word: a 'high chair' is not a 'chair')
+  const same = p => (p.forms || [core(p.name)]).some(f => { const a = new Set(f), b = new Set(nc); return a.size === b.size && [...a].every(w => b.has(w)); });
+  const hits = pantry.filter(p => cats.includes(p.cat) && (OBJECT.has(p.cat) ? same(p) : covers(p.words, nc)));
+  const fit = era ? hits.filter(p => p.era === 'any' || p.era === era || era === 'modern') : hits.filter(p => p.era === 'any');   // no era: only what fits any
+  const ok = fit.filter(p => p.accepted && !p.blocked?.length);
   if (ok.length) return { status: 'have', via: ok.map(p => p.id).slice(0, 3) };
   const blocked = fit.filter(p => p.cat === 'handprop' && p.blocked?.length);
   if (blocked.length) return { status: 'blocked', via: blocked.map(p => p.id), reason: `the fits table blocks it: ${blocked.flatMap(p => p.blocked).join('; ')}` };
@@ -137,8 +162,9 @@ export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
   const bfile = bible || [path.join(filmDir, 'bible/WORLD.md'), path.join(filmDir, 'WORLD.md')].find(f => fs.existsSync(f));
   if (!bfile) throw new Error(`no world bible in ${filmDir} (bible/WORLD.md): station 2 comes first`);
   const B = readBible(bfile), era = eraOf(B), P = pantry || await loadPantry();
-  const filmSrc = fs.readdirSync(filmDir, { recursive: true }).filter(f => /\.(m?js)$/.test(f) && !f.includes('node_modules')).map(f => fs.readFileSync(path.join(filmDir, f), 'utf8')).join('\n');
-  const shots = SB.shots.map(s => ({ id: s.id, kind: s.kind, needs: needsOf(s, B).map(n => ({ ...n, ...resolve(n, P, era, filmSrc) })) }));
+  // the film's own code at its root, never old/ copies
+  const filmSrc = fs.readdirSync(filmDir).filter(f => /\.(m?js)$/.test(f)).map(f => fs.readFileSync(path.join(filmDir, f), 'utf8')).join('\n');
+  const shots = (Array.isArray(SB.shots) ? SB.shots : []).map(s => ({ id: s.id, kind: s.kind, needs: needsOf(s, B).map(n => ({ ...n, ...resolve(n, P, era, filmSrc) })) }));
   const lines = new Map();
   for (const s of shots) for (const n of s.needs) if (!['have', 'film'].includes(n.status)) {
     const k = `${n.cat}:${key(n.practical || n.name)}`;
@@ -148,17 +174,19 @@ export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
   const head = l => core(l.key).pop();
   const missing = mergeLines([...lines.values()]).sort((a, b) => b.shots.length - a.shots.length || a.key.localeCompare(b.key)).map((l, i) => ({
     id: `M${String(i + 1).padStart(2, '0')}-${slug(l.key)}`, ...l,
-    standIn: head(l) && new RegExp(`\\b${head(l)}`, 'i').test(filmSrc) ? 'the film builds its own (not in the pantry)' : null }));
+    standIn: head(l) && new RegExp(`\\b${head(l)}\\b`, 'i').test(codeOf(filmSrc)) ? 'the film builds its own (not in the pantry)' : null }));
   const counts = { shots: shots.length, needs: shots.reduce((t, s) => t + s.needs.length, 0) };
   for (const s of shots) for (const n of s.needs) counts[n.status] = (counts[n.status] || 0) + 1;
   counts.lines = missing.length;
-  return { film: SB.film || path.basename(filmDir), era, bible: path.relative(ROOT, bfile), storyboard: path.relative(ROOT, storyboard || path.join(filmDir, 'storyboard.json')), pantry: P.length, counts, missing, shots };
+  return { film: SB.film || path.basename(filmDir), era, eraText: B.era, bible: path.relative(ROOT, bfile), storyboard: path.relative(ROOT, storyboard || path.join(filmDir, 'storyboard.json')), pantry: P.length, counts, missing, shots };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2), dir = path.resolve(a[0] || ''), opt = k => { const i = a.indexOf(`--${k}`); return i > 0 ? a[i + 1] : undefined; };
   if (!a[0] || !fs.existsSync(dir)) { console.error('usage: breakdown.mjs films/<name> [--storyboard f] [--bible f] [--out f]'); process.exit(2); }
   const O = await breakdown(dir, { storyboard: opt('storyboard'), bible: opt('bible') });
+  if (!O.shots.length) { console.error(`UNMEASURED: ${dir} has no shots in its storyboard`); process.exit(2); }
+  if (!O.era) { console.error(`UNMEASURED: the bible's era does not say period or modern ("${O.eraText}")`); process.exit(2); }
   const out = opt('out') || path.join(dir, 'order.json'); fs.writeFileSync(out, JSON.stringify(O, null, 1));
   console.log(`order sheet ${path.relative(process.cwd(), out)}: ${O.counts.shots} shots, ${O.counts.needs} needs, have ${O.counts.have || 0}, film ${O.counts.film || 0}, missing ${O.counts.missing || 0}, unproven ${O.counts.unproven || 0}, blocked ${O.counts.blocked || 0} -> ${O.missing.length} order lines (era ${O.era})`);
   for (const l of O.missing) console.log(`  ${l.id.padEnd(28)} ${l.status.padEnd(8)} ${l.cat.padEnd(8)} ${l.shots.join(' ')}`);

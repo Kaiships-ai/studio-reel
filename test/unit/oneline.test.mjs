@@ -419,3 +419,11 @@ test('textured props (assets/props-tex, P1q A/B): every row CC0 and imported, ev
   const names = new Set(propNames());
   for (const v of Object.values(MAN)) for (const n of v.stands_for) assert.ok(n.includes(':') ? NOMINAL_H[n] > 0 : names.has(n), `${v.file}: ${n}`);
 });
+
+// a plan with no layer writes byte for byte what p1-L1 wrote (review 1 of #254: a walk line's intent became 'fs' and a new
+// `data` key joined the output). The hash is buildFilm's whole output on this file's plan, taken on p1-L1's own code
+// (origin/KineBeo/p1-L1, 02/12); the code before the fix gave fbb89331...
+test('no layer: the output is p1-L1\'s, byte for byte', async () => {
+  const { createHash } = await import('node:crypto'), p = plan();
+  assert.equal(createHash('sha256').update(JSON.stringify(buildFilm(p, words(p), 'tfilm'))).digest('hex'), '7e9f6fae3c2df2849a1cc5595ab8cf5a90343f0e8897a425c0e613560eb14f15');
+});

@@ -222,6 +222,10 @@
   "secs": 6.9,
   "guards": "always"
  },
+ "test/unit/stick-fx-nan.test.mjs": {
+  "secs": 0.8,
+  "guards": "always"
+ },
  "test/unit/stick-hair-body.test.mjs": {
   "secs": 129.3,
   "guards": [
@@ -420,6 +424,17 @@
    "test/unit/stick-parts-contract.test.mjs"
   ]
  },
+ "test/unit/stick-props-catalog.test.mjs": {
+  "secs": 6.8,
+  "guards": [
+   "styles/stick-man/assets/props",
+   "styles/stick-man/docs",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/tools/run",
+   "test/unit/stick-props-catalog.test.mjs"
+  ]
+ },
  "test/unit/stick-props-kit.test.mjs": {
   "secs": 18.1,
   "guards": [
@@ -553,10 +568,7 @@
  },
  "test/unit/stick-voidsky.test.mjs": {
   "secs": 0.8,
-  "guards": [
-   "styles/stick-man/tools/render",
-   "test/unit"
-  ]
+  "guards": "always"
  },
  "test/unit/stick-wardrobe-age.test.mjs": {
   "secs": 12,

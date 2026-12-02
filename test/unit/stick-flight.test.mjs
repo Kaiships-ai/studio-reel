@@ -9,7 +9,7 @@ const WP = [{ f: 0, pos: [0, -4, 1.4], aim: [0, 0, 1.2], lens: 28 }, { f: 30, po
   { f: 60, pos: [3, 0, 1.5], aim: [0, 0, 1.0], lens: 24, roll: 4 }];
 const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
 
-test('flyCam: one entry a frame, through every waypoint on its frame, no cut inside the flight', () => {
+test('fly-camera: flyCam: one entry a frame, through every waypoint on its frame, no cut inside the flight', () => {
   const D = flyCam(WP, 0, 60);
   assert.equal(D.length, 61); assert.deepEqual(D.map(d => d.at.f), [...Array(61).keys()]);
   for (const w of WP) { const c = D[w.f].cam; assert.ok(dist(c.pos, w.pos) < 1e-3 && dist(c.aim, w.aim) < 1e-3 && Math.abs(c.lens - w.lens) < 1e-2, JSON.stringify(c)); }

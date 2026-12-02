@@ -40,6 +40,7 @@ void main(){
   float heat = f * (1.0 - 0.7 * vY) * uHot;                                                // facing and low: hot
   vec3 c = mix(uOut, uMid, smoothstep(0.25, 0.55, heat)); c = mix(c, uCore, smoothstep(0.6, 0.85, heat));
   float a = uOp * smoothstep(0.02, 0.3, f) * (1.0 - smoothstep(0.75, 1.0, vY));
+  if (any(isnan(c)) || isnan(a) || any(isinf(c))) discard;   // as the puffs: a NaN spreads through post FX into a black block
   gl_FragColor = vec4(c, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
