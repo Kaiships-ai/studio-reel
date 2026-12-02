@@ -53,6 +53,7 @@ void main(){
   float fr = 1.0 - max(dot(N, V), 0.0), back = max(dot(-V, uL), 0.0);
   c += uRim * pow(fr, 2.2) * (uRimK + uBack * back);
   float a = uOp * smoothstep(0.0, uSoft, dot(N, V));
+  if (any(isnan(c)) || isnan(a) || any(isinf(c))) discard;   // a NaN here (a degenerate normal on some GPUs: the Mac Pro) spreads through post FX into a black block
   gl_FragColor = vec4(c, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

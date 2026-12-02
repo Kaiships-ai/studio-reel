@@ -550,6 +550,13 @@
    "test/unit/stick-touchpoints.test.mjs"
   ]
  },
+ "test/unit/stick-voidsky.test.mjs": {
+  "secs": 0.8,
+  "guards": [
+   "styles/stick-man/tools/render",
+   "test/unit"
+  ]
+ },
  "test/unit/stick-wardrobe-age.test.mjs": {
   "secs": 12,
   "guards": [
