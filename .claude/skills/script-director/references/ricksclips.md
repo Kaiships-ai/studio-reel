@@ -7,7 +7,7 @@ check, keep the layout (`### TOP n: <title> (<views>, <m:ss>, <url>)` + a table 
 whose column named "VO" holds the words) and rerun `measure`.
 
 ## OVERVIEW & CHANNEL DNA
-- **Channel:** Ricks Clips. Format: vertical shorts, **39-65 s, 122-236 words, ~3.5 words a second**.
+- **Channel:** Ricks Clips. Format: vertical shorts, **39-65 s, 122-236 words**.
 - **Narrator:** one calm, friendly, conversational voice telling a story, not a lecture.
 
 ## MACRO LEVEL: TOPIC SELECTION & PARADOX MATRIX
