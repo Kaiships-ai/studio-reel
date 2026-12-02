@@ -122,3 +122,11 @@ test('made props: held by the act that promises them again, a new one past 4 m, 
   assert.deepEqual(out.lines[0].must_show.map(m => m.name), ['x/horn', 'x/bull']);
   assert.deepEqual(madePlan(out, needs, [{ need: 'bull', kit: 'x/bull' }, { need: 'bull horn', kit: 'x/horn' }]).lines[0].must_show.map(m => m.name), ['x/horn', 'x/bull']);
 });
+
+test('--stations on refuses the world and hero layers before any work; dry and off do not trip it', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const ONE = new URL('../../styles/stick-man/tools/run/oneline.mjs', import.meta.url).pathname;
+  const go = (...a) => spawnSync(process.execPath, [ONE, 'x', '--format', 'no-such-format', ...a], { encoding: 'utf8', timeout: 20000, cwd: os.tmpdir() });
+  for (const layer of ['world', 'hero']) { const r = go('--stations', 'on', '--layers', layer); assert.equal(r.status, 2); assert.match(r.stderr, /street set only/); }
+  const dry = go('--stations', 'dry', '--layers', 'world'); assert.equal(dry.status, 2); assert.doesNotMatch(dry.stderr, /street set only/);   // the unknown format stops it, after the guard, before any work
+});
