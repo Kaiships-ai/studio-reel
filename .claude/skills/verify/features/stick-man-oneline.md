@@ -14,6 +14,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `.claude/skills/voice-director`); `--voice-format` reads the tagged script with the format's voice (`voicetake.mjs`,
   ElevenLabs; any failure, the direction.json write included, falls back to Gemini / Kokoro) and `voiceqa.mjs` measures
   the take (seconds, words heard, mood drops, a warning line's pitch against both neighbours).
+- Reused take: `--take <take.mp3>` (its `<take>-timeline.json` beside it; `voicetake.mjs` `reuseTake`) is the film's voice
+  with no provider call and no `.env`: the take's lines must be the script's word for word, and the take the script's approval
+  names; `mix.py` clips each word span to the decoded wav (a provider's last word may end past it).
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).

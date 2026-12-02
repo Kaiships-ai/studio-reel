@@ -155,7 +155,7 @@ def prepare(film, args):
     length = float(M.get('length', len(vo) / SR)); N = int(round(length * SR))
     n20 = int(0.02 * SR)                                                 # ducking copy: trim each word span to its voiced 20 ms frames
     for wd in words:
-        a_, z_ = int(wd['t0'] * SR), int(wd['t1'] * SR); k_ = (z_ - a_) // n20
+        a_, z_ = int(wd['t0'] * SR), min(int(wd['t1'] * SR), len(vo)); k_ = (z_ - a_) // n20   # a provider's last word may end past the decoded wav
         if k_ < 2: continue
         on = np.nonzero(np.sqrt((vo[a_:a_ + k_ * n20].reshape(k_, n20) ** 2).mean(1)) > 1e-4)[0]
         if len(on): wd['t0'], wd['t1'] = float(max(wd['t0'], wd['t0'] + on[0] * 0.02)), float(min(wd['t1'], wd['t0'] + (on[-1] + 1) * 0.02 + 0.04))
