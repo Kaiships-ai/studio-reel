@@ -72,8 +72,9 @@ Before writing a single word of the script:
 
 ## STAGE 3: DRAFT GENERATION: THE STORY GRAMMAR
 
-Read 3 of the real scripts in `references/ricksclips.md` first, then write a **story**, not a lecture. Rules (held by
-8-10 of the 10 real scripts):
+Read 3 of the real scripts in `references/ricksclips.md` first, then write a **story**, not a lecture. **The grammar is a
+floor, not a template**: start from the strangest true story inside the topic (a real person, a real test, an everyday
+detail from the source), never by refilling a real script's beats. Rules (held by 8-10 of the 10 real scripts):
 
 1. **Hook** = the first sentence: a concrete absurd action or claim by the lead, no intro.
 2. **One lead** (he, she or "you") does the odd thing **for a reason or a rule he keeps to himself** ("If this ever
@@ -108,6 +109,12 @@ Run every take through this audit before releasing it:
 3. **Source Check:** every line within its fact's `quote`?
 4. **Tone Check:** one calm storyteller; funny before it is dark?
 5. **No Fluff Ending:** a short last line, cut on the payoff or twist, no call to action?
+
+Then two measures that are not the writer's own judgment:
+- **Copy meter**: `node styles/stick-man/tools/run/scriptcopy.mjs films/<slug>/take-N/script.json` fails when the take's
+  4-grams or beat sequence overlap a real script more than any two real scripts overlap each other.
+- **Blind judge** (optional, costs a model call a side): `node styles/stick-man/tools/run/scriptjudge.mjs pair a.txt b.txt`
+  picks the stronger of two voice-overs in both orders (calibrated: `scriptjudge.mjs calibrate`).
 
 Then the machine check (code, not judgment), on each take and on the three together:
 

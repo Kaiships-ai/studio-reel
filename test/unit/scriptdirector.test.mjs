@@ -98,3 +98,27 @@ test('3 takes: each passes, angles and hooks differ; a failing take or a repeate
     assert.match(checkTakes(dir).join('\n'), /take 3: no script/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ---- the copy meter and the blind judge's pure half
+import { meter, refs as copyRefs, thresholds } from '../../styles/stick-man/tools/run/scriptcopy.mjs';
+import { normalise, parsePick, both } from '../../styles/stick-man/tools/run/scriptjudge.mjs';
+
+test('copy meter: thresholds are the real scripts against each other; a lightly paraphrased real script is COPY, the bulls fixture is not', () => {
+  const R = copyRefs(), T = thresholds(R);
+  assert.ok(T.ngram > 0 && T.ngram < 0.05, `4-gram threshold ${T.ngram}`);
+  const para = R[9].text.split(' ').map((w, i) => (i % 8 === 3 ? 'really' : w)).join(' ');   // one word in eight changed
+  const others = R.filter((_, i) => i !== 9);
+  assert.equal(meter(para, R, T).over[0]?.name, R[9].name);
+  assert.equal(meter(R[9].text, others, T).over.length, 0, 'a real script is not a copy of the other nine');
+  assert.equal(meter(bulls().lines.map(l => l.text).join(' '), R, T).over.length, 0);
+});
+
+test('judge: punctuation normalised on both sides; both orders must agree', () => {
+  assert.equal(normalise('He said, "Run" — now... [music] go'), 'He said, Run, now. go');
+  assert.equal(parsePick('```json\n{"pick":"B","why":"x"}```'), 'B');
+  assert.throws(() => parsePick('no idea'));
+  const always = p => () => `{"pick":"${p}"}`;
+  assert.equal(both(always('A'), [], 'x', 'y').winner, 'split', 'a judge that always says A is position bias, not a pick');
+  const smart = t => `{"pick":"${t.indexOf('A: REAL') >= 0 ? 'A' : 'B'}"}`;
+  assert.equal(both(smart, [], 'REAL', 'FAKE').winner, 'x');
+});
