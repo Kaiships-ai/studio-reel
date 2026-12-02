@@ -212,11 +212,13 @@ if (STATIONS) {
 // the props the stations made and accepted stand in the shots that promised them (their kit names; sizes read fresh, as the
 // makers added them to the kit after this process loaded it)
 let DIMS = {};
-if (A.stations === 'on' && LOG.stations_made?.length) {
-  const { madePlan } = await import('./oneline-stations.mjs'), names = [...new Set(LOG.stations_made.map(m => m.kit))];
+if (STATIONS) {
+  const { madePlan } = await import('./oneline-stations.mjs'), names = [...new Set((A.stations === 'on' && LOG.stations_made || []).map(m => m.kit))];
+  if (names.length) {
   const d = run('node', ['--input-type=module', '-e', `const m = await import(${JSON.stringify(path.join(HERE, 'oneline-plan.mjs'))}); console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.map(n => [n, m.propDims(n)]))));`], { capture: true, timeout: 60000 });
   if (d.status) { LOG.failed = { stage: 'stations', error: `made props: no sizes: ${(d.stderr || '').trim().slice(-300)}` }; save(); console.error(`[oneline] ${LOG.failed.error}`); process.exit(2); }
   DIMS = JSON.parse(d.stdout.trim().split('\n').at(-1)); madePlan(plan, NEEDS, LOG.stations_made); LOG.placed_made = plan.lines.flatMap(l => (l.must_show || []).filter(m => DIMS[m.name]).map(m => `${l.id} ${m.name}`)); save();
+  }
 }
 
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times

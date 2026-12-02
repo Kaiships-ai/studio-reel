@@ -137,7 +137,9 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       const cmd = [claude, '-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief];
       if (dry) return dryRow(r, cmd.map(a => a === brief ? JSON.stringify(brief) : a));
       const m = spawnSync(cmd[0], cmd.slice(1), { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
-      try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* no usage on a kill */ }
+      const v = spawnSync(claude, ['--version'], { encoding: 'utf8', timeout: 30000 });   // what ran, read from the run (Kai 03/12: the Pro's maker must match the Air's)
+      r.claude = { cli: (v.stdout || '').trim() || null, asked: { model: 'opus', effort: 'medium' }, models: null };
+      try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.claude.models = Object.keys(J.modelUsage || {}); r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* no usage on a kill */ }
       if (m.error?.code === 'ETIMEDOUT' || m.signal) throw new Error(`make-prop ${l.id} (${name}): not made within its ${cap} min cap; the run stops, the bar is not lowered`);
       if (m.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the maker ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`);
       const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);   // the maker never loosens a limit
