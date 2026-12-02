@@ -35,7 +35,9 @@ const END = '<!-- rules:end -->';
 const DOC_DIRS = ['.claude/skills', 'styles/stick-man', '.agents/playbooks', 'packs/stick-man'];
 const DOC_FILES = ['AGENTS.md', 'DIRECTOR.md', 'TECHNIQUE.md', '.claude/CLAUDE.md'];
 const SKIP = /(^|\/)(node_modules|animation-principles\/skills)(\/|$)/;
-const GENERATED = [[BEGIN, END], ['<!-- whochecks:begin', '<!-- whochecks:end -->']];
+// a generated block is cut out only in the file that owns it (review 2 of #251: honoured everywhere, any doc could hide a
+// wrong number between the markers); the owner's block is byte-checked against its generator (rules.mjs, whochecks.mjs)
+const GENERATED = [[BEGIN, END, '.claude/skills/make-reel-stick-man/SKILL.md'], ['<!-- whochecks:begin', '<!-- whochecks:end -->', '.claude/skills/make-reel-stick-man/GATES.md']];
 
 export function load(dir = STORE) {
   return fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort()
@@ -67,7 +69,7 @@ export async function text(r) {
   return missing ? { error: `{${missing}} has no value` } : { text: out, got };
 }
 
-const strip = s => GENERATED.reduce((t, [a, b]) => {
+const strip = (s, file = '') => GENERATED.filter(([, , own]) => path.resolve(ROOT, own) === path.resolve(file)).reduce((t, [a, b]) => {
   for (let i = t.indexOf(a); i >= 0; i = t.indexOf(a)) { const j = t.indexOf(b, i); if (j < 0) break;
     t = t.slice(0, i) + t.slice(i, j + b.length).replace(/[^\n]/g, '') + t.slice(j + b.length); }
   return t;
@@ -97,8 +99,30 @@ const isTest = f => /(^|\/)test\/.+\.test\.mjs$/.test(f);
 const fileOf = (f, root) => f.startsWith('~/') ? path.join(process.env.HOME || '', f.slice(2))
   : [path.join(root, f), path.join(root, 'styles/stick-man', f)].find(x => fs.existsSync(x));
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// code with its comments and import lines taken out (a pointer must land on what defines the check, never on a mention)
+const codeOnly = (src, file) => /\.(mjs|js|cjs)$/.test(file)
+  ? src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1').replace(/^\s*import\b[\s\S]*?from\s*['"][^'"]+['"];?/gm, '')
+  : /\.py$/.test(file) ? src.replace(/#.*$/gm, '').replace(/^\s*(from|import)\b.*$/gm, '') : src;
+// A pointer lands on what defines the check (review 2 of #251). In a code file, with comments and imports taken out:
+// the first segment is declared (const/let/var/function/class/def, a `SYM:` / `SYM =` key, a check-id or path string, an
+// export list, a destructuring); a const/let/var also has a second use in its file (a declared limit no code reads fails);
+// each further dotted segment appears as a key or string. In a test file a test(/it(/describe( title names the symbol or
+// the rule id. Still a text match: it proves the name is declared and used, not that the use is the check.
+const TITLE = w => new RegExp(`\\b(?:test|it|describe)\\s*\\(\\s*(['"\`])(?:(?!\\1).)*${w}`);
+export function defines(src, sym, file = '', id = '') {
+  const segs = /^[\w$]+(\.[\w$]+)+$/.test(sym) ? sym.split('.') : [sym], s = segs[0];
+  const w = esc(s), b = /^[\w$]/.test(s) ? '(?<![\\w$])' : '', a = /[\w$]$/.test(s) ? '(?![\\w$])' : '';
+  const code = codeOnly(src, file);
+  if (isTest(file) || /\.test\.mjs$/.test(file)) return [sym, id].filter(Boolean).some(x => TITLE(esc(x)).test(code));
+  if (!/\.(mjs|js|cjs|py)$/.test(file)) return new RegExp(b + w + a).test(code);
+  const decl = new RegExp(`(?:const|let|var)\\s+${w}${a}`).test(code);
+  const ok = [`(?:const|let|var|function\\*?|class|def)\\s+${w}${a}`, `${b}${w}\\s*(?::|=(?!=))`, `['"\`/]${w}['"\`]`, `export\\s*\\{[^}]*${b}${w}${a}`,
+    `(?:const|let|var)\\s*\\{[^}]*${b}${w}${a}[^}]*\\}\\s*=`].some(re => new RegExp(re).test(code));
+  if (!ok || (decl && (code.match(new RegExp(b + w + a, 'g')) || []).length < 2)) return false;
+  return segs.slice(1).every(k => new RegExp(`(?<![\\w$])${esc(k)}\\s*:|['"\`]${esc(k)}['"\`]`).test(code));
+}
 /** pointers -> problems: a line number, a missing file, a bare non-test file, or a symbol its file does not contain */
-export function pointerProblems(ptrs, root = ROOT) {
+export function pointerProblems(ptrs, root = ROOT, id = '') {
   const out = [];
   for (const p of ptrs) {
     const m = POINTER.exec(String(p).trim());
@@ -106,9 +130,9 @@ export function pointerProblems(ptrs, root = ROOT) {
     const { file, sym } = m.groups, abs = fileOf(file, root);
     if (file.startsWith('~/') && !fs.existsSync(abs)) continue;
     if (!abs || !fs.existsSync(abs)) { out.push(`${p}: ${file} does not exist`); continue; }
-    if (!sym) { if (!isTest(file)) out.push(`${p}: name the symbol that does the check (path#symbol); only a test file stands alone`); continue; }
-    const b = w => /[\w$]/.test(w) ? '(?<![\\w$])' : '', a = w => /[\w$]/.test(w) ? '(?![\\w$])' : '';
-    if (!new RegExp(b(sym[0]) + esc(sym) + a(sym.at(-1))).test(fs.readFileSync(abs, 'utf8'))) out.push(`${p}: ${file} has no ${sym} (the check moved or was renamed)`);
+    if (!sym) { if (!isTest(file)) out.push(`${p}: name the symbol that does the check (path#symbol); only a test file stands alone`);
+      else if (!/\b(?:test|it)\s*\(/.test(codeOnly(fs.readFileSync(abs, 'utf8'), abs)) || (id && !defines(fs.readFileSync(abs, 'utf8'), id, abs))) out.push(`${p}: ${file} has no test(...) naming ${id || 'a check'}`); continue; }
+    if (!defines(fs.readFileSync(abs, 'utf8'), sym, abs, id)) out.push(`${p}: ${file} has no ${sym} (no declaration of it: a comment, an import or a passing mention is not the check; it moved or was renamed)`);
   }
   return out;
 }
@@ -139,7 +163,7 @@ export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.
     if (r.layer === 'prose') {
       if (!r.why_no_check) out.push(`${at}: a prose rule says why no check can exist (why_no_check)`);
     } else if (!r.check || !fs.existsSync(path.join(ROOT, pointerFile(r.check)))) out.push(`${at}: check ${r.check} does not exist (orphan rule)`);
-    else out.push(...pointerProblems([r.check]).map(x => `${at}: check ${x}`));
+    else out.push(...pointerProblems([r.check], ROOT, r.id).map(x => `${at}: check ${x}`));
     if (['gate', 'gate-advisory'].includes(r.layer) && r.check) {
       const mine = runs.filter(x => `styles/stick-man/${x.tool}` === pointerFile(r.check));
       if (!mine.length) out.push(`${at}: no GATES.json gate runs ${r.check} (orphan check)`);
@@ -155,12 +179,49 @@ export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.
     }
   }
   for (const f of docs) {
-    const lines = strip(fs.readFileSync(f, 'utf8')).split('\n');
+    const lines = strip(fs.readFileSync(f, 'utf8'), f).split('\n');
     for (const r of rules) for (const c of r.copies || []) {
       const re = new RegExp(c, 'i');
       lines.forEach((l, i) => { if (re.test(l)) out.push(`rule ${r.id}: hand copy at ${path.relative(ROOT, f)}:${i + 1} ("${l.trim().slice(0, 70)}"): delete it, the skill's generated block states it`); });
     }
   }
+  out.push(...await numberDrift(rules, docs));
+  return out;
+}
+
+// Code is the source of truth (Kai 02/12): a doc line that names a value's code symbol (`MIN_SHOT_F`) next to a number
+// must state the number the code holds, so a doc can point at a limit but never carry a stale copy of it.
+// the full key after '#' as a doc would name it (`MIN_SHOT_F`, `CAP`, `TIERS.final.w`): the table name alone never counts
+const symOf = ref => { const k = ref.split('#')[1] || ''; return /^[A-Z][A-Z0-9_]*(\.[\w$]+)*$/.test(k) ? k : null; };
+export async function numberDrift(rules, docs = docFiles()) { // line-local: a symbol and its number on different lines are not paired
+  const vals = [];
+  for (const r of rules) for (const ref of Object.values(r.values || {})) {
+    const sym = symOf(ref); if (!sym) continue;
+    let v; try { v = await valueOf(ref); } catch { continue; }
+    if (typeof v === 'number') vals.push({ id: r.id, sym, v, re: new RegExp(`(?<![\\w$.])${esc(sym)}(?![\\w$]|\\.[\\w$])`) });
+  }
+  const out = [];
+  const scan = (lines, where) => lines.forEach((raw, i) => {
+    // one spelling for a key path: `A .b`, `A["b"]`, `A['b']` all read as `A.b`
+    const l = raw.replace(/\[\s*(['"])([\w$]+)\1\s*\]/g, '.$2').replace(/\s*\.\s*(?=[A-Za-z_$])/g, '.');
+    for (const { id, sym, v, re } of vals) {
+      const g = new RegExp(re.source, 'g');
+      for (const m of l.matchAll(g)) {
+        // the sentence or table cell the symbol sits in; the nearest number after it, else the nearest before it
+        const lo = Math.max(...[...l.slice(0, m.index).matchAll(/\||[.;](?=\s)/g)].map(x => x.index + 1), 0);
+        const hiM = /\||[.;](?=\s|$)/.exec(l.slice(m.index + sym.length)), hi = hiM ? m.index + sym.length + hiM.index : l.length;
+        const num = t => [...t.replace(/[A-Za-z_$][\w$]*/g, x => ' '.repeat(x.length)).matchAll(/-?\d+(?:\.\d+)?/g)].map(x => Number(x[0]));
+        const after = num(l.slice(m.index + sym.length, hi)), before = num(l.slice(lo, m.index));
+        const n = after.length ? after[0] : before.at(-1);
+        if (n === undefined) continue;
+        const share = v > 0 && v < 1 && n === Math.round(v * 100);
+        if (n !== v && !share) out.push(`rule ${id}: ${where(i)} states ${n} for ${sym}, the code holds ${v} ("${raw.trim().slice(0, 70)}"): point at the symbol, never copy its number`);
+      }
+    }
+  });
+  for (const f of docs) scan(strip(fs.readFileSync(f, 'utf8'), f).split('\n'), i => `${path.relative(ROOT, f)}:${i + 1}`);
+  // the registry's own prose: a rule's rule, measure and reason lines (rule text takes its numbers from {placeholders})
+  for (const r of rules) for (const k of ['rule', 'measure', 'reason']) if (typeof r[k] === 'string') scan([r[k]], () => `rules/${r.file || r.id + '.json'}#${k}`);
   return out;
 }
 
