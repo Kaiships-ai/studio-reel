@@ -19,6 +19,8 @@ const { BUILT } = await import('../../styles/stick-man/kit/props/built.js');
 const { setup, sha } = await import('./stick-stations-fixture.mjs');
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), FX = path.join(REPO, 'test/fixtures/accept-close');
+// colour is measured with ffmpeg (judge.mjs topHue); the checks runner has none, as in stick-stations-judge.test.mjs
+const FF = spawnSync('ffmpeg', ['-version']).status === 0 ? {} : { skip: 'no ffmpeg' };
 const fx = f => path.join(FX, f), read = f => fs.readFileSync(path.join(REPO, f), 'utf8');
 const accept = (S, o) => acceptAt(S.sf, { dailies: S.dailies, store: S.store, pantry: S.pantry, frame: S.frame, ...o });
 const hueTurned = (src, deg) => { const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'acceptfix-')), path.basename(src));
@@ -48,14 +50,14 @@ test('one budget: control, a raised propTris without Kai\'s row fails the ledger
   assert.deepEqual(ledgerFaults(lock, { ...cur, [id]: 5999 }, []), []);
 });
 
-test('close-up: the colour reads on the close-up, the watch and doormat pass; the wide strip was unmeasured', () => {
+test('close-up: the colour reads on the close-up, the watch and doormat pass; the wide strip was unmeasured', FF, () => {
   assert.equal(colourCheck(fx('watch-ref.png'), [0, 0, 64, 64], fx('watch-close.jpg')).state, 'PASS');
   assert.equal(colourCheck(fx('doormat-ref.png'), [0, 0, 64, 64], fx('doormat-close.jpg')).state, 'PASS');
   const wide = colourCheck(fx('watch-ref.png'), [0, 0, 64, 64], fx('watch-wide.jpg'));
   assert.equal(wide.state, 'UNMEASURED', 'the 9 cm watch on the wide frame: the experiment\'s fault'); assert.ok(wide.value.got.share < 0.5);
 });
 
-test('close-up: control, a wrong-colour close-up fails (hue turned 180 degrees)', () => {
+test('close-up: control, a wrong-colour close-up fails (hue turned 180 degrees)', FF, () => {
   for (const [ref, close] of [['watch-ref.png', 'watch-close.jpg'], ['doormat-ref.png', 'doormat-close.jpg']]) {
     const c = colourCheck(fx(ref), [0, 0, 64, 64], hueTurned(fx(close), 180)); assert.equal(c.state, 'FAIL', `${close}: ${JSON.stringify(c.value)}`); }
 });
@@ -72,7 +74,7 @@ test('close-up: the judges see R, the close-up X and the wide W; object question
   assert.deepEqual(seen, [2]); assert.equal(old[0].wideSha256, undefined); assert.doesNotMatch(objectPrompt(spec), /Image W/);
 });
 
-test('close-up: accept reads close.jpg from the dailies for the colour; a wrong-colour close-up fails it', async () => {
+test('close-up: accept reads close.jpg from the dailies for the colour; a wrong-colour close-up fails it', FF, async () => {
   const S = setup(), sheet = JSON.parse(fs.readFileSync(S.sf, 'utf8'));
   fs.copyFileSync(fx('watch-ref.png'), S.ref); sheet.acceptance.object.colourBox = [0, 0, 64, 64]; fs.writeFileSync(S.sf, JSON.stringify(sheet));
   fs.copyFileSync(fx('watch-wide.jpg'), path.join(S.dailies, 'strip.jpg')); fs.copyFileSync(fx('watch-close.jpg'), path.join(S.dailies, 'close.jpg'));
