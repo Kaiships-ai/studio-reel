@@ -74,7 +74,7 @@ test('S1: the 02/12 Gemini take of 46.1 s (the same script ran 35.4 s before) st
   const v = w => w.at(-1).t1 - w[0].t0;
   assert.ok(Math.abs(v(long) - 46.1) < 0.01 && Math.abs(v(short) - 35.4) < 0.01, `${v(long)} ${v(short)}`);
   const R = check(p, long);
-  assert.equal(R.state, 'FAIL'); assert.ok(R.faults.some(f => f.id === 'S1' && /the format wants 28-40 s/.test(f.msg)));
+  assert.equal(R.state, 'FAIL'); assert.ok(R.faults.some(f => f.id === 'S1' && /the format wants 30-40 s/.test(f.msg)));
   assert.ok(!check(p, short).faults.some(f => f.id === 'S1'));
 });
 
