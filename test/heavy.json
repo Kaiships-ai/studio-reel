@@ -1,4 +1,16 @@
 {
+ "test/unit/assetdoctor-catalog.test.mjs": {
+  "secs": 22.9,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/props",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/tools/gates",
+   "styles/stick-man/tools/render",
+   "test/unit"
+  ]
+ },
  "test/unit/look-check-run.test.mjs": {
   "secs": 24.4,
   "guards": [
@@ -420,7 +432,7 @@
   ]
  },
  "test/unit/stick-props-kit.test.mjs": {
-  "secs": 18.1,
+  "secs": 29.7,
   "guards": [
    "styles/stick-man/assets/props",
    "styles/stick-man/engine",

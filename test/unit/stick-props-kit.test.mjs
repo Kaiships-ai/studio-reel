@@ -7,24 +7,16 @@
 // quarter turn, measured once in the prop's own frame and turned exactly; any other turn is 'not collision-checked'.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import zlib from 'node:zlib';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const ctx = new Proxy({}, { get: (_, k) => k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-// a node test has no server and no pictures: the file's bytes, its textures left out
-GLTFLoader.prototype.loadAsync = function (url) {
-  const b = fs.readFileSync(ROOT + url), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)); delete j.textures; delete j.images;
-  for (const m of j.materials || []) { for (const o of [m, m.pbrMetallicRoughness || {}]) for (const k of Object.keys(o)) if (/Texture$/.test(k)) delete o[k]; }
-  let t = JSON.stringify(j); t += ' '.repeat((4 - Buffer.byteLength(t) % 4) % 4); const h = Buffer.from(b.subarray(0, 20)), out = Buffer.concat([h, Buffer.from(t), b.subarray(20 + n)]);
-  out.writeUInt32LE(Buffer.byteLength(t), 12); out.writeUInt32LE(out.length, 8); return new Promise((ok, no) => this.parse(new Uint8Array(out).buffer, '', ok, no));
-};
+// a node test has no server and no pictures: the file's bytes, its textures left out (lib/propmeasure.mjs)
+const { nodeGltf, boxFault } = await import('../../styles/stick-man/tools/gates/lib/propmeasure.mjs'); await nodeGltf();
 const { propKit, propNames } = await import('../../styles/stick-man/kit/props/catalog.js');
 const { quarterOf } = await import('../../styles/stick-man/kit/props/collide.js');
 const { SEAT } = await import('../../styles/stick-man/kit/props/sizes.js');
-const { PARTS_MAX, PARTS_BIG, TRIM_MAX } = await import('../../styles/stick-man/kit/props/parts.js');
 const { builtGroup } = await import('../../styles/stick-man/kit/props/built.js');
 const { glbKit } = await import('../../styles/stick-man/kit/sets/glb.js');
 const { solidBoxes, armIn, restBoxes } = await import('../../styles/stick-man/engine/solids.js');
@@ -257,11 +249,7 @@ test('COLLIDE: every prop: few boxes (the caps), its surface inside them, two ki
   const bad = []; let sum = 0;
   for (const n of propNames()) {
     const { C, g } = await placed(n, [0, 0, 0], 0, { shadow: false }); sum += C.length;
-    if (C.length > (n === 'arena/concert-stage' || n === 'arena/stage' ? PARTS_BIG : PARTS_MAX) + TRIM_MAX + 2) bad.push(`${n}: ${C.length} boxes`);
-    const seat = C.some(b => b.grace > 0); if (seat) continue;
-    let all = 0, in_ = 0; const v = new THREE.Vector3();
-    g.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const q = [v.x, -v.z, v.y]; if (q[2] < 0.06 || q[2] > 1.7) continue; all++; if (C.some(b => [0, 1, 2].every(k => q[k] > b.lo[k] - 0.002 && q[k] < b.hi[k] + 0.002))) in_++; } });
-    if (all && C.length && in_ < 0.97 * all) bad.push(`${n}: ${(100 * in_ / all).toFixed(0)} % of its vertices are in its boxes`);
+    const f = await boxFault(n, { C, g }); if (f) bad.push(f);
   }
   assert.deepEqual(bad, []); assert.ok(sum <= 6 * propNames().length, `${sum} boxes for ${propNames().length} props (about 0.016 ms per box per figure per frame)`);
   const C = [], a = propKit(stage(), C), b = propKit(stage(), C); for (const k of [a, b]) await k.load(['street/scaffolding', 'kitchen-home/table']);
