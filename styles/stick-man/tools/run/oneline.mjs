@@ -4,6 +4,9 @@
 // --script <script.json>: a script-director script instead of the model call (scriptdirector-check.mjs: the same validator, then
 // Kai's approval, script-approved.json beside it; --auto skips the approval, for the N-reel mode).
 // --plan: skip the model and build from a plan you have (a test, or a rerun of oneline.json's plan).
+// --stop script | storyreel: end after that stage (a plan to run elsewhere with --plan; a story reel to review).
+// --size 720x1280: the render size (9:16, at most 720x1280; default 270x480). Every generated file's hash goes in
+// oneline.json `generated`, so tools/review/scoreboard.mjs can count hand edits made after the run.
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
 // --template h2: the light, framing, camera and set dressing of Hot Money Ep1 H2 V2.1 (kit/templates/h2.js); --layers a,b picks
 // some of its layers (light, frame, camera, set, world; hero only when named) for an A|B. --size WxH: the render size (default 270x480).
@@ -16,7 +19,9 @@
 // the voice-directed script with its tags (voicetake.mjs), then voiceqa.mjs measures the take (warnings only). Any provider
 // error falls back to the Gemini / Kokoro voice, logged as voice_format_error. Off by default: without it nothing here changes.
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
-// file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · build (reel.js,
+// file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · storyreel (station 3:
+// the shot list in storyboard.json, animatic.mjs -> review/animatic_v001.mp4, oneline-storyreel.mjs checks it; a failed check
+// stops here, before build, unless --storyreel warn; --stop storyreel ends here for a review) · build (reel.js,
 // reel2.js, storyboard.json with each line's must_show, ambience) · music (bed.py by the plan's mood) · mix (mix.py) ·
 // rows (shot.mjs --dbg) · render (shot.mjs --mp4 270x480) · sheet (one frame per line) · check (tools/gates/pictures.mjs:
 // every promised picture on screen). Exit 1 when the check fails, 2 when a stage cannot run.
@@ -27,6 +32,10 @@ import { run, start } from '../../../../kit/env.mjs';
 import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
+import { prepro } from '../gates/prepro.mjs';
+import { loadFilm } from './shotlist.mjs';
+import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } from './oneline-storyreel.mjs';
+import crypto from 'node:crypto';
 import { LAYERS } from '#kit/templates/h2.js';
 import { loadScript } from './scriptdirector-check.mjs';
 
@@ -93,9 +102,10 @@ const plan = stage('script', () => {
   return plan;
 });
 LOG.plan = plan; save();
+if (A.stop === 'script') { LOG.stopped = 'script (asked)'; save(); console.log(`[oneline] stopped after the script, as asked: ${rel}/oneline.json`); process.exit(0); }
 
-// ---- voice: the script, one TTS take, word times
-stage('voice', () => {
+// ---- voice: the script, one TTS take, word times (a second take only when the story reel finds the first too long)
+const takeVoice = name => stage(name, () => {
   const S = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/script.json'), 'utf8'));
   S.cast = { nar: F.voice.speaker || 'Achird' };
   S.lines = plan.lines.map(l => ({ id: l.id, who: 'nar', beat: l.beat, style: l.style || `${F.voice.style_prefix}`, text: l.text }));
@@ -141,13 +151,43 @@ function kokoro(lines) {
   const chain = lines.map((_, i) => `[${i}:a]aresample=24000,apad=pad_dur=0.3[a${i}]`).join(';') + ';' + lines.map((_, i) => `[a${i}]`).join('') + `concat=n=${lines.length}:v=0:a=1[o]`;
   must(run('ffmpeg', ['-y', '-v', 'error', ...ins, '-filter_complex', chain, '-map', '[o]', '-ac', '1', '-ar', '48000', path.join(FILM, 'vo', 'vo.wav')], { capture: true, timeout: 120000 }), 'kokoro concat');
 }
-const words = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/words.json'), 'utf8'));
+
+// ---- story reel (station 3): the shot list cut to the real voice, checked before anything is built or rendered
+let words, SB;
+const storyReel = name => stage(name, () => {
+  words = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/words.json'), 'utf8'));
+  SB = { ...buildFilm(plan, words, slug).storyboard, ...shotList(plan, words, F) };
+  for (const [f, t] of Object.entries(buildFilm(plan, words, slug).files)) fs.writeFileSync(path.join(FILM, f), t);   // the panels' page reads them
+  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(SB, null, 1) + '\n');
+  fs.mkdirSync(path.join(FILM, 'review', 'panels'), { recursive: true });
+  node([path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), '--film', rel, '--frames', SB.shots.map(s => s.panel_f).join(','), '--out', path.join(FILM, 'review/panels/p_%d.jpg'), '--w', '270', '--h', '480'], 300000);
+  for (const s of SB.shots) if (fs.existsSync(path.join(FILM, `review/panels/p_${s.panel_f}.jpg`))) s.panels = [`review/panels/p_${s.panel_f}.jpg`];
+  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(SB, null, 1) + '\n');
+  const ANIM = path.join(FILM, 'review', 'animatic_v001.mp4');
+  node([path.join(HERE, 'animatic.mjs'), rel, '--v', '1'], 300000);
+  const L = loadFilm(FILM), R = storyCheck({ plan, words, F, shots: L.shots, last: L.last, reel: reelProbe(ANIM) });
+  const P = prepro(FILM); R.prepro = P.error ? `error: ${P.error}` : `${P.state}, ${P.faults.length} fault(s)`;
+  fs.writeFileSync(path.join(FILM, 'review', 'storyreel.md'), storyReport(R, rel));
+  LOG.storyreel = { state: R.state, faults: R.faults, measures: R.measures, prepro: R.prepro, mp4: path.relative(ROOT, ANIM) };
+  console.log(`[oneline] story reel ${R.state}: ${path.relative(ROOT, ANIM)}${R.faults.map(f => `\n  ${f.id} ${f.where}: ${f.msg}`).join('')}`);
+});
+takeVoice('voice'); storyReel('storyreel');
+// a Gemini take runs long on its own pauses (02/12: the same script 35.4 s, then 46.1 s): one more take, never more
+if (LOG.storyreel.faults.some(f => f.id === 'S1') && LOG.voice_engine === 'gemini') {
+  LOG.retake = { why: LOG.storyreel.faults.filter(f => f.id === 'S1').map(f => f.msg), first: LOG.storyreel.measures.voice_s };
+  console.log(`[oneline] ${LOG.retake.why[0]}: one more take`);
+  takeVoice('voice2'); storyReel('storyreel2');
+}
+if (LOG.storyreel.state !== 'PASS' && A.storyreel !== 'warn') {   // gated before build: --storyreel warn builds anyway
+  LOG.stopped = 'storyreel'; save(); console.error(`[oneline] stopped before build: the story reel check failed (${rel}/review/storyreel.md)`); process.exit(1);
+}
+if (A.stop === 'storyreel') { LOG.stopped = 'storyreel (asked)'; save(); console.log(`[oneline] stopped after the story reel, as asked: ${LOG.storyreel.mp4}`); process.exit(0); }
 
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
   const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null });
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
-  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(B.storyboard, null, 1) + '\n');
+  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify({ ...B.storyboard, scenes: SB.scenes, shots: SB.shots }, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
   LOG.acts = B.acts; LOG.promises = B.promises.length; return B;
 });
@@ -161,6 +201,7 @@ stage('mix', () => {
 });
 
 // ---- rows, render, sheet
+if (!(W <= 720 && H <= 1280 && W * 16 === H * 9)) { console.error('--size: 9:16, at most 720x1280'); process.exit(2); }
 const SHOT = path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), MP4 = path.join(FILM, 'renders', `${slug}_draft_${W}.mp4`);
 const ROWS = [SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')], RENDER = [SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', String(W), '--h', String(H), '--pad-audio', '1'];
 if (WO.roles) {   // roles layer (P1 A1 r1): the rows and the render read only the film's files, so they run side by side (wall: the longer one)
@@ -168,13 +209,13 @@ if (WO.roles) {   // roles layer (P1 A1 r1): the rows and the render read only t
   const go = (name, args, ms) => new Promise(res => { const t0 = Date.now(), c = start('node', args, { stdio: ['ignore', 'pipe', 'pipe'] }); let err = '';
     c.stderr.on('data', d => { err = (err + d).slice(-4000); }); c.stdout.resume(); const k = setTimeout(() => c.kill('SIGTERM'), ms);
     c.on('close', code => { clearTimeout(k); LOG.stages[name] = +((Date.now() - t0) / 1000).toFixed(1); res(code ? `${name}: ${err.trim().split('\n').slice(-6).join('\n')} (exit ${code})` : null); }); });
-  const bad = (await Promise.all([go('rows', ROWS, 300000), go('render', RENDER, 540000)])).filter(Boolean);
+  const bad = (await Promise.all([go('rows', ROWS, 300000), go('render', RENDER, W > 270 ? 1800000 : 540000)])).filter(Boolean);
   LOG.stages['rows+render'] = +((Date.now() - t) / 1000).toFixed(1); save();
   if (bad.length) { LOG.failed = { stage: 'rows+render', error: bad.join('\n').slice(0, 2000) }; save(); console.error(`[oneline] rows + render failed: ${bad.join('\n')}`); process.exit(2); }
   console.log(`[oneline] rows ${LOG.stages.rows} s, render ${LOG.stages.render} s, side by side ${LOG.stages['rows+render']} s`);
 } else {
   stage('rows', () => node(ROWS));
-  stage('render', () => node(RENDER, 540000));
+  stage('render', () => node(RENDER, W > 270 ? 1800000 : 540000));
 }
 const SHEET = path.join(FILM, 'renders', 'contact.jpg');
 stage('sheet', () => {
@@ -186,10 +227,15 @@ stage('sheet', () => {
 // ---- the check: every promised picture on screen
 const t = Date.now(), R = await evaluate(GATE, [rel, '--mp4', MP4]);
 LOG.stages.check = +((Date.now() - t) / 1000).toFixed(1);
+// the story reel Kai reviewed must be the film that was built: the same frame count as the render
+LOG.storyreel.final = reelVsFinal(LOG.storyreel.measures.reel?.frames, reelProbe(MP4)?.frames);
+if (!LOG.storyreel.final.ok) console.error(`[oneline] the story reel (${LOG.storyreel.final.reel} f) is not the length of the render (${LOG.storyreel.final.final} f)`);
 LOG.check = R.verdict ? { state: R.verdict.state, checked: R.verdict.checked, unmeasured: R.verdict.unmeasured, faults: R.verdict.faults } : { error: R.error };
-LOG.outputs = { mp4: path.relative(ROOT, MP4), sheet: path.relative(ROOT, SHEET), plan: `${rel}/oneline.json`, check: `${rel}/review/pictures.md` };
+LOG.generated = Object.fromEntries(['reel.js', 'reel2.js', 'storyboard.json', 'vo/script.json', 'audio/ambience.json'].filter(f => fs.existsSync(path.join(FILM, f)))
+  .map(f => [f, crypto.createHash('sha256').update(fs.readFileSync(path.join(FILM, f))).digest('hex').slice(0, 16)]));
+LOG.outputs = { mp4: path.relative(ROOT, MP4), sheet: path.relative(ROOT, SHEET), plan: `${rel}/oneline.json`, check: `${rel}/review/pictures.md`, storyreel: LOG.storyreel.mp4 };
 save();
 console.log(`[oneline] ${rel}: ${LOG.total_s} s wall, AI ${LOG.ai.calls.length} call(s) ${LOG.ai.tokens} tokens $${LOG.ai.cost_usd}; words-have-pictures ${LOG.check.state || 'ERROR'}`);
 for (const f of LOG.check.faults || []) console.log(`  MISSING ${f.line} ${f.kind} ${f.what}: ${f.value} (wants ${f.want})`);
 console.log(`  ${LOG.outputs.mp4}\n  ${LOG.outputs.sheet}`);
-process.exit(LOG.check.state === 'PASS' ? 0 : LOG.check.state === 'FAIL' ? 1 : 2);
+process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok ? 0 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok ? 1 : 2);

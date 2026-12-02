@@ -47,11 +47,20 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   and sky against the key, a low side sun in the day worlds (golden in the meadow), a little more bloom, lens blur when the
   camera is under 5.5 m (`dofAuto`), sun shafts in the meadow, ruins, office and hall; the set adds a directional rim from behind the lead's line (`RIM`).
 - Music: `tools/run/bed.py` (eerie / sad / upbeat at -26 LUFS); `mix.py --music-stem` brings a stem off -26 +-2 LUFS to -26.
+- Story reel (station 3, `tools/run/oneline-storyreel.mjs`): after the voice, the shot list goes into `storyboard.json`
+  (`scenes`, `shots`, one engine still per shot in `review/panels/`), `animatic.mjs` cuts `review/animatic_v001.mp4` to the
+  real voice, and the check (S1 voice length, S2 hook, S3 shot length, S4 promise room, S5 twist hold, S6 the reel itself)
+  stops the run before build (`review/storyreel.md`; `--storyreel warn` builds anyway, `--stop storyreel` ends there). A
+  Gemini take that runs long gets one more take. `prepro.mjs` runs beside it, advisory.
+- `--size 720x1280` renders at review size; `oneline.json` `generated` holds each generated file's hash.
+- Scoreboard: `tools/review/scoreboard.mjs --rick <mp4> --before <mp4> --after <mp4> --out <dir>` (6 blind judges vs rick,
+  machine minutes, $, manual fixes, first-pass gates, voidgate when on the branch).
 - Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size,
   bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
 
 ## Verify
 
+- `node --test test/unit/oneline-storyreel.test.mjs test/unit/scoreboard.test.mjs` (each story reel check has a control that fails).
 - `node --test test/unit/scriptdirector.test.mjs` (10 reference scripts pass, one control per check fails, flag-off hash).
 - `node --test test/unit/voicedirector.test.mjs` (bulls-r2 derives Kai's approved tagged text, a control per rule, mocked ElevenLabs;
   each limit at and one step past it; a real oneline run up to the voice stage against faked Gemini / Kokoro, flag off
