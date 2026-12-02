@@ -34,6 +34,16 @@ node tools/run/projob.mjs add --id c3-hairswap-1405 --kind gpu --sha <40-hex sha
 
 `node tools/run/projob.mjs status` prints the groups, the running jobs (slot, age, log age, last log line), the queue of each group in order, any task in another state (stashed, locked) under a heading of its own, and the last 10 finished jobs. It is read from `pueue status --json`, and starts with a `WARNING` when a group's limit in pueue differs from `GROUPS` (run `setup`).
 
+## Live board in a browser
+
+`tools/run/projob-web.mjs` serves the same board as a page that updates every second (Server-Sent Events, no libraries): busy slots per group on top, then a row per job (task, id, group, slot, `--by`, state, elapsed / timeout, the oneline stage it is in with a bar, the last line of `run.log`), the queue and the last 10 finished. A running job past its timeout shows `over time`. It is its own file, not a `projob.mjs` subcommand, because pueued runs `projob.mjs` for every task: a server that stays up should not change with it. It only reads (`pueue status --json`, `job.json`, the last line of `run.log`, the film's `oneline.json`: the film `run.log` names, else the job's film, only one started after the task did) and sends no command, out folder or other log line. It binds the named addresses only, never `0.0.0.0`:
+
+```sh
+node tools/run/projob-web.mjs --host 127.0.0.1,192.168.0.102 --port 8790   # http://192.168.0.102:8790/
+```
+
+On the Pro it runs from its own worktree `~/studio-reel-pro-web` (detached at a commit of `main`, never a slot) as the launchd user agent `local.projob-web` (`~/Library/LaunchAgents/local.projob-web.plist`, `KeepAlive`, log in `~/Library/Logs/projob-web.log`). Stop it with `launchctl bootout gui/$(id -u)/local.projob-web`, start it again with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.projob-web.plist`; after a merge, `git -C ~/studio-reel-pro-web checkout --detach origin/main` (after a fetch) and `launchctl kickstart -k gui/$(id -u)/local.projob-web`.
+
 ## Set up the Pro (once)
 
 ```sh
@@ -61,4 +71,4 @@ node tools/run/projob.mjs status     # FINISHED shows the job DONE; its run.log 
 - A process that leaves the task's process group (its own session, as a detached Chromium is) outlives `pueue kill`. SIGTERM gives the job's own cleanup a chance to stop it first.
 - If `pueued` itself is killed with SIGKILL, its tasks keep running, and after a restart the daemon lists them as `Killed`. launchd restarts the daemon. Check `ps` before you trust the board after a daemon crash.
 - pueue stores each task's environment in its state file (`~/Library/Application Support/pueue/state.json`), as the client had it when the task was added.
-- No message goes out when a job starts, ends or stalls, and there is no claude.ai status page yet. `status` is the board, and the end file is the signal.
+- No message goes out when a job starts, ends or stalls. `status` and the live board are the board, and the end file is the signal.
