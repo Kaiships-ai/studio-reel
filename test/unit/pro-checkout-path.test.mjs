@@ -14,7 +14,9 @@ import { noGitEnv } from '../../tools/run/git-env.mjs';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const NAME = 'studio-' + 'reel';
 // a path that ends in the checkout name: a home or Desktop/kaiships prefix, or homedir() joined with it
-const PATH_RE = new RegExp(String.raw`(?:~|\$\{?HOME\}?|\/Users\/[\w.-]+|\/home\/[\w.-]+|\bDesktop\/kaiships|\bhomedir\(\)[^\n]{0,40}?['"\`])\/?(?:[\w.-]+\/)*${NAME}(?![-\w])`, 'g');
+// 1) NAME right after a path separator (any prefix: ~, $HOME, "$HOME", ${homedir()}, /Users, /home, /opt, /Volumes, C:\\Users, %USERPROFILE%),
+// except a URL (github.com/<org>/NAME) or a sibling (../NAME); 2) NAME as a bare quoted word on a line that reads the home dir (homedir, HOME, USERPROFILE)
+const PATH_RE = new RegExp(String.raw`(?<!\.\.)(?<!Kaiships-ai)[/\\]${NAME}(?![-\w]|\.md)|(?<=(?:homedir|HOME|USERPROFILE).*)['"\`]${NAME}['"\`]`, 'g');
 // Kai's main checkout, named on purpose: [file, text the line holds, why]
 const ALLOWED = [
   ['tools/run/preflight.mjs', "join(homedir(), 'Desktop/kaiships/" + NAME + "')", 'the main checkout the preflight refuses'],
@@ -25,10 +27,10 @@ const ALLOWED = [
   ['test/unit/preflight.test.mjs', "GIT_CONFIG_VALUE_0: '/Users/kienbeovl/Desktop/kaiships/" + NAME + "/.githooks'", 'control: the hook env'],
   ['.claude/CLAUDE.md', 'the checkout is not `~/Desktop/kaiships/' + NAME + '`', 'the rule that refuses the main checkout'],
 ];
-const allowed = (rel, line) => ALLOWED.some(([f, t]) => f === rel && line.includes(t));
+// an allowed text is cut out of its line, so a second path on the same line still fails
+const rest = (rel, line) => ALLOWED.reduce((l, [f, t]) => f === rel ? l.split(t).join('') : l, line);
 export const faults = (rel, text) => text.split('\n').flatMap((l, i) => {
-  const hits = [...l.matchAll(PATH_RE)];
-  return hits.length && !allowed(rel, l) ? [`${rel}:${i + 1}: ${l.trim().slice(0, 140)}`] : [];
+  return [...rest(rel, l).matchAll(PATH_RE)].length ? [`${rel}:${i + 1}: ${l.trim().slice(0, 140)}`] : [];
 });
 
 test('no tracked file names a studio-reel checkout path other than ~/studio-reel-pro, except Kai\'s main checkout on the allowed lines', () => {
@@ -53,6 +55,8 @@ test('controls from the 02/12 reviews: each spelling of an old checkout path mus
     `const repo = join(homedir(), "${D}")`,
     'Run it on THE PRO in ~/' + NAME, 'the pro: cd $HOME/' + NAME, 'cd ${HOME}/' + NAME + '/tools',
     `ssh pro "cd ~/${D} && git pull"`,
+    '${homedir()}/' + NAME, "process.env.HOME + '/" + NAME + "'", "join(process.env.HOME, '" + NAME + "')", '"$HOME"/' + NAME,
+    'C:\\Users\\x\\' + NAME, '/Volumes/x/' + NAME, '%USERPROFILE%\\' + NAME,
     `repo is ${D}`, '/home/x/' + NAME, '~/code/' + NAME,
   ];
   for (const t of must) assert.equal(faults('x', t).length, 1, t);
@@ -60,5 +64,6 @@ test('controls from the 02/12 reviews: each spelling of an old checkout path mus
     'ln -s ../' + NAME + '/node_modules node_modules', 'the ' + NAME + ' library'];
   for (const t of fine) assert.deepEqual(faults('x', t), [], t);
   assert.equal(faults('test/unit/preflight.test.mjs', "main: '/u/Desktop/kaiships/" + NAME + "'").length, 0, 'the allowed line');
+  assert.equal(faults('test/unit/preflight.test.mjs', "main: '/u/Desktop/kaiships/" + NAME + "' and ~/" + NAME).length, 1, 'a second path on an allowed line');
   assert.equal(faults('test/unit/preflight.test.mjs', "on the Pro ~/" + D).length, 1, 'the same file, another line: not exempt');
 });
