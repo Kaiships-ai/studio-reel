@@ -96,7 +96,7 @@ export async function askObject(spec, refFile, stills, n = OBJECT_JUDGES, ask) {
   ask ||= (await import('../tools/review/claude_headless.mjs')).claudeJson;
   const reads = [], refSha256 = sha256(refFile), frameSha256 = sha256(stills), text = objectPrompt(spec);
   await Promise.all(Array.from({ length: n }, async () => {   // each read is a fresh headless session
-    const t = Date.now(), r = await ask([{ type: 'text', text: 'Image R:' }, img(refFile), { type: 'text', text: 'Image X:' }, img(stills), { type: 'text', text }], OBJECT_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
+    const t = Date.now(), r = await ask([{ type: 'text', text: 'Image R:' }, img(refFile), { type: 'text', text: 'Image X:' }, img(stills), { type: 'text', text }], OBJECT_SYSTEM).then(x => x || { error: 'no reply' }, e => ({ error: String(e.message).slice(0, 200) }));
     const R = objectRead(r);
     reads.push({ judge: `sonnet:${randomUUID()}`, ...(R || { answers: null, error: r.error || 'no full checklist' }), refSha256, frameSha256, cost_usd: r.cost_usd, s: (Date.now() - t) / 1000 });
   }));
@@ -126,7 +126,7 @@ export async function askPair(candidate, anchor, n = LOOK_JUDGES, ask) {
   const jobs = [];
   for (const first of [true, false]) for (let i = 0; i < n; i++) jobs.push((async () => {
     const [a, b] = first ? [candidate, anchor] : [anchor, candidate], t = Date.now();
-    const r = await ask([{ type: 'text', text: 'Image 1:' }, img(a), { type: 'text', text: 'Image 2:' }, img(b), { type: 'text', text: LOOK_TEXT }], LOOK_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
+    const r = await ask([{ type: 'text', text: 'Image 1:' }, img(a), { type: 'text', text: 'Image 2:' }, img(b), { type: 'text', text: LOOK_TEXT }], LOOK_SYSTEM).then(x => x || { error: 'no reply' }, e => ({ error: String(e.message).slice(0, 200) }));
     return { judge: `sonnet:${randomUUID()}`, candidateFirst: first, vote: lookRead(r, first), why: r.why ?? r.error, cost_usd: r.cost_usd, s: (Date.now() - t) / 1000 };
   })());
   return Promise.all(jobs);

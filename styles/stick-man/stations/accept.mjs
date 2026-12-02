@@ -136,9 +136,11 @@ export async function accept(specFile, o = {}) {
   const counted = countReads(got?.reads, seenShas, new Set(refs.map(r => r.sha256))), O = objectVerdict(counted, A.object.judges);
   add('object', !(A.object.judges >= 1) ? 'UNMEASURED' : O.state, { reads: counted.length, questions: O.questions, advisory: O.advisory || [] }, A.object.rule);
   // fits the look: advisory, pairwise against our own anchors in both orders; recorded, never a fail
-  let look = o.look ? readJson(o.look) : null;
-  if (!look && o.judge > 0 && o.lookAnchors && seen) { const [pass, worse] = o.lookAnchors; look = { vsPass: await askPair(seen, pass), vsWorse: await askPair(seen, worse) }; }
-  const votes = k => (look?.[k] || []).map(r => r.vote).filter(Boolean);
+  let look = null; if (o.look) { try { look = readJson(o.look); } catch { look = {}; } }
+  const anchors = Array.isArray(o.lookAnchors) && o.lookAnchors.length === 2 && o.lookAnchors.every(f => f && fs.existsSync(f)) ? o.lookAnchors : null;
+  if (!look && o.judge > 0 && anchors && seen) look = { vsPass: await askPair(seen, anchors[0]), vsWorse: await askPair(seen, anchors[1]) };
+  // advisory input never decides the verdict: a malformed look file reads as no votes
+  const votes = k => (Array.isArray(look?.[k]) ? look[k] : []).map(r => r?.vote).filter(v => ['candidate', 'anchor', 'same'].includes(v));
   const advisory = look ? { look: { state: lookVerdict(votes('vsPass'), votes('vsWorse')), vsPass: pairOutcome(votes('vsPass')), vsWorse: pairOutcome(votes('vsWorse')), reads: look } } : null;
   const state = checks.some(c => c.state === 'FAIL') ? 'FAIL' : checks.some(c => c.state === 'UNMEASURED') ? 'UNMEASURED' : checks.some(c => c.state === 'PASS') ? 'PASS' : 'UNMEASURED';
   const verdict = { v: 2, spec: rel(specFile), specSha256: sha256(specFile), asset: there ? { file: rel(asset), sha256: assetSha } : null, gltf: G, state, checks, reads: got?.reads || [], advisory, at: new Date().toISOString() };

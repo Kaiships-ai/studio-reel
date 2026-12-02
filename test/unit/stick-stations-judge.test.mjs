@@ -40,6 +40,7 @@ test('a judge whose reply is not JSON is a lost read, never a crash and never a 
   const reads = await askObject({ name: 'carpet', cat: 'prop', era: 'period' }, f, f, 3, bad);
   assert.equal(reads.length, 3); assert.ok(reads.every(r => r.answers === null && /not JSON/.test(r.error)));
   assert.equal(objectVerdict(reads).state, 'UNMEASURED');
+  assert.ok((await askObject({ name: 'carpet' }, f, f, 1, async () => null))[0].error, 'a null reply is a lost read');
   const pairs = await askPair(f, f, 2, bad); assert.equal(pairs.length, 4); assert.ok(pairs.every(r => r.vote === null));
   assert.equal(lookVerdict(pairs.map(r => r.vote).filter(Boolean), ['candidate']), 'UNMEASURED');
 });
@@ -52,6 +53,8 @@ test('fits the look: both orders cancel a judge who always picks image 1', () =>
   assert.equal(lookRead({ better: 'same' }, true), 'same'); assert.equal(lookRead({ better: 'x' }, true), null);
   assert.equal(lookVerdict(['candidate', 'anchor'], ['candidate', 'candidate']), 'PASS', 'ties the passed anchor, beats the worse');
   assert.equal(lookVerdict(['anchor', 'anchor'], ['candidate', 'candidate']), 'FAIL');
+  assert.equal(lookVerdict(['candidate'], ['anchor']), 'FAIL', 'beaten by the worse anchor');
+  assert.equal(lookVerdict(['candidate'], ['same']), 'FAIL', 'a tie with the worse anchor is not a win');
   assert.equal(lookVerdict([], ['candidate']), 'UNMEASURED');
 });
 

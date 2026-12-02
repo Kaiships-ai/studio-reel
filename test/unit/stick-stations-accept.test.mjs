@@ -12,7 +12,8 @@ const { breakdown } = await import('../../styles/stick-man/stations/breakdown.mj
 const { loadPantry, pantryGrows, passed } = await import('../../styles/stick-man/stations/pantry.mjs');
 const { SIZE_TOL } = await import('../../styles/stick-man/kit/props/sizes.js');
 const { ROOT } = await import('../../styles/stick-man/stations/lib.mjs');
-const { box, setup, sha } = await import('./stick-stations-fixture.mjs');
+const { box, setup, sha, png } = await import('./stick-stations-fixture.mjs');
+import { spawnSync } from 'node:child_process';
 // every run keeps its evidence in the film's own temp store and reads the film's dailies, never the repo's store
 const accept = (sf, o) => { const d = path.dirname(path.dirname(sf)); return acceptAt(sf, { dailies: path.join(d, 'dailies'), store: path.join(d, 'accepted'), ...o }); };
 
@@ -227,4 +228,44 @@ test('fits rows and look measures: nothing to read is UNMEASURED, a blocked row 
   assert.equal(check(await R(S, { fitsName: 'balloon', compat }), 'm'), 'UNMEASURED', 'no measures file');
   assert.equal(check(await R(S, { fitsName: 'balloon', measures: mf(6), compat }), 'm'), 'FAIL');
   assert.equal(check(await R(S, { fitsName: 'balloon', measures: mf(5), compat }), 'm'), 'PASS');
+});
+
+// review 1 of #265: the picture a read names, the colour box, the width and the advisory look, each through accept
+test('right object reads may name a dailies still; a picture neither the frame nor a still is never counted', async () => {
+  const S = setup(), still = path.join(S.dailies, 'still-0.png'), o = { dailies: S.dailies, store: S.store };
+  const V = await R(S, { ...o, reads: S.reads(['yes', 'yes', 'yes'], { frameSha256: sha(still) }) });
+  assert.equal(check(V, 'object'), 'PASS', 'reads of the dailies still');
+  const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0];
+  assert.ok(passed(row, S.store), 'and the kept row counts from them');
+  const T = setup(), other = path.join(T.d, 'other.png'); png(other, 72, 128, 33);
+  assert.equal(check(await R(T, { dailies: T.dailies, reads: T.reads(['yes', 'yes', 'yes'], { frameSha256: sha(other) }) }), 'object'), 'UNMEASURED', 'a picture accept was not given');
+});
+
+const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+test('colour box: the dailies against the reference, and a sheet with a box needs the colour row', { skip: !ffmpeg && 'no ffmpeg' }, async () => {
+  const S = setup(), make = (f, c) => spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${c}:s=96x128`, '-frames:v', '1', f]);
+  make(S.ref, '0x1a2a8a'); editSpec(S, sp => { sp.acceptance.object.colourBox = [0, 0, 60, 60]; });
+  const still = path.join(S.dailies, 'still-0.png'), run = () => R(S, { dailies: S.dailies, store: S.store, reads: S.reads(['yes', 'yes', 'yes'], { refSha256: sha(S.ref) }) });
+  make(still, '0xc89020'); assert.equal(check(await run(), 'colour'), 'FAIL', 'a gold asset for a blue box');
+  make(still, '0x2030a0'); const V = await run(); assert.equal(check(V, 'colour'), 'PASS'); assert.equal(V.state, 'PASS');
+  const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted), K = JSON.parse(fs.readFileSync(vf, 'utf8'));
+  K.checks = K.checks.filter(c => c.name !== 'colour'); fs.writeFileSync(vf, JSON.stringify(K));
+  assert.equal(passed({ ...row, sha256: sha(vf) }, S.store), null, 'a kept verdict without the colour row its sheet asks for');
+});
+
+test('width: a flat piece at half its width fails, though its thickness passes', async () => {
+  const S = setup(); editSpec(S, sp => { sp.acceptance.height = { pass: [0.8, 3.8] }; sp.acceptance.width = { pass: [144, 500] }; });
+  box(S.asset, 0.02, 1.2); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);
+  let V = await R(S); assert.equal(check(V, 'height'), 'PASS'); assert.equal(check(V, 'width'), 'PASS', '240 cm');
+  box(S.asset, 0.02, 0.6); S.lic([{ id: 'goblet', sha256: sha(S.asset), licence: 'CC0 1.0' }]);
+  V = await R(S); assert.equal(check(V, 'height'), 'PASS'); assert.equal(check(V, 'width'), 'FAIL', '120 cm: the rug at half size');
+});
+
+test('fits the look is advisory: a malformed look file or one anchor never crashes or decides the verdict', async () => {
+  const S = setup(), f = path.join(S.d, 'look.json'); fs.writeFileSync(f, JSON.stringify({ vsPass: 'abc', vsWorse: {} }));
+  const V = await R(S, { look: f }); assert.equal(V.state, 'PASS'); assert.equal(V.advisory.look.state, 'UNMEASURED');
+  fs.writeFileSync(f, JSON.stringify({ vsPass: [{ vote: 'anchor' }, { vote: 'anchor' }], vsWorse: [{ vote: 'anchor' }] }));
+  const W = await R(S, { look: f }); assert.equal(W.state, 'PASS', 'a look FAIL never fails the verdict'); assert.equal(W.advisory.look.state, 'FAIL');
+  fs.writeFileSync(f, 'not json'); assert.equal((await R(S, { look: f })).state, 'PASS');
+  assert.equal((await R(S, { judge: 0, lookAnchors: [S.frame] })).state, 'PASS', 'one anchor is ignored');
 });
