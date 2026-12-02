@@ -1,0 +1,75 @@
+// The format's own voice for a film: one take of the voice-directed script, read with its tags, plus word times.
+//   node styles/stick-man/tools/run/voicetake.mjs films/<slug> --format <name>
+// Reads films/<slug>/vo/direction.json ({ lines }: the script's lines with delivery, emphasis, parts, pause_before) and the
+// format's `voice` (formats/<name>.json: provider, model, voice_id, settings, output_format). Today one provider:
+// ElevenLabs POST /v1/text-to-speech/<voice_id>/with-timestamps with the tagged text in the model's form (voicedirect.mjs).
+// Writes vo/take.txt (what was sent), vo/take.mp3, vo/vo.wav (48 kHz mono), vo/words.json (the rows align.py writes, from
+// the provider's own character times), vo/take.json (the request without the key, the bill, the seconds).
+// Exit 1 on any provider error, with the reason: oneline.mjs then falls back to its Gemini / Kokoro voice and logs it.
+// The key is ELEVENLABS_API_KEY from the library root's .env (or the environment); it is never printed or written.
+import fs from 'node:fs'; import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { run } from '../../../../kit/env.mjs';
+import { readFormat } from './oneline-plan.mjs';
+import { taggedScript, forModel, wordsFromAlignment } from './voicedirect.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+
+/** ELEVENLABS_API_KEY from <root>/.env, else the environment; null when neither has it */
+export function elevenKey(root = ROOT, env = process.env) {
+  const f = path.join(root, '.env');
+  if (fs.existsSync(f)) for (const l of fs.readFileSync(f, 'utf8').split('\n')) {
+    const m = l.match(/^\s*ELEVENLABS_API_KEY\s*=\s*(.*)$/);
+    if (m && m[1].trim()) return m[1].trim().replace(/^["']|["']$/g, '');
+  }
+  return env.ELEVENLABS_API_KEY || null;
+}
+
+/** one ElevenLabs take: { audio: Buffer, alignment, billed } or throws an Error whose message never holds the key */
+export async function elevenTake({ text, voice, key, fetch = globalThis.fetch, timeoutMs = 300000 }) {
+  if (voice.provider !== 'elevenlabs') throw new Error(`voice provider "${voice.provider}" is not elevenlabs`);
+  if (!key) throw new Error('no ELEVENLABS_API_KEY in .env');
+  const url = `https://api.elevenlabs.io${voice.endpoint.replace('{voice_id}', voice.voice_id)}?output_format=${voice.output_format}`;
+  let r;
+  try {
+    r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'xi-api-key': key },
+      body: JSON.stringify({ text, model_id: voice.model, voice_settings: voice.settings }), signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) { throw new Error(`elevenlabs: ${String(e.message || e).split(key).join('<key>')}`); }
+  if (!r.ok) throw new Error(`elevenlabs HTTP ${r.status}: ${(await r.text()).slice(0, 300).split(key).join('<key>')}`);
+  const J = await r.json();
+  if (!J.audio_base64 || !J.alignment) throw new Error('elevenlabs: no audio_base64 or alignment in the reply');
+  return { audio: Buffer.from(J.audio_base64, 'base64'), alignment: J.alignment, billed: r.headers.get('character-cost') };
+}
+
+const toWav = (mp3, wav) => {
+  const r = run('ffmpeg', ['-y', '-v', 'error', '-i', mp3, '-ac', '1', '-ar', '48000', wav], { capture: true, timeout: 120000 });
+  if (r.error || r.status) throw new Error(`ffmpeg: ${r.stderr || r.error?.message}`);
+};
+
+/** the take for a film folder: writes the files above and returns the take record. fetch and the wav step are injectable (tests) */
+export async function voiceTake(film, F, { key = elevenKey(), fetch, wav = toWav } = {}) {
+  const V = F.voice || {}, vo = path.join(film, 'vo');
+  if (!V.provider) throw new Error(`format ${F.format} has no voice provider`);
+  const D = JSON.parse(fs.readFileSync(path.join(vo, 'direction.json'), 'utf8'));
+  const text = forModel(taggedScript(D), V.model), t = Date.now();
+  fs.writeFileSync(path.join(vo, 'take.txt'), text);
+  const T = await elevenTake({ text, voice: V, key, fetch });
+  const words = wordsFromAlignment(T.alignment, D.lines);   // before any file: a take whose words are not the script's is no take
+  fs.writeFileSync(path.join(vo, 'take.mp3'), T.audio);
+  wav(path.join(vo, 'take.mp3'), path.join(vo, 'vo.wav'));
+  fs.writeFileSync(path.join(vo, 'words.json'), JSON.stringify(words, null, 0));
+  const ends = T.alignment.character_end_times_seconds;
+  const rec = { provider: V.provider, model: V.model, voice: V.voice_name, voice_id: V.voice_id, settings: V.settings, output_format: V.output_format,
+    chars_sent: text.length, billed: T.billed, seconds: +ends.at(-1).toFixed(2), words: words.length, wall_s: +((Date.now() - t) / 1000).toFixed(1) };
+  fs.writeFileSync(path.join(vo, 'take.json'), JSON.stringify(rec, null, 1) + '\n');
+  return rec;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [film, flag, name] = process.argv.slice(2);
+  if (!film || flag !== '--format' || !name) { console.error('usage: voicetake.mjs films/<slug> --format <name>'); process.exit(2); }
+  const { format: F, error } = readFormat(name);
+  if (error) { console.error(error); process.exit(2); }
+  try { console.log(`take ${JSON.stringify(await voiceTake(path.resolve(film), F))}`); }
+  catch (e) { console.error(String(e.message || e)); process.exit(1); }
+}
