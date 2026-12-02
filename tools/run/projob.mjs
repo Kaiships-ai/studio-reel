@@ -14,7 +14,8 @@ import { proCheckout, proWorktrees } from './preflight.mjs';
 export const GROUPS = { gpu: { parallel: 2, timeout: 30 }, cpu: { parallel: 3, timeout: 60 }, light: { parallel: 2, timeout: 5 }, exclusive: { parallel: 1, timeout: 45 } };
 export const SLOTS = Object.entries(GROUPS).flatMap(([g, { parallel }]) => Array.from({ length: parallel }, (_, w) => `${g}-${w}`));
 const LINKS = ['films', 'node_modules', '.pixi'], SELF = fileURLToPath(import.meta.url), GRACE_MS = 15000;
-const index = repo => join(repo, 'films/_jobs'), jobDir = (repo, id) => join(index(repo), id);
+const index = repo => join(repo, 'films/_jobs');
+export const jobDir = (repo, id) => join(index(repo), id);
 const load = (repo, id) => JSON.parse(readFileSync(join(jobDir(repo, id), 'job.json'), 'utf8'));
 const save = (dir, job) => { writeFileSync(join(dir, 'job.json.tmp'), JSON.stringify(job, null, 2) + '\n'); renameSync(join(dir, 'job.json.tmp'), join(dir, 'job.json')); };
 const fmt = s => s >= 3600 ? `${Math.floor(s / 3600)}h${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
@@ -222,13 +223,19 @@ export function done(taskId, run = pueue, hook = HOOK) {
 export const drift = st => Object.entries(GROUPS).filter(([g, { parallel }]) => st.groups[g]?.parallel_tasks !== parallel)
   .map(([g, { parallel }]) => `WARNING: pueue ${st.groups[g] ? `runs ${g} ${st.groups[g].parallel_tasks} at a time` : `has no group ${g}`}, GROUPS in projob.mjs says ${parallel}: run node tools/run/projob.mjs setup\n`).join('');
 
-export function board(st, infoByLabel, now = Date.now()) {
-  const ts = Object.values(st.tasks).filter(t => Object.hasOwn(GROUPS, t.group)).sort((a, b) => a.id - b.id), j = t => infoByLabel[t.label] || {};
-  const name = t => t.label ?? `#${t.id}`, ago = iso => iso ? fmt((now - Date.parse(iso)) / 1000) : '-';
+// the board's tasks (projob's groups only, by task id): running (and paused), queued, other states by state, the last 10 finished
+export function sorted(st) {
+  const ts = Object.values(st.tasks).filter(t => Object.hasOwn(GROUPS, t.group)).sort((a, b) => a.id - b.id);
   const running = ts.filter(t => ['Running', 'Paused'].includes(stateOf(t))), queued = ts.filter(t => stateOf(t) === 'Queued');
   const other = {};
   for (const t of ts) if (!['Running', 'Paused', 'Queued', 'Done'].includes(stateOf(t))) (other[stateOf(t)] ||= []).push(t);
   const finished = ts.filter(t => stateOf(t) === 'Done').sort((a, b) => Date.parse(b.status.Done.end) - Date.parse(a.status.Done.end)).slice(0, 10);
+  return { running, queued, other, finished };
+}
+
+export function board(st, infoByLabel, now = Date.now()) {
+  const { running, queued, other, finished } = sorted(st), j = t => infoByLabel[t.label] || {};
+  const name = t => t.label ?? `#${t.id}`, ago = iso => iso ? fmt((now - Date.parse(iso)) / 1000) : '-';
   return [
     `groups  ${Object.keys(GROUPS).map(g => `${g} ${running.filter(t => t.group === g).length}/${st.groups[g]?.parallel_tasks ?? '?'}${st.groups[g]?.status === 'Paused' ? ' paused' : ''}`).join(' · ')}`,
     '', `RUNNING ${running.length}`, ...running.map(t => `  ${name(t)}  ${t.group}  ${j(t).slot ?? '-'}  ${ago(Object.values(t.status)[0]?.start)}${stateOf(t) === 'Paused' ? '  PAUSED' : ''}  log ${j(t).logAge ?? '-'} ago  ${j(t).last ?? ''}`),
@@ -238,7 +245,8 @@ export function board(st, infoByLabel, now = Date.now()) {
   ].join('\n');
 }
 
-const jobInfo = (repo, id, log = join(jobDir(repo, id), 'run.log')) => { try { return { slot: load(repo, id).slot, last: tail(log, 1).slice(0, 100), logAge: existsSync(log) ? fmt((Date.now() - statSync(log).mtimeMs) / 1000) : null }; } catch { return {}; } };
+// a job's folder as the board reads it: job.json (what was asked, the slot), the last line of run.log and its age; {} when there is no folder
+export const jobInfo = (repo, id, log = join(jobDir(repo, id), 'run.log')) => { try { const job = load(repo, id); return { job, slot: job.slot, last: tail(log, 1).slice(0, 100), logAge: existsSync(log) ? fmt((Date.now() - statSync(log).mtimeMs) / 1000) : null }; } catch { return {}; } };
 
 function setup(repo) {
   const have = JSON.parse(pueue('group', '--json'));
