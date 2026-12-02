@@ -119,7 +119,7 @@ LOG.plan = plan; save();
 // with the stations, a promised prop the draft cannot place (not one of its pieces) is a need for the stations, not a
 // picture of the draft: the story reel and the build go without it (LOG.plan keeps the script as written)
 let NEEDS = plan;
-if (STATIONS) { const { draftPlan } = await import('./oneline-stations.mjs'); NEEDS = structuredClone(plan); LOG.plan = NEEDS; LOG.stations_needs = draftPlan(plan); save(); }
+if (STATIONS) { const { draftPlan, visualNeeds } = await import('./oneline-stations.mjs'); NEEDS = visualNeeds(structuredClone(plan)); LOG.plan = NEEDS; LOG.stations_needs = draftPlan(plan); save(); }
 if (A.stop === 'script') { LOG.stopped = 'script (asked)'; save(); console.log(`[oneline] stopped after the script, as asked: ${rel}/oneline.json`); process.exit(0); }
 
 // ---- voice: the script, one TTS take, word times (a second take only when the story reel finds the first too long)
@@ -209,10 +209,19 @@ if (STATIONS) {
   catch (e) { LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); LOG.failed = { stage: 'stations', error: String(e.message || e).slice(0, 2000) }; save(); console.error(`[oneline] stations failed: ${e.message || e}`); process.exit(2); }
   LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
 }
+// the props the stations made and accepted stand in the shots that promised them (their kit names; sizes read fresh, as the
+// makers added them to the kit after this process loaded it)
+let DIMS = {};
+if (A.stations === 'on' && LOG.stations_made?.length) {
+  const { madePlan } = await import('./oneline-stations.mjs'), names = [...new Set(LOG.stations_made.map(m => m.kit))];
+  const d = run('node', ['--input-type=module', '-e', `const m = await import(${JSON.stringify(path.join(HERE, 'oneline-plan.mjs'))}); console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.map(n => [n, m.propDims(n)]))));`], { capture: true, timeout: 60000 });
+  if (d.status) { LOG.failed = { stage: 'stations', error: `made props: no sizes: ${(d.stderr || '').trim().slice(-300)}` }; save(); console.error(`[oneline] ${LOG.failed.error}`); process.exit(2); }
+  DIMS = JSON.parse(d.stdout.trim().split('\n').at(-1)); madePlan(plan, NEEDS, LOG.stations_made); LOG.placed_made = plan.lines.flatMap(l => (l.must_show || []).filter(m => DIMS[m.name]).map(m => `${l.id} ${m.name}`)); save();
+}
 
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
-  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null });
+  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null, dims: DIMS });
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
   fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify({ ...B.storyboard, scenes: SB.scenes, shots: SB.shots }, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');

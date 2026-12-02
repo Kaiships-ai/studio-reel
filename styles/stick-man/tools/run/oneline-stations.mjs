@@ -39,6 +39,19 @@ export function draftPlan(plan, placeable = PROP_H) {
   for (const l of plan.lines) l.must_show = (l.must_show || []).filter(m => m.kind !== 'prop' || Object.hasOwn(placeable, m.name) || !out.push({ line: l.id, name: m.name }));
   return out;
 }
+/** a script's visual needs (per line `props: [name]`, Kai B 03/12: what each beat's picture needs, apart from its spoken
+ *  words) join the line's promised props, so the stations order them; returns the plan */
+export function visualNeeds(plan) {
+  for (const l of plan.lines) for (const n of l.props || []) { l.must_show ??= []; if (!l.must_show.some(m => m.kind === 'prop' && m.name === n)) l.must_show.push({ kind: 'prop', name: n }); }
+  return plan;
+}
+/** the build's plan (in place): each line that promised a need the stations made promises its kit prop (made: [{ need, kit }]) */
+export function madePlan(plan, needs, made) {
+  const kitOf = n => made.find(m => `-${needSlug(n)}-`.includes(`-${needSlug(m.need)}-`))?.kit;   // the order names a need by its core words ('cape' for 'red cape')
+  for (const [i, l] of needs.lines.entries()) for (const m of l.must_show || []) { const k = m.kind === 'prop' && kitOf(m.name);
+    if (k && !plan.lines[i].must_show.some(q => q.name === k)) plan.lines[i].must_show.push({ kind: 'prop', name: k }); }
+  return plan;
+}
 export const needSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** a station storyboard from the run's plan and shot list: one shot per line, its promised props as the shot's props; a
  *  prop with a reference picture in refs/ (<need>_m.jpg, spec.mjs reads it) has it as the shot's panel */
@@ -151,6 +164,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       if (dry) return dryRow(r, ['(read)', `${ST}/pantry.json`, 'row for', name]);
       const { loadPantry } = await import('../../stations/pantry.mjs'), P = await loadPantry();
       r.state = kept && P.some(p => p.id === kept) ? 'PASS' : 'FAIL'; r.note = kept || 'no kept version';
+      if (r.state === 'PASS') (LOG.stations_made ??= []).push({ id: l.id, need: l.name, kit: name, kept });
       if (r.state !== 'PASS') throw new Error(`pantry: ${name} accepted but not counted (${r.note})`); });
   }
   return rows;

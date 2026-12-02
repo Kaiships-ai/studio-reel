@@ -28,6 +28,11 @@ export const REAL_CM = {
   'bistro chair': kitCm('freeze/bistro-chair'),
   bicycle: kitCm('freeze/bicycle'),
   doormat: kitCm('freeze/doormat'),
+  // the bulls film (GĐ3, 03/12, Kai B: the beats' visual needs)
+  bull: [140, 165, 'a Spanish fighting bull (toro de lidia), about 1.4-1.6 m at the withers'],
+  tablecloth: [120, 180, 'a square tablecloth 120-180 cm a side, held up and waved'],
+  cape: [80, 120, 'the red muleta of the last act, about 90 x 50 cm on its stick'],
+  'bullring barrier': [140, 170, 'the barrera, the wooden fence round a bullring ring, about 1.5-1.6 m tall'],
   pigeon: [22, 32, 'a feral pigeon standing, 22-32 cm (Freeze Time order E4)'],
   goblet: [14, 25, 'medieval standing cup / chalice 15-23 cm'],
   throne: [150, 250, 'a high-backed throne chair: Coronation Chair 2.05 m'],

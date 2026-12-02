@@ -72,3 +72,32 @@ test('a station row counts the $ and tokens of the judge records it is given, an
   assert.deepEqual(judgeUse([a, b, path.join(d, 'none.json')]), { usd: 1.3, tokens: 150 });
   fs.rmSync(d, { recursive: true, force: true });
 });
+
+// GĐ3 (Kai B 03/12): a script's visual needs per line join its promised props for the stations, and each need the stations
+// made is promised in the build by its kit name (the order names a need by its core words: 'cape' for 'red cape')
+test('visualNeeds and madePlan: needs in, made kit props out, words untouched', async () => {
+  const { visualNeeds, madePlan } = await import('../../styles/stick-man/tools/run/oneline-stations.mjs');
+  const plan = { lines: [{ id: 'L1', text: 'A bull.', must_show: [{ kind: 'figure' }], props: ['bull', 'red cape'] }, { id: 'L2', text: 'No needs.', must_show: [{ kind: 'figure' }] }] };
+  const needs = visualNeeds(structuredClone(plan));
+  assert.deepEqual(needs.lines[0].must_show.map(m => m.name || m.kind), ['figure', 'bull', 'red cape']);
+  assert.deepEqual(needs.lines[1].must_show, [{ kind: 'figure' }]);
+  const build = madePlan(structuredClone(plan), needs, [{ need: 'cape', kit: 'gd3/cape' }, { need: 'bull', kit: 'gd3/bull' }]);
+  assert.deepEqual(build.lines[0].must_show.map(m => m.name || m.kind), ['figure', 'gd3/bull', 'gd3/cape']);
+  assert.deepEqual(build.lines.map(l => l.text), plan.lines.map(l => l.text));
+  // control: a need nobody made is not promised (no stand-in waved through)
+  assert.deepEqual(madePlan(structuredClone(plan), needs, []).lines[0].must_show, [{ kind: 'figure' }]);
+  // control: 'cape' never matches 'escape'
+  assert.deepEqual(madePlan({ lines: [{ must_show: [] }] }, { lines: [{ must_show: [{ kind: 'prop', name: 'escape hatch' }] }] }, [{ need: 'cape', kit: 'x/cape' }]).lines[0].must_show, []);
+});
+
+test('buildFilm: a made prop stands clear of the lead by its size, once per place, and the act holds it', async () => {
+  const { buildFilm } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const S = JSON.parse(fs.readFileSync(new URL('../fixtures/voice-director/bulls-r2.json', import.meta.url), 'utf8'));
+  let t = 0; const words = S.lines.flatMap(l => l.text.replace(/"/g, ' ').split(/\s+/).filter(Boolean).map((w, i) => ({ line: l.id, i, word: w, t0: t, t1: (t += 0.3), est: false })));
+  const plan = structuredClone(S); plan.lines[1].must_show.push({ kind: 'prop', name: 'x/bull' }); plan.lines[2].must_show.push({ kind: 'prop', name: 'x/bull' });
+  const B = buildFilm(plan, words, 'test', 30, [], { dims: { 'x/bull': [2.4, 0.8, 1.5] } });
+  const P = B.promises.filter(p => p.name === 'x/bull');
+  assert.equal(P.length, 2); assert.deepEqual(P[0].at, P[1].at); assert.equal(P[0].h, 1.5);
+  assert.ok(Math.abs(P[0].at[0]) >= 1.8 - 1e-9);   // 0.6 + 2.4 / 2 from the lead at x 0
+  assert.equal((B.files['reel.js'].match(/x\/bull/g) || []).length >= 1, true);
+});

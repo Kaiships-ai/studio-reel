@@ -17,6 +17,11 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - Reused take: `--take <take.mp3>` (its `<take>-timeline.json` beside it; `voicetake.mjs` `reuseTake`) is the film's voice
   with no provider call and no `.env`: the take's lines must be the script's word for word, and the take the script's approval
   names; `mix.py` clips each word span to the decoded wav (a provider's last word may end past it).
+- Visual needs (Kai B 03/12): a script line's `props: [name]` (what the beat's picture needs, apart from its words) joins its
+  promised props for `--stations on` (`visualNeeds`); each need the stations make and accept is promised in the build by its kit
+  name (`madePlan`), stands clear of the lead by its own size, once per place (`buildFilm` `dims`), and the street set loads it
+  from the kit catalog (`kit/sets/street.js`, a name with a `/`). Real sizes for bull, tablecloth, cape and bullring barrier
+  are in `stations/spec.mjs` REAL_CM.
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
