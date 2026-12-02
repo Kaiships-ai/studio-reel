@@ -14,11 +14,11 @@ import { B } from '#engine/look.js';
 import { tm } from '#kit/sets/dress.js';
 import { canvasTex } from '#kit/sets/canvas.js';
 import { rng } from '#engine/rng.js';
+import { v3, smin, smax, ell, rcone, sph, surfaceNetsVec, settle, css, canvas } from './craft/index.js';
 
 // ---------------------------------------------------------------- painted maps (cached: one per page)
 const TEX = new Map();
 const once = (k, f) => TEX.get(k) || TEX.set(k, f()).get(k);
-const css = (c, a = 1) => `rgba(${c.map(v => Math.round(255 * Math.max(0, Math.min(1, v)))).join(',')},${a})`;
 
 // a height map drawn on a canvas -> a tangent-space normal map (Sobel), so the painted relief also catches a lamp
 function normalFrom(cv, strength = 2.5) {
@@ -34,7 +34,6 @@ function normalFrom(cv, strength = 2.5) {
   }
   o.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(out); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-const canvas = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); return cv; };
 const texOf = (cv, srgb = true) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 
 // overlapping dragon scales, rows offset by half a scale: each scale a pale dab at its crown, a darker rim, a brown ink edge
@@ -140,44 +139,7 @@ function painted(kind, rep = [1, 1], o = {}) {
   m.userData.noToon = true; MATS.set(k, m); return m;
 }
 
-// ---------------------------------------------------------------- the sculpt: signed distances -> surface nets
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-const smax = (a, b, k) => -smin(-a, -b, k);
-const ell = (p, c, r) => { const x = (p.x - c[0]) / r[0], y = (p.y - c[1]) / r[1], z = (p.z - c[2]) / r[2], k0 = Math.hypot(x, y, z), k1 = Math.hypot(x / r[0], y / r[1], z / r[2]); return k1 ? k0 * (k0 - 1) / k1 : -Math.min(...r); };
-// a round cone from a (radius ra) to b (radius rb)
-const rcone = (p, a, b, ra, rb) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p.x - a[0], p.y - a[1], p.z - a[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
-  const t = Math.max(0, Math.min(1, (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / L2)); return Math.hypot(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t) - (ra + (rb - ra) * t); };
-const sph = (p, c, r) => Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2]) - r;
-
-// surface nets over [lo, hi] at cell h: one vertex per cell the surface crosses (the mean of its edge crossings, then pulled
-// onto the surface along the gradient), a quad per crossed grid edge; normals from the field's gradient (smooth at any cell)
-function surfaceNets(f, lo, hi, h) {
-  const n = [0, 1, 2].map(k => Math.ceil((hi[k] - lo[k]) / h) + 1), idx = (i, j, k) => (k * n[1] + j) * n[0] + i, F = new Float32Array(n[0] * n[1] * n[2]), p = v3();
-  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) F[idx(i, j, k)] = f(p.set(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h));
-  const vid = new Int32Array(F.length).fill(-1), pos = [], nor = [], ind = [], E = 1e-3;
-  const grad = q => { const a = f(v3(q.x + E, q.y, q.z)) - f(v3(q.x - E, q.y, q.z)), b = f(v3(q.x, q.y + E, q.z)) - f(v3(q.x, q.y - E, q.z)), c = f(v3(q.x, q.y, q.z + E)) - f(v3(q.x, q.y, q.z - E)); return v3(a, b, c).normalize(); };
-  const C = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], ED = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
-    const d = C.map(([a, b, c]) => F[idx(i + a, j + b, k + c)]); let m = 0; for (const x of d) if (x < 0) m++; if (m === 0 || m === 8) continue;
-    const s = v3(); let cnt = 0;
-    for (const [a, b] of ED) { if ((d[a] < 0) === (d[b] < 0)) continue; const t = d[a] / (d[a] - d[b]); s.add(v3(C[a][0] + t * (C[b][0] - C[a][0]), C[a][1] + t * (C[b][1] - C[a][1]), C[a][2] + t * (C[b][2] - C[a][2]))); cnt++; }
-    s.divideScalar(cnt); const q = v3(lo[0] + (i + s.x) * h, lo[1] + (j + s.y) * h, lo[2] + (k + s.z) * h);
-    for (let it = 0; it < 2; it++) { const g = grad(q), dd = f(q); q.addScaledVector(g, -dd); }
-    vid[idx(i, j, k)] = pos.length / 3; pos.push(q.x, q.y, q.z); const g = grad(q); nor.push(g.x, g.y, g.z);
-  }
-  // a quad for each grid edge with a sign change, between the four cells round it
-  for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
-    const a = F[idx(i, j, k)] < 0;
-    for (const [ax, c1, c2] of [[0, [0, -1, 0], [0, 0, -1]], [1, [0, 0, -1], [-1, 0, 0]], [2, [-1, 0, 0], [0, -1, 0]]]) {
-      const o = [i, j, k]; o[ax]++; if (o[ax] >= n[ax]) continue; const b = F[idx(...o)] < 0; if (a === b) continue;
-      const q = [[0, 0, 0], c1, [c1[0] + c2[0], c1[1] + c2[1], c1[2] + c2[2]], c2].map(([x, y, z]) => vid[idx(i + x, j + y, k + z)]); if (q.some(v => v < 0)) continue;
-      if (a) ind.push(q[0], q[1], q[2], q[0], q[2], q[3]); else ind.push(q[0], q[2], q[1], q[0], q[3], q[2]);
-    }
-  }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(ind);
-  return geo;
-}
+// ---------------------------------------------------------------- the sculpt: signed distances -> surface nets (the fields and the mesher from craft/)
 // cylindrical UVs about the snout (+x): u along the head, v round it (the scales run along the snout, as rick's do)
 function snoutUV(geo, x0, x1, yc = 0.05) {
   const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
@@ -218,8 +180,8 @@ function dragonHead(g) {
       for (const z of [-1, 1]) d = smin(d, ell(q, [0.02, -0.08, z * 0.1], [0.1, 0.06, 0.05]), 0.05);
       return d;
     };
-    const H = snoutUV(surfaceNets(head, [-0.62, -0.2, -0.26], [0.68, 0.56, 0.26], 0.034), -0.6, 0.66);
-    const J = snoutUV(surfaceNets(jaw, [-0.14, -0.42, -0.2], [0.5, 0.02, 0.2], 0.032), -0.6, 0.66);
+    const H = snoutUV(surfaceNetsVec(head, [-0.62, -0.2, -0.26], [0.68, 0.56, 0.26], 0.034), -0.6, 0.66);
+    const J = snoutUV(surfaceNetsVec(jaw, [-0.14, -0.42, -0.2], [0.5, 0.02, 0.2], 0.032), -0.6, 0.66);
     const o = { H, J }; GEO.set('dragon', o); return o;
   })();
   const s = new THREE.Group(); s.rotation.y = -Math.PI / 2; g.add(s);
@@ -312,8 +274,6 @@ function goblet(g) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.006, 6, 18), gold('plain')); ring.rotation.x = Math.PI / 2; ring.position.y = 0.085; g.add(ring);
 }
 
-// every piece's bounds measured and set: origin at the bottom centre (the builders draw about their own centre)
-function settle(g) { g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g, true), c = b.getCenter(v3()); for (const ch of g.children) ch.position.sub(v3(c.x, b.min.y, c.z)); return g; }
 
 export const CASTLE = {
   'castle/dragon-head': { size: [0.6, 1.35, 0.99], make(k) { dragonHead(k.g); settle(k.g); } },

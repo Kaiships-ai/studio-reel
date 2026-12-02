@@ -8,14 +8,9 @@
 //   rubble    a heap of broken stone blocks and a fallen drum (a debris pile)
 import * as THREE from 'three';
 import { v3, ell, sph, rcone, rbox, torusY, smin, smax, rotY, rotX, netsBudget, sculptBudget, castPainted, sphereUV, bakeSphere, paintVerts, mesh, metal, painted, flat, mix, smooth, clamp01, lathe, once } from './lib.js';
+import { hash, noise } from '../craft/math.js';
+export { noise };
 
-// smooth value noise (seeded by its constants), 0..1
-const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
-export function noise(x, y, z) {
-  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
-  const L = (a, b, t) => a + (b - a) * t, h = (a, b, c) => hash(ix + a, iy + b, iz + c);
-  return L(L(L(h(0, 0, 0), h(1, 0, 0), u), L(h(0, 1, 0), h(1, 1, 0), u), v), L(L(h(0, 0, 1), h(1, 0, 1), u), L(h(0, 1, 1), h(1, 1, 1), u), v), w);
-}
 const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 const GEO = new Map();
 const cached = (k, f) => GEO.has(k) ? GEO.get(k) : GEO.set(k, f()).get(k);

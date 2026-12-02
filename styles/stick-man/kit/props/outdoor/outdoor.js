@@ -13,8 +13,8 @@ import * as THREE from 'three';
 import { B } from '#engine/look.js';
 import { rng } from '#engine/rng.js';
 import { canvas, texOf, once, css, INK, noise2, paintMat, woodMap, strawMap, leafMap, stoneMap, dirtMap } from '#kit/sets/outdoor-paint.js';
+import { v3, settle } from '#kit/props/craft/index.js';
 
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // place a mesh at a Blender point (rot in three's axes: x right, y up, z toward the camera = -y Blender)
 function put(g, geo, mat, at, rot = [0, 0, 0], sc = null) {
   const m = new THREE.Mesh(geo, mat); m.position.copy(B(...at)); m.rotation.set(...rot); if (sc) m.scale.set(...sc); m.castShadow = m.receiveShadow = true; g.add(m); return m;
@@ -52,8 +52,6 @@ function cloth(g, mat, { at, w, h, folds = 2.2, amp = 0.025, phase = 0, swing = 
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ind); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m;
 }
-// every piece's bounds measured and set: origin at the bottom centre
-function settle(g) { g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g, true), c = b.getCenter(v3()); for (const ch of g.children) ch.position.sub(v3(c.x, b.min.y, c.z)); return g; }
 
 // ---------------------------------------------------------------- materials
 const wood = (key = 'w', o = {}) => paintMat(`a1p:wood:${key}`, woodMap({ n: o.n || 5, seed: o.seed || 13 }), { color: o.color || [1, 1, 1], rough: 0.9, side: o.side });

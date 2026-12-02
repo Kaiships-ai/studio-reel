@@ -11,9 +11,9 @@ import { toon } from '#engine/look.js';
 import { solid as inkSolid, lathe } from '#engine/cast.js';
 import { BUILD } from '#kit/cast/handprops.js';
 import { rng } from '#engine/rng.js';
+import { css } from '#kit/props/craft/canvas.js';
 
 const W = 0.60, HA = 0.5 * W, HB = 0.5 * 0.94 * W, DEG = Math.PI / 180, INK_T = 0.036 * W;
-const css = (c, a = 1) => `rgba(${c.map(v => Math.round(255 * Math.max(0, Math.min(1, v)))).join(',')},${a})`;
 const TEX = new Map();
 const once = (k, f) => TEX.get(k) || TEX.set(k, f()).get(k);
 // hammered steel plates: eight vertical panels (u round the head), each its own grey, a dark seam, a lit edge, dents
