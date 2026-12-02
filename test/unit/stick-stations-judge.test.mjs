@@ -5,7 +5,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { objectRead, objectVerdict, lookRead, pairOutcome, lookVerdict, sizeCheck, colourCheck, topHue, objectPrompt, QUESTIONS } from '../../styles/stick-man/stations/judge.mjs';
+import { askObject, askPair, objectRead, objectVerdict, lookRead, pairOutcome, lookVerdict, sizeCheck, colourCheck, topHue, objectPrompt, QUESTIONS } from '../../styles/stick-man/stations/judge.mjs';
 
 const yes = Object.fromEntries(QUESTIONS.map(q => [q, 'yes']));
 const read = (judge, a = {}) => ({ judge, answers: { ...yes, ...a } });
@@ -20,15 +20,28 @@ test('a read is every question with evidence first and an answer of yes, no or u
 
 test('right object: majority per question of distinct judges; "no" blocks, no majority is unmeasured', () => {
   assert.equal(objectVerdict([read('a'), read('b'), read('c')]).state, 'PASS');
-  assert.equal(objectVerdict([read('a', { pattern: 'no' }), read('b', { pattern: 'no' }), read('c')]).state, 'FAIL');
-  assert.equal(objectVerdict([read('a', { pattern: 'no' }), read('b', { size: 'no' }), read('c')]).state, 'PASS', 'one no on two questions');
+  assert.equal(objectVerdict([read('a', { size: 'no' }), read('b', { size: 'no' }), read('c')]).state, 'FAIL');
+  assert.equal(objectVerdict([read('a', { colour: 'no' }), read('b', { size: 'no' }), read('c')]).state, 'PASS', 'one no on two questions');
+  const adv = objectVerdict([read('a', { pattern: 'no' }), read('b', { pattern: 'no' }), read('c')]);
+  assert.equal(adv.state, 'PASS', 'pattern is advisory: it said no to the pendulum Kai passed'); assert.deepEqual(adv.advisory, ['pattern']);
+  assert.equal(objectVerdict([read('a', { pattern: 'no' }), read('b', { pattern: 'no' }), read('c')], 3, QUESTIONS).state, 'FAIL', 'control: with every question blocking it fails');
   assert.equal(objectVerdict([read('a', { era: 'unsure' }), read('b', { era: 'unsure' }), read('c')]).state, 'UNMEASURED');
   assert.equal(objectVerdict([read('a'), read('a'), read('a')]).state, 'UNMEASURED', 'one judge three times');
   assert.equal(objectVerdict([read('a'), read('b')]).state, 'UNMEASURED', 'fewer reads than judges');
   // 5 judges: 2 no is not a majority, 3 is
-  const five = n => ['a', 'b', 'c', 'd', 'e'].map((j, i) => read(j, i < n ? { object: 'no' } : {}));
+  const five = n => ['a', 'b', 'c', 'd', 'e'].map((j, i) => read(j, i < n ? { colour: 'no' } : {}));
   assert.equal(objectVerdict(five(2), 5).state, 'PASS'); assert.equal(objectVerdict(five(3), 5).state, 'FAIL');
   assert.equal(objectVerdict(five(2).slice(0, 4), 4).state, 'UNMEASURED', 'two no and two yes of four: no majority');
+});
+
+test('a judge whose reply is not JSON is a lost read, never a crash and never a pass', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'judge-ask-')), f = path.join(d, 'x.png'); fs.writeFileSync(f, Buffer.from('not really a picture'));
+  const bad = async () => { throw new Error('reply is not JSON'); };
+  const reads = await askObject({ name: 'carpet', cat: 'prop', era: 'period' }, f, f, 3, bad);
+  assert.equal(reads.length, 3); assert.ok(reads.every(r => r.answers === null && /not JSON/.test(r.error)));
+  assert.equal(objectVerdict(reads).state, 'UNMEASURED');
+  const pairs = await askPair(f, f, 2, bad); assert.equal(pairs.length, 4); assert.ok(pairs.every(r => r.vote === null));
+  assert.equal(lookVerdict(pairs.map(r => r.vote).filter(Boolean), ['candidate']), 'UNMEASURED');
 });
 
 test('fits the look: both orders cancel a judge who always picks image 1', () => {

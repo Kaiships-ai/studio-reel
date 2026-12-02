@@ -11,6 +11,9 @@ import { spawnSync } from 'node:child_process';
 import { sha256 } from './lib.mjs';
 
 export const QUESTIONS = ['object', 'colour', 'pattern', 'size', 'era'];
+// the questions that may block: those that agreed with Kai on every item he labelled (JUDGE.md, 02/12: object and pattern
+// said "no" to the hall pendulum Kai passed, so they are recorded as advisory until a labelled set shows they agree)
+export const BLOCKING = ['colour', 'size', 'era'];
 export const OBJECT_JUDGES = 3, LOOK_JUDGES = 3;
 export const HUE_TOL = 35, HUE_SHARE = 0.5;   // degrees; the share of saturated pixels the top hue must hold to be the asset's
 
@@ -77,24 +80,25 @@ export function objectRead(r) {   // a reply -> { answers: {q: yes|no|unsure}, e
     if (!ANS.has(a) || e.length < 8) return null; answers[q] = a; evidence[q] = e; }
   return { answers, evidence };
 }
-// the verdict from reads: each question by majority of distinct judges; a question blocks only on a "no" majority;
-// fewer reads than judges, or no majority either way, is UNMEASURED
-export function objectVerdict(reads, judges = OBJECT_JUDGES) {
+// the verdict from reads: each question by majority of distinct judges; a blocking question fails on a "no" majority and
+// is UNMEASURED with no majority either way; the others are recorded (advisory), never the verdict; fewer reads than
+// judges is UNMEASURED
+export function objectVerdict(reads, judges = OBJECT_JUDGES, block = BLOCKING) {
   const seen = new Set(), ok = (reads || []).filter(r => r && QUESTIONS.every(q => ANS.has(r.answers?.[q])) && typeof r.judge === 'string' && r.judge.trim() && !seen.has(r.judge) && seen.add(r.judge));
   if (ok.length < judges) return { state: 'UNMEASURED', n: ok.length, questions: {} };
   const half = ok.length / 2, questions = {};
   for (const q of QUESTIONS) { const no = ok.filter(r => r.answers[q] === 'no').length, yes = ok.filter(r => r.answers[q] === 'yes').length;
     questions[q] = no > half ? 'FAIL' : yes > half ? 'PASS' : 'UNMEASURED'; }
-  const s = Object.values(questions);
-  return { state: s.includes('FAIL') ? 'FAIL' : s.includes('UNMEASURED') ? 'UNMEASURED' : 'PASS', n: ok.length, questions };
+  const s = block.map(q => questions[q]), advisory = QUESTIONS.filter(q => !block.includes(q) && questions[q] !== 'PASS');
+  return { state: s.includes('FAIL') ? 'FAIL' : s.includes('UNMEASURED') ? 'UNMEASURED' : 'PASS', n: ok.length, questions, advisory };
 }
 export async function askObject(spec, refFile, stills, n = OBJECT_JUDGES, ask) {
   ask ||= (await import('../tools/review/claude_headless.mjs')).claudeJson;
   const reads = [], refSha256 = sha256(refFile), frameSha256 = sha256(stills), text = objectPrompt(spec);
   await Promise.all(Array.from({ length: n }, async () => {   // each read is a fresh headless session
-    const t = Date.now(), r = await ask([{ type: 'text', text: 'Image R:' }, img(refFile), { type: 'text', text: 'Image X:' }, img(stills), { type: 'text', text }], OBJECT_SYSTEM);
+    const t = Date.now(), r = await ask([{ type: 'text', text: 'Image R:' }, img(refFile), { type: 'text', text: 'Image X:' }, img(stills), { type: 'text', text }], OBJECT_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
     const R = objectRead(r);
-    reads.push({ judge: `sonnet:${randomUUID()}`, ...(R || { answers: null, raw: r }), refSha256, frameSha256, cost_usd: r.cost_usd, s: (Date.now() - t) / 1000 });
+    reads.push({ judge: `sonnet:${randomUUID()}`, ...(R || { answers: null, error: r.error || 'no full checklist' }), refSha256, frameSha256, cost_usd: r.cost_usd, s: (Date.now() - t) / 1000 });
   }));
   return reads;
 }
@@ -122,8 +126,8 @@ export async function askPair(candidate, anchor, n = LOOK_JUDGES, ask) {
   const jobs = [];
   for (const first of [true, false]) for (let i = 0; i < n; i++) jobs.push((async () => {
     const [a, b] = first ? [candidate, anchor] : [anchor, candidate], t = Date.now();
-    const r = await ask([{ type: 'text', text: 'Image 1:' }, img(a), { type: 'text', text: 'Image 2:' }, img(b), { type: 'text', text: LOOK_TEXT }], LOOK_SYSTEM);
-    return { judge: `sonnet:${randomUUID()}`, candidateFirst: first, vote: lookRead(r, first), why: r.why, cost_usd: r.cost_usd, s: (Date.now() - t) / 1000 };
+    const r = await ask([{ type: 'text', text: 'Image 1:' }, img(a), { type: 'text', text: 'Image 2:' }, img(b), { type: 'text', text: LOOK_TEXT }], LOOK_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
+    return { judge: `sonnet:${randomUUID()}`, candidateFirst: first, vote: lookRead(r, first), why: r.why ?? r.error, cost_usd: r.cost_usd, s: (Date.now() - t) / 1000 };
   })());
   return Promise.all(jobs);
 }

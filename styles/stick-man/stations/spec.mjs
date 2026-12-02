@@ -7,7 +7,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { ROOT, readJson, core } from './lib.mjs';
 import { readBible } from './breakdown.mjs';
 import { SIZE_TOL } from '../kit/props/sizes.js';
-import { QUESTIONS, OBJECT_JUDGES, LOOK_JUDGES } from './judge.mjs';
+import { QUESTIONS, BLOCKING, OBJECT_JUDGES, LOOK_JUDGES } from './judge.mjs';
 
 // Real heights in cm, [smallest, largest] of the real thing as it stands, by kind (the longest name whose words the line
 // has wins). Same rule as kit/props/sizes.js PROP_HEIGHT: a kind is narrow, and accept.mjs passes inside
@@ -97,8 +97,8 @@ export function specOf(line, { filmDir, bible, storyboard, era }) {
       // RIGHT OBJECT (blocks): a yes/no checklist after the evidence, never a 1-10 closeness to rick's painted frame, which
       // marked our 3D toon down for its style and flipped round its bar (JUDGE.md). colourBox: [x, y, w, h] on refs[0]
       // where the asset's main colour shows, written by whoever reads the reference; without it the colour is the judges' only
-      object: { refs, judges: OBJECT_JUDGES, questions: QUESTIONS, colourBox: null,
-        rule: 'each question (object, colour, pattern, size, era) by majority of distinct judges; a "no" majority on any fails, no majority either way is unmeasured' },
+      object: { refs, judges: OBJECT_JUDGES, questions: QUESTIONS, blocking: BLOCKING, colourBox: null,
+        rule: `each question by majority of distinct judges; on ${BLOCKING.join(', ')} a "no" majority fails and no majority either way is unmeasured; ${QUESTIONS.filter(q => !BLOCKING.includes(q)).join(' and ')} are recorded, advisory` },
       // FITS THE LOOK (advisory until it agrees with Kai on a labelled set): pairwise against our own anchors, both orders
       look: { advisory: true, judges: LOOK_JUDGES, anchors: 'an item Kai passed and one he rated worse (accept.mjs --look-anchors)',
         rule: 'not beaten by the passed anchor and beats the worse one, over both orders' },

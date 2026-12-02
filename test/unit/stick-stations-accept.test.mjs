@@ -66,10 +66,10 @@ test('acceptance: controls fail and never join the pantry', async () => {
   box(path.join(S.d, 'cc0/goblet/goblet.gltf'), 0.2);
   V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads(['yes', 'yes', 'yes']), licence: 'CC-BY 4.0', pantry: S.pantry });
   assert.equal(V.checks.find(c => c.name === 'licence').state, 'FAIL');
-  V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads([{ object: 'no' }, { object: 'no' }, 'yes']), pantry: S.pantry });
-  assert.equal(V.state, 'FAIL', 'two of three judges: not the object ordered');
-  V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads([{ pattern: 'no' }, { pattern: 'no' }, { pattern: 'no' }]), pantry: S.pantry });
-  assert.equal(V.state, 'FAIL', 'the pattern is missing');
+  V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads([{ colour: 'no' }, { colour: 'no' }, 'yes']), pantry: S.pantry });
+  assert.equal(V.state, 'FAIL', 'two of three judges: the wrong main colour');
+  V = await accept(S.sf, { asset: S.asset, frame: S.frame, reads: S.reads([{ size: 'no' }, { size: 'no' }, { size: 'no' }]), pantry: S.pantry });
+  assert.equal(V.state, 'FAIL', 'the size is off');
   V = await accept(S.sf, { asset: S.asset, frame: S.frame, pantry: S.pantry });
   assert.equal(V.state, 'UNMEASURED', 'no reads is never a pass');
   V = await accept(S.sf, { asset: S.asset, reads: S.reads(['yes', 'yes', 'yes']), pantry: S.pantry });
@@ -205,7 +205,10 @@ test('right object: each question by majority of distinct judges, unsure is neve
   assert.equal(check(await R(S, { reads: S.reads([{ colour: 'unsure' }, { colour: 'unsure' }, 'yes']) }), 'object'), 'UNMEASURED', 'no majority either way');
   assert.equal(check(await R(S, { reads: S.reads([{ colour: 'no' }, { colour: 'unsure' }, 'yes']) }), 'object'), 'UNMEASURED', 'one no, one unsure, one yes');
   assert.equal(check(await R(S, { reads: S.reads([{ colour: 'no' }, { pattern: 'no' }, 'yes']) }), 'object'), 'PASS', 'one no on two different questions is no majority on either');
-  assert.equal(check(await R(S, { reads: S.reads([{ object: 'no' }, { object: 'no' }, { object: 'no' }]) }), 'object'), 'FAIL', 'the wrong object');
+  assert.equal(check(await R(S, { reads: S.reads([{ era: 'no' }, { era: 'no' }, { era: 'no' }]) }), 'object'), 'FAIL', 'out of its time');
+  const V = await R(S, { reads: S.reads([{ object: 'no', pattern: 'no' }, { object: 'no', pattern: 'no' }, 'yes']) }), c = V.checks.find(x => x.name === 'object');
+  assert.equal(c.state, 'PASS', 'object and pattern are advisory until they agree with Kai (the hall pendulum)');
+  assert.deepEqual(c.value.advisory, ['object', 'pattern'], 'and recorded in the verdict');
   const r = S.reads(['yes', 'yes', 'yes']), J = JSON.parse(fs.readFileSync(r, 'utf8')); delete J.reads[0].answers.era; fs.writeFileSync(r, JSON.stringify(J));
   assert.equal(check(await R(S, { reads: r }), 'object'), 'UNMEASURED', 'a read missing a question is not a read');
 });

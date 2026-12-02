@@ -134,7 +134,7 @@ export async function accept(specFile, o = {}) {
   let got = o.reads ? readJson(o.reads) : null;
   if (!got && o.judge > 0 && seen && refs.length) got = { reads: await askObject(spec, refs[0].path, seen, o.judge) };
   const counted = countReads(got?.reads, seenShas, new Set(refs.map(r => r.sha256))), O = objectVerdict(counted, A.object.judges);
-  add('object', !(A.object.judges >= 1) ? 'UNMEASURED' : O.state, { reads: counted.length, questions: O.questions }, A.object.rule);
+  add('object', !(A.object.judges >= 1) ? 'UNMEASURED' : O.state, { reads: counted.length, questions: O.questions, advisory: O.advisory || [] }, A.object.rule);
   // fits the look: advisory, pairwise against our own anchors in both orders; recorded, never a fail
   let look = o.look ? readJson(o.look) : null;
   if (!look && o.judge > 0 && o.lookAnchors && seen) { const [pass, worse] = o.lookAnchors; look = { vsPass: await askPair(seen, pass), vsWorse: await askPair(seen, worse) }; }
