@@ -43,6 +43,10 @@ hooks must differ. Files: `films/<slug>/take-1/`, `take-2/`, `take-3/`, each wit
 `films/<slug>/takes.md` (the three hooks and angles side by side). Check them together:
 `node styles/stick-man/tools/run/scriptdirector-check.mjs takes films/<slug>`.
 
+**Where files go.** Normal run: `films/<slug>/take-N/`. An experiment run (the caller names an output dir, e.g.
+`.../exp/a/<topic>/`): write the same `take-N/` layout and `takes.md` there instead, and nothing under `films/`.
+**Top take.** In `takes.md`, put first the take that best keeps the Stage 3 rules, with one line why; Kai still picks.
+
 ---
 
 ## STAGE 1: STYLE ROUTING
@@ -67,6 +71,11 @@ Before writing a single word of the script:
    "from the crowd", "always", "every" the quote does not say. A soft source gets a hedge ("was rumored to").
 3. **Eliminate urban myths:** If the topic is a common misconception (e.g., bulls and red color), structure the script around debunking the myth.
 4. At least 3 verified facts. Never take facts from the reference channel's own video on the same topic.
+5. **No number in any source:** use a count the story itself makes (three flags, two cowboys, one night), never a
+   statistic the sources do not give.
+6. **Invented people beside a real event:** the story may stage people and small actions (a rancher, a joke, who stands
+   where) to act out a sourced fact; it never invents a named real person, a date, a place, a result or a number, and
+   never changes what the source says happened. Mark a staged scene in `script.md` ("staged: …").
 
 ---
 

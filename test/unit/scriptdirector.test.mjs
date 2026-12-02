@@ -111,6 +111,9 @@ test('copy meter: thresholds are the real scripts against each other; a lightly 
   assert.equal(meter(para, R, T).over[0]?.name, R[9].name);
   assert.equal(meter(R[9].text, others, T).over.length, 0, 'a real script is not a copy of the other nine');
   assert.equal(meter(bulls().lines.map(l => l.text).join(' '), R, T).over.length, 0);
+  const onlyYouSee = 'A farmer painted his barn bright red. The bull slept all day. His wife laughed at him. You see, cattle cannot see red. The barn looked grey to it.';
+  assert.equal(meter(onlyYouSee, R, T).over.length, 0, 'an original script whose only opener is "You see" is not a copy');
+  assert.ok(T.beats_min >= 1);
 });
 
 test('judge: punctuation normalised on both sides; both orders must agree', () => {
