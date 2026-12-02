@@ -1,0 +1,178 @@
+{
+ "dragon-canon-r2": {
+  "luma": 111.539,
+  "sat": 0.434,
+  "colourful": 48.371,
+  "detail": 16.284,
+  "edges": 0.224,
+  "contrast": 161.216
+ },
+ "dragon-old-remix": {
+  "luma": 99.594,
+  "sat": 0.316,
+  "colourful": 47.425,
+  "detail": 17.166,
+  "edges": 0.222,
+  "contrast": 124.842
+ },
+ "s3-049": {
+  "luma": 9.938,
+  "sat": 0.477,
+  "colourful": 21.361,
+  "detail": 4.438,
+  "edges": 0.059,
+  "contrast": 25.967
+ },
+ "s1-002": {
+  "luma": 114.783,
+  "sat": 0.378,
+  "colourful": 57.386,
+  "detail": 30.976,
+  "edges": 0.458,
+  "contrast": 149.046
+ },
+ "s3-039": {
+  "luma": 19.166,
+  "sat": 0.393,
+  "colourful": 28.203,
+  "detail": 8.874,
+  "edges": 0.109,
+  "contrast": 54.674
+ },
+ "s3-037": {
+  "luma": 13.187,
+  "sat": 0.264,
+  "colourful": 30.291,
+  "detail": 4.816,
+  "edges": 0.056,
+  "contrast": 44.566
+ },
+ "s3-040": {
+  "luma": 14.64,
+  "sat": 0.37,
+  "colourful": 26.043,
+  "detail": 6.304,
+  "edges": 0.086,
+  "contrast": 45.516
+ },
+ "s3-021": {
+  "luma": 241.066,
+  "sat": 0.028,
+  "colourful": 17.004,
+  "detail": 7.197,
+  "edges": 0.071,
+  "contrast": 46
+ },
+ "s3-044": {
+  "luma": 39.199,
+  "sat": 0.538,
+  "colourful": 54.507,
+  "detail": 11.019,
+  "edges": 0.149,
+  "contrast": 114.837
+ },
+ "s1-016-bullet": {
+  "luma": 142.48,
+  "sat": 0.26,
+  "colourful": 48.264,
+  "detail": 15.157,
+  "edges": 0.186,
+  "contrast": 135.912
+ },
+ "rick-diegetic-explainer-topdown": {
+  "luma": 157.056,
+  "sat": 0.219,
+  "colourful": 48.93,
+  "detail": 16.326,
+  "edges": 0.213,
+  "contrast": 139.52
+ },
+ "rick-eyelevel-wide-readable": {
+  "luma": 158.532,
+  "sat": 0.271,
+  "colourful": 55.73,
+  "detail": 18.769,
+  "edges": 0.266,
+  "contrast": 175.005
+ },
+ "rick-face-reaction-vs-deadpan": {
+  "luma": 108.344,
+  "sat": 0.425,
+  "colourful": 71.358,
+  "detail": 21.271,
+  "edges": 0.274,
+  "contrast": 107.261
+ },
+ "rick-flat-face-signature-colour": {
+  "luma": 100.874,
+  "sat": 0.67,
+  "colourful": 103.88,
+  "detail": 12.062,
+  "edges": 0.134,
+  "contrast": 75.706
+ },
+ "rick-hook-gun-eyelevel": {
+  "luma": 147.398,
+  "sat": 0.336,
+  "colourful": 84.811,
+  "detail": 14.059,
+  "edges": 0.161,
+  "contrast": 116.804
+ },
+ "rick-night-interior-readable": {
+  "luma": 75.141,
+  "sat": 0.453,
+  "colourful": 49.728,
+  "detail": 17.585,
+  "edges": 0.217,
+  "contrast": 99.513
+ },
+ "rick-prop-macro-dof": {
+  "luma": 112.126,
+  "sat": 0.318,
+  "colourful": 51.594,
+  "detail": 15.639,
+  "edges": 0.187,
+  "contrast": 133.651
+ },
+ "rick-rich-world-detail": {
+  "luma": 79.365,
+  "sat": 0.348,
+  "colourful": 42.807,
+  "detail": 18.474,
+  "edges": 0.268,
+  "contrast": 112.377
+ },
+ "rick-signature-colour-light-beam": {
+  "luma": 89.307,
+  "sat": 0.421,
+  "colourful": 42.439,
+  "detail": 9.971,
+  "edges": 0.117,
+  "contrast": 95.86
+ },
+ "rick-sh020": {
+  "luma": 133.646,
+  "sat": 0.313,
+  "colourful": 54.423,
+  "detail": 16.389,
+  "edges": 0.218,
+  "contrast": 138.166
+ },
+ "rick-sh110": {
+  "luma": 76.992,
+  "sat": 0.546,
+  "colourful": 62.922,
+  "detail": 23.888,
+  "edges": 0.368,
+  "contrast": 99.841
+ },
+ "rick-sh180": {
+  "luma": 91.142,
+  "sat": 0.495,
+  "colourful": 66.012,
+  "detail": 17.693,
+  "edges": 0.26,
+  "contrast": 79.621
+ }
+}
