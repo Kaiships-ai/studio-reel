@@ -161,6 +161,28 @@ export async function problems(rules, { gates = JSON.parse(fs.readFileSync(path.
       lines.forEach((l, i) => { if (re.test(l)) out.push(`rule ${r.id}: hand copy at ${path.relative(ROOT, f)}:${i + 1} ("${l.trim().slice(0, 70)}"): delete it, the skill's generated block states it`); });
     }
   }
+  out.push(...await numberDrift(rules, docs));
+  return out;
+}
+
+// Code is the source of truth (Kai 02/12): a doc line that names a value's code symbol (`MIN_SHOT_F`) next to a number
+// must state the number the code holds, so a doc can point at a limit but never carry a stale copy of it.
+const symOf = ref => [(ref.split('#')[1] || '').split('.').at(-1)].find(k => /^[A-Z][A-Z0-9_]{3,}$/.test(k));
+export async function numberDrift(rules, docs = docFiles()) {
+  const vals = [];
+  for (const r of rules) for (const ref of Object.values(r.values || {})) {
+    const sym = symOf(ref); if (!sym) continue;
+    let v; try { v = await valueOf(ref); } catch { continue; }
+    if (typeof v === 'number') vals.push({ id: r.id, sym, v, re: new RegExp(`(?<![\\w$])${sym}(?![\\w$])`) });
+  }
+  const out = [];
+  for (const f of docs) strip(fs.readFileSync(f, 'utf8')).split('\n').forEach((l, i) => {
+    for (const { id, sym, v, re } of vals) {
+      if (!re.test(l)) continue;
+      const nums = l.replace(/[A-Za-z_$][\w$]*/g, ' ').match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
+      if (nums.length && !nums.some(n => n === v || n === Math.round(v * 100))) out.push(`rule ${id}: ${path.relative(ROOT, f)}:${i + 1} states ${nums.join(', ')} for ${sym}, the code holds ${v} ("${l.trim().slice(0, 70)}"): point at the symbol, never copy its number`);
+    }
+  });
   return out;
 }
 
