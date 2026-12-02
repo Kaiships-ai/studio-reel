@@ -26,7 +26,7 @@ function take(edit = T => T) {
 test('the approved take becomes vo/take.mp3, vo.wav and words.json, one row per script word', () => {
   const { film, mp3 } = take(), r = reuseTake(film, mp3, S.lines, { wav });
   const rows = JSON.parse(fs.readFileSync(path.join(film, 'vo/words.json'), 'utf8'));
-  const words = S.lines.flatMap(l => l.text.split(/\s+/).filter(Boolean));
+  const words = S.lines.flatMap(l => l.text.replace(/"/g, ' ').split(/\s+/).filter(Boolean));
   assert.equal(rows.length, words.length);
   assert.deepEqual(rows.map(w => w.word), words);
   assert.deepEqual(rows[0], { line: 'L01', i: 0, word: 'He', t0: 0, t1: 0.3, est: false });
@@ -38,12 +38,26 @@ test('the approved take becomes vo/take.mp3, vo.wav and words.json, one row per 
 for (const [what, edit] of [
   ['a changed word', T => { T.lines[2].text = T.lines[2].text.replace('red', 'blue'); return T; }],
   ['a missing line', T => { T.lines.pop(); return T; }],
+  ['an extra line', T => { T.lines.push({ id: 'L99', text: 'Extra.', words: [{ w: 'Extra.', t0: 70, t1: 71 }] }); return T; }],
   ['word times off by one', T => { T.lines[0].words.pop(); return T; }],
   ['a word time on another word', T => { T.lines[1].words[0].w = 'A'; return T; }],
 ]) test(`control: a take with ${what} is refused before any file`, () => {
   const { film, mp3 } = take(edit);
   assert.throws(() => reuseTake(film, mp3, S.lines, { wav }), /--take/);
   assert.deepEqual(fs.readdirSync(path.join(film, 'vo')), []);
+});
+
+test('quotes are not part of a word: the rows are the words wordsFromAlignment writes', () => {
+  const { film, mp3 } = take();
+  reuseTake(film, mp3, S.lines, { wav });
+  const rows = JSON.parse(fs.readFileSync(path.join(film, 'vo/words.json'), 'utf8')).filter(r => r.line === 'L03');
+  assert.ok(rows.every(r => !r.word.includes('"')));
+  assert.ok(rows.some(r => r.word === 'Hey,'));
+});
+
+test('control: a take that is not an .mp3 is refused', () => {
+  const { film, mp3 } = take(), wavFile = mp3.replace(/\.mp3$/, '.wav'); fs.copyFileSync(mp3, wavFile);
+  assert.throws(() => reuseTake(film, wavFile, S.lines, { wav }), /an \.mp3/);
 });
 
 test('control: no timeline beside the take is refused', () => {
