@@ -31,13 +31,36 @@ export function judgeUse(files) {
     for (const r of reads) { usd += r.cost_usd || 0; tokens += r.tokens || 0; } }
   return { usd: +usd.toFixed(4), tokens };
 }
-export const machine = (host = os.hostname()) => /pro/i.test(host) ? 'Pro' : 'Air';
+export const machine = (host = os.hostname(), env = process.env) => env.JOB_ID || /pro/i.test(host) ? 'Pro' : 'Air';   // a projob job (JOB_ID) runs only on the Mac Pro, whose host name need not say so
 
 /** drop from the plan (in place) every promised prop the draft has no piece for (oneline-plan.mjs PROP_H) -> [{ line, name }] */
 export function draftPlan(plan, placeable = PROP_H) {
   const out = [];
   for (const l of plan.lines) l.must_show = (l.must_show || []).filter(m => m.kind !== 'prop' || Object.hasOwn(placeable, m.name) || !out.push({ line: l.id, name: m.name }));
   return out;
+}
+/** a script's visual needs (per line `props: [name]`, Kai B 03/12: what each beat's picture needs, apart from its spoken
+ *  words) join the line's promised props, so the stations order them; returns the plan */
+export function visualNeeds(plan) {
+  for (const l of plan.lines) for (const n of l.props || []) { l.must_show ??= []; if (!l.must_show.some(m => m.kind === 'prop' && m.name === n)) l.must_show.push({ kind: 'prop', name: n }); }
+  return plan;
+}
+/** the build's plan (in place): each line that promised a need the stations made promises its kit prop (made: [{ need, kit }]) */
+export function madePlan(plan, needs, made) {
+  const kitOf = n => made.filter(m => `-${needSlug(n)}-`.includes(`-${needSlug(m.need)}-`)).sort((a, b) => needSlug(b.need).length - needSlug(a.need).length)[0]?.kit;   // the order names a need by its core words ('cape' for 'red cape'); the longest that fits ('bull horn' before 'bull')
+  for (const [i, l] of needs.lines.entries()) for (const m of l.must_show || []) { const k = m.kind === 'prop' && kitOf(m.name);
+    if (k && !plan.lines[i].must_show.some(q => q.name === k)) plan.lines[i].must_show.push({ kind: 'prop', name: k }); }
+  return plan;
+}
+/** the static assetdoctor (before the prop has dailies): PASS when every condition passes or does not apply, the dailies ones
+ *  left out (handgrip, value: UNMEASURED with "no dailies"); the dailies station runs the doctor again with them, and there
+ *  they must pass (GĐ3 03/12: gd3-bullsb-0103 stopped a made bull here, on the two conditions only dailies can measure) */
+export function staticDoctor(V) {
+  const rest = (V.results || []).filter(x => !(x.state === 'UNMEASURED' && /no dailies/.test(x.why || '')));
+  const bad = rest.filter(x => x.state !== 'PASS' && x.state !== 'N/A'), wait = (V.results || []).length - rest.length;
+  if (!rest.length) return { state: 'UNMEASURED', note: 'no condition measured' };
+  if (bad.length) return { state: bad.some(x => x.state === 'FAIL') ? 'FAIL' : 'UNMEASURED', note: bad.map(x => `${x.id} ${x.state}: ${x.why}`).join('; ').slice(0, 300) };
+  return { state: 'PASS', note: `static: ${rest.length} conditions pass or N/A${wait ? `; ${wait} wait for the dailies` : ''}` };
 }
 export const needSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** a station storyboard from the run's plan and shot list: one shot per line, its promised props as the shot's props; a
@@ -120,12 +143,14 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
   for (const l of make) {
     const place = slug.split('-')[0] || 'film', name = `${place}/${l.id.replace(/^M\d+-/, '')}`, spec = path.join(FILM, 'specs', `${l.id}.json`), D = path.join(FILM, 'stations', 'dailies', l.id);
     await row('make-prop', l.id, async r => {
-      const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static). Never loosen a limit.`;
+      const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static) and its colour reads as the reference under the dailies light: render node ${RUN}/dailies.mjs ${name} --out ${rel(path.join(FILM, 'stations', 'selfcheck', l.id))}, compare close.jpg with ${refOf(spec) ? path.join(rel(FILM), refOf(spec)) : 'the spec sheet reference'} (hue and lightness of the main body); if they differ, change the base colours, never the light (GĐ3 03/12: a dark brown bull read pale lilac there and failed acceptance). Never loosen a limit.`;
       const cmd = [claude, '-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief];
       if (dry) return dryRow(r, cmd.map(a => a === brief ? JSON.stringify(brief) : a));
       const m = spawnSync(cmd[0], cmd.slice(1), { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
-      try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* no usage on a kill */ }
+      r.claude = { cli: null, asked: { model: 'opus', effort: 'medium' }, models: null };   // what ran, read from the run (Kai 03/12: the Pro's maker must match the Air's)
+      try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.claude.models = Object.keys(J.modelUsage || {}); r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* no usage on a kill */ }
       if (m.error?.code === 'ETIMEDOUT' || m.signal) throw new Error(`make-prop ${l.id} (${name}): not made within its ${cap} min cap; the run stops, the bar is not lowered`);
+      r.claude.cli = (spawnSync(claude, ['--version'], { encoding: 'utf8', timeout: 10000 }).stdout || '').trim().split('\n')[0] || null;   // only once the maker ran in its cap
       if (m.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the maker ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`);
       const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);   // the maker never loosens a limit
       if (g.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the limit ledger fails after the maker, the run stops: ${(g.stdout + g.stderr).trim().split('\n').slice(-3).join(' | ')}`);
@@ -133,9 +158,10 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       if (k.status !== 0) throw new Error(`make-prop ${l.id}: ${name} is not in the kit catalog after the maker: ${(k.stderr || '').trim().split('\n').at(-1)}`);
       r.state = 'PASS';
     });
-    await row('assetdoctor', l.id, async r => { const cmd = [path.join(GATES, 'assetdoctor.mjs'), name];
+    await row('assetdoctor', l.id, async r => { const cmd = [path.join(GATES, 'assetdoctor.mjs'), name, '--json', '1'];
       if (dry) return dryRow(r, ['node', ...cmd]);
-      const a = node(cmd, 300000); r.state = state(a.status); r.note = (a.stdout || '').trim().split('\n').at(-1);
+      const a = node(cmd, 300000); let V = null; try { V = JSON.parse(a.stdout); } catch { /* no verdict */ }
+      Object.assign(r, V ? staticDoctor(V) : { state: state(a.status), note: (a.stderr || a.stdout || '').trim().split('\n').at(-1) });
       if (r.state !== 'PASS') throw new Error(`assetdoctor ${name}: ${r.state}, the run stops (${r.note})`); });
     await row('dailies', l.id, async r => { const cmd = [path.join(RUN, 'dailies.mjs'), name, '--out', rel(D)];
       if (dry) return dryRow(r, ['node', ...cmd]);
@@ -151,11 +177,13 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       if (dry) return dryRow(r, ['(read)', `${ST}/pantry.json`, 'row for', name]);
       const { loadPantry } = await import('../../stations/pantry.mjs'), P = await loadPantry();
       r.state = kept && P.some(p => p.id === kept) ? 'PASS' : 'FAIL'; r.note = kept || 'no kept version';
+      if (r.state === 'PASS') (LOG.stations_made ??= []).push({ id: l.id, need: l.name, kit: name, kept });
       if (r.state !== 'PASS') throw new Error(`pantry: ${name} accepted but not counted (${r.note})`); });
   }
   return rows;
 }
 
+const refOf = spec => { try { return JSON.parse(fs.readFileSync(spec, 'utf8')).refs?.[0] || null; } catch { return null; } };   // the spec sheet's first reference picture (film-relative)
 // an accepted code-built row's kit name (its kept verdict names it), or null
 function builtOf(id) {
   try { const P = JSON.parse(fs.readFileSync(path.join(ROOT, ST, 'pantry.json'), 'utf8')).items.find(i => i.id === id);

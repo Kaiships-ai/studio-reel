@@ -30,7 +30,8 @@ test('the station board and the bible come from the plan: promised props are the
   const P = { lines: [{ id: 'L01', must_show: [{ kind: 'prop', name: 'pigeon' }, { kind: 'prop', name: 'chair' }, { kind: 'figure' }] }] };
   assert.deepEqual(draftPlan(P), [{ line: 'L01', name: 'pigeon' }], 'the draft keeps only the props it has a piece for');
   assert.deepEqual(P.lines[0].must_show.map(m => m.name || m.kind), ['chair', 'figure']);
-  assert.equal(machine('kienbeovls-MacBook-Air-2.local'), 'Air'); assert.equal(machine('Mac-Pro.local'), 'Pro');
+  assert.equal(machine('kienbeovls-MacBook-Air-2.local', {}), 'Air'); assert.equal(machine('Mac-Pro.local', {}), 'Pro');
+  assert.equal(machine('hermes-mac', { JOB_ID: 'gd3-bulls-0040' }), 'Pro'); assert.equal(machine('hermes-mac', {}), 'Air');   // GĐ3: the Pro's host name has no 'pro'
 });
 
 test('--stations dry: every station has its row; what costs money or a render is listed with its command, never run', async () => {
@@ -71,4 +72,72 @@ test('a station row counts the $ and tokens of the judge records it is given, an
   assert.deepEqual(judgeUse([a]), { usd: 0.3, tokens: 150 });
   assert.deepEqual(judgeUse([a, b, path.join(d, 'none.json')]), { usd: 1.3, tokens: 150 });
   fs.rmSync(d, { recursive: true, force: true });
+});
+
+// GĐ3 (Kai B 03/12): a script's visual needs per line join its promised props for the stations, and each need the stations
+// made is promised in the build by its kit name (the order names a need by its core words: 'cape' for 'red cape')
+test('visualNeeds and madePlan: needs in, made kit props out, words untouched', async () => {
+  const { visualNeeds, madePlan } = await import('../../styles/stick-man/tools/run/oneline-stations.mjs');
+  const plan = { lines: [{ id: 'L1', text: 'A bull.', must_show: [{ kind: 'figure' }], props: ['bull', 'red cape'] }, { id: 'L2', text: 'No needs.', must_show: [{ kind: 'figure' }] }] };
+  const needs = visualNeeds(structuredClone(plan));
+  assert.deepEqual(needs.lines[0].must_show.map(m => m.name || m.kind), ['figure', 'bull', 'red cape']);
+  assert.deepEqual(needs.lines[1].must_show, [{ kind: 'figure' }]);
+  const build = madePlan(structuredClone(plan), needs, [{ need: 'cape', kit: 'gd3/cape' }, { need: 'bull', kit: 'gd3/bull' }]);
+  assert.deepEqual(build.lines[0].must_show.map(m => m.name || m.kind), ['figure', 'gd3/bull', 'gd3/cape']);
+  assert.deepEqual(build.lines.map(l => l.text), plan.lines.map(l => l.text));
+  // control: a need nobody made is not promised (no stand-in waved through)
+  assert.deepEqual(madePlan(structuredClone(plan), needs, []).lines[0].must_show, [{ kind: 'figure' }]);
+  // control: 'cape' never matches 'escape'
+  assert.deepEqual(madePlan({ lines: [{ must_show: [] }] }, { lines: [{ must_show: [{ kind: 'prop', name: 'escape hatch' }] }] }, [{ need: 'cape', kit: 'x/cape' }]).lines[0].must_show, []);
+});
+
+test('buildFilm: a made prop stands clear of the lead by its size, once per place, and the act holds it', async () => {
+  const { buildFilm } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const S = JSON.parse(fs.readFileSync(new URL('../fixtures/voice-director/bulls-r2.json', import.meta.url), 'utf8'));
+  let t = 0; const words = S.lines.flatMap(l => l.text.replace(/"/g, ' ').split(/\s+/).filter(Boolean).map((w, i) => ({ line: l.id, i, word: w, t0: t, t1: (t += 0.3), est: false })));
+  const plan = structuredClone(S); plan.lines[1].must_show.push({ kind: 'prop', name: 'x/bull' }); plan.lines[2].must_show.push({ kind: 'prop', name: 'x/bull' });
+  const B = buildFilm(plan, words, 'test', 30, [], { dims: { 'x/bull': [2.4, 0.8, 1.5] } });
+  const P = B.promises.filter(p => p.name === 'x/bull');
+  assert.equal(P.length, 2); assert.deepEqual(P[0].at, P[1].at); assert.equal(P[0].h, 1.5);
+  assert.ok(Math.abs(P[0].at[0]) >= 1.8 - 1e-9);   // 0.6 + 2.4 / 2 from the lead at x 0
+  assert.equal((B.files['reel.js'].match(/x\/bull/g) || []).length >= 1, true);
+});
+
+test('made props: held by the act that promises them again, a new one past 4 m, the longest need wins, no duplicates', async () => {
+  const { buildFilm } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const { visualNeeds, madePlan } = await import('../../styles/stick-man/tools/run/oneline-stations.mjs');
+  const S = JSON.parse(fs.readFileSync(new URL('../fixtures/voice-director/bulls-r2.json', import.meta.url), 'utf8'));
+  let t = 0; const words = S.lines.flatMap(l => l.text.replace(/"/g, ' ').split(/\s+/).filter(Boolean).map((w, i) => ({ line: l.id, i, word: w, t0: t, t1: (t += 0.3), est: false })));
+  const plan = structuredClone(S); plan.lines.forEach((l, i) => { l.time = i < 6 ? 'day' : 'night'; });
+  plan.lines[4].must_show.push({ kind: 'prop', name: 'x/bull' }); plan.lines[7].must_show.push({ kind: 'prop', name: 'x/bull' });
+  const B = buildFilm(plan, words, 'test', 30, [], { dims: { 'x/bull': [2.4, 0.8, 1.5] } });
+  const held = Object.values(B.files).filter(v => v.includes('x/bull')).length;   // one file per act
+  const P = B.promises.filter(p => p.name === 'x/bull'), acts = B.acts.length;
+  assert.equal(P.length, 2);
+  assert.equal(acts, 2); assert.deepEqual(P[0].at, P[1].at); assert.equal(held, 2, 'each act that promises the reused prop holds it');
+  // the longest need that fits; a prop already listed is not added twice
+  const needs = visualNeeds({ lines: [{ must_show: [{ kind: 'prop', name: 'bull horn' }], props: ['bull horn', 'bull'] }] });
+  assert.equal(needs.lines[0].must_show.length, 2);
+  const out = madePlan({ lines: [{ must_show: [] }] }, needs, [{ need: 'bull', kit: 'x/bull' }, { need: 'bull horn', kit: 'x/horn' }]);
+  assert.deepEqual(out.lines[0].must_show.map(m => m.name), ['x/horn', 'x/bull']);
+  assert.deepEqual(madePlan(out, needs, [{ need: 'bull', kit: 'x/bull' }, { need: 'bull horn', kit: 'x/horn' }]).lines[0].must_show.map(m => m.name), ['x/horn', 'x/bull']);
+});
+
+test('--stations on refuses the world and hero layers before any work; dry and off do not trip it', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const ONE = new URL('../../styles/stick-man/tools/run/oneline.mjs', import.meta.url).pathname;
+  const go = (...a) => spawnSync(process.execPath, [ONE, 'x', '--format', 'no-such-format', ...a], { encoding: 'utf8', timeout: 20000, cwd: os.tmpdir() });
+  for (const layer of ['world', 'hero']) { const r = go('--stations', 'on', '--layers', layer); assert.equal(r.status, 2); assert.match(r.stderr, /street set only/); }
+  const dry = go('--stations', 'dry', '--layers', 'world'); assert.equal(dry.status, 2); assert.doesNotMatch(dry.stderr, /street set only/);   // the unknown format stops it, after the guard, before any work
+});
+
+test('the static assetdoctor leaves out only what needs dailies; any other miss or fail stops the prop', async () => {
+  const { staticDoctor } = await import('../../styles/stick-man/tools/run/oneline-stations.mjs');
+  const ok = { id: 'height', state: 'PASS', why: '1.54 m' }, na = { id: 'file', state: 'N/A', why: 'code-built' };
+  const hg = { id: 'handgrip', state: 'UNMEASURED', why: 'no dailies (--dailies <dir> with rows.jsonl)' }, val = { id: 'value', state: 'UNMEASURED', why: 'no dailies (--dailies <dir> with dailies.mp4)' };
+  assert.equal(staticDoctor({ results: [ok, na, hg, val] }).state, 'PASS');   // gd3-bullsb-0103's bull
+  assert.equal(staticDoctor({ results: [ok, hg, { id: 'front', state: 'FAIL', why: 'faces +y' }] }).state, 'FAIL');
+  assert.equal(staticDoctor({ results: [ok, { id: 'collide', state: 'UNMEASURED', why: 'no boxes' }] }).state, 'UNMEASURED');
+  assert.equal(staticDoctor({ results: [hg, val] }).state, 'UNMEASURED');   // nothing measured is never a pass
+  assert.equal(staticDoctor({ results: [] }).state, 'UNMEASURED');
 });

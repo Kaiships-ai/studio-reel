@@ -105,7 +105,9 @@ export async function build(stage, o = {}) {
     pane.position.copy(B(o.win[0], o.win[1] - Math.sign(o.win[1]) * 0.03, o.win[2])); if (o.win[1] < 0) pane.rotation.y = Math.PI; K.root.add(pane);
     glow = K.point([o.win[0], o.win[1] - Math.sign(o.win[1]) * 1.2, o.win[2]], [1.0, 0.75, 0.45], 0, 16);
   }
-  for (const [kind, x, y, yaw = 0, po] of o.props || []) { const g = pieceGroup(kind, po || { c: 'red' }); g.position.copy(B(x, y, 0)); g.rotation.y = yaw * Math.PI / 180; K.add(g, K.root); }
+  const named = (o.props || []).filter(p => p[0].includes('/')), P = named.length ? (await import('/styles/stick-man/kit/props/catalog.js')).propKit(stage, COLLIDE) : null;   // a catalog prop (one the stations made): at real size, solid
+  if (P) await P.load([...new Set(named.map(p => p[0]))]);
+  for (const [kind, x, y, yaw = 0, po] of o.props || []) { if (P && kind.includes('/')) { P.place(kind, [x, y, 0], yaw); continue; } const g = pieceGroup(kind, po || { c: 'red' }); g.position.copy(B(x, y, 0)); g.rotation.y = yaw * Math.PI / 180; K.add(g, K.root); }
   K.anim('world', K.group([0, 0, 0]), f => {
     const dark = ramp(f, out, 6), k = ramp(f, on, 6);
     for (const m of S.windows) m.color.setScalar(S.state === 'night' ? 0.85 - 0.8 * dark : 1);

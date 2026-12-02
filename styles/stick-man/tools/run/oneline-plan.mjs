@@ -203,7 +203,7 @@ export function wordFrame(words, id, word, a, fps = 30) {
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
  *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
 const EST_F = 54, HOOK_F = [36];   // establish: a place's opening wide, 1.8 s (rick's square wide f450-505); hook: the hero close for 1.2 s, then the line's own views (3 views in 5 s)
-export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null } = {}) {   // join (world r2): how places meet, cut|d6|d12 (null: as before); dof: the lens blur on every shot, off|light|rick (null: as before)
+export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null, dims = {} } = {}) {   // dims: { kit name: [w, d, h] } of props made during this run (the stations), which this process's catalog import cannot see   // join (world r2): how places meet, cut|d6|d12 (null: as before); dof: the lens blur on every shot, off|light|rick (null: as before)
   if (join && JOINS[join] == null) throw new Error(`--join: ${Object.keys(JOINS).join(', ')}`);
   if (dof && !DOFS[dof]) throw new Error(`--dof: ${Object.keys(DOFS).join(', ')}`);   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
@@ -249,8 +249,11 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       let held = false;   // a light promised again after it came on: it must still read as on (no rise to measure)
       if (m.kind === 'light' && wo) { if (wo.lightF == null) { wo.lightF = f; const x = pos.x + 3.2 <= 11 ? pos.x + 3.2 : pos.x - 3.2; wo.win = [r2(x), ...Wd.lightAt.slice(1)]; } else held = wo.lightF < a; w = wo.win; }
       else if (m.kind === 'light') { if (lightF == null) { lightF = f; win = winSpot(pos.x); winFrom = pos.x; } else held = lightF < a; w = win; }
-      if (m.kind === 'prop') { p = [r2(pos.x + (placed.length % 2 ? -1.0 : 1.0)), r2(pos.y - 0.1), 0]; placed.push([m.name, p[0], p[1], 0, l.id]); }
-      promises.push({ line: l.id, kind: m.kind, ...(m.word ? { word: m.word, f } : {}), ...(m.kind === 'prop' ? { name: m.name, at: [p[0], p[1], 0], h: PROP_H[m.name] } : {}),
+      const again = m.kind === 'prop' && dims[m.name] && placed.find(q => q[0] === m.name && Math.abs(q[1] - pos.x) < 4);   // a made prop promised again nearby: the one already there
+      if (again) { p = [again[1], again[2], 0]; (again[5] ??= []).push(l.id); }
+      else if (m.kind === 'prop') { const off = dims[m.name] ? 0.6 + Math.max(dims[m.name][0], dims[m.name][1]) / 2 : 1.0;   // a made prop stands clear of the lead by its own size
+        p = [r2(pos.x + (placed.length % 2 ? -off : off)), r2(pos.y - 0.1 + (dims[m.name] ? Math.max(0, dims[m.name][1] / 2 - 0.3) : 0)), 0]; placed.push([m.name, p[0], p[1], 0, l.id]); }
+      promises.push({ line: l.id, kind: m.kind, ...(m.word ? { word: m.word, f } : {}), ...(m.kind === 'prop' ? { name: m.name, at: [p[0], p[1], 0], h: PROP_H[m.name] ?? dims[m.name]?.[2] } : {}),
         ...(m.kind === 'light' ? { at: wo ? wo.win : win, ...(held ? { held } : {}) } : {}),
         ...(wo && m.kind === 'dark' ? { src: Wd.practicals, srcR: Wd.srcR ?? 0.7 } : {}), ...(wo && m.kind === 'light' ? { src: [[wo.win[0], wo.win[1], wo.win[2] + 0.2]], srcR: 0.6 } : {}), frames: [a, b] });
     }
@@ -308,7 +311,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   // hero1 layer (P1q r3, rank 3): the reel's one hero prop, the longest insert of at least 2 s (else the longest): built finer, its own light
   const hero1Of = A => { if (!HERO1) return null; if (HOOK && A.lines.includes(HOOK)) return { name: HERO1, frames: [A.frames[0], A.frames[0] + HOOK_F[0]] };
     const q = promises.find(q => q.kind === 'prop' && q.name === HERO1 && A.lines.includes(q.line)); return q ? { name: HERO1, frames: q.frames } : null; };
-  const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
+  const own = A => placed.filter(q => A.lines.includes(q[4]) || q[5]?.some(id => A.lines.includes(id))).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
   // pantry layer: the world's rows of a film we made (kit/templates/pantry.js rows), only those whose file is here (film folders are git-ignored)
   const backdrop = A => { const rows = pantry ? filmRows(pantry, A.state).filter(r => fs.existsSync(path.join(ROOT, r.file))).map(({ piece, at, rot, tint }) => ({ piece, at, rot, tint })) : [];
     return rows.length ? { rows, tint: [1, 1, 1] } : null; };

@@ -18,6 +18,9 @@
 // --voice-format: the format's own voice (formats/<name>.json `voice`, e.g. Roger on ElevenLabs eleven_v4 for ricksclips) reads
 // the voice-directed script with its tags (voicetake.mjs), then voiceqa.mjs measures the take (warnings only). Any provider
 // error falls back to the Gemini / Kokoro voice, logged as voice_format_error. Off by default: without it nothing here changes.
+// --take <take.mp3>: a take made before (its <take>-timeline.json beside it, voicetake.mjs reuseTake) is the film's voice, no
+// provider called, no key needed; its lines must be the script's word for word, and when the script's approval names a take
+// (script-approved.json voice.take) it must be that one.
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
 // file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · storyreel (station 3:
 // the shot list in storyboard.json, animatic.mjs -> review/animatic_v001.mp4, oneline-storyreel.mjs checks it; a failed check
@@ -41,7 +44,8 @@ import { loadFilm } from './shotlist.mjs';
 import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } from './oneline-storyreel.mjs';
 import crypto from 'node:crypto';
 import { LAYERS } from '#kit/templates/h2.js';
-import { loadScript } from './scriptdirector-check.mjs';
+import { loadScript, approvalOf } from './scriptdirector-check.mjs';
+import { reuseTake } from './voicetake.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -59,8 +63,10 @@ if (A.world != null && A.world !== 'one') { console.error('--world: one'); proce
 if (A.link != null && (!WO.one || !['portal', 'city', 'mixed'].includes(A.link))) { console.error('--link portal|city|mixed (with --world one)'); process.exit(2); }
 if (A.join != null && !['cut', 'd6', 'd12'].includes(A.join)) { console.error('--join cut|d6|d12 (how two places meet: a plain cut, a 6 or 12 frame dissolve)'); process.exit(2); }
 if (A.dof != null && !['off', 'light', 'rick'].includes(A.dof)) { console.error('--dof off|light|rick (the lens blur on every shot)'); process.exit(2); }
+if ('take' in A && !(A.take && /\.mp3$/i.test(A.take) && fs.existsSync(A.take))) { console.error('--take <take.mp3>: an existing .mp3 (its <take>-timeline.json beside it)'); process.exit(2); }
 if (A.stations != null && !['off', 'on', 'dry'].includes(A.stations)) { console.error('--stations off|on|dry (the asset stations before the build: oneline-stations.mjs)'); process.exit(2); }
 const STATIONS = A.stations === 'on' || A.stations === 'dry';
+if (A.stations === 'on' && (TPL.includes('world') || TPL.includes('hero'))) { console.error('--stations on places the props it makes on the street set only: not with the world or hero layer'); process.exit(2); }
 if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
 const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
@@ -80,7 +86,7 @@ const py = (args, t = 300000) => must(run('python', args, { capture: true, timeo
 const node = (args, t = 300000) => must(run('node', args, { capture: true, timeout: t }), args[0].split('/').pop());
 
 // ---- film
-stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]); if (!fs.existsSync(path.join(ROOT, '.env'))) throw new Error('no .env with GOOGLE_API_KEY in the library root (copy it from the main checkout)'); });
+stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]); if (!A.take && !fs.existsSync(path.join(ROOT, '.env'))) throw new Error('no .env with GOOGLE_API_KEY in the library root (copy it from the main checkout)'); });
 
 // ---- script + shot list: the one model call
 function ask(text) {   // the hero layer asks at low effort: its longer plan cost $0.058 a draft at the default (round 3, the listicle)
@@ -94,7 +100,10 @@ function ask(text) {   // the hero layer asks at low effort: its longer plan cos
   return J.result;
 }
 const plan = stage('script', () => {
-  if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error); return r.plan; }
+  if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error);
+    const ap = approvalOf(path.resolve(A.script)), named = A.take && fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, 'utf8')).voice?.take : null;
+    if (named && path.basename(named) !== path.basename(A.take)) throw new Error(`--take ${path.basename(A.take)}: the script's approval names the take ${path.basename(named)}`);
+    return r.plan; }
   if (A.plan) return JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8'));
   const P = prompt(LINE, F, WO); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
   let reply = ask(P), plan = null, faults;
@@ -111,7 +120,7 @@ LOG.plan = plan; save();
 // with the stations, a promised prop the draft cannot place (not one of its pieces) is a need for the stations, not a
 // picture of the draft: the story reel and the build go without it (LOG.plan keeps the script as written)
 let NEEDS = plan;
-if (STATIONS) { const { draftPlan } = await import('./oneline-stations.mjs'); NEEDS = structuredClone(plan); LOG.plan = NEEDS; LOG.stations_needs = draftPlan(plan); save(); }
+if (STATIONS) { const { draftPlan, visualNeeds } = await import('./oneline-stations.mjs'); NEEDS = visualNeeds(structuredClone(plan)); LOG.plan = NEEDS; LOG.stations_needs = draftPlan(plan); save(); }
 if (A.stop === 'script') { LOG.stopped = 'script (asked)'; save(); console.log(`[oneline] stopped after the script, as asked: ${rel}/oneline.json`); process.exit(0); }
 
 // ---- voice: the script, one TTS take, word times (a second take only when the story reel finds the first too long)
@@ -120,6 +129,7 @@ const takeVoice = name => stage(name, () => {
   S.cast = { nar: F.voice.speaker || 'Achird' };
   S.lines = plan.lines.map(l => ({ id: l.id, who: 'nar', beat: l.beat, style: l.style || `${F.voice.style_prefix}`, text: l.text }));
   fs.writeFileSync(path.join(FILM, 'vo/script.json'), JSON.stringify(S, null, 1) + '\n');
+  if (A.take) { const T = reuseTake(FILM, path.resolve(A.take), plan.lines); LOG.voice_engine = `take:${T.reused}`; LOG.voice = `take length ${T.seconds} s (reused ${T.sha256.slice(0, 12)})`; return; }
   if (A['voice-format'] && formatVoice()) return;
   LOG.voice_engine = 'gemini';
   if (A.voice !== 'kokoro') try { py([path.join(HERE, 'voice.py'), FILM, '--take', S.cast.nar], 100000); } catch (e) { LOG.voice_error = e.message.slice(0, 300); LOG.voice_engine = 'kokoro'; }
@@ -200,10 +210,21 @@ if (STATIONS) {
   catch (e) { LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); LOG.failed = { stage: 'stations', error: String(e.message || e).slice(0, 2000) }; save(); console.error(`[oneline] stations failed: ${e.message || e}`); process.exit(2); }
   LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
 }
+// the props the stations made and accepted stand in the shots that promised them (their kit names; sizes read fresh, as the
+// makers added them to the kit after this process loaded it)
+let DIMS = {};
+if (STATIONS) {
+  const { madePlan } = await import('./oneline-stations.mjs'), names = [...new Set((A.stations === 'on' && LOG.stations_made || []).map(m => m.kit))];
+  if (names.length) {
+  const d = run('node', ['--input-type=module', '-e', `const m = await import(${JSON.stringify(path.join(HERE, 'oneline-plan.mjs'))}); console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.map(n => [n, m.propDims(n)]))));`], { capture: true, timeout: 60000 });
+  if (d.status !== 0 || d.error) { LOG.failed = { stage: 'stations', error: `made props: no sizes: ${(d.stderr || '').trim().slice(-300)}` }; save(); console.error(`[oneline] ${LOG.failed.error}`); process.exit(2); }
+  DIMS = JSON.parse(d.stdout.trim().split('\n').at(-1)); madePlan(plan, NEEDS, LOG.stations_made); LOG.placed_made = plan.lines.flatMap(l => (l.must_show || []).filter(m => DIMS[m.name]).map(m => `${l.id} ${m.name}`)); save();
+  }
+}
 
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
-  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null });
+  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null, dims: DIMS });
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
   fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify({ ...B.storyboard, scenes: SB.scenes, shots: SB.shots }, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
