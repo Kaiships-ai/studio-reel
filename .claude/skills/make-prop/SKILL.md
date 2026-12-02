@@ -29,12 +29,12 @@ machine's own checkout, `git pull`ed first.
 | # | Step | Do | Tool | Ends in |
 |---|---|---|---|---|
 | 1 | Analyse | Read the order line and its spec sheet: what the camera sees, how big on screen, held or set, which shots. Tier it: **hero** (fills a third of a frame or is held: sculpt + paint), **standard** (mid ground: shape + painted map), **background** (silhouette + one colour). | the order and spec sheets that stations 1-2 (`breakdown.mjs`, `spec.mjs` in `styles/stick-man/stations/`) wrote; rick's frame of the shot | `brief.md` part 1: tier, size, shots, reference frame |
-| 2 | Plan | Pick the path (table below). Find the height kind in `PROP_HEIGHT` and the front rule in `FRONT` / `NO_FRONT` (`kit/props/sizes.js`): a prop with no row there cannot pass, so add the row first: its own kind with the real thing's range and its source, never the `ANY_SIZE` kind. Budget: `BUDGET` in `tools/gates/lib/propmeasure.mjs`. | `kit/props/sizes.js`, `lib/propmeasure.mjs` | `brief.md` part 2: path, kind row, front rule, budget |
+| 2 | Plan | Pick the path (table below). Find the height kind in `PROP_HEIGHT` and the front rule in `FRONT` / `NO_FRONT` (`kit/props/sizes.js`): a prop with no row there cannot pass, so add the row first: its own kind with the real thing's range and its source, never the `ANY_SIZE` kind. Budget: `propTris` (every prop, code-built or .glb) and `fileBytes` (a .glb) in `tools/gates/props.limits.json`, the one copy the spec sheet, assetdoctor and the importer read (pinned by `ledger.mjs`: a raise needs Kai). | `kit/props/sizes.js`, `tools/gates/props.limits.json` | `brief.md` part 2: path, kind row, front rule, budget |
 | 3 | Brief | One page: name `<place>/<slug>`, size w x d x h m, palette sampled from rick's frame, the parts list (silhouette first, then breaks, then detail), done-when = assetdoctor PASS + dailies looked at beside the reference. | this file's art bible | `brief.md` complete, before any modelling |
 | 4 | Delegate | CODE: the craft library. BLENDER: skills `prop-artist`, `sculpting`, `hand-painted-style`, `asset-optimization`, `export-pipeline` (and `blender-director`'s references for MCP). | skills | the maker function or the .blend |
 | 5 | Make | CODE: a maker in `kit/props/<group>/` that builds a THREE group from `kit/props/craft/` helpers, added to `BUILT` with `Object.assign` in `kit/props/built.js`, each entry `{ id, size: [w, d, h], make(k) }` (`docs/PROPS.md` § Add a prop); run `test/unit/stick-props-catalog.test.mjs` and look at it with `tools/run/propsheet.mjs --view front|back` before the doctor. BLENDER: `get_addon_status`, `get_scene_info`, model, `look` at it, export to `films/kit-props-src/<id>/<id>.glb` (the importer's `--src`). Add a row to `styles/stick-man/assets/props/list.json`: `id`, `place`, `name` (the slug is made from it, lowercased and hyphenated), `size_m` (w x d x h in metres: the importer scales the model to it), `source`, `source_url`, `author`, `licence` (our own model: `CC0 1.0`, source and author us, `source_url` the PR; the importer refuses any licence not starting `CC0`). From the repo root, headless: `Blender -b --factory-startup --python styles/stick-man/tools/run/import_props.py -- --ids <id>`; it writes the kit .glb, `manifest.json` and `LICENSES.md` (`styles/stick-man/docs/PROPS.md` § Add a prop). A wrong turn, front or size is fixed in the importer's tables (`ROT`, `ORIENT`, `SIZE`, `BUDGET` and the others `docs/PROPS.md` names, in `import_props.py`); never edit a .glb by hand. | `kit/props/craft/`, Blender MCP, `import_props.py` | the prop in `catalog()` |
-| 6 | Check | Static: `assetdoctor.mjs <place/slug>` (every condition but the dailies). Dailies: `node styles/stick-man/tools/run/dailies.mjs <place/slug>` on the Mac Pro (the projob line is in `dailies.mjs`'s header: `add --id dailies-<slug>-<HHMM> --kind gpu --sha <sha> --film dailies -- node styles/stick-man/tools/run/dailies.mjs <place/slug> --out {out}`), then look at the stills beside rick's frame. Fix and repeat; after 3 failed rounds on one condition, rethink the approach, never the limit. | `assetdoctor.mjs`, `styles/stick-man/tools/run/dailies.mjs`, `tools/run/projob.mjs` | `doctor.json` PASS, stills, mp4 |
-| 7 | Deliver | PR with the doctor table and the stills; the proof page shows the stills at once, marked "chờ soát độc lập". Station 5 (`accept.mjs` in `styles/stick-man/stations/`) is a dry run, advisory: never a gate yet (`test/unit/stick-stations-advisory.test.mjs`); a .glb may be run through it for its notes, a code-built prop has no file for it. | `gh`, `assetdoctor.mjs` | PR |
+| 6 | Check | Static: `assetdoctor.mjs <place/slug>` (every condition but the dailies). Dailies: `node styles/stick-man/tools/run/dailies.mjs <place/slug>` on the Mac Pro (the projob line is in `dailies.mjs`'s header: `add --id dailies-<slug>-<HHMM> --kind gpu --sha <sha> --film dailies -- node styles/stick-man/tools/run/dailies.mjs <place/slug> --out {out}`), then look at the stills and `close.jpg` (the prop alone, framed to its size: what station 5's judges read the object, colour and pattern on) beside rick's frame. Fix and repeat; after 3 failed rounds on one condition, rethink the approach, never the limit. | `assetdoctor.mjs`, `styles/stick-man/tools/run/dailies.mjs`, `tools/run/projob.mjs` | `doctor.json` PASS, stills, mp4 |
+| 7 | Deliver | PR with the doctor table and the stills; the proof page shows the stills at once, marked "chờ soát độc lập". Station 5 (`accept.mjs` in `styles/stick-man/stations/`) is a dry run, advisory: never a gate yet (`test/unit/stick-stations-advisory.test.mjs`); a .glb runs through it with `--asset <file>`, a code-built prop with `--built <place/slug>` (measured from the kit build, as assetdoctor measures it: no export, no file size). | `gh`, `assetdoctor.mjs` | PR |
 
 ## The craft library (`kit/props/craft/`)
 
@@ -54,16 +54,21 @@ Read a maker that uses them before writing one: `kit/props/hall/sculpt.js` (frog
 
 ## Two paths
 
-| The prop | Path | Why (measured where we have it) |
-|---|---|---|
-| Organic hero: a head, an animal, a statue, food | CODE: sculpt (signed distance + surface nets) and painted maps | dragon head, frog, lion, roast passed every machine check and lifted the blind read (allout A2, L2) |
-| Turned or cut: a jar, a pot, a goblet, a column, an arch, a window, a door | CODE: lathe and extrude, painted maps | hall jar, column, arcade, candelabrum (allout A2) |
-| Cloth that hangs: a banner, a curtain, a carpet | CODE: flat or folded sheet with a painted map | carpet, the one allout A2 line that passed acceptance |
-| Hard surface with many parts: a vehicle, a machine | BLENDER, or a CC0 model first | parts and bevels are cheaper in Blender; the importer clusters colours and decimates to the budget |
-| An everyday object any shop sells | the CC0 catalog first (`assets/props/list.json`, imported ones in `manifest.json`), else BLENDER | a new one is one list row |
+Measured (sp-experiment 02/12: five props, three paths each, the same order, references and model; a blind rank by three
+judges per prop, first = 3 points, 45 at most; dev notes `~/.claude/orchestrate/dream-studio/p1q/final/exp/RESULT.md`,
+outside the repo): CODE with this skill 36 points, 10.4 min and $2.29 a prop; free hands (all five chose three.js) 38;
+BLENDER with this skill 16, 12.9 min and $3.06, last on 14 of 15 ranks and first on none. Every path passed assetdoctor.
 
-Until the decisive experiment (Part B, three paths x five props) measures minutes, dollars and first-pass rate, pick by
-this table; the experiment's numbers replace it.
+| The prop | Path | Why (measured) |
+|---|---|---|
+| Every kind: a hand prop, furniture, a vehicle, an animal, a flat piece | CODE: the craft library | it won or tied every kind; Blender won none |
+| Organic: a head, an animal, a statue, food | CODE: sculpt (signed distance + surface nets), painted gradients; never BLENDER | the importer clusters colours to 8 flat ones: the Blender pigeon came out in patches (blind: last 3 of 3) |
+| A vehicle, a machine with many parts | CODE: lathe, extrude, tubes; never BLENDER | the code bicycle ranked first 3 of 3, the Blender one last 3 of 3 |
+| A small hand prop (a watch) | CODE | the Blender watch: 3 of 45 points, read "wrong object" on the wide and the close view |
+| Flat with a pattern (a mat, a rug, a banner) | CODE: the pattern painted on the face, never cut as holes | the ink outline turns small real holes into black dots (the code and the Blender doormat both) |
+| An everyday object any shop sells | the CC0 catalog first (`assets/props/list.json`, imported ones in `manifest.json`), else CODE | a new one is one list row |
+
+BLENDER stays a path for what code has not built yet; no kind has measured it better.
 
 ## Art bible (from the dragon head and the great hall, approved by Kai 02/12)
 

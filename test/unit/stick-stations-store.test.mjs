@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-const { pantryGrows, storeKept, passed, loadPantry } = await import('../../styles/stick-man/stations/pantry.mjs');
+const { pantryGrows, storeKept, passed, loadPantry, builtMeasures } = await import('../../styles/stick-man/stations/pantry.mjs');
 const { accept } = await import('../../styles/stick-man/stations/accept.mjs');
 const { ROOT } = await import('../../styles/stick-man/stations/lib.mjs');
 const { box, setup, sha } = await import('./stick-stations-fixture.mjs');
@@ -17,7 +17,7 @@ const REL = 'styles/stick-man/stations/pantry.json';
 const { noGitEnv } = await import('../../tools/run/git-env.mjs');
 const git = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8', env: noGitEnv() });   // a hook's GIT_DIR never reaches the temp repo
 
-test('the pantry and its kept evidence only grow against the base branch; every added row is backed by its evidence', (t) => {
+test('the pantry and its kept evidence only grow against the base branch; every added row is backed by its evidence', async (t) => {
   const base = process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main';
   const mb = git(ROOT, 'merge-base', base, 'HEAD');
   if (mb.status !== 0) { if (process.env.CI) assert.fail(`cannot read ${base} on CI: ${mb.stderr}`); t.skip(`no ${base} here`); return; }
@@ -26,7 +26,8 @@ test('the pantry and its kept evidence only grow against the base branch; every 
   assert.deepEqual(pantryGrows(before, tree), [], `${REL} lost or changed rows against ${base}`);
   assert.deepEqual(storeKept(at), [], `kept evidence changed against ${base}`);
   const had = new Set((before.items || []).map(i => i.id)), added = tree.items.filter(i => !had.has(i.id));
-  assert.deepEqual(added.filter(i => !passed(i)).map(i => i.id), [], 'a row added on this branch without its kept evidence');
+  const built = await builtMeasures(added);   // a code-built row is compared with the kit's build now
+  assert.deepEqual(added.filter(i => !passed(i, undefined, built)).map(i => i.id), [], 'a row added on this branch without its kept evidence');
 });
 
 test('controls: a removed or edited row, an edited or deleted kept verdict fail; an added row or version passes', () => {

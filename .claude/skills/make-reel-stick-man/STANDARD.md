@@ -124,7 +124,7 @@ What exists and what is missing (code read 02/12):
 | Real size | `PROP_HEIGHT` in `kit/props/sizes.js`, `test/unit/stick-props-catalog.test.mjs` | the spec's size feeds the row |
 | Licence | `tools/run/import_props.py` refuses anything not CC0 | a licence value for our own work |
 | Style and palette | colour clamps in `tools/run/import_props.py` | a match against the bible palette; "hand-painted" has no measure |
-| Budget | triangle and file budgets in `tools/run/import_props.py` and `docs/PROPS.md` | per-asset GPU time |
+| Budget | one copy, `tools/gates/props.limits.json` (triangles per prop, bytes per file, pinned by the limits ledger), read by assetdoctor, the spec sheet and the importers | per-asset GPU time |
 | Style frame with a character | `tools/run/propsheet.mjs` renders a prop alone; `tools/run/lookbench.mjs`, `tools/run/sheetbase.mjs` for cast looks | the asset next to a figure in the set's light |
 | AI blind judge vs the reference | `tools/review/judge.mjs` judges whole reels against a reference | point it at the asset's style frame with an asset target |
 | Join the pantry | by hand (`tools/run/import_props.py` merges the manifest) | promote on pass |

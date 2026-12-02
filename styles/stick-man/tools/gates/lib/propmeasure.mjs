@@ -21,7 +21,10 @@ export const WHITE = 0.905, BLACK = 0.07;
 // slack), and the share of a prop's vertices its boxes must hold. One copy: the catalog and props-kit tests and
 // assetdoctor read these; the catalog test pins them, so they only tighten
 export const TOL = { bounds: 0.01, floor: 0.01, centre: [0.08, 0.02], size: [0.15, 0.01], cover: 0.97, band: [0.06, 1.7] };
-export const BUDGET = { totalBytes: 15 * 2 ** 20, fileBytes: 400 * 1024, builtTris: 6000, shelfTris: 3000, shelves: ['supermarket/shelf-stocked', 'supermarket/shelf-end-cap'] };
+// One copy, in props.limits.json (pinned by ledger.mjs): station 5's spec sheet and import_props.py read the same file.
+// propTris holds every prop, a code-built one or a .glb: one prop costs a frame the same either way
+const L = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../props.limits.json'), 'utf8'));
+export const BUDGET = Object.freeze({ totalBytes: L.totalBytes, fileBytes: L.fileBytes, propTris: L.propTris, shelfTris: L.shelfTris, shelves: L.shelves });
 
 // a .glb read by hand: JSON + BIN chunks, triangles, Blender-space bounds (glTF is +Y up), flat base colours
 export function readGlb(file) {

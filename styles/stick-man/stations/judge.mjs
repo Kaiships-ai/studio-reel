@@ -59,17 +59,23 @@ export const OBJECT_SYSTEM = 'You check whether a 3D asset is the RIGHT OBJECT f
   'difference is expected and never a reason for "no". Answer with one JSON object only.';
 // the checklist (v2 in PR #265: a simpler 3D cartoon than the reference is expected; only a mistake a viewer would call
 // wrong is "no". v1 asked for every motif R has and blocked two items Kai passed on detail alone)
-export function objectPrompt(spec) {
+// close: image X is the dailies close-up (the asset alone, framed to its size) and image W the wide dailies beside the
+// figures; the object, colour, pattern and era are read on X, the size on W (sp-experiment 02/12: a 9 cm watch is ~10 px
+// on the wide frame, and 7 of 15 checklists came back unsure or failed on it)
+export function objectPrompt(spec, { close = false } = {}) {
   const detail = (spec.detail || []).join('; ') || 'none listed', size = spec.size?.cm ? `${spec.size.cm[0]}-${spec.size.cm[1]} cm (${spec.size.source || spec.size.kind})` : 'no number: judge against the figures and R';
-  return `Order sheet: name "${spec.name}" (${spec.cat}), era "${spec.era}", detail: ${detail}, real size: ${size}.\n` +
-    `Image R is a frame from the film that holds the ${spec.name}. Image X shows our built ${spec.name} (three views side by side, or a film frame); stick figures in X are about 1.75 m tall.\n` +
+  const views = close
+    ? `Image R is a frame from the film that holds the ${spec.name}. Image X shows our built ${spec.name} alone, close up, framed to fill the picture (X does not show its size). ` +
+      `Image W shows the same ${spec.name} in a wide shot beside stick figures about 1.75 m tall (it may be small there). Answer object, colour, pattern and era from X; answer size from W.\n`
+    : `Image R is a frame from the film that holds the ${spec.name}. Image X shows our built ${spec.name} (three views side by side, or a film frame); stick figures in X are about 1.75 m tall.\n`;
+  return `Order sheet: name "${spec.name}" (${spec.cat}), era "${spec.era}", detail: ${detail}, real size: ${size}.\n` + views +
     'Our film is a simpler 3D cartoon than R: fewer, larger motifs, flatter shading, cleaner shapes and a different camera are EXPECTED and are "yes". ' +
     'Answer "no" only for a real mistake a viewer would call wrong: a different kind of thing, a different main colour, a main motif that is absent, a size clearly off, something out of its time.\n' +
     'For each question first write in "evidence" what you SEE, then answer "yes", "no" or "unsure".\n' +
     `object: would a viewer call the main asset in X a ${spec.name} (the same kind of thing as in R)?\n` +
     `colour: is its main colour the same colour family as the ${spec.name} in R?\n` +
     `pattern: are the ${spec.name}'s MAIN features present (the 2-3 things that make it that ${spec.name} in R${spec.detail?.length ? `, and: ${detail}` : ''}), even if simpler or fewer?\n` +
-    `size: next to the figures (or the set around it), is it about the size of the ${spec.name} in R and of a real one?\n` +
+    `size: ${close ? 'in W, n' : 'n'}ext to the figures (or the set around it), is it about the size of the ${spec.name} in R and of a real one?\n` +
     `era: does it fit "${spec.era}" (nothing out of its time)?\n` +
     'Reply exactly: {"object":{"evidence":"...","answer":"yes|no|unsure"},"colour":{...},"pattern":{...},"size":{...},"era":{...}}';
 }
@@ -94,13 +100,16 @@ export function objectVerdict(reads, judges = OBJECT_JUDGES, block = BLOCKING) {
   const s = block.map(q => questions[q]), advisory = QUESTIONS.filter(q => !block.includes(q) && questions[q] !== 'PASS');
   return { state: s.includes('FAIL') ? 'FAIL' : s.includes('UNMEASURED') ? 'UNMEASURED' : 'PASS', n: ok.length, questions, advisory };
 }
-export async function askObject(spec, refFile, stills, n = OBJECT_JUDGES, ask) {
+// stills: the wide dailies (or a style frame); close: the dailies close-up, when there is one. A read names the picture
+// its object questions were read on (frameSha256: the close-up when given) and, with a close-up, the wide one (wideSha256)
+export async function askObject(spec, refFile, stills, n = OBJECT_JUDGES, ask, close = null) {
   ask ||= (await import('../tools/review/claude_headless.mjs')).claudeJson;
-  const reads = [], refSha256 = sha256(refFile), frameSha256 = sha256(stills), text = objectPrompt(spec);
+  const reads = [], refSha256 = sha256(refFile), frameSha256 = sha256(close || stills), wide = close ? { wideSha256: sha256(stills) } : {}, text = objectPrompt(spec, { close: !!close });
+  const shown = [{ type: 'text', text: 'Image R:' }, img(refFile), { type: 'text', text: 'Image X:' }, img(close || stills), ...(close ? [{ type: 'text', text: 'Image W:' }, img(stills)] : [])];
   await Promise.all(Array.from({ length: n }, async () => {   // each read is a fresh headless session
-    const t = Date.now(), r = await ask([{ type: 'text', text: 'Image R:' }, img(refFile), { type: 'text', text: 'Image X:' }, img(stills), { type: 'text', text }], OBJECT_SYSTEM).then(x => x || { error: 'no reply' }, e => ({ error: String(e.message).slice(0, 200) }));
+    const t = Date.now(), r = await ask([...shown, { type: 'text', text }], OBJECT_SYSTEM).then(x => x || { error: 'no reply' }, e => ({ error: String(e.message).slice(0, 200) }));
     const R = objectRead(r);
-    reads.push({ judge: `sonnet:${randomUUID()}`, ...(R || { answers: null, error: r.error || 'no full checklist' }), refSha256, frameSha256, cost_usd: r.cost_usd, s: (Date.now() - t) / 1000 });
+    reads.push({ judge: `sonnet:${randomUUID()}`, ...(R || { answers: null, error: r.error || 'no full checklist' }), refSha256, frameSha256, ...wide, cost_usd: r.cost_usd, s: (Date.now() - t) / 1000 });
   }));
   return reads;
 }

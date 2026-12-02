@@ -136,5 +136,6 @@ Every `.glb` is CC0 (Poly Haven, Poly Pizza). Source, author and licence per fil
 5. `node --test test/unit/stick-props-catalog.test.mjs` holds every prop to: a file that parses with the manifest's
    triangles and bounds, the real height of its kind (`PROP_HEIGHT`, one kind each, twice or half the size fails but for what comes in any size), its stance (`PROP_POSE`), its front (`FRONT`), pivot on the floor, no
    colour over 0.90 sRGB or under 0.07, near black only on really black things (`BLACK_OK`), not too dark as a whole and no black part over 25 % of it (`DARK`),
-   no panel split along its diagonal in two colours, this page's names and counts, `assets/props` <= 15 MB, one file <= 400 KB,
-   a built prop <= 6000 triangles. `stick-props-kit.test.mjs` holds `propKit` (load, place, tint, shadow, `COLLIDE`) through the gate code.
+   no panel split along its diagonal in two colours, this page's names and counts, and the load budget in
+   `tools/gates/props.limits.json` (the one copy assetdoctor, station 5's spec sheet and the importers read; pinned by `ledger.mjs`):
+   `assets/props` <= 15 MB, one file <= 400 KB, every prop, built or .glb, <= 6000 triangles. `stick-props-kit.test.mjs` holds `propKit` (load, place, tint, shadow, `COLLIDE`) through the gate code.

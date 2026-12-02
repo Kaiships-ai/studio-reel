@@ -196,12 +196,14 @@ test('catalog: no prop has a near-white or black base colour (valuegate blown ob
   assert.deepEqual(bad, []);
 });
 
-test('catalog: load-time budget: assets/props <= 15 MB, one file <= 400 KB, a built prop <= 6000 triangles', () => {
+test('catalog: load-time budget: assets/props <= 15 MB, one file <= 400 KB, every prop (built or .glb) <= 6000 triangles', () => {
   const files = fs.readdirSync(ROOT, { recursive: true }).map(f => path.join(ROOT, f)).filter(f => fs.statSync(f).isFile());
   const total = files.reduce((s, f) => s + fs.statSync(f).size, 0);
-  assert.deepEqual(BUDGET, { totalBytes: 15 * 2 ** 20, fileBytes: 400 * 1024, builtTris: 6000, shelfTris: 3000, shelves: ['supermarket/shelf-stocked', 'supermarket/shelf-end-cap'] }, 'the budget only tightens');
+  // the values live in tools/gates/props.limits.json, pinned by ledger.mjs (a raise needs Kai's row); this pin is the second lock
+  assert.deepEqual(BUDGET, { totalBytes: 15 * 2 ** 20, fileBytes: 400 * 1024, propTris: 6000, shelfTris: 3000, shelves: ['supermarket/shelf-stocked', 'supermarket/shelf-end-cap'] }, 'the budget only tightens');
   assert.ok(total <= BUDGET.totalBytes, `assets/props ${(total / 2 ** 20).toFixed(1)} MB`);
   for (const f of files.filter(f => f.endsWith('.glb'))) assert.ok(fs.statSync(f).size <= BUDGET.fileBytes, `${path.relative(ROOT, f)} ${(fs.statSync(f).size / 1024).toFixed(0)} KB`);
-  for (const name of Object.keys(BUILT)) { const t = readBuilt(name).tris; assert.ok(t <= BUDGET.builtTris, `${name}: ${t} triangles`); }
+  for (const name of Object.keys(BUILT)) { const t = readBuilt(name).tris; assert.ok(t <= BUDGET.propTris, `${name}: ${t} triangles`); }
+  for (const [slug, v] of Object.entries(MAN.props)) { const t = readGlb(path.join(ROOT, v.file)).tris; assert.ok(t <= BUDGET.propTris, `${slug}: ${t} triangles`); }
   for (const name of BUDGET.shelves) { const t = readBuilt(name).tris; assert.ok(t <= BUDGET.shelfTris, `${name}: ${t} triangles (a stocked shelf <= 3000)`); }
 });

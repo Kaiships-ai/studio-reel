@@ -11,7 +11,7 @@ import bpy, bmesh, sys, os, json, math, time
 import numpy as np
 from mathutils import Matrix, Vector
 
-MAX_BYTES = 400 * 1024
+MAX_BYTES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'gates', 'props.limits.json')))['fileBytes']   # tools/gates/props.limits.json, the kit's one budget
 
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -149,7 +149,7 @@ def main():
             for q in (82, 70, 58):
                 export(me, path, q)
                 if os.path.getsize(path) <= MAX_BYTES: break
-            if os.path.getsize(path) > MAX_BYTES: raise RuntimeError(f'{os.path.getsize(path) // 1024} KB over the 400 KB budget')
+            if os.path.getsize(path) > MAX_BYTES: raise RuntimeError(f'{os.path.getsize(path) // 1024} KB over the {MAX_BYTES // 1024} KB budget')
             lo, hi = bounds(me)
             man['props'][s] = {'id': it['id'], 'name': it['name'], 'file': f'{s}.glb', 'bytes': os.path.getsize(path), 'tris': len(me.polygons),
                 'size': [round(float(x), 3) for x in hi - lo], 'lo': [round(float(x), 3) for x in lo], 'hi': [round(float(x), 3) for x in hi],

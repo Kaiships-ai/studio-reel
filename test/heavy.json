@@ -488,13 +488,13 @@
   ]
  },
  "test/unit/stick-props-catalog.test.mjs": {
-  "secs": 7.8,
+  "secs": 3.1,
   "guards": [
    "styles/stick-man/assets/props",
    "styles/stick-man/docs",
    "styles/stick-man/engine",
    "styles/stick-man/kit",
-   "styles/stick-man/tools/gates/lib",
+   "styles/stick-man/tools/gates",
    "styles/stick-man/tools/run",
    "test/unit/stick-props-catalog.test.mjs"
   ]
@@ -599,13 +599,14 @@
   ]
  },
  "test/unit/stick-stations-order.test.mjs": {
-  "secs": 9.9,
+  "secs": 9.1,
   "guards": [
    "films/rick-remix",
    "styles/stick-man/assets/props",
    "styles/stick-man/engine",
    "styles/stick-man/kit",
    "styles/stick-man/stations",
+   "styles/stick-man/tools/gates",
    "test/unit/stick-stations-order.test.mjs",
    "test/unit/stick-stations-shotfix.mjs"
   ]
