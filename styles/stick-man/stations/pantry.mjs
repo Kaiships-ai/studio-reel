@@ -6,12 +6,17 @@
 // but nothing ever measured it against a reference (STANDARD.md §8 Atmosphere and FX, Contact shadow: "style frame; Kai").
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, HERE, ROOT, readJson, words, core } from './lib.mjs';
+import { spawnSync } from 'node:child_process';
+import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs';
+import { readGltf } from './accept.mjs';
 
 export const ADDED = path.join(HERE, 'pantry.json');
+export const STORE = path.join(HERE, 'accepted');
 // the catalog's places are today's rooms and streets; a few pieces fit any era
 const ERA_ANY = new Set(['street/candles', 'street/candle-jar', 'street/jar', 'misc/crate', 'misc/book', 'misc/books', 'street/flowers',
   'street/bouquet', 'supermarket/wicker-basket-2', 'lab/jars', 'kitchen-home/fruit-crate', 'supermarket/crate-of-tomatoes']);
+// hand props of any era (a phone, a megaphone, a beaker or a balloon are today's)
+const HAND_ANY = new Set(['cup', 'hammer', 'apple', 'chilli', 'medal', 'box', 'baby', 'lantern', 'handLantern', 'drumstick']);
 const SET_ERA = { street: 'modern', rail: 'modern', 'canyon-edge': 'any', backdrop: 'modern' };
 const SET_WORDS = { street: 'street road pavement', rail: 'rail railway track platform', 'canyon-edge': 'canyon cliff rock edge hill', backdrop: 'skyline city roof' };
 // engine and kit effects, by what they draw (kit/fx/*.js exports, engine/look.js passes)
@@ -21,22 +26,88 @@ const FX = { makeSmoke: 'smoke', makeExplosion: 'explosion', makeCrack: 'crack',
 function src(rel) { return fs.readFileSync(path.join(KIT, rel), 'utf8'); }
 const exportsOf = (rel, re) => [...src(rel).matchAll(re)].map(m => m[1]);
 
-// the pantry id of an accepted asset: its film, its spec sheet and the asset file (two films' M01 never collide)
-export const acceptedId = (specRel, assetRel) => `accepted/${path.basename(path.dirname(path.dirname(specRel)))}/${path.basename(specRel, '.json')}/${path.basename(assetRel)}`;
-// a station-5 row counts only through its own PASS verdict: the verdict names this row's id and file, its spec sheet
-// exists; what the row is (name, cat, era, words) comes from that sheet, never from the hand-written row -> row | null
-export function passed(a) {
+// the pantry id of an accepted asset: its film, its spec sheet, the asset file and the kept version (two films' M01 never collide)
+export const acceptedId = (film, sheet, asset, n) => `accepted/${film}/${sheet}/${asset}/v${n}`;
+const kept = e => e && typeof e.file === 'string' && typeof e.sha256 === 'string' && fs.existsSync(path.resolve(ROOT, e.file)) && sha256(path.resolve(ROOT, e.file)) === e.sha256;
+// a station-5 row counts only through its kept evidence (accept.mjs keep): the verdict file has the row's sha256, names
+// the row's id and file, and every file it names (asset, sheet, style frame, dailies, references, the kit source the asset
+// came from) is there with its sha256; the licence row names the asset's sha256; the reads come from distinct judges on
+// that frame and those references. What the row is (name, cat, era, words) comes from the kept sheet -> row | null
+// store: the folder kept versions must sit in (stations/accepted/ beside stations/pantry.json)
+export function passed(a, store = STORE) {
   const f = typeof a.accepted === 'string' && path.resolve(ROOT, a.accepted);
-  if (!f || !fs.existsSync(f)) return null;
-  const V = readJson(f), sf = V.spec && path.resolve(ROOT, V.spec);
-  if (V.state !== 'PASS' || !V.asset || V.asset !== a.file || a.id !== acceptedId(V.spec, V.asset) || !sf || !fs.existsSync(sf)) return null;
-  const S = readJson(sf);
+  if (!f || !fs.existsSync(f) || typeof a.sha256 !== 'string' || sha256(f) !== a.sha256) return null;
+  let V, S; try { V = readJson(f); } catch { return null; }
+  if (V.v !== 2 || V.state !== 'PASS' || V.id !== a.id || V.asset?.file !== a.file) return null;
+  // every kept file sits in this version's own folder, and the folder is the id's film/sheet/asset/v<n>
+  const dir = path.dirname(f), inside = e => !!e && typeof e.file === 'string' && path.resolve(ROOT, e.file).startsWith(dir + path.sep);
+  // the version folder is the store's <film>/<sheet>/<asset>/v<n> of the row's id: evidence anywhere else is outside the CI store check
+  if (!a.id.startsWith('accepted/') || dir !== path.join(path.resolve(store), ...a.id.slice('accepted/'.length).split('/'))) return null;
+  const files = [V.asset, V.specCopy, V.styleFrame, ...(V.dailies || []), ...(V.refs || []), ...(V.doctor ? [V.doctor] : [])];
+  if (!files.every(e => inside(e) && kept(e)) || !V.dailies?.length || !V.refs?.length) return null;
+  if (V.source && !kept(V.source)) return null;   // the kit code it was exported from changed: re-accept, a new version
+  try { S = readJson(path.resolve(ROOT, V.specCopy.file)); } catch { return null; }
+  if (!S.acceptance?.blind || !(S.acceptance.blind.judges >= 1)) return null;
+  // every check the sheet asks for is in the verdict and passed (N/A only where the sheet has nothing to hold it to)
+  const C = new Map((Array.isArray(V.checks) ? V.checks : []).map(c => [c.name, c.state]));
+  if ([...C.values()].some(st => st !== 'PASS' && st !== 'N/A')) return null;
+  for (const [name, na] of requiredChecks(S)) if (!(C.get(name) === 'PASS' || (na && C.get(name) === 'N/A'))) return null;
+  if (C.get('licence') !== 'PASS' || V.checks.find(c => c.name === 'licence').value?.sha256 !== V.asset.sha256) return null;
+  // what the kept files are, measured again, never read from the verdict: the frame and dailies are real pictures,
+  // assetdoctor said PASS, and the kept asset itself holds the sheet's height and budget
+  const pic = e => { const z = imageSize(path.resolve(ROOT, e.file)); return !!z && z.w >= 64 && z.h >= 64; };
+  if (!pic(V.styleFrame) || !V.dailies.every(pic)) return null;
+  if (V.doctor) { try { if (readJson(path.resolve(ROOT, V.doctor.file)).state !== 'PASS') return null; } catch { return null; } }
+  if (path.basename(f) !== 'verdict.json') return null;
+  const af = path.resolve(ROOT, V.asset.file);
+  if (/\.(glb|gltf)$/.test(af)) {
+    let G; try { G = readGltf(af); } catch { return null; }
+    if (G.external.length) return null;
+    const H = S.acceptance.height?.pass, cm = G.height * 100;
+    if (H && !(cm >= H[0] && cm <= H[1])) return null;
+    if (S.budget && !(G.tris <= S.budget.tris && G.bytes <= S.budget.fileKB * 1024)) return null;
+  } else if (S.acceptance.height || S.budget) return null;   // a sized sheet needs a measurable file
+  if (!S.licence?.includes(V.checks.find(c => c.name === 'licence').value?.licence)) return null;
+  // the reads again: one per judge, on this frame and a kept reference, and they still clear the sheet's bar
+  const reads = countReads(V.reads, V.styleFrame.sha256, new Set(V.refs.map(r => r.sha256))), B = S.acceptance.blind, sc = reads.map(r => r.score);
+  if (sc.length < B.judges || sc.reduce((t, x) => t + x, 0) / sc.length < B.target || Math.min(...sc) < B.target - 2) return null;
   return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
+}
+// the checks a sheet asks for -> [[name, N/A allowed]]: a set has no height and no budget
+export function requiredChecks(S) {
+  const sized = S.cat === 'prop' || S.cat === 'handprop', A = S.acceptance || {};
+  const out = [['licence', false], ['styleFrame', false], ['dailies', false], ['blind', false]];
+  out.push(A.height ? ['height', false] : ['height', !sized || S.size?.applies === false]);
+  if (S.budget) out.push(['triangles', false], ['file', false]); else out.push(['budget', !sized]);
+  if (A.fits) out.push(['fits', false]);
+  for (const m of A.measures || []) out.push([m.name, false]);
+  return out;
+}
+// the reads that count: a score 1-10 from a named judge (ids compared trimmed, case-folded) who saw this style frame and
+// one of the sheet's references, one read per judge -> [read]
+export function countReads(reads, frameSha256, refShas) {
+  const seen = new Set(), id = r => `${r.judge ?? ''}`.trim().toLowerCase();
+  return (Array.isArray(reads) ? reads : []).filter(r => r && Number.isFinite(r.score) && r.score >= 1 && r.score <= 10 && (typeof r.judge === 'string' || Number.isInteger(r.judge)) && id(r) !== ''
+    && r.frameSha256 === frameSha256 && refShas.has(r.refSha256) && !seen.has(id(r)) && seen.add(id(r)));
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
 export function pantryGrows(before, after) {
   const now = new Map((after.items || []).map(i => [i.id, JSON.stringify(i)]));
   return (before.items || []).filter(i => now.get(i.id) !== JSON.stringify(i)).map(i => `${i.id} ${now.has(i.id) ? 'changed' : 'removed'}`);
+}
+// every kept evidence file the base branch has is in the tree, byte for byte (git blob ids) -> faults
+export function storeKept(base, { cwd = ROOT, dir = path.relative(ROOT, path.join(HERE, 'accepted')), env = process.env } = {}) {
+  const git = (...a) => spawnSync('git', a, { cwd, env, encoding: 'utf8' });
+  const ls = git('ls-tree', '-r', base, '--', dir);
+  if (ls.status !== 0) return [`cannot read ${base}: ${ls.stderr.trim()}`];
+  const out = [];
+  for (const l of ls.stdout.split('\n').filter(Boolean)) {
+    const [, blob, file] = l.match(/^\d+ blob ([0-9a-f]+)\t(.+)$/) || [];
+    if (!file) continue;
+    if (!fs.existsSync(path.join(cwd, file))) { out.push(`${file} removed`); continue; }
+    if (git('hash-object', file).stdout.trim() !== blob) out.push(`${file} changed`);
+  }
+  return out;
 }
 export async function loadPantry({ added = ADDED, compat = readJson(path.join(KIT, 'kit/compat.json')).rows } = {}) {
   // the catalog builds code props with a canvas; a canvas that draws nothing is enough to list them
@@ -66,7 +137,7 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   for (const h of exportsOf('kit/cast/handprops.js', /^ {2}([a-zA-Z]+)\(\) \{/gm)) {
     const hand = compat.filter(r => r.kind === 'hand' && r.pair.split('|')[1] === h);
     const ok = hand.filter(r => r.verdict === 'pass' || r.verdict === 'accepted');
-    rows.push({ id: `handprop/${h}`, cat: 'handprop', name: h, words: words(h.replace(/([A-Z])/g, ' $1')), forms: [words(h.replace(/([A-Z])/g, ' $1'))], era: 'any', accepted: ok.length ? 'kit/compat.json' : null,
+    rows.push({ id: `handprop/${h}`, cat: 'handprop', name: h, words: words(h.replace(/([A-Z])/g, ' $1')), forms: [words(h.replace(/([A-Z])/g, ' $1'))], era: HAND_ANY.has(h) ? 'any' : 'modern', accepted: ok.length ? 'kit/compat.json' : null,
       blocked: hand.filter(r => r.verdict === 'blocked').map(r => `${r.pair} ${r.verdict} (${r.number} ${r.unit.split(',')[0]})`), from: 'kit/cast/handprops.js' });
   }
   const fxsrc = fs.readdirSync(path.join(KIT, 'kit/fx')).map(f => src(`kit/fx/${f}`)).join('\n');
@@ -78,6 +149,6 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   if (cast.includes('export function contactTex')) rows.push({ id: 'look/contact', cat: 'look', name: 'contact shadow blob', words: words('contact shadow'), era: 'any', accepted: null, from: 'engine/cast.js contactTex' });
   if (look.includes('castShadow = true')) rows.push({ id: 'light/sun', cat: 'light', name: 'key light with shadow', words: words('key fill sun moon moonlight daylight backlight rim top front light'), era: 'any', accepted: 'engine/look.js', from: 'engine/look.js sun' });
   // station 5: every asset accept.mjs passed
-  if (fs.existsSync(added)) for (const a of readJson(added).items) { const r = passed(a); if (r && !rows.some(x => x.id === r.id)) rows.push({ ...r, from: path.relative(KIT, added) }); }
+  if (fs.existsSync(added)) for (const a of readJson(added).items) { const r = passed(a, path.join(path.dirname(added), 'accepted')); if (r && !rows.some(x => x.id === r.id)) rows.push({ ...r, from: path.relative(KIT, added) }); }
   return rows;
 }

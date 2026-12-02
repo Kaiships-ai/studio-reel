@@ -1,7 +1,7 @@
 // Shared words for stations 4 and 5 (STANDARD.md §4 order sheet, §5 spec sheet): how a need's name and a pantry item's
 // name are cut into the words that say WHAT it is (core) and the words that only say how it looks (adjectives).
 // A need matches a pantry item when every core word of the need is one of the item's words; adjectives never match.
-import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createHash } from 'node:crypto';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../../..');
@@ -45,3 +45,17 @@ export function splitTop(s, seps = ';') {
   return out;
 }
 export const slug = s => key(s).replace(/ /g, '-') || 'item';
+
+// evidence: a file's sha256, and whether a file is a real PNG or JPEG picture (its size read from its own header)
+export const sha256 = f => createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+export function imageSize(f) {
+  const b = fs.readFileSync(f);
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { type: 'png', w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) for (let i = 2; i + 9 < b.length;) {
+    if (b[i] !== 0xff) return null;
+    const m = b[i + 1], len = b.readUInt16BE(i + 2);
+    if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { type: 'jpeg', w: b.readUInt16BE(i + 7), h: b.readUInt16BE(i + 5) };
+    i += 2 + len;
+  }
+  return null;
+}
