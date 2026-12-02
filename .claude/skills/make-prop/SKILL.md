@@ -11,9 +11,10 @@ code it names; this file never repeats one. Work in a fresh worktree from `origi
 independent reviewer says CLEAN, CI green, ≤ 3 rounds).
 
 Paths: station files are `styles/stick-man/stations/`, `kit/props/hall/` and `kit/props/castle.js` under
-`styles/stick-man/` (all on main). Not on main until they merge: `assetdoctor.mjs`, `lib/propmeasure.mjs`
-(`styles/stick-man/tools/gates/`, #256), `dailies.mjs` (`styles/stick-man/tools/run/`, #260), `kit/props/craft/` (#258);
-before then, work from a branch that holds them. `projob.mjs` is the repo's `tools/run/projob.mjs`.
+`styles/stick-man/` (all on main), and so is `kit/props/craft/` (#258). Not on main until they merge: `assetdoctor.mjs`,
+`lib/propmeasure.mjs` (`styles/stick-man/tools/gates/`, #256) and `dailies.mjs` (`styles/stick-man/tools/run/`, #260);
+before then, work from a branch that holds them. `projob.mjs` is the repo's `tools/run/projob.mjs`; on the Mac Pro it runs from that
+machine's own checkout, `git pull`ed first.
 
 ## The bar
 
@@ -35,7 +36,7 @@ before then, work from a branch that holds them. `projob.mjs` is the repo's `too
 | 6 | Check | Static: `assetdoctor.mjs <place/slug>` (every condition but the dailies). Dailies: `node styles/stick-man/tools/run/dailies.mjs <place/slug>` on the Mac Pro (the projob line is in `dailies.mjs`'s header: `add --id dailies-<slug>-<HHMM> --kind gpu --sha <sha> --film dailies -- node styles/stick-man/tools/run/dailies.mjs <place/slug> --out {out}`), then look at the stills beside rick's frame. Fix and repeat; after 3 failed rounds on one condition, rethink the approach, never the limit. | `assetdoctor.mjs`, `styles/stick-man/tools/run/dailies.mjs`, `tools/run/projob.mjs` | `doctor.json` PASS, stills, mp4 |
 | 7 | Deliver | PR with the doctor table and the stills; the proof page shows the stills at once, marked "chờ soát độc lập". A .glb (BLENDER) also runs station 5's acceptance: `styles/stick-man/stations/accept.mjs films/<name>/specs/<id>.json --asset <file.glb> --frame <style frame>`, which adds it to the pantry on PASS; a code-built prop has no file for `--asset` and is accepted by assetdoctor plus the review | `gh`, `assetdoctor.mjs`, `accept.mjs` | PR (+ verdict and pantry line for a .glb) |
 
-## The craft library (`kit/props/craft/`, #258)
+## The craft library (`kit/props/craft/`)
 
 | module | for |
 |---|---|
@@ -85,7 +86,7 @@ this table; the experiment's numbers replace it.
 8. **Characters stay as they are**: a prop never changes a figure; a held prop is sized to the hand (handgrip on the
    dailies).
 
-What the judges still mark down (dev notes: `~/.claude/orchestrate/dream-studio/p1q/allout/*/RESULT.md`; gold as wood: `p1q/set3/RESULT.md`): "3D with hard outlines" against rick's soft flat painting is
+What the judges still mark down (dev notes: `~/.claude/orchestrate/dream-studio/p1q/allout/*/RESULT.md`; gold as wood: `~/.claude/orchestrate/dream-studio/p1q/set3/RESULT.md`; outside the repo): "3D with hard outlines" against rick's soft flat painting is
 the film-wide look layer, not one prop; a path too wide and too saturated; a frame missing rubble and smoke. Fix those in
 the look and the set, not by repainting a prop.
 
