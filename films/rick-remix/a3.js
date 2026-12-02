@@ -16,11 +16,7 @@ const QS = new URLSearchParams(globalThis.location?.search || '');
 export const A3 = (QS.get('try') || '').split(',').map(x => x.split(':')).find(([k]) => k === 'ALLOUT')?.[1] || globalThis.RR_ALLOUT || null;
 // canon.js paintPlace repaints every plain standard material of the place after it is built: these keep their own paint
 const keep = (...gs) => { for (const g of gs) g?.traverse(o => { for (const m of [].concat(o.material || [])) m.userData.canon = true; }); };
-// INT: the Mac Pro's GPU drew a black block over the frame where a smoke puff's shading went NaN (f1423 SH200, f1789 SH230;
-// hiding smokeColumn / rockSlide clears them, the Air never shows it): each puff drops a NaN fragment instead of writing it
-const nanSafe = g => g.traverse(m => { const M = m.material; if (!M?.isShaderMaterial || !M.uniforms?.uOp || M.userData.nanSafe) return;
-  M.fragmentShader = M.fragmentShader.replace('gl_FragColor = vec4(c, a);', 'if (any(isnan(c)) || isnan(a) || any(isinf(c))) discard;\n  gl_FragColor = vec4(c, a);'); M.userData.nanSafe = true; M.needsUpdate = true; });
-const tick = (K, name, ...fx) => { keep(...fx.map(x => x.group)); for (const x of fx) nanSafe(x.group); return K.anim(name, K.group([0, 0, 0]), f => { for (const x of fx) x.update(f); }); };
+const tick = (K, name, ...fx) => { keep(...fx.map(x => x.group)); return K.anim(name, K.group([0, 0, 0]), f => { for (const x of fx) x.update(f); }); };
 
 // SH070: blocks either side of the red road, from 8 m to 100 m down the plaza, facing the balcony; a banner every 6th file
 export function a3Army(K, pz) {

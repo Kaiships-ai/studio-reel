@@ -84,9 +84,10 @@
   ]
  },
  "test/unit/stick-bible.test.mjs": {
-  "secs": 5.4,
+  "secs": 4.2,
   "guards": [
    ".claude/skills/animation-camera-pass",
+   "films",
    "kit",
    "styles/stick-man/assets/costume",
    "styles/stick-man/bible",
@@ -548,6 +549,13 @@
    "test/unit/stick-eyes.test.mjs",
    "test/unit/stick-flight.test.mjs",
    "test/unit/stick-touchpoints.test.mjs"
+  ]
+ },
+ "test/unit/stick-voidsky.test.mjs": {
+  "secs": 0.8,
+  "guards": [
+   "styles/stick-man/tools/render",
+   "test/unit"
   ]
  },
  "test/unit/stick-wardrobe-age.test.mjs": {

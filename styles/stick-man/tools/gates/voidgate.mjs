@@ -14,7 +14,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { defineGate, cli } from './lib/gate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const CODE = ['tools/gates/voidgate.mjs', 'tools/gates/voidpass.html'];
+const CODE = ['tools/gates/voidgate.mjs', 'tools/gates/voidpass.html', 'tools/gates/voidid.js'];
 const RUN = 3;
 
 /** measure every frame of a film on its page: [{ f, sky, fog, bare, back, void, cam }] */

@@ -16,7 +16,7 @@ import { defineGate, cli } from './lib/gate.mjs';
 import { measureFilm } from './voidgate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const CODE = ['tools/gates/layergate.mjs', 'tools/gates/voidpass.html'];
+const CODE = ['tools/gates/layergate.mjs', 'tools/gates/voidpass.html', 'tools/gates/voidid.js'];
 const MIN_SHOT = 6;
 export const BANDS = { near: 0.03, mid: 0.05, far: 0.20 };   // NEAR_MIN, MID_MIN, FAR_MIN (share of the frame)
 

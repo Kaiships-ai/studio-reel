@@ -253,9 +253,6 @@ if (CANON) for (const A of [HALL, ...ACTS]) {
 if (ALLOUT) for (const A of [HALL, ...ACTS]) A.make = { ...(A.make || {}), a1anim: { kind: 'ao_anim', prop: 'a1Anim' } };
 // the farm's sunset (rick SH140, SH190, SH230 are warm, saturated, a pink haze): the grade a little warmer and fuller, the haze pink
 if (ALLOUT) { const g = FARM.grade || {}; FARM.grade = { ...g, sat: +((g.sat ?? 1) * 1.22).toFixed(3), tint: [1.06, 0.97, 0.9] }; FARM.haze = { ...FARM.haze, color: [1, 0.8, 0.66] }; }
-// SH070: a1.js builds the courtyard to the horizon under its own dome (r 650); the stage's 70 m sky dome under it is never seen in
-// the picture, but it is the nearest sky the void pass reads (its id pass writes the dome's depth), so it is switched off here
-if (ALLOUT) BALCONY.grade = { ...(BALCONY.grade || {}), sky: false };
 // SH200 from the hill as rick: the lens up on the wooded hill over the city (a1.js ruins), the same lens and rise
 if (ALLOUT) { const x = RUINS.direct[0]; RUINS.direct[0] = { ...x, cam: { pos: [0, -16, 30], aim: [0, 68, 5], lens: 38 }, to: { pos: [0, -16, 30], aim: [0, 68, 12], lens: 38 } }; }   // review r1: closer, the palace and its dust fill the middle as rick
 // SH230 looks up the peak where it now stands (behind the castle, a1.js PEAK), the same lens and tilt down to the jar after
