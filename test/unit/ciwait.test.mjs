@@ -53,7 +53,7 @@ const cliIn = (dir, fixture, ...args) => {
   const f = join(dir, 'fx.json');
   writeFileSync(f, JSON.stringify(fixture));
   const t0 = Date.now();
-  const r = spawnSync(process.execPath, [join(ROOT, 'tools/run/ciwait.mjs'), '260', '--every', '1', ...args], { encoding: 'utf8', timeout: 20000,
+  const r = spawnSync(process.execPath, [join(ROOT, 'tools/run/ciwait.mjs'), '260', '--every', '0.2', ...args], { encoding: 'utf8', timeout: 20000,
     env: { ...process.env, CIWAIT_GH: join(ROOT, 'test/fixtures/ciwait/fake-gh.mjs'), CIWAIT_FIXTURE: f, TMPDIR: dir } });
   return { ...r, secs: (Date.now() - t0) / 1000 };
 };
@@ -69,9 +69,9 @@ test('control: the CLI on #260 stops NEVER_STARTED (exit 2) within its timeout, 
 
 test('control: a run that never ends stops TIMEOUT (exit 3) at the hard timeout and says what is pending', () => {
   const snap = { ...pr260, checkRuns: [...pr260.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress')] };
-  const r = cli(served(snap, new Date().toISOString()), '--timeout', '0.05');
+  const r = cli(served(snap, new Date().toISOString()), '--timeout', '0.02');
   assert.equal(r.status, EXIT.TIMEOUT, r.stdout + r.stderr);
-  assert.match(r.stdout, /^STOP TIMEOUT: 0\.05 min and still waiting on changes \(not started\), checks /);
+  assert.match(r.stdout, /^STOP TIMEOUT: 0\.02 min and still waiting on changes \(not started\), checks /);
   assert.ok(r.secs < 10, `took ${r.secs} s`);
 });
 
