@@ -16,6 +16,8 @@ check with nothing to read is UNMEASURED. A kept version is never edited; a chan
 
 - `node --test test/unit/stick-stations-advisory.test.mjs` (stations 4-5 are a dry run: a gate naming them fails).
 - `node --test test/unit/stick-stations-order.test.mjs` (controls: a pantry calling everything accepted, no era check).
+- `node --test test/unit/stick-stations-lookup.test.mjs` (false HAVE 0 on `test/fixtures/station4/gold.json`, hard cases left
+  to Kai, #262 review probes new; controls: planner picks, a name from the id, a card-less row, no era, no film, all new).
 - `node --test test/unit/stick-stations-accept.test.mjs` (controls fail and never join the pantry).
 - `node --test test/unit/stick-stations-judge.test.mjs` (controls: a judge who always picks image 1 is a tie over both orders, a half-size rug fails its width, a gold rug for a blue box fails, a read with no evidence is no read).
 - `node --test test/unit/stick-stations-store.test.mjs` (pantry and kept evidence only grow against the base branch; controls: a removed or edited row, an edited or deleted verdict).

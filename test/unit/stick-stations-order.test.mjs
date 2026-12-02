@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const { breakdown, readBible, needsOf, resolve, eraOf, castOf } = await import('../../styles/stick-man/stations/breakdown.mjs');
 const { loadPantry } = await import('../../styles/stick-man/stations/pantry.mjs');
+const { loadCards } = await import('../../styles/stick-man/stations/lookup.mjs');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BIBLE = `# WORLD
@@ -71,47 +72,66 @@ function checkOrder(O) {
   assert.equal(line(O, 'prop', 'dragon head').hero, true, 'the insert names its hero');
   assert.equal(need(O, 'S2', 'prop', 'curtain').status, 'missing', 'a hospital curtain never dresses a medieval hall');
   assert.equal(need(O, 'S2', 'prop', 'chalice').status, 'missing', 'the bible adds the goblet the storyboard left out');
-  assert.equal(need(O, 'S2', 'prop', 'candle').status, 'have', 'kit candles fit any era');
-  // A3 (p1q all-out) wanted the need 'lantern' had by L2's one-hand lantern (hand|handLantern rows pass, af878a5a). Since
-  // #253 review 2 an object is had only by a pantry item whose name says the same thing, so 'lantern' is the kit's paper
-  // lantern (hand|lantern rows blocked) and the one-hand lantern answers a need that names it (test below).
-  assert.equal(need(O, 'S3', 'handprop', 'lantern').status, 'blocked', 'hand|lantern rows are blocked in kit/compat.json');
+  assert.equal(need(O, 'S2', 'prop', 'candle').status, 'missing', "candles are a hard case (street/candles or hall/candelabrum): Kai's pick");
+  // a bare 'lantern' is neither the kit's paper sky lantern nor its iron candle lantern: their cards name them, never 'lantern'
+  assert.equal(need(O, 'S3', 'handprop', 'lantern').status, 'missing', 'a lantern is no sky lantern');
   for (const s of ['S2', 'S3']) assert.equal(need(O, s, 'look', 'contact shadow').status, 'unproven', `${s}: the foot blob was never measured`);
-  for (const s of ['S1', 'S2', 'S3']) assert.equal(need(O, s, 'look', 'atmosphere').status, 'unproven');
+  for (const s of ['S1', 'S2', 'S3']) assert.equal(need(O, s, 'look', 'atmosphere').status, 'missing', 'a mood word, never the sun shafts look/shafts draws (#262 review 3)');
   assert.equal(need(O, 'S1', 'look', 'contact shadow'), undefined, 'an insert with no one in it needs no foot shadow');
   assert.equal(need(O, 'S1', 'fx', 'fire').status, 'missing', 'the kit has no flame');
-  assert.equal(need(O, 'S2', 'light', 'key').status, 'have', 'a frontal key is the engine light');
+  assert.equal(need(O, 'S2', 'light', 'key').status, 'missing', 'a frontal key is a light no card names (#264 review 1: generic lights answer only by name)');
   assert.equal(need(O, 'S2', 'cast', 'king').status, 'film', 'the film designs its own people');
   assert.equal(need(O, 'S2', 'wardrobe', 'robe').status, 'missing');
 }
 
+// the pantry this fixture was written for: before #254's medieval castle, hall and farm pieces (now period, so they fit it)
+const MEDIEVAL = /^(castle|hall|outdoor)\//;
+const before254 = async (o) => (await loadPantry(o)).filter(p => !MEDIEVAL.test(p.id));
+// a hand-made row needs a card like any row: a row with no card is never had
+const card = (names, era, film = null) => ({ is: names[0], era, names, size: 'furniture', hands: null, film });
+const withCards = more => ({ ...loadCards(), ...more });
+
 test('order sheet: the fixture film lists its misses from the real pantry', async () => {
-  const d = film(), O = await breakdown(d);
+  const d = film(), O = await breakdown(d, { pantry: await before254() });
   checkOrder(O);
   assert.equal(O.era, 'period');
   assert.ok(O.missing.every(l => /^M\d\d-/.test(l.id) && l.shots.length && l.reason), 'every line has an id, its shots and why');
 });
 
 test('order sheet: control, a pantry that calls everything accepted hides the misses (must fail)', async () => {
-  const d = film(), P = (await loadPantry()).map(p => ({ ...p, accepted: p.accepted || 'forced', blocked: [] }));
+  const d = film(), P = (await before254()).map(p => ({ ...p, accepted: p.accepted || 'forced', blocked: [] }));
   const O = await breakdown(d, { pantry: P });
   assert.equal(need(O, 'S2', 'look', 'contact shadow').status, 'have');
   assert.throws(() => checkOrder(O), { name: 'AssertionError' });
 });
 
 test('order sheet: control, without the era check a modern curtain passes (must fail)', async () => {
-  const d = film(), curtain = { id: 'x/curtain', cat: 'prop', name: 'curtain', words: ['curtain'], forms: [['curtain']], era: 'modern', accepted: 'x' };
-  const real = await breakdown(d, { pantry: [...(await loadPantry()), curtain] });
+  const d = film(), curtain = { id: 'x/red-curtain', cat: 'prop', name: 'red curtain', words: ['red', 'curtain'], forms: [['red', 'curtain']], era: 'modern', accepted: 'x' };
+  const real = await breakdown(d, { pantry: [...(await before254()), curtain], cards: withCards({ 'x/red-curtain': card(['red curtain'], ['modern']) }) });
   assert.match(need(real, 'S2', 'prop', 'curtain').reason, /another era/, 'a modern curtain never dresses a medieval hall');
-  const P = [...(await loadPantry()), curtain].map(p => ({ ...p, era: 'any' }));
-  const O = await breakdown(d, { pantry: P });
-  assert.equal(need(O, 'S2', 'prop', 'curtain').status, 'have');
-  assert.throws(() => checkOrder(O), { name: 'AssertionError' });
+  // the fixture's curtain is described ('at the left edge'), so it is never a code; the era control runs on the bare name
+  assert.deepEqual(need(real, 'S2', 'prop', 'curtain').candidates, undefined, 'a modern curtain is not even a candidate');
+  const C = Object.fromEntries(Object.entries(withCards({ 'x/red-curtain': card(['red curtain'], ['modern']) })).map(([k, c]) => [k, { ...c, era: ['modern', 'period'] }]));
+  const bare = { cat: 'prop', name: 'red curtain', detail: [] }, P = [...(await before254()), curtain];
+  assert.equal(resolve(bare, P, 'period', '', { cards: withCards({ 'x/red-curtain': card(['red curtain'], ['modern']) }) }).status, 'missing');
+  assert.equal(resolve(bare, P, 'period', '', { cards: C }).status, 'have', 'with every era on every card the modern curtain dresses the hall');
+});
+
+test("order sheet: #254's medieval pieces fit a period film by their card; rick's own pieces answer only in rick-remix", async () => {
+  const P = await loadPantry(), via = (name, era = 'period', film = 'other') => resolve({ cat: 'prop', name, detail: [] }, P, era, '', { film }).via;
+  assert.deepEqual(via('gold dragon head', 'period', 'rick-remix'), ['castle/dragon-head'], "rick's dragon head in rick's film");
+  assert.equal(via('gold dragon head'), undefined, "never in another film: it is rick's sculpt");
+  assert.equal(via('dragon head', 'period', 'rick-remix'), undefined, 'a word the card does not say is not dropped');
+  assert.equal(via('curtain'), undefined, 'a bare curtain is no 4.4 m red velvet hall curtain');
+  assert.equal(resolve({ cat: 'prop', name: 'torch', detail: [] }, P, 'modern', '').status, 'missing', "hm-ep01's torch is no wall torch");
+  assert.equal(resolve({ cat: 'prop', name: 'torch', detail: [] }, P, 'period', '').status, 'missing', 'a bare torch may be a hand torch');
+  assert.deepEqual(via('wall torch'), ['hall/torch'], 'the wall torch by its card name, in any period film');
+  assert.equal(via('wall torch', 'modern'), undefined, 'never in a modern film');
 });
 
 test('order sheet: an accepted asset joins the pantry and leaves the list', async () => {
   const d = film(), P = await loadPantry({ added: path.join(d, 'none.json') });
-  P.push({ id: 'accepted/M01-dragon-head', cat: 'prop', name: 'gold dragon head', words: ['gold', 'dragon', 'head'], era: 'period', accepted: 'specs/M01.verdict.json' });
+  P.push({ id: 'accepted/fixture/M01/dragon-head.glb', cat: 'prop', name: 'gold dragon head', words: ['gold', 'dragon', 'head'], era: 'period', accepted: 'specs/M01.verdict.json' });
   const O = await breakdown(d, { pantry: P });
   assert.equal(need(O, 'S1', 'prop', 'dragon head').status, 'have');
   assert.equal(line(O, 'prop', 'dragon head'), undefined);
@@ -142,25 +162,36 @@ test('order sheet: an empty storyboard is UNMEASURED (exit 2), never a clean she
 test('a pantry object is the need only when its name says the same thing (review 2: stone wall <- wall clock)', async () => {
   const P = await loadPantry(), via = (name, era = 'modern') => resolve({ cat: 'prop', name, detail: [] }, P, era, '');
   for (const n of ['stone wall', 'lamp', 'chair']) for (const id of via(n).via || []) assert.doesNotMatch(id, /clock|table-lamp|high-chair|lounge|desk|office/, `${n} <- ${id}`);
+  const C = withCards({ 'x/throne': card(['throne'], ['period']), 'x/chair': card(['chair'], ['modern', 'period']) });
   assert.ok((via('chair').via || []).includes('kitchen-home/chair'), 'a chair is still a chair');
   assert.equal(via('bench', 'period').status, 'missing', 'a modern bench never dresses a period film');
   const old = { id: 'x/throne', cat: 'prop', name: 'throne', words: ['throne'], forms: [['throne']], era: 'period', accepted: 'x' };
-  assert.equal(resolve({ cat: 'prop', name: 'throne', detail: [] }, [old], 'modern', '').status, 'have', 'a modern film may use a period piece');
-  assert.equal(resolve({ cat: 'prop', name: 'throne', detail: [] }, [old], null, '').status, 'missing', 'no era: only what fits any era');
-  assert.equal(resolve({ cat: 'handprop', name: 'baby', detail: [] }, P, 'modern', '').status, 'blocked', 'a blocked fits row is never hidden by a pass');
+  assert.equal(resolve({ cat: 'prop', name: 'throne', detail: [] }, [old], 'modern', '', { cards: C }).status, 'missing', "a modern film never takes a period piece by its name (gold set: hm-ep01's torch is no medieval wall torch)");
+  assert.equal(resolve({ cat: 'prop', name: 'throne', detail: [] }, [old], 'period', '', { cards: C }).status, 'have', 'a period film takes it');
+  assert.equal(resolve({ cat: 'prop', name: 'throne', detail: [] }, [old], 'period', '').status, 'missing', 'with no card it is never had');
+  assert.equal(resolve({ cat: 'prop', name: 'throne', detail: [] }, [old], null, '', { cards: C }).status, 'missing', 'no era: only what fits every era');
+  assert.equal(resolve({ cat: 'handprop', name: 'swaddled baby', detail: [] }, P, 'modern', '').status, 'blocked', 'a blocked fits row is never hidden by a pass');
   assert.equal(P.find(r => r.id === 'handprop/cup').accepted, null, 'a hand prop with no passing fits row is not accepted');
   const bare = await loadPantry({ compat: [] });
   assert.ok(bare.filter(r => r.cat === 'wardrobe' || r.cat === 'handprop').every(r => !r.accepted), 'with no fits rows no garment or hand prop is accepted');
   const chair = { id: 'x/chair', cat: 'prop', name: 'chair', words: ['chair'], forms: [['chair']], era: 'any', accepted: 'x' };
-  assert.equal(resolve({ cat: 'prop', name: 'chair cushion', detail: [] }, [chair], 'modern', '').status, 'missing', 'an object that says less is not the need');
+  assert.equal(resolve({ cat: 'prop', name: 'chair cushion', detail: [] }, [chair], 'modern', '', { cards: C }).status, 'missing', 'an object that says less is not the need');
   assert.notEqual(resolve({ cat: 'wardrobe', name: 'topknot cap', detail: [] }, P, 'modern', '').status, 'have', 'a topknot cap is not a police cap');
-  assert.equal(resolve({ cat: 'set', name: 'night street', detail: [] }, P, 'modern', '').status !== 'missing', true, 'a set still answers to its words');
+  assert.equal(resolve({ cat: 'set', name: 'autumn suburb street', detail: [] }, P, 'modern', '').status !== 'missing', true, 'a set answers to its card names');
+  assert.equal(resolve({ cat: 'set', name: 'street', detail: [] }, P, 'modern', '').status, 'missing', 'a bare street is no autumn suburb');
+  assert.equal(resolve({ cat: 'set', name: 'night street', detail: [] }, P, 'modern', '').status, 'missing', 'never to a name it does not list (#262 review 2)');
 });
 
 test("the bible's era: named eras read, an unknown or empty one is UNMEASURED (exit 2)", () => {
-  for (const e of ['Viking Age', 'Edo-period Japan', '1890s Old West', 'Renaissance Florence', 'Bronze Age', 'Late-medieval storybook', 'Late-medieval storybook: candles. No glass panes, no electric light, no modern props.']) assert.equal(eraOf({ era: e }), 'period', e);
+  for (const e of ['Late-medieval storybook', 'Late-medieval storybook: candles. No glass panes, no electric light, no modern props.', 'Middle Ages village', 'feudal Europe', '1350s']) assert.equal(eraOf({ era: e }), 'period', e);
+  // #264 review 2: the period cards are a European medieval storybook kit, today's cards are today: any other era is held
+  for (const e of ['Viking Age', 'Edo-period Japan', '1890s Old West', 'Renaissance Florence', 'Bronze Age', 'Roman villa', 'Ancient Egypt', 'Stone Age',
+    'Mesopotamia, 2000 BC', 'The year 2000', 'Empire State Building rooftop', 'Imperial College lab', 'Han river Seoul cafe', 'Final frontier space opera',
+    'Galactic Empire, space opera', 'Knight Rider style highway', '2300 sci-fi future, space station', '22nd century']) assert.equal(eraOf({ era: e }), null, e);
   for (const e of ['Modern city, today', 'Present-day office', '2020s suburb']) assert.equal(eraOf({ era: e }), 'modern', e);
-  for (const e of ['', 'Somewhere nice', 'a modern castle']) assert.equal(eraOf({ era: e, place: '' }), null, JSON.stringify(e));
+  for (const e of ['', 'Somewhere nice', 'a modern medieval castle']) assert.equal(eraOf({ era: e, place: '' }), null, JSON.stringify(e));
+  // #264 review 1: a card's 'modern' is today's object, so a 20th-century film is held, never handed a flat-screen TV
+  for (const e of ['1950s America', '1980s office', '1990s office', '1930s Berlin', 'post-war London', '1969', 'mid-century suburb']) assert.equal(eraOf({ era: e }), null, e);
   const d = film(); fs.writeFileSync(path.join(d, 'bible/WORLD.md'), BIBLE.replace('Late-medieval storybook: stone, iron, gold leaf.', 'Hard to say.').replace('A storybook kingdom.', 'A place.'));
   const r = spawnSync(process.execPath, [path.join(ROOT, 'styles/stick-man/stations/breakdown.mjs'), d], { encoding: 'utf8' });
   assert.equal(r.status, 2, r.stdout + r.stderr);
@@ -215,5 +246,5 @@ test('order sheet: a backlight is the engine key, never an object to order', () 
 });
 
 test("the one-hand lantern answers a need that names it: hand|handLantern rows pass (L2, af878a5a)", async () => {
-  assert.equal(resolve({ cat: 'handprop', name: 'hand lantern', detail: [] }, await loadPantry(), 'period', '').status, 'have');
+  assert.equal(resolve({ cat: 'handprop', name: 'candle lantern', detail: [] }, await loadPantry(), 'period', '').status, 'have');
 });
