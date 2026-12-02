@@ -68,6 +68,7 @@ if (A.world != null && A.world !== 'one') { console.error('--world: one'); proce
 if (A.link != null && (!WO.one || !['portal', 'city', 'mixed'].includes(A.link))) { console.error('--link portal|city|mixed (with --world one)'); process.exit(2); }
 if (A.join != null && !['cut', 'd6', 'd12'].includes(A.join)) { console.error('--join cut|d6|d12 (how two places meet: a plain cut, a 6 or 12 frame dissolve)'); process.exit(2); }
 if (A.dof != null && !['off', 'light', 'rick'].includes(A.dof)) { console.error('--dof off|light|rick (the lens blur on every shot)'); process.exit(2); }
+if ('take' in A && !(A.take && /\.mp3$/i.test(A.take) && fs.existsSync(A.take))) { console.error('--take <take.mp3>: an existing .mp3 (its <take>-timeline.json beside it)'); process.exit(2); }
 if (A.stations != null && !['off', 'on', 'dry'].includes(A.stations)) { console.error('--stations off|on|dry (the asset stations before the build: oneline-stations.mjs)'); process.exit(2); }
 const STATIONS = A.stations === 'on' || A.stations === 'dry';
 if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
