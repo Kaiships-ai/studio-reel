@@ -437,13 +437,13 @@
   ]
  },
  "test/unit/stick-props-catalog.test.mjs": {
-  "secs": 7.8,
+  "secs": 3.1,
   "guards": [
    "styles/stick-man/assets/props",
    "styles/stick-man/docs",
    "styles/stick-man/engine",
    "styles/stick-man/kit",
-   "styles/stick-man/tools/gates/lib",
+   "styles/stick-man/tools/gates",
    "styles/stick-man/tools/run",
    "test/unit/stick-props-catalog.test.mjs"
   ]
