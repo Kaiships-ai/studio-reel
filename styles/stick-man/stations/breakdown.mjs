@@ -116,7 +116,7 @@ export function resolve(need, pantry, era, filmSrc) {
   if (blocked.length) return { status: 'blocked', via: blocked.map(p => p.id), reason: `the fits table blocks it: ${blocked.flatMap(p => p.blocked).join('; ')}` };
   if (fit.length) return { status: 'unproven', via: fit.map(p => p.id).slice(0, 3), reason: `the kit draws it (${fit.map(p => `${p.id} in ${p.from}`).slice(0, 2).join(', ')}) but no acceptance test ever measured it against a reference` };
   if (L.other.length) return { status: 'missing', reason: `only pieces of another era: ${L.other.map(p => p.id).slice(0, 3).join(', ')} (${L.other[0].era}; the bible is ${era})` };
-  return { status: 'missing', reason: `nothing in the pantry is a '${needName(need).nc.join(' ')}'` };
+  return { status: 'missing', reason: `nothing in the pantry is a '${needName(need).name}'` };
 }
 
 // One real thing is one order line: 'brazier', 'brazier bowl', 'brazier flames' and 'brazier light' are one brazier;

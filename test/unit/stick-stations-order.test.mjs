@@ -104,7 +104,7 @@ test('order sheet: control, a pantry that calls everything accepted hides the mi
 });
 
 test('order sheet: control, without the era check a modern curtain passes (must fail)', async () => {
-  const d = film(), curtain = { id: 'x/curtain', cat: 'prop', name: 'curtain', words: ['curtain'], forms: [['curtain']], era: 'modern', accepted: 'x' };
+  const d = film(), curtain = { id: 'x/red-curtain', cat: 'prop', name: 'red curtain', words: ['red', 'curtain'], forms: [['red', 'curtain']], era: 'modern', accepted: 'x' };
   const real = await breakdown(d, { pantry: [...(await before254()), curtain] });
   assert.match(need(real, 'S2', 'prop', 'curtain').reason, /another era/, 'a modern curtain never dresses a medieval hall');
   const P = [...(await before254()), curtain].map(p => ({ ...p, era: 'any' }));
@@ -114,10 +114,10 @@ test('order sheet: control, without the era check a modern curtain passes (must 
 });
 
 test("order sheet: #254's medieval pieces are period, so the medieval film takes them and a modern film never does", async () => {
-  const d = film(), O = await breakdown(d);
-  assert.deepEqual(need(O, 'S1', 'prop', 'dragon head').via, ['castle/dragon-head']);
-  assert.deepEqual(need(O, 'S2', 'prop', 'curtain').via, ['hall/curtain'], 'the hall curtain, never the hospital one');
-  const P = await loadPantry();
+  const P = await loadPantry(), via = (name, era = 'period') => resolve({ cat: 'prop', name, detail: [] }, P, era, '').via;
+  assert.deepEqual(via('dragon head'), ['castle/dragon-head']);
+  assert.deepEqual(via('curtain'), ['hall/curtain'], 'the hall curtain, never the hospital one');
+  assert.equal(via('gold dragon head'), undefined, 'a word the item does not say is not dropped (#262 review 2)');
   assert.equal(resolve({ cat: 'prop', name: 'torch', detail: [] }, P, 'modern', '').status, 'missing', "hm-ep01's torch is no wall torch");
   assert.equal(resolve({ cat: 'prop', name: 'torch', detail: [] }, P, 'period', '').via?.[0], 'hall/torch');
 });
@@ -168,7 +168,8 @@ test('a pantry object is the need only when its name says the same thing (review
   const chair = { id: 'x/chair', cat: 'prop', name: 'chair', words: ['chair'], forms: [['chair']], era: 'any', accepted: 'x' };
   assert.equal(resolve({ cat: 'prop', name: 'chair cushion', detail: [] }, [chair], 'modern', '').status, 'missing', 'an object that says less is not the need');
   assert.notEqual(resolve({ cat: 'wardrobe', name: 'topknot cap', detail: [] }, P, 'modern', '').status, 'have', 'a topknot cap is not a police cap');
-  assert.equal(resolve({ cat: 'set', name: 'night street', detail: [] }, P, 'modern', '').status !== 'missing', true, 'a set still answers to its words');
+  assert.equal(resolve({ cat: 'set', name: 'street', detail: [] }, P, 'modern', '').status !== 'missing', true, 'a set answers to its listed names');
+  assert.equal(resolve({ cat: 'set', name: 'night street', detail: [] }, P, 'modern', '').status, 'missing', 'never to a name it does not list (#262 review 2)');
 });
 
 test("the bible's era: named eras read, an unknown or empty one is UNMEASURED (exit 2)", () => {
