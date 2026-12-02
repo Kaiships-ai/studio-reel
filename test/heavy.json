@@ -420,6 +420,17 @@
    "test/unit/stick-parts-contract.test.mjs"
   ]
  },
+ "test/unit/stick-props-catalog.test.mjs": {
+  "secs": 6.8,
+  "guards": [
+   "styles/stick-man/assets/props",
+   "styles/stick-man/docs",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/tools/run",
+   "test/unit/stick-props-catalog.test.mjs"
+  ]
+ },
  "test/unit/stick-props-kit.test.mjs": {
   "secs": 18.1,
   "guards": [
