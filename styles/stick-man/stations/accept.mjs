@@ -1,16 +1,21 @@
 // Station 5 acceptance (STANDARD.md §5 "Asset acceptance"): run a spec sheet's acceptance test on a built or found asset.
-//   node styles/stick-man/stations/accept.mjs films/<name>/specs/<id>.json --asset <file.glb|file.gltf> --frame <style frame>
-//        [--blind <reads.json> | --judge 3] [--licence 'CC0 1.0'] [--measures <json>] [--pantry <json>]
-//   -> <spec>.verdict.json; exit 0 PASS (and the asset joins the pantry), 1 FAIL, 2 UNMEASURED
-// Checks: licence (the asset's own LICENSES.json row or --licence), real height against the sheet's cm (kit SIZE_TOL),
-// triangles and file size against the kit budget, the fits rows a hand prop needs, the sheet's look measures, and the blind
-// read: judges see the reference frame and the style frame (the asset beside a figure in the shot's light) and score
-// closeness; --judge N runs N fresh headless reviewers (tools/review/claude_headless.mjs), --blind reads earlier reads.
-// A check with nothing to read is UNMEASURED, never a pass; the verdict is PASS only when every check passed.
+//   node styles/stick-man/stations/accept.mjs films/<name>/specs/<id>.json --asset <file> --frame <style frame> --dailies <dir>
+//        [--blind <reads.json> | --judge 3] [--source <kit file it was exported from>] [--measures <json>] [--pantry <json>]
+//   -> <spec>.verdict.json; exit 0 PASS (kept in stations/accepted/, a pantry row added), 1 FAIL, 2 UNMEASURED
+// Checks: licence (a LICENSES.json row naming the file's sha256), real height against the sheet's cm (kit SIZE_TOL),
+// triangles and file size against the kit budget, the fits rows measured on this file, the sheet's look measures, the
+// style frame and dailies stills (real pictures), and the blind read: distinct judges see a reference and the style frame,
+// each read names both by sha256; --judge N runs N fresh headless reviewers, --blind reads earlier reads.
+// A check with nothing to read is UNMEASURED, never a pass; N/A only where the sheet says why (a set has no height);
+// the verdict is PASS only when every check passed. Not a sheet ({}, not JSON) is UNMEASURED (exit 2).
 import fs from 'node:fs'; import path from 'node:path';
-import { ROOT, KIT, readJson } from './lib.mjs';
-import { ADDED, acceptedId } from './pantry.mjs';
-import { validateSpec } from './spec.mjs';
+import { randomUUID } from 'node:crypto';
+import { ROOT, KIT, readJson, sha256, imageSize } from './lib.mjs';
+import { ADDED, STORE, acceptedId, countReads } from './pantry.mjs';
+export { STORE };
+import { validateSpec, SIZED } from './spec.mjs';
+
+
 
 // ---- glTF: bounds (Y up, metres) and triangles, from the file alone
 const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
@@ -21,109 +26,163 @@ function trs(n) {
     2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1];
 }
 export function readGltf(file) {
-  let J, bytes = fs.statSync(file).size;
+  let J, bytes = fs.statSync(file).size; const missing = [], external = [];
   if (file.endsWith('.glb')) { const b = fs.readFileSync(file), len = b.readUInt32LE(12); J = JSON.parse(b.subarray(20, 20 + len).toString('utf8')); }
-  else { J = readJson(file); for (const x of [...(J.buffers || []), ...(J.images || [])]) if (x.uri && !x.uri.startsWith('data:')) { const f = path.resolve(path.dirname(file), decodeURIComponent(x.uri)); if (fs.existsSync(f)) bytes += fs.statSync(f).size; } }
+  else J = readJson(file);
+  // every buffer or image the file names outside itself counts toward its size; one that is not there is a broken asset
+  for (const x of [...(J.buffers || []), ...(J.images || [])]) if (x.uri && !x.uri.startsWith('data:')) {
+    const f = path.resolve(path.dirname(file), decodeURIComponent(x.uri)); external.push(x.uri); if (fs.existsSync(f)) bytes += fs.statSync(f).size; else missing.push(x.uri); }
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; let tris = 0;
   const walk = (i, M) => { const n = J.nodes[i], W = mul(M, trs(n));
     if (n.mesh != null) for (const p of J.meshes[n.mesh].primitives) {
-      const a = J.accessors[p.attributes.POSITION]; tris += (p.indices != null ? J.accessors[p.indices].count : a.count) / 3;
+      // triangles by primitive mode: 4 list n/3, 5 strip and 6 fan n-2, 0-3 points and lines none
+      const a = J.accessors[p.attributes.POSITION], k = p.indices != null ? J.accessors[p.indices].count : a.count, mode = p.mode ?? 4;
+      tris += mode === 4 ? k / 3 : mode === 5 || mode === 6 ? Math.max(0, k - 2) : 0;
       for (const cx of [a.min[0], a.max[0]]) for (const cy of [a.min[1], a.max[1]]) for (const cz of [a.min[2], a.max[2]]) for (let k = 0; k < 3; k++) {
         const v = W[k] * cx + W[4 + k] * cy + W[8 + k] * cz + W[12 + k]; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); } }
     for (const c of n.children || []) walk(c, W); };
   const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   for (const r of (J.scenes?.[J.scene || 0]?.nodes) || J.nodes.map((_, i) => i)) walk(r, I);
-  return { size: hi.map((h, k) => +(h - lo[k]).toFixed(4)), height: +(hi[1] - lo[1]).toFixed(4), tris: Math.round(tris), bytes };
+  return { size: hi.map((h, k) => +(h - lo[k]).toFixed(4)), height: +(hi[1] - lo[1]).toFixed(4), tris: Math.round(tris), bytes, missing, external };
 }
-// the licence row a CC0 pack keeps next to its models (LICENSES.json items[{ id, licence }]), searched up from the asset
-function licenceOf(asset) {
-  const id = path.basename(asset).replace(/\.(glb|gltf)$/, '');
+// the licence row a pack keeps next to its models (LICENSES.json items[{ id, sha256, licence, source_url }]), searched up
+// from the asset. A row is the asset's only when it names the file's sha256: a name, a near name or a folder is another file.
+function licenceOf(asset, sha) {
+  let unbound = null;
   for (let d = path.dirname(asset), up = 0; up < 6 && d !== path.dirname(d); d = path.dirname(d), up++) {
     const f = path.join(d, 'LICENSES.json'); if (!fs.existsSync(f)) continue;
-    const rows = (readJson(f).items || []).filter(i => i.id === id), row = rows[0];   // the file's own id only: a near name or its folder is another asset
-    if (rows.length > 1 && new Set(rows.map(r => r.licence)).size > 1) return { conflict: rows.map(r => r.licence), from: path.relative(ROOT, f) };
-    if (row && !row.licence) return null;
-    if (row) return { licence: row.licence, source: row.source_url, from: path.relative(ROOT, f) };
+    const items = readJson(f).items || [], rows = items.filter(i => i.sha256 === sha), from = path.relative(ROOT, f);
+    if (!rows.length) { if (items.some(i => i.id === path.basename(asset).replace(/\.(glb|gltf)$/, ''))) unbound ??= { from, why: 'a row names the file but not its sha256' }; continue; }
+    if (new Set(rows.map(r => r.licence)).size > 1) return { conflict: rows.map(r => r.licence), from };
+    if (!rows[0].licence) return { unbound: { from, why: 'the row has no licence' } };
+    return { licence: rows[0].licence, sha256: sha, source: rows[0].source_url || rows[0].source || null, author: rows[0].author || null, from };
   }
-  return null;
+  return unbound ? { unbound } : null;
 }
 
-async function judge(spec, specDir, frame, n) {
+async function judge(spec, refs, frame, n) {
   const { claudeJson } = await import('../tools/review/claude_headless.mjs');
   const img = f => ({ type: 'image', source: { type: 'base64', media_type: /\.png$/i.test(f) ? 'image/png' : 'image/jpeg', data: fs.readFileSync(f).toString('base64') } });
-  const ref = path.resolve(path.dirname(path.dirname(specDir)), spec.acceptance.blind.refs[0]);   // refs are relative to the film folder, the sheet sits in specs/
   const sys = 'You compare two frames of animation. Answer with one JSON object only: {"score": <1-10>, "why": "<one sentence>"}.';
-  const reads = [];
-  for (let i = 0; i < n; i++) {
-    const r = await claudeJson([{ type: 'text', text: 'Image R:' }, img(ref), { type: 'text', text: 'Image X:' }, img(frame),
+  const ref = refs[0], frameSha256 = sha256(frame), reads = [];
+  for (let i = 0; i < n; i++) {   // each read is a fresh headless session: its own id, the frame and the reference it saw, by hash
+    const r = await claudeJson([{ type: 'text', text: 'Image R:' }, img(ref.path), { type: 'text', text: 'Image X:' }, img(frame),
       { type: 'text', text: `${spec.acceptance.blind.question} Look at the ${spec.name} above all. 10 = the same film, 1 = nothing alike.` }], sys);
-    reads.push({ judge: i + 1, score: Number(r.score), why: r.why, ref: path.relative(ROOT, ref) });
+    reads.push({ judge: `sonnet:${randomUUID()}`, score: Number(r.score), why: r.why, ref: ref.file, refSha256: ref.sha256, frameSha256, cost_usd: r.cost_usd });
   }
   return { reads };
 }
 
+const IMG = /\.(jpe?g|png)$/i;
+const rel = f => path.relative(ROOT, f);
+const pic = f => { const s = fs.existsSync(f) && imageSize(f); return s && s.w >= 64 && s.h >= 64 ? s : null; };
 export async function accept(specFile, o = {}) {
-  const spec = readJson(specFile), A = spec.acceptance, checks = [];
-  const add = (name, state, value, want) => checks.push({ name, state, value, want });
-  const asset = o.asset && path.resolve(o.asset);
-  if (!asset || !fs.existsSync(asset)) add('asset', 'UNMEASURED', o.asset || null, 'a built or found file');
-  const G = asset && fs.existsSync(asset) && /\.(glb|gltf)$/.test(asset) ? readGltf(asset) : null;
+  const checks = [], add = (name, state, value, want) => checks.push({ name, state, value, want });
+  let spec = null; try { spec = readJson(specFile); } catch { /* not JSON: not a sheet */ }
+  const latest = specFile.replace(/\.json$/, '.verdict.json');
+  if (!spec?.acceptance?.blind || !spec.name || !spec.cat) {   // not a spec sheet ({}, a list, a half file): nothing to measure against
+    const V = { spec: rel(specFile), state: 'UNMEASURED', checks: [{ name: 'spec', state: 'UNMEASURED', value: null, want: 'a spec sheet from spec.mjs' }], reads: [], at: new Date().toISOString() };
+    fs.writeFileSync(latest, JSON.stringify(V, null, 1)); return V;
+  }
+  const A = spec.acceptance, filmDir = path.dirname(path.dirname(specFile)), sized = SIZED.has(spec.cat);
+  const asset = o.asset && path.resolve(o.asset), there = asset && fs.existsSync(asset) && fs.statSync(asset).isFile();
+  const assetSha = there ? sha256(asset) : null;
+  if (!there) add('asset', 'UNMEASURED', o.asset || null, 'a built or found file');
+  let G = null; if (there && /\.(glb|gltf)$/.test(asset)) { try { G = readGltf(asset); } catch (e) { add('asset', 'FAIL', String(e.message).slice(0, 120), 'a readable glTF'); } }
+  if (G?.missing.length) add('asset', 'FAIL', G.missing, 'every buffer and image the file names');
+  else if (G?.external.length) add('asset', 'FAIL', G.external, 'one file: a .glb or a .gltf with its data embedded, so the kept copy is the whole asset');
   // the sheet itself: an incomplete sheet never accepts anything
-  const filmDir = path.dirname(path.dirname(specFile)), bad = validateSpec(spec, filmDir);
+  const bad = validateSpec(spec, filmDir);
   if (bad.length) add('spec', 'FAIL', bad, 'a complete spec sheet (spec.mjs validateSpec)');
-  // licence: the asset's own recorded row wins; a flag that disagrees with it is a FAIL; 'own' only for a file the film made
-  const row = asset ? licenceOf(asset) : null;
+  // licence: only a recorded row that names the file's sha256; a flag never stands alone, and one against the row fails
+  const row = there ? licenceOf(asset, assetSha) : null;
   if (row?.conflict) add('licence', 'FAIL', row, 'one licence per asset');
-  else if (row && o.licence && o.licence !== row.licence) add('licence', 'FAIL', { flag: o.licence, row }, 'the flag agrees with the recorded row');
+  else if (row?.licence && o.licence && o.licence !== row.licence) add('licence', 'FAIL', { flag: o.licence, row }, 'the flag agrees with the recorded row');
+  else if (!row?.licence) add('licence', 'UNMEASURED', row?.unbound || (o.licence ? { flag: o.licence, why: 'a flag is not a record' } : null), 'a LICENSES.json row with the file\'s sha256');
   else {
-    const lic = row || (o.licence ? { licence: o.licence, from: '--licence' } : null);
-    const inFilm = asset && !path.relative(filmDir, asset).startsWith('..');
-    if (!lic) add('licence', 'UNMEASURED', null, spec.licence);
-    else if (lic.licence === 'own' && !inFilm) add('licence', 'UNMEASURED', lic, "'own' only for a file inside the film folder");
-    else add('licence', spec.licence.includes(lic.licence) ? 'PASS' : 'FAIL', lic, spec.licence);
+    const inFilm = !path.relative(filmDir, asset).startsWith('..');
+    if (row.licence === 'own' && !inFilm) add('licence', 'UNMEASURED', row, "'own' only for a file inside the film folder");
+    else add('licence', spec.licence.includes(row.licence) ? 'PASS' : 'FAIL', row, spec.licence);
   }
-  // height and budget
-  if (!A.height) add('height', 'UNMEASURED', null, 'a real height on the sheet');
-  else { if (!G) add('height', 'UNMEASURED', null, A.height.pass); else { const cm = G.height * 100; add('height', cm >= A.height.pass[0] && cm <= A.height.pass[1] ? 'PASS' : 'FAIL', +cm.toFixed(1), A.height.pass); } }
-  if (!spec.budget) add('budget', 'UNMEASURED', null, 'a load budget on the sheet');
-  else {
-    if (!G) add('budget', 'UNMEASURED', null, spec.budget);
-    else { add('triangles', G.tris <= spec.budget.tris ? 'PASS' : 'FAIL', G.tris, `<= ${spec.budget.tris} (${spec.budget.class})`); add('file', G.bytes <= spec.budget.fileKB * 1024 ? 'PASS' : 'FAIL', `${(G.bytes / 1024).toFixed(0)} KB`, `<= ${spec.budget.fileKB} KB`); }
+  // height and budget: a set or a far piece has none (the sheet says why); a sized piece without them is unmeasured
+  const none = !sized || spec.size?.applies === false;
+  if (!A.height) add('height', none && spec.size?.applies === false ? 'N/A' : 'UNMEASURED', null, spec.size?.why || 'a real height on the sheet');
+  else if (!G) add('height', 'UNMEASURED', null, A.height.pass);
+  else { const cm = G.height * 100; add('height', cm >= A.height.pass[0] && cm <= A.height.pass[1] ? 'PASS' : 'FAIL', +cm.toFixed(1), A.height.pass); }
+  if (!spec.budget) add('budget', !sized ? 'N/A' : 'UNMEASURED', null, !sized ? `a ${spec.cat} has no load budget` : 'a load budget on the sheet');
+  else if (!G) add('budget', 'UNMEASURED', null, spec.budget);
+  else { add('triangles', G.tris <= spec.budget.tris ? 'PASS' : 'FAIL', G.tris, `<= ${spec.budget.tris} (${spec.budget.class})`); add('file', G.bytes <= spec.budget.fileKB * 1024 ? 'PASS' : 'FAIL', `${(G.bytes / 1024).toFixed(0)} KB`, `<= ${spec.budget.fileKB} KB`); }
+  // a hand prop needs its own fits rows: rows measured on this very file (its sha256), never on a namesake
+  if (A.fits) {
+    const name = o.fitsName || path.basename(asset || '').replace(/\.(glb|gltf)$/, ''), all = (o.compat || readJson(path.join(KIT, 'kit/compat.json')).rows).filter(r => r.kind === 'hand' && r.pair.split('|')[1] === name);
+    const rows = all.filter(r => assetSha && r.sha256 === assetSha);
+    add('fits', !rows.length ? 'UNMEASURED' : rows.every(r => ['pass', 'accepted'].includes(r.verdict)) ? 'PASS' : 'FAIL',
+      rows.length ? rows.map(r => `${r.pair} ${r.verdict}`) : all.length ? `${all.length} rows for '${name}', none measured on this file` : null, A.fits.need);
   }
-  // a hand prop needs its own fits rows
-  if (A.fits) { const name = o.fitsName || path.basename(asset || '').replace(/\.(glb|gltf)$/, ''); const rows = readJson(path.join(KIT, 'kit/compat.json')).rows.filter(r => r.kind === 'hand' && r.pair.split('|')[1] === name);
-    add('fits', !rows.length ? 'UNMEASURED' : rows.every(r => ['pass', 'accepted'].includes(r.verdict)) ? 'PASS' : 'FAIL', rows.map(r => `${r.pair} ${r.verdict}`), A.fits.need); }
   // look measures the sheet asks for: read from --measures, never invented
   const M = o.measures ? readJson(o.measures) : {};
   for (const m of A.measures || []) { const v = M[m.name], [op, lim] = m.pass.split(' '); add(m.name, typeof v !== 'number' || !Number.isFinite(v) ? 'UNMEASURED' : (op === '<=' ? v <= +lim : v >= +lim) ? 'PASS' : 'FAIL', v ?? null, m.pass); }
-  // style frame and blind read
-  const frame = o.frame && path.resolve(o.frame);
+  // style frame: a real picture
+  const frame = o.frame && path.resolve(o.frame), fsz = frame && pic(frame);
   if (!frame || !fs.existsSync(frame)) add('styleFrame', 'UNMEASURED', o.frame || null, A.styleFrame.frame);
-  else add('styleFrame', 'PASS', path.relative(ROOT, frame), A.styleFrame.frame);
+  else add('styleFrame', fsz ? 'PASS' : 'FAIL', fsz ? { file: rel(frame), w: fsz.w, h: fsz.h } : rel(frame), 'a PNG or JPEG picture');
+  // dailies: the asset rendered in a shot (tools/run/dailies.mjs out folder: stills, and assetdoctor's doctor.json)
+  const D = o.dailies && path.resolve(o.dailies), dfr = D && fs.existsSync(D) ? fs.readdirSync(D).filter(f => IMG.test(f)).sort().map(f => path.join(D, f)) : [];
+  const doctor = D && fs.existsSync(path.join(D, 'doctor.json')) ? (() => { try { return readJson(path.join(D, 'doctor.json')); } catch { return { state: 'unreadable' }; } })() : null;
+  if (!dfr.length) add('dailies', 'UNMEASURED', o.dailies || null, 'stills of the asset in a shot');
+  else if (dfr.some(f => !pic(f))) add('dailies', 'FAIL', dfr.filter(f => !pic(f)).map(rel), 'every still a PNG or JPEG picture');
+  else if (doctor && doctor.state !== 'PASS') add('dailies', 'FAIL', `assetdoctor ${doctor.state}`, 'assetdoctor PASS on the dailies');
+  else add('dailies', 'PASS', `${dfr.length} stills${doctor ? ', assetdoctor PASS' : ''}`, 'stills of the asset in a shot');
+  // blind read: distinct judges, each on this style frame and one of the sheet's references (by hash)
+  const refs = (A.blind.refs || []).map(r => path.resolve(filmDir, r)).filter(f => fs.existsSync(f)).map(f => ({ path: f, file: rel(f), sha256: sha256(f) }));
+  const frameSha = fsz ? sha256(frame) : null;
   let blind = o.blind ? readJson(o.blind) : null;
-  if (!blind && o.judge > 0 && frame && fs.existsSync(frame)) blind = await judge(spec, specFile, frame, o.judge);
-  const scores = (blind?.reads || []).map(r => r.score).filter(x => Number.isFinite(x) && x >= 1 && x <= 10);   // a read is 1-10
-  if (!(A.blind.judges >= 1) || scores.length < A.blind.judges) add('blind', 'UNMEASURED', scores, `${A.blind.judges} reads`);
+  if (!blind && o.judge > 0 && fsz && refs.length) blind = await judge(spec, refs, frame, o.judge);
+  const counted = countReads(blind?.reads, frameSha, new Set(refs.map(r => r.sha256))), scores = counted.map(r => r.score);
+  if (!(A.blind.judges >= 1) || scores.length < A.blind.judges) add('blind', 'UNMEASURED', scores, `${A.blind.judges} reads from distinct judges on this frame`);
   else { const mean = scores.reduce((t, x) => t + x, 0) / scores.length; add('blind', mean >= A.blind.target && Math.min(...scores) >= A.blind.target - 2 ? 'PASS' : 'FAIL', +mean.toFixed(2), A.blind.rule); }
-  const state = checks.some(c => c.state === 'FAIL') ? 'FAIL' : checks.some(c => c.state === 'UNMEASURED') ? 'UNMEASURED' : checks.length ? 'PASS' : 'UNMEASURED';
-  const verdict = { spec: path.relative(ROOT, specFile), asset: asset && path.relative(ROOT, asset), gltf: G, state, checks, reads: blind?.reads || [], at: new Date().toISOString() };
-  fs.writeFileSync(specFile.replace(/\.json$/, '.verdict.json'), JSON.stringify(verdict, null, 1));   // the latest run
-  if (state === 'PASS') {   // the pantry only grows: one row per accepted asset, its PASS verdict kept in its own file, never rewritten
-    const id = acceptedId(verdict.spec, verdict.asset), keep = specFile.replace(/\.json$/, `.${path.basename(asset)}.accepted.json`);
-    if (!fs.existsSync(keep)) fs.writeFileSync(keep, JSON.stringify(verdict, null, 1));
-    const pf = o.pantry || ADDED, P = fs.existsSync(pf) ? readJson(pf) : { about: 'Assets that passed stations/accept.mjs; breakdown.mjs reads them as the pantry. Import the file into assets/props with tools/run/import_props.py.', items: [] };
-    if (!P.items.some(i => i.id === id)) P.items.push({ id, name: spec.name, accepted: path.relative(ROOT, keep), file: verdict.asset, import: 'pending' });
+  const state = checks.some(c => c.state === 'FAIL') ? 'FAIL' : checks.some(c => c.state === 'UNMEASURED') ? 'UNMEASURED' : checks.some(c => c.state === 'PASS') ? 'PASS' : 'UNMEASURED';
+  const verdict = { v: 2, spec: rel(specFile), specSha256: sha256(specFile), asset: there ? { file: rel(asset), sha256: assetSha } : null, gltf: G, state, checks, reads: blind?.reads || [], at: new Date().toISOString() };
+  fs.writeFileSync(latest, JSON.stringify(verdict, null, 1));   // the latest run, beside the sheet
+  if (state === 'PASS') Object.assign(verdict, keep(verdict, { spec, specFile, asset, frame, dfr, doctor: doctor && path.join(D, 'doctor.json'), refs, counted, o }));
+  return verdict;
+}
+
+// A PASS is kept as evidence in git: stations/accepted/<film>/<sheet>/<asset>/v<n>/ holds the asset, the sheet, the style
+// frame, the dailies stills, the references the judges saw and verdict.json naming each by sha256. A kept version is never
+// edited: a changed asset, sheet or source is a new version, and the pantry gains a row for it (the old row stays).
+function keep(V, { spec, specFile, asset, frame, dfr, doctor, refs, counted, o }) {
+  const store = o.store || STORE, film = path.basename(path.dirname(path.dirname(specFile))), sheet = path.basename(specFile, '.json'), base = path.basename(asset);
+  const top = path.join(store, film, sheet, base), source = o.source && path.resolve(o.source);
+  const srcSha = source && fs.existsSync(source) ? sha256(source) : null;
+  const vs = fs.existsSync(top) ? fs.readdirSync(top).filter(d => /^v\d+$/.test(d)).map(d => +d.slice(1)).sort((a, b) => a - b) : [];
+  const same = vs.find(n => { try { const K = readJson(path.join(top, `v${n}`, 'verdict.json')); return K.asset.sha256 === V.asset.sha256 && K.specCopy.sha256 === V.specSha256 && (K.source?.sha256 || null) === srcSha; } catch { return false; } });
+  const n = same ?? (vs.at(-1) || 0) + 1, dir = path.join(top, `v${n}`), id = acceptedId(film, sheet, base, n);
+  if (same == null) {
+    const put = (from, to) => { const f = path.join(dir, to); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(from, f); return { file: rel(f), sha256: sha256(f) }; };
+    const K = { v: 2, id, state: 'PASS', film, sheet, specCopy: put(specFile, 'spec.json'), asset: put(asset, `asset/${base}`),
+      source: srcSha ? { file: rel(source), sha256: srcSha } : null, styleFrame: put(frame, `frame${path.extname(frame).toLowerCase()}`),
+      dailies: dfr.map(f => put(f, `dailies/${path.basename(f)}`)), doctor: doctor ? put(doctor, 'dailies/doctor.json') : null,
+      refs: refs.filter(r => counted.some(x => x.refSha256 === r.sha256)).map(r => put(r.path, `refs/${path.basename(r.path)}`)), gltf: V.gltf, checks: V.checks,
+      reads: counted.map(({ judge, score, why, refSha256, frameSha256 }) => ({ judge, score, why, refSha256, frameSha256 })), at: V.at };
+    fs.writeFileSync(path.join(dir, 'verdict.json'), JSON.stringify(K, null, 1) + '\n');
+  }
+  const vf = path.join(dir, 'verdict.json'), pf = o.pantry || ADDED;
+  const P = fs.existsSync(pf) ? readJson(pf) : { about: 'Assets that passed stations/accept.mjs; breakdown.mjs reads them as the pantry. Rows are only added.', items: [] };
+  if (!P.items.some(i => i.id === id)) {
+    P.items.push({ id, name: spec.name, cat: spec.cat, era: spec.era, accepted: rel(vf), sha256: sha256(vf), file: readJson(vf).asset.file, import: 'pending' });
     fs.writeFileSync(pf, JSON.stringify(P, null, 1) + '\n');
   }
-  return verdict;
+  return { id, kept: rel(vf) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2), opt = k => { const i = a.indexOf(`--${k}`); return i > 0 ? a[i + 1] : undefined; };
-  if (!a[0] || !fs.existsSync(a[0])) { console.error('usage: accept.mjs <spec.json> --asset <glb|gltf> --frame <img> [--blind f | --judge 3] [--licence l] [--measures f] [--pantry f]'); process.exit(2); }
-  const V = await accept(path.resolve(a[0]), { asset: opt('asset'), frame: opt('frame'), blind: opt('blind'), judge: +opt('judge') || 0, licence: opt('licence'), measures: opt('measures'), pantry: opt('pantry'), fitsName: opt('fits-name') });
+  if (!a[0] || !fs.existsSync(a[0])) { console.error('usage: accept.mjs <spec.json> --asset <glb|gltf|js> --frame <img> --dailies <dir> [--blind f | --judge 3] [--source <kit file>] [--licence l] [--measures f] [--pantry f] [--store dir]'); process.exit(2); }
+  const V = await accept(path.resolve(a[0]), { asset: opt('asset'), frame: opt('frame'), dailies: opt('dailies'), blind: opt('blind'), judge: +opt('judge') || 0, licence: opt('licence'), measures: opt('measures'),
+    pantry: opt('pantry'), store: opt('store'), source: opt('source'), fitsName: opt('fits-name') });
   for (const c of V.checks) console.log(`  ${c.state.padEnd(10)} ${c.name.padEnd(11)} ${JSON.stringify(c.value)}  want ${JSON.stringify(c.want)}`);
   for (const r of V.reads) console.log(`  read ${r.judge}: ${r.score} ${r.why || ''}`);
-  console.log(`${V.state}: ${path.basename(a[0])}${V.state === 'PASS' ? ' -> joined the pantry' : ''}`);
+  console.log(`${V.state}: ${path.basename(a[0])}${V.state === 'PASS' ? ` -> ${V.id} (${V.kept})` : ''}`);
   process.exit({ PASS: 0, FAIL: 1, UNMEASURED: 2 }[V.state]);
 }
