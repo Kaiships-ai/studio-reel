@@ -19,6 +19,9 @@
 // --voice-format: the format's own voice (formats/<name>.json `voice`, e.g. Roger on ElevenLabs eleven_v4 for ricksclips) reads
 // the voice-directed script with its tags (voicetake.mjs), then voiceqa.mjs measures the take (warnings only). Any provider
 // error falls back to the Gemini / Kokoro voice, logged as voice_format_error. Off by default: without it nothing here changes.
+// --take <take.mp3>: a take made before (its <take>-timeline.json beside it, voicetake.mjs reuseTake) is the film's voice, no
+// provider called, no key needed; its lines must be the script's word for word, and when the script's approval names a take
+// (script-approved.json voice.take) it must be that one.
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
 // file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · storyreel (station 3:
 // the shot list in storyboard.json, animatic.mjs -> review/animatic_v001.mp4, oneline-storyreel.mjs checks it; a failed check
@@ -45,8 +48,9 @@ import { prepro } from '../gates/prepro.mjs';
 import { loadFilm } from './shotlist.mjs';
 import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } from './oneline-storyreel.mjs';
 import crypto from 'node:crypto';
-import { loadScript } from './scriptdirector-check.mjs';
+import { loadScript, approvalOf } from './scriptdirector-check.mjs';
 import { resolveLook } from './recipe.mjs';
+import { reuseTake } from './voicetake.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -83,7 +87,7 @@ const py = (args, t = 300000) => must(run('python', args, { capture: true, timeo
 const node = (args, t = 300000) => must(run('node', args, { capture: true, timeout: t }), args[0].split('/').pop());
 
 // ---- film
-stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]); if (!fs.existsSync(path.join(ROOT, '.env'))) throw new Error('no .env with GOOGLE_API_KEY in the library root (copy it from the main checkout)'); });
+stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]); if (!A.take && !fs.existsSync(path.join(ROOT, '.env'))) throw new Error('no .env with GOOGLE_API_KEY in the library root (copy it from the main checkout)'); });
 
 // ---- script + shot list: the one model call
 function ask(text) {   // the hero layer asks at low effort: its longer plan cost $0.058 a draft at the default (round 3, the listicle)
@@ -106,6 +110,8 @@ function stopOnPlacement(P, what) {
 }
 const plan = stage('script', () => {
   if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error);
+    const ap = approvalOf(path.resolve(A.script)), named = A.take && fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, 'utf8')).voice?.take : null;
+    if (named && path.basename(named) !== path.basename(A.take)) throw new Error(`--take ${path.basename(A.take)}: the script's approval names the take ${path.basename(named)}`);
     stopOnPlacement(r.plan, 'the script'); return r.plan; }
   if (A.plan) { const P = JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8')); stopOnPlacement(P, 'the plan'); return P; }
   const P = prompt(LINE, F, WO); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
@@ -141,6 +147,7 @@ const takeVoice = name => stage(name, () => {
   S.cast = { nar: F.voice.speaker || 'Achird' };
   S.lines = plan.lines.map(l => ({ id: l.id, who: 'nar', beat: l.beat, style: l.style || `${F.voice.style_prefix}`, text: l.text }));
   fs.writeFileSync(path.join(FILM, 'vo/script.json'), JSON.stringify(S, null, 1) + '\n');
+  if (A.take) { const T = reuseTake(FILM, path.resolve(A.take), plan.lines); LOG.voice_engine = `take:${T.reused}`; LOG.voice = `take length ${T.seconds} s (reused ${T.sha256.slice(0, 12)})`; return; }
   if (A['voice-format'] && formatVoice()) return;
   LOG.voice_engine = 'gemini';
   if (A.voice !== 'kokoro') try { py([path.join(HERE, 'voice.py'), FILM, '--take', S.cast.nar], 100000); } catch (e) { LOG.voice_error = e.message.slice(0, 300); LOG.voice_engine = 'kokoro'; }
