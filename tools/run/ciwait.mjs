@@ -94,8 +94,8 @@ async function main() {
   const { values: o, positionals: [n] } = parseArgs({ allowPositionals: true, options: {
     timeout: { type: 'string', default: '25' }, slice: { type: 'string' }, grace: { type: 'string', default: '3' }, every: { type: 'string', default: '20' },
     repo: { type: 'string', default: process.env.CIWAIT_REPO || 'Kaiships-ai/studio-reel' }, json: { type: 'boolean', default: false } } });
-  const bad = ['timeout', 'grace', 'every', 'slice'].filter(k => o[k] !== undefined && !(+o[k] > 0));
-  if (!/^\d+$/.test(n || '') || bad.length) { console.error('usage: node tools/run/ciwait.mjs <pr> [--timeout min] [--grace min] [--every s] [--repo owner/name] [--json]'); process.exit(64); }
+  const bad = ['timeout', 'grace', 'every', 'slice'].filter(k => o[k] !== undefined && !(Number.isFinite(+o[k]) && +o[k] > 0));
+  if (!/^\d+$/.test(n || '') || bad.length) { console.error('usage: node tools/run/ciwait.mjs <pr> [--slice min] [--timeout min] [--grace min] [--every s] [--repo owner/name] [--json]'); process.exit(64); }
   const t0 = Date.now(), graceMs = +o.grace * 60000, sliceEnd = o.slice ? t0 + +o.slice * 60000 : Infinity;
   let deadline = t0 + +o.timeout * 60000;
   // The first call for a head sha starts the clock; a call resumed within RESUME_MS of the last poll (--slice) keeps

@@ -95,7 +95,8 @@ test('--slice: a clock left from an hour ago (a rerun of failed jobs) starts afr
 });
 
 test('a timeout that is not a number is refused (exit 64), never a wait with no end', () => {
-  assert.equal(cli({}, '--timeout', 'abc').status, 64);
+  for (const v of ['abc', '0', 'Infinity']) assert.equal(cli({}, '--timeout', v).status, 64, `--timeout ${v}`);
+  assert.equal(cli({}, '--slice', 'Infinity').status, 64);
 });
 
 test('control: gh failing every poll stops GH_ERROR (exit 6), never hangs', () => {
