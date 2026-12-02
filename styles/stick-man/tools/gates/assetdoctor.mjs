@@ -80,7 +80,8 @@ export const CONDITIONS = [
     check: r => { if (r.src !== 'glb') return NA('code-built: self-made'); const row = r.row; if (!row) return fail(`${r.v.id} is not in list.json`);
       for (const k of ['id', 'place', 'name', 'size_m', 'source', 'source_url', 'author', 'licence']) if (!row[k]) return fail(`list.json row has no ${k}`);
       if (!/^CC0/.test(row.licence)) return fail(`licence ${row.licence}, want CC0`);
-      if (r.v.licence !== row.licence || r.v.source_url !== row.source_url) return fail('the manifest\'s licence or source is not the row\'s');
+      if (r.v.licence !== row.licence) return fail('the manifest\'s licence is not the row\'s');
+      if (r.v.source_url !== row.source_url) return fail('the manifest\'s source_url is not the row\'s');
       return pass(`${row.licence}, ${row.source}`); } },
   { id: 'budget', what: `load budget: a .glb <= ${BUDGET.fileBytes / 1024} KB, a built prop <= ${BUDGET.builtTris} triangles, assets/props <= ${BUDGET.totalBytes / 2 ** 20} MB`, code: 'lib/propmeasure.mjs BUDGET',
     check: r => { if (r.total > BUDGET.totalBytes) return fail(`assets/props ${(r.total / 2 ** 20).toFixed(1)} MB`);
@@ -138,45 +139,59 @@ const EPS = 0.002;
 export const CONTROLS = {
   catalog: [{ base: 'street/bench', why: 'a misspelt name', expect: /no prop 'street\/benchh'/, make: r => ({ ...r, name: 'street/benchh' }) }],
   file: [
+    { base: 'street/bench', why: 'the manifest one byte off the file', expect: /bytes, manifest says/, make: r => ({ ...r, bytes: r.bytes + 1 }) },
+    { base: 'street/bench', why: 'a manifest lower bound just past TOL.bounds off the file', expect: /bounds x/, make: r => ({ ...r, v: { ...r.v, lo: r.v.lo.map((v, i) => i === 0 ? v - TOL.bounds - EPS : v) } }) },
     { base: 'street/bench', why: 'the manifest one triangle off the file', expect: /triangles, manifest says/, make: r => ({ ...r, v: { ...r.v, tris: r.v.tris + 1 } }) },
     { base: 'street/bench', why: `a manifest bound just past TOL.bounds off the file`, expect: /bounds z/, make: r => ({ ...r, v: { ...r.v, hi: r.v.hi.map((v, i) => i === 2 ? v + TOL.bounds + EPS : v) } }) },
   ],
   height: [
+    { base: 'office/desk-fan', why: 'a name in no height kind', expect: /in 0 height classes/, make: r => ({ ...r, name: 'office/desk-fann' }) },
     { base: 'office/desk-fan', why: 'drawn three times as tall', expect: /m tall, want/, make: r => scaleZ(r, 3) },
     { base: 'office/desk-fan', why: 'just over the top of its kind', expect: /m tall, want/, make: r => scaleZ(r, (heightRange(r.name)[1] + 2 * EPS) / h(r)) },
   ],
-  'height-x2': [{ base: 'street/traffic-cone', why: 'a cone at 0.375 m: twice it still passes its kind', expect: /x2 .* still passes/, make: r => scaleZ(r, 0.375 / h(r)) }],
+  'height-x2': [{ base: 'street/traffic-cone', why: 'a cone at 1.5 m: half of it still passes its kind', expect: /x0\.5 .* still passes/, make: r => scaleZ(r, 1.5 / h(r)) },
+    { base: 'street/traffic-cone', why: 'a cone at 0.375 m: twice it still passes its kind', expect: /x2 .* still passes/, make: r => scaleZ(r, 0.375 / h(r)) }],
   pivot: [
     { base: 'street/bench', why: 'lifted just past TOL.floor off the floor', expect: /bottom at z/, make: r => shift(r, 2, TOL.floor + EPS) },
     { base: 'street/bench', why: 'slid along x just past TOL.centre off its pivot', expect: /centre x/, make: r => shift(r, 0, TOL.centre[0] * dims(r)[0] + TOL.centre[1] + EPS) },
   ],
   pose: [{ base: 'misc/smartphone', why: 'the phone lying flat on its back', expect: /upright/, make: r => ({ ...r, m: { ...r.m, lo: [r.m.lo[0], r.m.lo[2], r.m.lo[1]], hi: [r.m.hi[0], r.m.hi[2], r.m.hi[1]] } }) }],
-  'near-black': [{ base: 'street/bench', why: 'one colour at NEAR_BLACK', expect: /max channel/, make: r => colour(r, [NEAR_BLACK, NEAR_BLACK, NEAR_BLACK]) }],
+  'near-black': [{ base: 'lab/korean-fire-extinguisher', why: 'a BLACK_OK prop with a black colour passes', want: 'PASS', expect: /black by name/, make: r => colour(r, [0.08, 0.08, 0.08]) },
+    { base: 'street/bench', why: 'one colour at NEAR_BLACK', expect: /max channel/, make: r => colour(r, [NEAR_BLACK, NEAR_BLACK, NEAR_BLACK]) }],
   'white-black': [
     { base: 'street/bench', why: 'one colour just over WHITE', expect: /near-white/, make: r => colour(r, [WHITE + EPS, 0.5, 0.5]) },
     { base: 'street/bench', why: 'one colour just under BLACK', expect: /sRGB black/, make: r => colour(r, [BLACK - EPS, BLACK - EPS, BLACK - EPS]) },
   ],
   dark: [{ base: 'street/bench', why: 'all of it the old armchair cloth (36, 34, 39)', expect: /< 0\.24/, make: r => ({ ...r, m: { ...r.m, list: tint(r.m.list, [36, 34, 39].map(v => v / 255)) } }) }],
-  'black-area': [{ base: 'street/bench', why: 'all of it at 0.2 sRGB', expect: /100 % under/, make: r => ({ ...r, m: { ...r.m, list: tint(r.m.list, [0.2, 0.2, 0.2]) } }) }],
-  front: [{ base: 'office/laptop', why: 'turned 180: its back to the camera', expect: /faces the front/, make: r => ({ ...r, m: { ...r.m, list: r.m.list.map(t => ({ ...t, v: t.v.map(([x, y, z]) => [-x, -y, z]) })) } }) }],
+  'black-area': [{ base: 'street/bench', why: 'exactly DARK.area of it black', expect: /25 % under/, make: r => ({ ...r, m: { ...r.m, list: [{ v: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], c: [0.1, 0.1, 0.1] }, { v: [[0, 0, 0], [3, 0, 0], [0, 1, 0]], c: [0.9, 0.9, 0.9] }] } }) },
+    { base: 'street/bench', why: 'all of it at 0.2 sRGB', expect: /100 % under/, make: r => ({ ...r, m: { ...r.m, list: tint(r.m.list, [0.2, 0.2, 0.2]) } }) }],
+  front: [{ base: 'street/bench', why: 'a name in neither FRONT nor NO_FRONT', expect: /in neither/, make: r => ({ ...r, name: 'street/benchh' }) },
+    { base: 'street/traffic-cone', why: 'a round prop with a red panel facing the front', expect: /NO_FRONT 'round', but/, make: r => ({ ...r, m: { ...r.m, list: [...r.m.list, { v: [[-0.1, -0.2, 0.1], [0.1, -0.2, 0.1], [0, -0.2, 0.3]], c: [0.8, 0.1, 0.1] }, { v: [[-0.1, -0.2, 0.1], [0, -0.2, 0.3], [0.1, -0.2, 0.1]].reverse(), c: [0.8, 0.1, 0.1] }] } }) },
+    { base: 'office/laptop', why: 'turned 180: its back to the camera', expect: /faces the front/, make: r => ({ ...r, m: { ...r.m, list: r.m.list.map(t => ({ ...t, v: t.v.map(([x, y, z]) => [-x, -y, z]) })) } }) }],
   diagonal: [{ base: 'street/bench', why: 'a panel split along its diagonal in two colours', expect: /split panels/, make: r => ({ ...r, m: { ...r.m, list: [...r.m.list, { v: [A, B, C], c: [0.4, 0.3, 0.3] }, { v: [A, C, D], c: [0.7, 0.8, 0.7] }] } }) }],
   'built-size': [{ base: 'hospital/iv-stand', why: 'drawn just past TOL.size taller than declared', expect: /h .* declared/,
     make: r => ({ ...r, v: { ...r.v, size: [r.v.size[0], r.v.size[1], (h(r) - TOL.size[1] - EPS) / (1 + TOL.size[0])] } }) }],
   licence: [
+    { base: 'street/bench', why: 'a row with no author', expect: /no author/, make: r => ({ ...r, row: { ...r.row, author: '' } }) },
+    { base: 'street/bench', why: 'the manifest\'s source_url not the row\'s', expect: /source_url is not/, make: r => ({ ...r, v: { ...r.v, source_url: r.v.source_url + '/x' } }) },
     { base: 'street/bench', why: 'a CC-BY row (the manifest says the same)', expect: /want CC0/, make: r => ({ ...r, row: { ...r.row, licence: 'CC-BY 4.0' }, v: { ...r.v, licence: 'CC-BY 4.0' } }) },
     { base: 'street/bench', why: 'the manifest\'s licence not the row\'s', expect: /not the row's/, make: r => ({ ...r, v: { ...r.v, licence: 'CC0 1.0 (other)' } }) },
     { base: 'street/bench', why: 'no list.json row', expect: /not in list\.json/, make: r => ({ ...r, row: null }) },
   ],
   budget: [
+    { base: 'supermarket/shelf-stocked', why: 'a stocked shelf one triangle over BUDGET.shelfTris', expect: new RegExp(`triangles > ${BUDGET.shelfTris}$`), make: r => ({ ...r, m: { ...r.m, tris: BUDGET.shelfTris + 1 } }) },
     { base: 'street/bench', why: 'a .glb one byte over BUDGET.fileBytes', expect: /KB$/, make: r => ({ ...r, bytes: BUDGET.fileBytes + 1 }) },
     { base: 'hospital/iv-stand', why: 'a built prop one triangle over BUDGET.builtTris', expect: /triangles >/, make: r => ({ ...r, m: { ...r.m, tris: BUDGET.builtTris + 1 } }) },
     { base: 'street/bench', why: 'assets/props one byte over BUDGET.totalBytes', expect: /assets\/props .* MB/, make: r => ({ ...r, total: BUDGET.totalBytes + 1 }) },
   ],
   collide: [
+    { base: 'kitchen-home/table', why: 'one box dropped: coverage between half and TOL.cover', expect: /% of its vertices are in its boxes/, make: r => ({ ...r, boxes: { ...r.boxes, C: r.boxes.C.slice(1) } }) },
     { base: 'kitchen-home/table', why: 'its boxes cut to the first one', expect: /% of its vertices are in its boxes/, make: r => ({ ...r, boxes: { ...r.boxes, C: r.boxes.C.slice(0, 1) } }) },
     { base: 'kitchen-home/table', why: 'more boxes than the parts caps allow', expect: /\d+ boxes$/, make: r => ({ ...r, boxes: { ...r.boxes, C: Array(64).fill(r.boxes.C[0]) } }) },
   ],
-  handgrip: [{ base: 'street/bench', why: `handgrip's own control: the prop ${handgripGate.controls.find(c => c.must === 'FAIL').name}`, expect: /cm/,
+  handgrip: [{ base: 'street/bench', why: 'rows where only another prop is held: not held', want: 'N/A', expect: /not held/, make: r => ({ ...r, dailies: { rows: [{ f: 0, held: [{ actor: 'a', prop: 'tin', side: 'R', onScreen: true, gapCm: 0.2, anchor: 'edge' }] }] } }) },
+    { base: 'street/bench', why: 'held in rows made before the gate (gapPx only)', want: 'UNMEASURED', expect: /unmeasured/, make: r => ({ ...r, dailies: { rows: [{ f: 0, held: [{ actor: 'a', prop: 'bench', side: 'R', onScreen: true, gapPx: 0 }] }] } }) },
+    { base: 'street/bench', why: `handgrip's own control: the prop ${handgripGate.controls.find(c => c.must === 'FAIL').name}`, expect: /cm/,
     make: r => ({ ...r, dailies: { rows: handgripGate.controls.find(c => c.must === 'FAIL').rows.map(x => ({ ...x, held: x.held.map(e => ({ ...e, prop: 'bench' })) })) } }) }],
   value: [{ base: 'street/bench', why: 'valuegate\'s own glare case: a night frame with a hot pool round a door', expect: /glare/, make: r => ({ ...r, dailies: { samples: glareSamples(), rows: [] } }) }],
 };
@@ -187,25 +202,27 @@ export async function controls() {
     if (!CONTROLS[c.id]?.length) { out.push({ id: c.id, base: null, why: 'no control', state: 'MISSING' }); continue; }
     for (const k of CONTROLS[c.id]) {
       const base = await record(k.base), ok = await c.check(base), broken = await c.check(k.make(base));
-      out.push({ id: c.id, base: k.base, why: k.why, baseState: ok.state, state: broken.state, measured: broken.why, reason: k.expect.test(broken.why ?? '') });
+      const want = k.want ?? 'FAIL';
+      out.push({ id: c.id, base: k.base, why: k.why, want, baseState: ok.state, state: broken.state, measured: broken.why, reason: k.expect.test(broken.why ?? '') });
     }
   }
   return out;
 }
 
+export const exitOf = V => V.state === 'FAIL' ? 1 : V.state === 'UNMEASURED' ? 2 : 0;
 const pad = (s, n) => String(s).padEnd(n);
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const argv = process.argv.slice(2), A = {}; let name = null;
   for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) A[argv[i].slice(2)] = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true; else name = argv[i];
   if (A.controls) {
-    const R = await controls(), bad = R.filter(x => x.state !== 'FAIL' || x.baseState === 'FAIL' || !x.reason);
+    const R = await controls(), bad = R.filter(x => x.state !== x.want || x.baseState === 'FAIL' || !x.reason);
     if (A.json) console.log(JSON.stringify(R, null, 1));
-    else { console.log(`${pad('condition', 12)} ${pad('control (must FAIL)', 62)} ${pad('base', 6)} control`); for (const x of R) console.log(`${pad(x.id, 12)} ${pad(`${x.base}: ${x.why}`, 62).slice(0, 62)} ${pad(x.baseState, 6)} ${x.state}  ${x.measured ?? ''}`); console.log(`controls: ${R.length - bad.length}/${R.length} fail as they must, each for its own reason`); }
+    else { console.log(`${pad('condition', 12)} ${pad('control (must FAIL)', 62)} ${pad('base', 6)} control`); for (const x of R) console.log(`${pad(x.id, 12)} ${pad(`${x.base}: ${x.why}`, 62).slice(0, 62)} ${pad(x.baseState, 6)} ${x.state}${x.want !== 'FAIL' ? ` (want ${x.want})` : ''}  ${x.measured ?? ''}`); console.log(`controls: ${R.length - bad.length}/${R.length} end as they must (FAIL, or the state named), each for its own reason`); }
     process.exit(bad.length ? 1 : 0);
   }
   if (!name) { console.error('usage: assetdoctor.mjs <place/slug> [--dailies <dir>] [--json 1] | --controls [--json 1]'); process.exit(2); }
   const V = await doctor(name, { dailies: A.dailies ? path.resolve(A.dailies) : null });
   if (A.json) console.log(JSON.stringify(V, null, 1));
   else { console.log(`${pad('condition', 12)} ${pad('state', 11)} measured`); for (const x of V.results) console.log(`${pad(x.id, 12)} ${pad(x.state, 11)} ${x.why}`); console.log(`assetdoctor ${name} (${V.src ?? 'not in the catalog'}): ${V.state}`); }
-  process.exit(V.state === 'FAIL' ? 1 : V.state === 'UNMEASURED' ? 2 : 0);
+  process.exit(exitOf(V));
 }

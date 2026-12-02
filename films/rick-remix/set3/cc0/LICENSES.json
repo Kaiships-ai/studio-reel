@@ -1,0 +1,216 @@
+{
+ "about": "Set3 way a: every CC0 piece, licence as the source page stated on 2026-12-01. CC0 only (assets/props/list.json rule).",
+ "items": [
+  {
+   "id": "brass_goblets",
+   "kind": "model",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/brass_goblets",
+   "author": "Tina",
+   "licence": "CC0 1.0",
+   "dimensions_mm": [
+    453.39466631412506,
+    297.6139709353447,
+    273.377850651741
+   ]
+  },
+  {
+   "id": "lion_head",
+   "kind": "model",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/lion_head",
+   "author": "Tina",
+   "licence": "CC0 1.0",
+   "dimensions_mm": [
+    320.7782953977585,
+    206.57429099082947,
+    436.3649595399668
+   ]
+  },
+  {
+   "id": "large_iron_gate",
+   "kind": "model",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/large_iron_gate",
+   "author": "Josh Dean",
+   "licence": "CC0 1.0",
+   "dimensions_mm": [
+    2950.09183883667,
+    97.33648598194122,
+    2928.6537868902087
+   ]
+  },
+  {
+   "id": "wooden_lantern_01",
+   "kind": "model",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/wooden_lantern_01",
+   "author": "James Ray Cock",
+   "licence": "CC0 1.0",
+   "dimensions_mm": [
+    221.04809433221817,
+    234.72441732883453,
+    530.1365610212088
+   ]
+  },
+  {
+   "id": "stone_fire_pit",
+   "kind": "model",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/stone_fire_pit",
+   "author": "Sebastian Platen",
+   "licence": "CC0 1.0",
+   "dimensions_mm": [
+    1448.4962224960327,
+    1433.234453201294,
+    388.32607865333557
+   ]
+  },
+  {
+   "id": "wild_rooibos_bush",
+   "kind": "model",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
+   "author": "James Ray Cock, Jenelle van Heerden",
+   "licence": "CC0 1.0",
+   "dimensions_mm": [
+    2285.276174545288,
+    854.104071855545,
+    543.936595087871
+   ]
+  },
+  {
+   "id": "wooden_candlestick",
+   "kind": "model",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/wooden_candlestick",
+   "author": "Josh Dean",
+   "licence": "CC0 1.0",
+   "dimensions_mm": [
+    98.3029305934906,
+    99.87897053360939,
+    219.74407136440277
+   ]
+  },
+  {
+   "id": "castle_brick_07",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/castle_brick_07",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "castle_wall_slates",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/castle_wall_slates",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "velour_velvet",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/velour_velvet",
+   "author": "colormass, Rico Cilliers",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "quatrefoil_jacquard_fabric",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/quatrefoil_jacquard_fabric",
+   "author": "colormass, Rico Cilliers",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "roof_slates_02",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/roof_slates_02",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "cobblestone_floor_01",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/cobblestone_floor_01",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "stony_dirt_path",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/stony_dirt_path",
+   "author": "eye-candy.xyz",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "sparse_grass",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/sparse_grass",
+   "author": "Amal Kumar",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "medieval_wood",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/medieval_wood",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "marble_tiles",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/marble_tiles",
+   "author": "Charlotte Baglioni",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "dirty_carpet",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/dirty_carpet",
+   "author": "Rohit Seervi",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "fabric_pattern_07",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/fabric_pattern_07",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "rusty_metal_02",
+   "kind": "texture",
+   "source": "Poly Haven",
+   "source_url": "https://polyhaven.com/a/rusty_metal_02",
+   "author": "Rob Tuytel",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "VBvzjFIYws",
+   "kind": "model",
+   "source": "Poly Pizza",
+   "source_url": "https://poly.pizza/m/VBvzjFIYws",
+   "author": "Quaternius",
+   "licence": "CC0 1.0"
+  },
+  {
+   "id": "LlwD0QNUPj",
+   "kind": "model",
+   "source": "Poly Pizza",
+   "source_url": "https://poly.pizza/m/LlwD0QNUPj",
+   "author": "Quaternius",
+   "licence": "CC0 1.0"
+  }
+ ]
+}

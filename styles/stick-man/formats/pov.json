@@ -1,0 +1,26 @@
+{
+ "format": "pov",
+ "source": "p1/beats/pov.md (3 animated reels, 12-33 s; 30-60 s timings are extrapolated)",
+ "what": "'POV: <situation>': a short scene where the lead is already in the situation from frame 1, it escalates, one shouted line or face turns it, and it ends on an absurd twist.",
+ "length": { "seconds": [20, 32], "lines": [6, 9], "words": [45, 80] },
+ "voice": { "who": "nar", "speaker": "Achird", "style_prefix": "deadpan" },
+ "music": { "moods": ["upbeat", "eerie", "sad"], "default": "upbeat", "rule": "upbeat for a comic POV; eerie for a creepy one" },
+ "hook": "Line 1 starts 'POV:' and states the situation in under 10 words; its picture is the figure already mid-action in it (never standing, never a title card).",
+ "caption": "Short lines; a shout is one or two words.",
+ "camera": "No camera moves: tell it by cutting. One face close-up (CU) at the turn; the twist in one clear wide frame. Eye level.",
+ "ending": "The last line is the twist or anti-climax, shown as one unexpected thing or place in a clear frame; no call to action, no outro.",
+ "beats": [
+  { "id": "premise", "share": 0.12, "lines": 1, "show": "the figure mid-action in the situation from the first frame" },
+  { "id": "escalation", "share": 0.43, "lines": [2, 4], "show": "the situation builds: the figure tries, struggles or reacts, shots cut between sizes" },
+  { "id": "turn", "share": 0.15, "lines": 1, "show": "one shouted line or a face close-up reaction (CU)" },
+  { "id": "twist", "share": 0.30, "lines": [1, 2], "show": "the absurd reveal: the unexpected object, light or place in one clear frame" }
+ ],
+ "rules": [
+  "Every line's picture shows what the words say: if a line names a thing (a chair, a bench, a light going out, a window lighting up) list it in must_show, and pick only things the catalog can show.",
+  "The lead is 'you'; lines are said to 'you' or by 'you', present tense.",
+  "Ends on a twist or anti-climax, never a lesson.",
+  "Day lines come before night lines.",
+  "(optional) The turn is a shout in capitals ('NO.', 'WHAT?')."
+ ],
+ "gaps": ["G2", "G5", "G9", "G11", "G12"]
+}
