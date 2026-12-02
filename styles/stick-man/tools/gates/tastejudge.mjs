@@ -27,20 +27,22 @@ export const FEWSHOT_N = 6;
 export const FEATURES = ['luma', 'sat', 'colourful', 'detail', 'edges', 'contrast'];
 const FW = 72, FH = 128;
 
+// Written only from the dev labels (dragon-canon-r2, s1-016-bullet, s1-002, s3-037, s3-039, s3-040, s3-044, and what the
+// 7 dev rick frames show) and kai-taste/EXAMPLES.md's lines for those same items; no held-out label's words or picture.
+// test/unit/tastejudge.test.mjs fails if a held-out label's id or quoted words appear in a prompt.
 export const RUBRIC = `You judge one picture from a stylised 3D stick-figure short (9:16) the way its owner, Kai, does.
 Judge the props and the set in it: would Kai say this prop or set-piece is good enough to keep ("like") or that it must be redone ("dislike")?
-What Kai likes (his words, from his notes):
-- Real hero props: a sculpted, painted prop with real surface detail (scales, carving, trim, wear) beats a prop built from a few primitives or a repaint. He called a sculpted gold dragon head "cực tốt".
-- The detail level of props and backgrounds of his bar, the "rick clip" shorts: "khá đầu tư" (well invested): rich, dressed, readable sets.
-- Bright, readable pictures (mean luma about 112-132), a clear colour design, one signature colour; grime and warmth, not clean neon.
-What Kai rejects:
-- A prop at the wrong real-world scale ("xe đồ chơi à?": a truck that reads as a toy), a dark frame where the prop is lost.
-- Broken physics he can see in the picture: a body through a pole, a bag hanging in the air, a prop clipping a person, a prop missing or shrunk.
-- Primitive, blocky, plain-coloured props (cones, spheres, flat boxes) with no surface detail; blobs and shards that read as nothing.
+What Kai liked:
+- A sculpted, painted hero prop with real surface detail (scales, horns, teeth): he called a sculpted gold dragon head "cực tốt".
+- A bright, warm, dressed set that reads at a glance (a storefront with a porch, a gun and holster in close-up, a castle gate with banners): one shot of that kind he called "tuyệt đối điện ảnh".
+What Kai rejected:
+- A body or face passing through a set piece ("ngã xuyên qua cây cột": a pole through the character).
+- A bag that hangs in the air, appears from nowhere or vanishes a second later; props that break physics.
+- Shapes that read as nothing ("gì đây nữa?": a hood like a blob, flat white shards over a face), in a dim, murky frame.
 Ignore captions and words burned into the picture; never judge by them.
 Answer with one JSON object only: {"verdict":"like"|"dislike","p_like":<0..1>,"why":"<one short line>"}`;
 
-const FEWSHOT_SYS = `You predict how Kai, the owner of a stylised 3D stick-figure short (9:16), judges the props and the set in a picture: "like" (keep) or "dislike" (redo).
+export const FEWSHOT_SYS = `You predict how Kai, the owner of a stylised 3D stick-figure short (9:16), judges the props and the set in a picture: "like" (keep) or "dislike" (redo).
 You get labelled example pictures with Kai's verdicts, then one new picture. Judge the new picture as Kai would, from what the examples teach.
 Ignore captions and words burned into the pictures; never judge by them.
 Answer with one JSON object only: {"verdict":"like"|"dislike","p_like":<0..1>,"why":"<one short line>"}`;
@@ -101,15 +103,32 @@ export const stumpSays = (s, x) => ((s.dir === '>' ? x[s.f] > s.t : x[s.f] < s.t
 
 // ---------- scoring ----------
 /** Agreement of `says` (id -> 'like'|'dislike') with Kai on the labels in `part`, with the confusion counts. */
-export function agreement(labels, parts, says, part) {
+export function agreement(labels, parts, says, part, keep = () => true) {
   const c = { tp: 0, fn: 0, fp: 0, tn: 0, missing: 0 };
-  for (const l of labels.filter((x) => parts[x.id] === part)) {
+  for (const l of labels.filter((x) => (part === 'all' || parts[x.id] === part) && keep(x))) {
     const s = says[l.id];
     if (s !== 'like' && s !== 'dislike') { c.missing++; continue; }
     c[l.verdict === 'like' ? (s === 'like' ? 'tp' : 'fn') : (s === 'like' ? 'fp' : 'tn')]++;
   }
   const n = c.tp + c.fn + c.fp + c.tn + c.missing;
   return { n, right: c.tp + c.tn, pct: n ? Math.round((1000 * (c.tp + c.tn)) / n) / 10 : null, ...c };
+}
+
+/** Wilson 95 % interval of right/n, in % (one decimal). */
+export function wilson(right, n, z = 1.96) {
+  if (!n) return null;
+  const p = right / n, d = 1 + (z * z) / n, c = (p + (z * z) / (2 * n)) / d, h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return [Math.round(1000 * Math.max(0, c - h)) / 10, Math.round(1000 * Math.min(1, c + h)) / 10];
+}
+
+export const KINDS = ['direct', 'relative', 'general', 'motion'];
+// 'motion' labels are complaints about what happens between frames (a bag appears, floats, vanishes; a fall through a
+// pole): a still cannot show them, so every row is also reported without them.
+function detail(labels, parts, says) {
+  const still = (l) => l.kind !== 'motion';
+  const held = agreement(labels, parts, says, 'held');
+  return { heldCi: wilson(held.right, held.n), heldStill: agreement(labels, parts, says, 'held', still), devStill: agreement(labels, parts, says, 'dev', still),
+    kind: Object.fromEntries(KINDS.map((k) => [k, agreement(labels, parts, says, 'all', (l) => l.kind === k)])) };
 }
 
 /** The whole table from the stored fixtures: no network, no pictures. */
@@ -120,16 +139,17 @@ export function scoreAll({ labels = loadLabels(), features = readJson('features.
   const stumpAll = Object.fromEntries(labels.map((l) => [l.id, stumpSays(stump, features[l.id])]));
   // leave-one-out on dev: the stump refitted without the label it judges (the honest dev number)
   const loo = Object.fromEntries(rows('dev').map((r) => [r.id, stumpSays(fitStump(rows('dev').filter((o) => o.id !== r.id)), r.x)]));
+  const stumpSaysAll = { ...stumpAll, ...loo };
   const out = [{ approach: 'stump', rule: `${stump.f} ${stump.dir} ${stump.t}`, held: agreement(labels, parts, stumpAll, 'held'),
-    dev: agreement(labels, parts, loo, 'dev'), devFit: agreement(labels, parts, stumpAll, 'dev'), usd: 0, s: null }];
+    dev: agreement(labels, parts, loo, 'dev'), devFit: agreement(labels, parts, stumpAll, 'dev'), usd: 0, s: null, ...detail(labels, parts, stumpSaysAll) }];
   for (const a of Object.keys(verdicts)) {
     const v = verdicts[a], says = Object.fromEntries(Object.entries(v).map(([id, r]) => [id, r.verdict]));
     const calls = Object.values(v).filter((r) => r.verdict);
     const avg = (k) => calls.length ? Math.round((10000 * calls.reduce((s, r) => s + (r[k] || 0), 0)) / calls.length) / 10000 : null;
-    out.push({ approach: a, held: agreement(labels, parts, says, 'held'), dev: agreement(labels, parts, says, 'dev'), usd: avg('cost_usd'), s: avg('ms') && Math.round(avg('ms') / 100) / 10 });
+    out.push({ approach: a, held: agreement(labels, parts, says, 'held'), dev: agreement(labels, parts, says, 'dev'), usd: avg('cost_usd'), s: avg('ms') && Math.round(avg('ms') / 100) / 10, ...detail(labels, parts, says) });
   }
   const base = Object.fromEntries(labels.map((l) => [l.id, 'like']));
-  out.push({ approach: 'baseline: always like', held: agreement(labels, parts, base, 'held'), dev: agreement(labels, parts, base, 'dev'), usd: 0, s: 0 });
+  out.push({ approach: 'baseline: always like', held: agreement(labels, parts, base, 'held'), dev: agreement(labels, parts, base, 'dev'), usd: 0, s: 0, ...detail(labels, parts, base) });
   return out;
 }
 
@@ -148,16 +168,20 @@ async function jpegB64(file, w = 360) {
 }
 const img = (b64) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } });
 
+/** FEWSHOT_N dev examples, half like and half dislike, chosen by SEED and the target's id, never the target itself. */
+export function fewshotExamples(labels, selfId) {
+  const r = rng(SEED + [...String(selfId)].reduce((s, ch) => s + ch.charCodeAt(0), 0));
+  const pick = (v) => shuffle(labels.filter((l) => l.split === 'dev' && l.verdict === v && l.id !== selfId), r).slice(0, FEWSHOT_N / 2);
+  return shuffle([...pick('like'), ...pick('dislike')], r);
+}
+
 async function ask(approach, file, labels, imgDir, selfId) {
   const { claudeJson } = await import('../review/claude_headless.mjs');
   const t0 = Date.now();
   let content, system;
   if (approach.startsWith('rubric')) { system = RUBRIC; content = [img(await jpegB64(file)), { type: 'text', text: 'Judge this picture.' }]; }
   else {
-    // FEWSHOT_N dev examples, half like and half dislike, chosen by SEED and the target's id, never the target itself
-    const r = rng(SEED + [...String(selfId)].reduce((s, ch) => s + ch.charCodeAt(0), 0));
-    const pick = (v) => shuffle(labels.filter((l) => l.split === 'dev' && l.verdict === v && l.id !== selfId), r).slice(0, FEWSHOT_N / 2);
-    const ex = shuffle([...pick('like'), ...pick('dislike')], r);
+    const ex = fewshotExamples(labels, selfId);
     system = FEWSHOT_SYS; content = [];
     for (const [i, l] of ex.entries()) content.push({ type: 'text', text: `Example ${i + 1}: Kai's verdict "${l.verdict}"` }, img(await jpegB64(path.join(imgDir, l.image), 240)));
     content.push({ type: 'text', text: 'New picture: judge it.' }, img(await jpegB64(file)));
@@ -194,7 +218,9 @@ async function main(argv) {
   } else if (cmd === 'score') {
     for (const r of scoreAll()) {
       const h = r.held, d = r.dev;
-      console.log(`${r.approach.padEnd(22)} held ${h.right}/${h.n} = ${h.pct} % (tp ${h.tp} fn ${h.fn} fp ${h.fp} tn ${h.tn})  dev ${d.right}/${d.n} = ${d.pct} %  $${r.usd}/prop  ${r.s ?? '-'} s/prop${r.rule ? '  rule ' + r.rule : ''}`);
+      const f = (a) => `${a.right}/${a.n}`;
+      console.log(`${r.approach.padEnd(22)} held ${f(h)} = ${h.pct} % [95 % ${r.heldCi.join('-')}] (tp ${h.tp} fn ${h.fn} fp ${h.fp} tn ${h.tn})  dev ${f(d)} = ${d.pct} %  $${r.usd}/prop  ${r.s ?? '-'} s/prop${r.rule ? '  rule ' + r.rule : ''}`);
+      console.log(`${''.padEnd(22)} no motion: held ${f(r.heldStill)} dev ${f(r.devStill)} | by kind (all splits): ${KINDS.map((k) => `${k} ${f(r.kind[k])}`).join(', ')}`);
     }
   } else {
     console.log('usage: tastejudge.mjs features --img <dir> | ask rubric|fewshot --img <dir> | score | judge --img <file> [--approach rubric|fewshot]');

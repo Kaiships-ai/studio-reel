@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIX, HELD_SHARE, loadLabels, split, scoreAll, featuresOf, fitStump, agreement } from '../../styles/stick-man/tools/gates/tastejudge.mjs';
+import { FIX, HELD_SHARE, RUBRIC, FEWSHOT_SYS, loadLabels, split, scoreAll, featuresOf, fitStump, agreement, fewshotExamples } from '../../styles/stick-man/tools/gates/tastejudge.mjs';
 
 const labels = loadLabels();
 
@@ -30,11 +30,25 @@ test('the stored split is the seeded one, and at least 30 % of each verdict is h
   }
 });
 
+// the held-out labels a prompt names: by id or by Kai's quoted words
+const leaks = (prompt) => labels.filter((l) => l.split === 'held').filter((l) =>
+  prompt.includes(l.id) || [...l.quote.matchAll(/"([^"]+)"/g)].some(([, w]) => prompt.includes(w))).map((l) => l.id);
+
+test('no held-out label leaks into a prompt, and few-shot shows only dev pictures', () => {
+  assert.deepEqual(leaks(RUBRIC), []);
+  assert.deepEqual(leaks(FEWSHOT_SYS), []);
+  for (const l of labels) for (const e of fewshotExamples(labels, l.id)) { assert.equal(e.split, 'dev'); assert.notEqual(e.id, l.id); }
+  // control: review 1's leaky rubric lines are caught
+  assert.ok(leaks('A prop at the wrong real-world scale ("xe đồ chơi à?")').length > 0);
+  assert.ok(leaks('the rick clip shorts: "khá đầu tư" (well invested)').length > 0);
+});
+
 test('the agreement table recomputed from the stored verdicts and features', () => {
   const t = Object.fromEntries(scoreAll().map((r) => [r.approach, r]));
-  const got = Object.fromEntries(Object.entries(t).map(([a, r]) => [a, [r.held.right, r.held.n, r.dev.right, r.dev.n]]));
+  const got = Object.fromEntries(Object.entries(t).map(([a, r]) => [a, [r.held.right, r.held.n, r.dev.right, r.dev.n, r.heldStill.right, r.devStill.right]]));
   assert.deepEqual(got, EXPECTED);
   assert.equal(t.stump.rule, STUMP_RULE);
+  assert.deepEqual(t.rubric.heldCi, [67.6, 100]);
 });
 
 test('a control: flipping one held-out verdict moves the held-out number by one', () => {
@@ -57,12 +71,12 @@ test('features and the stump on known pictures', () => {
   assert.deepEqual(agreement(L, parts, { a: 'like' }, 'held'), { n: 2, right: 1, pct: 50, tp: 1, fn: 0, fp: 0, tn: 0, missing: 1 });
 });
 
-// pinned from `node styles/stick-man/tools/gates/tastejudge.mjs score` (held right, held n, dev right, dev n)
+// pinned from `node styles/stick-man/tools/gates/tastejudge.mjs score` (held right, held n, dev right, dev n, held right and dev right without the motion labels)
 const EXPECTED = {
-  stump: [6, 8, 13, 14],
-  rubric: [8, 8, 13, 14],
-  fewshot: [8, 8, 13, 14],
-  'rubric-repeat': [7, 8, 13, 14],
-  'baseline: always like': [5, 8, 9, 14],
+  stump: [6, 8, 13, 14, 6, 10],
+  rubric: [8, 8, 13, 14, 8, 10],
+  'rubric-repeat': [8, 8, 14, 14, 8, 10],
+  fewshot: [8, 8, 13, 14, 8, 9],
+  'baseline: always like': [5, 8, 9, 14, 5, 9],
 };
 const STUMP_RULE = 'luma > 64.253';

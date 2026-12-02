@@ -2,469 +2,469 @@
  "rubric": {
   "dragon-canon-r2": {
    "verdict": "like",
-   "p_like": 0.55,
-   "why": "The scaled gold dragon head is a real sculpted hero prop in a warm, readable set, but the floating cone teeth, plain sphere pearl and blank white body weaken it.",
-   "cost_usd": 0.005822600000000001,
-   "ms": 4961
+   "p_like": 0.62,
+   "why": "The sculpted gold dragon head with scales, horns and teeth is a detailed hero prop in a warm, readable set, though the slightly detached teeth, floating orb and big pale shape beside it weaken it.",
+   "cost_usd": 0.007708,
+   "ms": 10307
   },
   "dragon-old-remix": {
    "verdict": "dislike",
-   "p_like": 0.18,
-   "why": "The big pot and the little grey lumps with orange balls are smooth, plain primitives with no surface detail; the gold knobs read as stuck-on blobs, and the frame is dim.",
-   "cost_usd": 0.006894,
-   "ms": 3936
+   "p_like": 0.25,
+   "why": "The big pot is a plain grey smooth shape with stuck-on orange blobs and spikes, and the small grey lumps read as nothing clear, all in a dim, crowded frame.",
+   "cost_usd": 0.00649,
+   "ms": 8395
   },
   "s3-049": {
    "verdict": "dislike",
-   "p_like": 0.04,
-   "why": "Frame is almost black and the truck reads as a small toy: a blocky, plain body with a featureless white slab on top and a bare set with no detail.",
-   "cost_usd": 0.0042366,
-   "ms": 4391
+   "p_like": 0.07,
+   "why": "Dim, murky frame; the truck is a barely readable flat shape with a blank white tub-like block floating over it, and the set has no detail or dressing.",
+   "cost_usd": 0.005993999999999999,
+   "ms": 8576
   },
   "s1-002": {
    "verdict": "dislike",
-   "p_like": 0.07,
-   "why": "Props are plain primitives (spheres, cylinders, cone pot, flat boxes), flames read as floating blobs and shards, and poles cut across the character.",
-   "cost_usd": 0.004436600000000001,
-   "ms": 4190
+   "p_like": 0.12,
+   "why": "Green poles cut across the character and block it, and the flames read as flat floating blobs with translucent dark slabs, leaving a cluttered, unclear set with plain primitive props.",
+   "cost_usd": 0.006218,
+   "ms": 8967
   },
   "s3-039": {
    "verdict": "dislike",
-   "p_like": 0.12,
-   "why": "The frame is dark and murky, and the car interior and bag are flat, blocky shapes with glowing outlines and little surface detail, so the set barely reads.",
-   "cost_usd": 0.0041466,
-   "ms": 2777
+   "p_like": 0.2,
+   "why": "Dim, murky orange-brown frame; the bag reads as a flat glowing outline on a vague ledge, and the car set and blob-hooded figure don't read clearly.",
+   "cost_usd": 0.005956,
+   "ms": 8521
   },
   "s3-037": {
-   "verdict": "dislike",
-   "p_like": 0.27,
-   "why": "Dark, murky orange frame with a flat boxy motel wall and door, and a dim primitive duffel bag that gets lost in shadow; not a rich, readable set.",
-   "cost_usd": 0.0040006,
-   "ms": 3137
+   "verdict": "like",
+   "p_like": 0.55,
+   "why": "Warm lit motel wall with door, number and lamp reads at a glance, and the duffel sits grounded beside the hooded figure, though the frame is dim and the set fairly plain.",
+   "cost_usd": 0.005754,
+   "ms": 8819
   },
   "s3-040": {
    "verdict": "dislike",
-   "p_like": 0.18,
-   "why": "The frame is too dark and murky, so the car trunk reads as a plain blocky prop with little surface detail, and the background boxes and floor blobs are lost in shadow.",
-   "cost_usd": 0.0041605999999999995,
-   "ms": 2842
+   "p_like": 0.22,
+   "why": "Dim, murky brown set where only the car's rear reads; background shapes and dark floor blobs read as nothing, and the thin legs and arm seem to merge with the props.",
+   "cost_usd": 0.005901999999999999,
+   "ms": 8879
   },
   "s3-021": {
    "verdict": "dislike",
-   "p_like": 0.03,
-   "why": "Plain primitives (flat navy box, smooth sphere, blue capsule) on a blank white grid, with no surface detail or dressed set, and the limbs and body clip into a jumbled, unreadable shape.",
-   "cost_usd": 0.0044966,
-   "ms": 2887
+   "p_like": 0.06,
+   "why": "Bare grid void with a plain dark box as the only prop, and the leg and ball-like head clip awkwardly into the body, so the shapes read as an untextured placeholder rather than a dressed set.",
+   "cost_usd": 0.006196,
+   "ms": 7767
   },
   "s3-044": {
    "verdict": "dislike",
    "p_like": 0.18,
-   "why": "The glass shards are flat white triangles that read as confetti, not a breaking window, and the dark orange frame with a plain boxy wall and window loses detail.",
-   "cost_usd": 0.0044186,
-   "ms": 2720
+   "why": "The glass shards are flat white triangles pasted over the frame and the hooded head reads as a blob, even though the warm window wall is decent.",
+   "cost_usd": 0.006644000000000001,
+   "ms": 5590
   },
   "s1-016-bullet": {
    "verdict": "like",
-   "p_like": 0.75,
-   "why": "Bright, warm western street with a dressed blue storefront and porch, and a clearly readable outlined bullet with a glowing trail, though the bullet is fairly simple and the background blurred.",
-   "cost_usd": 0.005642599999999999,
-   "ms": 3578
+   "p_like": 0.78,
+   "why": "Bright, warm western street with a porched storefront reads at a glance, and the outlined bullet with its glowing trail is a clear hero prop, though simple and the background is blurred.",
+   "cost_usd": 0.0065179999999999995,
+   "ms": 6127
   },
   "rick-diegetic-explainer-topdown": {
    "verdict": "like",
-   "p_like": 0.67,
-   "why": "Bright, readable paint-mixing set with scale, ruled cutting mat, labelled can, swirled pink paint and handwritten tape; props are simple but dressed and correctly scaled.",
-   "cost_usd": 0.0047626000000000005,
-   "ms": 3003
+   "p_like": 0.78,
+   "why": "Bright, readable paint-mixing set with a swirled pink bucket on a scale, red can, cutting mat, lid and label tape; props sit solidly and look dressed, though the stir stick has no visible holder.",
+   "cost_usd": 0.006582,
+   "ms": 7196
   },
   "rick-eyelevel-wide-readable": {
    "verdict": "like",
-   "p_like": 0.72,
-   "why": "Rich, bright layered set with castle city, army, balustrade, banners and a sculpted dragon statue reads well, though the blurred foreground banner is flat and the dragon is fairly plain.",
-   "cost_usd": 0.0047726,
-   "ms": 3081
+   "p_like": 0.78,
+   "why": "Bright, warm, layered castle set with banners, towers, balustrade, red carpet and a sculpted dragon statue reads at a glance; only the blurred foreground banner is a minor distraction.",
+   "cost_usd": 0.006520000000000001,
+   "ms": 7468
   },
   "rick-face-reaction-vs-deadpan": {
    "verdict": "like",
-   "p_like": 0.6,
-   "why": "Readable, warm western set with a clear colour design and detailed hat, bullet belt and holsters, though the blurred facade is fairly flat and the holstered guns look clumsy.",
-   "cost_usd": 0.0059466,
-   "ms": 4267
+   "p_like": 0.74,
+   "why": "Warm, dressed western street with a readable photo storefront and porch, detailed hat, holsters and vest; props sit solidly with no visible clipping, though the background is soft and the holsters slightly pasted-on.",
+   "cost_usd": 0.006582,
+   "ms": 11365
   },
   "rick-flat-face-signature-colour": {
    "verdict": "like",
-   "p_like": 0.55,
-   "why": "Bright, readable pink cell with a clear signature colour, barred window, brick wall, tally marks and a properly scaled bench, though the props are fairly simple and clean with little grime or wear.",
-   "cost_usd": 0.0047666,
-   "ms": 3120
+   "p_like": 0.66,
+   "why": "Bright, readable pink prison cell with barred window, bricks, tally marks and bolted bench; props are grounded and clear, though simple and the character's sit on the bench looks slightly off.",
+   "cost_usd": 0.006509999999999999,
+   "ms": 14226
   },
   "rick-hook-gun-eyelevel": {
    "verdict": "like",
-   "p_like": 0.68,
-   "why": "Detailed revolver with metal shading, a dressed hat and bandolier vest, and a trimmed gun-shop front in a bright, readable western set; the empty sand and sparse background weaken it.",
-   "cost_usd": 0.0048146000000000005,
-   "ms": 3840
+   "p_like": 0.82,
+   "why": "Bright, warm western set with a readable gun-shop porch and a detailed hero revolver in close-up; nothing murky or clipping badly.",
+   "cost_usd": 0.006352,
+   "ms": 13198
   },
   "rick-night-interior-readable": {
    "verdict": "like",
    "p_like": 0.72,
-   "why": "Dressed, readable western cabin with painted plank wall, face-like round windows, lamp, kettle, typewriter, stool and paper balls; warm with a teal signature colour, though the tabletop props are simple and it runs a bit dim.",
-   "cost_usd": 0.0049306,
-   "ms": 3138
+   "why": "Warm, richly dressed saloon-office set with lamp, typewriter, stool, signs and face-like porthole windows reads at a glance; no obvious clipping, only minor flat details.",
+   "cost_usd": 0.0065179999999999995,
+   "ms": 12973
   },
   "rick-prop-macro-dof": {
    "verdict": "like",
-   "p_like": 0.66,
-   "why": "Painted western storefront gives a rich, readable set, and the holster with stitching and textured grip and the glossy bullet read clearly, though the props are fairly flat and the background soft.",
-   "cost_usd": 0.0047146,
-   "ms": 2974
+   "p_like": 0.82,
+   "why": "Warm, readable western storefront with porch, plus a detailed close-up holster, textured grip and crisp copper bullet; it reads at a glance with no clear clipping.",
+   "cost_usd": 0.006477999999999999,
+   "ms": 10362
   },
   "rick-rich-world-detail": {
    "verdict": "like",
-   "p_like": 0.62,
-   "why": "Sculpted gold dragon heads and a richly dressed, readable throne hall are strong, though the plain grey bell body and flat grey frog figures weaken it.",
-   "cost_usd": 0.0046886,
-   "ms": 5727
+   "p_like": 0.68,
+   "why": "Sculpted gold dragon heads and a warm, readable throne-room set are strong, though the plain grey bell and hollow-faced frog creatures weaken it.",
+   "cost_usd": 0.0064340000000000005,
+   "ms": 8235
   },
   "rick-signature-colour-light-beam": {
-   "verdict": "dislike",
-   "p_like": 0.35,
-   "why": "The light shaft and pink accent read well, but the cell is a bare, dim tiled box, with a flat paint strip, boxy tray, blob-like drop sheet and a thin roller that is barely held.",
-   "cost_usd": 0.0064326,
-   "ms": 4606
+   "verdict": "like",
+   "p_like": 0.66,
+   "why": "The tiled cell reads at a glance, with a barred window, light shaft, drop cloth, paint tray and roller telling the painting gag clearly, though the palette is cool and the props are fairly flat.",
+   "cost_usd": 0.006546,
+   "ms": 8239
   },
   "rick-sh020": {
    "verdict": "like",
    "p_like": 0.93,
-   "why": "Sculpted gold dragon head with scales, horns, teeth and an orb makes a true hero prop, set in a bright, warm, readable scene with a soft candlelit background.",
-   "cost_usd": 0.0047246,
-   "ms": 2744
+   "why": "Sculpted gold dragon head with scales, horns, teeth and an orb in its jaws, set against a warm, readable, softly lit backdrop.",
+   "cost_usd": 0.006386,
+   "ms": 8240
   },
   "rick-sh110": {
    "verdict": "like",
    "p_like": 0.85,
-   "why": "Richly detailed throne with carved wood, tufted red velvet, crest and gold lion heads, plus patterned wall and rug, gives a bright, readable, well-dressed set with correctly scaled props.",
-   "cost_usd": 0.0048126,
-   "ms": 3166
+   "why": "Richly painted throne with crest, carved gold details and rug makes a bright, warm set that reads at a glance; the goblet sits slightly oddly but nothing clips badly.",
+   "cost_usd": 0.006489999999999999,
+   "ms": 5351
   },
   "rick-sh180": {
-   "verdict": "like",
-   "p_like": 0.77,
-   "why": "Rich, dressed castle set with brickwork, banners, torch-lit portcullis, haystack, fence and cobbled path; readable moonlit blue with warm accents, though the style is flat and the character's held lantern reads weakly.",
-   "cost_usd": 0.0049146,
-   "ms": 3634
-  }
- },
- "fewshot": {
-  "dragon-canon-r2": {
-   "verdict": "dislike",
-   "p_like": 0.22,
-   "why": "The dragon head reads as crude: teeth are floating white triangles detached from the jaw, a plain brown ball sits in the mouth, and the flat flame cards and murky blurred set look unfinished.",
-   "cost_usd": 0.011193999999999999,
-   "ms": 8354
-  },
-  "dragon-old-remix": {
-   "verdict": "dislike",
-   "p_like": 0.15,
-   "why": "Props and set look like raw untextured 3D primitives (blobby grey pot, stuck-on orange eggs, lumpy mini pots, muddled backdrop), far from the crisp, illustrated, readable sets Kai keeps.",
-   "cost_usd": 0.011262,
-   "ms": 8917
-  },
-  "s3-049": {
-   "verdict": "dislike",
-   "p_like": 0.07,
-   "why": "Murky, near-black set with a crude, blocky car and white box prop that read poorly, with flat empty walls and none of the detail or clear lighting of the liked shots.",
-   "cost_usd": 0.010692,
-   "ms": 7215
-  },
-  "s1-002": {
-   "verdict": "dislike",
-   "p_like": 0.15,
-   "why": "Flames read as flat stickers with dark translucent boxes, and the set is plain primitives (cylinders, blob balls, bare poles) that clutter and block the character.",
-   "cost_usd": 0.011306,
-   "ms": 7803
-  },
-  "s3-039": {
-   "verdict": "dislike",
-   "p_like": 0.14,
-   "why": "Murky, dim brown set where the car, trunk and bag read as vague glowing blocks, much like the earlier rejected dark shots.",
-   "cost_usd": 0.01068,
-   "ms": 4699
-  },
-  "s3-037": {
-   "verdict": "dislike",
-   "p_like": 0.15,
-   "why": "Murky, dark orange-brown set like the rejected car-trunk shots; the motel wall, door and duffel bag get lost in shadow with muddy texture, unlike the bright, clean, readable liked scenes.",
-   "cost_usd": 0.010624,
-   "ms": 4891
-  },
-  "s3-040": {
-   "verdict": "dislike",
-   "p_like": 0.15,
-   "why": "Murky, underlit set where the car trunk reads as a crude orange block and the background and floor dissolve into muddy shapes, much like the disliked dark car and crash shots.",
-   "cost_usd": 0.011272,
-   "ms": 5744
-  },
-  "s3-021": {
-   "verdict": "dislike",
-   "p_like": 0.04,
-   "why": "Untextured blockout: plain white grid void and a bare dark box as the prop, with no styled set, lighting or detail like the liked western, castle or dragon shots.",
-   "cost_usd": 0.010629999999999999,
-   "ms": 5713
-  },
-  "s3-044": {
-   "verdict": "dislike",
-   "p_like": 0.15,
-   "why": "Same murky orange-brown set as the rejected shots: flat, muddy wall and window props, and the shatter is just flat pale triangles that don't read as glass.",
-   "cost_usd": 0.010772,
-   "ms": 5048
-  },
-  "s1-016-bullet": {
-   "verdict": "like",
-   "p_like": 0.82,
-   "why": "Bright, clean western set with a chunky outlined bullet and glowing streak matches the liked cowboy shots, not the dark, muddy disliked ones; the blurred background reads as intentional motion focus.",
-   "cost_usd": 0.011082,
-   "ms": 4786
-  },
-  "rick-diegetic-explainer-topdown": {
    "verdict": "like",
    "p_like": 0.85,
-   "why": "Bright, clean, detailed props (paint can, swirling pink bucket, scale, cutting mat, labels) read clearly with crisp outlines and rich light, like the liked examples and unlike the murky dark ones.",
-   "cost_usd": 0.011146,
-   "ms": 4181
-  },
-  "rick-eyelevel-wide-readable": {
-   "verdict": "like",
-   "p_like": 0.82,
-   "why": "Rich, bright, layered set with a detailed castle city, dragon statue, banner and balustrade that read clearly and fit the emperor, with soft depth of field.",
-   "cost_usd": 0.011146,
-   "ms": 4187
-  },
-  "rick-face-reaction-vs-deadpan": {
-   "verdict": "like",
-   "p_like": 0.9,
-   "why": "Bright, clean western set with a detailed, softly blurred storefront and well-drawn hats, holsters and guns, matching the liked western and castle examples.",
-   "cost_usd": 0.011004,
-   "ms": 4868
-  },
-  "rick-flat-face-signature-colour": {
-   "verdict": "like",
-   "p_like": 0.8,
-   "why": "Bright, clean, readable jail cell with crisp outlined props (barred window, bench, tally marks) that match the polished cartoon look of the liked examples, though the flat hot pink and light haze are a slight risk.",
-   "cost_usd": 0.011674,
-   "ms": 5113
-  },
-  "rick-hook-gun-eyelevel": {
-   "verdict": "like",
-   "p_like": 0.9,
-   "why": "Bright, clean western set with a chunky, detailed revolver and gunshop facade, matching the kept western shots and far from the murky, dim rejects.",
-   "cost_usd": 0.010982,
-   "ms": 5083
-  },
-  "rick-night-interior-readable": {
-   "verdict": "like",
-   "p_like": 0.87,
-   "why": "Richly dressed, readable western office with arched wood walls, lamp, sign, typewriter and paper balls, all cohesive, well lit and clearly staged like the liked sets.",
-   "cost_usd": 0.011048,
-   "ms": 5329
-  },
-  "rick-prop-macro-dof": {
-   "verdict": "like",
-   "p_like": 0.84,
-   "why": "Bright, clean western set with a crisp outlined bullet and detailed holster; it matches the liked cowboy-town style, not the dark, muddy rejected shots.",
-   "cost_usd": 0.011028,
-   "ms": 5360
-  },
-  "rick-rich-world-detail": {
-   "verdict": "like",
-   "p_like": 0.82,
-   "why": "Richly detailed, cohesive throne room and a readable gold-headed giant pot with frog figures match the polished sets and dragon prop Kai kept.",
-   "cost_usd": 0.011224,
-   "ms": 5779
-  },
-  "rick-signature-colour-light-beam": {
-   "verdict": "like",
-   "p_like": 0.84,
-   "why": "Clean, readable cell set with tiled walls, window light shaft, paint roller, tray and drop cloth; props are clear, well-built and match the stylised look.",
-   "cost_usd": 0.011044,
-   "ms": 4444
-  },
-  "rick-sh020": {
-   "verdict": "like",
-   "p_like": 0.82,
-   "why": "The detailed gold dragon head with scales, teeth and orb is a polished, readable hero prop against a warm, softly blurred set with clean lighting, like the approved examples.",
-   "cost_usd": 0.011144000000000001,
-   "ms": 4228
-  },
-  "rick-sh110": {
-   "verdict": "like",
-   "p_like": 0.9,
-   "why": "Richly detailed, cohesive throne set with crisp, readable props (crest, goblet, rug, mortarboard) in the clean, bright illustrated style Kai keeps.",
-   "cost_usd": 0.01122,
-   "ms": 3881
-  },
-  "rick-sh180": {
-   "verdict": "like",
-   "p_like": 0.92,
-   "why": "Rich, detailed night castle with layered stonework, banners, lit gate, moon, haystack, fence and path; bright, readable and polished, like the liked western and dragon sets.",
-   "cost_usd": 0.011304,
-   "ms": 3825
+   "why": "Bright, readable castle set with banners, a lit gate, moon, haystack, fence and path; nothing clearly clips or floats, though the held lantern or bag reads a bit weakly.",
+   "cost_usd": 0.00649,
+   "ms": 4125
   }
  },
  "rubric-repeat": {
   "dragon-canon-r2": {
    "verdict": "like",
-   "p_like": 0.6,
-   "why": "The scaled, sculpted gold dragon head is a strong hero prop in a warm readable set, though the floating cone teeth, plain orb and flat flames weaken it.",
-   "cost_usd": 0.0058525999999999995,
-   "ms": 4353
+   "p_like": 0.72,
+   "why": "The sculpted gold dragon head with scales, horns and teeth reads clearly as a hero prop in a warm set, though the teeth look slightly detached and floating.",
+   "cost_usd": 0.00643,
+   "ms": 3825
   },
   "dragon-old-remix": {
    "verdict": "dislike",
-   "p_like": 0.15,
-   "why": "The big pot and small lids are smooth, plain primitives with stuck-on orange blobs and cones that read as nothing, with little surface detail in a dim, muddy frame.",
-   "cost_usd": 0.0047346,
-   "ms": 3269
+   "p_like": 0.28,
+   "why": "The big pot and grey lumps with orange balls read as unclear, plain primitives; spiky orange eggs and a black ball crowd into the character in a muted, cluttered set.",
+   "cost_usd": 0.006502,
+   "ms": 4430
   },
   "s3-049": {
    "verdict": "dislike",
-   "p_like": 0.03,
-   "why": "Frame is almost black, and the truck is a tiny toy-like block with a plain white slab on top, no surface detail, in a bare undressed set.",
-   "cost_usd": 0.0042126,
-   "ms": 3510
+   "p_like": 0.08,
+   "why": "Dim, murky frame where the truck is a flat toy-like shape with a blank white pill-shaped blob on top that reads as nothing, with little set dressing or surface detail.",
+   "cost_usd": 0.006078,
+   "ms": 3930
   },
   "s1-002": {
    "verdict": "dislike",
-   "p_like": 0.07,
-   "why": "Props are plain primitives (cylinder bin, ball bush, disc cluster, bare poles), flames read as floating orange blobs and shards, and a pole cuts right through the burning character.",
-   "cost_usd": 0.0045006,
-   "ms": 3939
+   "p_like": 0.12,
+   "why": "Poles cut across the character and props, flames read as floating orange blobs with dark translucent slabs, and the balloon-like balls and plain cylinders look like unfinished placeholders.",
+   "cost_usd": 0.006222,
+   "ms": 4059
   },
   "s3-039": {
    "verdict": "dislike",
-   "p_like": 0.12,
-   "why": "Frame is dark and murky, and the car set and bag are flat, blocky shapes with glowing outlines and little surface detail, so the props get lost.",
-   "cost_usd": 0.0041306,
-   "ms": 2801
+   "p_like": 0.18,
+   "why": "Dim, murky brown set where the car and ledge barely read, the bag is a flat glowing-outline shape, and the hooded figure looks like a blob.",
+   "cost_usd": 0.006358000000000001,
+   "ms": 3813
   },
   "s3-037": {
    "verdict": "dislike",
-   "p_like": 0.25,
-   "why": "Frame is too dark and orange-murky; the duffel bag reads as a dim, vague shape, and the set is flat boxy walls with a plain door and little dressing.",
-   "cost_usd": 0.0039905999999999995,
-   "ms": 3291
+   "p_like": 0.3,
+   "why": "Warm motel wall and door 9 read, but the frame is dim and murky, the hood is a plain blob, and the bag is a dark wire-like shape sitting ambiguously in front with weak grounding.",
+   "cost_usd": 0.005860000000000001,
+   "ms": 4144
   },
   "s3-040": {
    "verdict": "dislike",
-   "p_like": 0.18,
-   "why": "Frame is too dark and murky, the set dissolves into brown blobs, and the car reads as a simple toy-like boxy prop with little surface detail.",
-   "cost_usd": 0.0040806,
-   "ms": 2657
+   "p_like": 0.2,
+   "why": "Dim, murky brown set where the background reads as nothing; the car's open lid and rear have some shape, but the character's thin legs and dark floor blobs look unclear and unfinished.",
+   "cost_usd": 0.005941999999999999,
+   "ms": 3781
   },
   "s3-021": {
    "verdict": "dislike",
-   "p_like": 0.03,
-   "why": "A plain flat box prop and primitive shapes on an empty white grid, with no set or surface detail, and the leg appears to clip or float over the box.",
-   "cost_usd": 0.0042486,
-   "ms": 2564
+   "p_like": 0.05,
+   "why": "Bare grid with a plain untextured box as the only prop, the leg meeting it awkwardly, and no dressed set or surface detail; reads like a viewport test.",
+   "cost_usd": 0.006077999999999999,
+   "ms": 3511
   },
   "s3-044": {
    "verdict": "dislike",
    "p_like": 0.18,
-   "why": "Glass shards are flat white triangles that read as confetti, and the dim orange wall and window set is plain and murky, losing detail.",
-   "cost_usd": 0.0043346,
-   "ms": 2843
+   "why": "The glass shatter reads as flat white triangles floating over the hooded figure's face, and the blob-like hood sits in a murky frame, even though the warm window set is decent.",
+   "cost_usd": 0.006198,
+   "ms": 3837
   },
   "s1-016-bullet": {
    "verdict": "like",
-   "p_like": 0.75,
-   "why": "Bright, warm frame with a dressed, readable western street (blue facades, porch, trim) and a clear outlined bullet with a glowing trail, though the bullet is fairly simple and the set is blurred.",
-   "cost_usd": 0.0048806,
-   "ms": 3198
+   "p_like": 0.72,
+   "why": "Bright, warm western street with a readable storefront and porch, plus a clear outlined bullet with a glowing trail; nothing clips or floats wrongly, though the bullet is simple and the set blurred.",
+   "cost_usd": 0.0066,
+   "ms": 3891
   },
   "rick-diegetic-explainer-topdown": {
    "verdict": "like",
-   "p_like": 0.72,
-   "why": "Bright, readable mixing bench with dressed props (swirled paint bucket, digital scale, cutting mat with ruler marks, labelled can, taped note) at believable scale, though the lid and stick are fairly plain.",
-   "cost_usd": 0.0048506,
-   "ms": 2903
+   "p_like": 0.78,
+   "why": "Bright, readable paint-mixing set with a swirled pink bucket, scale, labelled can, cutting mat and lid; props are detailed and grounded, though the stir stick enters from off-frame unheld.",
+   "cost_usd": 0.006572000000000001,
+   "ms": 4104
   },
   "rick-eyelevel-wide-readable": {
    "verdict": "like",
-   "p_like": 0.72,
-   "why": "Bright, richly dressed set with a layered castle city, banners, balustrade, trimmed carpet and sculpted dragon statue; the dragon and blurred foreground banner are a bit plain, but it reads well.",
-   "cost_usd": 0.0048386,
-   "ms": 3022
+   "p_like": 0.78,
+   "why": "Bright, warm, layered castle city with banners, balustrade and a sculpted dragon statue reads at a glance; the blurred foreground banner is a minor distraction.",
+   "cost_usd": 0.006442,
+   "ms": 3845
   },
   "rick-face-reaction-vs-deadpan": {
    "verdict": "like",
-   "p_like": 0.68,
-   "why": "Bright, warm western set with a readable photo-studio facade, detailed hat, vest, belts and holstered guns; the background is soft and fairly simple but dressed enough.",
-   "cost_usd": 0.0047186,
-   "ms": 2931
+   "p_like": 0.78,
+   "why": "Warm, bright western set with a readable photo-studio porch, dressed hat, vest and gun holsters that read at a glance; only minor holster overlap and soft background.",
+   "cost_usd": 0.006444,
+   "ms": 2948
   },
   "rick-flat-face-signature-colour": {
    "verdict": "like",
-   "p_like": 0.58,
-   "why": "Bright, readable pink cell with a signature colour, brick wall, recessed barred window, tally marks and a bolted steel bench; props are simple but coherent and correctly scaled, though the set is sparse and the figure's seat on the bench looks slightly off.",
-   "cost_usd": 0.0049905999999999996,
-   "ms": 3191
+   "p_like": 0.62,
+   "why": "Bright, dressed pink cell with barred window, bench and tally marks reads instantly, though the sitting pose looks slightly off the bench and the set is fairly simple.",
+   "cost_usd": 0.008198,
+   "ms": 4662
   },
   "rick-hook-gun-eyelevel": {
    "verdict": "like",
-   "p_like": 0.7,
-   "why": "The revolver is a detailed, well-shaded hero prop, and the bright western set with saloon front, hat and bullet vest reads clearly, though the ground is fairly bare and the gun oversized.",
-   "cost_usd": 0.0047986,
-   "ms": 2843
+   "p_like": 0.82,
+   "why": "Bright, warm western set with a readable storefront and porch, and a detailed, solidly held revolver in close-up; nothing clips or floats.",
+   "cost_usd": 0.006359999999999999,
+   "ms": 2894
   },
   "rick-night-interior-readable": {
    "verdict": "like",
-   "p_like": 0.77,
-   "why": "Dressed, readable western office with painted plank walls, porthole windows with brow trim, oil lamp, typewriter, coffee pot, signs and paper balls in a clear teal-and-wood scheme; small desk props are somewhat simple and the frame is a bit dim.",
-   "cost_usd": 0.0050726,
-   "ms": 3386
+   "p_like": 0.72,
+   "why": "Warm, dressed western office reads at a glance, with a lamp, desk props, sign and round windows styled as a face; only minor nits, like the thin cord hanging off the desk.",
+   "cost_usd": 0.006492,
+   "ms": 2914
   },
   "rick-prop-macro-dof": {
    "verdict": "like",
-   "p_like": 0.68,
-   "why": "Holster with stitching and textured grip, a shiny readable bullet and a dressed western street give a bright, clear, invested frame, though the props are fairly flat and the background is soft.",
-   "cost_usd": 0.0047226,
-   "ms": 2912
+   "p_like": 0.82,
+   "why": "A warm, readable western set with a porch storefront and a detailed gun-and-holster close-up plus a clear copper bullet, much like the shots Kai praised.",
+   "cost_usd": 0.006432,
+   "ms": 3358
   },
   "rick-rich-world-detail": {
-   "verdict": "dislike",
-   "p_like": 0.3,
-   "why": "The throne room and gold dragon heads are rich, but the giant centre prop is a plain grey lathe-shaped jar with heads stuck on it, and the flat grey frogs with hole mouths look primitive.",
-   "cost_usd": 0.0056926,
-   "ms": 3693
+   "verdict": "like",
+   "p_like": 0.72,
+   "why": "Sculpted gold dragon heads with horns and scales on a bright, richly dressed throne room read at a glance, though the plain grey bell and hollow-faced frog figures are weaker.",
+   "cost_usd": 0.0064979999999999994,
+   "ms": 3073
   },
   "rick-signature-colour-light-beam": {
-   "verdict": "dislike",
-   "p_like": 0.35,
-   "why": "The light shaft and pink signature colour read well, but the cell is dim, flat and sparse, with a plain block wall, a primitive paint tray and roller, a blank sheet for a drop cloth, and a roller that barely looks held.",
-   "cost_usd": 0.0067886000000000005,
-   "ms": 5170
+   "verdict": "like",
+   "p_like": 0.7,
+   "why": "Jail cell reads at a glance: tiled walls, barred window with light shaft, caged lamp, drop cloth, paint tray and roller all clear and grounded, though cool-toned and simply detailed.",
+   "cost_usd": 0.006574,
+   "ms": 3040
   },
   "rick-sh020": {
    "verdict": "like",
-   "p_like": 0.93,
-   "why": "Sculpted gold dragon head with scales, horns, teeth and an orb is a real hero prop, large and bright against a warm, readable set.",
-   "cost_usd": 0.0046026,
-   "ms": 2923
+   "p_like": 0.9,
+   "why": "Sculpted gold dragon head with real scales, horns, teeth and an orb, set against a warm, readable candlelit backdrop.",
+   "cost_usd": 0.006339999999999999,
+   "ms": 3074
   },
   "rick-sh110": {
    "verdict": "like",
    "p_like": 0.85,
-   "why": "Richly carved gilded throne with tufted velvet, crest, goblet, patterned wall and rug: detailed, warm, readable set with a clear red-gold colour design.",
-   "cost_usd": 0.0047026,
-   "ms": 2985
+   "why": "Richly detailed throne with crest, tufted red velvet, gold carving, rug and drapes makes a bright, warm set that reads at a glance, though the goblet seems to float slightly beside the character.",
+   "cost_usd": 0.006558,
+   "ms": 2968
   },
   "rick-sh180": {
    "verdict": "like",
-   "p_like": 0.78,
-   "why": "Richly dressed, readable castle set with brickwork, banners, torches, glowing gate, haystack and cobbled path in a clear blue-and-warm palette; flat-ish fence and bushes are minor.",
-   "cost_usd": 0.0054626,
-   "ms": 3412
+   "p_like": 0.85,
+   "why": "Bright, dressed castle-gate set with banners, torches, moon, haystack and fence reads at a glance, with no clear clipping; the small lantern-like prop at the hip is a minor weak spot.",
+   "cost_usd": 0.006564,
+   "ms": 2916
+  }
+ },
+ "fewshot": {
+  "dragon-canon-r2": {
+   "verdict": "dislike",
+   "p_like": 0.2,
+   "why": "The dragon's teeth float as detached white triangles, and the plain ball, flat flame streaks and murky foreground shapes make the props look unfinished next to the clean, readable liked sets.",
+   "cost_usd": 0.01178,
+   "ms": 5946
+  },
+  "dragon-old-remix": {
+   "verdict": "dislike",
+   "p_like": 0.18,
+   "why": "Plain untextured 3D primitives (a giant grey pot, blob props, a flat blocky backdrop) crowd the frame and read as unfinished, unlike the detailed, illustrated, readable sets Kai keeps.",
+   "cost_usd": 0.011204,
+   "ms": 6658
+  },
+  "s3-049": {
+   "verdict": "dislike",
+   "p_like": 0.07,
+   "why": "Murky, near-black set with a crude, blocky car and a plain white slab on top; the props don't read and lack the detail and clear lighting of the liked shots.",
+   "cost_usd": 0.010582000000000001,
+   "ms": 5291
+  },
+  "s1-002": {
+   "verdict": "dislike",
+   "p_like": 0.12,
+   "why": "Flames look like flat stickers with dark translucent boxes, the set is plain primitive shapes (cylinder, ball bush, orange blobs), and the poles block the character.",
+   "cost_usd": 0.011514,
+   "ms": 7222
+  },
+  "s3-039": {
+   "verdict": "dislike",
+   "p_like": 0.12,
+   "why": "Dark, muddy orange-brown set where the car and bag read as vague glowing blobs, much like the rejected dim shots and unlike the clear, detailed props Kai keeps.",
+   "cost_usd": 0.010858000000000001,
+   "ms": 5316
+  },
+  "s3-037": {
+   "verdict": "dislike",
+   "p_like": 0.18,
+   "why": "Like the disliked night shots, the set is murky orange-brown with flat, grimy walls, and the dark duffel bag gets lost in shadow, unlike the bright, readable props and sets Kai kept.",
+   "cost_usd": 0.01139,
+   "ms": 6249
+  },
+  "s3-040": {
+   "verdict": "dislike",
+   "p_like": 0.18,
+   "why": "Murky, underlit set where the car trunk and surroundings read as muddy blocky shapes with dark blobs on the floor, much like the rejected dim car and crash shots.",
+   "cost_usd": 0.010696,
+   "ms": 4836
+  },
+  "s3-021": {
+   "verdict": "dislike",
+   "p_like": 0.07,
+   "why": "Untextured grey grid viewport with a plain dark box as the prop and no real set; it looks like a placeholder rig test, far from the detailed, stylised scenes Kai keeps.",
+   "cost_usd": 0.010908000000000001,
+   "ms": 5620
+  },
+  "s3-044": {
+   "verdict": "dislike",
+   "p_like": 0.18,
+   "why": "Same dim, muddy orange night set as the rejected shots: murky wall and window, flat triangle shards as glass, and props that don't read as clearly as in the bright, crisp liked scenes.",
+   "cost_usd": 0.010834,
+   "ms": 4745
+  },
+  "s1-016-bullet": {
+   "verdict": "like",
+   "p_like": 0.82,
+   "why": "Bright, clean western set matching the liked shots, with a chunky outlined bullet, a clear motion trail and soft depth blur; none of the murky, muddy look of the disliked ones.",
+   "cost_usd": 0.01105,
+   "ms": 4612
+  },
+  "rick-diegetic-explainer-topdown": {
+   "verdict": "like",
+   "p_like": 0.85,
+   "why": "Bright, clean, detailed workbench with readable props (paint can, scale, swirled pink bucket, cutting mat, label), in line with the crisp, well-lit liked shots rather than the murky disliked ones.",
+   "cost_usd": 0.01114,
+   "ms": 4653
+  },
+  "rick-eyelevel-wide-readable": {
+   "verdict": "like",
+   "p_like": 0.82,
+   "why": "Rich, bright, layered set with a detailed castle city, dragon statue, banner and balcony, plus a well-dressed emperor; it reads clearly and looks crafted, unlike the murky or cluttered rejects.",
+   "cost_usd": 0.011335999999999999,
+   "ms": 4682
+  },
+  "rick-face-reaction-vs-deadpan": {
+   "verdict": "like",
+   "p_like": 0.87,
+   "why": "Bright, polished western set with a readable storefront, soft depth blur, detailed hats and holsters, and grounded shadows, much like the liked western and castle frames.",
+   "cost_usd": 0.011038000000000001,
+   "ms": 4957
+  },
+  "rick-flat-face-signature-colour": {
+   "verdict": "like",
+   "p_like": 0.72,
+   "why": "Bright, clean, readable jail cell with detailed props (barred window, brick wall, bolted bench, tally marks), unlike the murky or primitive-shape rejects; the flat pink wash and floating-looking tallies are minor risks.",
+   "cost_usd": 0.012379999999999999,
+   "ms": 5334
+  },
+  "rick-hook-gun-eyelevel": {
+   "verdict": "like",
+   "p_like": 0.9,
+   "why": "Bright, clean western set with a crisp, detailed revolver, readable storefront and clear character, much like the liked western shots and unlike the dark, murky rejects.",
+   "cost_usd": 0.011166,
+   "ms": 4064
+  },
+  "rick-night-interior-readable": {
+   "verdict": "like",
+   "p_like": 0.87,
+   "why": "Richly dressed, readable western office with clever face-like round windows, a lamp, a typewriter, signs and paper balls, in clean bright stylised lighting like the kept examples.",
+   "cost_usd": 0.011048,
+   "ms": 4527
+  },
+  "rick-prop-macro-dof": {
+   "verdict": "like",
+   "p_like": 0.85,
+   "why": "Bright, clean stylised western set with a crisp outlined bullet and detailed holster, softly blurred background; matches the liked looks, not the murky dark polish renders.",
+   "cost_usd": 0.01121,
+   "ms": 4717
+  },
+  "rick-rich-world-detail": {
+   "verdict": "like",
+   "p_like": 0.82,
+   "why": "Richly detailed throne room with banner, candles and carpet, and a clear, polished prop of golden dragon heads on a giant bell, in line with the liked dragon and western sets.",
+   "cost_usd": 0.011248,
+   "ms": 5332
+  },
+  "rick-signature-colour-light-beam": {
+   "verdict": "like",
+   "p_like": 0.85,
+   "why": "Clean, readable jail cell with tiled walls, a window light shaft, and clear paint props (roller, pink stripe, tray, drop cloth) that match the polished liked sets.",
+   "cost_usd": 0.01109,
+   "ms": 4171
+  },
+  "rick-sh020": {
+   "verdict": "like",
+   "p_like": 0.82,
+   "why": "The detailed, textured gold dragon head with its glossy orb is a rich, readable hero prop against a warm, softly blurred set, matching the polished look of the liked examples.",
+   "cost_usd": 0.011465999999999999,
+   "ms": 4189
+  },
+  "rick-sh110": {
+   "verdict": "like",
+   "p_like": 0.9,
+   "why": "Richly detailed, bright, cohesive throne room with an ornate throne, crest, rug and goblet that read clearly, like the polished sets Kai kept.",
+   "cost_usd": 0.011160000000000002,
+   "ms": 4438
+  },
+  "rick-sh180": {
+   "verdict": "like",
+   "p_like": 0.9,
+   "why": "Richly detailed, cohesive castle set with a moonlit sky, torches, gate, path and haystack, plus clear props like the hairpin and lantern, matching the polished, bright sets Kai keeps.",
+   "cost_usd": 0.011312,
+   "ms": 3809
   }
  }
 }
