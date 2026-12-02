@@ -15,7 +15,8 @@ test('stations 4-5 are advisory: no gate, stagegate or oneline loads them yet', 
   const r = spawnSync('git', ['grep', '-I', '-l', '-E', 'stations/(breakdown|accept|spec|pantry|lib)(\\.mjs)?', '--', '.', ':(exclude)films', ':(exclude)assets'], { cwd: ROOT, encoding: 'utf8' });
   assert.ok(r.status === 0 || r.status === 1, r.stderr);
   const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
-    || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/');
+    || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/')
+    || f === 'test/fixtures/reviewtier/history.json'; // past PRs' file lists, data that loads nothing
   const callers = r.stdout.split('\n').filter(Boolean).filter((f) => !allowed(f));
   assert.deepEqual(callers, [], `stations 4-5 are advisory (dry run); these files load them: ${callers.join(', ')}`);
 });

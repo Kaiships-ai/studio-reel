@@ -9,6 +9,9 @@ on:
   pull_request:
     branches: [main, 'lane/**']
     types: [opened, synchronize, reopened, labeled]
+  # A merge queue tests each PR on top of main and the PRs queued before it (two PRs green alone can break main
+  # together: #254 + #257, 02/12). Every required check must run here too, or the queue waits forever.
+  merge_group:
   workflow_dispatch:
   schedule:
     - cron: '0 20 * * *'
@@ -44,6 +47,12 @@ jobs:
       - name: A change to what a reel does updates the verify feature map
         if: github.event_name == 'pull_request'
         run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" | node .claude/skills/verify/check-coverage.mjs
+      - name: 'Review tier: how many independent review rounds this PR gets (fails when the PR body declares a lower tier)'
+        if: github.event_name == 'pull_request'
+        shell: bash # bash -eo pipefail, so the tee below cannot hide a failing exit
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node tools/run/reviewtier.mjs --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   heavy:
     name: heavy (${{ matrix.leg }}/4)
@@ -63,12 +72,14 @@ jobs:
       - name: Which heavy files this change needs (a guarded path changed; every file nightly, by hand or with the label heavy-all)
         id: pick
         env:
-          ALL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
-        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 --dry-run $([ "$ALL" = true ] && echo --all || echo --base "origin/${{ github.base_ref }}")
+          ALL: ${{ (github.event_name != 'pull_request' && github.event_name != 'merge_group') || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
+          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
+        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 --dry-run $([ "$ALL" = true ] && echo --all || echo --base "origin/${BASE#refs/heads/}")
       - if: steps.pick.outputs.run == 'true'
         run: npm ci --no-audit --no-fund --loglevel=error
       - name: Heavy unit tests, traced (a read outside test/heavy.json or a file over 480 s fails)
         if: steps.pick.outputs.run == 'true'
         env:
-          ALL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
-        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 $([ "$ALL" = true ] && echo --all || echo --base "origin/${{ github.base_ref }}")
+          ALL: ${{ (github.event_name != 'pull_request' && github.event_name != 'merge_group') || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
+          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
+        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 $([ "$ALL" = true ] && echo --all || echo --base "origin/${BASE#refs/heads/}")

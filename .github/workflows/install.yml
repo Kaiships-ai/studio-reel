@@ -25,6 +25,7 @@ on:
   pull_request:
     branches: [main, 'lane/**']
     types: [opened, synchronize, reopened, labeled]
+  merge_group: # `changes` is required, so a merge queue needs it here too (decided against the queue's base)
   workflow_dispatch:
   schedule:
     - cron: '0 19 * * *'
@@ -45,7 +46,7 @@ jobs:
       - id: f
         shell: bash
         run: |
-          base=${{ github.event.pull_request.base.sha || github.event.before }}
+          base=${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           if [ "${{ github.event_name }}" = schedule ]; then base=$(git rev-list -1 --before='24 hours ago' HEAD); fi
           if [ -n "$base" ] && git cat-file -e "$base" 2>/dev/null && out=$(node release/install-needed.mjs "$base"); then echo "$out" >> "$GITHUB_OUTPUT"
           else echo "::warning::no tier decision (base '$base'): both tiers run"; printf 'pro=true\ntmv=true\nstyles=3d\n' >> "$GITHUB_OUTPUT"; fi
