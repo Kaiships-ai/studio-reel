@@ -33,7 +33,6 @@
   "hall/debris": {"is":"a 2.9 m heap of broken cut-stone blocks with a fallen column drum","era":["period"],"names":["pile of rubble","stone rubble","rubble"],"size":"large","hands":null,"film":null},
   "hall/door": {"is":"a 3.6 m arched double door of oak planks with iron strap hinges and ring pulls, in a stone surround","era":["period"],"names":["castle door","arched wooden double door","oak double door"],"size":"building","hands":null,"film":null},
   "hall/frog": {"is":"a 0.45 m grey cast-metal toad sculpture squatting with its mouth open to the sky (rick's seismoscope toad)","era":["period"],"names":["cast metal toad","toad statue","frog statue"],"size":"furniture","hands":null,"film":"rick-remix","filmNames":{"rick-remix":["frog statue"]}},
-  "hall/jar": {"is":"rick's 2.45 m grey cast bronze seismoscope jar with banded friezes and a lid","era":["period"],"names":["seismoscope"],"size":"large","hands":null,"film":"rick-remix"},
   "hall/lattice-window": {"is":"a 2.6 m round-headed window with leaded glass lit warm from behind, in a stone surround","era":["period"],"names":["leaded window","arched leaded window"],"size":"building","hands":null,"film":null,"filmNames":{"rick-remix":["lattice window"]}},
   "hall/long-table": {"is":"a 6 m oak trestle table with a linen cloth banded red and gold","era":["period"],"names":["banquet table","feast table","long trestle table"],"size":"large","hands":null,"film":null,"filmNames":{"rick-remix":["long table"]}},
   "hall/roast": {"is":"a glazed roast bird on a 0.47 m gold platter, drumsticks up, a herb sprig","era":["period"],"names":["roast bird","roast fowl"],"size":"carry","hands":2,"film":null,"filmNames":{"rick-remix":["roast"]}},
@@ -264,7 +263,7 @@
   "supermarket/cash-register": {"bad":["is","names:vintage cash register","names:antique cash register"],"why":"evidence names only \"Cash Register 01\"; vintage/mechanical not confirmed","draft":["vintage cash register","antique cash register"]},
   "set/rail": {"bad":["film","names:mesa","names:sandstone canyon wall","names:railroad track"],"why":"shared builders of the rail-gaps canyon set, not a general piece; bare scenery words match only part of it","draft":["railroad track","steam locomotive","4-4-0 steam locomotive","wooden passenger coach","sandstone canyon wall","mesa"]}
   },
- "noNames": ["arena/screen-rig","lab/gantry","lab/tripod-stand","street/truss-post"],
+ "noNames": ["arena/screen-rig","lab/gantry","lab/tripod-stand","street/truss-post","hall/jar"],
  "forKai": {
   "street/car-hatchback": ["car"]
   },
