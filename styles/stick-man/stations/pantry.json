@@ -1,0 +1,92 @@
+{
+ "about": "Assets that passed stations/accept.mjs; breakdown.mjs reads them as the pantry. Import the file into assets/props with tools/run/import_props.py.",
+ "items": [
+  {
+   "id": "accepted/M86-wall-walk-tower",
+   "cat": "set",
+   "name": "stone wall walk by a tower",
+   "words": [
+    "stone",
+    "wall",
+    "walk",
+    "tower"
+   ],
+   "era": "period",
+   "accepted": "films/rick-remix/specs/M86-wall-walk-tower.verdict.json",
+   "file": "styles/stick-man/kit/sets/outdoor-castle.js",
+   "size": null,
+   "import": "pending"
+  },
+  {
+   "id": "accepted/M28-jar",
+   "cat": "set",
+   "name": "inside the jar",
+   "words": [
+    "inside",
+    "jar"
+   ],
+   "era": "period",
+   "accepted": "films/rick-remix/specs/M28-jar.verdict.json",
+   "file": "styles/stick-man/kit/sets/hall-jar.js",
+   "size": [
+    6.46,
+    6.01,
+    6.56
+   ],
+   "import": "pending"
+  },
+  {
+   "id": "accepted/M46-carpet",
+   "cat": "prop",
+   "name": "carpet",
+   "words": [
+    "carpet"
+   ],
+   "era": "period",
+   "accepted": "films/rick-remix/specs/M46-carpet.verdict.json",
+   "file": "styles/stick-man/kit/props/hall/props.js",
+   "size": [
+    2.4,
+    0.02,
+    6
+   ],
+   "import": "pending"
+  },
+  {
+   "id": "accepted/M74-pendulum",
+   "cat": "prop",
+   "name": "pendulum",
+   "words": [
+    "pendulum"
+   ],
+   "era": "period",
+   "accepted": "films/rick-remix/specs/M74-pendulum.verdict.json",
+   "file": "styles/stick-man/kit/props/hall/props.js",
+   "size": [
+    0.64,
+    1.52,
+    0.64
+   ],
+   "import": "pending"
+  },
+  {
+   "id": "accepted/M85-wall-hanging",
+   "cat": "prop",
+   "name": "red wall hanging",
+   "words": [
+    "red",
+    "wall",
+    "hanging"
+   ],
+   "era": "period",
+   "accepted": "films/rick-remix/specs/M85-wall-hanging.verdict.json",
+   "file": "styles/stick-man/kit/props/hall/props.js",
+   "size": [
+    3.2,
+    3.73,
+    0.2264
+   ],
+   "import": "pending"
+  }
+ ]
+}

@@ -154,15 +154,32 @@ export function narrationSpans(lines, rows) {
 }
 
 /** measured mood drops between adjacent lines: narration pitch (semitones) or loudness (dB) falling past the format's
- *  limits. A warning line may get quieter, never lower (Kai 02/12). rows: [{ id, class, f0, loud }] */
+ *  limits. A warning line is judged by warningPitch instead: it may get quieter, never lower (Kai 02/12).
+ *  rows: [{ id, class, f0, loud }] */
 export function moodDrops(rows, lim = { st: 2, db: 2 }) {
   const W = [];
   rows.forEach((r, i) => {
     const p = rows[i - 1];
-    if (!p || r.f0 == null || p.f0 == null) return;
+    if (!p || r.class === 'warning' || r.f0 == null || p.f0 == null) return;
     const dF = +(r.f0 - p.f0).toFixed(2), dL = +(r.loud - p.loud).toFixed(2);
-    if (dF < -lim.st) W.push(`mood drop: ${r.id} is ${-dF} semitones under ${p.id} (limit ${lim.st})${r.class === 'warning' ? '; a warning is quieter and slower, never lower' : ''}`);
-    else if (dL < -lim.db && r.class !== 'warning') W.push(`mood drop: ${r.id} is ${-dL} dB quieter than ${p.id} (limit ${lim.db})`);
+    if (dF < -lim.st) W.push(`mood drop: ${r.id} is ${-dF} semitones under ${p.id} (limit ${lim.st})`);
+    else if (dL < -lim.db) W.push(`mood drop: ${r.id} is ${-dL} dB quieter than ${p.id} (limit ${lim.db})`);
+  });
+  return W;
+}
+
+/** a warning line read lower than a neighbour (the line before or after) by more than `st` semitones. Rick's warnings sit
+ *  +5 st over his narration, 1 dB quieter, 0.84x the rate (p1q/sd/voice-acting/RESULT.md): quieter and slower, never
+ *  lower. The fix is in the tag (voice-director SKILL.md, the warning recipe), never in the words. */
+export function warningPitch(rows, st = 2) {
+  const W = [];
+  rows.forEach((r, i) => {
+    if (r.class !== 'warning' || r.f0 == null) return;
+    for (const n of [rows[i - 1], rows[i + 1]]) {
+      if (!n || n.f0 == null) continue;
+      const d = +(n.f0 - r.f0).toFixed(2);
+      if (d > st) W.push(`warning pitch: ${r.id} is ${d} semitones under ${n.id} (limit ${st}); a warning is quieter and slower, never lower: re-tag it with the warning recipe (voice-director)`);
+    }
   });
   return W;
 }

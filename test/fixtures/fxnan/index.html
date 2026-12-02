@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#tools/":"/styles/stick-man/tools/"}}</script>
+<script type="module">
+// the kit's smoke puff and flame shaders with a NaN in their opacity (as the Mac Pro's GPU made one): drawn into a float target
+// over a cleared (0) background, the guarded shader leaves the pixel as it was, an unguarded one writes NaN.
+// ?bare=1: the control, each shader with its NaN guard line taken out
+import * as THREE from 'three';
+import { puffMaterial } from '/styles/stick-man/kit/fx/allout-smoke.js';
+import { fire } from '/styles/stick-man/kit/fx/allout-fire.js';
+const bare = new URLSearchParams(location.search).get('bare') === '1', W = 8;
+const renderer = new THREE.WebGLRenderer(), rt = new THREE.WebGLRenderTarget(W, W, { type: THREE.FloatType }), buf = new Float32Array(W * W * 4);
+const flameOf = () => { const root = new THREE.Group(); fire(root, { at: [0, 0, 0] }); let m = null; root.traverse(o => { if (!m && o.material?.uniforms?.uHot) m = o.material; }); return m; };
+const strip = m => { if (bare) m.fragmentShader = m.fragmentShader.replace(/\n[^\n]*isnan[^\n]*/, ''); return m; };
+const out = {};
+for (const [name, mat] of [['puff', puffMaterial()], ['flame', flameOf()]]) {
+  const m = strip(mat.clone()); m.uniforms.uOp.value = NaN; m.blending = THREE.NoBlending; m.fog = false;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.1, 10); cam.position.set(0, 0.5, 2); cam.lookAt(0, 0.5, 0);
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), m); q.position.set(0, 0.5, 0); scene.add(q);
+  renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, W, buf); out[name] = { nan: buf.some(Number.isNaN), drawn: buf.some(v => v !== 0) };
+}
+window.__fx = out;
+</script>

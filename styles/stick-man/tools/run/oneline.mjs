@@ -4,22 +4,39 @@
 // --script <script.json>: a script-director script instead of the model call (scriptdirector-check.mjs: the same validator, then
 // Kai's approval, script-approved.json beside it; --auto skips the approval, for the N-reel mode).
 // --plan: skip the model and build from a plan you have (a test, or a rerun of oneline.json's plan).
+// --stop script | storyreel: end after that stage (a plan to run elsewhere with --plan; a story reel to review).
+// --size 720x1280: the render size (9:16, at most 720x1280; default 270x480). Every generated file's hash goes in
+// oneline.json `generated`, so tools/review/scoreboard.mjs can count hand edits made after the run.
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
+// --template h2: the light, framing, camera and set dressing of Hot Money Ep1 H2 V2.1 (kit/templates/h2.js); --layers a,b picks
+// some of its layers (light, frame, camera, set, world; hero only when named) for an A|B. --size WxH: the render size (default 270x480).
+// --world one: ONE world for the whole reel (the plan's world: its light and sky) with a spot in it per beat, built once side by
+// side, one camera flight spot to spot (kit/templates/oneworld.js, kit/sets/oneworld.js); needs the camera and world (or hero) layers.
+// --link portal|city|mixed (with --world one): how the camera gets from spot to spot without showing the world's edge
+// (kit/templates/oneworld.js LINKS): dark doorways, an avenue through a city of blocks, or both; left out, the hop over the city.
+// --pantry <dir>: with the pantry layer, a film's asset folder (from the repo root) whose pieces stand in the worlds (kit/templates/pantry.js).
 // --voice-format: the format's own voice (formats/<name>.json `voice`, e.g. Roger on ElevenLabs eleven_v4 for ricksclips) reads
 // the voice-directed script with its tags (voicetake.mjs), then voiceqa.mjs measures the take (warnings only). Any provider
 // error falls back to the Gemini / Kokoro voice, logged as voice_format_error. Off by default: without it nothing here changes.
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
-// file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · build (reel.js,
+// file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · storyreel (station 3:
+// the shot list in storyboard.json, animatic.mjs -> review/animatic_v001.mp4, oneline-storyreel.mjs checks it; a failed check
+// stops here, before build, unless --storyreel warn; --stop storyreel ends here for a review) · build (reel.js,
 // reel2.js, storyboard.json with each line's must_show, ambience) · music (bed.py by the plan's mood) · mix (mix.py) ·
 // rows (shot.mjs --dbg) · render (shot.mjs --mp4 270x480) · sheet (one frame per line) · check (tools/gates/pictures.mjs:
 // every promised picture on screen). Exit 1 when the check fails, 2 when a stage cannot run.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { run } from '../../../../kit/env.mjs';
+import { run, start } from '../../../../kit/env.mjs';
 import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
+import { prepro } from '../gates/prepro.mjs';
+import { loadFilm } from './shotlist.mjs';
+import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } from './oneline-storyreel.mjs';
+import crypto from 'node:crypto';
+import { LAYERS } from '#kit/templates/h2.js';
 import { loadScript } from './scriptdirector-check.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
@@ -28,12 +45,24 @@ for (let i = 0; i < argv.length; i++) argv[i] === '--auto' || argv[i] === '--voi
 const LINE = pos[0];
 if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <name> [--out films/<slug>] [--plan <plan.json>]'); process.exit(2); }
 const { format: F, error } = readFormat(A.format);
+if (A.template && A.template !== 'h2') { console.error(`no template "${A.template}" (h2)`); process.exit(2); }
+const TPL = A.layers != null ? A.layers.split(',').filter(Boolean) : A.template ? LAYERS : [];
+const ALL = [...LAYERS, 'hero', 'beat', 'surface', 'mood', 'fill', 'cast', 'pantry', 'roles', 'place', 'clutter', 'palette', 'establish', 'hero1', 'jobs', 'hook', 'tex', 'unify'];   // P1q A/B (opt-in, with world/hero): tex (textured CC0 stand-ins, kit/props/textured.js), unify (one world: one architecture, sky and palette for every place)   // P1q r3 (all opt-in, with world/hero): clutter (dense sets, kit/sets/clutter.js), palette (one film palette + key per place + world bible), establish (a wide opens each place), hero1 (the reel's one hero, finer, own light), jobs (a uniformed crowd), hook (3 views in 5 s, one on the hero)   // place (world r2, with world or hero and camera): an object at the lens in every shot   // roles (P1 A1, with hero): the script names the lead's role, 2-4 roles and a crowd kind; each a fits-pass look of kit/templates/pantry.js
+   // hero (round 3), beat (round 4, with hero), surface, mood and fill (round 5: patterned surfaces; a strong key, a rim, lens blur close; the beat layer's dressing 0.6 as far apart), cast and pantry (P1q: the people as person()s of the Quầy's parts; H2.1's skyline and bank counter, kit/templates/pantry.js): opt-in only (--layers ...,hero,beat), so --template h2 stays the round-2 draft
+if (TPL.some(l => !ALL.includes(l))) { console.error(`--layers: ${ALL.join(', ')}`); process.exit(2); }
+const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero'), one: A.world === 'one', roles: TPL.includes('roles') && TPL.includes('hero') };   // roles (P1 A1)   // one: ONE world for the reel, a spot in it per beat, one flight (kit/templates/oneworld.js)
+if (A.world != null && A.world !== 'one') { console.error('--world: one'); process.exit(2); }
+if (A.link != null && (!WO.one || !['portal', 'city', 'mixed'].includes(A.link))) { console.error('--link portal|city|mixed (with --world one)'); process.exit(2); }
+if (A.join != null && !['cut', 'd6', 'd12'].includes(A.join)) { console.error('--join cut|d6|d12 (how two places meet: a plain cut, a 6 or 12 frame dissolve)'); process.exit(2); }
+if (A.dof != null && !['off', 'light', 'rick'].includes(A.dof)) { console.error('--dof off|light|rick (the lens blur on every shot)'); process.exit(2); }
+if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
+const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
 
 const base = (A.out ? path.basename(A.out) : LINE.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 6).join('-')) || 'oneline';
 let slug = base; for (let k = 2; fs.existsSync(path.join(ROOT, 'films', slug)); k++) slug = `${base}-${k}`;
 const FILM = path.join(ROOT, 'films', slug), rel = `films/${slug}`;
-const LOG = { line: LINE, format: A.format, film: rel, started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
+const LOG = { line: LINE, format: A.format, film: rel, template: TPL.length ? { name: 'h2', layers: TPL, ...(A.pantry ? { pantry: A.pantry } : {}), ...(WO.one ? { world: 'one' } : {}), ...(A.link ? { link: A.link } : {}), ...(A.join ? { join: A.join } : {}), ...(A.dof ? { dof: A.dof } : {}) } : null, size: [W, H], started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
 const T0 = Date.now(), save = () => { LOG.total_s = +((Date.now() - T0) / 1000).toFixed(1); fs.writeFileSync(path.join(FILM, 'oneline.json'), JSON.stringify(LOG, null, 1) + '\n'); };
 function stage(name, fn) {
   const t = Date.now(); console.log(`[oneline] ${name} ...`);
@@ -48,8 +77,8 @@ const node = (args, t = 300000) => must(run('node', args, { capture: true, timeo
 stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]); if (!fs.existsSync(path.join(ROOT, '.env'))) throw new Error('no .env with GOOGLE_API_KEY in the library root (copy it from the main checkout)'); });
 
 // ---- script + shot list: the one model call
-function ask(text) {
-  const r = spawnSync('claude', ['-p', '--model', 'sonnet', '--output-format', 'json', '--tools', '', '--system-prompt', 'You write short-video scripts and shot lists. Reply with one JSON object only.',
+function ask(text) {   // the hero layer asks at low effort: its longer plan cost $0.058 a draft at the default (round 3, the listicle)
+  const r = spawnSync('claude', ['-p', '--model', 'sonnet', ...(WO.hero ? ['--effort', 'low'] : []), '--output-format', 'json', '--tools', '', '--system-prompt', 'You write short-video scripts and shot lists. Reply with one JSON object only.',
     '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', text], { cwd: os.tmpdir(), encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 << 20 });
   if (r.error || r.status) throw new Error(`claude -p: ${r.error?.message || r.stderr?.slice(-400)} (exit ${r.status})`);
   const J = JSON.parse(r.stdout), u = J.usage || {};
@@ -61,21 +90,22 @@ function ask(text) {
 const plan = stage('script', () => {
   if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error); return r.plan; }
   if (A.plan) return JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8'));
-  const P = prompt(LINE, F); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
+  const P = prompt(LINE, F, WO); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
   let reply = ask(P), plan = null, faults;
-  try { plan = parseReply(reply); faults = validate(plan, F); } catch (e) { faults = [`the reply is not JSON: ${e.message}`]; }
+  try { plan = parseReply(reply); faults = validate(plan, F, WO); } catch (e) { faults = [`the reply is not JSON: ${e.message}`]; }
   if (faults.length) {   // one repair call, never more
     console.log(`[oneline] plan faults, one repair call:\n  ${faults.join('\n  ')}`); LOG.repair = faults;
     reply = ask(`${P}\n\nYour last reply:\n${reply}\n\nIt has these faults; fix every one and reply with the whole JSON again:\n- ${faults.join('\n- ')}`);
-    plan = parseReply(reply); faults = validate(plan, F);
+    plan = parseReply(reply); faults = validate(plan, F, WO);
     if (faults.length) throw new Error(`the plan still has faults after one repair:\n  ${faults.join('\n  ')}`);
   }
   return plan;
 });
 LOG.plan = plan; save();
+if (A.stop === 'script') { LOG.stopped = 'script (asked)'; save(); console.log(`[oneline] stopped after the script, as asked: ${rel}/oneline.json`); process.exit(0); }
 
-// ---- voice: the script, one TTS take, word times
-stage('voice', () => {
+// ---- voice: the script, one TTS take, word times (a second take only when the story reel finds the first too long)
+const takeVoice = name => stage(name, () => {
   const S = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/script.json'), 'utf8'));
   S.cast = { nar: F.voice.speaker || 'Achird' };
   S.lines = plan.lines.map(l => ({ id: l.id, who: 'nar', beat: l.beat, style: l.style || `${F.voice.style_prefix}`, text: l.text }));
@@ -90,12 +120,16 @@ stage('voice', () => {
   LOG.voice = (al.stdout || '').split('\n').find(l => l.startsWith('take length')) || null;
 });
 // --voice-format: the format's voice reads the tagged script; true when the take and its word times are written
+// (any throw before the take is written, the direction.json write included, falls back like a provider error)
 function formatVoice() {
-  const keep = ['id', 'class', 'text', 'delivery', 'emphasis', 'pause_before', 'who', 'parts'];
-  fs.writeFileSync(path.join(FILM, 'vo/direction.json'), JSON.stringify({ lines: plan.lines.map(l => Object.fromEntries(keep.filter(k => l[k] != null).map(k => [k, l[k]]))) }, null, 1) + '\n');
-  const r = run('node', [path.join(HERE, 'voicetake.mjs'), FILM, '--format', A.format], { capture: true, timeout: 400000 });
-  if (r.error || r.status) {
-    LOG.voice_format_error = (r.stderr || r.error?.message || '').trim().slice(0, 300);
+  let r;
+  try {
+    const keep = ['id', 'class', 'text', 'delivery', 'emphasis', 'pause_before', 'who', 'parts'];
+    fs.writeFileSync(path.join(FILM, 'vo/direction.json'), JSON.stringify({ lines: plan.lines.map(l => Object.fromEntries(keep.filter(k => l[k] != null).map(k => [k, l[k]]))) }, null, 1) + '\n');
+    r = run('node', [path.join(HERE, 'voicetake.mjs'), FILM, '--format', A.format], { capture: true, timeout: 400000 });
+    if (r.error || r.status) throw new Error((r.stderr || r.error?.message || '').trim());
+  } catch (e) {
+    LOG.voice_format_error = String(e.message || e).slice(0, 300);
     console.log(`[oneline] voice: the format voice failed (${LOG.voice_format_error}); falling back to Gemini / Kokoro`);
     return false;
   }
@@ -117,13 +151,43 @@ function kokoro(lines) {
   const chain = lines.map((_, i) => `[${i}:a]aresample=24000,apad=pad_dur=0.3[a${i}]`).join(';') + ';' + lines.map((_, i) => `[a${i}]`).join('') + `concat=n=${lines.length}:v=0:a=1[o]`;
   must(run('ffmpeg', ['-y', '-v', 'error', ...ins, '-filter_complex', chain, '-map', '[o]', '-ac', '1', '-ar', '48000', path.join(FILM, 'vo', 'vo.wav')], { capture: true, timeout: 120000 }), 'kokoro concat');
 }
-const words = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/words.json'), 'utf8'));
+
+// ---- story reel (station 3): the shot list cut to the real voice, checked before anything is built or rendered
+let words, SB;
+const storyReel = name => stage(name, () => {
+  words = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/words.json'), 'utf8'));
+  SB = { ...buildFilm(plan, words, slug).storyboard, ...shotList(plan, words, F) };
+  for (const [f, t] of Object.entries(buildFilm(plan, words, slug).files)) fs.writeFileSync(path.join(FILM, f), t);   // the panels' page reads them
+  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(SB, null, 1) + '\n');
+  fs.mkdirSync(path.join(FILM, 'review', 'panels'), { recursive: true });
+  node([path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), '--film', rel, '--frames', SB.shots.map(s => s.panel_f).join(','), '--out', path.join(FILM, 'review/panels/p_%d.jpg'), '--w', '270', '--h', '480'], 300000);
+  for (const s of SB.shots) if (fs.existsSync(path.join(FILM, `review/panels/p_${s.panel_f}.jpg`))) s.panels = [`review/panels/p_${s.panel_f}.jpg`];
+  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(SB, null, 1) + '\n');
+  const ANIM = path.join(FILM, 'review', 'animatic_v001.mp4');
+  node([path.join(HERE, 'animatic.mjs'), rel, '--v', '1'], 300000);
+  const L = loadFilm(FILM), R = storyCheck({ plan, words, F, shots: L.shots, last: L.last, reel: reelProbe(ANIM) });
+  const P = prepro(FILM); R.prepro = P.error ? `error: ${P.error}` : `${P.state}, ${P.faults.length} fault(s)`;
+  fs.writeFileSync(path.join(FILM, 'review', 'storyreel.md'), storyReport(R, rel));
+  LOG.storyreel = { state: R.state, faults: R.faults, measures: R.measures, prepro: R.prepro, mp4: path.relative(ROOT, ANIM) };
+  console.log(`[oneline] story reel ${R.state}: ${path.relative(ROOT, ANIM)}${R.faults.map(f => `\n  ${f.id} ${f.where}: ${f.msg}`).join('')}`);
+});
+takeVoice('voice'); storyReel('storyreel');
+// a Gemini take runs long on its own pauses (02/12: the same script 35.4 s, then 46.1 s): one more take, never more
+if (LOG.storyreel.faults.some(f => f.id === 'S1') && LOG.voice_engine === 'gemini') {
+  LOG.retake = { why: LOG.storyreel.faults.filter(f => f.id === 'S1').map(f => f.msg), first: LOG.storyreel.measures.voice_s };
+  console.log(`[oneline] ${LOG.retake.why[0]}: one more take`);
+  takeVoice('voice2'); storyReel('storyreel2');
+}
+if (LOG.storyreel.state !== 'PASS' && A.storyreel !== 'warn') {   // gated before build: --storyreel warn builds anyway
+  LOG.stopped = 'storyreel'; save(); console.error(`[oneline] stopped before build: the story reel check failed (${rel}/review/storyreel.md)`); process.exit(1);
+}
+if (A.stop === 'storyreel') { LOG.stopped = 'storyreel (asked)'; save(); console.log(`[oneline] stopped after the story reel, as asked: ${LOG.storyreel.mp4}`); process.exit(0); }
 
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
-  const B = buildFilm(plan, words, slug);
+  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null });
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
-  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(B.storyboard, null, 1) + '\n');
+  fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify({ ...B.storyboard, scenes: SB.scenes, shots: SB.shots }, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
   LOG.acts = B.acts; LOG.promises = B.promises.length; return B;
 });
@@ -137,23 +201,41 @@ stage('mix', () => {
 });
 
 // ---- rows, render, sheet
-const SHOT = path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), MP4 = path.join(FILM, 'renders', `${slug}_draft_270.mp4`);
-stage('rows', () => node([SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')]));
-stage('render', () => node([SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', '270', '--h', '480', '--pad-audio', '1'], 540000));
+if (!(W <= 720 && H <= 1280 && W * 16 === H * 9)) { console.error('--size: 9:16, at most 720x1280'); process.exit(2); }
+const SHOT = path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), MP4 = path.join(FILM, 'renders', `${slug}_draft_${W}.mp4`);
+const ROWS = [SHOT, '--film', rel, '--frames', 'all', '--dbg', path.join(FILM, 'review/shot-rows.jsonl')], RENDER = [SHOT, '--film', rel, '--frames', 'all', '--mp4', MP4, '--audio', path.join(FILM, 'audio/mix.wav'), '--w', String(W), '--h', String(H), '--pad-audio', '1'];
+if (WO.roles) {   // roles layer (P1 A1 r1): the rows and the render read only the film's files, so they run side by side (wall: the longer one)
+  const t = Date.now(); console.log('[oneline] rows + render (side by side) ...');
+  const go = (name, args, ms) => new Promise(res => { const t0 = Date.now(), c = start('node', args, { stdio: ['ignore', 'pipe', 'pipe'] }); let err = '';
+    c.stderr.on('data', d => { err = (err + d).slice(-4000); }); c.stdout.resume(); const k = setTimeout(() => c.kill('SIGTERM'), ms);
+    c.on('close', code => { clearTimeout(k); LOG.stages[name] = +((Date.now() - t0) / 1000).toFixed(1); res(code ? `${name}: ${err.trim().split('\n').slice(-6).join('\n')} (exit ${code})` : null); }); });
+  const bad = (await Promise.all([go('rows', ROWS, 300000), go('render', RENDER, W > 270 ? 1800000 : 540000)])).filter(Boolean);
+  LOG.stages['rows+render'] = +((Date.now() - t) / 1000).toFixed(1); save();
+  if (bad.length) { LOG.failed = { stage: 'rows+render', error: bad.join('\n').slice(0, 2000) }; save(); console.error(`[oneline] rows + render failed: ${bad.join('\n')}`); process.exit(2); }
+  console.log(`[oneline] rows ${LOG.stages.rows} s, render ${LOG.stages.render} s, side by side ${LOG.stages['rows+render']} s`);
+} else {
+  stage('rows', () => node(ROWS));
+  stage('render', () => node(RENDER, W > 270 ? 1800000 : 540000));
+}
 const SHEET = path.join(FILM, 'renders', 'contact.jpg');
 stage('sheet', () => {
   const mids = plan.lines.map(l => { const p = B.promises.find(x => x.line === l.id && x.f != null) || B.promises.find(x => x.line === l.id); return p.f != null ? Math.min(p.f + 14, p.frames[1] - 1) : Math.round((p.frames[0] + p.frames[1]) / 2); });
-  must(run('ffmpeg', ['-y', '-v', 'error', '-i', MP4, '-vf', `select=${mids.map(f => `eq(n\\,${f})`).join('+')},scale=270:480,tile=${mids.length}x1`, '-frames:v', '1', '-fps_mode', 'passthrough', SHEET], { capture: true, timeout: 120000 }), 'contact sheet');
+  must(run('ffmpeg', ['-y', '-v', 'error', '-i', MP4, '-vf', `select=${mids.map(f => `eq(n\\,${f})`).join('+')},scale=${W}:${H},tile=${mids.length}x1`, '-frames:v', '1', '-fps_mode', 'passthrough', SHEET], { capture: true, timeout: 120000 }), 'contact sheet');
   LOG.sheet_frames = mids;
 });
 
 // ---- the check: every promised picture on screen
 const t = Date.now(), R = await evaluate(GATE, [rel, '--mp4', MP4]);
 LOG.stages.check = +((Date.now() - t) / 1000).toFixed(1);
+// the story reel Kai reviewed must be the film that was built: the same frame count as the render
+LOG.storyreel.final = reelVsFinal(LOG.storyreel.measures.reel?.frames, reelProbe(MP4)?.frames);
+if (!LOG.storyreel.final.ok) console.error(`[oneline] the story reel (${LOG.storyreel.final.reel} f) is not the length of the render (${LOG.storyreel.final.final} f)`);
 LOG.check = R.verdict ? { state: R.verdict.state, checked: R.verdict.checked, unmeasured: R.verdict.unmeasured, faults: R.verdict.faults } : { error: R.error };
-LOG.outputs = { mp4: path.relative(ROOT, MP4), sheet: path.relative(ROOT, SHEET), plan: `${rel}/oneline.json`, check: `${rel}/review/pictures.md` };
+LOG.generated = Object.fromEntries(['reel.js', 'reel2.js', 'storyboard.json', 'vo/script.json', 'audio/ambience.json'].filter(f => fs.existsSync(path.join(FILM, f)))
+  .map(f => [f, crypto.createHash('sha256').update(fs.readFileSync(path.join(FILM, f))).digest('hex').slice(0, 16)]));
+LOG.outputs = { mp4: path.relative(ROOT, MP4), sheet: path.relative(ROOT, SHEET), plan: `${rel}/oneline.json`, check: `${rel}/review/pictures.md`, storyreel: LOG.storyreel.mp4 };
 save();
 console.log(`[oneline] ${rel}: ${LOG.total_s} s wall, AI ${LOG.ai.calls.length} call(s) ${LOG.ai.tokens} tokens $${LOG.ai.cost_usd}; words-have-pictures ${LOG.check.state || 'ERROR'}`);
 for (const f of LOG.check.faults || []) console.log(`  MISSING ${f.line} ${f.kind} ${f.what}: ${f.value} (wants ${f.want})`);
 console.log(`  ${LOG.outputs.mp4}\n  ${LOG.outputs.sheet}`);
-process.exit(LOG.check.state === 'PASS' ? 0 : LOG.check.state === 'FAIL' ? 1 : 2);
+process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok ? 0 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok ? 1 : 2);
