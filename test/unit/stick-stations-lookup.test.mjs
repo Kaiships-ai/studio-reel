@@ -1,21 +1,35 @@
-// Station 4 lookup (stations/lookup.mjs): a code comes only from a row's identity card (stations/identity.json). On the
-// gold set of 10 real topics it never says HAVE wrongly (false HAVE 0), it leaves every hard case to Kai, and the cases
-// #262's three reviews found (right name, wrong thing) are 'new'. Controls must fail: the planner's picks from a JSON enum
-// of codes, a lookup that reads the name from the row's id (#262), one blind to era, one blind to the card's film.
+// Station 4, two layers (Kai 02/12, option B): stations/lookup.mjs only SUGGESTS candidates (never HAVE); a candidate is
+// HAVE only after the film's shot check passes for that need (stations/shotcheck.mjs: the identity card's era, film and
+// size by code, then the film's dailies judged on colour, size and era by stations/judge.mjs; the object question too for
+// a row found only by its id's word). The wrong objects #262's and #264's third reviews found may come back as candidates
+// and must end NOT HAVE after the check, even when every judge says yes; with the check skipped they would be HAVE
+// (control). On the 10-topic gold set the check leaves false HAVE 0.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const G = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/station4/gold.json'), 'utf8'));
 const { lookup, loadCards, key, ERAS } = await import('../../styles/stick-man/stations/lookup.mjs');
+const { codeChecks, settle, verdict } = await import('../../styles/stick-man/stations/shotcheck.mjs');
+const { eraOf, resolve } = await import('../../styles/stick-man/stations/breakdown.mjs');
 const { loadPantry } = await import('../../styles/stick-man/stations/pantry.mjs');
 const { core } = await import('../../styles/stick-man/stations/lib.mjs');
+const { records, shotRecord } = await import('./stick-stations-shotfix.mjs');
 const CARDS = loadCards(), LIVE = await loadPantry();
 const LABEL = new Map(G.labels.map(l => [l.k, l]));
-// measured on this card file (RESULT.md): the codes the lookup finds of the 327 needs whose gold is a code (#262: 281)
+// measured on this card file: the gold codes found after the check (#262: 281 with no check, #264: 110)
 const FOUND_FLOOR = Number(fs.readFileSync(path.join(ROOT, 'test/fixtures/station4/found-floor.txt'), 'utf8'));
+const OPEN = ['PASS', 'N/A'];
 
-// every need (weighted by how often its topic needs it) against its gold label -> { falseHave: [..], hard: [..], miss, found, gold }
+// the gold set has no dailies: model the judges. 'card': colour, size and era pass (code cannot see them), the object
+// question is unknown (UNMEASURED) where it blocks; 'all': every judge says yes to everything (the upper bound on HAVE)
+const judged = (n, c, judges) => { const k = codeChecks(n, c.row, { era: n.era, film: n.topic });
+  return ['card', 'era', 'film', 'size'].every(x => OPEN.includes(k[x].state)) && (judges === 'all' || (k.by === 'card' && !(n.detail || []).some(d => String(d).trim()))); };
+const afterCheck = (pantry, judges) => n => { const L = lookup(n, pantry, n.era, { film: n.topic }); assert.ok(['CANDIDATE', 'NEW'].includes(L.state)); assert.equal(L.code, undefined, 'the lookup never names a code');
+  return L.candidates.find(c => judged(n, c, judges))?.id ?? 'new'; };
+const skipCheck = pantry => n => lookup(n, pantry, n.era, { film: n.topic }).candidates[0]?.id ?? 'new';
+
+// every need (weighted by how often its topic needs it) against its gold label
 function score(pick) {
   const R = { falseHave: [], hard: [], miss: 0, found: 0, gold: 0 };
   for (const n of G.needs) {
@@ -27,18 +41,148 @@ function score(pick) {
   }
   return R;
 }
-const real = (pantry, o = {}) => n => lookup(n, pantry, n.era, { film: n.topic, ...o }).code;
-const code = (cat, name, era, film = 'some-film', x = {}) => lookup({ cat, name, ...x }, LIVE, era, { film }).code;
 
-test('station 4 lookup: false HAVE is 0 on the gold set of 10 topics, every hard case is left to Kai, and it finds its floor', () => {
+test('gold set: after the check false HAVE is 0, every hard case stays Kai\'s, and it finds its floor', () => {
   assert.equal(G.labels.length, new Set(G.needs.map(n => n.k)).size, 'one gold label per need');
   assert.equal(new Set(G.needs.map(n => n.topic)).size, 10, 'ten topics');
   assert.equal(G.labels.filter(l => l.label === 'hard').length, 20, 'the 20 hard cases for Kai');
-  const R = score(real(G.pantry));
+  const R = score(afterCheck(G.pantry, 'card'));
   assert.deepEqual(R.falseHave, [], 'a code the gold set does not give is a wrong object on screen');
-  assert.deepEqual(R.hard, [], 'a hard case is Kai\'s pick, never the lookup\'s guess');
+  assert.deepEqual(R.hard, [], 'a hard case is Kai\'s pick');
   assert.ok(R.found >= FOUND_FLOOR, `found ${R.found} of ${R.gold}, under the floor ${FOUND_FLOOR}`);
-  assert.equal(lookup({ cat: 'prop', name: 'the' }, LIVE, 'modern').code, 'new', 'a need with no name is never a code');
+  // the upper bound: judges who say yes to the object question too find more, and the fence is what they must refuse
+  const U = score(afterCheck(G.pantry, 'all'));
+  assert.ok(U.found >= R.found);
+  assert.deepEqual(U.falseHave, ['hm-ep01 prop|fence|modern -> outdoor/fence (gold new)', 'bulls prop|fence|modern -> outdoor/fence (gold new)'],
+    'only the object judges stand between a modern film\'s fence and rick\'s rustic one (a row found by its id\'s word: object blocks)');
+});
+
+test('gold set: control, with the check skipped the first candidate is a false HAVE (must fail)', () => {
+  const R = score(skipCheck(G.pantry));
+  assert.ok(R.falseHave.length > 0, 'candidates are suggestions: some are the wrong thing');
+  assert.throws(() => assert.deepEqual(R.falseHave, []), { name: 'AssertionError' });
+});
+
+// the third reviews' wrong objects, each a candidate, each NOT HAVE after the check even when every judge says yes
+const WRONG = [
+  // [what, need, film era, film, the wrong code it may get]
+  ['a smartphone in a medieval film', { cat: 'handprop', name: 'phone' }, 'period', 'f', 'handprop/phone'],
+  ['a smartphone prop in a medieval film', { cat: 'prop', name: 'smartphone' }, 'period', 'f', 'misc/smartphone'],
+  ['a flat TV in a medieval film', { cat: 'prop', name: 'tv' }, 'period', 'f', 'kitchen-home/tv'],
+  ['a flat TV in a 90s office', { cat: 'prop', name: 'tv' }, eraOf({ era: 'the 90s office' }), 'f', 'kitchen-home/tv'],
+  ['a flat TV in a Y2K office', { cat: 'prop', name: 'tv' }, eraOf({ era: 'Y2K office' }), 'f', 'kitchen-home/tv'],
+  ['a flat TV in a retro office', { cat: 'prop', name: 'tv' }, eraOf({ era: 'retro office' }), 'f', 'kitchen-home/tv'],
+  ['the 42 cm two-hand crate as a hand box', { cat: 'handprop', name: 'box' }, 'modern', 'f', 'handprop/box'],
+  ['the 42 cm two-hand crate as a medieval hand box', { cat: 'handprop', name: 'box' }, 'period', 'f', 'handprop/box'],
+  ["rick's gothic oak door in medieval Japan", { cat: 'prop', name: 'door' }, eraOf({ era: 'Medieval Japan' }), 'f', 'hall/door'],
+  ["rick's gothic oak door in medieval China", { cat: 'prop', name: 'door' }, eraOf({ era: 'medieval China, a Song dynasty town' }), 'f', 'hall/door'],
+  ["rick's seismoscope jar as a generic jar", { cat: 'prop', name: 'jar' }, 'period', 'other', 'hall/jar'],
+  ["rick's bronze ball as a ball", { cat: 'prop', name: 'ball' }, 'period', 'other', 'hall/ball'],
+  ["rick's toad as a frog", { cat: 'prop', name: 'frog' }, 'period', 'other', 'hall/frog'],
+  ["rick's dragon head in another film", { cat: 'prop', name: 'gold dragon head' }, 'period', 'other', 'castle/dragon-head'],
+  ['a megaphone in a medieval film', { cat: 'handprop', name: 'megaphone' }, 'period', 'f', 'handprop/megaphone'],
+  ['a balloon in a medieval film', { cat: 'handprop', name: 'balloon' }, 'period', 'f', 'handprop/balloon'],
+  ['a modern bench in a period film', { cat: 'prop', name: 'bench' }, 'period', 'f', 'street/bench'],
+];
+
+test('review 3 wrong objects (#262, #264): each may be a candidate, each ends NOT HAVE after the check though every judge says yes', () => {
+  for (const [what, need, era, film, wrong] of WRONG) {
+    const L = lookup(need, LIVE, era, { film });
+    assert.ok(L.candidates.some(c => c.id === wrong), `${what}: ${wrong} is a candidate (the lookup only suggests)`);
+    const R = records(film, L.candidates.map(c => [need, c.id]));   // every candidate checked, every judge saying yes
+    const S = settle(need, L.candidates, { era, film }, R);
+    assert.ok(!(S.status === 'have' && S.via[0] === wrong), `${what}: ${wrong} is HAVE after the check`);
+    assert.ok(S.checked.find(c => c.id === wrong).state !== 'PASS', `${what}: ${wrong}'s check passed`);
+    // through the order sheet's resolve too
+    const r = resolve({ ...need, detail: [] }, LIVE, era, '', { film, records: R });
+    assert.ok(!(r.status === 'have' && r.via[0] === wrong), `${what}: resolve says ${r.status} ${r.via}`);
+  }
+});
+
+// the wrong codes that end HAVE when the candidates are settled this way (every candidate checked, every judge yes)
+const wrongHave = settleBy => WRONG.filter(([, need, era, film, wrong]) => { const L = lookup(need, LIVE, era, { film });
+  const S = settleBy(need, L.candidates, { era, film }, records(film, L.candidates.map(c => [need, c.id])));
+  return S.status === 'have' && S.via[0] === wrong; }).map(w => w[0]);
+const skip = (need, C) => ({ status: 'have', via: [C[0].id] });
+test('review 3 wrong objects: control, the same candidates with the check skipped are HAVE (must fail)', () => {
+  assert.deepEqual(wrongHave(settle), []);
+  const S = wrongHave(skip);
+  assert.ok(S.length >= WRONG.length - 4, `with the check skipped most of them are HAVE: ${S.length} of ${WRONG.length}`);
+  assert.throws(() => assert.deepEqual(S, []), { name: 'AssertionError' });
+  // a check that only asks the judges (cards blind to era, film and hands) lets the code-caught ones through
+  const blind = Object.fromEntries(Object.entries(CARDS).map(([k, c]) => [k, { ...c, era: [...ERAS], film: null, hands: 1 }]));
+  const judgesOnly = WRONG.filter(([, need, era, film, wrong]) => verdict(need, LIVE.find(p => p.id === wrong), { era: era || 'period', film, cards: blind }, shotRecord(film, need, wrong)).state === 'PASS');
+  assert.ok(judgesOnly.length > 0, 'without the card\'s era, film and hands the judges alone pass some of them');
+});
+
+test('the judges are the second layer: era and colour block, object blocks for a row found by its id\'s word or a described need', () => {
+  const tv = { cat: 'prop', name: 'tv' }, row = LIVE.find(p => p.id === 'kitchen-home/tv');
+  const ctx = { era: 'modern', film: 'f' };
+  assert.equal(verdict(tv, row, ctx, shotRecord('f', tv, row.id)).state, 'PASS', 'a card-named TV in a modern film, judges yes');
+  assert.equal(verdict(tv, row, ctx, null).state, 'UNMEASURED', 'no shot check yet: never HAVE');
+  for (const q of ['era', 'colour', 'size']) assert.equal(verdict(tv, row, ctx, shotRecord('f', tv, row.id, { [q]: 'no' })).state, 'FAIL', `${q} no blocks`);
+  // "the 90s office" read as modern by a phrase the code list missed still meets a judge asked the bible's own words
+  assert.equal(verdict(tv, row, ctx, shotRecord('f', tv, row.id, { era: 'no' })).state, 'FAIL', 'the era judge stops a flat TV the code let through');
+  assert.equal(verdict(tv, row, ctx, shotRecord('f', tv, row.id, { object: 'no' })).state, 'PASS', 'object is advisory for a card name (judge.mjs: it said no to the pendulum Kai passed)');
+  assert.equal(verdict({ ...tv, detail: ['a cracked tube television'] }, row, ctx, shotRecord('f', tv, row.id, { object: 'no' })).state, 'FAIL', 'a described need: object blocks');
+  const fence = { cat: 'prop', name: 'fence' }, frow = LIVE.find(p => p.id === 'outdoor/fence');
+  assert.equal(codeChecks(fence, frow, ctx).by, 'id', 'a bare fence is not on the rustic fence\'s card');
+  assert.equal(verdict(fence, frow, ctx, shotRecord('f', fence, frow.id, { object: 'no' })).state, 'FAIL', 'found by its id: the object judges block');
+  assert.equal(verdict(fence, frow, ctx, shotRecord('f', fence, frow.id, { object: 'unsure' })).state, 'UNMEASURED', 'no majority is never a pass');
+});
+
+test('a record counts only for its film, need and code, on the files it saw, from distinct judges; its verdict is derived, never read', () => {
+  const tv = { cat: 'prop', name: 'tv' }, row = LIVE.find(p => p.id === 'kitchen-home/tv'), ctx = { era: 'modern', film: 'f' };
+  const ok = shotRecord('f', tv, row.id);
+  assert.equal(verdict(tv, row, ctx, { ...ok, film: 'g' }).judge.state, 'UNMEASURED', 'another film\'s check');
+  assert.equal(verdict(tv, row, ctx, { ...ok, code: 'office/tv' }).judge.state, 'UNMEASURED', 'another code\'s check');
+  assert.equal(verdict({ cat: 'prop', name: 'television' }, row, ctx, ok).judge.state, 'UNMEASURED', 'another need\'s check');
+  const moved = shotRecord('f', tv, row.id); fs.appendFileSync(moved.dailies[0].file, 'changed');
+  assert.equal(verdict(tv, row, ctx, moved).judge.state, 'UNMEASURED', 'a still changed after the judges saw it');
+  const one = shotRecord('f', tv, row.id); one.reads = one.reads.map(r => ({ ...r, judge: 'same' }));
+  assert.equal(verdict(tv, row, ctx, one).judge.state, 'UNMEASURED', 'one judge three times');
+  const blind = shotRecord('f', tv, row.id); blind.reads = blind.reads.map(r => ({ ...r, frameSha256: 'f'.repeat(64) }));
+  assert.equal(verdict(tv, row, ctx, blind).judge.state, 'UNMEASURED', 'reads of another picture');
+  const stamped = { ...shotRecord('f', tv, row.id, { era: 'no' }), state: 'PASS', verdict: 'PASS' };
+  assert.equal(verdict(tv, row, ctx, stamped).state, 'FAIL', 'a stored PASS is not read');
+  const nopic = shotRecord('f', tv, row.id); fs.writeFileSync(nopic.dailies[0].file, 'x'); nopic.dailies[0].sha256 = crypto.createHash('sha256').update(fs.readFileSync(nopic.dailies[0].file)).digest('hex');
+  assert.equal(verdict(tv, row, ctx, nopic).judge.state, 'UNMEASURED', 'a still that is not a picture');
+});
+
+test('code layer: era from the card, held when the bible says neither; a film\'s own piece only in it; no card is never HAVE', () => {
+  const ctx = (era, film = 'f') => ({ era, film });
+  const goblet = { cat: 'prop', name: 'gold goblet' }, g = LIVE.find(p => p.id === 'castle/goblet');
+  assert.equal(codeChecks(goblet, g, ctx('period')).era.state, 'PASS');
+  assert.equal(codeChecks(goblet, g, ctx('modern')).era.state, 'FAIL');
+  assert.equal(codeChecks(goblet, g, ctx(null)).era.state, 'UNMEASURED', 'a held era is never a pass');
+  const head = { cat: 'prop', name: 'gold dragon head' }, h = LIVE.find(p => p.id === 'castle/dragon-head');
+  assert.equal(codeChecks(head, h, ctx('period', 'rick-remix')).film.state, 'PASS');
+  assert.equal(codeChecks(head, h, ctx('period', 'other')).film.state, 'FAIL');
+  const copy = { ...g, id: 'castle/goblet-copy' };
+  assert.equal(verdict(goblet, copy, ctx('period'), shotRecord('f', goblet, copy.id)).state, 'UNMEASURED', 'a row with no card, judges yes: still not HAVE');
+  assert.equal(verdict(goblet, g, ctx('period'), shotRecord('f', goblet, g.id)).state, 'PASS', 'its carded original passes');
+  // a code-measurable size: the need's real size (spec.mjs REAL_CM) against the catalog row's height
+  const torch = { cat: 'prop', name: 'wall torch' }, t = LIVE.find(p => p.id === 'hall/torch');
+  const tall = { ...t, size: [t.size[0], t.size[1], 3] };
+  assert.equal(codeChecks(torch, tall, ctx('period')).size.state, 'FAIL', 'a 3 m wall torch');
+  // an accepted station-5 asset was judged on its own film's dailies: HAVE there, never in another film
+  const acc = { id: 'accepted/rick-remix/M74-pendulum/pendulum.glb/v1', cat: 'prop', name: 'pendulum', era: 'period', accepted: 'x' };
+  const pend = { cat: 'prop', name: 'pendulum' };
+  assert.equal(resolve({ ...pend, detail: [] }, [acc], 'period', '', { film: 'rick-remix' }).status, 'have');
+  assert.equal(resolve({ ...pend, detail: [] }, [acc], 'period', '', { film: 'other' }).status, 'missing', 'another film: its film check fails');
+  assert.equal(resolve({ ...pend, detail: [] }, [acc], 'modern', '', { film: 'rick-remix' }).status, 'missing', 'its spec sheet\'s era only');
+});
+
+test('lookup: candidates best first (a card name before an id name, a fitting card first), never a code; review 1-2 near words are no candidates', () => {
+  const L = lookup({ cat: 'prop', name: 'jar' }, LIVE, 'modern', { film: 'f' });
+  assert.equal(L.state, 'CANDIDATE'); assert.equal(L.candidates[0].id, 'street/jar', 'the kitchen jar by its card name first');
+  assert.ok(L.candidates.findIndex(c => c.id === 'hall/jar') > 0, "rick's jar only by its id's word, after");
+  assert.equal(lookup({ cat: 'prop', name: 'the' }, LIVE, 'modern').state, 'NEW', 'a need with no name is no candidate');
+  for (const [cat, name] of [['prop', 'high chair'], ['prop', 'round table'], ['wardrobe', 'cap'], ['wardrobe', 'hat'], ['fx', 'beam'], ['prop', 'wooden wall'],
+    ['wardrobe', 'night dress'], ['set', 'rock'], ['set', 'hill'], ['fx', 'ray'], ['look', 'atmosphere'], ['look', 'haze'], ['look', 'mood']])
+    assert.ok(!lookup({ cat, name }, LIVE, 'modern', { film: 'f' }).candidates.some(c => c.id === 'kitchen-home/chair' || c.id === 'kitchen-home/table' || c.id.startsWith('wardrobe/hat-') || c.id === 'look/shafts' || c.id === 'fx/makeRays' || c.id === 'set/canyon-edge' || c.id === 'wardrobe/dress'), `${cat} ${name}`);
+  for (const t of ['tie', 'necktie', 'backpack', 'scarf', 'apron', 'police cap']) assert.ok(!lookup({ cat: 'prop', name: t }, LIVE, 'modern').candidates.some(c => c.id.startsWith('wardrobe/')), `a prop ${t} is never a garment`);
+  for (const w of ['key light', 'moonlight', 'moon', 'rim light']) assert.equal(lookup({ cat: 'light', name: w, generic: true }, LIVE, 'period').state, 'NEW', `generic ${w}: a light only by its card name`);
 });
 
 test('identity cards: every card is a live pantry row, well formed, and checked (a rejected row has no card)', () => {
@@ -49,104 +193,13 @@ test('identity cards: every card is a live pantry row, well formed, and checked 
     assert.ok(Array.isArray(c.era) && c.era.length && c.era.every(e => ERAS.includes(e)), `${id}: era`);
     assert.ok(Array.isArray(c.names) && (c.names.length || Object.keys(c.filmNames || {}).length) && c.names.every(n => typeof n === 'string' && key(n) && n === n.toLowerCase()), `${id}: names`);
     assert.ok(c.film === null || typeof c.film === 'string', `${id}: film`);
-    for (const [f, ns] of Object.entries(c.filmNames || {})) assert.ok(f && Array.isArray(ns) && ns.length && ns.every(n => key(n) && n === n.toLowerCase()), `${id}: filmNames ${f}`);
   }
   for (const id of [...Object.keys(J.rejected), ...J.noNames]) assert.ok(!(id in CARDS), `${id}: rejected, yet carded`);
   assert.ok(Object.keys(CARDS).length + Object.keys(J.rejected).length + J.noNames.length === LIVE.filter(p => !p.id.startsWith('accepted/')).length,
     'every live row was drafted and checked (carded, rejected or with no safe name)');
 });
 
-// #262 review 3 (independent probes on the live pantry): the name was right, the thing was not
-test('station 4 lookup: the review 3 cases stay new (a smartphone in a medieval film, a crate as a box, rick\'s jar in another film, an explainer ray, a mood word, a prop tie)', () => {
-  for (const h of ['phone', 'pad', 'megaphone', 'beaker']) assert.equal(code('handprop', h, 'period'), 'new', `a period film's ${h}`);
-  for (const era of ['modern', 'period']) assert.equal(code('handprop', 'box', era), 'new', 'a box is no 42 cm two-hand crate');
-  for (const p of ['jar', 'ball', 'frog', 'pendulum', 'iron rod', 'debris', 'carpet']) {
-    const c = code('prop', p, 'period');
-    assert.ok(c === 'new' || !CARDS[c]?.film, `${p} in another period film -> ${c}: one film's own piece`);
-    assert.ok(!(c === 'hall/jar' || c === 'hall/ball' || c === 'hall/frog' || c === 'hall/pendulum' || c === 'hall/iron-rod'), `${p} -> ${c}`);
-  }
-  for (const r of ['ray', 'sun ray', 'light ray', 'sunbeam', 'beam']) assert.notEqual(code('fx', r, 'modern'), 'fx/makeRays', `${r} is no explainer bounce`);
-  for (const w of ['atmosphere', 'mood', 'haze', 'air']) assert.equal(code('look', w, 'modern'), 'new', `look ${w}`);
-  assert.equal(code('prop', 'tie', 'modern'), 'new', 'a prop tie is never the wardrobe tie');
-  for (const t of ['tie', 'necktie', 'backpack', 'scarf', 'apron', 'police cap', 'hard hat']) assert.ok(!code('prop', t, 'modern').startsWith('wardrobe/'), `a prop ${t} is never a garment`);
-  // an accepted asset answers only in the film that ordered it (review 3: accepted/M74-pendulum, M46-carpet)
-  const acc = { id: 'accepted/rick-remix/M74-pendulum/pendulum.glb', cat: 'prop', name: 'pendulum', era: 'period', accepted: 'x' };
-  assert.equal(lookup({ cat: 'prop', name: 'pendulum' }, [acc], 'period', { film: 'rick-remix' }).code, acc.id, 'the film that ordered it');
-  assert.equal(lookup({ cat: 'prop', name: 'pendulum' }, [acc], 'period', { film: 'other' }).code, 'new', 'never another film');
-  assert.equal(lookup({ cat: 'prop', name: 'pendulum' }, [{ ...acc, id: 'accepted/M74-pendulum' }], 'period', { film: 'rick-remix' }).code, 'new', 'no film in its id: no card');
-  assert.equal(lookup({ cat: 'prop', name: 'pendulum' }, [acc], 'modern', { film: 'rick-remix' }).code, 'new', 'its spec sheet\'s era only (#264 review 1 mutant)');
-  // #264 review 1: a cross gravestone is not any grave, cut-stone castle rubble not any rubble
-  assert.equal(code('prop', 'grave', 'period'), 'new'); assert.equal(code('prop', 'rubble', 'period'), 'new');
-});
-
-// #264 review 2: the film's own description of a need may say it is another thing; no card reads it, so it is never a code
-test('station 4 lookup: a need the film describes is never a code; its candidates go back to look at', () => {
-  for (const [cat, name, detail, era] of [['prop', 'tv', ['a cracked tube television with rabbit ears'], 'modern'], ['prop', 'chair', ['electric chair'], 'modern'],
-    ['prop', 'safe', ['a bank vault door'], 'modern'], ['prop', 'stool', ['bar stool'], 'modern'], ['prop', 'crate', ['ammo crate'], 'modern'],
-    ['prop', 'backpack', ['jetpack'], 'modern'], ['prop', 'jar', ['specimen jar'], 'modern'], ['prop', 'mug', ['a hand-thrown clay mug'], 'modern'],
-    ['prop', 'book', ['leather-bound grimoire'], 'modern']]) {
-    const plain = lookup({ cat, name }, LIVE, era, { film: 'f' }), r = lookup({ cat, name, detail }, LIVE, era, { film: 'f' });
-    assert.notEqual(plain.code, 'new', `${name}: the bare name has a card (else this case proves nothing)`);
-    assert.equal(r.code, 'new', `${name}: ${detail}`); assert.deepEqual(r.candidates.map(p => p.id), plain.rows.map(p => p.id), `${name}: its candidates`);
-  }
-  assert.notEqual(lookup({ cat: 'look', name: 'contact shadow', detail: ['every figure touching the ground'], from: 'standard' }, LIVE, 'modern').code, 'new', "the order sheet's own standard need is no film description");
-  assert.equal(lookup({ cat: 'prop', name: 'tv', detail: ['  '] }, LIVE, 'modern').code, 'kitchen-home/tv', 'a blank detail says nothing');
-});
-
-test('station 4 lookup: review 1 and 2 probes stay new (a high chair, a rock, a cap, a beam, a wooden wall, a round table, a practical moon, no era)', () => {
-  for (const [cat, name, era] of [['prop', 'rock', 'period'], ['prop', 'hill', 'period'], ['prop', 'platform', 'modern'], ['prop', 'track', 'modern'],
-    ['prop', 'city', 'modern'], ['wardrobe', 'cap', 'modern'], ['wardrobe', 'hat', 'modern'], ['wardrobe', 'red cap', 'modern'],
-    ['fx', 'beam', 'modern'], ['fx', 'air', 'modern'], ['fx', 'shadow', 'modern'], ['fx', 'water', 'modern'], ['fx', 'dust', 'period'],
-    ['fx', 'bird', 'modern'], ['fx', 'glass', 'modern'], ['look', 'beam', null], ['set', 'hill', 'period'], ['set', 'rock', 'period'],
-    ['set', 'edge', 'period'], ['set', 'track', 'modern'], ['set', 'platform', 'modern'], ['set', 'city', 'modern'], ['set', 'roof', 'modern'],
-    ['prop', 'rail', 'modern'], ['prop', 'wooden wall', 'period'], ['prop', 'white wall', 'period'], ['prop', 'gold rod', 'period'],
-    ['prop', 'wooden rod', 'period'], ['handprop', 'black box', 'modern'], ['wardrobe', 'night dress', 'modern'], ['wardrobe', 'full dress', 'modern'],
-    ['wardrobe', 'morning coat', 'modern'], ['prop', 'round table', 'modern'], ['prop', 'hay', 'period'], ['set', 'night street', 'modern']])
-    assert.equal(code(cat, name, era), 'new', `${cat} ${name}`);
-  assert.notEqual(code('prop', 'high chair', 'modern'), 'kitchen-home/chair', 'a high chair is not a chair');
-  for (const w of ['moon', 'rim', 'key', 'daylight', 'fill']) assert.equal(code('light', `${w} light`, 'modern', 'f', { practical: w }), 'new', `a practical ${w} light is not the engine key`);
-  // #264 review 1: a generic light is a light row only by a name on its card (a cold moonlight is not the warm sun)
-  for (const w of ['key light', 'moonlight', 'moon', 'rim light', 'backlight', 'fill light']) assert.equal(code('light', w, 'period', 'f', { generic: true }), 'new', `generic ${w}`);
-  assert.equal(code('light', 'sunlight', 'modern', 'f', { generic: true }), CARDS['light/sun']?.names.includes('sunlight') ? 'light/sun' : 'new', 'sunlight by its card name');
-});
-
-test('station 4 lookup: control, a row with no card never says HAVE, whatever its name (must fail without the card rule)', () => {
-  const carded = LIVE.filter(p => CARDS[p.id]?.names.length && p.cat === 'prop' && CARDS[p.id].era.includes('modern') && !CARDS[p.id].film);
-  assert.ok(carded.length > 20, 'enough carded rows to copy');
-  for (const p of carded) {
-    const need = { cat: 'prop', name: CARDS[p.id].names[0] };
-    assert.equal(lookup(need, [p], 'modern').code, p.id, `${p.id} answers to its card`);
-    assert.equal(lookup(need, [{ ...p, id: `${p.id}-copy` }], 'modern').code, 'new', `${p.id}-copy has no card`);
-    assert.equal(lookup(need, [p], 'modern', { cards: {} }).code, 'new', `${p.id} with its card removed`);
-  }
-});
-
-// #262's lookup: the name an object answers to is its id's last part (the design review 3 rejected)
-const byId = (pantry) => n => { const name = key(n.name); const p = pantry.find(r => (r.cat === n.cat) && key(r.id.split('/').pop()) === name && (r.era === 'any' || r.era === n.era)); return p ? p.id : 'new'; };
-
-test('station 4 lookup: control, the planner, a name read from the id, no era and no film check each say HAVE wrongly (must fail)', () => {
-  const planner = score(n => G.controls.planner[`${n.topic}@${n.k}`] ?? 'new');
-  assert.ok(planner.falseHave.length > 0, 'the recorded planner picks (brazier light -> light/sun, teller screen -> computer screen)');
-  const ids = byId(LIVE);
-  assert.equal(ids({ cat: 'handprop', name: 'phone', era: 'period' }), 'handprop/phone', 'by id: a medieval smartphone');
-  assert.equal(ids({ cat: 'handprop', name: 'box', era: 'modern' }), 'handprop/box', 'by id: a crate for a box');
-  const anyEra = Object.fromEntries(Object.entries(CARDS).map(([k, c]) => [k, { ...c, era: [...ERAS] }]));
-  assert.ok(score(real(G.pantry, { cards: anyEra })).falseHave.length > 0, 'no era: a modern piece in a period film');
-  const noFilm = Object.fromEntries(Object.entries(CARDS).map(([k, c]) => [k, { ...c, film: null }]));
-  const filmed = Object.entries(CARDS).filter(([, c]) => c.film);
-  assert.ok(filmed.length > 0, 'some cards belong to one film');
-  const leaks = filmed.filter(([id, c]) => lookup({ cat: LIVE.find(p => p.id === id).cat, name: c.names[0] }, LIVE, c.era[0], { film: 'other-film', cards: noFilm }).code === id);
-  assert.ok(leaks.length > 0, 'no film check: one film\'s own piece answers another film');
-  for (const [id, c] of filmed) assert.notEqual(lookup({ cat: LIVE.find(p => p.id === id).cat, name: c.names[0] }, LIVE, c.era[0], { film: 'other-film' }).code, id, `${id} outside ${c.film}`);
-});
-
-test('station 4 lookup: control, a lookup that says new to everything has no false HAVE but finds nothing (must fail)', () => {
-  const R = score(() => 'new');
-  assert.deepEqual(R.falseHave, []);
-  assert.throws(() => assert.ok(R.found >= FOUND_FLOOR), { name: 'AssertionError' });
-});
-
-test('station 4 lookup: the gold pantry is still in the live pantry (it only grows) and every gold code is in it', () => {
+test('the gold pantry is still in the live pantry (it only grows) and every gold code is in it', () => {
   const live = new Map(LIVE.map(p => [p.id, p]));
   const gone = G.pantry.filter(p => !live.has(p.id) || live.get(p.id).cat !== p.cat || core(live.get(p.id).name).join() !== core(p.name).join());
   assert.deepEqual(gone.map(p => p.id), [], 'a gold pantry row left or changed: relabel the gold set');

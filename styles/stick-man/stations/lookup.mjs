@@ -1,30 +1,41 @@
-// Station 4 lookup: one need -> the pantry code that IS that thing, or 'new'. A wrong code puts a wrong object on screen
-// (a "false HAVE"); a missed one only orders a new item. #262 matched the need's name to the row's id word for word and
-// failed its third review with the right name on the wrong thing (a medieval film's "phone" got a smartphone, any "jar"
-// rick's bronze seismograph jar, "light ray" an explainer's bouncing beams). The name alone never says what a row is, so
-// a code comes only from the row's IDENTITY CARD (stations/identity.json): what it really is, the eras it fits, the exact
-// names it answers to, its size and hands, and the one film it belongs to, if any. One AI drafted every card from the
-// kit's own data and code, a second checked each one against the same evidence; a card either rejected is not there.
-//   - a row with no card is never a code (the pantry grows faster than cards: a new row is a miss, never a guess);
-//   - the need's whole name must be one of the card's names, word for word (plurals folded, 'a/an/the/of/and' left out),
-//     or one of its filmNames for the film asking (rick's storyboard calls rick's seismoscope jar "jar"; no other film does);
-//   - the row's cat must be one the need may be (CATS): a prop need is never a garment or a hand prop;
-//   - the film's era must be on the card (no era: only a card for every era);
-//   - a card with a film answers only in that film;
-//   - a light need, generic or practical, is a light row only by a name on its card (review 1 of #264: a cold moonlight
-//     was coded as the warm sun);
-//   - a need the film describes (a detail: "tv: a cracked tube television", "chair (electric chair)") is never a code: the
-//     detail may say it is another thing, and no card can read it; the rows its name reaches go back as candidates to look
-//     at (#264 review 2). Only a station-5 asset answers it: its spec sheet was written from this film's described line and
-//     its acceptance test checked it. The order sheet's own standard needs (contact shadow, atmosphere) carry no film detail;
-//   - a station-5 asset (accepted/<film>/<spec>/<file>) carries its own card: its spec sheet's name and era, in the film
-//     whose order line it was made for, nowhere else.
+// Station 4 lookup: one need -> the pantry rows that MAY be it, best first, as CANDIDATES. It never says HAVE.
+// Kai 02/12 (option B): the lookup only suggests; a candidate becomes HAVE only when the film's own shot check passes
+// (stations/shotcheck.mjs: the candidate beside kit figures in dailies, judged by stations/judge.mjs on colour, size and
+// era, which block, after the code checks of its identity card). #262 (a name read from the row's id) and #264 (the name
+// on a checked identity card) each failed their third review on a right name for a wrong thing; here both only propose.
+// A candidate is a row whose whole name is the need's, word for word (plurals folded, 'a/an/the/of/and' left out):
+//   - by 'card': one of the names on the row's identity card (stations/identity.json), or a filmName of the film asking;
+//   - by 'id' (#262): an object's code name ('kitchen-home/tv' -> "tv"), a garment's own name, a kit vocabulary row's
+//     listed NAMES; what the row really is stays unknown, so the shot check also asks the object question for it.
+// Rows of every era and film are proposed: era, film and size are the check's to decide, never the lookup's. The order:
+// a card name before an id name, then a row whose card fits the film's era and film before one that does not.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 
 export const IDENTITY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'identity.json');
 export const CATS = { prop: ['prop', 'set'], set: ['set'], wardrobe: ['wardrobe'], handprop: ['handprop'], fx: ['fx', 'look'], look: ['look'], light: ['light'] };
 export const ERAS = ['modern', 'period'];
 const DROP = new Set(['a', 'an', 'the', 'of', 'and']);
+const OBJECT = new Set(['prop', 'handprop']);
+// the names a kit vocabulary row answers to by id (#262); #262 review 3 struck 'atmosphere' and 'haze' (a mood word, not
+// the sun shafts) and 'ray' (fx/makeRays is an explainer's bouncing beams), so they are not here
+export const NAMES = {
+  'set/street': ['street', 'road', 'city street', 'pavement', 'empty street', 'quiet street', 'silent street', 'dark street', 'empty road', 'quiet road'],
+  'set/rail': ['railway', 'railway track', 'railway platform', 'train platform'],
+  'set/canyon-edge': ['canyon', 'canyon edge', 'cliff edge'],
+  'set/backdrop': ['skyline', 'city skyline'],
+  'look/shafts': ['light shaft'],
+  'look/contact': ['contact shadow'],
+  'fx/makeSmoke': ['smoke', 'smoke column', 'smoke plume'],
+  'fx/makeExplosion': ['explosion'],
+  'fx/makeCrack': ['crack'],
+  'fx/makeShatter': ['shattering glass', 'glass shatter'],
+  'fx/makeSparks': ['spark'],
+  'fx/makeSteam': ['steam'],
+  'fx/makeSplash': ['splash', 'water splash'],
+  'fx/makeShock': ['shockwave', 'shock wave'],
+  'fx/makeFlock': ['flock', 'bird flock', 'flock bird'],
+  'fx/makeShimmer': ['heat shimmer'],
+};
 
 // plural only: no synonym table (lib.mjs folds haystack into hay, mug into cup)
 const one = w => w.length > 4 && w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.length > 4 && /(ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2)
@@ -36,31 +47,37 @@ export const key = s => tokens(s).join(' ');
 let CARDS = null;
 export const loadCards = (f = IDENTITY) => JSON.parse(fs.readFileSync(f, 'utf8')).cards;
 const cardsOf = c => c || (CARDS ??= loadCards());
-// a station-5 row's own card: the film in its id, its spec sheet's name and era
-const acceptedCard = p => { const m = /^accepted\/([^/]+)\/[^/]+\/[^/]+$/.exec(p.id);
-  return m && ERAS.includes(p.era) ? { is: p.name, era: [p.era], names: [p.name], film: m[1] } : null; };
+// a station-5 row's own card: the film in its id (accepted/<film>/<sheet>/<asset>[/v<n>]), its spec sheet's name and era
+const acceptedCard = p => { const m = /^accepted\/([^/]+)\/[^/]+\/[^/]+(\/v\d+)?$/.exec(p.id);
+  return m && ERAS.includes(p.era) ? { is: p.name, era: [p.era], names: [p.name], size: null, hands: null, film: m[1] } : null; };
 export const cardOf = (p, cards) => p.id.startsWith('accepted/') ? acceptedCard(p) : cardsOf(cards)[p.id] || null;
+export const fitsEra = (card, era) => !!card && ERAS.includes(era) && card.era.includes(era);
+export const fitsFilm = (card, film) => !!card && (!card.film || card.film === film);
 
-export const fitsEra = (card, era) => era ? card.era.includes(era) : ERAS.every(e => card.era.includes(e));
-export const fitsFilm = (card, film) => !card.film || card.film === film;
 // the need's whole name and the cats it may be
 export function needName(need) {
   const name = need.cat === 'light' ? tokens(need.practical || need.name).filter(w => w !== 'light').join(' ') : key(need.name);
   return { name, cats: CATS[need.cat] || [] };
 }
-const namesIn = (card, film) => [...card.names, ...(film && card.filmNames?.[film] || [])];
-// every carded pantry row that answers to the need's whole name in this film, any era -> [{ row, card }]
-export function named(need, pantry, cards, film = null) {
-  const withCard = pantry.map(row => ({ row, card: cardOf(row, cards) })).filter(x => x.card);
-  const { name, cats } = needName(need); if (!name) return [];
-  return withCard.filter(({ row, card }) => cats.includes(row.cat) && namesIn(card, film).some(n => key(n) === name));
+export const cardNames = (card, film) => [...(card?.names || []), ...(film && card?.filmNames?.[film] || [])].map(key);
+// #262's names: what the row's id calls it
+export function idNames(p) {
+  if (OBJECT.has(p.cat)) return [key(p.id.startsWith('accepted/') ? p.name : p.id.split('/').pop())];
+  if (p.cat === 'wardrobe') return [key(p.name)];
+  return (NAMES[p.id] || []).map(key);
 }
-// the one code for a need in a film of this era -> { code, row, rows } | { code: 'new', other: [rows of another era or film] }
+// a need the film describes (a detail: "tv: a cracked tube television") may be another thing than its name says
 export const described = need => need.from !== 'standard' && (need.detail || []).some(d => String(d).trim());
+
+// one need -> { state: 'CANDIDATE' | 'NEW', candidates: [{ id, row, card, by: 'card' | 'id', fits }] }, best first
 export function lookup(need, pantry, era, { film = null, cards = null } = {}) {
-  const all = named(need, pantry, cards, film), fit = all.filter(x => fitsEra(x.card, era) && fitsFilm(x.card, film)).map(x => x.row);
-  if (fit.length && described(need)) { const own = fit.filter(p => p.id.startsWith('accepted/'));
-    if (!own.length) return { code: 'new', other: [], candidates: fit };
-    return { code: own[0].id, row: own[0], rows: own }; }
-  return fit.length ? { code: fit[0].id, row: fit[0], rows: fit } : { code: 'new', other: all.map(x => x.row) };
+  const { name, cats } = needName(need), out = [];
+  if (name) for (const row of pantry) {
+    if (!cats.includes(row.cat)) continue;
+    const card = cardOf(row, cards), by = cardNames(card, film).includes(name) ? 'card' : idNames(row).includes(name) ? 'id' : null;
+    if (by) out.push({ id: row.id, row, card, by, fits: fitsEra(card, era) && fitsFilm(card, film) });
+  }
+  const rank = c => (c.by === 'card' ? 0 : 2) + (c.fits ? 0 : 1);
+  out.sort((a, b) => rank(a) - rank(b));   // stable: pantry order inside a rank
+  return { state: out.length ? 'CANDIDATE' : 'NEW', candidates: out };
 }
