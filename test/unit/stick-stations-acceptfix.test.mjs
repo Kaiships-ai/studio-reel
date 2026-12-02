@@ -17,6 +17,7 @@ const { BUDGET } = await import('../../styles/stick-man/tools/gates/lib/propmeas
 const { FILES, looserOf, ledgerFaults, relock, current } = await import('../../styles/stick-man/tools/gates/ledger.mjs');
 const { BUILT } = await import('../../styles/stick-man/kit/props/built.js');
 const { setup, sha } = await import('./stick-stations-fixture.mjs');
+const { ROOT } = await import('../../styles/stick-man/stations/lib.mjs');
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), FX = path.join(REPO, 'test/fixtures/accept-close');
 // colour is measured with ffmpeg (judge.mjs topHue); the checks runner has none, as in stick-stations-judge.test.mjs
@@ -83,6 +84,14 @@ test('close-up: accept reads close.jpg from the dailies for the colour; a wrong-
   assert.equal(c('colour').state, 'PASS'); assert.equal(c('object').state, 'PASS'); assert.equal(V.state, 'PASS', JSON.stringify(V.checks));
   const wideSha = sha(path.join(S.dailies, 'strip.jpg')), closeSha = sha(path.join(S.dailies, 'close.jpg'));
   assert.equal(V.reads.length, 3); assert.equal((await loadPantry({ added: S.pantry })).filter(r => r.id === V.id).length, 1, 'the kept close-up reads count again in the pantry');
+  // controls (review 2): passed() holds a kept verdict to the same rule; a kept read that drops its wide still, or was read on
+  // the wide strip, re-hashed into its pantry row, is not counted
+  const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items.find(i => i.id === V.id), vf = path.resolve(ROOT, row.accepted), K = fs.readFileSync(vf, 'utf8');
+  assert.ok(passed(row, S.store));
+  for (const [why, edit] of [['kept reads without the wide still', r => ({ ...r, wideSha256: undefined })], ['kept reads on the wide strip', r => ({ ...r, frameSha256: r.wideSha256 })]]) {
+    const k = JSON.parse(K); k.reads = k.reads.map(edit); fs.writeFileSync(vf, JSON.stringify(k));
+    assert.equal(passed({ ...row, sha256: sha(vf) }, S.store), null, why); }
+  fs.writeFileSync(vf, K);
   // controls (review 1): a read on the wide strip, or one that does not name the wide strip, never counts once there is a close-up
   for (const [why, o] of [['read on the wide strip', { frameSha256: wideSha, wideSha256: wideSha }], ['no wide picture named', { frameSha256: closeSha, wideSha256: undefined }],
     ['another wide picture', { frameSha256: closeSha, wideSha256: sha(S.frame) }]])
@@ -106,6 +115,14 @@ test('code-built: accepted from the kit build (triangles, real size, licence), t
   assert.equal(passed(row, S.store, { 'castle/goblet': { ...now, G: { ...now.G, geometry: 'f'.repeat(64) } } }), null, 'the kit builds other geometry: not counted');
   assert.equal(passed(row, S.store, { 'castle/goblet': { ...now, G: { ...now.G, tris: 6001 } } }), null, 'the kit build grew over the sheet budget: not counted');
   assert.ok(passed(row, S.store, await builtMeasures([row])), 'builtMeasures: what the store test hands passed()');
+  // controls (review 2): the kit build now paints a map from outside, or stands off the sheet's height
+  assert.equal(passed(row, S.store, { 'castle/goblet': { ...now, outside: 1 } }), null, 'a map from outside: not counted');
+  assert.equal(passed(row, S.store, { 'castle/goblet': { ...now, G: { ...now.G, height: 2, size: [now.G.size[0], 2, now.G.size[2]] } } }), null, 'a 2 m goblet: not counted');
+  // a .glb verdict whose file check reads N/A (only a code-built prop has no file to weigh) is not counted
+  const G = setup(), VG = await accept(G, { asset: G.asset, reads: G.reads(['yes', 'yes', 'yes']) }); assert.equal(VG.state, 'PASS');
+  const grow = JSON.parse(fs.readFileSync(G.pantry, 'utf8')).items[0], gf = path.resolve(ROOT, grow.accepted), KG = JSON.parse(fs.readFileSync(gf, 'utf8'));
+  assert.ok(passed(grow, G.store)); KG.checks.find(c => c.name === 'file').state = 'N/A'; fs.writeFileSync(gf, JSON.stringify(KG));
+  assert.equal(passed({ ...grow, sha256: sha(gf) }, G.store), null, 'file N/A on a .glb row');
 });
 
 test('code-built: controls, an unknown prop, a budget it is over, a map from outside and a size off the sheet never pass', async () => {
