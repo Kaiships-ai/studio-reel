@@ -64,7 +64,7 @@ export const BACKDROP = new Set('moon sun mountain farm field city rooftop roof 
 export const BUDGET = { small: 800, furniture: 3000, large: 5000, fileKB: 400 };
 export const LICENCES = ['CC0 1.0', 'own'];
 export const BLIND_TARGET = 6;   // set3's bar was > 5/10 with rick; an asset beside a figure must clear it
-const SIZED = new Set(['prop', 'handprop']);
+export const SIZED = new Set(['prop', 'handprop']);
 const sized = l => SIZED.has(l.cat) && !(core(l.name).some(w => BACKDROP.has(w)) && !sizeOf(l.name));
 
 export function sizeOf(name) {
