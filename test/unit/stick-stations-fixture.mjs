@@ -27,7 +27,7 @@ export function box(file, h, w = 0.08) {
 }
 export function setup() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'stations-accept-'));
-  for (const s of ['specs', 'refs', 'cc0/goblet', 'dailies', 'store']) fs.mkdirSync(path.join(d, s), { recursive: true });
+  for (const s of ['specs', 'refs', 'cc0/goblet', 'dailies', 'accepted']) fs.mkdirSync(path.join(d, s), { recursive: true });
   png(path.join(d, 'refs/S2_m.jpg'), 72, 128, 90); png(path.join(d, 'frame.png'), 72, 128, 140); png(path.join(d, 'dailies/still-0.png'), 72, 128, 150);
   const asset = path.join(d, 'cc0/goblet/goblet.gltf'); box(asset, 0.2);
   const lic = rows => fs.writeFileSync(path.join(d, 'cc0/LICENSES.json'), JSON.stringify({ items: rows }));
@@ -40,5 +40,5 @@ export function setup() {
   // reads from distinct judges, each naming the frame and the reference it saw; o overrides fields of every read
   const reads = (s, o = {}) => { const f = path.join(d, `blind-${s.join('-')}-${Math.random().toString(36).slice(2, 7)}.json`);
     fs.writeFileSync(f, JSON.stringify({ reads: s.map((score, i) => ({ judge: `j${i + 1}`, score, frameSha256: sha(frame), refSha256: sha(ref), ...o })) })); return f; };
-  return { d, spec, sf, reads, lic, pantry: path.join(d, 'pantry.json'), store: path.join(d, 'store'), asset, frame, ref, dailies: path.join(d, 'dailies') };
+  return { d, spec, sf, reads, lic, pantry: path.join(d, 'pantry.json'), store: path.join(d, 'accepted'), asset, frame, ref, dailies: path.join(d, 'dailies') };
 }

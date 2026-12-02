@@ -12,7 +12,7 @@ const { loadPantry } = await import('../../styles/stick-man/stations/pantry.mjs'
 const { ROOT } = await import('../../styles/stick-man/stations/lib.mjs');
 const { box, setup, sha } = await import('./stick-stations-fixture.mjs');
 const ST = path.join(ROOT, 'styles/stick-man/stations');
-const accept = (sf, o) => { const d = path.dirname(path.dirname(sf)); return acceptAt(sf, { dailies: path.join(d, 'dailies'), store: path.join(d, 'store'), ...o }); };
+const accept = (sf, o) => { const d = path.dirname(path.dirname(sf)); return acceptAt(sf, { dailies: path.join(d, 'dailies'), store: path.join(d, 'accepted'), ...o }); };
 const R = (S, o = {}) => accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, ...o });
 const check = (V, name) => V.checks.find(c => c.name === name)?.state;
 const accepted = async S => (await loadPantry({ added: S.pantry })).filter(r => r.id.startsWith('accepted/'));

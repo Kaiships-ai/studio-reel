@@ -10,11 +10,12 @@
 // the verdict is PASS only when every check passed. Not a sheet ({}, not JSON) is UNMEASURED (exit 2).
 import fs from 'node:fs'; import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ROOT, KIT, HERE, readJson, sha256, imageSize } from './lib.mjs';
-import { ADDED, acceptedId, countReads } from './pantry.mjs';
+import { ROOT, KIT, readJson, sha256, imageSize } from './lib.mjs';
+import { ADDED, STORE, acceptedId, countReads } from './pantry.mjs';
+export { STORE };
 import { validateSpec, SIZED } from './spec.mjs';
 
-export const STORE = path.join(HERE, 'accepted');
+
 
 // ---- glTF: bounds (Y up, metres) and triangles, from the file alone
 const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
@@ -25,12 +26,12 @@ function trs(n) {
     2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1];
 }
 export function readGltf(file) {
-  let J, bytes = fs.statSync(file).size; const missing = [];
+  let J, bytes = fs.statSync(file).size; const missing = [], external = [];
   if (file.endsWith('.glb')) { const b = fs.readFileSync(file), len = b.readUInt32LE(12); J = JSON.parse(b.subarray(20, 20 + len).toString('utf8')); }
   else J = readJson(file);
   // every buffer or image the file names outside itself counts toward its size; one that is not there is a broken asset
   for (const x of [...(J.buffers || []), ...(J.images || [])]) if (x.uri && !x.uri.startsWith('data:')) {
-    const f = path.resolve(path.dirname(file), decodeURIComponent(x.uri)); if (fs.existsSync(f)) bytes += fs.statSync(f).size; else missing.push(x.uri); }
+    const f = path.resolve(path.dirname(file), decodeURIComponent(x.uri)); external.push(x.uri); if (fs.existsSync(f)) bytes += fs.statSync(f).size; else missing.push(x.uri); }
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; let tris = 0;
   const walk = (i, M) => { const n = J.nodes[i], W = mul(M, trs(n));
     if (n.mesh != null) for (const p of J.meshes[n.mesh].primitives) {
@@ -42,7 +43,7 @@ export function readGltf(file) {
     for (const c of n.children || []) walk(c, W); };
   const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   for (const r of (J.scenes?.[J.scene || 0]?.nodes) || J.nodes.map((_, i) => i)) walk(r, I);
-  return { size: hi.map((h, k) => +(h - lo[k]).toFixed(4)), height: +(hi[1] - lo[1]).toFixed(4), tris: Math.round(tris), bytes, missing };
+  return { size: hi.map((h, k) => +(h - lo[k]).toFixed(4)), height: +(hi[1] - lo[1]).toFixed(4), tris: Math.round(tris), bytes, missing, external };
 }
 // the licence row a pack keeps next to its models (LICENSES.json items[{ id, sha256, licence, source_url }]), searched up
 // from the asset. A row is the asset's only when it names the file's sha256: a name, a near name or a folder is another file.
@@ -89,6 +90,7 @@ export async function accept(specFile, o = {}) {
   if (!there) add('asset', 'UNMEASURED', o.asset || null, 'a built or found file');
   let G = null; if (there && /\.(glb|gltf)$/.test(asset)) { try { G = readGltf(asset); } catch (e) { add('asset', 'FAIL', String(e.message).slice(0, 120), 'a readable glTF'); } }
   if (G?.missing.length) add('asset', 'FAIL', G.missing, 'every buffer and image the file names');
+  else if (G?.external.length) add('asset', 'FAIL', G.external, 'one file: a .glb or a .gltf with its data embedded, so the kept copy is the whole asset');
   // the sheet itself: an incomplete sheet never accepts anything
   const bad = validateSpec(spec, filmDir);
   if (bad.length) add('spec', 'FAIL', bad, 'a complete spec sheet (spec.mjs validateSpec)');

@@ -65,17 +65,17 @@ test('a changed asset is a new version beside the old one; the old version and i
   assert.deepEqual(ids, [V1.id, V2.id], 'both versions count: each is backed by its own kept files');
   // a hand-edited kept verdict no longer matches its row's sha256: the row stops counting
   fs.writeFileSync(v1, bytes.toString().replace('"PASS"', '"PASS" '));
-  assert.equal(passed(JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0]), null, 'an edited verdict');
+  assert.equal(passed(JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], S.store), null, 'an edited verdict');
 });
 
 test('a row whose kit source changed since it was accepted stops counting: re-accept makes the next version', async () => {
   const S = setup(), src = path.join(S.d, 'props.js'); fs.writeFileSync(src, 'export const goblet = 1;\n');
   const V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, dailies: S.dailies, store: S.store, source: src });
   assert.equal(V.state, 'PASS'); const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0];
-  assert.ok(passed(row)); fs.appendFileSync(src, '// edited\n');
-  assert.equal(passed(row), null, 'the source the asset came from changed');
+  assert.ok(passed(row, S.store)); fs.appendFileSync(src, '// edited\n');
+  assert.equal(passed(row, S.store), null, 'the source the asset came from changed');
   const V2 = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: S.pantry, dailies: S.dailies, store: S.store, source: src });
-  assert.match(V2.id, /\/v2$/); assert.ok(passed(JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[1]));
+  assert.match(V2.id, /\/v2$/); assert.ok(passed(JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[1], S.store));
 });
 
 test('review 1 of #263: a kept verdict edited by hand and re-hashed into its row never counts', async () => {
@@ -83,7 +83,7 @@ test('review 1 of #263: a kept verdict edited by hand and re-hashed into its row
   assert.equal(V.state, 'PASS');
   const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted), K = JSON.parse(fs.readFileSync(vf, 'utf8'));
   const forge = (edit, rowEdit = r => r) => { const k = structuredClone(K); edit(k); const f = path.join(path.dirname(vf), 'verdict.json'); fs.writeFileSync(f, JSON.stringify(k));
-    const r = rowEdit({ ...row, sha256: sha(f) }); const ok = passed(r); fs.writeFileSync(vf, JSON.stringify(K, null, 1) + '\n'); return ok; };
+    const r = rowEdit({ ...row, sha256: sha(f) }); const ok = passed(r, S.store); fs.writeFileSync(vf, JSON.stringify(K, null, 1) + '\n'); return ok; };
   assert.ok(forge(() => {}), 'the control: the same verdict re-hashed counts');
   const loose = path.relative(ROOT, S.asset);
   const cases = {
@@ -98,8 +98,28 @@ test('review 1 of #263: a kept verdict edited by hand and re-hashed into its row
     'one read more than 2 under the bar, the mean still over it': k => { k.reads = k.reads.map((r, i) => ({ ...r, score: [10, 10, 3][i] })); },
     'no dailies': k => { k.dailies = []; },
     'no references': k => { k.refs = []; },
+    'state not PASS': k => { k.state = 'FAIL'; },
+    'the verdict names another id': k => { k.id = 'accepted/x/M09/goblet.gltf/v1'; },
+    'a failed check the sheet does not list': k => { k.checks.push({ name: 'spec', state: 'FAIL' }); },
   };
   for (const [what, edit] of Object.entries(cases)) assert.equal(forge(edit), null, what);
   assert.equal(forge(k => { k.asset = { file: loose, sha256: sha(S.asset) }; }, r => ({ ...r, file: loose })), null, 'an asset outside its kept folder');
   assert.equal(forge(k => { k.id = 'accepted/x/M09/goblet.gltf/v1'; }, r => ({ ...r, id: 'accepted/x/M09/goblet.gltf/v1' })), null, 'an id that is not its folder');
 });
+
+test('review 2 of #263: evidence kept anywhere but the store never counts, and a glTF with outside buffers is refused', async () => {
+  const S = setup(), elsewhere = path.join(S.d, 'docs-store');
+  const V = await accept(S.sf, { asset: S.asset, frame: S.frame, blind: S.reads([7, 7, 7]), pantry: path.join(S.d, 'p2.json'), dailies: S.dailies, store: elsewhere });
+  assert.equal(V.state, 'PASS');
+  const row = JSON.parse(fs.readFileSync(path.join(S.d, 'p2.json'), 'utf8')).items[0];
+  assert.ok(passed(row, elsewhere), 'the control: counted against its own store');
+  assert.equal(passed(row, S.store), null, 'kept outside the store the pantry and CI read');
+  assert.equal(passed(row), null, 'kept outside stations/accepted/');
+  const T = setup(), J = JSON.parse(fs.readFileSync(T.asset, 'utf8')), bin = Buffer.from(J.buffers[0].uri.split(',')[1], 'base64');
+  fs.writeFileSync(path.join(path.dirname(T.asset), 'goblet.bin'), bin); J.buffers[0].uri = 'goblet.bin'; fs.writeFileSync(T.asset, JSON.stringify(J));
+  T.lic([{ id: 'goblet', sha256: sha(T.asset), licence: 'CC0 1.0' }]);
+  const W = await accept(T.sf, { asset: T.asset, frame: T.frame, blind: T.reads([7, 7, 7]), pantry: T.pantry, dailies: T.dailies, store: T.store });
+  assert.equal(W.checks.find(c => c.name === 'asset')?.state, 'FAIL', 'its geometry lives in goblet.bin, which a kept .gltf would not carry');
+  assert.equal(fs.existsSync(T.pantry), false);
+});
+

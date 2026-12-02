@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { KIT, HERE, ROOT, readJson, words, core, sha256 } from './lib.mjs';
 
 export const ADDED = path.join(HERE, 'pantry.json');
+export const STORE = path.join(HERE, 'accepted');
 // the catalog's places are today's rooms and streets; a few pieces fit any era
 const ERA_ANY = new Set(['street/candles', 'street/candle-jar', 'street/jar', 'misc/crate', 'misc/book', 'misc/books', 'street/flowers',
   'street/bouquet', 'supermarket/wicker-basket-2', 'lab/jars', 'kitchen-home/fruit-crate', 'supermarket/crate-of-tomatoes']);
@@ -31,14 +32,16 @@ const kept = e => e && typeof e.file === 'string' && typeof e.sha256 === 'string
 // the row's id and file, and every file it names (asset, sheet, style frame, dailies, references, the kit source the asset
 // came from) is there with its sha256; the licence row names the asset's sha256; the reads come from distinct judges on
 // that frame and those references. What the row is (name, cat, era, words) comes from the kept sheet -> row | null
-export function passed(a) {
+// store: the folder kept versions must sit in (stations/accepted/ beside stations/pantry.json)
+export function passed(a, store = STORE) {
   const f = typeof a.accepted === 'string' && path.resolve(ROOT, a.accepted);
   if (!f || !fs.existsSync(f) || typeof a.sha256 !== 'string' || sha256(f) !== a.sha256) return null;
   let V, S; try { V = readJson(f); } catch { return null; }
   if (V.v !== 2 || V.state !== 'PASS' || V.id !== a.id || V.asset?.file !== a.file) return null;
   // every kept file sits in this version's own folder, and the folder is the id's film/sheet/asset/v<n>
   const dir = path.dirname(f), inside = e => !!e && typeof e.file === 'string' && path.resolve(ROOT, e.file).startsWith(dir + path.sep);
-  if (!a.id.startsWith('accepted/') || !dir.endsWith(path.sep + a.id.slice('accepted/'.length).split('/').join(path.sep))) return null;
+  // the version folder is the store's <film>/<sheet>/<asset>/v<n> of the row's id: evidence anywhere else is outside the CI store check
+  if (!a.id.startsWith('accepted/') || dir !== path.join(path.resolve(store), ...a.id.slice('accepted/'.length).split('/'))) return null;
   const files = [V.asset, V.specCopy, V.styleFrame, ...(V.dailies || []), ...(V.refs || []), ...(V.doctor ? [V.doctor] : [])];
   if (!files.every(e => inside(e) && kept(e)) || !V.dailies?.length || !V.refs?.length) return null;
   if (V.source && !kept(V.source)) return null;   // the kit code it was exported from changed: re-accept, a new version
@@ -130,6 +133,6 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   if (cast.includes('export function contactTex')) rows.push({ id: 'look/contact', cat: 'look', name: 'contact shadow blob', words: words('contact shadow'), era: 'any', accepted: null, from: 'engine/cast.js contactTex' });
   if (look.includes('castShadow = true')) rows.push({ id: 'light/sun', cat: 'light', name: 'key light with shadow', words: words('key fill sun moon moonlight daylight backlight rim top front light'), era: 'any', accepted: 'engine/look.js', from: 'engine/look.js sun' });
   // station 5: every asset accept.mjs passed
-  if (fs.existsSync(added)) for (const a of readJson(added).items) { const r = passed(a); if (r && !rows.some(x => x.id === r.id)) rows.push({ ...r, from: path.relative(KIT, added) }); }
+  if (fs.existsSync(added)) for (const a of readJson(added).items) { const r = passed(a, path.join(path.dirname(added), 'accepted')); if (r && !rows.some(x => x.id === r.id)) rows.push({ ...r, from: path.relative(KIT, added) }); }
   return rows;
 }

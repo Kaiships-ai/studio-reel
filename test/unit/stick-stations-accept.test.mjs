@@ -14,7 +14,7 @@ const { SIZE_TOL } = await import('../../styles/stick-man/kit/props/sizes.js');
 const { ROOT } = await import('../../styles/stick-man/stations/lib.mjs');
 const { box, setup, sha } = await import('./stick-stations-fixture.mjs');
 // every run keeps its evidence in the film's own temp store and reads the film's dailies, never the repo's store
-const accept = (sf, o) => { const d = path.dirname(path.dirname(sf)); return acceptAt(sf, { dailies: path.join(d, 'dailies'), store: path.join(d, 'store'), ...o }); };
+const accept = (sf, o) => { const d = path.dirname(path.dirname(sf)); return acceptAt(sf, { dailies: path.join(d, 'dailies'), store: path.join(d, 'accepted'), ...o }); };
 
 test('spec sheet: refs, real size, palette, budget, licence, blind target', () => {
   const { spec, d } = setup();
@@ -125,7 +125,7 @@ test('pantry only grows: a failed re-run, a second asset or a second film never 
   await R(S, { asset: a2 });
   assert.equal((await ids(S)).length, 2, 'a second asset for the same sheet is a second row');
   assert.deepEqual(pantryGrows(before, JSON.parse(fs.readFileSync(S.pantry, 'utf8'))), []);
-  const T = setup(); await R(T, { pantry: S.pantry });
+  const T = setup(); await R(T, { pantry: S.pantry, store: S.store });
   assert.equal((await ids(S)).length, 3, "another film's M01-goblet never collides");
   // controls: a removed or changed row fails the grow check
   assert.deepEqual(pantryGrows(before, { items: [] }), [`${id} removed`]);
@@ -135,13 +135,13 @@ test('pantry only grows: a failed re-run, a second asset or a second film never 
 test('pantry: a row counts only through its own PASS verdict, and what it is comes from its spec sheet', async () => {
   const S = setup(); await R(S);
   const P = JSON.parse(fs.readFileSync(S.pantry, 'utf8')), row = P.items[0];
-  assert.ok(passed(row));
-  assert.equal(passed({ ...row, id: 'accepted/x/M09-dragon/goblet.gltf' }), null, 'a borrowed verdict under another id');
-  assert.equal(passed({ ...row, file: 'other.glb' }), null, 'a verdict for another file');
-  assert.equal(passed({ ...row, accepted: 'nowhere.json' }), null, 'no verdict file');
+  assert.ok(passed(row, S.store));
+  assert.equal(passed({ ...row, id: 'accepted/x/M09-dragon/goblet.gltf' }, S.store), null, 'a borrowed verdict under another id');
+  assert.equal(passed({ ...row, file: 'other.glb' }, S.store), null, 'a verdict for another file');
+  assert.equal(passed({ ...row, accepted: 'nowhere.json' }, S.store), null, 'no verdict file');
   const V = JSON.parse(fs.readFileSync(path.resolve(ROOT, row.accepted), 'utf8'));
   const bad = path.join(S.d, 'bad.json'); fs.writeFileSync(bad, JSON.stringify({ ...V, state: 'FAIL' }));
-  assert.equal(passed({ ...row, accepted: path.relative(ROOT, bad) }), null, 'a verdict that is not PASS');
+  assert.equal(passed({ ...row, accepted: path.relative(ROOT, bad) }, S.store), null, 'a verdict that is not PASS');
   fs.writeFileSync(S.pantry, JSON.stringify({ items: [{ ...row, name: 'dragon head', words: ['dragon', 'head'], era: 'any' }, row] }));
   const rows = (await loadPantry({ added: S.pantry })).filter(r => r.id === row.id);
   assert.equal(rows.length, 1, 'a duplicate row counts once');
