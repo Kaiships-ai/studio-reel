@@ -14,9 +14,13 @@ const WF = join(ROOT, '.github', 'workflows');
 const read = f => readFileSync(join(WF, f), 'utf8');
 const section = (y, key) => (y.match(new RegExp(`^  ${key}:\\n((?:    .*\\n|\\s*\\n)*)`, 'm')) || [])[1] || '';
 
-test('install.yml: PRs are path-filtered, no branch pushes, five machines only when FULL', () => {
+test('install.yml: no paths filter (`changes` is required), no branch pushes, five machines only when FULL', () => {
   const y = read('install.yml');
-  assert.match(section(y, 'pull_request'), /paths:/, 'install.yml pull_request needs a paths: filter');
+  assert.doesNotMatch(section(y, 'pull_request'), /paths(-ignore)?:/, 'install.yml pull_request must have no paths filter: the required check `changes` would never report on a PR that touches none of them');
+  assert.match(y, /^  changes:\n/m, 'install.yml keeps the `changes` job that main requires');
+  const jobs = y.slice(y.indexOf('\njobs:')).split(/\n  (?=[\w-]+:\n)/).slice(1).map(b => b.split(':')[0]);
+  for (const j of jobs.filter(j => j !== 'changes')) assert.match(y, new RegExp(`\\n  ${j}:\\n    needs: \\[changes\\]`), `install.yml job ${j} must wait on \`changes\` (only that job runs on every PR)`);
+  assert.match(y, /clean-install:\n    needs: \[changes\]\n    if: needs\.changes\.outputs\.run == 'true'/, 'install legs run only when `changes` decides so');
   assert.doesNotMatch(section(y, 'push'), /branches:/, 'install.yml must not run on branch pushes (tags only)');
   assert.match(y, /cancel-in-progress: true/);
   for (const line of y.split('\n').filter(l => /windows-|macos-/.test(l) && /m=/.test(l)))
@@ -26,7 +30,7 @@ test('install.yml: PRs are path-filtered, no branch pushes, five machines only w
 test('only checks.yml runs on every PR, and only on Linux', () => {
   for (const f of readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
     const y = read(f), pr = section(y.replace(/^on:\n/m, ''), 'pull_request');
-    if (!/^\s*pull_request:/m.test(y) || /paths:/.test(pr)) continue;
+    if (!/^\s*pull_request:/m.test(y) || /paths:/.test(pr) || f === 'install.yml') continue; // install.yml: only its cheap `changes` job runs on every PR, the legs are gated by it
     assert.equal(f, 'checks.yml', `${f} runs on every PR: add a paths: filter or move the job into checks.yml`);
     assert.doesNotMatch(y, /runs-on:.*(windows|macos)/, 'checks.yml must stay on Linux');
   }
@@ -135,8 +139,9 @@ test('checks.yml runs the fast tier with its budget, and the heavy files on Linu
   assert.equal(heavy.match(new RegExp(`--shard \\$\\{\\{ matrix\\.leg \\}\\}/${HEAVY.shards}`, 'g')).length, 2);
   assert.match(y, /schedule:\n\s+- cron:/, 'every heavy file nightly on main');
   assert.match(section(y.replace(/^on:\n/m, ''), 'pull_request'), /types: \[[^\]]*labeled/, 'a label reruns the checks');
-  assert.equal(heavy.match(/ALL: \$\{\{ github\.event_name != 'pull_request' \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'heavy-all'\) \}\}/g).length, 2);
-  assert.equal(heavy.match(/\[ "\$ALL" = true \] && echo --all \|\| echo --base "origin\/\$\{\{ github\.base_ref \}\}"/g).length, 2);
+  assert.equal(heavy.match(/ALL: \$\{\{ \(github\.event_name != 'pull_request' && github\.event_name != 'merge_group'\) \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'heavy-all'\) \}\}/g).length, 2, 'a merge-queue run picks heavy files by its diff, like a PR');
+  assert.equal(heavy.match(/BASE: \$\{\{ github\.base_ref \|\| github\.event\.merge_group\.base_ref \}\}/g).length, 2, 'merge_group has no base_ref: the base comes from the event');
+  assert.equal(heavy.match(/\[ "\$ALL" = true \] && echo --all \|\| echo --base "origin\/\$\{BASE#refs\/heads\/\}"/g).length, 2);
 });
 
 test('no workflow line is a plain YAML value holding ": " (GitHub then drops the whole workflow and no check runs, 28/11)', () => {

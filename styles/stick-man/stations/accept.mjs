@@ -17,7 +17,7 @@ import { ROOT, KIT, readJson, sha256, imageSize } from './lib.mjs';
 import { ADDED, STORE, acceptedId, countReads } from './pantry.mjs';
 export { STORE };
 import { validateSpec, SIZED } from './spec.mjs';
-import { askObject, objectVerdict, colourCheck, askPair, lookVerdict, pairOutcome } from './judge.mjs';
+import { askObject, objectVerdict, colourCheck, askPair, lookVerdict, pairOutcome, sizeCheck } from './judge.mjs';
 
 
 
@@ -99,9 +99,8 @@ export async function accept(specFile, o = {}) {
   const none = !sized || spec.size?.applies === false;
   if (!A.height) add('height', none && spec.size?.applies === false ? 'N/A' : 'UNMEASURED', null, spec.size?.why || 'a real height on the sheet');
   else if (!G) add('height', 'UNMEASURED', null, A.height.pass);
-  else { const cm = G.height * 100; add('height', cm >= A.height.pass[0] && cm <= A.height.pass[1] ? 'PASS' : 'FAIL', +cm.toFixed(1), A.height.pass); }
-  // a flat piece's height is its thickness, blind to a rug at half size: a sheet with a width holds the narrower side too
-  if (A.width && G) { const w = Math.min(G.size[0], G.size[2]) * 100; add('width', w >= A.width.pass[0] && w <= A.width.pass[1] ? 'PASS' : 'FAIL', +w.toFixed(1), A.width.pass); }
+  // height, and for a flat piece (its height is its thickness, blind to a rug at half size) the narrower side: judge.mjs sizeCheck
+  if (G) for (const c of sizeCheck(spec, G)) if (c.name === 'height' || c.name === 'width') add(c.name, c.state, c.value, c.want);
   if (!spec.budget) add('budget', !sized ? 'N/A' : 'UNMEASURED', null, !sized ? `a ${spec.cat} has no load budget` : 'a load budget on the sheet');
   else if (!G) add('budget', 'UNMEASURED', null, spec.budget);
   else { add('triangles', G.tris <= spec.budget.tris ? 'PASS' : 'FAIL', G.tris, `<= ${spec.budget.tris} (${spec.budget.class})`); add('file', G.bytes <= spec.budget.fileKB * 1024 ? 'PASS' : 'FAIL', `${(G.bytes / 1024).toFixed(0)} KB`, `<= ${spec.budget.fileKB} KB`); }

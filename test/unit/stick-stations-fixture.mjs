@@ -14,16 +14,16 @@ export function png(file, w = 72, h = 128, seed = 128) {
   const raw = Buffer.alloc((w + 1) * h, seed); for (let y = 0; y < h; y++) raw[y * (w + 1)] = 0;
   fs.writeFileSync(file, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
 }
-// a box glTF, h metres tall, 12 triangles, its buffer inline
-export function box(file, h, w = 0.08) {
-  const p = new Float32Array([-w, 0, -w, w, 0, -w, w, h, -w, -w, h, -w, -w, 0, w, w, 0, w, w, h, w, -w, h, w]);
+// a box glTF, h metres tall, 2w wide (x) and 2d deep (z), 12 triangles, its buffer inline
+export function box(file, h, w = 0.08, d = w) {
+  const p = new Float32Array([-w, 0, -d, w, 0, -d, w, h, -d, -w, h, -d, -w, 0, d, w, 0, d, w, h, d, -w, h, d]);
   const ix = new Uint16Array([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 0, 3, 7, 0, 7, 4, 1, 5, 6, 1, 6, 2]);
   const buf = Buffer.concat([Buffer.from(p.buffer), Buffer.from(ix.buffer)]);
   fs.writeFileSync(file, JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
     buffers: [{ byteLength: buf.length, uri: `data:application/octet-stream;base64,${buf.toString('base64')}` }],
     bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 96 }, { buffer: 0, byteOffset: 96, byteLength: 72 }],
-    accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min: [-w, 0, -w], max: [w, h, w] }, { bufferView: 1, componentType: 5123, count: 36, type: 'SCALAR' }] }));
+    accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min: [-w, 0, -d], max: [w, h, d] }, { bufferView: 1, componentType: 5123, count: 36, type: 'SCALAR' }] }));
 }
 export function setup() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'stations-accept-'));

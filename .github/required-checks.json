@@ -1,0 +1,11 @@
+{
+  "//": "The checks branch protection requires on main (gh api repos/Kaiships-ai/studio-reel/branches/main/protection). tools/run/ciwait.mjs falls back to this list when it cannot read the live one, and `unreportable` in test/unit/ciwait.test.mjs proves each runs on every PR and in a merge queue.",
+  "main": [
+    "changes",
+    "checks",
+    "heavy (1/4)",
+    "heavy (2/4)",
+    "heavy (3/4)",
+    "heavy (4/4)"
+  ]
+}

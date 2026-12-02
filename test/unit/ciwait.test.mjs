@@ -1,0 +1,145 @@
+// tools/run/ciwait.mjs stops with the right reason, and every required check can report on every PR and in a
+// merge queue (02/12: `changes` lived in a path-filtered workflow, so #260 sat BLOCKED with every check green).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { EXIT, judge } from '../../tools/run/ciwait.mjs';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const REQ = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main;
+const T = Date.parse('2026-12-02T11:40:00Z'), SHA = '11877bb8aa', MIN = 60000;
+const pr = (o = {}) => ({ state: 'OPEN', headRefOid: SHA, baseRefName: 'main', mergeable: 'MERGEABLE', ...o });
+const run = (name, conclusion = 'success', at = '2026-12-02T11:35:00Z') => ({ name, status: conclusion ? 'completed' : 'in_progress', conclusion, started_at: '2026-12-02T11:30:00Z', html_url: `https://x/${encodeURIComponent(name)}` , completed_at: at });
+const wf = (name, status = 'completed', at = '2026-12-02T11:35:00Z') => ({ name, status, created_at: '2026-12-02T11:29:00Z', updated_at: at });
+const checksWf = ['checks', 'heavy (1/4)', 'heavy (2/4)', 'heavy (3/4)', 'heavy (4/4)'];
+// PR #260 at 11:40Z, 02/12: every check of checks.yml green, `changes` (install.yml, paths-filtered) never ran.
+const pr260 = { pr: pr(), checkRuns: checksWf.map(n => run(n)), statuses: [], runs: [wf('checks')] };
+const at = (now, since = T - 10 * MIN) => ({ now, since, graceMs: 3 * MIN });
+
+test('judge: #260, a required check that never started, stops NEVER_STARTED and names it', () => {
+  const v = judge(pr260, REQ, at(T));
+  assert.equal(v.stop, 'NEVER_STARTED');
+  assert.match(v.why, /required check `changes` never started/);
+  assert.equal(judge(pr260, REQ, at(Date.parse('2026-12-02T11:35:30Z'))).stop, null, 'a run that finished seconds ago may still queue a job');
+});
+
+test('judge: green, red, pending, conflict, closed, reruns, no runs', () => {
+  const all = { ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] };
+  assert.equal(judge(all, REQ, at(T)).stop, 'GREEN');
+  assert.equal(judge({ ...all, checkRuns: [...all.checkRuns, run('clean-install (pro)', 'skipped')] }, REQ, at(T)).stop, 'GREEN', 'skipped counts as passed');
+  const red = judge({ ...all, checkRuns: [...all.checkRuns.slice(1), run('checks', 'failure')] }, REQ, at(T));
+  assert.equal(red.stop, 'RED'); assert.match(red.why, /`checks` failed https:\/\/x\/checks/);
+  const rerun = { ...all, checkRuns: [run('checks', 'failure'), { ...run('checks'), started_at: '2026-12-02T11:38:00Z' }, ...all.checkRuns.slice(1)] };
+  assert.equal(judge(rerun, REQ, at(T)).stop, 'GREEN', 'the latest run of a name wins');
+  const pend = { ...all, checkRuns: [...all.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress', '2026-12-02T11:39:00Z')] };
+  assert.equal(judge(pend, REQ, at(T)).stop, null);
+  assert.equal(judge({ ...pend, checkRuns: [...pend.checkRuns, run('x', 'failure')] }, REQ, at(T)).stop, null, 'a failed check that is not required does not stop the wait');
+  assert.equal(judge({ ...pr260, pr: pr({ mergeable: 'CONFLICTING' }) }, REQ, at(T)).stop, 'CONFLICT');
+  assert.equal(judge({ ...pr260, pr: pr({ state: 'MERGED' }) }, REQ, at(T)).stop, 'CLOSED');
+  const none = { pr: pr(), checkRuns: [], statuses: [], runs: [] };
+  assert.equal(judge(none, REQ, at(T, T - 2 * MIN)).stop, null, 'inside the grace Actions may still start');
+  assert.match(judge(none, REQ, at(T, T - 4 * MIN)).why, /no workflow run for 11877bb8 after 4\.0 min/);
+  assert.equal(judge({ ...none, pr: pr({ baseRefName: 'KineBeo/sp-accept' }) }, [], at(T, T - 4 * MIN)).stop, 'NEVER_STARTED', 'a stacked PR whose base runs no CI');
+  assert.equal(judge({ ...pr260, checkRuns: [run('a'), run('b')] }, [], at(T)).stop, 'GREEN', 'no required list: every check that ran counts');
+});
+
+// The control: the real CLI against a stand-in gh serving #260, with a hard timeout far above what it should take.
+const cli = (fixture, ...args) => cliIn(mkdtempSync(join(tmpdir(), 'ciwait-')), fixture, ...args);
+const cliIn = (dir, fixture, ...args) => {
+  const f = join(dir, 'fx.json');
+  writeFileSync(f, JSON.stringify(fixture));
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, [join(ROOT, 'tools/run/ciwait.mjs'), '260', '--every', '0.2', ...args], { encoding: 'utf8', timeout: 20000,
+    env: { ...process.env, CIWAIT_GH: join(ROOT, 'test/fixtures/ciwait/fake-gh.mjs'), CIWAIT_FIXTURE: f, TMPDIR: dir } });
+  return { ...r, secs: (Date.now() - t0) / 1000 };
+};
+const served = (snap, updated) => ({ 'pr view': snap.pr, 'check-runs': { check_runs: snap.checkRuns }, '/status': { statuses: [] },
+  'actions/runs': { workflow_runs: snap.runs.map(r => ({ ...r, updated_at: updated })) }, 'rules/branches/main': [] });
+
+test('control: the CLI on #260 stops NEVER_STARTED (exit 2) within its timeout, the required list from the file', () => {
+  const r = cli(served(pr260, '2026-12-02T11:35:00Z'), '--timeout', '0.25');
+  assert.equal(r.status, EXIT.NEVER_STARTED, r.stdout + r.stderr);
+  assert.match(r.stdout, /^STOP NEVER_STARTED: required check `changes` never started/);
+  assert.ok(r.secs < 10, `took ${r.secs} s`);
+});
+
+test('control: a run that never ends stops TIMEOUT (exit 3) at the hard timeout and says what is pending', () => {
+  const snap = { ...pr260, checkRuns: [...pr260.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress')] };
+  const r = cli(served(snap, new Date().toISOString()), '--timeout', '0.02');
+  assert.equal(r.status, EXIT.TIMEOUT, r.stdout + r.stderr);
+  assert.match(r.stdout, /^STOP TIMEOUT: 0\.02 min and still waiting on changes \(not started\), checks /);
+  assert.ok(r.secs < 10, `took ${r.secs} s`);
+});
+
+test('--slice: a call returns PENDING (exit 7) inside its slice; the next call keeps the first call\'s clock', () => {
+  const snap = { ...pr260, checkRuns: [...pr260.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress')] };
+  const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), fx = served(snap, new Date().toISOString());
+  const a = cliIn(dir, fx, '--slice', '0.03', '--timeout', '5');
+  assert.equal(a.status, EXIT.PENDING, a.stdout + a.stderr);
+  assert.match(a.stdout, /^STOP PENDING: waiting on changes \(not started\), checks; call again/);
+  assert.ok(a.secs < 8, `took ${a.secs} s`);
+  const b = cliIn(dir, fx, '--slice', '0.03', '--timeout', '0.001');
+  assert.equal(b.status, EXIT.TIMEOUT, 'the second call times out on the clock the first call started');
+});
+
+test('--slice: a clock left from an hour ago (a rerun of failed jobs) starts afresh, never an instant TIMEOUT', () => {
+  const snap = { ...pr260, checkRuns: [...pr260.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress')] };
+  const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), hour = Date.now() - 60 * MIN;
+  writeFileSync(join(dir, `ciwait-Kaiships-ai-studio-reel-260-${SHA}.json`), JSON.stringify({ since: hour, last: hour }));
+  const r = cliIn(dir, served(snap, new Date().toISOString()), '--slice', '0.03', '--timeout', '5');
+  assert.equal(r.status, EXIT.PENDING, r.stdout + r.stderr);
+});
+
+test('a timeout that is not a number is refused (exit 64), never a wait with no end', () => {
+  for (const v of ['abc', '0', 'Infinity']) assert.equal(cli({}, '--timeout', v).status, 64, `--timeout ${v}`);
+  assert.equal(cli({}, '--slice', 'Infinity').status, 64);
+});
+
+test('control: gh failing every poll stops GH_ERROR (exit 6), never hangs', () => {
+  const r = cli({}, '--timeout', '1');
+  assert.equal(r.status, EXIT.GH_ERROR, r.stdout + r.stderr);
+  assert.ok(r.secs < 10, `took ${r.secs} s`);
+});
+
+// Every required check must come from a job whose workflow runs on every PR (no paths filter) and in a merge queue.
+const WF = join(ROOT, '.github/workflows');
+export function unreportable(required, workflows) {
+  const bad = [];
+  for (const name of required) {
+    const homes = Object.entries(workflows).filter(([, y]) => jobNames(y).includes(name));
+    if (!homes.length) { bad.push(`${name}: no workflow has this job`); continue; }
+    for (const [f, y] of homes) {
+      const pr = (y.match(/^  pull_request:\n((?: {4}.*\n)*)/m) || [])[1];
+      if (pr === undefined) bad.push(`${name}: ${f} does not run on pull_request`);
+      else if (/^ {4}(paths|paths-ignore|branches-ignore):/m.test(pr)) bad.push(`${name}: ${f} filters pull_request by path, so a PR outside it never reports \`${name}\``);
+      if (!/^  merge_group:/m.test(y)) bad.push(`${name}: ${f} has no merge_group trigger, so a merge queue would wait on it forever`);
+    }
+  }
+  return bad;
+}
+// The check names a workflow's jobs report: `name:` (else the job id), each `${{ matrix.<k> }}` expanded from a literal
+// `<k>: [..]` list in the job; a name built from any other expression is left out (it cannot be required by name).
+const jobNames = y => [...y.slice(y.indexOf('\njobs:')).matchAll(/^  ([\w-]+):\n((?: {4}.*\n|\s*\n)*)/gm)].flatMap(([, id, body]) => {
+  let names = [(body.match(/^ {4}name: (.*)$/m) || [])[1] ?? id];
+  for (const [, k, list] of body.matchAll(/^ +(\w+): \[([^\]]*)\]$/gm))
+    names = names.flatMap(n => n.includes(`\${{ matrix.${k} }}`) ? list.split(',').map(v => n.replaceAll(`\${{ matrix.${k} }}`, v.trim().replace(/^'|'$/g, ''))) : [n]);
+  return names.filter(n => !n.includes('${{'));
+});
+
+test('every required check runs on every PR and in a merge queue', () => {
+  const wfs = Object.fromEntries(readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).map(f => [f, readFileSync(join(WF, f), 'utf8')]));
+  assert.deepEqual(unreportable(REQ, wfs), []);
+});
+
+test('control: install.yml as it was before #266 (paths filter) is caught for `changes`', () => {
+  const old = 'on:\n  pull_request:\n    branches: [main]\n    paths:\n      - \'kit/**\'\n  merge_group:\njobs:\n  changes:\n    runs-on: ubuntu-24.04\n';
+  assert.deepEqual(unreportable(['changes'], { 'install.yml': old }), ['changes: install.yml filters pull_request by path, so a PR outside it never reports `changes`']);
+  assert.match(unreportable(['changes'], { 'install.yml': old.replace(/    paths:\n.*\n/, '').replace('  merge_group:\n', '') })[0], /no merge_group trigger/);
+  assert.match(unreportable(['nope'], { 'install.yml': old })[0], /no workflow has this job/);
+  const wfs = Object.fromEntries(readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).map(f => [f, readFileSync(join(WF, f), 'utf8')]));
+  for (const typo of ['nonsense', 'heavy (9/4)', 'heavy (1/5)', 'chec']) assert.deepEqual(unreportable([typo], wfs), [`${typo}: no workflow has this job`], `${typo} is no check any workflow reports`);
+});
