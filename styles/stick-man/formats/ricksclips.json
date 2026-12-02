@@ -79,5 +79,16 @@
  "measured": "written by scriptdirector-check.mjs measure ricksclips from 10 scripts in references/ricksclips.md; never by hand",
  "pivot": "You see",
  "last_words_max": 19,
- "callback": false
+ "callback": false,
+ "target": {
+  "seconds": [
+   58,
+   63
+  ],
+  "words": [
+   205,
+   225
+  ],
+  "why": "Kai 02/12: about one minute is the default; inside the measured range, a warning only"
+ }
 }

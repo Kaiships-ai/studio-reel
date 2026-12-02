@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFormat, buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { check, styleCheck, refScripts, measure, callback, checkTakes, loadScript, approve, taken } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
+import { check, warnings, styleCheck, refScripts, measure, callback, checkTakes, loadScript, approve, taken } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const F = readFormat('ricksclips').format;
@@ -136,4 +136,14 @@ test('judge examples never hold a side being judged (matched by text, also a lig
     for (const t of sides) assert.ok(!ex.some(e => e === t || e === jar && t === edited), 'a side is among the examples');
   }
   assert.ok(!pickExamples(R, [edited, 'x']).includes(jar));
+});
+
+test('about one minute is the default: outside the target words warns, never fails; inside it is quiet', () => {
+  const S = bulls();
+  assert.match(warnings(S, F).join('\n'), /target: 187 words; the default length is 205-225/);
+  assert.deepEqual(check(S, F), [], 'a warning is not a fault');
+  S.lines[9].text += ' And the man in red? He never once got a scratch, not even close.';   // +14 words: a beat, not a lecture
+  S.lines[8].text += ' Nobody in the ring noticed.';
+  assert.deepEqual(warnings(S, F), []);
+  assert.ok(F.target.seconds[0] >= F.length.seconds[0] && F.target.seconds[1] <= F.length.seconds[1], 'the target sits inside the measured range');
 });

@@ -97,6 +97,13 @@ export function remeasure(ROOT, style) {
   return M;
 }
 
+/** soft faults: printed, never failing. Today: total words outside the format's target (inside its measured range) */
+export function warnings(S, F) {
+  const W = [], n = (S?.lines || []).reduce((k, l) => k + words(l.text), 0), t = F.target?.words;
+  if (t && (n < t[0] || n > t[1])) W.push(`target: ${n} words; the default length is ${t[0]}-${t[1]} words (${F.target.seconds.join('-')} s): grow or cut by story beats, not by the explanation`);
+  return W;
+}
+
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 export const approvalOf = file => path.join(path.dirname(file), 'script-approved.json');
 
@@ -159,7 +166,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const r = loadScript(path.resolve(rest[0] || ''), { auto: true });
     if (r.error) { console.error(r.error); process.exit(1); }
     if (cmd === 'approve') console.log(`approved ${JSON.stringify(approve(path.resolve(rest[0])))}`);
-    else console.log(`${rest[0]}: PASS (${r.plan.lines.length} lines, ${r.plan.facts.length} facts)`);
+    else { for (const w of warnings(r.plan, r.format)) console.log(`WARN ${w}`); console.log(`${rest[0]}: PASS (${r.plan.lines.length} lines, ${r.plan.facts.length} facts)`); }
   } else if (cmd === 'takes') {
     const E = checkTakes(path.resolve(rest[0] || ''));
     for (const e of E) console.error(e);

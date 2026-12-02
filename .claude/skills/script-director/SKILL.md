@@ -96,7 +96,10 @@ detail from the source), never by refilling a real script's beats. Rules (held b
 6. **"You see"** opens the explanation; the explanation is **1-3 sentences** with one everyday comparison, in the
    last third. Then cut.
 7. **One funny concrete detail** at least (300 lb of tattoos, a bottle of shampoo, a lawn chair), and one real number.
-8. **The last line** is short (≤ the format's `last_words_max`): a payoff image, a dark twist or a callback to an earlier
+8. **Length:** about one minute is the default (the format's `target`, ~205-225 words). Grow by story beats (another
+   doubter line, one more escalation, a late turn, a throwaway joke), never by a longer "You see" explanation; the
+   check warns outside the target.
+9. **The last line** is short (≤ the format's `last_words_max`): a payoff image, a dark twist or a callback to an earlier
    word. Never a new claim the facts do not hold.
 
 Options (5-7 of 10): a quoted mocking line from a boss or crowd; "you"/"Imagine" as the lead; "You see" early as
