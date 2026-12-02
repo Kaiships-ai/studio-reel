@@ -75,13 +75,14 @@ export function reuseTake(film, mp3, lines, { wav = toWav } = {}) {
   const T = JSON.parse(fs.readFileSync(tl, 'utf8')), byId = new Map((T.lines || []).map(l => [l.id, l])), rows = [];
   if ((T.lines || []).length !== lines.length) throw new Error(`--take: the take has ${(T.lines || []).length} lines, the script ${lines.length}`);
   for (const l of lines) {
-    const t = byId.get(l.id), want = String(l.text).split(/\s+/).filter(Boolean);
+    const t = byId.get(l.id), want = String(l.text).replace(/<[^>]+>/g, ' ').replace(/"/g, ' ').split(/\s+/).filter(Boolean);   // wordsFromAlignment's words
     if (!t || t.text !== l.text) throw new Error(`--take: ${l.id} reads "${t?.text ?? '(no line)'}", the script says "${l.text}"`);
-    if ((t.words || []).length !== want.length || t.words.some((w, i) => w.w !== want[i])) throw new Error(`--take: ${l.id} word times do not match its words`);
-    t.words.forEach((w, i) => rows.push({ line: l.id, i, word: w.w, t0: +(+w.t0).toFixed(3), t1: +(+w.t1).toFixed(3), est: false }));
+    const strip = w => String(w).replace(/"/g, '');
+    if ((t.words || []).length !== want.length || t.words.some((w, i) => strip(w.w) !== want[i])) throw new Error(`--take: ${l.id} word times do not match its words`);
+    t.words.forEach((w, i) => { if (/[a-z0-9]/i.test(want[i])) rows.push({ line: l.id, i, word: want[i], t0: +(+w.t0).toFixed(3), t1: +(+w.t1).toFixed(3), est: false }); });
   }
   const vo = path.join(film, 'vo'), sha = crypto.createHash('sha256').update(fs.readFileSync(mp3)).digest('hex');
-  fs.copyFileSync(mp3, path.join(vo, 'take.mp3'));
+  if (path.resolve(mp3) !== path.resolve(vo, 'take.mp3')) fs.copyFileSync(mp3, path.join(vo, 'take.mp3'));
   wav(path.join(vo, 'take.mp3'), path.join(vo, 'vo.wav'));
   fs.writeFileSync(path.join(vo, 'words.json'), JSON.stringify(rows, null, 0));
   const rec = { reused: path.basename(mp3), sha256: sha, take: T.take || null, seconds: T.audio_sec ?? +rows.at(-1).t1.toFixed(2), words: rows.length };
