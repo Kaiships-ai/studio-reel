@@ -1,0 +1,216 @@
+{
+ "style": "ricksclips",
+ "topic": "Why Bulls Don't Actually Hate Red",
+ "title": "Why Bulls Don't Actually Hate Red",
+ "mood": "eerie",
+ "lead": "WARREN",
+ "facts": [
+  {
+   "claim": "Bulls lack red cones (only green and blue); to them a red cape looks yellowish grey, like a protanope sees it.",
+   "url": "https://www.wtamu.edu/~cbaird/sq/2012/12/12/what-is-it-about-red-that-makes-bulls-so-angry/",
+   "quote": "Bulls lack the red cones, but still have the green and blue cones. ... To them, a red cape looks yellowish-gray."
+  },
+  {
+   "claim": "Cattle vision is dichromatic (peaks near 455 and 554 nm), unlike trichromat humans.",
+   "url": "https://www.journalofdairyscience.org/article/S0022-0302(01)74537-7/pdf",
+   "quote": "These results are consistent with the notion that cattle have dichromatic vision."
+  },
+  {
+   "claim": "MythBusters 'Red Rag to a Bull' (2007): still red, white and blue flags were all charged; a moved blue flag was chased while the still red one was ignored; a still person in red was left alone while two moving cowboys were chased.",
+   "url": "http://kwc.org/mythbusters/2007/08/episode_85_red_rag_to_a_bull_h.html",
+   "quote": "The bulls charged the flags regardless of color ... The bull chased after it, completely ignoring the static red flag."
+  },
+  {
+   "claim": "The first cape, the capote, is magenta and gold; the small red muleta comes only in the last third, the tercio de muerte.",
+   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting",
+   "quote": "with the magenta and gold capote (dress cape) ... with a small red cape or muleta in one hand and a sword (estoque) in the other."
+  },
+  {
+   "claim": "The cape's movement is what irritates the bull; the red colour masks blood stains.",
+   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting",
+   "quote": "The movement of the cape is what irritates bulls; the colour by itself has the purpose of masking blood stains."
+  }
+ ],
+ "lines": [
+  {
+   "id": "L01",
+   "beat": "hook",
+   "text": "He walked into the bull ring in a bright red suit, and just stood there.",
+   "style": "calm, conversational, intriguing",
+   "time": "day",
+   "action": "Idle_Stand_Loop",
+   "expr": "shock",
+   "size": "WS",
+   "see": "A man in a red suit stands dead still in the middle of the ring.",
+   "sfx": "hooves thunder past",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L02",
+   "beat": "story",
+   "text": "You'd think that's a death wish. The crowd sure does. Somebody yells, get out of there, you idiot!",
+   "style": "calm, conversational",
+   "time": "day",
+   "action": "Gest_ShakeNo_Once",
+   "expr": "fear",
+   "size": "FS",
+   "see": "The crowd on its feet, one man shouting through cupped hands.",
+   "sfx": "crowd murmur",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L03",
+   "beat": "story",
+   "text": "But he doesn't move. Not a finger. Behind him, two cowboys in plain shirts are waving their arms like crazy.",
+   "style": "calm, amused",
+   "time": "day",
+   "action": "Idle_Stand_Loop",
+   "expr": "worried",
+   "size": "MS",
+   "see": "Two cowboys flap their arms behind the still man in red.",
+   "sfx": "angry crowd shout",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "fact": 2
+  },
+  {
+   "id": "L04",
+   "beat": "story",
+   "text": "The gate opens, the bull explodes out, and runs right past the man in red. It goes after both cowboys instead.",
+   "style": "calm, conversational",
+   "time": "day",
+   "action": "React_Startle_Once",
+   "expr": "neutral",
+   "size": "WS",
+   "see": "The bull thunders past the red suit and goes for the waving cowboys.",
+   "sfx": "pole thuds into dirt",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L05",
+   "beat": "escalation",
+   "text": "So they stick three flags in the dirt, red, white and blue. The bull hits all three, one after another. No favorite.",
+   "style": "calm, quick",
+   "time": "day",
+   "action": "React_Startle_Once",
+   "expr": "shock",
+   "size": "FS",
+   "see": "Three flags in the dirt, knocked over one by one.",
+   "sfx": "three cloth whumps",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L06",
+   "beat": "escalation",
+   "text": "Then somebody wiggles just the blue one. The bull chases blue around the whole ring and never even looks at red.",
+   "style": "calm, intriguing",
+   "time": "day",
+   "action": "Gest_Wave_Loop",
+   "expr": "happy",
+   "size": "MS",
+   "see": "Only the blue flag wiggles; the bull chases it; the red one hangs still.",
+   "sfx": "flag flaps, hooves",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L07",
+   "beat": "reveal",
+   "text": "You see, a bull's eyes don't have red cones. To him, that famous red cape is a dull, yellowish grey rag.",
+   "style": "calm, explaining",
+   "time": "day",
+   "action": "Gest_Talk_Loop",
+   "expr": "neutral",
+   "size": "MCU",
+   "see": "Close on the bull's eye; the red cape drains to a dull yellowish grey.",
+   "sfx": "low hum",
+   "fact": 0,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L08",
+   "beat": "reveal",
+   "text": "What he hates is the swing. The first cape in a real bullfight isn't even red. It's pink and gold.",
+   "style": "calm, explaining",
+   "time": "day",
+   "action": "Idle_LookAround_Loop",
+   "expr": "neutral",
+   "size": "MS",
+   "see": "A big magenta and gold cape swings; the bull follows the swing.",
+   "sfx": "colour drain whoosh",
+   "fact": 3,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L09",
+   "beat": "reveal",
+   "text": "The red one only comes out at the very end, with the sword.",
+   "style": "calm, intriguing",
+   "time": "day",
+   "action": "Gest_LookBack_Once",
+   "expr": "worried",
+   "size": "FS",
+   "see": "A small red cape and a sword, held low.",
+   "sfx": "cape snap",
+   "fact": 3,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L10",
+   "beat": "reveal",
+   "text": "Because by then the bull is bleeding, and red is the one color that hides it.",
+   "style": "calm, low, dark",
+   "time": "day",
+   "action": "React_Defeated_Once",
+   "expr": "sad",
+   "size": "CU",
+   "see": "A dark stain soaks into the red cloth and disappears.",
+   "sfx": "silence, one heartbeat",
+   "fact": 4,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  }
+ ],
+ "angle": "the man in red who never moves"
+}
