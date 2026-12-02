@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('stations 4-5 are advisory: no gate, stagegate or oneline loads them yet', () => {
   // text files only; films/ and assets/ left out (a film's export tools name accept.mjs in a comment; a film is never a gate)
-  const r = spawnSync('git', ['grep', '-I', '-l', '-E', 'stations/(breakdown|accept|spec|pantry|lib)(\\.mjs)?', '--', '.', ':(exclude)films', ':(exclude)assets'], { cwd: ROOT, encoding: 'utf8' });
+  const r = spawnSync('git', ['grep', '-I', '-l', '-E', 'stations/(breakdown|accept|spec|pantry|lib|lookup)(\\.mjs)?', '--', '.', ':(exclude)films', ':(exclude)assets'], { cwd: ROOT, encoding: 'utf8' });
   assert.ok(r.status === 0 || r.status === 1, r.stderr);
   const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
     || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/');

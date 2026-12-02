@@ -1,17 +1,19 @@
 // The pantry index (STANDARD.md §4 "one pantry index the order sheet reads"): every asset the kit already has, read from
 // the kit's own data, never from prose. One row per item:
 //   { id, cat, name, words, era, accepted: string | null, blocked?: [pair], from }
-// cat: prop | set | wardrobe | handprop | fx | look | light. era: 'modern' (built for today's places) or 'any'.
+// cat: prop | set | wardrobe | handprop | fx | look | light. era: 'modern' (built for today's places), 'period' or 'any'.
 // accepted names the check that accepted it (a test, the fits table, an acceptance verdict); null means the kit has it
 // but nothing ever measured it against a reference (STANDARD.md §8 Atmosphere and FX, Contact shadow: "style frame; Kai").
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, HERE, ROOT, readJson, words, core } from './lib.mjs';
+import { KIT, HERE, ROOT, readJson, words } from './lib.mjs';
 
 export const ADDED = path.join(HERE, 'pantry.json');
 // the catalog's places are today's rooms and streets; a few pieces fit any era
 const ERA_ANY = new Set(['street/candles', 'street/candle-jar', 'street/jar', 'misc/crate', 'misc/book', 'misc/books', 'street/flowers',
   'street/bouquet', 'supermarket/wicker-basket-2', 'lab/jars', 'kitchen-home/fruit-crate', 'supermarket/crate-of-tomatoes']);
+// the medieval pieces (#254: rick-remix's castle, hall and farm) are period; a modern film's 'torch' is not a wall torch
+const PLACE_ERA = { castle: 'period', hall: 'period', outdoor: 'period' };
 const SET_ERA = { street: 'modern', rail: 'modern', 'canyon-edge': 'any', backdrop: 'modern' };
 const SET_WORDS = { street: 'street road pavement', rail: 'rail railway track platform', 'canyon-edge': 'canyon cliff rock edge hill', backdrop: 'skyline city roof' };
 // engine and kit effects, by what they draw (kit/fx/*.js exports, engine/look.js passes)
@@ -31,7 +33,7 @@ export function passed(a) {
   const V = readJson(f), sf = V.spec && path.resolve(ROOT, V.spec);
   if (V.state !== 'PASS' || !V.asset || V.asset !== a.file || a.id !== acceptedId(V.spec, V.asset) || !sf || !fs.existsSync(sf)) return null;
   const S = readJson(sf);
-  return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
+  return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [words(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
 }
 // the pantry only grows: every row of before is in after, unchanged -> faults
 export function pantryGrows(before, after) {
@@ -47,7 +49,7 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   for (const p of catalog()) {
     const [place, s] = p.name.split('/');
     const nm = p.source === 'glb' ? readJson(path.join(KIT, 'assets/props/manifest.json')).props[s]?.name || s : s;
-    rows.push({ id: p.name, cat: 'prop', name: p.name, words: [...new Set([...words(s), ...words(nm)])], forms: [words(s), words(nm)], era: ERA_ANY.has(p.name) ? 'any' : 'modern',
+    rows.push({ id: p.name, cat: 'prop', name: p.name, words: [...new Set([...words(s), ...words(nm)])], forms: [words(s), words(nm)], era: ERA_ANY.has(p.name) ? 'any' : PLACE_ERA[place] || 'modern',
       accepted: 'test/unit/stick-props-catalog.test.mjs', place, size: p.size, from: 'kit/props/catalog.js' });
   }
   for (const f of fs.readdirSync(path.join(KIT, 'kit/sets'))) {
