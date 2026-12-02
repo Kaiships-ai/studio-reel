@@ -42,7 +42,7 @@ function score(pick) {
   return R;
 }
 
-test('gold set: after the check false HAVE is 0, every hard case stays Kai\'s, and it finds its floor', () => {
+test('gold set (judges modelled, no real read): after the check false HAVE is 0, every hard case stays Kai\'s, and it finds its floor', () => {
   assert.equal(G.labels.length, new Set(G.needs.map(n => n.k)).size, 'one gold label per need');
   assert.equal(new Set(G.needs.map(n => n.topic)).size, 10, 'ten topics');
   assert.equal(G.labels.filter(l => l.label === 'hard').length, 20, 'the 20 hard cases for Kai');
@@ -89,7 +89,7 @@ test('review 3 wrong objects (#262, #264): each may be a candidate, each ends NO
   for (const [what, need, era, film, wrong] of WRONG) {
     const L = lookup(need, LIVE, era, { film });
     assert.ok(L.candidates.some(c => c.id === wrong), `${what}: ${wrong} is a candidate (the lookup only suggests)`);
-    const R = records(film, L.candidates.map(c => [need, c.id]));   // every candidate checked, every judge saying yes
+    const R = records(film, L.candidates.map(c => [need, c.id]), undefined, { era });   // every candidate checked, every judge saying yes
     const S = settle(need, L.candidates, { era, film }, R);
     assert.ok(!(S.status === 'have' && S.via[0] === wrong), `${what}: ${wrong} is HAVE after the check`);
     assert.ok(S.checked.find(c => c.id === wrong).state !== 'PASS', `${what}: ${wrong}'s check passed`);
@@ -101,7 +101,7 @@ test('review 3 wrong objects (#262, #264): each may be a candidate, each ends NO
 
 // the wrong codes that end HAVE when the candidates are settled this way (every candidate checked, every judge yes)
 const wrongHave = settleBy => WRONG.filter(([, need, era, film, wrong]) => { const L = lookup(need, LIVE, era, { film });
-  const S = settleBy(need, L.candidates, { era, film }, records(film, L.candidates.map(c => [need, c.id])));
+  const S = settleBy(need, L.candidates, { era, film }, records(film, L.candidates.map(c => [need, c.id]), undefined, { era }));
   return S.status === 'have' && S.via[0] === wrong; }).map(w => w[0]);
 const skip = (need, C) => ({ status: 'have', via: [C[0].id] });
 test('review 3 wrong objects: control, the same candidates with the check skipped are HAVE (must fail)', () => {
@@ -111,7 +111,7 @@ test('review 3 wrong objects: control, the same candidates with the check skippe
   assert.throws(() => assert.deepEqual(S, []), { name: 'AssertionError' });
   // a check that only asks the judges (cards blind to era, film and hands) lets the code-caught ones through
   const blind = Object.fromEntries(Object.entries(CARDS).map(([k, c]) => [k, { ...c, era: [...ERAS], film: null, hands: 1 }]));
-  const judgesOnly = WRONG.filter(([, need, era, film, wrong]) => verdict(need, LIVE.find(p => p.id === wrong), { era: era || 'period', film, cards: blind }, shotRecord(film, need, wrong)).state === 'PASS');
+  const judgesOnly = WRONG.filter(([, need, era, film, wrong]) => verdict(need, LIVE.find(p => p.id === wrong), { era: era || 'period', film, cards: blind }, shotRecord(film, need, wrong, undefined, { era: era || 'period' })).state === 'PASS');
   assert.ok(judgesOnly.length > 0, 'without the card\'s era, film and hands the judges alone pass some of them');
 });
 
@@ -124,7 +124,7 @@ test('the judges are the second layer: era and colour block, object blocks for a
   // "the 90s office" read as modern by a phrase the code list missed still meets a judge asked the bible's own words
   assert.equal(verdict(tv, row, ctx, shotRecord('f', tv, row.id, { era: 'no' })).state, 'FAIL', 'the era judge stops a flat TV the code let through');
   assert.equal(verdict(tv, row, ctx, shotRecord('f', tv, row.id, { object: 'no' })).state, 'PASS', 'object is advisory for a card name (judge.mjs: it said no to the pendulum Kai passed)');
-  assert.equal(verdict({ ...tv, detail: ['a cracked tube television'] }, row, ctx, shotRecord('f', tv, row.id, { object: 'no' })).state, 'FAIL', 'a described need: object blocks');
+  assert.equal(verdict({ ...tv, detail: ['a cracked tube television'] }, row, ctx, shotRecord('f', { ...tv, detail: ['a cracked tube television'] }, row.id, { object: 'no' })).state, 'FAIL', 'a described need: object blocks');
   const fence = { cat: 'prop', name: 'fence' }, frow = LIVE.find(p => p.id === 'outdoor/fence');
   assert.equal(codeChecks(fence, frow, ctx).by, 'id', 'a bare fence is not on the rustic fence\'s card');
   assert.equal(verdict(fence, frow, ctx, shotRecord('f', fence, frow.id, { object: 'no' })).state, 'FAIL', 'found by its id: the object judges block');
@@ -143,6 +143,10 @@ test('a record counts only for its film, need and code, on the files it saw, fro
   assert.equal(verdict(tv, row, ctx, one).judge.state, 'UNMEASURED', 'one judge three times');
   const blind = shotRecord('f', tv, row.id); blind.reads = blind.reads.map(r => ({ ...r, frameSha256: 'f'.repeat(64) }));
   assert.equal(verdict(tv, row, ctx, blind).judge.state, 'UNMEASURED', 'reads of another picture');
+  assert.equal(verdict(tv, row, { ...ctx, era: 'period' }, ok).judge.state, 'UNMEASURED', 'judged under another bible era (review 1 of #269)');
+  assert.equal(verdict(tv, row, { ...ctx, eraText: 'the 90s office' }, ok).judge.state, 'UNMEASURED', 'judged under other era words');
+  assert.equal(verdict({ ...tv, detail: ['a cracked tube television'] }, row, ctx, ok).judge.state, 'UNMEASURED', 'judged for another description');
+  assert.equal(verdict(tv, row, { ...ctx, eraText: 'today' }, shotRecord('f', tv, row.id, undefined, { eraText: 'today' })).state, 'PASS', 'the same words pass');
   const stamped = { ...shotRecord('f', tv, row.id, { era: 'no' }), state: 'PASS', verdict: 'PASS' };
   assert.equal(verdict(tv, row, ctx, stamped).state, 'FAIL', 'a stored PASS is not read');
   const nopic = shotRecord('f', tv, row.id); fs.writeFileSync(nopic.dailies[0].file, 'x'); nopic.dailies[0].sha256 = crypto.createHash('sha256').update(fs.readFileSync(nopic.dailies[0].file)).digest('hex');
@@ -159,8 +163,8 @@ test('code layer: era from the card, held when the bible says neither; a film\'s
   assert.equal(codeChecks(head, h, ctx('period', 'rick-remix')).film.state, 'PASS');
   assert.equal(codeChecks(head, h, ctx('period', 'other')).film.state, 'FAIL');
   const copy = { ...g, id: 'castle/goblet-copy' };
-  assert.equal(verdict(goblet, copy, ctx('period'), shotRecord('f', goblet, copy.id)).state, 'UNMEASURED', 'a row with no card, judges yes: still not HAVE');
-  assert.equal(verdict(goblet, g, ctx('period'), shotRecord('f', goblet, g.id)).state, 'PASS', 'its carded original passes');
+  assert.equal(verdict(goblet, copy, ctx('period'), shotRecord('f', goblet, copy.id, undefined, { era: 'period' })).state, 'UNMEASURED', 'a row with no card, judges yes: still not HAVE');
+  assert.equal(verdict(goblet, g, ctx('period'), shotRecord('f', goblet, g.id, undefined, { era: 'period' })).state, 'PASS', 'its carded original passes');
   // a code-measurable size: the need's real size (spec.mjs REAL_CM) against the catalog row's height
   const torch = { cat: 'prop', name: 'wall torch' }, t = LIVE.find(p => p.id === 'hall/torch');
   const tall = { ...t, size: [t.size[0], t.size[1], 3] };

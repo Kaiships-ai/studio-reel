@@ -92,10 +92,10 @@ const MEDIEVAL = /^(castle|hall|outdoor)\//;
 const before254 = async (o) => (await loadPantry(o)).filter(p => !MEDIEVAL.test(p.id));
 // a need resolved after the film's shot check of every candidate, every judge saying yes (stations/shotcheck.mjs): only the
 // code layer (the card's era, film and size) can still say no
-const judged = (need, P, era, film = 'f', o = {}) => resolve(need, P, era, '', { film, ...o, records: records(film, lookup(need, P, era, { film, cards: o.cards }).candidates.map(c => [need, c.id])) });
+const judged = (need, P, era, film = 'f', o = {}) => resolve(need, P, era, '', { film, ...o, records: records(film, lookup(need, P, era, { film, cards: o.cards }).candidates.map(c => [need, c.id]), undefined, { era }) });
 // the same, written as record files in the film folder (what breakdown reads)
 const checkAll = async (d, P, film = 'fixture') => { const O = await breakdown(d, { pantry: P }); fs.mkdirSync(path.join(d, DIR), { recursive: true });
-  let i = 0; for (const s of O.shots) for (const n of s.needs) for (const c of lookup(n, P, O.era, { film }).candidates) fs.writeFileSync(path.join(d, DIR, `${i++}.json`), JSON.stringify(shotRecord(film, n, c.id))); };
+  let i = 0; for (const s of O.shots) for (const n of s.needs) for (const c of lookup(n, P, O.era, { film }).candidates) fs.writeFileSync(path.join(d, DIR, `${i++}.json`), JSON.stringify(shotRecord(film, n, c.id, undefined, { era: O.era, eraText: O.eraText || '' }))); };
 // a hand-made row needs a card like any row: a row with no card is never had
 const card = (names, era, film = null) => ({ is: names[0], era, names, size: 'furniture', hands: null, film });
 const withCards = more => ({ ...loadCards(), ...more });
@@ -139,7 +139,7 @@ test("order sheet: #254's medieval pieces fit a period film by their card; rick'
   // a bare curtain reaches the 4.4 m red velvet hall curtain only by its id's word: the object judges decide on the film's frame
   const cur = { cat: 'prop', name: 'curtain', detail: [] }, cands = lookup(cur, P, 'period', { film: 'other' }).candidates;
   assert.equal(cands.find(c => c.id === 'hall/curtain')?.by, 'id');
-  assert.notEqual(resolve(cur, P, 'period', '', { film: 'other', records: records('other', cands.map(c => [cur, c.id]), { object: 'no' }) }).status, 'have', 'object judges say no: not had');
+  assert.notEqual(resolve(cur, P, 'period', '', { film: 'other', records: records('other', cands.map(c => [cur, c.id]), { object: 'no' }, { era: 'period' }) }).status, 'have', 'object judges say no: not had');
   assert.equal(judged({ cat: 'prop', name: 'torch', detail: [] }, P, 'modern').status, 'missing', "hm-ep01's torch is no wall torch");
   assert.equal(resolve({ cat: 'prop', name: 'torch', detail: [] }, P, 'period', '').status, 'candidate', 'a bare torch may be a hand torch: the film\'s shot check decides');
   assert.deepEqual(via('wall torch'), ['hall/torch'], 'the wall torch by its card name, in any period film');

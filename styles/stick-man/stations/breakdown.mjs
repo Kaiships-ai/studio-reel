@@ -121,11 +121,11 @@ const codeOf = src => src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|(['"`])(?:\\.|(?!
 
 // one need against the pantry -> { status, via, check, candidates, reason }: lookup.mjs proposes, the film's shot check
 // (records: shotcheck.mjs loadRecords) decides; a need with no shot check passed is never 'have'
-export function resolve(need, pantry, era, filmSrc, { film = null, cards = null, records = new Map() } = {}) {
+export function resolve(need, pantry, era, filmSrc, { film = null, cards = null, records = new Map(), eraText = '' } = {}) {
   if (need.cat === 'cast') { const nc = core(need.name); return castOf(filmSrc).has(nc[nc.length - 1].toLowerCase()) ? { status: 'film', via: 'film cast.js', reason: 'the film designs its own people (station 2 model sheet)' } : { status: 'missing', reason: 'no person of this name in the film' }; }
   const L = lookup(need, pantry, era, { film, cards }), candidates = L.candidates.map(c => c.id).slice(0, 5);
   if (L.state === 'NEW') return { status: 'missing', reason: `nothing in the pantry is called a '${needName(need).name}'` };
-  const S = settle(need, L.candidates, { era, film, cards }, records);
+  const S = settle(need, L.candidates, { era, film, cards, eraText }, records);
   if (S.status === 'have') { const p = L.candidates.find(c => c.id === S.via[0]).row;
     if (p.cat === 'handprop' && p.blocked?.length) return { status: 'blocked', via: S.via, reason: `the fits table blocks it: ${p.blocked.join('; ')}` };
     return { status: 'have', via: S.via, reason: 'its shot check passed' }; }
@@ -173,7 +173,7 @@ export async function breakdown(filmDir, { storyboard, bible, pantry, cards } = 
   // the film's own code at its root, never old/ copies
   const film = SB.film || path.basename(filmDir), records = loadRecords(filmDir);
   const filmSrc = fs.readdirSync(filmDir).filter(f => /\.(m?js)$/.test(f)).map(f => fs.readFileSync(path.join(filmDir, f), 'utf8')).join('\n');
-  const shots = (Array.isArray(SB.shots) ? SB.shots : []).map(s => ({ id: s.id, kind: s.kind, needs: needsOf(s, B).map(n => ({ ...n, ...resolve(n, P, era, filmSrc, { film, cards, records }) })) }));
+  const shots = (Array.isArray(SB.shots) ? SB.shots : []).map(s => ({ id: s.id, kind: s.kind, needs: needsOf(s, B).map(n => ({ ...n, ...resolve(n, P, era, filmSrc, { film, cards, records, eraText: B.era || B.place || '' }) })) }));
   const lines = new Map();
   for (const s of shots) for (const n of s.needs) if (!['have', 'film'].includes(n.status)) {
     const k = `${n.cat}:${key(n.practical || n.name)}`;

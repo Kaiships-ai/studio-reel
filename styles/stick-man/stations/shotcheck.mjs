@@ -48,6 +48,7 @@ export const blockFor = (need, by) => by === 'card' && !described(need) ? [...BL
 const pic = f => { const z = fs.existsSync(f) && imageSize(f); return !!z && z.w >= 64 && z.h >= 64; };
 const kept = e => e && typeof e.file === 'string' && fs.existsSync(path.resolve(ROOT, e.file)) && sha256(path.resolve(ROOT, e.file)) === e.sha256;
 export const needKey = need => `${need.cat}|${key(need.name)}`;
+const detailKey = d => (Array.isArray(d) ? d : []).map(x => String(x).trim()).filter(Boolean).join(' ; ');
 // the verdict for one candidate from its record (null: never checked) -> { state, code, judge }
 export function verdict(need, row, ctx, rec) {
   const code = codeChecks(need, row, ctx), cs = ['card', 'era', 'film', 'size'].map(k => code[k].state);
@@ -58,6 +59,8 @@ export function verdict(need, row, ctx, rec) {
   if (rec) {
     const files = [...(rec.dailies || []), rec.ref];
     if (rec.film !== ctx.film || rec.need !== needKey(need) || rec.code !== row.id) judge = { state: 'UNMEASURED', why: 'the record is for another film, need or code' };
+    // the judges answered for one bible era and one description of the need: a changed bible or detail is a new check (review 1 of #269)
+    else if ((rec.era ?? null) !== (ctx.era ?? null) || `${rec.eraText ?? ''}` !== `${ctx.eraText ?? ''}` || detailKey(rec.detail) !== detailKey(need.detail)) judge = { state: 'UNMEASURED', why: 'judged under another bible era or need description: check again' };
     else if (!rec.dailies?.length || !files.every(kept) || !rec.dailies.every(d => pic(path.resolve(ROOT, d.file)))) judge = { state: 'UNMEASURED', why: 'a dailies still or the reference is missing or changed' };
     else {
       const reads = countReads(rec.reads, new Set(rec.dailies.map(d => d.sha256)), new Set([rec.ref.sha256]));
@@ -102,11 +105,15 @@ async function main() {
     const bfile = [path.join(filmDir, 'bible/WORLD.md'), path.join(filmDir, 'WORLD.md')].find(f => fs.existsSync(f));
     if (!bfile || !cat || !name || !codeId) { console.error('usage: shotcheck.mjs films/<name> --need "<cat>|<name>" --code <id> --dailies <dir> --ref <frame> (--judge 3 | --reads <json>)'); process.exit(2); }
     const B = readBible(bfile), era = eraOf(B), film = (() => { try { return readJson(path.join(filmDir, 'storyboard.json')).film; } catch { return null; } })() || path.basename(filmDir);
-    const need = { cat, name, detail: (arg('--detail') || '').split(';').filter(Boolean) }, row = (await loadPantry()).find(p => p.id === codeId);
+    const P = await loadPantry(), row = P.find(p => p.id === codeId);
+    // the need as the order sheet reads it (its detail from the bible), unless --detail says otherwise
+    const { breakdown } = await import('./breakdown.mjs'), probe = { cat, name };
+    const seen0 = (await breakdown(filmDir, { pantry: P }).catch(() => ({ shots: [] }))).shots.flatMap(s => s.needs).find(n => needKey(n) === needKey(probe));
+    const need = { cat, name, detail: arg('--detail') != null ? arg('--detail').split(';').filter(Boolean) : seen0?.detail || [] };
     if (!row) { console.error(`no pantry row ${codeId}`); process.exit(2); }
     const D = arg('--dailies') && path.resolve(arg('--dailies')), ref = arg('--ref') && path.resolve(arg('--ref'));
     const stills = D && fs.existsSync(D) ? fs.readdirSync(D).filter(f => /\.(jpe?g|png)$/i.test(f)).sort().map(f => path.join(D, f)) : [];
-    const rec = { v: 1, film, need: needKey(need), code: codeId, era, eraText: B.era || B.place || '', dailies: stills.map(f => ({ file: path.relative(ROOT, f), sha256: sha256(f) })),
+    const rec = { v: 1, film, need: needKey(need), code: codeId, era, eraText: B.era || B.place || '', detail: need.detail, dailies: stills.map(f => ({ file: path.relative(ROOT, f), sha256: sha256(f) })),
       ref: ref && fs.existsSync(ref) ? { file: path.relative(ROOT, ref), sha256: sha256(ref) } : null, reads: [], at: new Date().toISOString() };
     const seen = stills.find(f => /strip\.(jpe?g|png)$/i.test(f)) || stills[0];
     if (arg('--reads')) { try { rec.reads = readJson(arg('--reads')).reads || []; } catch { rec.reads = []; } }
@@ -116,7 +123,7 @@ async function main() {
     }
     const out = path.join(filmDir, DIR, `${key(`${cat} ${name}`).replace(/ /g, '-')}--${codeId.replace(/[^a-zA-Z0-9]+/g, '-')}.json`);
     fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, JSON.stringify(rec, null, 1));
-    const V = verdict(need, row, { era, film }, rec);
+    const V = verdict(need, row, { era, film, eraText: rec.eraText }, rec);
     console.log(`${V.state} ${needKey(need)} <- ${codeId} (${path.relative(ROOT, out)})`);
     for (const k of ['card', 'era', 'film', 'size']) console.log(`  ${k}: ${V.code[k].state} ${V.code[k].why}`);
     console.log(`  judges: ${V.judge.state} ${JSON.stringify(V.judge.questions || V.judge.why)}`);
