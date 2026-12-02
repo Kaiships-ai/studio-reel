@@ -7,23 +7,28 @@
  "facts": [
   {
    "claim": "Bulls lack red cones (only green and blue); to them a red cape looks yellowish grey, like a protanope sees it.",
-   "url": "https://www.wtamu.edu/~cbaird/sq/2012/12/12/what-is-it-about-red-that-makes-bulls-so-angry/"
+   "url": "https://www.wtamu.edu/~cbaird/sq/2012/12/12/what-is-it-about-red-that-makes-bulls-so-angry/",
+   "quote": "Bulls lack the red cones, but still have the green and blue cones. ... To them, a red cape looks yellowish-gray."
   },
   {
    "claim": "Cattle vision is dichromatic (peaks near 455 and 554 nm), unlike trichromat humans.",
-   "url": "https://www.journalofdairyscience.org/article/S0022-0302(01)74537-7/pdf"
+   "url": "https://www.journalofdairyscience.org/article/S0022-0302(01)74537-7/pdf",
+   "quote": "These results are consistent with the notion that cattle have dichromatic vision."
   },
   {
    "claim": "MythBusters 'Red Rag to a Bull' (2007): still red, white and blue flags were all charged; a moved blue flag was chased while the still red one was ignored; a still person in red was left alone while two moving cowboys were chased.",
-   "url": "http://kwc.org/mythbusters/2007/08/episode_85_red_rag_to_a_bull_h.html"
+   "url": "http://kwc.org/mythbusters/2007/08/episode_85_red_rag_to_a_bull_h.html",
+   "quote": "The bulls charged the flags regardless of color ... The bull chased after it, completely ignoring the static red flag."
   },
   {
    "claim": "The first cape, the capote, is magenta and gold; the small red muleta comes only in the last third, the tercio de muerte.",
-   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting"
+   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting",
+   "quote": "with the magenta and gold capote (dress cape) ... with a small red cape or muleta in one hand and a sword (estoque) in the other."
   },
   {
    "claim": "The cape's movement is what irritates the bull; the red colour masks blood stains.",
-   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting"
+   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting",
+   "quote": "The movement of the cape is what irritates bulls; the colour by itself has the purpose of masking blood stains."
   }
  ],
  "lines": [
@@ -206,5 +211,6 @@
     }
    ]
   }
- ]
+ ],
+ "angle": "the man in red who never moves"
 }

@@ -77,5 +77,7 @@
  ],
  "hook_words_max": 21,
  "measured": "written by scriptdirector-check.mjs measure ricksclips from 10 scripts in references/ricksclips.md; never by hand",
- "pivot": "You see"
+ "pivot": "You see",
+ "last_words_max": 19,
+ "callback": false
 }

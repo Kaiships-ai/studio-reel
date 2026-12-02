@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFormat, buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { check, styleCheck, refScripts, measure, loadScript, approve, taken } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
+import { check, styleCheck, refScripts, measure, callback, checkTakes, loadScript, approve, taken } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const F = readFormat('ricksclips').format;
@@ -22,7 +22,7 @@ test('the 10 real reference scripts are the bar: each passes the style check', (
 
 test('the format\'s limits are what measure makes of the reference (rerun `scriptdirector-check.mjs measure ricksclips` after a swap)', () => {
   const M = measure(REF);
-  assert.deepEqual([F.length.words, F.length.seconds, F.sentence_words_max, F.hook_words_max, F.pivot], [M.words, M.seconds, M.sentence_words_max, M.hook_words_max, M.pivot_in_all ? 'You see' : undefined]);
+  assert.deepEqual([F.length.words, F.length.seconds, F.sentence_words_max, F.hook_words_max, F.pivot, F.last_words_max, F.callback], [M.words, M.seconds, M.sentence_words_max, M.hook_words_max, M.pivot_in_all ? 'You see' : undefined, M.last_words_max, M.callback_in_all]);
 });
 
 test('the bulls script passes every check and oneline\'s own validator', () => {
@@ -38,6 +38,14 @@ test('controls: each check fails on a clear violation', () => {
   assert.match(faults(S => { S.lines[0].beat = 'stakes'; }), /hook: line 1 is beat "stakes"/);
   assert.match(faults(S => { S.lines[0].text = Array(22).fill('word').join(' ') + '. Then more.'; }), /hook: first sentence of 22 words over 21/);
   assert.match(faults(S => { S.lines[6].text = S.lines[6].text.replace('You see, a', 'A'); }), /pivot: no "You see"/);
+  assert.match(faults(S => { S.lines[9].text = 'You see, ' + Array(20).fill('word').join(' ') + '.'; }), /ending: last sentence of 22 words over 19/);
+  assert.match(faults(S => { S.lines[4].sfx = ''; }), /line 5 \(L05\): no sfx/);
+  assert.match(faults(S => { S.lines[5].beat = 'story'; }), /line 6 \(L06\): beat "story" after "escalation"/);
+  assert.match(faults(S => { S.lines.forEach(l => { if (l.beat === 'escalation') l.beat = 'story'; }); }), /beats: no "escalation" line/);
+  assert.match(faults(S => { S.lines[2].beat = 'twist'; }), /beat "twist" is not one of/);
+  assert.match(faults(S => { S.facts[0].quote = ''; }), /fact 0: no quote/);
+  assert.match(faults(S => { S.lines[6].fact = [0, 7]; }), /fact 7 is not in facts/);
+  assert.equal(faults(S => { S.lines[6].fact = [0, 1]; }), '', 'a line may cite two facts');
   assert.match(faults(S => { S.facts[1].url = 'journal of dairy science'; }), /fact 1: no source URL/);
   assert.match(faults(S => { S.facts = []; }), /facts: no verified fact/);
   assert.match(faults(S => { S.lines[0].fact = 9; }), /fact 9 is not in facts/);
@@ -67,4 +75,26 @@ test('N-topic mode: a topic that repeats a made film or another topic is named',
   assert.deepEqual(taken(['Why bulls charge', 'The pink prison cell'], ['nm-ep01', 'whatif2']), []);
   assert.equal(taken(['Why Bulls Don\'t Actually Hate Red'], ['why-bulls-dont-actually-hate-red']).length, 1);
   assert.equal(taken(['Storm oil on waves', 'Why sailors poured storm oil'], []).length, 1);
+});
+
+test('the callback measure: a last line that names an earlier thing passes, one that names nothing earlier fails; off for ricksclips (2 of the real 10 do not)', () => {
+  assert.equal(callback(['He poured oil on the sea.', 'The wave came.', 'The wave just lifts the ship.']), true);
+  assert.equal(callback(['He poured oil on the sea.', 'The wave came.', 'Nobody knows why.']), false);
+  assert.equal(F.callback, false);
+});
+
+test('3 takes: each passes, angles and hooks differ; a failing take or a repeated angle is named', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-takes-'));
+  const put = (k, mut) => { const S = bulls(); mut(S); fs.mkdirSync(path.join(dir, `take-${k}`), { recursive: true }); fs.writeFileSync(path.join(dir, `take-${k}`, 'script.json'), JSON.stringify(S)); };
+  try {
+    put(1, () => {}); put(2, S => { S.angle = 'the matador'; S.lines[0].text = 'The matador waved a pink cape and the bull went wild.'; });
+    put(3, S => { S.angle = 'the farmer'; S.lines[0].text = 'A farmer painted his whole barn red to calm his bull.'; });
+    assert.deepEqual(checkTakes(dir), []);
+    put(3, S => { S.angle = 'The matador!'; S.lines[0].text = 'A farmer painted his whole barn red to calm his bull.'; });
+    assert.match(checkTakes(dir).join('\n'), /takes 2 and 3: the same angle/);
+    put(3, S => { S.angle = 'the farmer'; S.facts = []; });
+    assert.match(checkTakes(dir).join('\n'), /take 3: .*no verified fact/s);
+    fs.rmSync(path.join(dir, 'take-3'), { recursive: true });
+    assert.match(checkTakes(dir).join('\n'), /take 3: no script/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

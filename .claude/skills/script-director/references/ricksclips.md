@@ -15,19 +15,30 @@ Every topic passes **The Paradox Filter**: an everyday or familiar thing × a co
 (gaps make a railroad safe, oil calms a storm, a warning sign doubles the crashes, a calming pink stops working).
 Pillars seen: ancient inventions, engineering paradoxes, legal loopholes, survival tricks, the brain, unsettling customs.
 
-## MESO LEVEL: STORY, THEN "YOU SEE", THEN THE TWIST
-1. **Hook (first sentence, 5-21 words):** an absurd action or claim, no intro ("He sawed gaps into a railroad every 39 ft.",
-   "They painted the jail cell pink."). Often "He ..." or "If you ...".
-2. **Story with people:** one character (he, or "you") does the odd thing; others laugh, mock or doubt him. Short
-   **dialogue inline**, often unquoted ("You're wrecking my railroad.", "Trust the oil.", "You go check. No, you go check.").
-3. **Escalation:** the doubters seem right first (the quiet trains win, the frogs drop for nothing), then the stakes rise.
-4. **"You see" pivot:** every one of the 10 explains the real mechanism after "You see" (8 of 10 in the second half),
-   with an everyday comparison (a coin and a sheet of paper, blowing on soup, a hairpin turn at 60).
-5. **Ending:** cut on the payoff or a dark twist (the debt buried with him, it only works for 15 minutes); no call to action.
+## MESO LEVEL: THE STORY GRAMMAR (counted on the 10 scripts below)
+
+Rules (8-10 of 10):
+1. **Hook** = the first sentence (5-21 words): a concrete absurd action or claim, no intro. 10/10.
+2. **One lead** (he, or "you") does the odd thing, often with a rule he keeps to himself ("If this ever falls out, run.",
+   "out after exactly 15 minutes"). 10/10.
+3. **3+ escalating story events** in one world: the doubters seem right first (the quiet trains win, a ball falls and
+   nothing happens). 9/10.
+4. **A voice aside**: a doubter's line or the narrator's own jab ("Hey, it's the toy guy. Did your frogs get hungry
+   again?", "Does he know what he's doing? Not really.", "Wait, what?"). 9/10.
+5. **A late reversal** before the explanation (the palace is rubble, the corner guy is gone, the inmate rips the bench). 8/10.
+6. **"You see"** in every script (10/10); the real explanation or twist lands in the last third (9/10), in 1-3 sentences,
+   with an everyday comparison (blowing on soup, a hairpin turn at 60).
+7. **A funny concrete detail** (10/10: soda can, shampoo, Barbie, lawn chair, family photos) and **a real number** (9/10).
+8. **The last sentence is short** (5-19 words, 10/10): payoff image, dark twist, mechanism or cliffhanger; 8/10 call
+   back an earlier word (ship, cash, stump, 15 minutes).
+
+Options (4-6 of 10): a quoted mocking line from a boss, captain or guard (6); the lead knows what the doubters don't (6);
+"You see" late, right before the mechanism (6), or early as setup (4); "you" / "Imagine" as the lead (4); a dark-twist
+ending (4); a hedge when the source is soft ("Edison was rumored to").
 
 ## MICRO LEVEL: COPYWRITING RULES
 - Sentences are mostly short (median 7-19 words), longest 21-30 words; plain spoken words, contractions.
-- Exact numbers do appear (39 ft, 300 lb, 15 minutes) next to everyday objects; use what lands fastest.
+- Numbers appear (39 ft, 300 lb, 15 minutes) next to everyday objects; use what lands fastest.
 - Action verbs and sounds: sawed, groaning, clangs, kicks sideways like a snake, clicketity clack.
 
 ## TOP 10 SHORTS: REAL VOICE-OVER

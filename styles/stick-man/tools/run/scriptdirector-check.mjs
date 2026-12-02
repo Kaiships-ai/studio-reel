@@ -2,8 +2,10 @@
 //   node styles/stick-man/tools/run/scriptdirector-check.mjs check <script.json>     exit 1 on a fault, one line each
 //   node styles/stick-man/tools/run/scriptdirector-check.mjs approve <script.json>   Kai's quick check passed: writes script-approved.json
 //   node styles/stick-man/tools/run/scriptdirector-check.mjs measure <style>   the style's limits from its reference scripts, into its format file
-//   node styles/stick-man/tools/run/scriptdirector-check.mjs taken <topic>...        exit 1 when a topic repeats a film or another topic
-// A script is a oneline plan (oneline-plan.mjs) plus { style, topic, facts: [{ claim, url }] }; its style names the format file.
+//   node styles/stick-man/tools/run/scriptdirector-check.mjs takes <dir>       the 3 takes <dir>/take-{1,2,3}/script.json: each passes, angles and hooks differ
+//   node styles/stick-man/tools/run/scriptdirector-check.mjs taken <topic>...        exit 1 when a topic repeats a film or another topic (N-reel mode only)
+// A script is a oneline plan (oneline-plan.mjs) plus { style, topic, angle, facts: [{ claim, quote, url }] }; its style names the
+// format file. A line's `fact` is one index or a list of them; every line has an `sfx`.
 // oneline.mjs --script <script.json> runs loadScript: the same checks, then the approval (or --auto).
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -27,19 +29,39 @@ export function styleCheck(S, F) {
   });
   if (L[0]?.beat !== F.beats[0].id) E.push(`hook: line 1 is beat "${L[0]?.beat}", not "${F.beats[0].id}"`);
   else if (F.hook_words_max > 0 && words(sentences(L[0].text)[0]) > F.hook_words_max) E.push(`hook: first sentence of ${words(sentences(L[0].text)[0])} words over ${F.hook_words_max}`);
+  const last = sentences(L.at(-1)?.text).at(-1) || '';
+  if (F.last_words_max > 0 && words(last) > F.last_words_max) E.push(`ending: last sentence of ${words(last)} words over ${F.last_words_max} (cut, never a lecture)`);
+  if (F.callback && L.length && !callback(L.flatMap(l => sentences(l.text)))) E.push(`ending: the last sentence calls back no word from earlier: "${last}"`);
   if (F.pivot && !new RegExp(`\\b${F.pivot}\\b`, 'i').test(L.map(l => l.text).join(' '))) E.push(`pivot: no "${F.pivot}" before the reveal`);
   return E;
+}
+
+const STOPW = new Set('that this with what when they them their there then from have just like your into about would were been than over only every right even because while where which these those still back just'.split(' '));
+const content = s => new Set(String(s).toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOPW.has(w)));
+/** the last sentence shares a content word (4+ letters, not a filler) with an earlier one: ship, cash, stump, minutes */
+export function callback(sents) {
+  const last = content(sents.at(-1)), before = content(sents.slice(0, -1).join(' '));
+  return [...last].some(w => before.has(w));
 }
 
 /** the script against its format: [] or the faults, one line each */
 export function check(S, F) {
   const E = validate(S, F).map(f => `contract: ${f}`);   // the same validator oneline runs on its own model's plan
   E.push(...styleCheck(S, F));
-  (Array.isArray(S?.lines) ? S.lines : []).forEach((l, i) => { if (l.fact != null && !S.facts?.[l.fact]) E.push(`line ${i + 1} (${l.id}): fact ${l.fact} is not in facts[]`); });
+  const L = Array.isArray(S?.lines) ? S.lines : [], ids = F.beats.map(b => b.id);
+  L.forEach((l, i) => {
+    const at = `line ${i + 1} (${l.id})`;
+    for (const k of l.fact == null ? [] : [].concat(l.fact)) if (!S.facts?.[k]) E.push(`${at}: fact ${k} is not in facts[]`);
+    if (!String(l.sfx || '').trim()) E.push(`${at}: no sfx`);
+    if (!ids.includes(l.beat)) E.push(`${at}: beat "${l.beat}" is not one of ${ids.join(', ')}`);
+    else if (i && ids.indexOf(l.beat) < ids.indexOf(L[i - 1].beat)) E.push(`${at}: beat "${l.beat}" after "${L[i - 1].beat}" (beats go in the format's order)`);
+  });
+  for (const b of ids) if (L.length && !L.some(l => l.beat === b)) E.push(`beats: no "${b}" line`);
   const facts = Array.isArray(S?.facts) ? S.facts : [];
   if (!facts.length) E.push('facts: no verified fact');
   facts.forEach((f, i) => {
     if (!String(f?.claim || '').trim()) E.push(`fact ${i}: no claim`);
+    if (!String(f?.quote || '').trim()) E.push(`fact ${i}: no quote (the source's own words the claim stays within)`);
     if (!/^https?:\/\/[^\s/]+\.[^\s]+$/.test(String(f?.url || ''))) E.push(`fact ${i}: no source URL`);
   });
   return E;
@@ -60,6 +82,7 @@ export function measure(md) {
   const R = refScripts(md), tot = r => r.lines.reduce((n, l) => n + words(l.text), 0), lo = a => Math.min(...a), hi = a => Math.max(...a);
   const W = R.map(tot), S = R.map(r => hi(r.lines.map(l => words(l.text)))), H = R.map(r => words(r.lines[0].text)), T = R.map(r => r.seconds).filter(x => x != null);
   return { scripts: R.length, words: [lo(W), hi(W)], seconds: T.length ? [lo(T), hi(T)] : null, sentence_words_max: hi(S), hook_words_max: hi(H),
+    last_words_max: hi(R.map(r => words(r.lines.at(-1).text))), callback_in_all: R.every(r => callback(r.lines.map(l => l.text))),
     pivot_in_all: R.every(r => /\byou see\b/i.test(r.lines.map(l => l.text).join(' '))) };
 }
 /** the format file's limits set from its reference (styles/stick-man/formats/<style>.json, .claude/skills/script-director/references/<style>.md) */
@@ -68,6 +91,7 @@ export function remeasure(ROOT, style) {
   const M = measure(fs.readFileSync(ref, 'utf8')), F = JSON.parse(fs.readFileSync(fmt, 'utf8'));
   F.length.words = M.words; if (M.seconds) F.length.seconds = M.seconds;
   F.sentence_words_max = M.sentence_words_max; F.hook_words_max = M.hook_words_max; if (M.pivot_in_all) F.pivot = 'You see'; else delete F.pivot;
+  F.last_words_max = M.last_words_max; F.callback = M.callback_in_all;
   F.measured = `written by scriptdirector-check.mjs measure ${style} from ${M.scripts} scripts in references/${style}.md; never by hand`;
   fs.writeFileSync(fmt, JSON.stringify(F, null, 1) + '\n');
   return M;
@@ -99,6 +123,22 @@ export function loadScript(file, { auto = false } = {}) {
   return { plan: S, format: F };
 }
 
+/** the takes Kai picks from: <dir>/take-N/script.json, at least 3, each passing, with different angles and different hooks */
+export function checkTakes(dir, n = 3) {
+  const E = [], T = [];
+  for (let k = 1; k <= n; k++) {
+    const f = path.join(dir, `take-${k}`, 'script.json'), r = loadScript(f, { auto: true });
+    if (r.error) { E.push(`take ${k}: ${r.error}`); continue; }
+    T.push([k, r.plan]);
+  }
+  const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+  for (const [i, [a, A]] of T.entries()) for (const [b, B] of T.slice(i + 1)) {
+    if (!norm(A.angle) || norm(A.angle) === norm(B.angle)) E.push(`takes ${a} and ${b}: the same angle "${A.angle}" (each take has its own lead and angle)`);
+    if (norm(sentences(A.lines[0].text)[0]) === norm(sentences(B.lines[0].text)[0])) E.push(`takes ${a} and ${b}: the same hook`);
+  }
+  return E;
+}
+
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const STOP = new Set(['why', 'the', 'a', 'an', 'of', 'to', 'and', 'in', 'on', 'what', 'how', 'that', 'this', 'is', 'your', 'you', 'dont', 'actually', 'really', 'if']);
 const keys = s => new Set(slug(s).split('-').filter(w => w.length > 2 && !STOP.has(w)));
@@ -120,11 +160,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (r.error) { console.error(r.error); process.exit(1); }
     if (cmd === 'approve') console.log(`approved ${JSON.stringify(approve(path.resolve(rest[0])))}`);
     else console.log(`${rest[0]}: PASS (${r.plan.lines.length} lines, ${r.plan.facts.length} facts)`);
+  } else if (cmd === 'takes') {
+    const E = checkTakes(path.resolve(rest[0] || ''));
+    for (const e of E) console.error(e);
+    if (!E.length) console.log(`${rest[0]}: 3 takes PASS`);
+    process.exit(E.length ? 1 : 0);
   } else if (cmd === 'measure') {
     console.log(JSON.stringify(remeasure(ROOT, rest[0] || 'ricksclips')));
   } else if (cmd === 'taken') {
     const dir = path.join(ROOT, 'films'), films = fs.existsSync(dir) ? fs.readdirSync(dir) : [], E = taken(rest, films);
     for (const e of E) console.error(e);
     process.exit(E.length ? 1 : 0);
-  } else { console.error('usage: scriptdirector-check.mjs check|approve <script.json> | taken <topic>...'); process.exit(2); }
+  } else { console.error('usage: scriptdirector-check.mjs check|approve <script.json> | takes <dir> | measure <style> | taken <topic>...'); process.exit(2); }
 }
