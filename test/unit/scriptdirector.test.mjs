@@ -101,7 +101,7 @@ test('3 takes: each passes, angles and hooks differ; a failing take or a repeate
 
 // ---- the copy meter and the blind judge's pure half
 import { meter, refs as copyRefs, thresholds } from '../../styles/stick-man/tools/run/scriptcopy.mjs';
-import { normalise, parsePick, both } from '../../styles/stick-man/tools/run/scriptjudge.mjs';
+import { normalise, parsePick, both, pickExamples } from '../../styles/stick-man/tools/run/scriptjudge.mjs';
 
 test('copy meter: thresholds are the real scripts against each other; a lightly paraphrased real script is COPY, the bulls fixture is not', () => {
   const R = copyRefs(), T = thresholds(R);
@@ -117,11 +117,23 @@ test('copy meter: thresholds are the real scripts against each other; a lightly 
 });
 
 test('judge: punctuation normalised on both sides; both orders must agree', () => {
-  assert.equal(normalise('He said, "Run" — now... [music] go'), 'He said, Run, now. go');
+  assert.equal(normalise('He said, "Run" — now... [music] go'), 'he said run now go');
+  assert.equal(normalise('Then, one night a ball dropped. Then another!'), normalise('then one night, a ball dropped - then another'));
+  assert.equal(normalise(Array(13).fill('w').join(' ')), Array(12).fill('w').join(' ') + ' / w');
   assert.equal(parsePick('```json\n{"pick":"B","why":"x"}```'), 'B');
   assert.throws(() => parsePick('no idea'));
   const always = p => () => `{"pick":"${p}"}`;
   assert.equal(both(always('A'), [], 'x', 'y').winner, 'split', 'a judge that always says A is position bias, not a pick');
-  const smart = t => `{"pick":"${t.indexOf('A: REAL') >= 0 ? 'A' : 'B'}"}`;
+  const smart = t => `{"pick":"${t.indexOf('A: real') >= 0 ? 'A' : 'B'}"}`;
   assert.equal(both(smart, [], 'REAL', 'FAKE').winner, 'x');
+});
+
+test('judge examples never hold a side being judged (matched by text, also a lightly edited copy)', () => {
+  const R = copyRefs().map(r => r.text), jar = R[0], edited = jar.replace('bronze', 'brass').replace('emperor', 'king');
+  for (const sides of [[jar, 'an original script'], ['an original script', edited], [R[3], R[9]]]) {
+    const ex = pickExamples(R, sides);
+    assert.equal(ex.length, 3);
+    for (const t of sides) assert.ok(!ex.some(e => e === t || e === jar && t === edited), 'a side is among the examples');
+  }
+  assert.ok(!pickExamples(R, [edited, 'x']).includes(jar));
 });
