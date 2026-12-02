@@ -30,6 +30,23 @@ test('spec sheet: refs, real size, palette, budget, licence, blind target', () =
   assert.equal(sizeOf('gold dragon head').kind, 'dragon head', 'the longest kind wins');
 });
 
+test("spec sheet: a dragon head's size is the kit's own (PROP_HEIGHT), so rick's 99 cm sculpt passes and a x0.3 one fails", async () => {
+  const { heightRange } = await import('../../styles/stick-man/kit/props/sizes.js');
+  const { sizeCheck } = await import('../../styles/stick-man/stations/judge.mjs');
+  const { readBuilt } = await import('../../styles/stick-man/tools/gates/lib/propmeasure.mjs');
+  // one source: the sheet's cm is the kit class's metres, for the dragon head and a bare dragon
+  for (const name of ['gold dragon head', 'dragon']) assert.deepEqual(sizeOf(name).cm, heightRange('castle/dragon-head').map(m => Math.round(m * 100)), name);
+  const spec = { ...structuredClone(setup().spec), name: 'gold dragon head' }, s = sizeOf(spec.name);
+  spec.size = s; spec.acceptance.height = { cm: s.cm, pass: [+(s.cm[0] / s.tol).toFixed(1), +(s.cm[1] * s.tol).toFixed(1)], tol: s.tol };
+  // the real kit sculpt, measured from its built meshes (z up): ~99 cm
+  const m = readBuilt('castle/dragon-head'), size = [m.hi[0] - m.lo[0], m.hi[2] - m.lo[2], m.hi[1] - m.lo[1]];
+  assert.ok(size[1] > 0.9 && size[1] < 1.1, `the sculpt is ~99 cm, got ${size[1]}`);
+  const at = k => sizeCheck(spec, { size }, k).find(c => c.name === 'height');
+  assert.equal(at(1).state, 'PASS', `rick's dragon head at ${at(1).value} cm against ${at(1).want}`);
+  assert.equal(at(0.3).state, 'FAIL', `control: the dragon at x0.3 (${at(0.3).value} cm) must fail`);
+  assert.equal(at(3).state, 'FAIL', `control: the dragon at x3 (${at(3).value} cm) must fail`);
+});
+
 test('spec sheet: control, a sized kind with no size, no refs or a CC-BY licence is incomplete (must fail)', () => {
   const { spec, d } = setup();
   assert.match(validateSpec({ ...spec, size: null }, d).join(), /no real size/);
