@@ -49,6 +49,7 @@ jobs:
         run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" | node .claude/skills/verify/check-coverage.mjs
       - name: 'Review tier: how many independent review rounds this PR gets (fails when the PR body declares a lower tier)'
         if: github.event_name == 'pull_request'
+        shell: bash # bash -eo pipefail, so the tee below cannot hide a failing exit
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: node tools/run/reviewtier.mjs --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"

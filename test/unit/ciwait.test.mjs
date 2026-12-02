@@ -82,8 +82,20 @@ test('--slice: a call returns PENDING (exit 7) inside its slice; the next call k
   assert.equal(a.status, EXIT.PENDING, a.stdout + a.stderr);
   assert.match(a.stdout, /^STOP PENDING: waiting on changes \(not started\), checks; call again/);
   assert.ok(a.secs < 8, `took ${a.secs} s`);
-  const b = cliIn(dir, fx, '--slice', '0.03', '--timeout', '0.04');
+  const b = cliIn(dir, fx, '--slice', '0.03', '--timeout', '0.001');
   assert.equal(b.status, EXIT.TIMEOUT, 'the second call times out on the clock the first call started');
+});
+
+test('--slice: a clock left from an hour ago (a rerun of failed jobs) starts afresh, never an instant TIMEOUT', () => {
+  const snap = { ...pr260, checkRuns: [...pr260.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress')] };
+  const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), hour = Date.now() - 60 * MIN;
+  writeFileSync(join(dir, `ciwait-Kaiships-ai-studio-reel-260-${SHA}.json`), JSON.stringify({ since: hour, last: hour }));
+  const r = cliIn(dir, served(snap, new Date().toISOString()), '--slice', '0.03', '--timeout', '5');
+  assert.equal(r.status, EXIT.PENDING, r.stdout + r.stderr);
+});
+
+test('a timeout that is not a number is refused (exit 64), never a wait with no end', () => {
+  assert.equal(cli({}, '--timeout', 'abc').status, 64);
 });
 
 test('control: gh failing every poll stops GH_ERROR (exit 6), never hangs', () => {
@@ -97,7 +109,7 @@ const WF = join(ROOT, '.github/workflows');
 export function unreportable(required, workflows) {
   const bad = [];
   for (const name of required) {
-    const homes = Object.entries(workflows).filter(([, y]) => jobNames(y).some(j => j === name || new RegExp(`^${j.replace(/\$\{\{[^}]*\}\}/g, '.*').replace(/[()]/g, '\\$&')}$`).test(name)));
+    const homes = Object.entries(workflows).filter(([, y]) => jobNames(y).includes(name));
     if (!homes.length) { bad.push(`${name}: no workflow has this job`); continue; }
     for (const [f, y] of homes) {
       const pr = (y.match(/^  pull_request:\n((?: {4}.*\n)*)/m) || [])[1];
@@ -108,8 +120,14 @@ export function unreportable(required, workflows) {
   }
   return bad;
 }
-const jobNames = y => [...y.slice(y.indexOf('\njobs:')).matchAll(/^  ([\w-]+):\n((?: {4}.*\n|\s*\n)*)/gm)].map(([, id, body]) => (body.match(/^ {4}name: (.*)$/m) || [])[1]?.replace(/\$\{\{ matrix\.leg \}\}/, '(\\d)') ?? id)
-  .map(n => n.replace(/\$\{\{ matrix\.leg \}\}/, '(\\d)'));
+// The check names a workflow's jobs report: `name:` (else the job id), each `${{ matrix.<k> }}` expanded from a literal
+// `<k>: [..]` list in the job; a name built from any other expression is left out (it cannot be required by name).
+const jobNames = y => [...y.slice(y.indexOf('\njobs:')).matchAll(/^  ([\w-]+):\n((?: {4}.*\n|\s*\n)*)/gm)].flatMap(([, id, body]) => {
+  let names = [(body.match(/^ {4}name: (.*)$/m) || [])[1] ?? id];
+  for (const [, k, list] of body.matchAll(/^ +(\w+): \[([^\]]*)\]$/gm))
+    names = names.flatMap(n => n.includes(`\${{ matrix.${k} }}`) ? list.split(',').map(v => n.replaceAll(`\${{ matrix.${k} }}`, v.trim().replace(/^'|'$/g, ''))) : [n]);
+  return names.filter(n => !n.includes('${{'));
+});
 
 test('every required check runs on every PR and in a merge queue', () => {
   const wfs = Object.fromEntries(readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).map(f => [f, readFileSync(join(WF, f), 'utf8')]));
@@ -121,4 +139,6 @@ test('control: install.yml as it was before #266 (paths filter) is caught for `c
   assert.deepEqual(unreportable(['changes'], { 'install.yml': old }), ['changes: install.yml filters pull_request by path, so a PR outside it never reports `changes`']);
   assert.match(unreportable(['changes'], { 'install.yml': old.replace(/    paths:\n.*\n/, '').replace('  merge_group:\n', '') })[0], /no merge_group trigger/);
   assert.match(unreportable(['nope'], { 'install.yml': old })[0], /no workflow has this job/);
+  const wfs = Object.fromEntries(readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).map(f => [f, readFileSync(join(WF, f), 'utf8')]));
+  for (const typo of ['nonsense', 'heavy (9/4)', 'heavy (1/5)', 'chec']) assert.deepEqual(unreportable([typo], wfs), [`${typo}: no workflow has this job`], `${typo} is no check any workflow reports`);
 });

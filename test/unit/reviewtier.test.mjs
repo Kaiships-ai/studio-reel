@@ -52,6 +52,14 @@ test('controls: each guard reason, docs, small, the size bound', () => {
   assert.equal(allowed('small', false), 1); assert.equal(allowed('small', true), 3, 'a severe round 1 escalates'); assert.equal(allowed('docs', true), 0);
 });
 
+test('checks.yml runs the tier on every PR, and a lower declared tier fails the step (pipefail, not hidden by tee)', () => {
+  const y = readFileSync(new URL('../../.github/workflows/checks.yml', import.meta.url), 'utf8');
+  const step = y.slice(y.indexOf("- name: 'Review tier"), y.indexOf('\n      - ', y.indexOf("- name: 'Review tier") + 1) >>> 0);
+  assert.match(step, /node tools\/run\/reviewtier\.mjs --base/);
+  assert.match(step, /\n        shell: bash /, 'shell: bash is bash -eo pipefail; the default shell lets `| tee` swallow the exit');
+  assert.match(step, /PR_BODY: \$\{\{ github\.event\.pull_request\.body \}\}/);
+});
+
 test('the PR body may not declare a lower tier', () => {
   assert.equal(declared('x\nReview tier: small\n'), 'small');
   assert.equal(declared('nothing'), null);

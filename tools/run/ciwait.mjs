@@ -23,7 +23,7 @@ import { parseArgs } from 'node:util';
 
 export const EXIT = { GREEN: 0, RED: 1, NEVER_STARTED: 2, TIMEOUT: 3, CONFLICT: 4, CLOSED: 5, GH_ERROR: 6, PENDING: 7 };
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const SETTLE_MS = 60_000; // a finished run can still queue a dependent job for a few seconds
+const SETTLE_MS = 60_000, CALL_MS = 15_000, CALLS = 4, RESUME_MS = 5 * 60_000; // a poll is CALLS gh calls of at most CALL_MS; a slice resumed within RESUME_MS keeps the clock // a finished run can still queue a dependent job for a few seconds
 const PASS = new Set(['success', 'skipped', 'neutral']), FAIL = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
 const min = ms => `${(ms / 60000).toFixed(1)} min`;
 
@@ -62,7 +62,7 @@ export function judge(snap, required, { now, since, graceMs }) {
 
 const gh = (args, bin = process.env.CIWAIT_GH) => {
   const [cmd, pre] = bin ? [process.execPath, [bin]] : ['gh', []];
-  const r = spawnSync(cmd, [...pre, ...args], { encoding: 'utf8', timeout: 30_000, maxBuffer: 1 << 26 });
+  const r = spawnSync(cmd, [...pre, ...args], { encoding: 'utf8', timeout: CALL_MS, maxBuffer: 1 << 26 });
   if (r.error || r.status !== 0) throw new Error(`gh ${args.join(' ')}: ${(r.stderr || r.error?.message || `exit ${r.status}`).trim()}`);
   return JSON.parse(r.stdout || 'null');
 };
@@ -94,16 +94,21 @@ async function main() {
   const { values: o, positionals: [n] } = parseArgs({ allowPositionals: true, options: {
     timeout: { type: 'string', default: '25' }, slice: { type: 'string' }, grace: { type: 'string', default: '3' }, every: { type: 'string', default: '20' },
     repo: { type: 'string', default: process.env.CIWAIT_REPO || 'Kaiships-ai/studio-reel' }, json: { type: 'boolean', default: false } } });
-  if (!/^\d+$/.test(n || '')) { console.error('usage: node tools/run/ciwait.mjs <pr> [--timeout min] [--grace min] [--every s] [--repo owner/name] [--json]'); process.exit(64); }
+  const bad = ['timeout', 'grace', 'every', 'slice'].filter(k => o[k] !== undefined && !(+o[k] > 0));
+  if (!/^\d+$/.test(n || '') || bad.length) { console.error('usage: node tools/run/ciwait.mjs <pr> [--timeout min] [--grace min] [--every s] [--repo owner/name] [--json]'); process.exit(64); }
   const t0 = Date.now(), graceMs = +o.grace * 60000, sliceEnd = o.slice ? t0 + +o.slice * 60000 : Infinity;
   let deadline = t0 + +o.timeout * 60000;
-  // The first call for a head sha starts the clock; a later call (--slice) keeps it.
+  // The first call for a head sha starts the clock; a call resumed within RESUME_MS of the last poll (--slice) keeps
+  // it; a later call (a rerun of failed jobs, a new wait hours on) starts a fresh one.
+  let clock = null;
   const firstSeen = sha => {
-    const f = join(tmpdir(), `ciwait-${o.repo.replace(/\W/g, '-')}-${n}-${sha.slice(0, 12)}.json`);
+    clock = join(tmpdir(), `ciwait-${o.repo.replace(/\W/g, '-')}-${n}-${sha.slice(0, 12)}.json`);
     let at = t0;
-    try { at = JSON.parse(readFileSync(f, 'utf8')).since; } catch { writeFileSync(f, JSON.stringify({ since: t0 })); }
-    return Math.min(at, t0);
+    try { const c = JSON.parse(readFileSync(clock, 'utf8')); if (t0 - c.last <= RESUME_MS) at = Math.min(c.since, t0); } catch {}
+    writeFileSync(clock, JSON.stringify({ since: at, last: t0 }));
+    return at;
   };
+  const touch = () => { try { writeFileSync(clock, JSON.stringify({ since, last: Date.now() })); } catch {} };
   const stop = (reason, why, extra = {}) => {
     const out = { stop: reason, pr: +n, why, waited_min: +((Date.now() - t0) / 60000).toFixed(2), ...extra };
     console.log(o.json ? JSON.stringify(out) : `STOP ${reason}: ${why} (PR #${n}, waited ${min(Date.now() - t0)})`);
@@ -118,12 +123,12 @@ async function main() {
         if (sha) console.error(`new head ${snap.pr.headRefOid.slice(0, 8)}: waiting again`);
         sha = snap.pr.headRefOid; since = firstSeen(sha); deadline = since + +o.timeout * 60000;
       }
-      errors = 0;
+      errors = 0; touch();
       const v = judge(snap, required.required, { now: Date.now(), since, graceMs });
       if (v.stop) stop(v.stop, v.why, { sha, required_from: required.from });
       if (v.why !== said) console.error(`${new Date().toISOString().slice(11, 19)} ${v.why}`), said = v.why;
       if (Date.now() >= deadline) stop('TIMEOUT', `${o.timeout} min and still ${v.why}`, { sha, required_from: required.from });
-      if (Date.now() >= sliceEnd) stop('PENDING', `${v.why}; call again (clock started ${min(Date.now() - since)} ago, timeout ${o.timeout} min)`, { sha });
+      if (sliceEnd - Date.now() < CALLS * CALL_MS) stop('PENDING', `${v.why}; call again (clock started ${min(Date.now() - since)} ago, timeout ${o.timeout} min)`, { sha });
     } catch (e) {
       if (++errors >= 3) stop('GH_ERROR', e.message);
       if (Date.now() >= deadline) stop('TIMEOUT', `${o.timeout} min; last gh error: ${e.message}`);
