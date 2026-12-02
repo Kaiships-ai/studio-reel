@@ -227,6 +227,13 @@
      ]
     },
     {
+     "tool": "tools/gates/framecheck.mjs",
+     "args": [
+      "{film}"
+     ],
+     "source": "02/12 rick-remix: the Mac Pro's GPU drew black blocks at f1423, f1789 (a NaN in the puff shader) that no gate saw"
+    },
+    {
      "tool": "tools/gates/cutgate.mjs",
      "args": [
       "{film}"

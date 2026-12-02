@@ -9,5 +9,6 @@ nothing to read is UNMEASURED.
 
 ## Verify
 
+- `node --test test/unit/stick-stations-advisory.test.mjs` (stations 4-5 are a dry run: a gate naming them fails).
 - `node --test test/unit/stick-stations-order.test.mjs` (controls: a pantry calling everything accepted, no era check).
 - `node --test test/unit/stick-stations-accept.test.mjs` (controls fail and never join the pantry).

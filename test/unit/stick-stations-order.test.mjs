@@ -1,7 +1,9 @@
+// tier: heavy
+// (each CLI case loads the kit catalog, ~2 s: 14-15.5 s on CI, over the fast tier's 15 s a file)
 // Station 4, the order sheet (styles/stick-man/stations/breakdown.mjs, STANDARD.md §4): every shot's needs diffed against the
 // real pantry index (stations/pantry.mjs). Held on a three-shot film in a temp folder, written like rick-remix's
 // (storyboard.json + bible/WORLD.md): a sculpted hero with no pantry piece is missing, a modern piece never dresses a period
-// bible, a hand prop with blocked fits rows is blocked, the look layer the kit draws but nobody measured is unproven.
+// bible, a hand prop with blocked fits rows is blocked (the paper lantern; the one-hand lantern is had by its name), the look layer the kit draws but nobody measured is unproven.
 // Controls: the same checks on a pantry with every item marked accepted, or with no era, must fail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,6 +72,9 @@ function checkOrder(O) {
   assert.equal(need(O, 'S2', 'prop', 'curtain').status, 'missing', 'a hospital curtain never dresses a medieval hall');
   assert.equal(need(O, 'S2', 'prop', 'chalice').status, 'missing', 'the bible adds the goblet the storyboard left out');
   assert.equal(need(O, 'S2', 'prop', 'candle').status, 'have', 'kit candles fit any era');
+  // A3 (p1q all-out) wanted the need 'lantern' had by L2's one-hand lantern (hand|handLantern rows pass, af878a5a). Since
+  // #253 review 2 an object is had only by a pantry item whose name says the same thing, so 'lantern' is the kit's paper
+  // lantern (hand|lantern rows blocked) and the one-hand lantern answers a need that names it (test below).
   assert.equal(need(O, 'S3', 'handprop', 'lantern').status, 'blocked', 'hand|lantern rows are blocked in kit/compat.json');
   for (const s of ['S2', 'S3']) assert.equal(need(O, s, 'look', 'contact shadow').status, 'unproven', `${s}: the foot blob was never measured`);
   for (const s of ['S1', 'S2', 'S3']) assert.equal(need(O, s, 'look', 'atmosphere').status, 'unproven');
@@ -209,14 +214,6 @@ test('order sheet: a backlight is the engine key, never an object to order', () 
   assert.equal(lights.length, 1); assert.equal(lights[0].generic, true); assert.equal(lights[0].practical, undefined);
 });
 
-// Stations 4-5 are a dry run (PR #253): advisory, never a blocking gate yet. Nothing outside stations/, their tests and
-// their docs may load them, so no gate, stagegate, GATES.json or oneline stops a film on their verdict. Wiring them in is
-// the change that drops this test and its .claude/CLAUDE.md row, after the open review findings are closed.
-test('stations 4-5 are advisory: no gate, stagegate or oneline loads them yet', () => {
-  const r = spawnSync('git', ['grep', '-l', '-E', 'stations/(breakdown|accept|spec|pantry|lib)(\\.mjs)?'], { cwd: ROOT, encoding: 'utf8' });
-  assert.ok(r.status === 0 || r.status === 1, r.stderr);
-  const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
-    || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/');
-  const callers = r.stdout.split('\n').filter(Boolean).filter((f) => !allowed(f));
-  assert.deepEqual(callers, [], `stations 4-5 are advisory (dry run); these files load them: ${callers.join(', ')}`);
+test("the one-hand lantern answers a need that names it: hand|handLantern rows pass (L2, af878a5a)", async () => {
+  assert.equal(resolve({ cat: 'handprop', name: 'hand lantern', detail: [] }, await loadPantry(), 'period', '').status, 'have');
 });

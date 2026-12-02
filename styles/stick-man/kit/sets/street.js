@@ -3,7 +3,7 @@
 // The camera side (-y) is clear by default: no trees, lamps or garden dressing between a camera on that pavement and the
 // road (clear: false puts them back). setOpts: state 'day' | 'night'; blackoutF: at that frame every window and street lamp goes out (night; 'dark: true' =
 // out from the start); lightF + win [x, y, z]: one window (WINDOW size) lights warm at that frame, its wall lit round it;
-// props [[kind ('chair' | 'bench'), x, y, yaw], ...]: those kit pieces (dress.js) stand there. The far window and the props are the promised pictures the
+// props [[kind ('chair' | 'bench'), x, y, yaw, opts?], ...]: those kit pieces (dress.js) stand there (red unless opts are given). The far window and the props are the promised pictures the
 // words-have-pictures gate (tools/gates/pictures.mjs) measures.
 import * as THREE from 'three';
 import { createKit, rng, B, tex } from '/styles/stick-man/kit/sets/kit.js';
@@ -105,7 +105,7 @@ export async function build(stage, o = {}) {
     pane.position.copy(B(o.win[0], o.win[1] - Math.sign(o.win[1]) * 0.03, o.win[2])); if (o.win[1] < 0) pane.rotation.y = Math.PI; K.root.add(pane);
     glow = K.point([o.win[0], o.win[1] - Math.sign(o.win[1]) * 1.2, o.win[2]], [1.0, 0.75, 0.45], 0, 16);
   }
-  for (const [kind, x, y, yaw = 0] of o.props || []) { const g = pieceGroup(kind, { c: 'red' }); g.position.copy(B(x, y, 0)); g.rotation.y = yaw * Math.PI / 180; K.add(g, K.root); }
+  for (const [kind, x, y, yaw = 0, po] of o.props || []) { const g = pieceGroup(kind, po || { c: 'red' }); g.position.copy(B(x, y, 0)); g.rotation.y = yaw * Math.PI / 180; K.add(g, K.root); }
   K.anim('world', K.group([0, 0, 0]), f => {
     const dark = ramp(f, out, 6), k = ramp(f, on, 6);
     for (const m of S.windows) m.color.setScalar(S.state === 'night' ? 0.85 - 0.8 * dark : 1);
