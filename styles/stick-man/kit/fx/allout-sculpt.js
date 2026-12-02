@@ -9,37 +9,8 @@
 // Three's axes throughout (y up); callers place the meshes with B() as kit/sets do.
 import * as THREE from 'three';
 import { rng } from '#engine/rng.js';
-
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-export const smax = (a, b, k) => -smin(-a, -b, k);
-
-// copied from kit/props/castle.js (lane L2) so this lane does not edit that file: surface nets over [lo, hi] at cell h
-export function surfaceNets(f, lo, hi, h) {
-  const n = [0, 1, 2].map(k => Math.ceil((hi[k] - lo[k]) / h) + 1), idx = (i, j, k) => (k * n[1] + j) * n[0] + i, F = new Float32Array(n[0] * n[1] * n[2]), p = v3();
-  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) F[idx(i, j, k)] = f(p.set(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h));
-  const vid = new Int32Array(F.length).fill(-1), pos = [], nor = [], ind = [], E = 1e-3, q0 = v3();
-  const grad = q => { const a = f(q0.set(q.x + E, q.y, q.z)) - f(q0.set(q.x - E, q.y, q.z)), b = f(q0.set(q.x, q.y + E, q.z)) - f(q0.set(q.x, q.y - E, q.z)), c = f(q0.set(q.x, q.y, q.z + E)) - f(q0.set(q.x, q.y, q.z - E)); return v3(a, b, c).normalize(); };
-  const C = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], ED = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
-    const d = C.map(([a, b, c]) => F[idx(i + a, j + b, k + c)]); let m = 0; for (const x of d) if (x < 0) m++; if (m === 0 || m === 8) continue;
-    const s = v3(); let cnt = 0;
-    for (const [a, b] of ED) { if ((d[a] < 0) === (d[b] < 0)) continue; const t = d[a] / (d[a] - d[b]); s.add(v3(C[a][0] + t * (C[b][0] - C[a][0]), C[a][1] + t * (C[b][1] - C[a][1]), C[a][2] + t * (C[b][2] - C[a][2]))); cnt++; }
-    s.divideScalar(cnt); const q = v3(lo[0] + (i + s.x) * h, lo[1] + (j + s.y) * h, lo[2] + (k + s.z) * h);
-    for (let it = 0; it < 2; it++) { const g = grad(q), dd = f(v3(q.x, q.y, q.z)); q.addScaledVector(g, -dd); }
-    vid[idx(i, j, k)] = pos.length / 3; pos.push(q.x, q.y, q.z); const g = grad(q); nor.push(g.x, g.y, g.z);
-  }
-  for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
-    const a = F[idx(i, j, k)] < 0;
-    for (const [ax, c1, c2] of [[0, [0, -1, 0], [0, 0, -1]], [1, [0, 0, -1], [-1, 0, 0]], [2, [-1, 0, 0], [0, -1, 0]]]) {
-      const o = [i, j, k]; o[ax]++; if (o[ax] >= n[ax]) continue; const b = F[idx(...o)] < 0; if (a === b) continue;
-      const q = [[0, 0, 0], c1, [c1[0] + c2[0], c1[1] + c2[1], c1[2] + c2[2]], c2].map(([x, y, z]) => vid[idx(i + x, j + y, k + z)]); if (q.some(v => v < 0)) continue;
-      if (a) ind.push(q[0], q[1], q[2], q[0], q[2], q[3]); else ind.push(q[0], q[2], q[1], q[0], q[3], q[2]);
-    }
-  }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(ind);
-  return geo;
-}
+import { v3, smin, smax, surfaceNetsVec as surfaceNets, css, canvas } from '#kit/props/craft/index.js';
+export { smin, smax, surfaceNets };
 
 // smooth value noise on a hashed lattice (the hash is the seed's own stream: one table per seed)
 export function noise3(seed = 1) {
@@ -103,8 +74,6 @@ export function logGeo(len = 0.5, rad = 0.05, seed = 1) {
 // ---------------------------------------------------------------- painted maps (one per page)
 const TEX = new Map();
 const once = (k, f) => TEX.get(k) || TEX.set(k, f()).get(k);
-const css = (c, a = 1) => `rgba(${c.map(v => Math.round(255 * Math.max(0, Math.min(1, v)))).join(',')},${a})`;
-function canvas(w, h, draw) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); return cv; }
 const texOf = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 // grey stone: a warm-grey base, big soft value dabs, short brush strokes, dark ink cracks, a few pale chips (rick's rubble)
 export const stoneTex = (base = [0.62, 0.58, 0.56]) => once('stone' + base.join(), () => texOf(canvas(256, 256, (c, w, h) => {
