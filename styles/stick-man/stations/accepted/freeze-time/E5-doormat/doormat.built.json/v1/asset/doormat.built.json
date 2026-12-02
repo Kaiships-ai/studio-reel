@@ -1,0 +1,12 @@
+{
+ "built": "freeze/doormat",
+ "from": "kit/props/built.js BUILT, measured by lib/propmeasure.mjs readBuilt",
+ "tris": 716,
+ "size": [
+  0.753,
+  0.018,
+  0.453
+ ],
+ "geometry": "c5a26e0b5d1265bbcba1b06564b706014bf1548aa5f548917f23825bbfdcc2e9",
+ "outsideMaps": 0
+}

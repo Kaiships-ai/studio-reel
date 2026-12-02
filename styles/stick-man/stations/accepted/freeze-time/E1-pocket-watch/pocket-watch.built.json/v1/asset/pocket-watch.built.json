@@ -1,0 +1,12 @@
+{
+ "built": "freeze/pocket-watch",
+ "from": "kit/props/built.js BUILT, measured by lib/propmeasure.mjs readBuilt",
+ "tris": 5568,
+ "size": [
+  0.0884,
+  0.0155,
+  0.1016
+ ],
+ "geometry": "30e14b03433488472ed340c36593243e97641398fe5766dc487030e0dc28aedf",
+ "outsideMaps": 0
+}

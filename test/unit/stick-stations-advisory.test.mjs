@@ -1,6 +1,7 @@
-// Stations 4-5 are a dry run (PR #253): advisory, never a blocking gate yet. Nothing outside stations/, their tests and
-// their docs may load them, so no gate, stagegate, GATES.json or oneline stops a film on their verdict. Wiring them in is
-// the change that drops this test and its .claude/CLAUDE.md row, after the open review findings are closed.
+// Stations 4-5 are advisory, never a blocking gate yet (PR #253). Nothing outside stations/, their tests and their docs may
+// load them, so no gate, stagegate or GATES.json stops a film on their verdict. One caller is allowed (GĐ2, 02/12):
+// tools/run/oneline-stations.mjs, which oneline.mjs loads only behind --stations on|dry (off by default; the second test
+// pins that). Making them a gate is the change that drops this test and its .claude/CLAUDE.md row.
 // Its own fast file: it reads the repo through git, so a heavy file's traced guards would never see a new caller.
 // Two kinds of file (#269 x #270: reviewtier.test.mjs names stations/lookup.mjs as data, a path it classifies):
 //   - code a film or a gate runs (everything outside test/): naming a station path at all is a caller, as before;
@@ -17,7 +18,8 @@ const MOD = '(breakdown|accept|spec|pantry|lib|lookup|shotcheck|judge)';
 const NAMED = new RegExp(`stations/${MOD}(\\.mjs)?`);
 const LOADS = new RegExp(`(\\bimport\\s*\\(?[^;()]*?|\\bfrom\\s*|\\brequire\\s*\\(\\s*)['"\`][^'"\`]*stations/${MOD}(\\.mjs)?['"\`]|\\bnode\\s+[^\\s'"\`]*stations/${MOD}\\.mjs`);
 const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
-  || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/');
+  || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/') || f === STATIONS_RUN;
+const STATIONS_RUN = 'styles/stick-man/tools/run/oneline-stations.mjs';
 // the files ({ f: path, text }) that load stations 4-5 against the rule
 const callers = files => files.filter(({ f, text }) => !allowed(f) && (f.startsWith('test/') ? LOADS.test(text) : NAMED.test(text))).map(x => x.f);
 
@@ -27,6 +29,15 @@ test('stations 4-5 are advisory: no gate, stagegate or oneline loads them yet', 
   assert.ok(r.status === 0 || r.status === 1, r.stderr);
   const found = callers(r.stdout.split('\n').filter(Boolean).map(f => ({ f, text: fs.readFileSync(path.join(ROOT, f), 'utf8') })));
   assert.deepEqual(found, [], `stations 4-5 are advisory (dry run); these files load them: ${found.join(', ')}`);
+});
+
+test('oneline loads the stations only behind --stations on|dry: one dynamic import, after the flag, nothing at the top', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/run/oneline.mjs'), 'utf8');
+  assert.doesNotMatch(src, /^import[^;]*oneline-stations/m, 'no static import');
+  assert.match(src, /const STATIONS = A\.stations === 'on' \|\| A\.stations === 'dry';/);
+  // the line of each import, or the line before it, opens `if (STATIONS)`
+  const uses = [...src.matchAll(/import\('\.\/oneline-stations\.mjs'\)/g)].map(m => src.slice(0, m.index).split('\n').slice(-2));
+  assert.ok(uses.length >= 1 && uses.every(([prev, line]) => /^if \(STATIONS\)/.test(line) || /^if \(STATIONS\) \{$/.test(prev)), `each import under if (STATIONS): ${uses.map(u => u.join(' / ')).join(' | ')}`);
 });
 
 test('stations 4-5 advisory scan: controls (a gate naming or importing a station, a test loading one, fail; a test naming one as data passes)', () => {

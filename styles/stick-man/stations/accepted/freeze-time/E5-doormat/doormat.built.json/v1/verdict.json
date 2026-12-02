@@ -1,0 +1,220 @@
+{
+ "v": 2,
+ "id": "accepted/freeze-time/E5-doormat/doormat.built.json/v1",
+ "state": "PASS",
+ "film": "freeze-time",
+ "sheet": "E5-doormat",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/spec.json",
+  "sha256": "ed052b69aede665b8c88e3bf3d4ae514f3a1f22fef62e3a193f3c8f1ef157b13"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/asset/doormat.built.json",
+  "sha256": "ab3ba64b5afeb4df5aca5807397bff2dc7e236f237268c46fd40d2a2324c0a01",
+  "built": "freeze/doormat"
+ },
+ "source": null,
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/frame.jpg",
+  "sha256": "3242cf5a8ba819decbe60b14feb1b2ed3caaf4e4cd4a57e6490ab116d05a9a5e"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/dailies/close.jpg",
+   "sha256": "0ed32c19e1220c97c940336c69a0d94e76d62565fd5cd13520645f712f4f8142"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/dailies/still-0.jpg",
+   "sha256": "b3e27d4a7e228292320d654d601f5e9da556f13887fc3a9c753849dfae73aed8"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/dailies/still-119.jpg",
+   "sha256": "46ad1b583a63d51f52b69648c76559b8cff319f65f06b087c9cce2a3a7114a99"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/dailies/still-60.jpg",
+   "sha256": "3242cf5a8ba819decbe60b14feb1b2ed3caaf4e4cd4a57e6490ab116d05a9a5e"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/dailies/strip.jpg",
+   "sha256": "677331c1f01f1c373cf8b23d0acfeb2a44d590ed46998554e7c5ed316bcb6d8e"
+  }
+ ],
+ "doctor": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/dailies/doctor.json",
+  "sha256": "8f4885aa6d2b38219e6b5ad7e9046b6e6af7ece326b1392212f375ced6fdaf5a"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/refs/doormat.jpg",
+   "sha256": "99bf223cb5defaed5a3921293cae3ed8a8c7d7a18808d6c6e0f2e3946b9ee7d3"
+  }
+ ],
+ "gltf": {
+  "size": [
+   0.753,
+   0.018,
+   0.453
+  ],
+  "height": 0.018,
+  "tris": 716,
+  "bytes": null,
+  "missing": [],
+  "external": [],
+  "built": "freeze/doormat",
+  "geometry": "c5a26e0b5d1265bbcba1b06564b706014bf1548aa5f548917f23825bbfdcc2e9"
+ },
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "ab3ba64b5afeb4df5aca5807397bff2dc7e236f237268c46fd40d2a2324c0a01",
+    "source": "kit/props/built.js",
+    "author": null,
+    "from": "code-built: every map a kit canvas"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "PASS",
+   "value": 1.8,
+   "want": [
+    0.8,
+    3.8
+   ]
+  },
+  {
+   "name": "width",
+   "state": "PASS",
+   "value": 45.3,
+   "want": [
+    32,
+    75
+   ]
+  },
+  {
+   "name": "triangles",
+   "state": "PASS",
+   "value": 716,
+   "want": "<= 6000"
+  },
+  {
+   "name": "file",
+   "state": "N/A",
+   "value": null,
+   "want": "a code-built prop: the kit loads it from code, no file"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "../../../../../../private/tmp/claude-501/sp-gd2/dailies/doormat/still-60.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills, assetdoctor PASS",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "colour",
+   "state": "PASS",
+   "value": {
+    "want": 22.5,
+    "got": 37.5,
+    "gap": 15
+   },
+   "want": "top hue within 35 degrees of the reference box"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:e3e7c4c3-d66e-472d-b944-48ac1bbd99a1",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a flat, thin rounded rectangle with a brown fibrous surface and cut-out holes, lying on a plank floor. It reads clearly as a doormat, like the one in R.",
+    "colour": "R's mat is a dull medium brown. X's mat is a dark golden brown with a darker brown rim. Both are in the brown family.",
+    "pattern": "X has a rounded rectangle with a raised rim, a border band of small square or diamond holes in a lattice arrangement with triangular holes along the long edges, and a plain solid centre. These match R's main features. The holes are smaller and more numerous, and the band is somewhat denser, but the motif is the same.",
+    "size": "In W the mat lies flat between figures about 1.75 m tall. Its width is roughly 60-65 px against figures about 135-145 px tall at similar depth, which works out to about 0.75 m wide and consistent with a 45 x 75 cm mat. It looks thin.",
+    "era": "It is a plain coir-style mat with a rubber edge and cut-out lattice, an ordinary modern household item with nothing out of its time."
+   },
+   "refSha256": "99bf223cb5defaed5a3921293cae3ed8a8c7d7a18808d6c6e0f2e3946b9ee7d3",
+   "frameSha256": "0ed32c19e1220c97c940336c69a0d94e76d62565fd5cd13520645f712f4f8142",
+   "wideSha256": "677331c1f01f1c373cf8b23d0acfeb2a44d590ed46998554e7c5ed316bcb6d8e"
+  },
+  {
+   "judge": "sonnet:992efc0c-355a-4eb5-8af1-8574d1e6359b",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a flat rectangular mat with rounded corners lying on a plank floor, with a textured fibrous surface and cut-out holes. It reads as the same kind of thing as the mat in R.",
+    "colour": "The mat in X is a brown coir tone with a darker brown rim. It looks somewhat warmer and darker under the stage light, but R's mat is also brown.",
+    "pattern": "X has a rounded rectangle with a raised brown edge, a band of small diamond or square holes in a staggered lattice with triangles along the long edges, and a plain central area. These match R's main features and the order sheet.",
+    "size": "In W the mat is a low flat rectangle whose width is a little under half the height of the roughly 1.75 m figures, allowing for depth. That suggests about 70-80 cm wide, consistent with a 45 x 75 cm doormat, and it looks thin.",
+    "era": "X is a plain coir-style mat with a bordered edge and cut-out pattern, an ordinary present-day household item with nothing out of period."
+   },
+   "refSha256": "99bf223cb5defaed5a3921293cae3ed8a8c7d7a18808d6c6e0f2e3946b9ee7d3",
+   "frameSha256": "0ed32c19e1220c97c940336c69a0d94e76d62565fd5cd13520645f712f4f8142",
+   "wideSha256": "677331c1f01f1c373cf8b23d0acfeb2a44d590ed46998554e7c5ed316bcb6d8e"
+  },
+  {
+   "judge": "sonnet:9d9514d1-42d5-4cbc-b79c-6b33de33aed3",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a flat, rounded rectangular mat lying on a plank floor, with a textured brown surface, a raised edge and cut-out holes. It reads clearly as a doormat, like the one in R.",
+    "colour": "The mat in X is a dark golden brown with a darker brown rim. R's mat is a muted medium brown. Both are in the brown family.",
+    "pattern": "X has a rounded rectangle with a distinct edge rim, a lattice band of small diamond or square cut-outs with triangles along its outer row, and a plain brown centre. The holes are smaller and more numerous than in R, but the layout matches.",
+    "size": "In W the mat lies flat between figures about 1.75 m tall. Its long side is a little under half a figure's height, roughly 70-80 cm, and it looks thin. This agrees with a real 45 x 75 cm mat and with R.",
+    "era": "It is a plain coir-style doormat with a rubber-like edge and cut-out lattice, an ordinary modern household item with nothing out of its time."
+   },
+   "refSha256": "99bf223cb5defaed5a3921293cae3ed8a8c7d7a18808d6c6e0f2e3946b9ee7d3",
+   "frameSha256": "0ed32c19e1220c97c940336c69a0d94e76d62565fd5cd13520645f712f4f8142",
+   "wideSha256": "677331c1f01f1c373cf8b23d0acfeb2a44d590ed46998554e7c5ed316bcb6d8e"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-02T15:59:39.426Z"
+}

@@ -87,6 +87,46 @@
     0.2264
    ],
    "import": "pending"
+  },
+  {
+   "id": "accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1",
+   "name": "pocket watch",
+   "cat": "prop",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/verdict.json",
+   "sha256": "5a891a0b95aa9fb074e19d9b4af7ce1619f5953e04a8987c5f162ab731937847",
+   "file": "styles/stick-man/stations/accepted/freeze-time/E1-pocket-watch/pocket-watch.built.json/v1/asset/pocket-watch.built.json",
+   "import": "pending"
+  },
+  {
+   "id": "accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1",
+   "name": "bistro chair",
+   "cat": "prop",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/verdict.json",
+   "sha256": "901066c6bf0377c49fd4fb7f37624739a5cc25b34682f0bfcab980f1879bcd17",
+   "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/asset/bistro-chair.built.json",
+   "import": "pending"
+  },
+  {
+   "id": "accepted/freeze-time/E3-bicycle/bicycle.built.json/v1",
+   "name": "bicycle",
+   "cat": "prop",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/verdict.json",
+   "sha256": "f52cc49ba5cf961ea9af0f88094c745b41b4f5a6244c30696798367cb61f7f19",
+   "file": "styles/stick-man/stations/accepted/freeze-time/E3-bicycle/bicycle.built.json/v1/asset/bicycle.built.json",
+   "import": "pending"
+  },
+  {
+   "id": "accepted/freeze-time/E5-doormat/doormat.built.json/v1",
+   "name": "doormat",
+   "cat": "prop",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/verdict.json",
+   "sha256": "3977662999030e430a9f93c9f7c3f991497984279f95a37b8da5843c63d63a13",
+   "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/asset/doormat.built.json",
+   "import": "pending"
   }
  ]
 }

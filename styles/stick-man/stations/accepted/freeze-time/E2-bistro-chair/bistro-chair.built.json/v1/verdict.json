@@ -1,0 +1,201 @@
+{
+ "v": 2,
+ "id": "accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1",
+ "state": "PASS",
+ "film": "freeze-time",
+ "sheet": "E2-bistro-chair",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/spec.json",
+  "sha256": "bf636558aa3f4f25bad7925ef731247c70957dfbbd6a9f63712b3b29332142dc"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/asset/bistro-chair.built.json",
+  "sha256": "a87016f02a0d306260214ffc917051b24400ce2e9bd83db9cd116a6956e20707",
+  "built": "freeze/bistro-chair"
+ },
+ "source": null,
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/frame.jpg",
+  "sha256": "c130e55c96291b7a97429e72b979ef0b35b69562499ee807c8e99d16cc1d45e8"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/dailies/close.jpg",
+   "sha256": "99aa4648b6fc580f6c089aedc7a9650c547a210edf2345950771bd5c32dc9960"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/dailies/still-0.jpg",
+   "sha256": "14a82824009c67f2e6c60ff3ae4d6a61f9c0a69788802959fd8fbd9f8019fcfa"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/dailies/still-119.jpg",
+   "sha256": "4af6109b7acd4f5f2ae173f098cc9860ce88dd0f3eaac49edde6540914e7f2fc"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/dailies/still-60.jpg",
+   "sha256": "c130e55c96291b7a97429e72b979ef0b35b69562499ee807c8e99d16cc1d45e8"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/dailies/strip.jpg",
+   "sha256": "a763881344715d7269942cbdd3d3a2176168aea8fec4f770c4c47c52109dc659"
+  }
+ ],
+ "doctor": {
+  "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/dailies/doctor.json",
+  "sha256": "2593ad6b251bb9196ff3140bb0ba7c68af1c06cc7835dc58f53a3931efca67e5"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/freeze-time/E2-bistro-chair/bistro-chair.built.json/v1/refs/bistro-chair.jpg",
+   "sha256": "b265f8f5176a3c66742600dfce343b742f673737c79fd7d6c2b1ac658a790dff"
+  }
+ ],
+ "gltf": {
+  "size": [
+   0.4441,
+   0.8435,
+   0.4766
+  ],
+  "height": 0.8435,
+  "tris": 2960,
+  "bytes": null,
+  "missing": [],
+  "external": [],
+  "built": "freeze/bistro-chair",
+  "geometry": "9d3b89478385ebd6c177b97331bb424af52d2fada9816a04c373f6a436100227"
+ },
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "a87016f02a0d306260214ffc917051b24400ce2e9bd83db9cd116a6956e20707",
+    "source": "kit/props/built.js",
+    "author": null,
+    "from": "code-built: every map a kit canvas"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "PASS",
+   "value": 84.4,
+   "want": [
+    64,
+    112.5
+   ]
+  },
+  {
+   "name": "triangles",
+   "state": "PASS",
+   "value": 2960,
+   "want": "<= 6000"
+  },
+  {
+   "name": "file",
+   "state": "N/A",
+   "value": null,
+   "want": "a code-built prop: the kit loads it from code, no file"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "../../../../../../private/tmp/claude-501/sp-gd2/dailies/bistro-chair/still-60.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills, assetdoctor PASS",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:8f52dc86-125b-4cb9-bff3-b25d01bfa023",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a slim folding chair with a slatted seat, two horizontal back slats on thin uprights, crossed legs and a front crossbar. It is the same kind of outdoor cafe chair as in R.",
+    "colour": "The slats and tubes in X are a pale greyish off-white with a slight sage tint and small rust-orange rivets. R's chair is pale grey with similar rivets.",
+    "pattern": "X has about 6 separate seat slats, 2 rounded-end back slats on two thin uprights, thin legs crossed in an X at each side, a lower front rung and visible rivets.",
+    "size": "In W the chair's back reaches roughly waist height or a little under half the height of the roughly 1.75 m figures. Allowing for depth, this is consistent with a chair about 80-90 cm tall.",
+    "era": "It is a painted metal folding bistro chair with no features out of place in a modern setting."
+   },
+   "refSha256": "b265f8f5176a3c66742600dfce343b742f673737c79fd7d6c2b1ac658a790dff",
+   "frameSha256": "99aa4648b6fc580f6c089aedc7a9650c547a210edf2345950771bd5c32dc9960",
+   "wideSha256": "a763881344715d7269942cbdd3d3a2176168aea8fec4f770c4c47c52109dc659"
+  },
+  {
+   "judge": "sonnet:9b13a4cc-66af-4ed1-9c83-fdea8290cbc0",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a slim metal folding chair with a slatted seat, two horizontal back slats and crossed legs. R shows a folding bistro chair of the same kind.",
+    "colour": "X's slats and tubes are a pale greyish off-white with a slight sage tint, with small orange-brown rivets. R's chair is pale grey with similar rusty rivets.",
+    "pattern": "X has a seat of several narrow slats (about 6), two separate rounded back slats on thin uprights, thin legs crossing in an X at the sides, a front crossbar and a metal folding frame. The back slats' curve is subtle, but the main features are all there.",
+    "size": "In W the chair's top reaches about waist to mid-body height on the 1.75 m figures. In the middle view it is about 90 px tall against about 160 px for the nearby figure, which stands slightly farther back. This suggests roughly 80-90 cm.",
+    "era": "X is a painted metal folding cafe chair with nothing anachronistic for a modern setting."
+   },
+   "refSha256": "b265f8f5176a3c66742600dfce343b742f673737c79fd7d6c2b1ac658a790dff",
+   "frameSha256": "99aa4648b6fc580f6c089aedc7a9650c547a210edf2345950771bd5c32dc9960",
+   "wideSha256": "a763881344715d7269942cbdd3d3a2176168aea8fec4f770c4c47c52109dc659"
+  },
+  {
+   "judge": "sonnet:b33397c7-f594-4971-8c52-4ea33c948b08",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a slim folding chair with a metal tube frame, a slatted seat, a two-slat backrest and crossed legs, the same kind of outdoor bistro chair as in R.",
+    "colour": "R's chair is pale grey with a slight sage tone. X's slats and frame are a pale grey-cream with a faint green tint, with small orange rivets. It looks darker in the wide shot because of the stage lighting.",
+    "pattern": "X has 2 separated back slats with rounded ends and rivets, a seat of about 6 parallel slats, thin round tube uprights, legs crossed in an X at the sides and a front crossbar.",
+    "size": "In W the chair's back reaches about hip height or a little above on the roughly 1.75 m figures. Allowing for its slightly nearer position in the middle view, it works out to about 80-90 cm.",
+    "era": "It is a painted metal folding cafe chair with nothing futuristic or out of place for a modern setting."
+   },
+   "refSha256": "b265f8f5176a3c66742600dfce343b742f673737c79fd7d6c2b1ac658a790dff",
+   "frameSha256": "99aa4648b6fc580f6c089aedc7a9650c547a210edf2345950771bd5c32dc9960",
+   "wideSha256": "a763881344715d7269942cbdd3d3a2176168aea8fec4f770c4c47c52109dc659"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-02T15:59:22.418Z"
+}

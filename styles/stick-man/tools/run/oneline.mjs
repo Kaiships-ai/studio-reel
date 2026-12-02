@@ -25,6 +25,10 @@
 // reel2.js, storyboard.json with each line's must_show, ambience) · music (bed.py by the plan's mood) · mix (mix.py) ·
 // rows (shot.mjs --dbg) · render (shot.mjs --mp4 270x480) · sheet (one frame per line) · check (tools/gates/pictures.mjs:
 // every promised picture on screen). Exit 1 when the check fails, 2 when a stage cannot run.
+// --stations on|dry (off by default): after the story reel, the asset stations (oneline-stations.mjs: breakdown, shot check,
+// order, spec, make-prop, assetdoctor, dailies, accept, pantry), one row each in oneline.json `stations`; dry lists the
+// stations that cost money or a render with their commands. --era period|modern (default modern), --bible <WORLD.md>,
+// --refs <dir> (a reference picture per prop need, <need>.jpg), --prop-cap <min> (45).
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -55,6 +59,8 @@ if (A.world != null && A.world !== 'one') { console.error('--world: one'); proce
 if (A.link != null && (!WO.one || !['portal', 'city', 'mixed'].includes(A.link))) { console.error('--link portal|city|mixed (with --world one)'); process.exit(2); }
 if (A.join != null && !['cut', 'd6', 'd12'].includes(A.join)) { console.error('--join cut|d6|d12 (how two places meet: a plain cut, a 6 or 12 frame dissolve)'); process.exit(2); }
 if (A.dof != null && !['off', 'light', 'rick'].includes(A.dof)) { console.error('--dof off|light|rick (the lens blur on every shot)'); process.exit(2); }
+if (A.stations != null && !['off', 'on', 'dry'].includes(A.stations)) { console.error('--stations off|on|dry (the asset stations before the build: oneline-stations.mjs)'); process.exit(2); }
+const STATIONS = A.stations === 'on' || A.stations === 'dry';
 if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
 const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
@@ -102,6 +108,10 @@ const plan = stage('script', () => {
   return plan;
 });
 LOG.plan = plan; save();
+// with the stations, a promised prop the draft cannot place (not one of its pieces) is a need for the stations, not a
+// picture of the draft: the story reel and the build go without it (LOG.plan keeps the script as written)
+let NEEDS = plan;
+if (STATIONS) { const { draftPlan } = await import('./oneline-stations.mjs'); NEEDS = structuredClone(plan); LOG.plan = NEEDS; LOG.stations_needs = draftPlan(plan); save(); }
 if (A.stop === 'script') { LOG.stopped = 'script (asked)'; save(); console.log(`[oneline] stopped after the script, as asked: ${rel}/oneline.json`); process.exit(0); }
 
 // ---- voice: the script, one TTS take, word times (a second take only when the story reel finds the first too long)
@@ -182,6 +192,14 @@ if (LOG.storyreel.state !== 'PASS' && A.storyreel !== 'warn') {   // gated befor
   LOG.stopped = 'storyreel'; save(); console.error(`[oneline] stopped before build: the story reel check failed (${rel}/review/storyreel.md)`); process.exit(1);
 }
 if (A.stop === 'storyreel') { LOG.stopped = 'storyreel (asked)'; save(); console.log(`[oneline] stopped after the story reel, as asked: ${LOG.storyreel.mp4}`); process.exit(0); }
+
+// ---- the asset stations (--stations on|dry, off by default: then nothing here runs and oneline.json gains no key)
+if (STATIONS) {
+  const t = Date.now(), { runStations } = await import('./oneline-stations.mjs'); console.log(`[oneline] stations (${A.stations}) ...`);
+  try { await runStations({ FILM, slug, plan: NEEDS, SB, LOG, save, mode: A.stations, era: A.era || 'modern', bible: A.bible ? path.resolve(A.bible) : null, refs: A.refs ? path.resolve(A.refs) : null, cap: A['prop-cap'] != null ? +A['prop-cap'] : undefined }); }
+  catch (e) { LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); LOG.failed = { stage: 'stations', error: String(e.message || e).slice(0, 2000) }; save(); console.error(`[oneline] stations failed: ${e.message || e}`); process.exit(2); }
+  LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
+}
 
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {

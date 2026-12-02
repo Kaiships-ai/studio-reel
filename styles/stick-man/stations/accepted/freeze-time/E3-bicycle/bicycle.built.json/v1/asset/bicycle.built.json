@@ -1,0 +1,12 @@
+{
+ "built": "freeze/bicycle",
+ "from": "kit/props/built.js BUILT, measured by lib/propmeasure.mjs readBuilt",
+ "tris": 5812,
+ "size": [
+  1.7918,
+  1.0475,
+  0.6038
+ ],
+ "geometry": "6f1c7a968298e5704c134d10a2ae1298caba7af2b62386105e628931b97675a0",
+ "outsideMaps": 0
+}

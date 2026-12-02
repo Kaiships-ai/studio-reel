@@ -1,6 +1,6 @@
 # Props: the shared catalog
 
-200 set props by one name, `<place>/<slug>`: 108 CC0 `.glb` models in `assets/props/<place>/` and 92 code-built ones
+204 set props by one name, `<place>/<slug>`: 108 CC0 `.glb` models in `assets/props/<place>/` and 96 code-built ones
 (`kit/props/built.js`, marked * below). A film never cares which kind a prop is. Code: `kit/props/catalog.js`.
 
 ## Use
@@ -98,6 +98,7 @@ A code-built prop is in `COLLIDE` like a `.glb`; its own box meshes are marked h
 |---|---|---|
 | `arena` | 6 | concert-stage, mic, screen-rig, speaker, spotlight, stage |
 | `castle` | 3 | dragon-head*, goblet*, throne* |
+| `freeze` | 4 | bicycle*, bistro-chair*, doormat*, pocket-watch* |
 | `hall` | 24 | arcade*, ball*, banner*, brazier*, candelabrum*, carpet*, column*, cooking-pot*, curtain*, debris*, door*, frog*, iron-rod*, jar*, lattice-window*, long-table*, pendulum*, roast*, rose-window*, statue*, stone-wall*, torch*, wall-hanging*, wine-bowl* |
 | `care-home` | 16 | armchair, coffee-cart, cup-tea*, fancy-picture-frame*, fire-door*, lamp-round-floor, lounge-chair, memory-box*, night-stand, rockingchair, rug-round, serving-hatch*, tea-set, vintage-crutches, walking-frame*, wall-clock* |
 | `hospital` | 20 | bassinet*, bed-rail*, bed-single, bed-twin, blind*, clipboard*, double-door*, first-aid-kit, gurney*, industrial-storage-cart, iv-stand*, medical-box, monitor, monitor-stand*, privacy-curtain*, sanitiser*, sign-hospital, tool-cart, wet-floor-sign, wheelchair |
