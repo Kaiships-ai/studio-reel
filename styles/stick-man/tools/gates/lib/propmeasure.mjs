@@ -20,7 +20,7 @@ export const WHITE = 0.905, BLACK = 0.07;
 // centre off the pivot (a share of the width plus a slack), a built prop's size off its declared one (a share plus a
 // slack), and the share of a prop's vertices its boxes must hold. One copy: the catalog and props-kit tests and
 // assetdoctor read these; the catalog test pins them, so they only tighten
-export const TOL = { bounds: 0.01, floor: 0.01, centre: [0.08, 0.02], size: [0.15, 0.01], cover: 0.97 };
+export const TOL = { bounds: 0.01, floor: 0.01, centre: [0.08, 0.02], size: [0.15, 0.01], cover: 0.97, band: [0.06, 1.7] };
 export const BUDGET = { totalBytes: 15 * 2 ** 20, fileBytes: 400 * 1024, builtTris: 6000, shelfTris: 3000, shelves: ['supermarket/shelf-stocked', 'supermarket/shelf-end-cap'] };
 
 // a .glb read by hand: JSON + BIN chunks, triangles, Blender-space bounds (glTF is +Y up), flat base colours
@@ -101,7 +101,7 @@ export async function boxFault(name, { C, g }) {
   if (C.length > (name === 'arena/concert-stage' || name === 'arena/stage' ? PARTS_BIG : PARTS_MAX) + TRIM_MAX + 2) return `${name}: ${C.length} boxes`;
   const seat = C.some(b => b.grace > 0); if (seat) return null;
   let all = 0, in_ = 0; const v = new THREE.Vector3();
-  g.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const q = [v.x, -v.z, v.y]; if (q[2] < 0.06 || q[2] > 1.7) continue; all++; if (C.some(b => [0, 1, 2].every(k => q[k] > b.lo[k] - 0.002 && q[k] < b.hi[k] + 0.002))) in_++; } });
+  g.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const q = [v.x, -v.z, v.y]; if (q[2] < TOL.band[0] || q[2] > TOL.band[1]) continue; all++; if (C.some(b => [0, 1, 2].every(k => q[k] > b.lo[k] - 0.002 && q[k] < b.hi[k] + 0.002))) in_++; } });
   if (all && C.length && in_ < TOL.cover * all) return `${name}: ${(100 * in_ / all).toFixed(0)} % of its vertices are in its boxes`;
   return null;
 }
