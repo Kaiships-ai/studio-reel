@@ -30,7 +30,8 @@ test('the station board and the bible come from the plan: promised props are the
   const P = { lines: [{ id: 'L01', must_show: [{ kind: 'prop', name: 'pigeon' }, { kind: 'prop', name: 'chair' }, { kind: 'figure' }] }] };
   assert.deepEqual(draftPlan(P), [{ line: 'L01', name: 'pigeon' }], 'the draft keeps only the props it has a piece for');
   assert.deepEqual(P.lines[0].must_show.map(m => m.name || m.kind), ['chair', 'figure']);
-  assert.equal(machine('kienbeovls-MacBook-Air-2.local'), 'Air'); assert.equal(machine('Mac-Pro.local'), 'Pro');
+  assert.equal(machine('kienbeovls-MacBook-Air-2.local', {}), 'Air'); assert.equal(machine('Mac-Pro.local', {}), 'Pro');
+  assert.equal(machine('hermes-mac', { JOB_ID: 'gd3-bulls-0040' }), 'Pro'); assert.equal(machine('hermes-mac', {}), 'Air');   // GĐ3: the Pro's host name has no 'pro'
 });
 
 test('--stations dry: every station has its row; what costs money or a render is listed with its command, never run', async () => {

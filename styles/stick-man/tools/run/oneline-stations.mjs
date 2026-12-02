@@ -31,7 +31,7 @@ export function judgeUse(files) {
     for (const r of reads) { usd += r.cost_usd || 0; tokens += r.tokens || 0; } }
   return { usd: +usd.toFixed(4), tokens };
 }
-export const machine = (host = os.hostname()) => /pro/i.test(host) ? 'Pro' : 'Air';
+export const machine = (host = os.hostname(), env = process.env) => env.JOB_ID || /pro/i.test(host) ? 'Pro' : 'Air';   // a projob job (JOB_ID) runs only on the Mac Pro, whose host name need not say so
 
 /** drop from the plan (in place) every promised prop the draft has no piece for (oneline-plan.mjs PROP_H) -> [{ line, name }] */
 export function draftPlan(plan, placeable = PROP_H) {
