@@ -143,7 +143,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
   for (const l of make) {
     const place = slug.split('-')[0] || 'film', name = `${place}/${l.id.replace(/^M\d+-/, '')}`, spec = path.join(FILM, 'specs', `${l.id}.json`), D = path.join(FILM, 'stations', 'dailies', l.id);
     await row('make-prop', l.id, async r => {
-      const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static). Never loosen a limit.`;
+      const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static) and its colour reads as the reference under the dailies light: render node ${RUN}/dailies.mjs ${name} --out ${rel(path.join(FILM, 'stations', 'selfcheck', l.id))}, compare close.jpg with ${refOf(spec) ? path.join(rel(FILM), refOf(spec)) : 'the spec sheet reference'} (hue and lightness of the main body); if they differ, change the base colours, never the light (GĐ3 03/12: a dark brown bull read pale lilac there and failed acceptance). Never loosen a limit.`;
       const cmd = [claude, '-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief];
       if (dry) return dryRow(r, cmd.map(a => a === brief ? JSON.stringify(brief) : a));
       const m = spawnSync(cmd[0], cmd.slice(1), { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
@@ -183,6 +183,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
   return rows;
 }
 
+const refOf = spec => { try { return JSON.parse(fs.readFileSync(spec, 'utf8')).refs?.[0] || null; } catch { return null; } };   // the spec sheet's first reference picture (film-relative)
 // an accepted code-built row's kit name (its kept verdict names it), or null
 function builtOf(id) {
   try { const P = JSON.parse(fs.readFileSync(path.join(ROOT, ST, 'pantry.json'), 'utf8')).items.find(i => i.id === id);
