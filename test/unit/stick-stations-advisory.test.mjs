@@ -2,21 +2,41 @@
 // their docs may load them, so no gate, stagegate, GATES.json or oneline stops a film on their verdict. Wiring them in is
 // the change that drops this test and its .claude/CLAUDE.md row, after the open review findings are closed.
 // Its own fast file: it reads the repo through git, so a heavy file's traced guards would never see a new caller.
+// Two kinds of file (#269 x #270: reviewtier.test.mjs names stations/lookup.mjs as data, a path it classifies):
+//   - code a film or a gate runs (everything outside test/): naming a station path at all is a caller, as before;
+//   - a file under test/: a caller only when it really loads one (import, import(), require, or a `node .../stations/x.mjs`
+//     command); a path in a string list is data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const MOD = '(breakdown|accept|spec|pantry|lib|lookup|shotcheck|judge)';
+const NAMED = new RegExp(`stations/${MOD}(\\.mjs)?`);
+const LOADS = new RegExp(`(\\bimport\\s*\\(?[^;()]*?|\\bfrom\\s*|\\brequire\\s*\\(\\s*)['"\`][^'"\`]*stations/${MOD}(\\.mjs)?['"\`]|\\bnode\\s+[^\\s'"\`]*stations/${MOD}\\.mjs`);
+const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
+  || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/');
+// the files ({ f: path, text }) that load stations 4-5 against the rule
+const callers = files => files.filter(({ f, text }) => !allowed(f) && (f.startsWith('test/') ? LOADS.test(text) : NAMED.test(text))).map(x => x.f);
 
 test('stations 4-5 are advisory: no gate, stagegate or oneline loads them yet', () => {
   // text files only; films/ and assets/ left out (a film's export tools name accept.mjs in a comment; a film is never a gate)
-  const r = spawnSync('git', ['grep', '-I', '-l', '-E', 'stations/(breakdown|accept|spec|pantry|lib)(\\.mjs)?', '--', '.', ':(exclude)films', ':(exclude)assets'], { cwd: ROOT, encoding: 'utf8' });
+  const r = spawnSync('git', ['grep', '-I', '-l', '-E', `stations/${MOD}(\\.mjs)?`, '--', '.', ':(exclude)films', ':(exclude)assets'], { cwd: ROOT, encoding: 'utf8' });
   assert.ok(r.status === 0 || r.status === 1, r.stderr);
-  const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
-    || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/')
-    || f === 'test/fixtures/reviewtier/history.json'; // past PRs' file lists, data that loads nothing
-  const callers = r.stdout.split('\n').filter(Boolean).filter((f) => !allowed(f));
-  assert.deepEqual(callers, [], `stations 4-5 are advisory (dry run); these files load them: ${callers.join(', ')}`);
+  const found = callers(r.stdout.split('\n').filter(Boolean).map(f => ({ f, text: fs.readFileSync(path.join(ROOT, f), 'utf8') })));
+  assert.deepEqual(found, [], `stations 4-5 are advisory (dry run); these files load them: ${found.join(', ')}`);
+});
+
+test('stations 4-5 advisory scan: controls (a gate naming or importing a station, a test loading one, fail; a test naming one as data passes)', () => {
+  const gate = 'styles/stick-man/tools/gates/x.mjs', t = 'test/unit/x.test.mjs';
+  assert.deepEqual(callers([{ f: gate, text: "import { breakdown } from '../../stations/breakdown.mjs';" }]), [gate], 'a gate importing a station');
+  assert.deepEqual(callers([{ f: gate, text: "spawnSync('node', ['styles/stick-man/stations/accept.mjs'])" }]), [gate], 'a gate naming one at all');
+  assert.equal(callers([{ f: 'styles/stick-man/tools/gates/GATES.json', text: '{"cmd": "node styles/stick-man/stations/shotcheck.mjs"}' }]).length, 1, 'GATES.json');
+  for (const text of ["import { lookup } from '../../styles/stick-man/stations/lookup.mjs';", "const m = await import('../../styles/stick-man/stations/judge.mjs');",
+    "const m = require('../../styles/stick-man/stations/pantry.mjs');", "run('node styles/stick-man/stations/accept.mjs x')"])
+    assert.deepEqual(callers([{ f: t, text }]), [t], `a test that loads one: ${text}`);
+  assert.deepEqual(callers([{ f: t, text: "assert.equal(t(['styles/stick-man/stations/lookup.mjs']), 'guard');" }]), [], 'a test naming a path as data (reviewtier.test.mjs)');
+  assert.deepEqual(callers([{ f: 'test/fixtures/reviewtier/history.json', text: '["styles/stick-man/stations/accept.mjs"]' }]), [], 'fixture data');
 });

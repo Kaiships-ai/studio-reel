@@ -55,8 +55,13 @@ test('acceptance: every check passes -> PASS, and the asset joins the pantry the
   fs.mkdirSync(path.join(S.d, 'bible'));
   fs.writeFileSync(path.join(S.d, 'bible/WORLD.md'), '## One place\n\nA kingdom.\n\n## One era\n\nLate-medieval.\n\n## One palette\n\n| Where | Y | Top | Reads |\n|---|---|---|---|\n| Hall (S2) | 1 | #574235 | x |\n');
   fs.writeFileSync(path.join(S.d, 'storyboard.json'), JSON.stringify({ shots: [{ id: 'S2', kind: 'action', set: 'throne', props: ['gold chalice'], light: '', cast: [] }] }));
-  const O = await breakdown(S.d, { pantry: rows });
-  assert.equal(O.shots[0].needs.find(n => n.name === 'gold chalice').status, 'have');
+  const O = await breakdown(S.d, { pantry: rows }), chalice = O.shots[0].needs.find(n => n.name === 'gold chalice');
+  // an accepted asset is a candidate like any row (Kai 02/12, option B): HAVE only after this film's shot check
+  assert.equal(chalice.status, 'candidate'); assert.ok(chalice.check.includes(id), 'the accepted goblet is to check');
+  const { shotRecord } = await import('./stick-stations-shotfix.mjs'), { DIR } = await import('../../styles/stick-man/stations/shotcheck.mjs');
+  fs.mkdirSync(path.join(S.d, DIR)); fs.writeFileSync(path.join(S.d, DIR, 'c.json'), JSON.stringify(shotRecord(O.film, chalice, id, undefined, { era: O.era, eraText: O.eraText })));
+  const O2 = await breakdown(S.d, { pantry: rows });
+  assert.deepEqual(O2.shots[0].needs.find(n => n.name === 'gold chalice').via, [id], 'its shot check passed');
 });
 
 test('acceptance: controls fail and never join the pantry', async () => {

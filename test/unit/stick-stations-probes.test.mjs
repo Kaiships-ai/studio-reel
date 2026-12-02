@@ -37,7 +37,7 @@ test('R3.2 a plain cap or hat is not a police, pilot or scrub cap', async () => 
     const r = resolve({ cat: 'wardrobe', name, detail: [] }, P, 'modern', '');
     assert.notEqual(r.status, 'have', `'${name}' read as ${r.via}`);
   }
-  assert.equal(resolve({ cat: 'wardrobe', name: 'police cap', detail: [] }, P, 'modern', '').via?.includes('wardrobe/hat-police'), true, 'the control: a police cap is the police cap');
+  assert.equal((r => r.via || r.check || [])(resolve({ cat: 'wardrobe', name: 'police cap', detail: [] }, P, 'modern', '')).includes('wardrobe/hat-police'), true, 'the control: a police cap is the police cap');
 });
 
 test('R3.3 a pantry row keeps what it is when its live spec sheet is deleted or rewritten', async () => {

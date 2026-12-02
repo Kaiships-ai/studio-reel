@@ -4,14 +4,18 @@
 //   -> order.json { film, era, shots: [{ id, needs }], missing: [order line], counts }; exit 1 while missing is not empty
 // Inputs: the film's storyboard.json (station 3: set, props, light, cast, acting, kind) and its world bible (station 2:
 // bible/WORLD.md with "## One era", "## One palette" and one "### SHxxx" build table per shot: Props, Background, Light, Cast).
-// A need is 'have' only when an ACCEPTED pantry item of the bible's era covers it. Otherwise it is an order line:
-//   missing  - nothing in the pantry (or only pieces of another era: a hospital curtain in a medieval hall)
-//   unproven - the kit draws it, but nothing ever measured it against a reference (it must pass station 5 first)
-//   blocked  - a hand prop whose fits rows (kit/compat.json) are blocked for the hand
+// Which pantry rows MAY be a need is lookup.mjs (candidates, best first, never HAVE). A need is 'have' only when one
+// candidate passed the film's shot check (shotcheck.mjs: its identity card's era, film and size, then the film's dailies
+// judged on colour, size and era). Otherwise it is an order line:
+//   candidate - some candidates still pass the code checks: render their dailies and judge them (shotcheck.mjs)
+//   missing   - no candidate, or every candidate failed its check: the need is ordered new
+//   blocked   - a hand prop that passed its check but whose fits rows (kit/compat.json) are blocked for the hand
 // A film-local stand-in (the film builds its own) never counts as the pantry: it is noted as standIn on the line.
 import fs from 'node:fs'; import path from 'node:path';
-import { ROOT, readJson, words, core, key, covers, splitTop, slug } from './lib.mjs';
+import { ROOT, readJson, words, core, key, splitTop, slug } from './lib.mjs';
 import { loadPantry } from './pantry.mjs';
+import { lookup, needName } from './lookup.mjs';
+import { settle, loadRecords } from './shotcheck.mjs';
 
 const GARMENT = /\b(cap|hat|crown|helmet|robe|sash|armou?r|skirt|plume|shirt|coat|dress|cloak|boots?|gown|tunic|apron|scarf|tie)s?\b/;
 const LIGHTW = new Set(['light', 'backlit', 'sunset', 'sunrise', 'highlight', 'pool', 'glow', 'spot', 'key', 'fill', 'rim', 'backlight', 'sconce', 'lamp', 'lit', 'sun', 'moon', 'moonlight', 'daylight', 'sunlight', 'candlelight', 'medium', 'backdrop', 'bright',
@@ -47,11 +51,21 @@ export function readBible(file) {
   return { era: sec('One era'), place: sec('One place'), rules: (sec('One palette').split(/\n\s*\n/).find(p => p.startsWith('Rules:')) || '').replace(/\s*\n\s*/g, ' '), palette, shots };
 }
 // the bible's era: 'period', 'modern', or null when its words do not say (or say both); null holds the film (UNMEASURED)
-const PERIOD = /\b(medieval|ancient|storybook|kingdom|castle|feudal|antique|victorian|edwardian|georgian|regency|roman|greek|dynasty|edo|meiji|samurai|viking|renaissance|baroque|pharaoh\w*|egypt\w*|bronze age|iron age|stone age|prehistoric|tang|han|ming|qing|imperial|empire|colonial|old west|wild west|frontier|knights?|1[0-8]\d\ds?|1[0-9]th[- ]century)\b/i;
-const MODERN = /\b(modern|contemporary|present[- ]day|today|nowadays|19[3-9]\ds|20\d\ds?|office|suburb\w*|sci-?fi|future|futuristic)\b/i;
+// 'period' is what the period cards are: a European medieval storybook (rick's castle and hall); 'modern' is today. Any other
+// era (Roman, Edo, Viking, Victorian, prehistoric, the 20th century, the future, BC) has no cards and is held (#264 review 2)
+const PERIOD = /\b(medieval|mediaeval|middle ages|feudal|storybook kingdom|storybook castle|1[0-4]\d\ds|1[1-5]th[- ]century)\b/i;
+const OTHER = /\b(ancient|antique|victorian|edwardian|georgian|regency|roman|greek|dynasty|edo|meiji|samurai|viking|renaissance|baroque|pharaoh\w*|egypt\w*|bronze age|iron age|stone age|prehistoric|colonial|old west|wild west|1[5-8]\d\ds?|1[6-9]th[- ]century|\d+\s*(bc|bce)|sci-?fi|futur\w*|space (station|opera|ship)|2[1-9]\d\d|(2[1-9]|[3-9]\d)(st|nd|rd|th)[- ]century)\b/i;
+const MODERN = /\b(modern|contemporary|present[- ]day|today|nowadays|20[1-3]\ds?|office|suburb\w*)\b/i;
 // a word under 'no' is what the era is not: 'no modern props' says nothing modern
+// the 20th century is neither: a card's 'modern' is today's object (a flat-screen TV, a smartphone), 'period' is pre-industrial,
+// so a 1950s or 1980s film has no era a card can answer and is held (UNMEASURED), never handed today's things (#264 review 1)
+// #264 review 3: "the 90s office", "Y2K office", "retro office", "cyberpunk 2045" read as today by "office", and "medieval
+// Japan" as the European storybook; they are held too. This list is only the code layer: the shot check's judges are asked
+// the bible's own era words, so a phrase it misses still meets a judge who reads "the 90s"
+const ELSE = /\b('?[2-9]0s|200\ds|noughties|y2k|retro|vintage|cyberpunk|steampunk|dieselpunk|20[4-9]\d|japan\w*|chin(a|ese)|korea\w*|india\w*|cairo|arab\w*|persia\w*|ottoman|mongol\w*|aztec|maya\w*|inca\w*|africa\w*|islamic|byzantine|asia\w*|shogun\w*|heian|sengoku|kyoto|beijing|baghdad|constantinople)\b/i;
+const C20 = /\b19\d\d(s|'s)?\b|\b(19\d\d|twentieth|20th)[- ]century\b|\b(fifties|sixties|seventies|eighties|nineties|mid-century|interwar|post-war|wartime)\b/i;
 export const eraOf = bible => { const t = (`${bible.era || ''}`.trim() ? bible.era : `${bible.place || ''}`).replace(/\b(no|not|never|without)\b[^.,;]*/gi, ' '), p = PERIOD.test(t), m = MODERN.test(t);
-  return p === m ? null : p ? 'period' : 'modern'; };
+  return C20.test(t) || ELSE.test(t) || OTHER.test(t) || p === m ? null : p ? 'period' : 'modern'; };
 
 // the needs of one shot: [{ cat, name, detail, hero, from }]
 export function needsOf(shot, bible) {
@@ -105,27 +119,18 @@ export function castOf(src) {
 const codeOf = src => src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, (m, q, i, all) =>
   !q ? '' : /person\s*\(\s*\{\s*name\s*:\s*$/.test(all.slice(Math.max(0, i - 40), i)) ? m : q + q);
 
-const OBJECT = new Set(['prop', 'handprop', 'wardrobe']);   // named things: a 'cap' is not a 'police cap'
-// one need against the pantry -> { status, via, reason }
-export function resolve(need, pantry, era, filmSrc) {
-  const nc = need.generic ? ['light'] : core(need.practical || need.name);
-  if (need.cat === 'cast') return castOf(filmSrc).has(nc[nc.length - 1].toLowerCase()) ? { status: 'film', via: 'film cast.js', reason: 'the film designs its own people (station 2 model sheet)' } : { status: 'missing', reason: 'no person of this name in the film' };
-  const cats = { prop: ['prop'], set: ['set', 'prop'], wardrobe: ['wardrobe'], handprop: ['handprop'], light: need.practical ? ['prop', 'handprop', 'fx'] : ['light'], fx: ['fx', 'look'], look: ['look'] }[need.cat];
-  // wardrobe needs all its words: a 'topknot cap' is not a 'police cap'
-  // an object (prop, hand prop, an accepted asset) is the need only when its name says the same thing, no more and no
-  // less: a 'wall clock' is not a 'stone wall', a 'table lamp' not a 'lamp'; kit vocabularies (sets, wardrobe, light, FX,
-  // look) list the words they answer to
-  // forms: the item's names as word lists (a kit name keeps every word: a 'high chair' is not a 'chair')
-  const same = p => (p.forms || [core(p.name)]).some(f => { const a = new Set(f), b = new Set(nc); return a.size === b.size && [...a].every(w => b.has(w)); });
-  const hits = pantry.filter(p => cats.includes(p.cat) && (OBJECT.has(p.cat) ? same(p) : covers(p.words, nc)));
-  const fit = era ? hits.filter(p => p.era === 'any' || p.era === era || era === 'modern') : hits.filter(p => p.era === 'any');   // no era: only what fits any
-  const ok = fit.filter(p => p.accepted && !p.blocked?.length);
-  if (ok.length) return { status: 'have', via: ok.map(p => p.id).slice(0, 3) };
-  const blocked = fit.filter(p => p.cat === 'handprop' && p.blocked?.length);
-  if (blocked.length) return { status: 'blocked', via: blocked.map(p => p.id), reason: `the fits table blocks it: ${blocked.flatMap(p => p.blocked).join('; ')}` };
-  if (fit.length) return { status: 'unproven', via: fit.map(p => p.id).slice(0, 3), reason: `the kit draws it (${fit.map(p => `${p.id} in ${p.from}`).slice(0, 2).join(', ')}) but no acceptance test ever measured it against a reference` };
-  if (hits.length) return { status: 'missing', reason: `only pieces of another era: ${hits.map(p => p.id).slice(0, 3).join(', ')} (${hits[0].era}; the bible is ${era})` };
-  return { status: 'missing', reason: `nothing in the pantry is a '${nc.join(' ')}'` };
+// one need against the pantry -> { status, via, check, candidates, reason }: lookup.mjs proposes, the film's shot check
+// (records: shotcheck.mjs loadRecords) decides; a need with no shot check passed is never 'have'
+export function resolve(need, pantry, era, filmSrc, { film = null, cards = null, records = new Map(), eraText = '' } = {}) {
+  if (need.cat === 'cast') { const nc = core(need.name); return castOf(filmSrc).has(nc[nc.length - 1].toLowerCase()) ? { status: 'film', via: 'film cast.js', reason: 'the film designs its own people (station 2 model sheet)' } : { status: 'missing', reason: 'no person of this name in the film' }; }
+  const L = lookup(need, pantry, era, { film, cards }), candidates = L.candidates.map(c => c.id).slice(0, 5);
+  if (L.state === 'NEW') return { status: 'missing', reason: `nothing in the pantry is called a '${needName(need).name}'` };
+  const S = settle(need, L.candidates, { era, film, cards, eraText }, records);
+  if (S.status === 'have') { const p = L.candidates.find(c => c.id === S.via[0]).row;
+    if (p.cat === 'handprop' && p.blocked?.length) return { status: 'blocked', via: S.via, reason: `the fits table blocks it: ${p.blocked.join('; ')}` };
+    return { status: 'have', via: S.via, reason: 'its shot check passed' }; }
+  if (S.status === 'candidate') return { status: 'candidate', check: S.check.slice(0, 5), candidates, reason: `look at ${S.check.slice(0, 3).join(', ')} in the film's dailies (shotcheck.mjs): no shot check has passed yet` };
+  return { status: 'missing', candidates, reason: `every candidate failed its shot check: ${S.checked.slice(0, 3).map(c => `${c.id} (${c.why.slice(0, 2).join('; ')})`).join(', ')}` };
 }
 
 // One real thing is one order line: 'brazier', 'brazier bowl', 'brazier flames' and 'brazier light' are one brazier;
@@ -158,7 +163,7 @@ export function mergeLines(lines) {
   });
 }
 
-export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
+export async function breakdown(filmDir, { storyboard, bible, pantry, cards } = {}) {
   const sbf = storyboard || path.join(filmDir, 'storyboard.json');
   let SB; try { SB = readJson(sbf); } catch (e) { throw new Error(`the storyboard ${path.relative(ROOT, sbf)} cannot be read: ${e.message.split('\n')[0]}`); }
   if (!SB || typeof SB !== 'object') throw new Error(`the storyboard ${path.relative(ROOT, sbf)} is not an object`);
@@ -166,12 +171,13 @@ export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
   if (!bfile) throw new Error(`no world bible in ${filmDir} (bible/WORLD.md): station 2 comes first`);
   const B = readBible(bfile), era = eraOf(B), P = pantry || await loadPantry();
   // the film's own code at its root, never old/ copies
+  const film = SB.film || path.basename(filmDir), records = loadRecords(filmDir);
   const filmSrc = fs.readdirSync(filmDir).filter(f => /\.(m?js)$/.test(f)).map(f => fs.readFileSync(path.join(filmDir, f), 'utf8')).join('\n');
-  const shots = (Array.isArray(SB.shots) ? SB.shots : []).map(s => ({ id: s.id, kind: s.kind, needs: needsOf(s, B).map(n => ({ ...n, ...resolve(n, P, era, filmSrc) })) }));
+  const shots = (Array.isArray(SB.shots) ? SB.shots : []).map(s => ({ id: s.id, kind: s.kind, needs: needsOf(s, B).map(n => ({ ...n, ...resolve(n, P, era, filmSrc, { film, cards, records, eraText: B.era || B.place || '' }) })) }));
   const lines = new Map();
   for (const s of shots) for (const n of s.needs) if (!['have', 'film'].includes(n.status)) {
     const k = `${n.cat}:${key(n.practical || n.name)}`;
-    const L = lines.get(k) || { cat: n.cat, name: n.name, key: key(n.practical || n.name), status: n.status, shots: [], detail: [], hero: false, reason: n.reason, via: n.via };
+    const L = lines.get(k) || { cat: n.cat, name: n.name, key: key(n.practical || n.name), status: n.status, shots: [], detail: [], hero: false, reason: n.reason, via: n.via, ...(n.check ? { check: n.check } : {}), ...(n.candidates ? { candidates: n.candidates } : {}) };
     L.shots.push(s.id); L.detail = [...new Set([...L.detail, ...n.detail])]; L.hero ||= n.hero; if (n.who) L.who = n.who; lines.set(k, L);
   }
   const head = l => core(l.key).pop();
@@ -181,7 +187,7 @@ export async function breakdown(filmDir, { storyboard, bible, pantry } = {}) {
   const counts = { shots: shots.length, needs: shots.reduce((t, s) => t + s.needs.length, 0) };
   for (const s of shots) for (const n of s.needs) counts[n.status] = (counts[n.status] || 0) + 1;
   counts.lines = missing.length;
-  return { film: SB.film || path.basename(filmDir), era, eraText: B.era, bible: path.relative(ROOT, bfile), storyboard: path.relative(ROOT, storyboard || path.join(filmDir, 'storyboard.json')), pantry: P.length, counts, missing, shots };
+  return { film, era, eraText: B.era, bible: path.relative(ROOT, bfile), storyboard: path.relative(ROOT, storyboard || path.join(filmDir, 'storyboard.json')), pantry: P.length, counts, missing, shots };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -193,7 +199,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!O.shots.length) { console.error(`UNMEASURED: ${dir} has no shots in its storyboard`); process.exit(2); }
   if (!O.era) { console.error(`UNMEASURED: the bible's era does not say period or modern ("${O.eraText}")`); process.exit(2); }
   const out = opt('out') || path.join(dir, 'order.json'); fs.writeFileSync(out, JSON.stringify(O, null, 1));
-  console.log(`order sheet ${path.relative(process.cwd(), out)}: ${O.counts.shots} shots, ${O.counts.needs} needs, have ${O.counts.have || 0}, film ${O.counts.film || 0}, missing ${O.counts.missing || 0}, unproven ${O.counts.unproven || 0}, blocked ${O.counts.blocked || 0} -> ${O.missing.length} order lines (era ${O.era})`);
+  console.log(`order sheet ${path.relative(process.cwd(), out)}: ${O.counts.shots} shots, ${O.counts.needs} needs, have ${O.counts.have || 0}, film ${O.counts.film || 0}, candidate ${O.counts.candidate || 0}, missing ${O.counts.missing || 0}, blocked ${O.counts.blocked || 0} -> ${O.missing.length} order lines (era ${O.era})`);
   for (const l of O.missing) console.log(`  ${l.id.padEnd(28)} ${l.status.padEnd(8)} ${l.cat.padEnd(8)} ${l.shots.join(' ')}`);
   process.exit(O.missing.length ? 1 : 0);
 }
