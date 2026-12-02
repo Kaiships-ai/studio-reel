@@ -17,7 +17,8 @@ const BUDGET = 30000, STEP = [0.02, 0.2];         // voxels in a prop's grid, an
 const DECK = { area: 1.0, top: 1.6, clear: 1.6 };    // a top a figure can stand on: flat area (m2), how high, how much air over it
 
 // tris: [[p, q, r], ..]; top: what starts over this height is overhead; k: the scale it will stand at -> [{ lo, hi }]
-export function solidParts(tris, top, k1 = 1) {
+// caps: { parts, trims } for one prop (collide.js COARSE), else PARTS_MAX / PARTS_BIG and TRIM_MAX
+export function solidParts(tris, top, k1 = 1, caps = {}) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const t of tris) for (const p of t) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
   const D = [0, 1, 2].map(k => Math.max(1e-6, hi[k] - lo[k])), s = Math.min(STEP[1], Math.max(STEP[0], Math.cbrt(D[0] * D[1] * D[2] / BUDGET)));
@@ -60,7 +61,7 @@ export function solidParts(tris, top, k1 = 1) {
   // what a cut is worth is judged on sides rounded out to EVEN (a 2 cm rim or a rounded corner is no air worth a box); tops are not rounded
   const R = Float64Array.from(E); for (let q = 0; q < list.length; q++) for (const k of [0, 1]) { R[6 * q + k] = lo[k] + Math.floor((E[6 * q + k] - lo[k]) / EVEN + 1e-4) * EVEN; R[6 * q + 3 + k] = hi[k] - Math.floor((hi[k] - E[6 * q + 3 + k]) / EVEN + 1e-4) * EVEN; }
   const G = { C, E: R, real: E, n };
-  return trimmed(pieces(G, Array.from(list.keys()), D[0] * D[1] > BIG ? PARTS_BIG : PARTS_MAX), outline(tris, ceil), CORNER / k1, BODY_TOP / k1, k1);
+  return trimmed(pieces(G, Array.from(list.keys()), caps.parts ?? (D[0] * D[1] > BIG ? PARTS_BIG : PARTS_MAX)), outline(tris, ceil), CORNER / k1, BODY_TOP / k1, k1, caps.trims ?? TRIM_MAX);
 }
 
 // a 0/1 picture grown by r cells each way (a square)
@@ -148,12 +149,12 @@ function within(H, lo, hi) {
 }
 // the boxes less the corners that stand out of the outline by more than `tol` (a round bin, a truck's nose): the box whose
 // corner stands out most (half as much over BODY_TOP, where only arms reach) is cut where the corners shrink most, at most TRIM_MAX cuts; each half is as wide as the outline there
-function trimmed(L, H, tol, body, k1) {
+function trimmed(L, H, tol, body, k1, trimMax = TRIM_MAX) {
   if (H.length < 3) return L;
   const corners = b => [b.lo[0], b.hi[0]].flatMap(x => [b.lo[1], b.hi[1]].map(y => outOf(H, [x, y]))), cost = b => corners(b).reduce((s, d) => s + d * d, 0);
   const part = b => { const w = within(H, b.lo, b.hi); return w && { lo: [...w.lo, b.lo[2]], hi: [...w.hi, b.hi[2]] }; };
   const worst = b => Math.max(...corners(b)) * (b.lo[2] < body ? 1 : 0.5), out = L.map(b => ({ b, worst: worst(b) }));
-  for (let cut = 0; cut < TRIM_MAX; cut++) {
+  for (let cut = 0; cut < trimMax; cut++) {
     const w = out.reduce((m, x) => (x.worst > m.worst ? x : m)); if (!(w.worst > tol)) break;
     const c0 = cost(w.b); let best = { cost: TRIM_GAIN * c0 };
     for (const a of [0, 1]) for (const x of [...Array.from({ length: TRIM_STEPS - 1 }, (_, i) => w.b.lo[a] + (w.b.hi[a] - w.b.lo[a]) * (i + 1) / TRIM_STEPS), ...H.flatMap((p, i) => [0, 0.25, 0.5, 0.75].map(t => p[a] + t * (H[(i + 1) % H.length][a] - p[a]))), ...TRIM_ENDS.flatMap(d => [w.b.lo[a] + d / k1, w.b.hi[a] - d / k1])].filter(x => x > w.b.lo[a] + 0.01 && x < w.b.hi[a] - 0.01)) { const set = (v, y) => v.map((z, k) => (k === a ? y : z)), A = part({ lo: w.b.lo, hi: set(w.b.hi, x) }), B = part({ lo: set(w.b.lo, x), hi: w.b.hi });

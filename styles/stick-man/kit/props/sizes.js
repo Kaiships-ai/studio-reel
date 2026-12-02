@@ -320,3 +320,10 @@ export function diagonalSplits(tris) {
 // above untouched): turned things the same all round, and things the same from both ends
 NO_FRONT.round = new RegExp(`(?:${NO_FRONT.round.source})|^hall/(jar|column|candelabrum|brazier|wine-bowl|cooking-pot|pendulum|iron-rod|ball)$`);
 NO_FRONT['the same both ways'] = new RegExp(`(?:${NO_FRONT['the same both ways'].source})|^hall/(arcade|carpet|long-table)$`);
+
+// p1q lanes A1/A2 (02/12): round or lumpy props whose boxes followed every bulge (a rubble heap 34, the jar 30, a bush 28)
+// are measured with fewer parts and corner trims (collide.js partsOf); every box still holds all of the drawn solid, only
+// the corners stand out more. The kit's other props keep PARTS_MAX / TRIM_MAX. Total budget: stick-props-kit.test.mjs
+export const COARSE = [
+  [/^(hall\/(debris|jar|brazier)|outdoor\/(bush|grave|laundry-line|hand-cart|market-stall))$/, { parts: 6, trims: 4 }],
+];
