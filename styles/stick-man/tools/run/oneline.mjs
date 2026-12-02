@@ -1,6 +1,8 @@
 // One line -> a draft stick-man reel (270x480). The AI writes only the script and the shot list, in ONE model call (one
 // repair call at most); scripts do the rest: set, casting, blocking, cameras, timing, voice, music, mix, render, check.
 //   node styles/stick-man/tools/run/oneline.mjs "<line>" --format what-if [--out films/<slug>] [--plan <plan.json>] [--voice kokoro]
+// --script <script.json>: a script-director script instead of the model call (scriptdirector-check.mjs: the same validator, then
+// Kai's approval, script-approved.json beside it; --auto skips the approval, for the N-reel mode).
 // --plan: skip the model and build from a plan you have (a test, or a rerun of oneline.json's plan).
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
@@ -15,10 +17,11 @@ import { run } from '../../../../kit/env.mjs';
 import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
+import { loadScript } from './scriptdirector-check.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
-for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (A[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
+for (let i = 0; i < argv.length; i++) argv[i] === '--auto' ? (A.auto = true) : argv[i].startsWith('--') ? (A[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
 const LINE = pos[0];
 if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <name> [--out films/<slug>] [--plan <plan.json>]'); process.exit(2); }
 const { format: F, error } = readFormat(A.format);
@@ -53,6 +56,7 @@ function ask(text) {
   return J.result;
 }
 const plan = stage('script', () => {
+  if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error); return r.plan; }
   if (A.plan) return JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8'));
   const P = prompt(LINE, F); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
   let reply = ask(P), plan = null, faults;

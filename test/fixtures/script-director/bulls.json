@@ -1,0 +1,210 @@
+{
+ "style": "ricksclips",
+ "topic": "Why Bulls Don't Actually Hate Red",
+ "title": "Why Bulls Don't Actually Hate Red",
+ "mood": "eerie",
+ "lead": "WARREN",
+ "facts": [
+  {
+   "claim": "Bulls lack red cones (only green and blue); to them a red cape looks yellowish grey, like a protanope sees it.",
+   "url": "https://www.wtamu.edu/~cbaird/sq/2012/12/12/what-is-it-about-red-that-makes-bulls-so-angry/"
+  },
+  {
+   "claim": "Cattle vision is dichromatic (peaks near 455 and 554 nm), unlike trichromat humans.",
+   "url": "https://www.journalofdairyscience.org/article/S0022-0302(01)74537-7/pdf"
+  },
+  {
+   "claim": "MythBusters 'Red Rag to a Bull' (2007): still red, white and blue flags were all charged; a moved blue flag was chased while the still red one was ignored; a still person in red was left alone while two moving cowboys were chased.",
+   "url": "http://kwc.org/mythbusters/2007/08/episode_85_red_rag_to_a_bull_h.html"
+  },
+  {
+   "claim": "The first cape, the capote, is magenta and gold; the small red muleta comes only in the last third, the tercio de muerte.",
+   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting"
+  },
+  {
+   "claim": "The cape's movement is what irritates the bull; the red colour masks blood stains.",
+   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting"
+  }
+ ],
+ "lines": [
+  {
+   "id": "L01",
+   "beat": "hook",
+   "text": "A bull came charging into the ring, and ran right past the only man dressed in red.",
+   "style": "calm, conversational, intriguing",
+   "time": "day",
+   "action": "Idle_Stand_Loop",
+   "expr": "shock",
+   "size": "WS",
+   "see": "The man in red stands frozen; a bull's dust trail streaks past him.",
+   "sfx": "hooves thunder past",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L02",
+   "beat": "stakes",
+   "text": "He was standing dead still, while two cowboys in plain shirts waved their arms behind him.",
+   "style": "calm, conversational",
+   "time": "day",
+   "action": "Idle_Stand_Loop",
+   "expr": "fear",
+   "size": "FS",
+   "see": "He holds dead still; two cowboys behind him flap their arms.",
+   "sfx": "crowd murmur",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L03",
+   "beat": "stakes",
+   "text": "The crowd went wild: \"Hit the red one!\" But the bull went straight for the cowboys.",
+   "style": "calm, amused",
+   "time": "day",
+   "action": "Gest_ShakeNo_Once",
+   "expr": "worried",
+   "size": "MS",
+   "see": "A shout from the stands; he shakes his head, still untouched.",
+   "sfx": "angry crowd shout",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L04",
+   "beat": "trial",
+   "text": "So they planted three flags in the dirt, red, white and blue, and didn't touch them.",
+   "style": "calm, conversational",
+   "time": "day",
+   "action": "Gest_Point_Once",
+   "expr": "neutral",
+   "size": "WS",
+   "see": "Three flags on poles, hanging limp, side by side.",
+   "sfx": "pole thuds into dirt",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L05",
+   "beat": "trial",
+   "text": "The bull smashed into all three, one after another, like he had no favorite.",
+   "style": "calm, quick",
+   "time": "day",
+   "action": "React_Startle_Once",
+   "expr": "shock",
+   "size": "FS",
+   "see": "All three flags knocked flat in turn.",
+   "sfx": "three cloth whumps",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L06",
+   "beat": "trial",
+   "text": "Then somebody shook only the blue flag. The bull chased blue and never looked back at red.",
+   "style": "calm, intriguing",
+   "time": "day",
+   "action": "Gest_Wave_Loop",
+   "expr": "happy",
+   "size": "MS",
+   "see": "The blue flag waves; the red one hangs still and ignored.",
+   "sfx": "flag flaps, hooves",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L07",
+   "beat": "reveal",
+   "text": "You see, a bull's eyes have no red cones at all.",
+   "style": "calm, explaining",
+   "time": "day",
+   "action": "Gest_Talk_Loop",
+   "expr": "neutral",
+   "size": "MCU",
+   "see": "Close on an eye: the red drains out of the picture.",
+   "sfx": "low hum",
+   "fact": 0,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L08",
+   "beat": "reveal",
+   "text": "To him, that famous red cape looks like a dull, yellowish-grey rag.",
+   "style": "calm, explaining",
+   "time": "day",
+   "action": "Idle_LookAround_Loop",
+   "expr": "neutral",
+   "size": "MS",
+   "see": "The red cape turns a dull yellowish grey.",
+   "sfx": "colour drain whoosh",
+   "fact": 0,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L09",
+   "beat": "reveal",
+   "text": "It's the swing that sets him off. The first cape he ever charges is pink and gold.",
+   "style": "calm, intriguing",
+   "time": "day",
+   "action": "Gest_LookBack_Once",
+   "expr": "worried",
+   "size": "FS",
+   "see": "A big magenta and gold cape swings; the bull follows the swing.",
+   "sfx": "cape snap",
+   "fact": 3,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  },
+  {
+   "id": "L10",
+   "beat": "reveal",
+   "text": "The red one only comes out at the very end, because red is the color that hides his blood.",
+   "style": "calm, low, dark",
+   "time": "day",
+   "action": "React_Defeated_Once",
+   "expr": "sad",
+   "size": "CU",
+   "see": "A small red cape held low; a dark stain soaks in and vanishes.",
+   "sfx": "silence, one heartbeat",
+   "fact": 4,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ]
+  }
+ ]
+}

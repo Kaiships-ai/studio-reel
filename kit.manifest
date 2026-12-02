@@ -10,6 +10,8 @@
 # them, every other check still applies.
 
 [dev]
+# script-director (Kai 02/12): names real channels, dev only
+.claude/skills/script-director/
 # blender-skills (MIT, github.com/arjun988/blender-skills @ 904f095): Blender production skills, dev only (Kai 11/11)
 .claude/skills/analog-found-footage-horror/
 .claude/skills/animation/

@@ -12,6 +12,7 @@ Adding a format is one file here, no code: `oneline.mjs "<line>" --format <name>
 | `hook`, `caption`, `camera`, `ending` | one rule each, in words |
 | `beats` | `[{ id, share (of runtime), lines (count or [min, max]), show (what the picture must show) }]`, in order |
 | `rules` | anything else the script must keep |
+| `sentence_words_max`, `hook_words_max`, `measured` | a script-director style's limits, measured from its reference scripts (optional) |
 | `todo` | what is still missing (optional) |
 
 `oneline.mjs` checks the fields above before it calls the model.
