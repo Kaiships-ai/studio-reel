@@ -1,0 +1,123 @@
+[projob 2026-12-02T17:40:56.994Z] gd3-bulls-0040 · gpu · gpu-0 · e4c03adb9d1422423eec301ebc5441ed5adf1006 · ["node","test/fixtures/gd3-run/run.mjs","{out}"]
+[oneline] film ...
+[oneline] film 0 s
+[oneline] script ...
+[oneline] script 0 s
+[oneline] voice ...
+[oneline] voice 1.8 s
+[oneline] storyreel ...
+[oneline] story reel FAIL: films/gd3-bulls/review/animatic_v001.mp4
+  S1 voice: the voice runs 66.6 s; the format wants 39-65 s
+  S2 L01: line 1 ends at 4.48 s; the hook must land by 3 s
+[oneline] storyreel 9.6 s
+[oneline] stations (on) ...
+[oneline] station breakdown: PASS (12 needs, have 0, candidate 0, missing 12 -> 1 lines)
+[oneline] station order: PASS (1 lines: M01-atmosphere missing)
+[oneline] station order M01-atmosphere: SKIP (look missing: not a prop; the film builds its own)
+[oneline] build ...
+[oneline] build 0 s
+[oneline] music ...
+[oneline] music 3.6 s
+[oneline] mix ...
+[oneline] mix 13.1 s
+[oneline] rows ...
+[oneline] rows 23.9 s
+[oneline] render ...
+[oneline] render 128.8 s
+[oneline] sheet ...
+[oneline] sheet 0.7 s
+[oneline] films/gd3-bulls: 188.1 s wall, AI 0 call(s) 0 tokens $0; words-have-pictures PASS
+  films/gd3-bulls/renders/gd3-bulls_draft_720.mp4
+  films/gd3-bulls/renders/contact.jpg
+framecheck: UNMEASURED · 0 black or pop frame(s)
+void f0 0.0072
+void f150 0.0065
+void f300 0.0101
+void f450 0.0103
+void f600 0.0101
+void f750 0.0082
+void f900 0.0085
+void f1050 0.0084
+void f1200 0.0063
+void f1350 0.0065
+void f1500 0.0097
+void f1650 0.0103
+void f1800 0.0146
+void f1950 0.0102
+{
+ "gate": "voidgate",
+ "state": "PASS",
+ "ok": true,
+ "nothing": false,
+ "faults": [],
+ "checked": 4036,
+ "unmeasured": 0,
+ "gaps": [],
+ "limits": {
+  "VOID_MAX": 0.1,
+  "BACK_MAX": 0.005
+ },
+ "versions": {
+  "void": "19450c820c7d",
+  "back": "19450c820c7d"
+ }
+}
+void f0 0.0072
+void f150 0.0065
+void f300 0.0101
+void f450 0.0103
+void f600 0.0101
+void f750 0.0082
+void f900 0.0085
+void f1050 0.0084
+void f1200 0.0063
+void f1350 0.0065
+void f1500 0.0097
+void f1650 0.0103
+void f1800 0.0146
+void f1950 0.0102
+{
+ "gate": "layergate",
+ "state": "FAIL",
+ "ok": false,
+ "nothing": false,
+ "faults": [
+  {
+   "kind": "layers",
+   "frames": 2018,
+   "of": 2018,
+   "share": 1,
+   "want": "<= 0.1 of the frames under 3 layers",
+   "first": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  }
+ ],
+ "checked": 2018,
+ "unmeasured": 0,
+ "gaps": [],
+ "limits": {
+  "LAYERS_MIN": 3,
+  "MISS_MAX": 0.1
+ },
+ "versions": {
+  "layers": "2a1f1aef2ab3"
+ },
+ "info": {
+  "shots": 11,
+  "drifting": 11,
+  "figFrames": 2018,
+  "figMid4060": 0.305,
+  "figHMedian": 0.463,
+  "short": 2018,
+  "share3": 0
+ }
+}
+[projob 2026-12-02T17:45:31.095Z] exit 0

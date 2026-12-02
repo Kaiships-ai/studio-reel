@@ -1,0 +1,252 @@
+{
+ "film": "gd3-bulls",
+ "era": "modern",
+ "eraText": "modern",
+ "bible": "films/gd3-bulls/bible/WORLD.md",
+ "storyboard": "films/gd3-bulls/stations/storyboard.json",
+ "pantry": 270,
+ "counts": {
+  "shots": 12,
+  "needs": 12,
+  "missing": 12,
+  "lines": 1
+ },
+ "missing": [
+  {
+   "id": "M01-atmosphere",
+   "cat": "look",
+   "name": "atmosphere",
+   "key": "atmosphere",
+   "status": "missing",
+   "shots": [
+    "SH010",
+    "SH020",
+    "SH030",
+    "SH040",
+    "SH050",
+    "SH060",
+    "SH070",
+    "SH080",
+    "SH090",
+    "SH100",
+    "SH110",
+    "SH120"
+   ],
+   "detail": [
+    "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+   ],
+   "hero": false,
+   "reason": "nothing in the pantry is called a 'atmosphere'",
+   "names": [
+    "atmosphere"
+   ],
+   "standIn": null
+  }
+ ],
+ "shots": [
+  {
+   "id": "SH010",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH020",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH030",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH040",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH050",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH060",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH070",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH080",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH090",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH100",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH110",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  },
+  {
+   "id": "SH120",
+   "kind": "shot",
+   "needs": [
+    {
+     "cat": "look",
+     "name": "atmosphere",
+     "detail": [
+      "haze, dust or glow between camera and background (STANDARD.md §8 Atmosphere and FX)"
+     ],
+     "hero": false,
+     "from": "standard",
+     "status": "missing",
+     "reason": "nothing in the pantry is called a 'atmosphere'"
+    }
+   ]
+  }
+ ]
+}
