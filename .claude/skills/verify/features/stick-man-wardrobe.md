@@ -127,7 +127,7 @@ Five more (26/11): men `pompadour`, `buzz`, `afro`; women `pixie`, `ponytail` (`
 parts of the same field: `crest` (a swept wave), `tight` (cut sides), `ball` (a mass wider than the head), `hang` (falls straight
 to a hem), `grain` / `edgeDark` (a buzz cut's stubble and hairline), `grid` (box-braid parts); and locks that leave the head
 (`falls`: rings of flat or braided locks; `tails`: one swept lock, the ponytail), rigid in the head's hair group like the rest.
-`cut` is the length the hair-in-body check left: `node --test test/unit/stick-hair-body.test.mjs test/unit/stick-hair-trip-*.test.mjs` (~1 min: the stamp, the table and a 10-clip live tripwire on 3 styles); after a change to hair.js, the engine, a clip or the measure the stamp is stale: rewrite the 550 rows with `node styles/stick-man/tools/gates/fits.mjs --hair` (~30 min).
+`cut` is the length the hair-in-body check left: `node --test test/unit/stick-hair-body*.test.mjs test/unit/stick-hair-trip-*.test.mjs` (~1 min: the stamp, the table and a 10-clip live tripwire on 3 styles); after a change to hair.js, the engine, a clip or the measure the stamp is stale: rewrite the 550 rows with `node styles/stick-man/tools/gates/fits.mjs --hair` (~30 min).
 The writer plays every shipped style through every adult clip (50, `ADULT_CLIPS` in test/unit/hair-measure.mjs) in the coral sweater and measures
 how deep its drawn surface goes into the torso or a limb (limit: STANDARD.md §5, Cast assets). A pair over it is a `blocked` row `hair|<style>|<clip>` of
 `kit/compat.json` (written by `node styles/stick-man/tools/gates/fits.mjs --hair [styles] [--clips A,B]`): `person()` and `fits.mjs films/<slug>`

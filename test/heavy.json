@@ -238,12 +238,48 @@
   "secs": 0.8,
   "guards": "always"
  },
- "test/unit/stick-hair-body.test.mjs": {
-  "secs": 129.3,
+ "test/unit/stick-hair-body-restamp.test.mjs": {
+  "secs": 15.1,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/hair-measure.mjs",
+   "test/unit/hair-stamp.mjs",
+   "test/unit/stick-hair-body-restamp.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
+  ]
+ },
+ "test/unit/stick-hair-body-stamp.test.mjs": {
+  "secs": 104.4,
   "guards": [
    "kit",
    "styles/stick-man",
    "test/unit"
+  ]
+ },
+ "test/unit/stick-hair-body.test.mjs": {
+  "secs": 89.5,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/hair-measure.mjs",
+   "test/unit/hair-stamp.mjs",
+   "test/unit/hair-trip.mjs",
+   "test/unit/stick-hair-body-restamp.test.mjs",
+   "test/unit/stick-hair-body-stamp.test.mjs",
+   "test/unit/stick-hair-body.test.mjs",
+   "test/unit/stick-hair-trip-afro.test.mjs",
+   "test/unit/stick-hair-trip-ponytail.test.mjs",
+   "test/unit/stick-hair-trip-side.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
   ]
  },
  "test/unit/stick-hair-face.test.mjs": {
@@ -301,6 +337,21 @@
    "test/unit/hair-measure.mjs",
    "test/unit/hair-trip.mjs",
    "test/unit/stick-hair-trip-ponytail.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
+  ]
+ },
+ "test/unit/stick-hair-trip-side.test.mjs": {
+  "secs": 62.9,
+  "guards": [
+   "kit",
+   "styles/stick-man/assets/costume",
+   "styles/stick-man/engine",
+   "styles/stick-man/kit",
+   "styles/stick-man/motion-lib",
+   "styles/stick-man/tools/gates",
+   "test/unit/hair-measure.mjs",
+   "test/unit/hair-trip.mjs",
+   "test/unit/stick-hair-trip-side.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ]
  },
