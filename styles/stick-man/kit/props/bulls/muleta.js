@@ -40,9 +40,6 @@ function serge() {
   });
 }
 
-// one hanging layer: u across, t down. The top edge gathered along the stick, the width opening toward the hem, each
-// column longest in the middle (the half disc's rounded edge); `back` sits behind, a little wider and shorter, its
-// folds in step with the front, so it shows past the front layer at the sides only, never through it or under the hem
 function layer(back) {
   return once(`bulls:muleta-geo-${back ? 'back' : 'front'}`, () => {
     const geo = new THREE.PlaneGeometry(1, 1, 40, 26), p = geo.attributes.position;
@@ -68,7 +65,6 @@ function roll() {
   });
 }
 
-// the stick lies along x: the hand end at -x, the tip at +x
 function stick() {
   return once('bulls:muleta-stick', () => {
     const geo = lathe([[0, 0], [0.013, 0.003], [0.017, 0.012], [0.017, 0.03], [0.015, 0.035], [0.015, 0.12], [0.012, 0.14],

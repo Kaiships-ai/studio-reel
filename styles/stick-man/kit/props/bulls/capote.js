@@ -37,9 +37,6 @@ function silk(key, base, deep, lit, seed) {
   });
 }
 
-// the cloth: u across, t down. A row's half arc opens from the collar to the hem; past `flat` it turns over a tight bend
-// and lies back across the gold, so the outside shows as a flap down each side, widest at the hem (the left wider than
-// the right). The folds and the belly follow the final x, so a flap rides its panel at the bend's depth, never through it
 function cloth() {
   return once('bulls:capote-geo', () => {
     const geo = new THREE.PlaneGeometry(1, 1, 36, 24), p = geo.attributes.position, bend = Math.PI * CURL_R;

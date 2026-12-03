@@ -675,8 +675,7 @@ export function heroOf(name) {
 /** [w, d, h] in metres: a .glb prop's box (the importer scaled it to metres), a built one's own size */
 export function propDims(name) { if (String(name).startsWith('piece:')) return PIECE_DIMS[name.slice(6)].slice(); const r = resolveProp(name); return r.source === 'glb' ? r.entry.hi.map((h, i) => +(h - r.entry.lo[i]).toFixed(3)) : r.entry.size.slice(0, 3); }
 /** place a line's hero to the lead's left (0.9 m clear: the glide to its insert passes >= 1.5 m from the lead's head), front edge level
- *  with the lead, each next one further left (wo.left): { name, at, h, w, d }. own (the heroprop layer): a world holds one of each
- *  thing, a line naming it again shows the one there; a second thing stands to the lead's right, as close as the first */
+ *  with the lead, each next one further left (wo.left): { name, at, h, w, d } */
 function placeHero(l, at, wo, heroes, own = false) {
   const name = heroOf(l.hero), [w, d, h] = propDims(name), small = h < 0.45, sw = Math.max(w, small ? 0.6 : 0), sd = Math.max(d, small ? 0.6 : 0);
   if (own && wo.own?.[name]) return wo.own[name];
