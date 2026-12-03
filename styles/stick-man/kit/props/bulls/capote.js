@@ -12,8 +12,6 @@ const TOP = 0.5, HEM = 1.6, DROP = 1.04, BELLY = 0.06, FOLDS = 6, CURL_R = 0.025
 const GOLD = [0.93, 0.72, 0.24], GOLD_DEEP = [0.74, 0.5, 0.15], GOLD_LIT = [0.99, 0.84, 0.42];
 const PINK = [0.88, 0.32, 0.6], PINK_DEEP = [0.64, 0.18, 0.44], PINK_LIT = [0.96, 0.5, 0.74];
 
-// one silk face: its ground, threads of a lighter and a deeper tone, the folds' shade widening toward the hem, a hem band
-// with its stitches in ink
 function silk(key, base, deep, lit, seed) {
   return once(key, () => {
     const S = 1024, hem = S * 0.04;
@@ -62,7 +60,6 @@ function cloth() {
   });
 }
 
-// the collar band over the top of the gold face, following the cloth's first rows and standing a little proud of it
 function collar() {
   return once('bulls:capote-collar', () => {
     const geo = new THREE.PlaneGeometry(1, 1, 20, 3), p = geo.attributes.position;
