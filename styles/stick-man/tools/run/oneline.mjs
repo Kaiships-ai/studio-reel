@@ -38,7 +38,8 @@ import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { run, start } from '../../../../kit/env.mjs';
-import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
+import { readFormat, prompt, parseReply, validate, buildFilm, lineFrames } from './oneline-plan.mjs';
+import { crowdReport, pickCrew } from './oneline-crowd.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
 import { prepro } from '../gates/prepro.mjs';
@@ -222,6 +223,9 @@ if (STATIONS) {
   LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
 }
 
+if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) { const eras = await (await import('./oneline-places.mjs')).placeEras(plan); stage('crew', () => {
+  LOG.crew = pickCrew(plan, ask, eras, { cache: path.join(ROOT, 'films', '.crew') });
+  if (LOG.crew.skipped) console.warn(`[oneline] crew: no crowd or dress at ${LOG.crew.skipped.join(', ')}: ${LOG.crew.why}`); }); }
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
   const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null });
@@ -231,6 +235,10 @@ const B = stage('build', () => {
   LOG.acts = B.acts; LOG.promises = B.promises.length; if (B.talk) LOG.talk = B.talk; return B;
 });
 if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
+if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crowd', () => {
+  const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;
+  if (R.warnings.length) console.warn(`[oneline] crowd check, a warning (the render goes on):\n  ${R.warnings.join('\n  ')}`);
+});
 
 // ---- music bed by mood, mix
 stage('music', () => py([path.join(HERE, 'bed.py'), String((B.end + 1) / 30 + 0.5), plan.mood, path.join(FILM, 'audio/bed.wav')]));

@@ -25,13 +25,23 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   corners stay the face's. `talkFaults` runs before the render and stops oneline (`stopped: 'lip sync'`): a voiced line with
   no talk beat, a word with no mouth or two, a narrator's word in another mouth, a mouth open more than `OPEN_MIN` over
   `SLACK` frames off its own words.
+- The `crowd` and `dress` layers (`tools/run/oneline-crowd.mjs`): each script place gets a `crew` { jobs: role, watch|work, n; dress:
+  identity-card ids of its era that stand on the floor } in the `crew` stage, kept from the script when `crewFaults` passes, else one
+  Sonnet call (`pickCrew`, one repair), cached in `films/.crew/` by the sha256 of model and prompt so a re-run pays nothing. A failed
+  call (offline, timeout, error, bad JSON twice) never stops the film: those places get no crowd and no dress (`LOG.crew.skipped`,
+  `why`). An era `eraOf` cannot answer (Roman, Victorian, the 1990s, Y2K, cyberpunk, none) is held as station 4 holds it: no dress
+  rows, the crew's `dress` is `[]`, the world class's own list stays. `oneline-crowd.mjs pick <script> --out <script>` picks it ahead for a machine with no model
+  login. The crowd layer stands the jobs' people (`crowdSpots`: watchers in two rows behind the lead, never straight behind it, workers
+  at the act's ends; Quầy looks through the fits table, `crowdCast`; calm faces); the dress layer hands the act's `dense` the crew's
+  list (`dressList`, `worlds.js` `list`, `xs`, `backY`) instead of the world class's. The `crowd` stage (`crowdReport`) warns, never
+  stops the render, when a line of a place with jobs shows no extra for `SEEN_F` frames or a place is not dressed from its own list.
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
 - Recipes (`styles/stick-man/recipes/<format>.json`, `tools/run/recipe.mjs`): a format's golden path, format + look + layers +
   world + status. `--format ricksclips` with no look flag runs `recipes/ricksclips.json`: the Ricks Clips look v1
   (`looks/ricksclips.js`: light, grade, framing, one-camera-an-act glide from Hot Money Ep1, tokens only) and the layers
-  light, frame, camera, set, world, hero, beat, surface, mood, fill, acting; status candidate. `oneline.json` `recipe` logs
+  light, frame, camera, set, world, hero, beat, surface, mood, fill, acting, crowd, dress; status candidate. `oneline.json` `recipe` logs
   `{ id, look, version, status, overridden }`; `--template`, `--layers`, `--world`, `--link`, `--join`, `--dof`, `--pantry`
   override it and land in `overridden`; `--recipe none` is the plain street, byte for byte. The other five formats have no
   recipe and build bare. A `--script` under the recipe must name each line's world and hero, else the run stops at the
