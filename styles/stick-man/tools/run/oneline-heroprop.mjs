@@ -17,6 +17,7 @@ export function thingsPrompt(plan) {
   return ['For each line of this reel, name the one object its picture shows close: an object the line\'s text or its picture note (see) names.',
     'Never a person, an animal or a place. Never a nearest stand-in: the object the words name.',
     'thing: the object\'s name with the colour or kind the words give it ("pink and yellow tablecloth"); every line that shows the same object uses the same thing, even when its words call it something else ("it", "the red one", "the cloth").',
+    'Two different objects never share their last word: name the kind exactly ("pink and gold capote" and "red muleta", never two capes).',
     'word: the word of the line\'s text or see that names the object, copied exactly as written there.',
     'ref: 2-4 words to search Wikimedia Commons for a photo of that real object where the story has it ("umbrella rain street"), never a word with another common meaning on its own.',
     'A line whose words name no object: {"thing": null, "word": null}.',
@@ -34,6 +35,9 @@ export function thingFaults(plan, things) {
     if (typeof t.word !== 'string' || !said(l, t.word)) E.push(`${l.id}: word "${t.word}" is not in the line's text or see`);
     if (t.ref != null && (typeof t.ref !== 'string' || !t.ref.trim())) E.push(`${l.id}: ref must be search words`);
   }
+  const byKey = {};
+  for (const l of plan.lines) { const t = things?.[l.id]?.thing; if (typeof t === 'string' && key(t)) (byKey[key(t)] ||= new Set()).add(t); }
+  for (const [k, ts] of Object.entries(byKey)) if (ts.size > 1) E.push(`${[...ts].map(t => `"${t}"`).join(' and ')} are one need to the stations (both "${k}"): name the kinds apart`);
   return E;
 }
 

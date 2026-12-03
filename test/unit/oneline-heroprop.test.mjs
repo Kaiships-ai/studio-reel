@@ -14,13 +14,13 @@ const KIT = { 'ring-gate': 'city', 'ring-fence': 'nature', 'ring-sand': 'hall', 
 const bulls = () => { const P = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/s3-world/bulls-r2-places.json'), 'utf8'));
   for (const p of P.places) p.set = { kind: 'kit', world: KIT[p.id] }; return P; };
 const words = p => p.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => ({ line: l.id, i, word: w, t0: k * 5 + i * 0.25, t1: k * 5 + i * 0.25 + 0.2, est: false })));
-// what the words name, line by line (the cape lines share one thing: the stations' key of "red cape" and "pink and gold cape" is "cape")
+// what the words name, line by line (the matador's two cloths named apart: the stations' key drops colours)
 const THINGS = { L01: ['pink and yellow tablecloth', 'tablecloth'], L02: ['gate', 'gate'], L03: ['red cape', 'cape'], L04: ['pink and yellow tablecloth', 'tablecloth'],
   L05: ['pink and yellow tablecloth', 'tablecloth'], L06: ['pink and yellow tablecloth', 'cloth'], L07: ['pink and yellow tablecloth', 'tablecloth'], L08: ['red cape', 'cape'],
-  L09: ['red cape', 'cape'], L10: ['pink and gold cape', 'cape'], L11: ['red cape', 'cloth'], L12: ['pink and yellow tablecloth', 'tablecloth'] };
+  L09: ['red cape', 'cape'], L10: ['pink and gold capote', 'cape'], L11: ['red cape', 'cloth'], L12: ['pink and yellow tablecloth', 'tablecloth'] };
 const lines = () => Object.fromEntries(Object.entries(THINGS).map(([id, [thing, word]]) => [id, { thing, word }]));
 // the stations' answer in the test: stand-ins from the catalog, so the build can place them (no made prop in the fast tier)
-const ITEMS = { tablecloth: { kit: 'outdoor/laundry-line', via: 'made' }, cape: { kit: 'freeze/bicycle', via: 'made' }, gate: { kit: 'hall/door', via: 'have' } };
+const ITEMS = { tablecloth: { kit: 'outdoor/laundry-line', via: 'made' }, cape: { kit: 'freeze/bicycle', via: 'made' }, capote: { kit: 'freeze/bistro-chair', via: 'made' }, gate: { kit: 'hall/door', via: 'have' } };
 
 test('a thing is a word of its line (text or see): the bulls things pass; a word the line never says fails', () => {
   const P = bulls();
@@ -28,6 +28,7 @@ test('a thing is a word of its line (text or see): the bulls things pass; a word
   assert.deepEqual(thingFaults(P, { ...lines(), L02: { thing: 'banner', word: 'banner' } }), ['L02: word "banner" is not in the line\'s text or see']);
   assert.deepEqual(thingFaults(P, { ...lines(), L03: { thing: null, word: null } }), [], 'a line that names no object');
   assert.match(thingFaults(P, { L01: lines().L01 }).join(), /L02: no thing/);
+  assert.deepEqual(thingFaults(P, { ...lines(), L10: { thing: 'pink and gold cape', word: 'cape' } }), ['"red cape" and "pink and gold cape" are one need to the stations (both "cape"): name the kinds apart']);
 });
 
 test('control: today\'s build (the catalog hero) shows a banner for the tablecloth, and the check fails it', () => {
