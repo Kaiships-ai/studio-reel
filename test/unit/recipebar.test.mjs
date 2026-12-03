@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { run } from '../../kit/env.mjs';
+import { run, env } from '../../kit/env.mjs';
 import { numbers, verdict, pairs, judge, barFaults, recipeSha } from '../../styles/stick-man/tools/run/recipebar.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RECIPES = path.join(ROOT, 'styles/stick-man/recipes');
-const skip = run('ffmpeg', ['-version'], { capture: true }).status !== 0 && 'no ffmpeg';
+const T = env().tools, skip = !(T?.ffmpeg && T?.ffprobe) && 'needs ffmpeg (pixi run studio install)';
 
 const read = (a, b, win) => ({ shown: [a, b], judge: 0, winner: win === a ? 'A' : 'B' });
 const both = (a, b, aWins) => [read(a, b, aWins ? a : b), read(b, a, aWins ? a : b)];
