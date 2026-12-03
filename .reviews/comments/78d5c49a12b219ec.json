@@ -1,7 +1,7 @@
 {
- "comments": "a2586b2da46eefb2",
+ "comments": "78d5c49a12b219ec",
  "by": "pstack:comment-sicko",
- "session": "comment-sicko-a2586b2da46eefb2-s4-props",
+ "session": "comment-sicko-78d5c49a12b219ec-s4-props",
  "findings": [],
  "keep": [
   {
@@ -108,6 +108,16 @@
    "file": "styles/stick-man/tools/run/oneline-stations.mjs",
    "text": "sets: false leaves the shots' sets out of the order (the place step already gave each place its set).",
    "why": "reason sets can be off: place step already supplies them"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "the doctor before the dailies: its dailies conditions cannot be measured yet, and the dailies step runs it again with them",
+   "why": "why the static verdict ignores dailies conditions and when they are measured"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "no verdict: UNMEASURED below",
+   "why": "says why the parse error is swallowed: an unreadable doctor output is a state, not a crash"
   },
   {
    "file": "styles/stick-man/tools/run/oneline.mjs",
