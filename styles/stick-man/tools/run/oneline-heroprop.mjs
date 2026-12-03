@@ -104,16 +104,22 @@ export function readHeroes(file, plan) {
   return { lines: H.lines, items: H.items };
 }
 
-/** reference photos from Wikimedia Commons, searched by the thing's ref words, then its own words with colours, saved as
- *  FILM/stations/herorefs/<need>.jpg */
-export async function fetchRefs(FILM, lines, { fetcher } = {}) {
+export const REF_SYSTEM = 'You check reference photos for a prop maker. Answer with one JSON object only.';
+const refAsk = thing => `Does this photo show a ${thing}, the object itself, big enough to see its shape and main colour? Reply exactly: {"why":"<what the photo shows>","shows":"yes|no"}`;
+/** reference photos from Wikimedia Commons, searched by the thing's ref words, then its own words with colours; a photo is
+ *  kept only when a judge says it shows the thing. Saved as FILM/stations/herorefs/<need>.jpg */
+export async function fetchRefs(FILM, lines, { fetcher, ask } = {}) {
   const { fetchRef } = await import('../../stations/places.mjs'), dir = path.join(FILM, 'stations', 'herorefs'), log = {};
+  ask ||= (await import('../review/claude_headless.mjs')).claudeJson;
+  const img = f => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(f).toString('base64') } });
   for (const thing of new Set(Object.values(lines).map(t => t?.thing).filter(Boolean))) {
     const out = path.join(dir, `${needSlug(thing)}.jpg`), ref = Object.values(lines).find(t => t?.thing === thing && t.ref)?.ref;
     if (fs.existsSync(out)) continue;
-    let f = { error: 'no ref words' };
-    for (const q of [ref, thing].filter(Boolean)) if ((f = await fetchRef(q, out, { colours: true, ...(fetcher ? { fetcher } : {}) })).url) break;
-    log[thing] = { q: f.q ?? null, url: f.url ?? null, ...(f.error ? { error: f.error } : {}) };
+    let f = { error: 'no ref words' }; const reads = [];
+    const vet = async (file, title) => { const r = await ask([img(file), { type: 'text', text: refAsk(thing) }], REF_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
+      reads.push({ title, shows: r.shows ?? null, why: r.why ?? r.error, cost_usd: r.cost_usd ?? 0 }); return r.shows === 'yes'; };
+    for (const q of [ref, thing].filter(Boolean)) if ((f = await fetchRef(q, out, { colours: true, vet, ...(fetcher ? { fetcher } : {}) })).url) break;
+    log[thing] = { q: f.q ?? null, url: f.url ?? null, ...(f.error ? { error: f.error } : {}), reads };
   }
   fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'SOURCES.json'), JSON.stringify(log, null, 1) + '\n');
   return dir;
