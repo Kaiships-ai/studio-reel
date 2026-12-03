@@ -264,7 +264,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       else anim.push({ f: Math.min(clipStart, b - 12), clip: row.clip, body: 'adult', pos: [r2(pos.x), pos.y], ...(key.yaw ? { yaw: key.yaw } : {}), takeover: TAKEOVER });
     }
     const subj = move ? [(at[0] + pos.x) / 2, pos.y] : at, shows = l.must_show || [];
-    const hero = HL ? placeHero(l, at, wo, heroes) : null;
+    const hero = HL && !l.held ? placeHero(l, at, wo, heroes, T.has('heroprop')) : null;
     let w = null, p = null;
     for (const m of shows) {
       const f = Math.max(wordFrame(words, l.id, m.word, a, fps), a + 9);   // a change lands inside its own shot, never on the cut
@@ -672,13 +672,17 @@ export function heroOf(name) {
 /** [w, d, h] in metres: a .glb prop's box (the importer scaled it to metres), a built one's own size */
 export function propDims(name) { if (String(name).startsWith('piece:')) return PIECE_DIMS[name.slice(6)].slice(); const r = resolveProp(name); return r.source === 'glb' ? r.entry.hi.map((h, i) => +(h - r.entry.lo[i]).toFixed(3)) : r.entry.size.slice(0, 3); }
 /** place a line's hero to the lead's left (0.9 m clear: the glide to its insert passes >= 1.5 m from the lead's head), front edge level
- *  with the lead, each next one further left (wo.left): { name, at, h, w, d } */
-function placeHero(l, at, wo, heroes) {
+ *  with the lead, each next one further left (wo.left): { name, at, h, w, d }. own (the heroprop layer): a world holds one of each
+ *  thing, a line naming it again shows the one there; a second thing stands to the lead's right, as close as the first */
+function placeHero(l, at, wo, heroes, own = false) {
   const name = heroOf(l.hero), [w, d, h] = propDims(name), small = h < 0.45, sw = Math.max(w, small ? 0.6 : 0), sd = Math.max(d, small ? 0.6 : 0);
-  const right = Math.min(wo.left ?? Infinity, at[0] - 0.9), x = r2(right - sw / 2), y = r2(at[1] - 0.25 + sd / 2), z = small ? 0.6 : 0;
-  wo.left = x - sw / 2 - 0.3;
+  if (own && wo.own?.[name]) return wo.own[name];
+  const toRight = own && wo.left != null && wo.right == null;
+  const right = Math.min(wo.left ?? Infinity, at[0] - 0.9), x = toRight ? r2(at[0] + 0.9 + sw / 2) : r2(right - sw / 2), y = r2(at[1] - 0.25 + sd / 2), z = small ? 0.6 : 0;
+  if (toRight) wo.right = x + sw / 2 + 0.3; else wo.left = x - sw / 2 - 0.3;
   if (small) heroes.push([STAND, x, y, 0, 0, l.id]);
   heroes.push([name, x, y, z, 0, l.id]);
+  if (own) (wo.own ??= {})[name] = { name, at: [x, y, z], h, w, d };
   return { name, at: [x, y, z], h, w, d };
 }
 // the lead's MCU: the head >= ~14 % of the frame height (lens 35: the frame is as tall as the camera is far, 2.5 m; heads ~0.35 m),

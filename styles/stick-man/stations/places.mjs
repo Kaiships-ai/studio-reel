@@ -7,7 +7,7 @@
 //   node styles/stick-man/stations/places.mjs check <slug>        the set module's contract (exit 1 with the faults)
 //   node styles/stick-man/stations/places.mjs ref "<what>" <out.jpg>   a reference photo of the real place (Wikimedia Commons)
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, ROOT, readJson, core, singular, ADJ } from './lib.mjs';
+import { KIT, ROOT, readJson, core, words, singular, ADJ } from './lib.mjs';
 import { WORLDS } from '../kit/templates/worlds.js';
 import { eraOf } from './breakdown.mjs';
 import { ADDED, passed } from './pantry.mjs';
@@ -194,8 +194,8 @@ export function resolvePlace(place, rows) {
 /** a reference photo of the real place: the first JPEG Wikimedia Commons finds for the words of `what`'s first clause, the
  *  leading words dropped one by one until a search finds one ("bull gate village bullring spain" ... "village bullring spain")
  *  -> { file, url, title, q } or { error } */
-export async function fetchRef(what, out, { fetcher = fetch } = {}) {
-  const W = core(what.split(',')[0]), headers = { 'user-agent': 'stick-man-places/1.0 (reference lookup)' };
+export async function fetchRef(what, out, { fetcher = fetch, colours = false } = {}) {
+  const W = (colours ? words : core)(what.split(',')[0]), headers = { 'user-agent': 'stick-man-places/1.0 (reference lookup)' };
   try {
     let hits = [], q = '';
     for (let i = 0; i < Math.max(1, W.length - 1) && !hits.length; i++) {

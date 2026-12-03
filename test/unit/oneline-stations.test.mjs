@@ -63,6 +63,27 @@ test('--stations on: a prop not made within its cap stops the run with a clear e
   } finally { for (const d of [F.FILM, G.FILM, bin]) fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('hold (heroprop): a prop the maker cannot make holds its need and the run goes on to the next (control: without hold it stops)', async () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-claude-')), quick = path.join(bin, 'quick');
+  fs.writeFileSync(quick, '#!/bin/sh\necho \'{"total_cost_usd":0.5}\'\n'); fs.chmodSync(quick, 0o755);
+  const two = [['L01', 'pigeon'], ['L02', 'goblet']], F = film(two), G = film(two);
+  png(path.join(F.refs, 'goblet.jpg'), 72, 128, 90); png(path.join(G.refs, 'goblet.jpg'), 72, 128, 90);
+  try {
+    const rows = await runStations({ ...F, mode: 'on', claude: quick, cap: 1, hold: true });
+    const made = rows.filter(r => r.station === 'make-prop');
+    assert.deepEqual(made.map(r => [r.item.replace(/^M\d+-/, ''), r.state]).sort(), [['goblet', 'FAIL'], ['pigeon', 'FAIL']], 'both tried, both held');
+    assert.ok(!rows.some(r => r.station === 'pantry'), 'nothing counted');
+    await assert.rejects(runStations({ ...G, mode: 'on', claude: quick, cap: 1 }), /not in the kit catalog after the maker/);
+    assert.equal(G.LOG.stations.filter(r => r.station === 'make-prop').length, 1, 'without hold the first stops the run');
+  } finally { for (const d of [F.FILM, G.FILM, bin]) fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('sets: false leaves the place\'s set out of the station board (the place step gave it)', () => {
+  const plan = { places: [{ id: 'ring', what: 'a village bullring' }], lines: [{ id: 'L01', world: 'ring', must_show: [{ kind: 'prop', name: 'cape' }] }] }, SB = { shots: [{ id: 'SH010', lines: ['L01'], size: 'MS' }] };
+  assert.equal(stationBoard(plan, SB, 'f').shots[0].set, 'a village bullring');
+  assert.equal(stationBoard(plan, SB, 'f', new Set(), { sets: false }).shots[0].set, undefined);
+});
+
 test('a station row counts the $ and tokens of the judge records it is given, and only those', async () => {
   const { judgeUse } = await import('../../styles/stick-man/tools/run/oneline-stations.mjs');
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'judgeuse-')), a = path.join(d, 'a.json'), b = path.join(d, 'b.json');
