@@ -1,6 +1,3 @@
-// oneline.mjs --take (voicetake.mjs reuseTake): a take made before becomes the film's voice with no provider call. The fixture
-// is Kai's approved script (bulls-r2) with word times in the voice-director timeline form; the wav step is faked (no ffmpeg).
-// Controls: a take of another script (one word changed, one line missing, word times off by one) must throw before any file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
@@ -11,7 +8,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json'), 'utf8'));
 const wav = (mp3, out) => fs.writeFileSync(out, 'WAV ' + fs.readFileSync(mp3, 'utf8'));
 
-// a timeline like the voice-director's <take>-timeline.json: per line its text and one { w, t0, t1 } per word
 function take(edit = T => T) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'take-')), film = path.join(dir, 'film');
   fs.mkdirSync(path.join(film, 'vo'), { recursive: true });
