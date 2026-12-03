@@ -201,6 +201,18 @@ test('a slot gets its films, node_modules and .pixi links back, whatever stood i
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
+test('a slot gets the git-ignored Kokoro model files linked in, so oneline\'s offline voice runs in a job', () => {
+  const box = tmp(), repo = join(box, 'repo'), slot = join(box, 'light-0'), ks = ['core/tts/kokoro-v1.0.onnx', 'core/tts/voices-v1.0.bin'];
+  try {
+    mkdirSync(join(repo, 'core/tts'), { recursive: true }); mkdirSync(join(slot, 'core/tts'), { recursive: true });
+    for (const k of ks) writeFileSync(join(repo, k), k);
+    linkSlot(repo, slot);
+    for (const k of ks) assert.equal(readlinkSync(join(slot, k)), join(repo, k), k);
+    const bare = join(box, 'bare'); mkdirSync(join(bare, 'core/tts'), { recursive: true }); linkSlot(join(box, 'norepo'), bare);   // no model in the checkout: no dangling link
+    assert.ok(ks.every(k => !existsSync(join(bare, k))));
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
 const ended = (id, group, label, path, result = 'Success') => JSON.stringify({ tasks: { [id]: { id, group, label, path, status: { Done: { result, start: '2026-11-29T10:00:00Z', end: '2026-11-29T10:00:05Z' } } } } });
 
 test('done writes DONE or FAILED from the daemon\'s result, and only for a job of ours', () => {
