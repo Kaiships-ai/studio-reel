@@ -129,7 +129,6 @@ if ((WO.worlds || WO.hero) && !WO.one) {
   LOG.stages.places = +((Date.now() - t) / 1000).toFixed(1);
   const faults = validate(structuredClone(plan), F, WO); if (faults.length) { LOG.plan = plan; LOG.failed = { stage: 'places', error: faults.join('\n') }; save(); console.error(`[oneline] the places' sets do not hold the plan:\n  ${faults.join('\n  ')}`); process.exit(2); }
 }
-// crowd, dress (oneline-crowd.mjs): each place's crew, kept from the script when it holds, else one model call picks it
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crew', () => { LOG.crew = pickCrew(plan, ask); });
 LOG.plan = plan; save();
 if (A.stop === 'places') { LOG.stopped = 'places (asked)'; save(); console.log(`[oneline] stopped after the places, as asked: ${rel}/order.json`); process.exit(0); }

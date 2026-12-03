@@ -163,6 +163,7 @@ export const HEAD_Z = 1.35;   // the head centre of the kit's adult figures stan
 // band round the subject kept sharp, director.js); `rick` melts the back as the reference does, `light` keeps the set readable
 export const PLACE_MOVE = { push: 0.3, arc: 12, glide: 0 };   // place layer: every shot pushes in 30 % and orbits 12 deg (rick's camera drifts ~15x ours, measured 01/12), shots meet on a cut
 export const JOINS = { cut: 0, d6: 6, d12: 12 };
+export const BUILT_BACK_Y = 3.6;   // a built set's back wall is not known to the plan: its dressing stays this near
 export const DOFS = { off: { gain: 0 }, light: { gain: 0.35, band: [0.8, 1.3] }, rick: { gain: 0.8, band: [0.85, 1.2] } };
 // place layer: the objects a world stands at the lens, tall (1.1-4 m) and at most 1 m wide, their middle at 0.6 of the frame's half width, clear of every face and hero on screen: from a camera at 1.3 m with lens 35 the frame's bottom edge
 // 1 m out is 0.8 m up, so anything lower stands under the frame (measured 01/12: crates and hydrants gave 30 % of frames a near layer)
@@ -417,7 +418,6 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: sp(id, others[k % others.length]), at: [x, y], yaw, expr: 'neutral' };
       anim[id] = [{ f: A.frames[0], clip: k % 2 ? 'Gest_Talk_Loop' : 'Idle_Stand_Loop', body: 'adult', pos: [x, y], yaw, expr: k % 2 ? 'happy' : 'neutral' }]; }
     return { cast, anim }; };
-  // crowd layer: the place's extras (its crew's jobs, oneline-crowd.mjs) behind the lead, clear of its heroes and cameras
   const leadSpan = A => { const xs = anim.filter(q => q.f >= A.frames[0] && q.f <= A.frames[1]).flatMap(q => [q.pos[0], ...(q.to ? [q.to[0]] : [])]); return xs.length ? [Math.min(...xs), Math.max(...xs)] : [0, 0]; };
   const crowdMemo = new Map(), crowdRole = {};
   const placeCrowd = A => { if (!CR || !crewOf(A)) return []; if (crowdMemo.has(A)) return crowdMemo.get(A);
@@ -429,8 +429,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const withCrowd = (A, { cast, anim: an }) => { const L = plan.lines.filter(l => A.lines.includes(l.id));
     placeCrowd(A).forEach((q, k) => { cast[q.id] = { spec: sp(q.id, 'everyman'), at: q.at, yaw: q.yaw, expr: 'neutral' }; an[q.id] = crowdKeys(q, k, L, LF, reactTo); });
     return { cast, anim: an }; };
-  // dress layer: the act's dressing is its place's crew list, round the lead (a built set's own back wall is unknown: 3.6 m deep at most)
-  const placeDress = A => { const [x0, x1] = leadSpan(A), built = PW[A.state]?.built; return { list: dressList(crewOf(A)), xs: [r2(x0 - 5), r2(x1 + 5)], ...(built ? { backY: 3.6 } : {}) }; };
+  const placeDress = A => { const [x0, x1] = leadSpan(A), built = PW[A.state]?.built; return { list: dressList(crewOf(A)), xs: [r2(x0 - 5), r2(x1 + 5)], ...(built ? { backY: BUILT_BACK_Y } : {}) }; };
   // hero layer: the people the line implies stand just behind the lead's right shoulder, faces to the camera, and react to each line
   const reactors = A => { if (RL) return rolePeople(A); const cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead), y0 = -0.6, named = RL ? actRoles(plan, A) : null;
     for (let k = 0; k < Math.min(RL ? named.length : A.people || 0, REACT_AT.length); k++) { const [x, dy, yaw] = REACT_AT[k], id = RL ? named[k] : `p${k + 1}`, at = [x, r2(y0 + dy)];

@@ -222,7 +222,6 @@ export async function build(stage, o = {}) {
   }
   // beat layer (round 4): every shot layered fore, mid and back with the world's own dressing, a seeded scatter that keeps
   // clear of where the lead stands, the heroes, the cameras and the practicals the pictures gate reads
-  // list (dress layer): the place's own { fore, mid, back } instead of the world's, laid over xs [x0, x1] up to backY
   async function dense(world, { keep = [], seed = 7, fill = false, list: own = null, xs = [-7.5, 14], backY = null } = {}) {   // fill: the bands 0.6 as far apart, so no shot shows a bare floor
     const D = own ? { backY: backY ?? DENSE[world]?.backY ?? 4.5, ...own } : DENSE[world]; if (!D) return;
     const q = rng(seed), pick = a => a[Math.floor(q() * a.length)];
