@@ -238,8 +238,8 @@ export const FRONT = {
   'hall/banner': ['card'], 'hall/debris': ['detail'],
   'freeze/pocket-watch': ['rear', [204, 168, 97]],   // the crown and bow (12 o'clock) at the back: the dial reads upright from the front
   'freeze/bistro-chair': ['back'],
-  'freeze/bicycle': ['x'],
-  'bulls/tablecloth': ['card'],   // a vehicle points +x, the saddle and rack sit behind the middle
+  'freeze/bicycle': ['x'],   // a vehicle points +x, the saddle and rack sit behind the middle
+  'bulls/tablecloth': ['card'],
   'supermarket/shelf-end-cap': ['rear', [221, 221, 216]], 'supermarket/shelf-stocked': ['rear', [221, 221, 216]], 'supermarket/shop-trolley': ['rear', [221, 101, 85]],
 };
 // the first two reasons are measured (frontSigns finds no side with a mark, a part or more detail of its own)
