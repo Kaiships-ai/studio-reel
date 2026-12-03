@@ -19,7 +19,7 @@ const level = (row, R, { v1, deg }) => {
   return c.startsWith(R.slice(0, R.indexOf('#')) + '#') ? 0 : 1;
 };
 const ranker = ({ v1 = 2.5, deg = 2, early = (R, c, o) => o === 0 || o === 0.3 } = {}) => shown => {
-  const [R, A, B] = shown, a = level(A, R, { v1, deg }), b = level(B, R, { v1, deg });
+  const [R, , A, B] = shown, a = level(A, R, { v1, deg }), b = level(B, R, { v1, deg });
   if (clip(A) === clip(B) && at(A) !== at(B)) return { shown, judge: 0, closer: early(clip(R), clip(A), Math.min(at(A), at(B))) === at(A) < at(B) ? 'A' : 'B' };
   return { shown, judge: 0, closer: a === b ? 'A' : a < b ? 'A' : 'B' };
 };
@@ -29,14 +29,14 @@ test('a judge that keeps the ladder, splits every null pair across offsets and p
   const N = numbers(readsBy(ranker()));
   assert.deepEqual(STEPS.map(s => N.ladder[s].share), STEPS.map(() => 1));
   assert.equal(N.ladder['own>other'].sheets, 3 * 2 * OFFSETS.length * 2);
-  assert.equal(N.ladder['other>hue'].low, wilsonLow(1, 24));
+  assert.equal(N.ladder['other>hue'].low, wilsonLow(1, 48));
   assert.ok(Object.values(N.null).every(p => p.share === 0.5 && p.offsets === OFFSETS.length));
   assert.deepEqual([N.v1_vs_bare.share, N.v1_vs_rick.share, N.discrimination], [1, 0, 1]);
   assert.equal(verdict(N).status, 'default');
 });
 
 test('a sheet read many times counts once', () => {
-  const R = readsBy(ranker()), flipped = R.filter(r => clip(r.shown[2]) === 'bare#h1' && r.shown[1].includes('~')).map(r => ({ ...r, closer: 'B' }));
+  const R = readsBy(ranker()), flipped = R.filter(r => clip(r.shown[3]) === 'bare#h1' && r.shown[2].includes('~')).map(r => ({ ...r, closer: 'B' }));
   const again = numbers([...R, ...flipped]);
   assert.equal(again.sheets, numbers(R).sheets);
   assert.equal(again.ladder['hue>bare'].share, 0.75);
@@ -48,21 +48,22 @@ test('controls: each way the judge can fail to measure likeness leaves the recip
   assert.match(verdict(numbers(readsBy(s => ({ shown: s, closer: 'A' })))).why, /does not keep the likeness ladder: own>other held on 0.5 /, 'a judge that always picks the middle row');
   const decisive = numbers(readsBy(ranker({ early: (R, c) => c < R })));
   assert.equal(Object.values(decisive.null).reduce((s, p) => s + p.share, 0) / Object.keys(decisive.null).length, 0.5, 'pooled, the null still looks fair');
-  assert.match(verdict(decisive).why, /null pair rick:a#h0\|rick:b#h1 picked its earlier row 0 over 4 offsets/);
+  assert.match(verdict(decisive).why, /null pair rick:a#h0\+rick:b#h0\|rick:c#h1 picked its earlier row 0 over 4 offsets/);
   assert.match(verdict(numbers(readsBy(ranker({ early: () => true })))).why, /picked its earlier row 1 over 4/, 'a judge that always takes the earlier frames');
   assert.match(verdict(numbers(readsBy(ranker(), [0, 0.15, 0.3]))).why, /over 3 offsets/, 'fewer than 4 offsets');
   const weakV1 = numbers(readsBy(ranker({ v1: 3 })));
   assert.equal(weakV1.v1_vs_bare.share, 0.5);
-  assert.match(verdict(weakV1).why, /v1 beats bare on 0.5 of 24 sheets, under the ladder's discrimination 1/);
+  assert.match(verdict(weakV1).why, /v1 beats bare on 0.5 of 48 sheets, under the ladder's discrimination 1/);
 });
 
-test('every sheet is shown in both orders, at every offset, with a null pair per other clip', () => {
+test('every sheet is shown in both orders, at every offset, for every R and S, with a null pair on the third clip', () => {
   const P = sheets(RICKS);
-  assert.equal(P.length, 3 * OFFSETS.length * 2 * (2 + 2 * 3 + 2 + 2));
+  assert.equal(P.length, 3 * 2 * OFFSETS.length * 2 * (1 + 2 * 3 + 2 + 1));
+  assert.throws(() => sheets(['rick:a', 'rick:b']), /at least 3 rick clips/);
   const keys = new Set(P.map(s => s.join('|')));
   assert.equal(keys.size, P.length, 'no sheet twice');
-  for (const [R, a, b] of P) assert.ok(keys.has([R, b, a].join('|')), `${R} ${a} ${b} in one order only`);
-  assert.ok(P.some(s => s.join() === 'rick:a#h0@0.15,rick:b#h1@0.15,rick:b#h1@0.65'), 'a null pair: the same clip half a step apart');
+  for (const [R, S, a, b] of P) assert.ok(keys.has([R, S, b, a].join('|')), `${R} ${a} ${b} in one order only`);
+  assert.ok(P.some(s => s.join() === 'rick:a#h0@0.15,rick:b#h0@0.15,rick:c#h1@0.15,rick:c#h1@0.65'), 'a null pair: the third clip half a step apart');
 });
 
 test('wilsonLow is the 95 % lower bound', () => {
@@ -71,13 +72,13 @@ test('wilsonLow is the 95 % lower bound', () => {
 
 test('judge reads each distinct sheet once, builds halves and degraded halves, and drops a reply that is not A, B or same', { skip }, async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-')), files = {};
-  for (const [id, c] of [['v1', 'red'], ['bare', 'blue'], ['rick:a', 'green'], ['rick:b', 'white']]) {
+  for (const [id, c] of [['v1', 'red'], ['bare', 'blue'], ['rick:a', 'green'], ['rick:b', 'white'], ['rick:c', 'gray']]) {
     files[id] = path.join(d, `${id.replace(':', '-')}.mp4`);
     assert.equal(run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=${c}:s=72x128:d=2:r=8`, '-pix_fmt', 'yuv420p', files[id]], { capture: true }).status, 0);
   }
   let calls = 0;
   const review = async content => { calls++; assert.equal(content[1].type, 'image'); return calls <= 3 ? { closer: 'tie' } : { closer: 'A', reasons: ['middle'], cost_usd: 0.01 }; };
-  const list = sheets(['rick:a', 'rick:b'], [0]);
+  const list = sheets(['rick:a', 'rick:b', 'rick:c'], [0]);
   const { reads, lost, cost_usd } = await judge({ files, sheets: [...list, ...list], work: path.join(d, 'w'), review, width: 1 });
   assert.equal(reads.length + lost.length, list.length);
   assert.equal(lost.length, 1, 'three bad replies to one sheet lose that read'); assert.ok(reads.every(r => r.closer === 'A'));

@@ -14,7 +14,7 @@ recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir of rick mp4s> -
 recipebar.mjs check [--kept <local dir holding the bar's mp4s>]
 recipebar.mjs readme`;
 export const SIZE = '720x1280';
-export const SYSTEM = fs.readFileSync(path.join(HERE, 'recipebar.question.txt'), 'utf8').trim(), ASK = 'Which is closer to R: A (middle row) or B (bottom row)?';
+export const SYSTEM = fs.readFileSync(path.join(HERE, 'recipebar.question.txt'), 'utf8').trim(), ASK = 'Which is more like another episode of the R1/R2 studio: A (third row) or B (bottom row)?';
 
 export const RULE = { ladder: 0.8, null: [0.3, 0.7], nullOffsets: 4, minSheets: 8 };
 export const OFFSETS = [0, 0.15, 0.3, 0.45], NULL_GAP = 0.5;
@@ -43,23 +43,25 @@ function tree(rev, paths, keep, cwd = ROOT) {
 export const pipelineHash = (rev = 'HEAD', cwd = ROOT) => tree(rev, PIPELINE, p => !NOT_PIPELINE(p), cwd);
 export const gateHash = (rev = 'HEAD', cwd = ROOT) => tree(rev, GATE, () => true, cwd);
 
-// A row is `<clip>@<shift>`; clips: rick:<id>#h0 (the reference R, a clip's first half), rick:<id>#h1, rick:<id>#h1~<degrade>, v1#h1, bare#h1.
+// A sheet is [R, S, A, B]: R and S the first halves (#h0) of two rick episodes, A and B the rows to rank. A row is `<clip>@<shift>`;
+// clips: rick:<id>#h0, rick:<id>#h1, rick:<id>#h1~<degrade> (R's second half degraded), v1#h1, bare#h1.
 const clipOf = row => row.slice(0, row.lastIndexOf('@')), shiftOf = row => Number(row.slice(row.lastIndexOf('@') + 1));
-function rung(clip, ref) {
+function rung(clip, [R, S]) {
   if (clip === 'bare#h1') return 'bare';
-  const m = clip.match(/^(rick:[^#]+)#h1(?:~(\w+))?$/), own = ref.replace(/#h0$/, '');
-  if (!m) return null;
+  const m = clip.match(/^(rick:[^#]+)#h1(?:~(\w+))?$/), own = R.replace(/#h0$/, '');
+  if (!m || m[1] === S.replace(/#h0$/, '')) return null;
   if (m[2]) return m[1] === own ? m[2] : null;
   return m[1] === own ? 'own' : 'other';
 }
-function classify([R, A, B]) {
-  const ref = clipOf(R), a = clipOf(A), b = clipOf(B);
-  if (a === b) return { test: 'null', group: `${ref}|${a}`, want: shiftOf(A) < shiftOf(B) ? A : B };
+function classify(shown) {
+  const refs = shown.slice(0, -2).map(clipOf), [A, B] = shown.slice(-2), a = clipOf(A), b = clipOf(B);
+  if (refs.length !== 2) return null;
+  if (a === b) return { test: 'null', group: `${refs.join('+')}|${a}`, want: shiftOf(A) < shiftOf(B) ? A : B };
   if (a === 'v1#h1' || b === 'v1#h1') {
-    const other = rung(a === 'v1#h1' ? b : a, ref);
+    const other = rung(a === 'v1#h1' ? b : a, refs);
     return other === 'bare' || other === 'other' ? { test: `v1>${other}`, group: `v1>${other}`, want: a === 'v1#h1' ? A : B } : null;
   }
-  const ra = rung(a, ref), rb = rung(b, ref);
+  const ra = rung(a, refs), rb = rung(b, refs);
   if (ra == null || rb == null || Math.abs(LEVEL[ra] - LEVEL[rb]) !== 1) return null;
   const [hi, lo] = LEVEL[ra] < LEVEL[rb] ? [ra, rb] : [rb, ra];
   return { test: 'ladder', group: `${hi}>${lo}`, want: hi === ra ? A : B };
@@ -80,7 +82,7 @@ export function numbers(reads) {
   for (const r of reads) {
     const key = r.shown.join('|'), c = classify(r.shown);
     if (!c) continue;
-    const pick = r.closer === 'SAME' ? 0.5 : r.shown[r.closer === 'A' ? 1 : 2] === c.want ? 1 : 0;
+    const pick = r.closer === 'SAME' ? 0.5 : r.shown.at(r.closer === 'A' ? -2 : -1) === c.want ? 1 : 0;
     const s = bySheet.get(key) || { ...c, ref: r.shown[0], scores: [] };
     s.scores.push(pick); bySheet.set(key, s);
   }
@@ -111,9 +113,9 @@ export function verdict(N) {
 
 export function rule() {
   return [`A recipe turns \`default\` only when the judge first proves it ranks likeness to rick (constants \`RULE\`, \`OFFSETS\`, \`DEGRADE\` in \`recipebar.mjs\`).`,
-    `Every sheet is a reference R (a rick clip's first half) on top and A, B below, in both orders, at ${OFFSETS.length} frame offsets (${OFFSETS.join(', ')} of a step); a sheet read twice still counts once.`,
-    `- Ladder, for each R: R's own second half > another rick clip > R's second half degraded (${Object.entries(DEGRADE).map(([k, v]) => `${k}: \`${v}\``).join('; ')}) > the bare build. Each adjacent step (${STEPS.join(', ')}) must be kept on at least ${RULE.ladder} of at least ${RULE.minSheets} distinct sheets; the 95 % Wilson lower bound is recorded.`,
-    `- Null: another rick clip against itself shifted ${NULL_GAP} of a step: every such pair picks its earlier row ${RULE.null.join('-')} of the time over at least ${RULE.nullOffsets} offsets.`,
+    `Every sheet shows two rick episodes R and S (their first halves) on top as the studio's style and A, B below, in both orders, at ${OFFSETS.length} frame offsets (${OFFSETS.join(', ')} of a step); a sheet read twice still counts once.`,
+    `- Ladder, for each R and S: R's own second half > a third rick clip > R's second half degraded (${Object.entries(DEGRADE).map(([k, v]) => `${k}: \`${v}\``).join('; ')}) > the bare build. Each adjacent step (${STEPS.join(', ')}) must be kept on at least ${RULE.ladder} of at least ${RULE.minSheets} distinct sheets; the 95 % Wilson lower bound is recorded.`,
+    `- Null: the third rick clip against itself shifted ${NULL_GAP} of a step: every such pair picks its earlier row ${RULE.null.join('-')} of the time over at least ${RULE.nullOffsets} offsets.`,
     `- Bar: v1 beats bare on at least ${RULE.minSheets} sheets at a share no lower than the ladder's weakest step (its discrimination). v1 against another rick clip is recorded.`,
     `- The row records the pipeline (a hash of the tracked files under ${PIPELINE.join(', ')}, minus the recipes, the gate and docs) and the gate (a hash of ${GATE.map(f => path.basename(f)).join(', ')}); a \`default\` recipe on a row whose pipeline, gate or recipe changed fails \`recipebar.mjs check\`.`].join('\n');
 }
@@ -130,15 +132,16 @@ function writeRule() {
 
 export function sheets(ricks, offsets = OFFSETS) {
   const out = [];
-  for (const R of ricks) {
-    const others = ricks.filter(x => x !== R), ref = `${R}#h0`, own = `${R}#h1`;
+  if (ricks.length < 3) throw new Error('the ladder needs at least 3 rick clips: R, S and a third');
+  for (const R of ricks) for (const S of ricks.filter(x => x !== R)) {
+    const thirds = ricks.filter(x => x !== R && x !== S), own = `${R}#h1`;
     offsets.forEach((o, k) => {
-      const X = `${others[k % others.length]}#h1`, at = c => `${c}@${o}`;
-      const pairs = [...others.map(Y => [own, `${Y}#h1`]), ...Object.keys(DEGRADE).flatMap(d => [[X, `${own}~${d}`], [`${own}~${d}`, 'bare#h1']]), ['v1#h1', 'bare#h1'], ['v1#h1', X]];
-      out.push(...pairs.map(([a, b]) => [at(ref), at(a), at(b)]), ...others.map(Y => [at(ref), at(`${Y}#h1`), `${Y}#h1@${+(o + NULL_GAP).toFixed(2)}`]));
+      const X = `${thirds[k % thirds.length]}#h1`, at = c => `${c}@${o}`, refs = [at(`${R}#h0`), at(`${S}#h0`)];
+      const pairs = [[own, X], ...Object.keys(DEGRADE).flatMap(d => [[X, `${own}~${d}`], [`${own}~${d}`, 'bare#h1']]), ['v1#h1', 'bare#h1'], ['v1#h1', X]];
+      out.push(...pairs.map(([a, b]) => [...refs, at(a), at(b)]), [...refs, at(X), `${X}@${+(o + NULL_GAP).toFixed(2)}`]);
     });
   }
-  return out.flatMap(([R, A, B]) => [[R, A, B], [R, B, A]]);
+  return out.flatMap(s => [s, [...s.slice(0, -2), s.at(-1), s.at(-2)]]);
 }
 
 async function pool(jobs, width) {
@@ -161,7 +164,7 @@ export function clipMaker(files, work) {
   return make;
 }
 
-export async function judge({ files, sheets: list, work, review = claudeJson, width = 4, n = 1 }) {
+export async function judge({ files, sheets: list, work, review = claudeJson, system = SYSTEM, width = 4, n = 1 }) {
   fs.mkdirSync(work, { recursive: true });
   const clip = clipMaker(files, work), rows = {}, name = s => path.join(work, `${s.replace(/[^a-z0-9_.@-]/gi, '-')}.jpg`);
   const row = id => (rows[id] ||= contactRow(clip(clipOf(id)), name(`row-${id}`), { shift: shiftOf(id) }));
@@ -172,7 +175,7 @@ export async function judge({ files, sheets: list, work, review = claudeJson, wi
     return Array.from({ length: n }, (_, judgeNo) => async () => {
       for (let tries = 0; ; tries++) {
         try {
-          const raw = await review([{ type: 'text', text: ASK }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }], SYSTEM);
+          const raw = await review([{ type: 'text', text: ASK }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }], system);
           cost += raw?.cost_usd || 0;
           const closer = String(raw?.closer || '').toUpperCase();
           if (!['A', 'B', 'SAME'].includes(closer)) throw new Error(`closer ${JSON.stringify(raw?.closer)}`);
@@ -190,7 +193,7 @@ export function barRow({ format, files, kept, pipeline, reads, lost, cost_usd, s
   return {
     recipe: format, recipe_sha: recipeSha(format), pipeline, gate: gateHash(), blind: true, script: { file: path.relative(ROOT, script), sha256: sha256(script) },
     kept, renders: Object.fromEntries(Object.entries(files).map(([id, f]) => [id, { file: path.basename(f), sha256: sha256(f) }])),
-    judge: { model: 'sonnet', fresh_per_read: true, lost: lost.length, cost_usd, sheet: 'abtest.mjs contactRow rows: 8 frames a row, R on top, A, then B', question: SYSTEM, ask: ASK },
+    judge: { model: 'sonnet', fresh_per_read: true, lost: lost.length, cost_usd, sheet: 'abtest.mjs contactRow rows: 8 frames a row, R and S on top, A, then B', question: SYSTEM, ask: ASK },
     numbers: N, verdict: V.status, why: V.why, reads,
   };
 }
@@ -282,7 +285,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const offsets = opt('offsets') ? opt('offsets').split(',').map(Number) : OFFSETS;
     if (!opt('v1') || !opt('bare') || !dir || !opt('kept') || offsets.some(o => !(o >= 0 && o < 0.5))) { console.error(USAGE); process.exit(2); }
     const refs = fs.readdirSync(dir).filter(f => f.endsWith('.mp4')).sort();
-    if (refs.length < 2) { console.error(`${dir}: the ladder needs at least 2 rick clips`); process.exit(2); }
+    if (refs.length < 3) { console.error(`${dir}: the ladder needs at least 3 rick clips`); process.exit(2); }
     const files = { v1: path.resolve(opt('v1')), bare: path.resolve(opt('bare')), ...Object.fromEntries(refs.map(f => [`rick:${f.replace(/^ref-|\.mp4$/g, '')}`, path.join(dir, f)])) };
     const ricks = Object.keys(files).filter(id => id.startsWith('rick:'));
     const { reads, lost, cost_usd } = await judge({ files, sheets: sheets(ricks, offsets), work: path.join(out, 'sheets') });
