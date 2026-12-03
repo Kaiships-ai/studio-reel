@@ -5,7 +5,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
-import { thingFaults, nameThings, needsPlan, itemsOf, placeHeroes, swapFaults, table } from '../../styles/stick-man/tools/run/oneline-heroprop.mjs';
+import { thingFaults, nameThings, needsPlan, itemsOf, placeHeroes, swapFaults, table, refQueries } from '../../styles/stick-man/tools/run/oneline-heroprop.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const LAYERS = readRecipe('ricksclips').recipe.layers;
@@ -79,4 +79,9 @@ test('the things: a plan\'s own are used with no call; else one call, one repair
   assert.deepEqual(nameThings(Q, t => (calls.push(t), calls.length === 1 ? bad : good)), { things: lines(), calls: 2 });
   assert.match(calls[1], /L01: word "banner" is not in the line's text or see/);
   assert.throws(() => nameThings(bulls(), () => bad), /still have faults after one repair/);
+});
+
+test('a thing\'s reference searches: its ref words, its own words, one colour at a time with its kind, its kind alone', () => {
+  assert.deepEqual(refQueries('pink and yellow tablecloth', 'grandma tablecloth'), ['grandma tablecloth', 'pink and yellow tablecloth', 'pink tablecloth', 'yellow tablecloth', 'tablecloth']);
+  assert.deepEqual(refQueries('gate'), ['gate']);
 });
