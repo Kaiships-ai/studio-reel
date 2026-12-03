@@ -1,0 +1,12 @@
+{
+  "comments": "1a370b5ce31e1b2b",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-1a370b5ce31e1b2b-20261203-s2-recipebar-r2",
+  "findings": [],
+  "keep": [
+    {"file": "styles/stick-man/tools/gates/pictures.mjs", "text": "figure  the lead's box covers >= FIG_MIN of the frame height in every view of the line (the median over the view's", "why": "Gate contract in the file header: defines what a figure promise measures (lowest view's median share, views under VIEW_F ignored); matches measure() and is the doc the gate's readers use."},
+    {"file": "styles/stick-man/tools/gates/pictures.mjs", "text": "frames, its lowest view); a view is a glide and the hold it lands on (a cut is a one-frame glide), VIEW_F frames or more", "why": "Continuation of the figure contract: defines 'view' (a glide plus its hold, a cut counts as a one-frame glide) and the VIEW_F cut-off, a domain definition the code only implies."},
+    {"file": "styles/stick-man/tools/gates/pictures.mjs", "text": "frames a..b-1 split into camera views, a new one where the aim starts to move after holding still: [[f0, f1], ...]", "why": "JSDoc on exported views(): states the split rule (a new view starts when the aim begins moving after a hold), the half-open range and the return shape, which `turn && !moving` does not make plain."},
+    {"file": "styles/stick-man/tools/run/oneline-plan.mjs", "text": "the insert keeps the lead in frame: a prop alone reads as an empty set", "why": "A design why the code cannot say: the reason the insert camera must keep the lead in frame (a lone prop reads as an empty set); the thresholds now carry their units in faceDeg and leadShare."}
+  ]
+}
