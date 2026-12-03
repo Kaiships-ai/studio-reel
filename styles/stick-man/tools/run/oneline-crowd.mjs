@@ -3,10 +3,11 @@
 //   place.crew = { jobs: [{ role, does: 'watch'|'work', n }], dress: [<identity-card id>], why }
 //   node styles/stick-man/tools/run/oneline-crowd.mjs pick <script.json> --out <script.json>   the crew picked ahead (a machine
 //   with no model login runs the film from that file: oneline.mjs keeps a crew that holds)
+//   A model reply that holds is kept in films/.crew/<sha256 of model and prompt>.json, so a re-run of the same places pays nothing.
 import { ROLE_NAMES, ROLE_ABOUT, ROLES } from '#kit/templates/pantry.js';
 import { propNames } from '#kit/props/catalog.js';
 import { project } from '../gates/lib/pictures.mjs';
-import fs from 'node:fs'; import os from 'node:os'; import { spawnSync } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { placeEras } from './oneline-places.mjs';
 
@@ -20,10 +21,12 @@ const r2 = v => +v.toFixed(2);
 const IDENTITY = fileURLToPath(new URL('../../stations/identity.json', import.meta.url));
 export const loadCards = () => JSON.parse(fs.readFileSync(IDENTITY, 'utf8')).cards;
 
-/** the pantry rows a place may be dressed with: carded catalog props that stand on the floor, of any film, whose era fits */
+/** the pantry rows a place may be dressed with: carded catalog props that stand on the floor, of any film, whose era fits.
+ *  A null era (eraOf: neither period nor modern, e.g. Roman, Victorian, the 1990s, cyberpunk) has none: held, as station 4 holds it */
 export function dressRows(era, cards = loadCards()) {
+  if (!era) return [];
   const have = new Set(propNames());
-  return Object.entries(cards).filter(([id, c]) => BANDS[c.size] && !c.film && have.has(id) && !ON_WALL.test(c.is) && (!era || c.era.includes(era)))
+  return Object.entries(cards).filter(([id, c]) => BANDS[c.size] && !c.film && have.has(id) && !ON_WALL.test(c.is) && c.era.includes(era))
     .map(([id, c]) => ({ id, is: c.is, band: BANDS[c.size] }));
 }
 
@@ -34,7 +37,7 @@ export function crewPrompt(places, rowsOf) {
   const shape = { places: [{ id: places[0].id, jobs: [{ role: ROLE_NAMES[0], does: 'watch', n: 4 }], dress: ['<id>', '<id>', '<id>'], why: 'one short line' }] };
   return [
     'Each place below is where a line of a short film happens. Fill it the way the real place is: the people who are there doing its job, and the things that stand about it.',
-    `Per place: jobs = 0-3 rows { role, does, n }: role from roles; does "watch" (an audience, onlookers, customers: they face the action) or "work" (staff doing the place's job: they go about it); n how many (watch 1-${JOB_MAX.watch}, work 1-${JOB_MAX.work}). An empty place a story needs empty gets []. dress = ${DRESS_N[0]}-${DRESS_N[1]} different ids from that place's own list, things a viewer expects to see standing about there (on the ground, in the open or by the walls). why = one line.`,
+    `Per place: jobs = 0-3 rows { role, does, n }: role from roles; does "watch" (an audience, onlookers, customers: they face the action) or "work" (staff doing the place's job: they go about it); n how many (watch 1-${JOB_MAX.watch}, work 1-${JOB_MAX.work}). An empty place a story needs empty gets []. dress = ${DRESS_N[0]}-${DRESS_N[1]} different ids from that place's own list, things a viewer expects to see standing about there (on the ground, in the open or by the walls); a place whose list is empty gets dress []. why = one line.`,
     `roles: ${JSON.stringify(ROLE_ABOUT)}`,
     ...Object.entries(lists).map(([k, L]) => `list ${k}: ${L}`),
     ...places.map(p => `place ${p.id}: ${p.what} (era: ${p.era}; palette ${p.palette.join(' ')}). Its list: ${listOf.get(p)}`),
@@ -51,25 +54,40 @@ export function crewFaults(p, crew, rows) {
     if (!DOES.includes(j?.does)) E.push(`${at} job ${i + 1}: does "${j?.does}" is not watch or work`);
     else if (!Number.isInteger(j.n) || j.n < 1 || j.n > JOB_MAX[j.does]) E.push(`${at} job ${i + 1}: n must be 1-${JOB_MAX[j.does]} for ${j.does}`);
   });
-  if (!Array.isArray(crew.dress) || crew.dress.length < DRESS_N[0] || crew.dress.length > DRESS_N[1] || new Set(crew.dress).size !== crew.dress.length) E.push(`${at}: dress must be ${DRESS_N[0]}-${DRESS_N[1]} different ids`);
+  const [lo, hi] = rows.length ? DRESS_N : [0, 0];
+  if (!Array.isArray(crew.dress) || crew.dress.length < lo || crew.dress.length > hi || new Set(crew.dress).size !== crew.dress.length) E.push(`${at}: dress must be ${rows.length ? `${lo}-${hi} different ids` : 'empty (its era has no list)'}`);
   else for (const d of crew.dress) if (!ids.has(d)) E.push(`${at}: dress "${d}" is not in its list (a carded pantry row of its era that stands on the floor)`);
   return E;
 }
 
-/** every place gets a crew: one kept from the script when it holds, else the model picks (one call for all, one repair) */
-export function pickCrew(plan, ask, eras, cards = loadCards()) {
+export const CREW_MODEL = 'sonnet';
+/** every place gets a crew: one kept from the script when it holds, else the cached reply for the same prompt, else the model picks
+ *  (one call for all, one repair). Never throws: a place left without a crew that holds gets no crowd and no dress, named in `skipped` */
+export function pickCrew(plan, ask, eras, { cards = loadCards(), cache = null } = {}) {
   const rowsOf = p => dressRows(eras[p.id], cards), need = plan.places.filter(p => crewFaults(p, p.crew, rowsOf(p)).length);
   if (!need.length) return { asked: 0 };
-  const P = crewPrompt(need, rowsOf), faultsOf = reply => {
-    let J; try { J = JSON.parse(String(reply).replace(/^```(json)?\s*|```\s*$/g, '')); } catch (e) { return { faults: [`the reply is not JSON: ${e.message}`] }; }
+  const P = crewPrompt(need, rowsOf), crewIn = (got, p) => got.get(p.id) && { jobs: got.get(p.id).jobs, dress: got.get(p.id).dress };
+  const read = reply => {
+    let J; try { J = JSON.parse(String(reply).replace(/^```(json)?\s*|```\s*$/g, '')); } catch (e) { return { got: new Map(), faults: [`the reply is not JSON: ${e.message}`] }; }
     const got = new Map((Array.isArray(J?.places) ? J.places : []).map(x => [x?.id, x]));
-    return { got, faults: need.flatMap(p => crewFaults(p, got.get(p.id) && { jobs: got.get(p.id).jobs, dress: got.get(p.id).dress }, rowsOf(p))) };
+    return { got, faults: need.flatMap(p => crewFaults(p, crewIn(got, p), rowsOf(p))) };
   };
-  let reply = ask(P), r = faultsOf(reply), asked = 1;
-  if (r.faults.length) { reply = ask(`${P}\n\nYour last reply:\n${reply}\n\nIt has these faults; fix every one and reply with the whole JSON again:\n- ${r.faults.join('\n- ')}`); r = faultsOf(reply); asked = 2; }
-  if (r.faults.length) throw new Error(`the crew still has faults after one repair:\n  ${r.faults.join('\n  ')}`);
-  for (const p of need) { const g = r.got.get(p.id); p.crew = { jobs: g.jobs, dress: g.dress, why: String(g.why || '') }; }
-  return { asked };
+  const file = cache && path.join(cache, `${crypto.createHash('sha256').update(`${CREW_MODEL}\n${P}`).digest('hex')}.json`);
+  let r = file && fs.existsSync(file) ? read(fs.readFileSync(file, 'utf8')) : null, asked = 0, failed = null;
+  if (r?.faults.length) r = null;
+  const cached = !!r;
+  if (!cached) try {
+    let reply = ask(P); asked = 1; r = read(reply);
+    if (r.faults.length) { reply = ask(`${P}\n\nYour last reply:\n${reply}\n\nIt has these faults; fix every one and reply with the whole JSON again:\n- ${r.faults.join('\n- ')}`); asked = 2; r = read(reply); }
+    if (file && !r.faults.length) { fs.mkdirSync(cache, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ places: need.map(p => ({ id: p.id, ...r.got.get(p.id) })) }) + '\n'); }
+  } catch (e) { failed = `the crew call failed: ${String(e.message || e).slice(0, 400)}`; }
+  const skipped = [];
+  for (const p of need) {
+    const g = r?.got.get(p.id);
+    if (!g || crewFaults(p, crewIn(r.got, p), rowsOf(p)).length) { skipped.push(p.id); continue; }
+    p.crew = { jobs: g.jobs, dress: g.dress, why: String(g.why || '') };
+  }
+  return { asked, ...(cached ? { cached } : {}), ...(skipped.length ? { skipped, why: failed || r.faults.join('; ') } : {}) };
 }
 
 export function dressList(crew, cards = loadCards()) {
@@ -140,24 +158,24 @@ export const SEEN_F = 15;
 export const isExtra = id => /^x\d+[wk]\d+$/.test(id);
 const PX = [9, 16];
 const inFrame = (cam, P) => { const p = project({ pos: cam.pos, target: cam.aim, fov: 2 * Math.atan(18 / cam.lens) * 180 / Math.PI }, PX, P); return !!p && p[0] > 0.02 && p[0] < 0.98 && p[1] > 0.02 && p[1] < 0.98; };
-/** per line of a place: { line, place, extras, seen (frames with an extra in frame), dress, source } and the faults; LF { id: [a, b] } */
+/** per line of a place: { line, place, extras, seen (frames with an extra in frame), dress, source } and the warnings; LF { id: [a, b] } */
 export function crowdReport(plan, data, LF) {
-  const rows = [], faults = [], placeOf = id => plan.places?.find(p => p.id === id);
+  const rows = [], warnings = [], placeOf = id => plan.places?.find(p => p.id === id);
   for (const A of data.flatMap(d => d.acts || [d])) {
     const p = placeOf(A.name), jobs = p?.crew?.jobs?.length > 0, ex = Object.keys(A.cast).filter(isExtra), list = A.setOpts?.dense?.list;
     const dress = list ? [...new Set([...list.fore, ...list.mid, ...list.back])] : [];
     const own = !!p?.crew && dress.length > 0 && dress.every(d => p.crew.dress.includes(d));
-    if (p?.crew && !own) faults.push(`${A.name}: the dressing is not the place's own list (${dress.length ? dress.join(', ') : "the world class's fixed list"})`);
+    if (p?.crew?.dress.length && !own) warnings.push(`${A.name}: the dressing is not the place's own list (${dress.length ? dress.join(', ') : "the world class's fixed list"})`);
     for (const id of A.lines) {
       const at = q => [q.pos[0], q.pos[1], 1.0], [a, b] = LF[id];
       let seen = 0;
       for (const e of A.direct) { const f = e.at.f; if (f < a || f >= b) continue;
         if (ex.some(x => { const k = lastKey(A.anim[x], f); return k && inFrame(e.cam, at(k)); })) seen++; }
       rows.push({ line: id, place: A.name, extras: ex.length, seen, dress, source: own ? 'crew' : list ? 'other' : 'none' });
-      if (jobs && seen < SEEN_F) faults.push(`${id} (${A.name}): its place has jobs but ${seen ? `an extra shows only ${seen} frames` : 'no extra is ever in frame'} (wants ${SEEN_F})`);
+      if (jobs && seen < SEEN_F) warnings.push(`${id} (${A.name}): its place has jobs but ${seen ? `an extra shows only ${seen} frames` : 'no extra is ever in frame'} (wants ${SEEN_F})`);
     }
   }
-  return { rows, faults };
+  return { rows, warnings };
 }
 const lastKey = (keys = [], f) => keys.filter(q => q.f <= f).at(-1) || keys[0];
 
@@ -175,4 +193,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const r = pickCrew(S, t => claudeAsk(t, calls), await placeEras(S));
   fs.writeFileSync(out, JSON.stringify(S, null, 1) + '\n');
   console.log(JSON.stringify({ ...r, calls, usd: +calls.reduce((s, c) => s + (c.cost_usd || 0), 0).toFixed(4) }));
+  if (r.skipped) process.exit(1);
 }

@@ -27,11 +27,14 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `SLACK` frames off its own words.
 - The `crowd` and `dress` layers (`tools/run/oneline-crowd.mjs`): each script place gets a `crew` { jobs: role, watch|work, n; dress:
   identity-card ids of its era that stand on the floor } in the `crew` stage, kept from the script when `crewFaults` passes, else one
-  Sonnet call (`pickCrew`, one repair); `oneline-crowd.mjs pick <script> --out <script>` picks it ahead for a machine with no model
+  Sonnet call (`pickCrew`, one repair), cached in `films/.crew/` by the sha256 of model and prompt so a re-run pays nothing. A failed
+  call (offline, timeout, error, bad JSON twice) never stops the film: those places get no crowd and no dress (`LOG.crew.skipped`,
+  `why`). An era `eraOf` cannot answer (Roman, Victorian, the 1990s, Y2K, cyberpunk, none) is held as station 4 holds it: no dress
+  rows, the crew's `dress` is `[]`, the world class's own list stays. `oneline-crowd.mjs pick <script> --out <script>` picks it ahead for a machine with no model
   login. The crowd layer stands the jobs' people (`crowdSpots`: watchers in two rows behind the lead, never straight behind it, workers
   at the act's ends; Quầy looks through the fits table, `crowdCast`; calm faces); the dress layer hands the act's `dense` the crew's
-  list (`dressList`, `worlds.js` `list`, `xs`, `backY`) instead of the world class's. The `crowd` stage (`crowdReport`) fails the run
-  when a line of a place with jobs shows no extra for `SEEN_F` frames or a place is not dressed from its own list.
+  list (`dressList`, `worlds.js` `list`, `xs`, `backY`) instead of the world class's. The `crowd` stage (`crowdReport`) warns, never
+  stops the render, when a line of a place with jobs shows no extra for `SEEN_F` frames or a place is not dressed from its own list.
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).

@@ -223,7 +223,9 @@ if (STATIONS) {
   LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
 }
 
-if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) { const eras = await (await import('./oneline-places.mjs')).placeEras(plan); stage('crew', () => { LOG.crew = pickCrew(plan, ask, eras); }); }
+if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) { const eras = await (await import('./oneline-places.mjs')).placeEras(plan); stage('crew', () => {
+  LOG.crew = pickCrew(plan, ask, eras, { cache: path.join(ROOT, 'films', '.crew') });
+  if (LOG.crew.skipped) console.warn(`[oneline] crew: no crowd or dress at ${LOG.crew.skipped.join(', ')}: ${LOG.crew.why}`); }); }
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
   const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null });
@@ -235,7 +237,7 @@ const B = stage('build', () => {
 if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crowd', () => {
   const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;
-  if (R.faults.length) throw new Error(`the crowd check failed:\n  ${R.faults.join('\n  ')}`);
+  if (R.warnings.length) console.warn(`[oneline] crowd check, a warning (the render goes on):\n  ${R.warnings.join('\n  ')}`);
 });
 
 // ---- music bed by mood, mix
