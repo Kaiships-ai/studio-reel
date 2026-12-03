@@ -3,8 +3,6 @@
 //   place.crew = { jobs: [{ role, does: 'watch'|'work', n }], dress: [<identity-card id>], why }
 //   node styles/stick-man/tools/run/oneline-crowd.mjs pick <script.json> --out <script.json>   the crew picked ahead (a machine
 //   with no model login runs the film from that file: oneline.mjs keeps a crew that holds)
-// roles come from kit/templates/pantry.js (the Quầy looks), dress ids from stations/identity.json (pantry rows with a checked
-// card whose era fits the place). The dressing goes into worlds.js dense() as the place's own list, never the world class's.
 import { ROLE_NAMES, ROLE_ABOUT, ROLES } from '#kit/templates/pantry.js';
 import { propNames } from '#kit/props/catalog.js';
 import { loadCards, fitsEra } from '../../stations/lookup.mjs';
@@ -43,7 +41,6 @@ export function crewPrompt(places, rowsOf) {
   ].join('\n\n');
 }
 
-/** one place's crew against its closed lists: [] or the faults */
 export function crewFaults(p, crew, rows) {
   const at = `place ${p.id}`, E = [], ids = new Set(rows.map(r => r.id));
   if (!crew || typeof crew !== 'object') return [`${at}: no crew`];
@@ -74,8 +71,6 @@ export function pickCrew(plan, ask, cards = loadCards()) {
   return { asked };
 }
 
-/** an act's dense list from its place's crew: { fore, mid, back }; an empty mid or back takes the other's, the fore (at the lens)
- *  only ever holds carried things */
 export function dressList(crew, cards = loadCards()) {
   const L = { fore: [], mid: [], back: [] };
   for (const id of crew.dress) L[BANDS[cards[id].size]].push(id);
@@ -110,8 +105,6 @@ export function crowdSpots(crew, prefix, { span, keep = [], density = DENSITY })
   return out;
 }
 
-// what each does on a line: a watcher in three reacts to the lead (reactTo's clip, a calm face), the others idle or chat;
-// a worker goes about the job, a different busy clip a line
 const WATCH_IDLE = [['Idle_Stand_Loop', 'neutral'], ['Gest_Talk_Loop', 'happy'], ['Idle_LookAround_Loop', 'neutral']];
 const WORK_BUSY = ['Idle_LookAround_Loop', 'Gest_Point_Once', 'Gest_Talk_Loop'];
 const CALM = new Set(['neutral', 'happy']);
@@ -142,7 +135,6 @@ export function crowdCast(entries, roleOf, standIns) {
   return out;
 }
 
-// ---- the check: a place with jobs shows its extras on every line, and its dressing is its own list
 export const SEEN_F = 15;
 export const isExtra = id => /^x\d+[wk]\d+$/.test(id);
 const PX = [9, 16];
