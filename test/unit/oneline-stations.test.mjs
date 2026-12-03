@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { runStations, stationBoard, bibleText, machine, draftPlan } from '../../styles/stick-man/tools/run/oneline-stations.mjs';
+import { staticState, runStations, stationBoard, bibleText, machine, draftPlan } from '../../styles/stick-man/tools/run/oneline-stations.mjs';
 import { png } from './stick-stations-fixture.mjs';
 
 const KEYS = ['station', 'start', 'end', 's', 'machine', 'usd', 'tokens', 'state', 'manual_fixes'];
@@ -92,4 +92,11 @@ test('a station row counts the $ and tokens of the judge records it is given, an
   assert.deepEqual(judgeUse([a]), { usd: 0.3, tokens: 150 });
   assert.deepEqual(judgeUse([a, b, path.join(d, 'none.json')]), { usd: 1.3, tokens: 150 });
   fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('the doctor before the dailies passes on its static rows: a dailies condition is left to the dailies step, anything else unmeasured or failed is not', () => {
+  const V = (...rows) => ({ results: [{ id: 'budget', state: 'PASS' }, ...rows] }), noD = { id: 'value', state: 'UNMEASURED', why: 'no dailies (--dailies <dir> with dailies.mp4)' };
+  assert.equal(staticState(V(noD, { id: 'handgrip', state: 'UNMEASURED', why: 'no dailies (--dailies <dir> with rows.jsonl)' })), 'PASS');
+  assert.equal(staticState(V(noD, { id: 'front', state: 'UNMEASURED', why: 'no FRONT card' })), 'UNMEASURED');
+  assert.equal(staticState(V(noD, { id: 'catalog', state: 'FAIL', why: "no prop 'bulls/cape'" })), 'FAIL');
 });
