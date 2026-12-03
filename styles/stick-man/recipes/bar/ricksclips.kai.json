@@ -1,0 +1,308 @@
+{
+ "recipe": "ricksclips",
+ "judge": "kai",
+ "blind": true,
+ "recipe_sha": "01c8f2cc1d067d9c8f39253b07fa99af4a82e661afe8bfd8a54bcd85e7ac78f8",
+ "pipeline": {
+  "v1": {
+   "sha": "ba2447375f034b26cb9fd54b1400321dfc53b07e",
+   "hash": "a130a40ddda7f6eb568d89016f8e6d353b2f4b6e6674f108475b9222367cd0dd"
+  },
+  "bare": {
+   "sha": "7cdd930c81ae9ca8243152193880a566614cbc8f",
+   "hash": "5ab4101c6797d18fb91aa12ed0c1c80b69dbd68a1212435c931d385e737c5ec9"
+  }
+ },
+ "kept": "pro:~/studio-reel-pro/films/bar-ricksclips/s2fix2",
+ "renders": {
+  "v1": "2a0784121d0a4b8be67a688d137833141c762ffb1aedcfb61e6dbe9752a0d3a6",
+  "bare": "a65e36eaa391b4f2322148e379d43c3e09899f26264aba8f1f600d25de3497fc",
+  "rick:HxqtHI62otM": "4d34ddbfe88bd9f4d3bbf11a5d831d01f7a6c475cc33d2b4090b7c9924556657",
+  "rick:LC8hYwUZ-kU": "537d5901d4e9ed8357fbf029e4e1a71964de7e8197bdb9654224ed708f1f07f5",
+  "rick:VS1Z_Q-Klt8": "7da9231373d2ffd970000c5389b6065eec5cdc57a59016dd655399a9e61db880"
+ },
+ "who": {
+  "artifact": "https://claude.ai/artifact/CqmhnvZEP1HwFoQVYfBZo4",
+  "by": [
+   "u_xMoAbcjSgqUsAex6m6maEg"
+  ],
+  "owner": true
+ },
+ "when": {
+  "first": "2026-12-03T14:33:07.352Z",
+  "last": "2026-12-03T14:33:38.762Z"
+ },
+ "question": "Trái giống rick hơn / Phải giống rick hơn: which side looks more like a Ricks Clips film",
+ "seconds": 7,
+ "ref": {
+  "clip": "rick:HxqtHI62otM",
+  "from": 19.59,
+  "to": 33.59,
+  "file": "ref.mp4",
+  "sha256": "3540800215167e2761ce6dece10006f96358d126037ae49d891bf4b3b57c0b73"
+ },
+ "pairs": [
+  {
+   "id": "p01",
+   "test": "v1>bare",
+   "line": 9,
+   "left": {
+    "clip": "bare",
+    "from": 56.97,
+    "to": 63.97,
+    "file": "p01-L.mp4",
+    "sha256": "5c393821a8a0412d369236493edf6c3e79769cd85e4ef556d567bc9682400f43"
+   },
+   "right": {
+    "clip": "v1",
+    "from": 67.5,
+    "to": 74.5,
+    "file": "p01-R.mp4",
+    "sha256": "64b2497c203f55244fcc4eb011629c0eb7c8d65361d48abb4d0511378af27cad"
+   },
+   "picked": "right",
+   "at": "2026-12-03T14:33:07.352Z"
+  },
+  {
+   "id": "p02",
+   "test": "v1>bare",
+   "line": 10,
+   "left": {
+    "clip": "v1",
+    "from": 73.67,
+    "to": 80.67,
+    "file": "p02-L.mp4",
+    "sha256": "acf03c2989d5407a28b271974ec6d2cecd1cf337e8e3f87721af323b9639c44e"
+   },
+   "right": {
+    "clip": "bare",
+    "from": 62.47,
+    "to": 69.47,
+    "file": "p02-R.mp4",
+    "sha256": "1562a9820b44f2746d03ed06c7e0adb41199ec662ae3afe7a5c949946d557c42"
+   },
+   "picked": "left",
+   "at": "2026-12-03T14:33:10.691Z"
+  },
+  {
+   "id": "p03",
+   "test": "v1>bare",
+   "line": 1,
+   "left": {
+    "clip": "bare",
+    "from": 4.37,
+    "to": 11.37,
+    "file": "p03-L.mp4",
+    "sha256": "e7709535cc11525f8553c02fda0db66ed582ab581354125a5095063eca39d6c1"
+   },
+   "right": {
+    "clip": "v1",
+    "from": 6.83,
+    "to": 13.83,
+    "file": "p03-R.mp4",
+    "sha256": "f8f754cb694e46071699a7565687d7f80bf8a45bb1610fb57b99d9ce416d6d80"
+   },
+   "picked": "right",
+   "at": "2026-12-03T14:33:14.612Z"
+  },
+  {
+   "id": "p04",
+   "test": "v1>bare",
+   "line": 3,
+   "left": {
+    "clip": "v1",
+    "from": 21.13,
+    "to": 28.13,
+    "file": "p04-L.mp4",
+    "sha256": "e6ba7bb8d9c2a058be104875c2dab45f367d269a24d8aab46c2e3b43c0e9bb7d"
+   },
+   "right": {
+    "clip": "bare",
+    "from": 16.53,
+    "to": 23.53,
+    "file": "p04-R.mp4",
+    "sha256": "e4f3d12c957ca38ca4f3e1fb47dea0b3d81bbff4da56fd1f1d855f33e9da18ef"
+   },
+   "picked": "left",
+   "at": "2026-12-03T14:33:17.462Z"
+  },
+  {
+   "id": "p05",
+   "test": "v1>bare",
+   "line": 7,
+   "left": {
+    "clip": "bare",
+    "from": 41.63,
+    "to": 48.63,
+    "file": "p05-L.mp4",
+    "sha256": "877b2ed837354fee4bd642a9805cf94661e05ac86d61444d9d13152ba9934ca4"
+   },
+   "right": {
+    "clip": "v1",
+    "from": 50.37,
+    "to": 57.37,
+    "file": "p05-R.mp4",
+    "sha256": "cd56533ac5e0d5a447efd1ba5850ebd77afa9dfab5670167ebffdb0651cb7450"
+   },
+   "picked": "right",
+   "at": "2026-12-03T14:33:20.382Z"
+  },
+  {
+   "id": "p06",
+   "test": "v1>bare",
+   "line": 4,
+   "left": {
+    "clip": "bare",
+    "from": 21.13,
+    "to": 28.13,
+    "file": "p06-L.mp4",
+    "sha256": "6fc0c3a15fb8d8a5308db1612f7d0778242fe3335822c97340daee4b0e2a2d39"
+   },
+   "right": {
+    "clip": "v1",
+    "from": 26.03,
+    "to": 33.03,
+    "file": "p06-R.mp4",
+    "sha256": "ea087e858376425f607eac10541826e7bc3945c10413c12443b0d4220e1af19f"
+   },
+   "picked": "right",
+   "at": "2026-12-03T14:33:23.022Z"
+  },
+  {
+   "id": "p07",
+   "test": "v1>bare",
+   "line": 2,
+   "left": {
+    "clip": "v1",
+    "from": 14.7,
+    "to": 21.7,
+    "file": "p07-L.mp4",
+    "sha256": "d5fbcfda2373ff261ca6119a1d5fca8cb82cc492c803a3f148304233de1990b0"
+   },
+   "right": {
+    "clip": "bare",
+    "from": 10.77,
+    "to": 17.77,
+    "file": "p07-R.mp4",
+    "sha256": "f2ac0c901c00f5d4b6eaa910db321527e955575d90786f3e2a00e852613595fb"
+   },
+   "picked": "left",
+   "at": "2026-12-03T14:33:26.072Z"
+  },
+  {
+   "id": "p08",
+   "test": "v1>bare",
+   "line": 0,
+   "left": {
+    "clip": "bare",
+    "from": 0,
+    "to": 7,
+    "file": "p08-L.mp4",
+    "sha256": "6e21a49e96388fd94b910b2fefb0fc22fd8bdbc870aaa84834fcde64470f3cc2"
+   },
+   "right": {
+    "clip": "v1",
+    "from": 0,
+    "to": 7,
+    "file": "p08-R.mp4",
+    "sha256": "b10733e4fad23c9a0a9c702d26008d3fb1ba3f6e09ab49ca92b368f37284ee58"
+   },
+   "picked": "right",
+   "at": "2026-12-03T14:33:28.442Z"
+  },
+  {
+   "id": "p09",
+   "test": "v1>bare",
+   "line": 6,
+   "left": {
+    "clip": "bare",
+    "from": 34.03,
+    "to": 41.03,
+    "file": "p09-L.mp4",
+    "sha256": "9e8340d836b52d9d01fa9338e604bb781d92dbccc96e44ad43b0a63e77ff9d45"
+   },
+   "right": {
+    "clip": "v1",
+    "from": 41.03,
+    "to": 48.03,
+    "file": "p09-R.mp4",
+    "sha256": "9933b890be6f3ec93af16c65111571e05ba76417c454c00011469c5955048807"
+   },
+   "picked": "right",
+   "at": "2026-12-03T14:33:30.522Z"
+  },
+  {
+   "id": "p10",
+   "test": "v1>bare",
+   "line": 11,
+   "left": {
+    "clip": "bare",
+    "from": 65.4,
+    "to": 72.4,
+    "file": "p10-L.mp4",
+    "sha256": "b7a333f84612e6d6dd2b57f89c7d05f6a91933a2eff4134528fcfd97b247e9a1"
+   },
+   "right": {
+    "clip": "v1",
+    "from": 77.4,
+    "to": 84.4,
+    "file": "p10-R.mp4",
+    "sha256": "e7356cecf5261cced409cd053029668cf0cc273a08d0c910a4f67f03b1246328"
+   },
+   "picked": "right",
+   "at": "2026-12-03T14:33:33.772Z"
+  },
+  {
+   "id": "p11",
+   "test": "v1>bare",
+   "line": 5,
+   "left": {
+    "clip": "v1",
+    "from": 33.2,
+    "to": 40.2,
+    "file": "p11-L.mp4",
+    "sha256": "4e63aa0d6a36233d64c948947a1190ae5b870289c3b4474c00735bb027015adf"
+   },
+   "right": {
+    "clip": "bare",
+    "from": 27.27,
+    "to": 34.27,
+    "file": "p11-R.mp4",
+    "sha256": "139a1ccec08ff8034c7c5d0d7aab6fe089ef5d67a62038ff12e66f729b54c8f4"
+   },
+   "picked": "left",
+   "at": "2026-12-03T14:33:36.452Z"
+  },
+  {
+   "id": "p12",
+   "test": "v1>bare",
+   "line": 8,
+   "left": {
+    "clip": "v1",
+    "from": 59.9,
+    "to": 66.9,
+    "file": "p12-L.mp4",
+    "sha256": "f572e0c3e43cfa0b968fc47558e84acb30f9e0e297b259ca09cd02217c680b27"
+   },
+   "right": {
+    "clip": "bare",
+    "from": 50,
+    "to": 57,
+    "file": "p12-R.mp4",
+    "sha256": "dec67def8c3e74a3aaad14352d869ea054f69a3b94c9057df4ea54a14133f8ec"
+   },
+   "picked": "left",
+   "at": "2026-12-03T14:33:38.762Z"
+  }
+ ],
+ "numbers": {
+  "v1_vs_bare": {
+   "pairs": 12,
+   "v1": 12,
+   "share": 1,
+   "coin": 0
+  }
+ },
+ "verdict": "default",
+ "why": "Kai picked v1 over bare 12 of 12 (a coin does that 0 of the time)"
+}
