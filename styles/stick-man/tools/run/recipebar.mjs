@@ -2,7 +2,7 @@ import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
-import { sheet } from '../review/abtest.mjs';
+import { contactRow, stack } from '../review/abtest.mjs';
 import { claudeJson } from '../review/claude_headless.mjs';
 import { recipeIds, setStatus, writeReadme } from './recipe.mjs';
 
@@ -13,7 +13,7 @@ const USAGE = `recipebar.mjs render <format> v1|bare <out> [--env <.env>]
 recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir of rick mp4s> [--n 5] [--out <dir>]
 recipebar.mjs check`;
 export const SIZE = '720x1280';
-const SYSTEM = 'You are a viewer scrolling short vertical videos on a phone. You are shown contact sheets of two different short videos: row A on top, row B below, 8 frames each, left to right in time. Judge which one is the better-made short that you would keep watching: the picture, light and colour, the characters and their acting, the places and props, how clear each frame reads at phone size. Pick one; there are no ties. Reply with JSON only: {"winner": "A" | "B", "reasons": ["short reason", ...]}';
+export const SYSTEM = fs.readFileSync(path.join(HERE, 'recipebar.question.txt'), 'utf8').trim(), ASK = 'Which is closer to R: A (middle row) or B (bottom row)?';
 
 const sha256 = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 export const barFile = format => path.join(BAR, `${format}.json`);
@@ -25,35 +25,45 @@ export function recipeSha(id, recipes = RECIPES) {
   return crypto.createHash('sha256').update(JSON.stringify(R)).update(fs.readFileSync(path.join(STYLE, 'looks', `${R.look}.js`))).digest('hex');
 }
 
-const isRick = id => id.startsWith('rick:');
-function share(reads, seat, rival) {
-  const hit = reads.filter(r => r.shown.includes(seat) && rival(r.shown.find(x => x !== seat)));
-  return hit.length ? +(hit.filter(r => r.shown[r.winner === 'A' ? 0 : 1] === seat).length / hit.length).toFixed(3) : null;
-}
+// a read shows [R, A, B] (rows top to bottom) and says which of A, B is closer to R, or SAME. Ids: v1, bare, rick:<clip>, its rows
+// rick:<clip>#early and #late (frames a quarter and three quarters of a step after the plain row's) and its halves #h0, #h1.
+// The controls: a clip's #early and #late rows are equally close to any R, since two other rick clips, or one clip's two halves,
+// are not; a clip's own second half is closer to its first half than another clip's is
+const isRick = id => id.startsWith('rick:'), film = id => id.replace(/#(h[01]|early|late)$/, ''), isHalf = id => /#h[01]$/.test(id);
+const picked = r => r.shown[r.closer === 'A' ? 1 : 2];
+const rate = (hit, win) => hit.length ? +(hit.reduce((s, r) => s + (r.closer === 'SAME' ? 0.5 : win(r) ? 1 : 0), 0) / hit.length).toFixed(3) : null;
+const share = (reads, seat, rival) => rate(reads.filter(r => !isHalf(r.shown[0]) && r.shown.slice(1).includes(seat) && rival(r.shown.slice(1).find(x => x !== seat))), r => picked(r) === seat);
 export function numbers(reads) {
-  const ricks = [...new Set(reads.flatMap(r => r.shown).filter(isRick))].sort();
-  const control = Object.fromEntries(ricks.map(r => [r, share(reads, r, x => isRick(x) && x !== r)]));
+  const twins = reads.filter(r => r.shown.slice(1).some(x => x.endsWith('#late'))), early = r => picked(r).endsWith('#early');
+  const control = Object.fromEntries([...new Set(twins.map(r => r.shown[0]))].sort().map(R => [R, rate(twins.filter(r => r.shown[0] === R), early)]));
   const c = Object.values(control).filter(v => v != null);
   return {
     v1_vs_rick: share(reads, 'v1', isRick), bare_vs_rick: share(reads, 'bare', isRick), v1_vs_bare: share(reads, 'v1', x => x === 'bare'),
-    control: { per_clip: control, min: c.length ? Math.min(...c) : null, max: c.length ? Math.max(...c) : null },
-    picks_A: reads.length ? +(reads.filter(r => r.winner === 'A').length / reads.length).toFixed(3) : null, reads: reads.length,
+    control: { all: rate(twins, early), per_clip: control, min: c.length ? Math.min(...c) : null, max: c.length ? Math.max(...c) : null },
+    same_film: rate(reads.filter(r => isHalf(r.shown[0])), r => film(picked(r)) === film(r.shown[0])),
+    picks_A: rate(reads.filter(r => r.closer !== 'SAME'), r => r.closer === 'A'), reads: reads.length,
   };
 }
 export function verdict(N) {
   const inBand = v => v != null && v >= CONTROL[0] && v <= CONTROL[1];
-  if (!inBand(N.control.min) || !inBand(N.control.max)) return { status: 'candidate', why: `the rick-vs-rick control is ${N.control.min}-${N.control.max}, outside ${CONTROL.join('-')}: the judge is not trustworthy` };
-  if (!inBand(N.picks_A)) return { status: 'candidate', why: `the judge picks the top row ${N.picks_A} of the time, outside ${CONTROL.join('-')}: it reads the position, not the films` };
+  if (!inBand(N.control.all)) return { status: 'candidate', why: `the judge finds a clip's #early row closer ${N.control.all} of the time, outside ${CONTROL.join('-')}: it is not trustworthy` };
+  if (!(N.same_film > CONTROL[1])) return { status: 'candidate', why: `the judge finds a rick clip's own other half closer ${N.same_film} of the time, not over ${CONTROL[1]}: it does not measure likeness` };
+  if (!inBand(N.picks_A)) return { status: 'candidate', why: `the judge picks the middle row ${N.picks_A} of the time, outside ${CONTROL.join('-')}: it reads the position, not the films` };
   if (N.v1_vs_bare > 0.5 && N.v1_vs_rick > N.bare_vs_rick) return { status: 'default', why: `v1 beats the bare build: ${N.v1_vs_bare} head to head, ${N.v1_vs_rick} vs ${N.bare_vs_rick} against rick` };
   return { status: 'candidate', why: `v1 does not beat the bare build: ${N.v1_vs_bare} head to head, ${N.v1_vs_rick} vs ${N.bare_vs_rick} against rick` };
 }
 
-export function pairs(refs) {
-  const ids = refs.map(r => r.id), out = [];
-  for (const r of ids) out.push(['v1', r], ['bare', r]);
-  ids.forEach((a, i) => ids.slice(i + 1).forEach(b => out.push([a, b])));
-  out.push(['v1', 'bare']);
-  return out.flatMap(([a, b]) => [[a, b], [b, a]]);
+/** every sheet [R, A, B], A and B in both orders: for each rick clip R, v1 against bare, v1 and bare against each other rick clip,
+ *  each other clip's #early row against its #late row (the null control), and R's second half against another clip's (the same-film
+ *  control, under R's first half) */
+export function triplets(ricks) {
+  const out = [];
+  for (const R of ricks) {
+    const others = ricks.filter(x => x !== R);
+    out.push([R, 'v1', 'bare']);
+    for (const X of others) out.push([R, 'v1', X], [R, 'bare', X], [R, `${X}#early`, `${X}#late`], [`${R}#h0`, `${R}#h1`, `${X}#h1`]);
+  }
+  return out.flatMap(([R, A, B]) => [[R, A, B], [R, B, A]]);
 }
 
 async function pool(jobs, width) {
@@ -62,25 +72,37 @@ async function pool(jobs, width) {
   return out;
 }
 
+/** a rick clip's two halves as mp4s in work: { 'rick:x#h0': file, 'rick:x#h1': file } */
+function halves(files, work) {
+  const out = {};
+  for (const id of Object.keys(files).filter(isRick)) {
+    const d = Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', files[id]], { capture: true }).stdout) / 2;
+    for (const k of [0, 1]) { const f = path.join(work, `${id.replace(/\W/g, '-')}-h${k}.mp4`); ff(['-ss', String(k * d), '-t', String(d), '-i', files[id], '-an', '-c:v', 'libx264', '-crf', '30', f]); out[`${id}#h${k}`] = f; }
+  }
+  return out;
+}
+
 export async function judge({ files, n, work, review = claudeJson, width = 4 }) {
   fs.mkdirSync(work, { recursive: true });
-  const refs = Object.keys(files).filter(isRick).map(id => ({ id }));
-  const jobs = pairs(refs).flatMap(shown => {
-    const img = sheet(files[shown[0]], files[shown[1]], path.join(work, `${shown.join('__').replace(/[^a-z0-9_-]/gi, '-')}.jpg`));
+  const name = ids => path.join(work, `${[ids].flat().join('__').replace(/[^a-z0-9_-]/gi, '-')}.jpg`);
+  const rows = Object.fromEntries(Object.entries({ ...files, ...halves(files, work) }).map(([id, f]) => [id, contactRow(f, name(`row-${id}`))]));
+  for (const id of Object.keys(files).filter(isRick)) for (const [k, shift] of [['early', 0.25], ['late', 0.75]]) rows[`${id}#${k}`] = contactRow(files[id], name(`row-${id}#${k}`), { shift });
+  const jobs = triplets(Object.keys(files).filter(isRick).sort()).flatMap(shown => {
+    const img = stack(shown.map(id => rows[id]), name(shown));
     const data = fs.readFileSync(img).toString('base64');
     return Array.from({ length: n }, (_, judge) => async () => {
       for (let tries = 0; ; tries++) {
         try {
-          const raw = await review([{ type: 'text', text: 'Which short is better made, A (top row) or B (bottom row)?' }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }], SYSTEM);
-          const winner = String(raw?.winner || '').toUpperCase();
-          if (winner !== 'A' && winner !== 'B') throw new Error(`winner ${JSON.stringify(raw?.winner)}`);
-          return { shown, judge, winner, reasons: (Array.isArray(raw.reasons) ? raw.reasons : [raw.reasons]).filter(Boolean).map(String).slice(0, 4) };
+          const raw = await review([{ type: 'text', text: ASK }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }], SYSTEM);
+          const closer = String(raw?.closer || '').toUpperCase();
+          if (!['A', 'B', 'SAME'].includes(closer)) throw new Error(`closer ${JSON.stringify(raw?.closer)}`);
+          return { shown, judge, closer, reasons: (Array.isArray(raw.reasons) ? raw.reasons : [raw.reasons]).filter(Boolean).map(String).slice(0, 4) };
         } catch (e) { if (tries >= 2) return { shown, judge, lost: e.message.slice(0, 200) }; }
       }
     });
   });
-  const all = await pool(jobs, width);
-  return { reads: all.filter(r => !r.lost), lost: all.filter(r => r.lost) };
+  const done = await pool(jobs, width);
+  return { reads: done.filter(r => !r.lost), lost: done.filter(r => r.lost) };
 }
 
 export function barRow({ format, files, reads, lost, n, script }) {
@@ -88,7 +110,7 @@ export function barRow({ format, files, reads, lost, n, script }) {
   return {
     recipe: format, recipe_sha: recipeSha(format), blind: true, script: { file: path.relative(ROOT, script), sha256: sha256(script) },
     renders: Object.fromEntries(Object.entries(files).map(([id, f]) => [id, { file: path.basename(f), sha256: sha256(f) }])),
-    judge: { model: 'sonnet', fresh_per_read: true, per_ordered_pair: n, lost: lost.length, sheet: 'abtest.mjs sheet(): 8 frames a row, row A on top' },
+    judge: { model: 'sonnet', fresh_per_read: true, per_sheet: n, lost: lost.length, sheet: 'abtest.mjs sheet(): 8 frames a row, R on top, A, then B', question: SYSTEM, ask: ASK },
     numbers: N, verdict: V.status, why: V.why, reads,
   };
 }

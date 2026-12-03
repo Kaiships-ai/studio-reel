@@ -26,11 +26,12 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   recipe and build bare. A `--script` under the recipe must name each line's world and hero, else the run stops at the
   script stage with the list. The format -> recipe table in `formats/README.md` is generated (`recipe.mjs readme`).
 - The bar (`tools/run/recipebar.mjs`): `render <format> v1|bare <out>` builds the fixed bar script
-  `recipes/bar/<format>.script.json` at 720x1280 with the recipe or `--recipe none` (a Mac Pro job); `judge` shows contact
-  sheets (abtest.mjs `sheet()`) of v1, bare and the rick clips in both orders to fresh blind reads and writes
-  `recipes/bar/<format>.json` (sha256 of every mp4, `recipe_sha`, every read, the numbers) and the recipe's status from the
-  verdict: `default` only when the rick-vs-rick control lands 40-60 % for every clip and v1 beats bare head to head and
-  against rick. `recipebar.mjs check` (and its test) fails a `default` recipe with no row, a stale `recipe_sha`, or numbers or
+  `recipes/bar/<format>.script.json` at 720x1280 with the recipe or `--recipe none` (a Mac Pro job); `judge` shows reference
+  triplets (abtest.mjs rows: a rick clip R on top, A and B below, both orders; the question in `recipebar.question.txt`) to
+  fresh blind reads and writes `recipes/bar/<format>.json` (sha256 of every mp4, `recipe_sha`, every read, the numbers) and the
+  recipe's status from the verdict: `default` only when the null control (another clip's `#early` vs `#late` rows) lands
+  40-60 %, the same-film control is over 60 %, the middle row is picked 40-60 %, and v1 beats bare head to head and against
+  rick. `recipebar.mjs check` (and its test) fails a `default` recipe with no row, a stale `recipe_sha`, or numbers or
   a verdict its reads do not give.
 - Look layers (`--template h2` = light, frame, camera, set, world; `--layers light,frame,camera,set` for an A|B, `--size 360x640`):
   the look from `looks/ricksclips.js`, the street dressing from `kit/templates/h2.js`. Its sun travels down (`light.sunDir`);
