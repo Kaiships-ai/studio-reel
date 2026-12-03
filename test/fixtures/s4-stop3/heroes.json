@@ -1,0 +1,82 @@
+{
+ "v": 1,
+ "lines": {
+  "L01": {
+   "thing": "pink and yellow tablecloth",
+   "word": "tablecloth",
+   "ref": "pink yellow tablecloth"
+  },
+  "L02": {
+   "thing": "wooden gate",
+   "word": "gate",
+   "ref": "wooden farm gate"
+  },
+  "L03": {
+   "thing": "red cape",
+   "word": "cape",
+   "ref": "red bullfighting cape"
+  },
+  "L04": {
+   "thing": "pink and yellow tablecloth",
+   "word": "tablecloth",
+   "ref": "pink yellow tablecloth"
+  },
+  "L05": {
+   "thing": "pink and yellow tablecloth",
+   "word": "tablecloth",
+   "ref": "pink yellow tablecloth"
+  },
+  "L06": {
+   "thing": "pink and yellow tablecloth",
+   "word": "cloth",
+   "ref": "pink yellow tablecloth"
+  },
+  "L07": {
+   "thing": "pink and yellow tablecloth",
+   "word": "tablecloth",
+   "ref": "pink yellow tablecloth"
+  },
+  "L08": {
+   "thing": "red cape",
+   "word": "cape",
+   "ref": "red bullfighting cape"
+  },
+  "L09": {
+   "thing": "red cape",
+   "word": "cape",
+   "ref": "red bullfighting cape"
+  },
+  "L10": {
+   "thing": "pink and gold capote",
+   "word": "cape",
+   "ref": "capote bullfighting pink"
+  },
+  "L11": {
+   "thing": "red muleta",
+   "word": "cloth",
+   "ref": "muleta bullfighting red"
+  },
+  "L12": {
+   "thing": "pink and yellow tablecloth",
+   "word": "tablecloth",
+   "ref": "pink yellow tablecloth"
+  }
+ },
+ "items": {
+  "tablecloth": {
+   "kit": "bulls/tablecloth",
+   "via": "made",
+   "id": "accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1"
+  },
+  "capote": {
+   "kit": "bulls/capote",
+   "via": "made",
+   "id": "accepted/bulls-props-air6/M04-capote/capote.built.json/v1"
+  },
+  "muleta": {
+   "kit": "bulls/muleta",
+   "via": "made",
+   "id": "accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1"
+  }
+ }
+}
