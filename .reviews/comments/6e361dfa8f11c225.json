@@ -1,7 +1,7 @@
 {
- "comments": "78d5c49a12b219ec",
+ "comments": "6e361dfa8f11c225",
  "by": "pstack:comment-sicko",
- "session": "comment-sicko-78d5c49a12b219ec-s4-props",
+ "session": "comment-sicko-6e361dfa8f11c225-s4-props",
  "findings": [],
  "keep": [
   {
@@ -146,8 +146,8 @@
   },
   {
    "file": "test/unit/oneline-heroprop.test.mjs",
-   "text": "what the words name, line by line (the cape lines share one thing: the stations' key of \"red cape\" and \"pink and gold cape\" is \"cape\")",
-   "why": "explains a surprising shared key that the expected values depend on"
+   "text": "what the words name, line by line (the matador's two cloths named apart: the stations' key drops colours)",
+   "why": "explains a surprising key collision the expected values depend on: two cloths share one stations key"
   },
   {
    "file": "test/unit/oneline-heroprop.test.mjs",
