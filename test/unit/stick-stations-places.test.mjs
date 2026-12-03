@@ -132,7 +132,6 @@ test('a set\'s licence is its own only when nothing in it can load from outside:
   assert.match(outsideFaults("import b from '../../../../elsewhere.js';\n" + SET).join(), /imports \.\.\/\.\.\/\.\.\/\.\.\/elsewhere\.js/);
 });
 
-// each way past the text check the round-2 review found; the request log below catches those that reach the network
 const EVASIONS = {
   'concat URL': "g.canvas.ownerDocument.defaultView['fe' + 'tch']('ht' + 'tp:/' + '/203.0.113.9/sand')",
   atob: "const f = atob('ZmV0Y2g=')", 'constructor.constructor': "({}).constructor.constructor('return this')()",

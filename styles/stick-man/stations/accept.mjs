@@ -89,8 +89,6 @@ function licenceOf(asset, sha) {
   return unbound ? { unbound } : null;
 }
 
-// a made set: 'own' when its text loads nothing (setFaults) and the measured requests of its build (requests.json, bound to
-// the file's sha256) were three, the set, its kit modules and catalog props; the props it placed are listed with their licences
 function setLicence(SET, sha, dailies) {
   if (SET.faults.length) return null;
   const f = dailies && path.join(path.resolve(dailies), 'requests.json');

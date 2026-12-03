@@ -1,7 +1,7 @@
 {
- "comments": "4c20e21f9a41f0b2",
+ "comments": "97e5291e7c7c8525",
  "by": "pstack:comment-sicko",
- "session": "6a860ae2-e689-447d-ad63-51a8209a06ac",
+ "session": "s3-fix-2-sicko",
  "findings": [],
  "keep": [
   {
@@ -121,8 +121,13 @@
   },
   {
    "file": "styles/stick-man/stations/accept.mjs",
-   "text": "kit/sets/places/<slug>.js is the asset and its source, so an edit to it is a new version; places.mjs setFaults first)",
-   "why": "an edit to the set source makes a new version: a rule the CLI line cannot show"
+   "text": "kit/sets/places/<slug>.js is the asset and its source, so an edit to it is a new version; places.mjs setFaults first;",
+   "why": "CLI usage for the --set mode: what the asset and its source are, and the order of checks"
+  },
+  {
+   "file": "styles/stick-man/stations/accept.mjs",
+   "text": "its licence is measured from <dailies>/requests.json, setdailies.mjs's log of the set built alone)",
+   "why": "CLI usage for the --set mode: where the licence evidence comes from"
   },
   {
    "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
@@ -276,13 +281,38 @@
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
-   "text": "a set's licence is 'own' only when nothing in it can come from outside: it imports only three and the kit's own modules,",
-   "why": "contract of what makes a set licence own; lists the conditions outsideFaults enforces"
+   "text": "a set's licence is 'own' only when nothing in it can come from outside. Read from its text (outsideFaults): it imports only",
+   "why": "contract of what makes a set licence own, the one statement of the text check (outsideFaults) and the measured check (requestFaults)"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
-   "text": "it reaches the page through `c` alone, and no string in it is a URL, an encoded file or a file name",
-   "why": "continues the licence contract: c-only access and no URL, encoded file or file name strings"
+   "text": "three and kit modules that load no file, it reaches the page through `c` alone, and no string in it is a URL, an encoded",
+   "why": "continues the licence contract: text conditions"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "file or a file name. Measured (requestFaults): every request the page made while the set was built (setdailies.mjs",
+   "why": "continues the licence contract: the measured condition"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "probeSet) is three, the set, a kit module it imports or a catalog prop c.loadP fetched, each prop with its own licence",
+   "why": "continues the licence contract: what a request may be and that props carry their own licence"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "the kit file a module loads files through (itself or a module it imports, at any depth) -> path | null",
+   "why": "doc comment: return shape (path or null) and that the search is transitive through imports"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "a set's request log (setdailies.mjs probeSet: { module, requests: [url] }) against what the set may load",
+   "why": "doc comment: shape of the probeSet log this function reads"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "-> { faults: [], props: [{ name, licence, author }] }",
+   "why": "doc comment: return shape"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
@@ -301,8 +331,43 @@
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
-   "text": "a description's first clause -> its noun groups, each [...qualifiers, head]; hour words leave the groups",
-   "why": "doc comment: groups() output shape [...qualifiers, head] and that hour words are removed"
+   "text": "a description's first clause -> its noun groups, each { by, det, words: [...qualifiers, head] }: `by` the word that opens it",
+   "why": "doc comment: parse output shape and the meaning of by/det, not visible from the loop"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "(of, in, at ...), `det` whether a/the/its... starts it; hour words leave the groups",
+   "why": "continues the parse doc comment: det and hour words"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "a noun that names a row of things, never a place, when bare things follow it: \"a bank of monitors\", \"a row of shops\"",
+   "why": "defines COLLECTIVE: why these nouns are skipped when bare things follow, with examples; the rule is not derivable from the word list"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "what a place is, as the noun groups that may name its set: the first group alone; with \"of\" and a determiner after it",
+   "why": "doc comment for heads: the naming rule with its of-cases; the branches below encode it but a reader cannot infer the intent"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "(\"the fence of a village bullring\", \"the bank of the Thames\") the first group is a part of that place, so the part qualified",
+   "why": "continues heads rule: the part-of-a-place case with examples"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "by it and the place itself; with \"of\" and bare things (\"an office of grey desks\", \"a bank of monitors\") the things fill",
+   "why": "continues heads rule: the bare-things case with examples"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "the first group, unless it only counts them. Groups after in, at, with ... never name the set (\"a desk in an office\")",
+   "why": "continues heads rule: groups after in/at/with never name the set"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "a place's era as the brief writes it: blank or a word for now is today; anything else is read as station 4 reads a bible",
+   "why": "explains that NOW is the only era read as today and every other era is delegated to eraOf; the regex alone does not say so"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
@@ -481,8 +546,13 @@
   },
   {
    "file": "styles/stick-man/tools/run/setdailies.mjs",
-   "text": "size question) and close.jpg (the wide, the object questions).",
-   "why": "close.jpg is the wide here, unlike prop dailies: not visible from the copy call"
+   "text": "size question) and close.jpg (the wide, the object questions); requests.json, every request the page made while the set",
+   "why": "module contract: the output file list and the added requests.json"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setdailies.mjs",
+   "text": "alone was built (probeSet), which station 5 reads for the set's licence.",
+   "why": "module contract: who reads requests.json and for what"
   },
   {
    "file": "styles/stick-man/tools/run/setdailies.mjs",
@@ -493,6 +563,31 @@
    "file": "styles/stick-man/tools/run/setdailies.mjs",
    "text": "the dailies film of one set: { plan, words } (each line 2 s)",
    "why": "return shape and line length"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setdailies.mjs",
+   "text": "every request the page makes while the set alone is built on the kit's world (setprobe.html), the kit loaded before",
+   "why": "doc comment: what probeSet measures and in which page state"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setdailies.mjs",
+   "text": "-> { origin, module, sha256, requests: [url] }",
+   "why": "doc comment: return shape"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setprobe.html",
+   "text": "One set made for a place (kit/sets/places/<slug>.js) built alone on the kit's world grammar, as a film builds it: the page",
+   "why": "page contract: what the page builds and how"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setprobe.html",
+   "text": "loads the kit first (window.__booted), then window.__go(module, PLACE) builds the set and answers 'ok' or the error.",
+   "why": "page contract: the window.__booted and window.__go protocol a driver depends on"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setprobe.html",
+   "text": "Driven by tools/run/setdailies.mjs probeSet, which records every request the page makes after __booted.",
+   "why": "page contract: which driver uses it and what it records"
   },
   {
    "file": "test/unit/stick-stations-advisory.test.mjs",
