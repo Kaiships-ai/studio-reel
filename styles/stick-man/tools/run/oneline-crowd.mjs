@@ -13,7 +13,7 @@ import { placeEras } from './oneline-places.mjs';
 export const DOES = ['watch', 'work'];
 export const JOB_MAX = { watch: 8, work: 3 };
 export const DRESS_N = [3, 8];
-export const DENSITY = 1;
+export const DENSITY = 0.5;
 export const BANDS = { carry: 'fore', furniture: 'mid', large: 'back' };
 const ON_WALL = /\b(wall|mounted|hung|hanging|ceiling)\b/i;
 const r2 = v => +v.toFixed(2);
