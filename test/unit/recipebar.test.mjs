@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { run, env } from '../../kit/env.mjs';
-import { numbers, verdict, sheets, judge, barFaults, keptFaults, recipeSha, rule, ruleBlock, wilsonLow, coinChance, kaiNumbers, kaiVerdict, pairPlan, windows, readPicks, kaiRow, RULE, STEPS, OFFSETS, KAI } from '../../styles/stick-man/tools/run/recipebar.mjs';
+import { numbers, verdict, sheets, judge, barFaults, keptFaults, recipeSha, rule, ruleBlock, wilsonLow, coinChance, kaiNumbers, kaiVerdict, pairPlan, windows, readPicks, kaiRow, barFile, pipelineHash, RULE, STEPS, OFFSETS, KAI } from '../../styles/stick-man/tools/run/recipebar.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RECIPES = path.join(ROOT, 'styles/stick-man/recipes');
@@ -118,7 +118,8 @@ test('pairs: v1 and bare cut at the same script line, one pair a line, every sid
 });
 
 test('kai: every pair picked on the very mp4s pairs.json names, by the page owner, else no row', () => {
-  const M = { seconds: KAI.seconds, ref: side('rick:a', 0), pairs: kaiPairs(0).map(({ picked, ...p }) => p) };
+  const B0 = JSON.parse(fs.readFileSync(barFile('ricksclips'), 'utf8')), cut = { pipeline: B0.pipeline, kept: B0.kept, renders: Object.fromEntries(Object.entries(B0.renders).map(([id, r]) => [id, r.sha256])) };
+  const M = { seconds: KAI.seconds, ...cut, ref: side('rick:a', 0), pairs: kaiPairs(0).map(({ picked, ...p }) => p) };
   const docs = M.pairs.map((p, i) => ({ id: p.id, data: { side: i % 3 ? 'left' : 'right', left: p.left.sha256, right: p.right.sha256, at: `2026-12-03T10:${String(i).padStart(2, '0')}:00Z`, by: 'u1', owner: true } }));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-picks-'));
   for (const d of docs) fs.writeFileSync(path.join(dir, `${d.id}.json`), JSON.stringify(d.data));
@@ -130,6 +131,14 @@ test('kai: every pair picked on the very mp4s pairs.json names, by the page owne
   assert.deepEqual([row.judge, row.who.by, row.when.first, row.pairs.length], ['kai', ['u1'], '2026-12-03T10:00:00Z', KAI.pairs]);
   assert.deepEqual(row.numbers, kaiNumbers(row.pairs));
   const { [M.pairs[3].id]: _, ...short } = picks;
+  assert.deepEqual([row.pipeline, row.renders, row.kept], [cut.pipeline, cut.renders, cut.kept], 'the stamp is the one the pairs were cut from');
+  const bar = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-rejudged-')), rejudged = { ...B0, pipeline: { v1: { sha: 'head', hash: pipelineHash() }, bare: { sha: 'head', hash: pipelineHash() } }, kept: 'pro:films/new', renders: { ...B0.renders, v1: { ...B0.renders.v1, sha256: sha('new v1') } } };
+  fs.writeFileSync(path.join(bar, 'ricksclips.json'), JSON.stringify(B0));
+  assert.deepEqual(kaiRow({ format: 'ricksclips', manifest: M, picks, artifact: 'x', bar }).pipeline, cut.pipeline, 'control: the same bar row passes');
+  fs.writeFileSync(path.join(bar, 'ricksclips.json'), JSON.stringify(rejudged));
+  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks, artifact: 'x', bar }), /cut from other renders or another pipeline/, 'judge re-run at HEAD after cutting must not stamp old picks with HEAD');
+  const { pipeline: _p, renders: _r, ...old } = M;
+  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: old, picks, artifact: 'x' }), /records no renders or pipeline/);
   assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: short, artifact: 'x' }), /^Error: UNMEASURED: 1 of 12 pairs not picked yet \(b3\)/);
   assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: { ...picks, b0: { ...picks.b0, left: sha('other') } }, artifact: 'x' }), /b0: picked on other mp4s/);
   assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: { ...picks, b1: { ...picks.b1, owner: false } }, artifact: 'x' }), /b1: picked by someone who is not the page's owner/);
@@ -141,8 +150,8 @@ test('a default recipe needs a fresh Kai row whose numbers and verdict are its p
   const recipe = JSON.parse(fs.readFileSync(path.join(RECIPES, 'ricksclips.json'), 'utf8'));
   const put = (status, extra = {}) => fs.writeFileSync(path.join(rec, 'ricksclips.json'), JSON.stringify({ ...recipe, status, ...extra }));
   const head = { pipeline: 'p1' }, faults = h => barFaults({ recipes: rec, bar, head: h || head }).join();
-  const reads = readsBy(ranker()), ai = { blind: true, numbers: numbers(reads), verdict: 'advisory-pass', reads };
-  const pairs = kaiPairs(Math.ceil(KAI.share * KAI.pairs)), kai = { judge: 'kai', blind: true, recipe_sha: recipeSha('ricksclips'), pipeline: { v1: { sha: 'abc', hash: 'p1' }, bare: { sha: 'abc', hash: 'p1' } }, pairs, numbers: kaiNumbers(pairs), verdict: 'default' };
+  const reads = readsBy(ranker()), ai = { blind: true, numbers: numbers(reads), verdict: 'advisory-pass', reads, renders: { v1: { sha256: 's1' } } };
+  const pairs = kaiPairs(Math.ceil(KAI.share * KAI.pairs)), kai = { judge: 'kai', blind: true, recipe_sha: recipeSha('ricksclips'), renders: { v1: 's1' }, pipeline: { v1: { sha: 'abc', hash: 'p1' }, bare: { sha: 'abc', hash: 'p1' } }, pairs, numbers: kaiNumbers(pairs), verdict: 'default' };
   const write = (r, f = 'ricksclips.kai.json') => fs.writeFileSync(path.join(bar, f), JSON.stringify(r));
   put('candidate'); assert.equal(faults(), '');
   write(ai, 'ricksclips.json'); put('default'); assert.match(faults(), /no Kai row .*an AI read never sets default/, 'a passing AI row alone');
@@ -158,6 +167,7 @@ test('a default recipe needs a fresh Kai row whose numbers and verdict are its p
   write({ ...kai, pairs: [{ ...pairs[0], picked: undefined }, ...pairs.slice(1)] }); assert.match(faults(), /has no pick/);
   write({ ...kai, judge: 'sonnet' }); assert.match(faults(), /not Kai's blind picks/);
   write({ ...ai, numbers: { ...ai.numbers, discrimination: 0.5 } }, 'ricksclips.json'); write(kai); assert.match(faults(), /AI bar row's numbers .* hand edit/);
+  write({ ...kai, renders: { v1: 'other' } }); assert.match(faults(), /picks of other renders than the AI bar row holds/); write(kai);
   put('candidate'); write({ ...kai, pairs: flipped, numbers: kaiNumbers(flipped), verdict: 'candidate', pipeline: {} }); write(ai, 'ricksclips.json');
   assert.equal(faults(), '', 'a stale candidate row blocks nothing');
 });
@@ -184,7 +194,7 @@ test('kept mp4s: a missing file is UNMEASURED, a changed one a fault, the judged
 test('the bar rule in formats/README.md is the one the code applies', () => {
   assert.equal(ruleBlock(), rule(), 'run: node styles/stick-man/tools/run/recipebar.mjs readme');
   assert.match(rule(), new RegExp(`at least ${RULE.ladder} of at least ${RULE.minSheets}`));
-  assert.match(rule(), new RegExp(`Kai's picks put v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs`));
+  assert.match(rule(), new RegExp(`Kai picks v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs`));
 });
 
 test('the repo\'s recipes pass the bar check', () => assert.deepEqual(barFaults(), []));

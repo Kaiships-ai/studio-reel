@@ -118,8 +118,8 @@ export function verdict(N) {
 export function rule() {
   const k = Math.ceil(KAI.share * KAI.pairs);
   return [`A recipe turns \`default\` only on Kai's own blind picks (constants \`KAI\` in \`recipebar.mjs\`); an AI read never sets it.`,
-    `\`recipebar.mjs pairs\` cuts ${KAI.pairs} pairs of v1 against bare, each at the same script line, ${KAI.seconds} s, silent, 720x1280, each side left or right at random and the pairs in random order, under a rick clip as the reference. The blind page records, per pair, the side Kai's eye finds more like a Ricks Clips film. The page holds no pair against rick: v1 is still far from rick, so such a pair would measure nothing yet.`,
-    `- Default: Kai's picks put v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs (${k} of ${KAI.pairs}: a viewer flipping a coin does that ${coinChance(k, KAI.pairs)} of the time).`,
+    `\`recipebar.mjs pairs\` cuts ${KAI.pairs} pairs of v1 against bare, each at the same script line, ${KAI.seconds} s, silent, 720x1280, each side left or right at random and the pairs in random order, under a rick clip as the reference. On the blind page Kai picks the side that looks more like a Ricks Clips film. The page holds no pair against rick: v1 is still far from rick, so such a pair would measure nothing yet.`,
+    `- Default: Kai picks v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs (${k} of ${KAI.pairs}: a viewer flipping a coin does that ${coinChance(k, KAI.pairs)} of the time).`,
     `- \`recipebar.mjs kai\` writes \`recipes/bar/<format>.kai.json\`: who picked and when, each pick with both sides' clip, span and mp4 sha256, and v1's and bare's pipeline (a git sha and a hash of the tracked files under ${PIPELINE.join(', ')}, minus the recipes, the gate and docs). A \`default\` recipe with no Kai row, with picks that no longer give its numbers or verdict, or whose recipe or pipeline is not HEAD's fails \`recipebar.mjs check\`; with \`--kept\`, an mp4 of a \`default\` recipe that is not there is UNMEASURED and exits 2.`,
     `The AI judge is advisory: its row (\`recipes/bar/<format>.json\`, constants \`RULE\`, \`OFFSETS\`, \`DEGRADE\`) is kept and checked for hand edits, never read for the status.`,
     `- Every sheet shows two rick episodes R and S (their first halves) on top as the studio's style and A, B below, in both orders, at ${OFFSETS.length} frame offsets (${OFFSETS.join(', ')} of a step); a sheet read twice still counts once.`,
@@ -254,7 +254,7 @@ export function makePairs(format, kept, out, { plan = pairPlan } = {}) {
     ...p, left: { ...p.left, ...cut(file(p.left.clip), p.left.from, KAI.seconds, path.join(out, `${p.id}-L.mp4`)) }, right: { ...p.right, ...cut(file(p.right.clip), p.right.from, KAI.seconds, path.join(out, `${p.id}-R.mp4`)) },
   }));
   const top = +(duration(file(ref)) * 0.3).toFixed(2), sec = 2 * KAI.seconds;
-  const M = { format, made: new Date().toISOString(), seconds: KAI.seconds, kept: B.kept, ref: { clip: ref, from: top, to: +(top + sec).toFixed(2), ...cut(file(ref), top, sec, path.join(out, 'ref.mp4')) }, pairs };
+  const M = { format, made: new Date().toISOString(), seconds: KAI.seconds, kept: B.kept, pipeline: B.pipeline, renders: Object.fromEntries(Object.entries(B.renders).map(([id, r]) => [id, r.sha256])), ref: { clip: ref, from: top, to: +(top + sec).toFixed(2), ...cut(file(ref), top, sec, path.join(out, 'ref.mp4')) }, pairs };
   fs.writeFileSync(path.join(out, 'pairs.json'), JSON.stringify(M, null, 1) + '\n');
   const side = s => ({ file: s.file, sha256: s.sha256 });
   fs.writeFileSync(path.join(out, 'page.json'), JSON.stringify({ ref: side(M.ref), pairs: pairs.map(p => ({ id: p.id, left: side(p.left), right: side(p.right) })) }, null, 1) + '\n');
@@ -266,8 +266,11 @@ export function readPicks(where) {
   if (fs.statSync(where).isDirectory()) return Object.fromEntries(fs.readdirSync(where).filter(f => f.endsWith('.json')).map(f => [f.slice(0, -5), JSON.parse(fs.readFileSync(path.join(where, f), 'utf8'))]));
   return Object.fromEntries(JSON.parse(fs.readFileSync(where, 'utf8')).map(d => [d.id, d.data]));
 }
-export function kaiRow({ format, manifest: M, picks, artifact }) {
-  const B = JSON.parse(fs.readFileSync(barFile(format), 'utf8'));
+export function kaiRow({ format, manifest: M, picks, artifact, bar = BARS }) {
+  const B = JSON.parse(fs.readFileSync(path.join(bar, `${format}.json`), 'utf8'));
+  const renders = Object.fromEntries(Object.entries(B.renders).map(([id, r]) => [id, r.sha256]));
+  if (!M.pipeline || !M.renders) throw new Error('pairs.json records no renders or pipeline: cut the pairs again');
+  if (JSON.stringify(M.pipeline) !== JSON.stringify(B.pipeline) || JSON.stringify(M.renders) !== JSON.stringify(renders)) throw new Error(`pairs.json was cut from other renders or another pipeline than the bar row now holds (re-judged since?): cut the pairs again`);
   for (const [id, r] of Object.entries(B.renders)) if (M.pairs.some(p => [p.left, p.right].some(s => s.clip === id)) && !r.sha256) throw new Error(`${id}: no sha256 in the bar row`);
   const missing = M.pairs.filter(p => !['left', 'right'].includes(picks[p.id]?.side));
   if (missing.length) throw new Error(`UNMEASURED: ${missing.length} of ${M.pairs.length} pairs not picked yet (${missing.map(p => p.id).join(', ')})`);
@@ -275,8 +278,8 @@ export function kaiRow({ format, manifest: M, picks, artifact }) {
   if (F.length) throw new Error(F.join('\n'));
   const pairs = M.pairs.map(p => ({ ...p, picked: picks[p.id].side, at: picks[p.id].at })), N = kaiNumbers(pairs), V = kaiVerdict(N), at = pairs.map(p => p.at).sort();
   return {
-    recipe: format, judge: 'kai', blind: true, recipe_sha: recipeSha(format), pipeline: B.pipeline, kept: B.kept,
-    renders: Object.fromEntries(Object.entries(B.renders).map(([id, r]) => [id, r.sha256])),
+    recipe: format, judge: 'kai', blind: true, recipe_sha: recipeSha(format), pipeline: M.pipeline, kept: M.kept,
+    renders: M.renders,
     who: { artifact, by: [...new Set(M.pairs.map(p => picks[p.id].by))], owner: true }, when: { first: at[0], last: at.at(-1) },
     question: 'Trái giống rick hơn / Phải giống rick hơn: which side looks more like a Ricks Clips film', seconds: M.seconds, ref: M.ref, pairs, numbers: N, verdict: V.status, why: V.why,
   };
@@ -304,6 +307,7 @@ export function barFaults({ recipes = RECIPES, bar = BARS, head = { pipeline: pi
     if (K.recipe_sha !== recipeSha(id, recipes)) F.push(`${id}: status default on a stale Kai row (the recipe or its look changed since); cut new pairs for Kai`);
     const stale = ['v1', 'bare'].filter(k => K.pipeline?.[k]?.hash !== head.pipeline);
     if (stale.length) F.push(`${id}: status default on a stale Kai row (${stale.map(k => `${k} built at ${K.pipeline?.[k]?.sha || 'an unrecorded sha'}`).join(', ')}; the pipeline is not HEAD's); render, cut pairs and ask Kai again`);
+    if (A && JSON.stringify(K.renders) !== JSON.stringify(Object.fromEntries(Object.entries(A.renders || {}).map(([k, r]) => [k, r.sha256])))) F.push(`${id}: status default on picks of other renders than the AI bar row holds; cut new pairs for Kai`);
   }
   return F;
 }
