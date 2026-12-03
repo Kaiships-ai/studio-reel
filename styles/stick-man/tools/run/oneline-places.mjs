@@ -66,9 +66,8 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     else { const f = await PL.fetchRef(p.what, ref, fetcher ? { fetcher } : {}); if (f.error) stop(`no reference photo (${f.error}); give one with --refs <dir>/${p.id}.jpg`); r.ref = f.url; }
     for (const w of new Set(line.shots.map(id => plan.lines.find(x => x.id === id)?.world))) { const to = path.join(FILM, 'refs', `${w}_m.jpg`); if (w && !fs.existsSync(to)) fs.copyFileSync(ref, to); }
     const time = plan.lines.filter(l => l.world === p.id).every(l => l.time === 'night') ? 'night' : 'day';
-    // a set file left by a run that stopped before station 5 is kept only when it is on its contract and made for this place
-    const P0 = fs.existsSync(file) && !PL.setFaults(file).length ? PL.readPlace(file) : null;
-    const kept = !!P0 && PL.placeFits(p, { id: rel(file), phrases: P0.words, time: P0.time, era: eraOf({ era: P0.era }) }).ok;
+    const leftOnContract = fs.existsSync(file) && !PL.setFaults(file).length ? PL.readPlace(file) : null;
+    const kept = !!leftOnContract && PL.placeFits(p, { id: rel(file), phrases: leftOnContract.words, time: leftOnContract.time, era: eraOf({ era: leftOnContract.era }) }).ok;
     const brief = `/make-prop places/${s} ${p.what}. A SET for a script's place, not a prop: follow the skill's section "A set for a place". Write only ${rel(file)}. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${rel(path.join(FILM, 'order.json'))}; the reference photo of the real place is ${rel(ref)}. Done when node ${ST}/places.mjs check ${s} says PASS and node styles/stick-man/tools/run/setdailies.mjs ${s} --out ${rel(D)} renders stills that read as the place. Cap ${cap} min. Never loosen a limit.`;
     const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief], { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
     if (kept) r.reused = rel(file);
