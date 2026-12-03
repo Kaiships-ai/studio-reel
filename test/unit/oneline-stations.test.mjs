@@ -41,11 +41,11 @@ test('--stations on: a prop not made within its cap stops the run with a clear e
   fs.chmodSync(slow, 0o755); fs.chmodSync(quick, 0o755);
   const F = film([['L01', 'pigeon']]), G = film([['L01', 'pigeon']]);
   try {
-    await assert.rejects(runStations({ ...F, mode: 'on', claude: slow, cap: 0.03 }), /make-prop M\d+-pigeon \(freeze\/pigeon\): not made within its 0.03 min cap; the run stops, the bar is not lowered/);
+    await assert.rejects(runStations({ ...F, mode: 'on', claude: slow, jail: argv => argv, cap: 0.03 }), /make-prop M\d+-pigeon \(freeze\/pigeon\): not made within its 0.03 min cap; the run stops, the bar is not lowered/);
     const m = F.LOG.stations.find(r => r.station === 'make-prop');
     assert.equal(m.state, 'FAIL'); assert.ok(!F.LOG.stations.some(r => r.station === 'assetdoctor'), 'nothing after the stop');
     // control: the maker ends inside its cap, its $ and tokens are recorded, and the next check is the catalog (no pigeon was made)
-    await assert.rejects(runStations({ ...G, mode: 'on', claude: quick, cap: 1 }), /freeze\/pigeon is not in the kit catalog after the maker/);
+    await assert.rejects(runStations({ ...G, mode: 'on', claude: quick, jail: argv => argv, cap: 1 }), /freeze\/pigeon is not in the kit catalog after the maker/);
     const q = G.LOG.stations.find(r => r.station === 'make-prop'); assert.equal(q.usd, 0.5); assert.equal(q.tokens, 15);
   } finally { for (const d of [F.FILM, G.FILM, bin]) fs.rmSync(d, { recursive: true, force: true }); }
 });

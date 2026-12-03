@@ -15,7 +15,7 @@
 // manual_fixes: the film's manual-fixes.jsonl rows naming the station (tools/review/scoreboard.mjs counts hand edits).
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { makerArgs, makerEnv } from './maker.mjs';
+import { runMaker, makerArgs, JAIL } from './maker.mjs';
 import { fileURLToPath } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
 import { PROP_H } from './oneline-plan.mjs';
@@ -73,7 +73,7 @@ export const inPantry = id => spawnSync(process.execPath, ['--input-type=module'
 /** the doctor before the dailies: its dailies conditions cannot be measured yet, and the dailies step runs it again with them */
 export const staticState = V => V.results.some(x => x.state === 'FAIL') ? 'FAIL'
   : V.results.every(x => x.state !== 'UNMEASURED' || /^no dailies\b/.test(x.why)) ? 'PASS' : 'UNMEASURED';
-export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era = 'modern', bible: bibleIn = null, refs: refsIn = null, cap = PROP_CAP_MIN, judges = 3, claude = 'claude', hold = false, sets = true }) {
+export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era = 'modern', bible: bibleIn = null, refs: refsIn = null, cap = PROP_CAP_MIN, judges = 3, claude = 'claude', jail = JAIL, hold = false, sets = true }) {
   const dry = mode === 'dry', rows = LOG.stations = [], rel = p => path.relative(ROOT, p);
   const fixes = (() => { try { return fs.readFileSync(path.join(FILM, 'manual-fixes.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } })();
   const row = (station, item, fn) => {
@@ -139,16 +139,18 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
     const place = slug.split('-')[0] || 'film', name = `${place}/${l.id.replace(/^M\d+-/, '')}`, spec = path.join(FILM, 'specs', `${l.id}.json`), D = path.join(FILM, 'stations', 'dailies', l.id);
     await row('make-prop', l.id, async r => {
       if (!dry && inKit(name)) { r.state = 'PASS'; r.note = `${name} is in the kit already: not made again, the checks below still run`; return; }
-      const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static). Never loosen a limit. Build it in this checkout (${ROOT}): the station chain reads the prop from here next, so no new worktree, no commit, no PR.`;
-      const cmd = [claude, ...makerArgs(brief)];
-      if (dry) return dryRow(r, cmd.map(a => a === brief ? JSON.stringify(brief) : a));
-      const m = spawnSync(cmd[0], cmd.slice(1), { cwd: ROOT, env: makerEnv(), encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
-      try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* no usage on a kill */ }
-      if (m.error?.code === 'ETIMEDOUT' || m.signal) throw new Error(`make-prop ${l.id} (${name}): not made within its ${cap} min cap; the run stops, the bar is not lowered`);
-      if (m.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the maker ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`);
-      const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);   // the maker never loosens a limit
-      if (g.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the limit ledger fails after the maker, the run stops: ${(g.stdout + g.stderr).trim().split('\n').slice(-3).join(' | ')}`);
-      if (!inKit(name)) throw new Error(`make-prop ${l.id}: ${name} is not in the kit catalog after the maker`);
+      const group = path.join(ROOT, 'styles/stick-man/kit/props', name.split('/')[0]), out = path.join(FILM, 'stations', 'make', l.id);
+      const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static). Never loosen a limit. Build it in this checkout (${ROOT}): the station chain reads the prop from here next, so no new worktree, no commit, no PR. A sandbox lets you write only ${rel(group)}/, the kit/props/built.js and kit/props/sizes.js next to it, and ${rel(out)}/: put your brief.md and every render (propsheet --out) there.`;
+      if (dry) return dryRow(r, [claude, ...makerArgs(brief)].map(a => a === brief ? JSON.stringify(brief) : a));
+      const M = await runMaker({ film: FILM, brief, keyFile: spec, cap, who: 'the prop maker', claude, root: ROOT, jail,
+        writes: [`${group}/`, `${out}/`, path.join(ROOT, 'styles/stick-man/kit/props/built.js'), path.join(ROOT, 'styles/stick-man/kit/props/sizes.js')],
+        check: () => {
+          const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);   // the maker never loosens a limit
+          if (g.status !== 0) return `the limit ledger fails after the maker: ${(g.stdout + g.stderr).trim().split('\n').slice(-3).join(' | ')}`;
+          return inKit(name) ? null : `${name} is not in the kit catalog after the maker`;
+        } });
+      Object.assign(r, { usd: M.usd, tokens: M.tokens });
+      if (M.fault) throw new Error(`make-prop ${l.id} (${name}): ${M.fault}; the run stops, the bar is not lowered`);
       r.state = 'PASS';
     });
     await row('assetdoctor', l.id, async r => { const cmd = [path.join(GATES, 'assetdoctor.mjs'), name, '--json', '1'];

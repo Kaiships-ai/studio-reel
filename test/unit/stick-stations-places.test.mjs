@@ -251,7 +251,7 @@ console.log(JSON.stringify({ total_cost_usd: 1.5, usage: { input_tokens: 10, out
     return { status: 0, stdout: `PASS -> accepted/bulls/${slug}/v1`, stderr: '' };
   };
   const rendered = [];
-  const go = () => runPlaces({ FILM, slug: 'bulls', plan: S, LOG: {}, save: () => {}, claude: maker === 'missing' ? path.join(dir, 'no-such-claude') : bin, fetcher, setsDir: sets,
+  const go = () => runPlaces({ FILM, slug: 'bulls', plan: S, LOG: {}, save: () => {}, claude: maker === 'missing' ? path.join(dir, 'no-such-claude') : bin, jail: argv => argv, fetcher, setsDir: sets,
     rows: () => [...kitRows(), ...made], dailies: s => rendered.push(s), station });
   return { go, S, sets, rendered, asked: () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : []) };
 }

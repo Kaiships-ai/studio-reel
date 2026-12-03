@@ -22,11 +22,11 @@ test('hold (heroprop): a prop the maker cannot make holds its need and the run g
   const two = [['L01', 'pigeon'], ['L02', 'goblet']], F = film(two), G = film(two);
   png(path.join(F.refs, 'goblet.jpg'), 72, 128, 90); png(path.join(G.refs, 'goblet.jpg'), 72, 128, 90);
   try {
-    const rows = await runStations({ ...F, mode: 'on', claude: quick, cap: 1, hold: true });
+    const rows = await runStations({ ...F, mode: 'on', claude: quick, jail: argv => argv, cap: 1, hold: true });
     const made = rows.filter(r => r.station === 'make-prop');
     assert.deepEqual(made.map(r => [r.item.replace(/^M\d+-/, ''), r.state]).sort(), [['goblet', 'FAIL'], ['pigeon', 'FAIL']], 'both tried, both held');
     assert.ok(!rows.some(r => r.station === 'pantry'), 'nothing counted');
-    await assert.rejects(runStations({ ...G, mode: 'on', claude: quick, cap: 1 }), /not in the kit catalog after the maker/);
+    await assert.rejects(runStations({ ...G, mode: 'on', claude: quick, jail: argv => argv, cap: 1 }), /not in the kit catalog after the maker/);
     assert.equal(G.LOG.stations.filter(r => r.station === 'make-prop').length, 1, 'without hold the first stops the run');
   } finally { for (const d of [F.FILM, G.FILM, bin]) fs.rmSync(d, { recursive: true, force: true }); }
 });
