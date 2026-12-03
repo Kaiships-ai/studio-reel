@@ -133,6 +133,7 @@ export const PROP_HEIGHT = [
   ['a folding cafe chair (to the top of its back)', /^freeze\/bistro-chair$/, [0.78, 0.95]],
   ['a city bicycle (to its handlebar)', /^freeze\/bicycle$/, [0.95, 1.15]],
   ['a coir doormat lying flat (1-3 cm thick: coir mats on a rubber edge)', /^freeze\/doormat$/, [0.01, 0.03]],
+  ['a square tablecloth held up by two corners, hanging its side (120-180 cm a side)', /^bulls\/tablecloth$/, [1.2, 1.8]],
   ['a stage under its truss', /^arena\/(concert-stage|stage)$/, [3.2, 5]],
 ];
 export const heightClasses = name => PROP_HEIGHT.filter(([, re]) => re.test(name));
@@ -237,7 +238,8 @@ export const FRONT = {
   'hall/banner': ['card'], 'hall/debris': ['detail'],
   'freeze/pocket-watch': ['rear', [204, 168, 97]],   // the crown and bow (12 o'clock) at the back: the dial reads upright from the front
   'freeze/bistro-chair': ['back'],
-  'freeze/bicycle': ['x'],   // a vehicle points +x, the saddle and rack sit behind the middle
+  'freeze/bicycle': ['x'],
+  'bulls/tablecloth': ['card'],   // a vehicle points +x, the saddle and rack sit behind the middle
   'supermarket/shelf-end-cap': ['rear', [221, 221, 216]], 'supermarket/shelf-stocked': ['rear', [221, 221, 216]], 'supermarket/shop-trolley': ['rear', [221, 101, 85]],
 };
 // the first two reasons are measured (frontSigns finds no side with a mark, a part or more detail of its own)
@@ -341,3 +343,4 @@ export const COARSE = [
 // (appended, the shared lines above untouched)
 PROP_POSE.flat = new RegExp(`(?:${PROP_POSE.flat.source})|^freeze/doormat$`);
 NO_FRONT['the same both ways'] = new RegExp(`(?:${NO_FRONT['the same both ways'].source})|^freeze/doormat$`);
+PROP_POSE.front = new RegExp(`(?:${PROP_POSE.front.source})|^bulls/tablecloth$`);

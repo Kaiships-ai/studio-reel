@@ -1,6 +1,6 @@
 # Props: the shared catalog
 
-204 set props by one name, `<place>/<slug>`: 108 CC0 `.glb` models in `assets/props/<place>/` and 96 code-built ones
+205 set props by one name, `<place>/<slug>`: 108 CC0 `.glb` models in `assets/props/<place>/` and 97 code-built ones
 (`kit/props/built.js`, marked * below). A film never cares which kind a prop is. Code: `kit/props/catalog.js`.
 
 ## Use
@@ -97,6 +97,7 @@ A code-built prop is in `COLLIDE` like a `.glb`; its own box meshes are marked h
 | Place | n | Props |
 |---|---|---|
 | `arena` | 6 | concert-stage, mic, screen-rig, speaker, spotlight, stage |
+| `bulls` | 1 | tablecloth* |
 | `castle` | 3 | dragon-head*, goblet*, throne* |
 | `freeze` | 4 | bicycle*, bistro-chair*, doormat*, pocket-watch* |
 | `hall` | 24 | arcade*, ball*, banner*, brazier*, candelabrum*, carpet*, column*, cooking-pot*, curtain*, debris*, door*, frog*, iron-rod*, jar*, lattice-window*, long-table*, pendulum*, roast*, rose-window*, statue*, stone-wall*, torch*, wall-hanging*, wine-bowl* |

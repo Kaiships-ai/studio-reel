@@ -13,6 +13,7 @@ import { CASTLE } from './castle.js';
 import { OUTDOOR } from './outdoor/outdoor.js';   // p1q all-out lane A1
 import { HALL } from './hall/index.js';   // p1q all-out lane A2: rick's palace hall props
 import { FREEZE } from './freeze/index.js';   // the Freeze Time film's props (sp-experiment 02/12)
+import { BULLS } from './bulls/index.js';
 
 const Q = {
   steel: [0.50, 0.53, 0.56], steelD: [0.20, 0.21, 0.24], chrome: [0.64, 0.66, 0.68], rubber: [0.06, 0.06, 0.07],
@@ -575,6 +576,7 @@ Object.assign(BUILT, CASTLE);                                // the storybook ca
 Object.assign(BUILT, OUTDOOR);                               // p1q all-out lane A1: rick's outdoor props (outdoor/outdoor.js)
 Object.assign(BUILT, HALL);                                  // lane A2: rick's palace hall, its jar and toads, the feast, the ruins (hall/)
 Object.assign(BUILT, FREEZE);                                // the Freeze Time film: pocket watch, bistro chair, bicycle, doormat (freeze/)
+Object.assign(BUILT, BULLS);
 for (const [name, b] of Object.entries(BUILT)) b.name = name;
 
 // a code-built prop as a bare group (no scene): the catalog places it, the tests measure it
