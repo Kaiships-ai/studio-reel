@@ -329,6 +329,7 @@ export async function runMaker({ film, brief, keyFile = null, root, take: { own 
 }
 
 function takeBack(root, hand, was, shared, built, check) {
+  if (!hand.size) return check();
   const before = shared.length || built ? registries(root, shared, built) : { reg: {}, out: {} };
   if (typeof before === 'string') return `the shared files do not load before the take: ${before}`;
   const undo = () => { for (const [r] of hand) { const dst = path.join(root, r), prior = was.get(r); if (prior === null) fs.rmSync(dst, { force: true }); else fs.writeFileSync(dst, prior); } };
