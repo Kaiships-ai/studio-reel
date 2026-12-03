@@ -1,5 +1,3 @@
-// S4 step 3 proof (not for merge): the bulls film with the ricksclips recipe (heroprop), Kai's approved script with its places,
-// take r2fix-b, the stations' answer from the Air run (heroes.json: no model call here), 720x1280.
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 const OUT = process.argv[2], FILM = `films/s4-props-${process.env.JOB_ID || 'local'}`, R = { started: new Date().toISOString(), steps: [] };
 fs.mkdirSync(OUT, { recursive: true });
