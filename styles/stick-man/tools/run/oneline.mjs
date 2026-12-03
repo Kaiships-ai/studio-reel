@@ -92,12 +92,17 @@ function ask(text) {   // the hero layer asks at low effort: its longer plan cos
   LOG.ai.tokens += tokens; LOG.ai.cost_usd = +(LOG.ai.cost_usd + (J.total_cost_usd || 0)).toFixed(4);
   return J.result;
 }
+function stopOnPlacement(P, what) {
+  const faults = WO.worlds || WO.hero ? validate(structuredClone(P), F, WO) : [];
+  if (!faults.length) return;
+  const flag = A.layers != null ? '--layers' : A.template ? '--template h2' : null;
+  const by = flag ? `the ${flag}` : `the ${RC.recipe?.look} recipe's (recipes/${RC.recipe?.id})`;
+  throw new Error(`${by} world and hero layers place each line in a world beside its hero; ${what} has ${faults.length} fault(s) for them:\n  ${faults.join('\n  ')}\nname world, hero, insert and others per line, or ${flag ? `drop ${flag}` : 'run --recipe none'} for the bare build`);
+}
 const plan = stage('script', () => {
   if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error);
-    const faults = WO.worlds || WO.hero ? validate(structuredClone(r.plan), F, WO) : [], by = Object.keys(RC.recipe?.overridden || {}).length ? 'the --layers' : `the ${RC.recipe?.look} recipe's (recipes/${RC.recipe?.id}.json)`;
-    if (faults.length) throw new Error(`${by} world and hero layers place each line in a world beside its hero; the script has ${faults.length} fault(s) for them:\n  ${faults.join('\n  ')}\nname world, hero, insert and others per line, or run --recipe none for the bare build`);
-    return r.plan; }
-  if (A.plan) return JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8'));
+    stopOnPlacement(r.plan, 'the script'); return r.plan; }
+  if (A.plan) { const P = JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8')); stopOnPlacement(P, 'the plan'); return P; }
   const P = prompt(LINE, F, WO); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
   let reply = ask(P), plan = null, faults;
   try { plan = parseReply(reply); faults = validate(plan, F, WO); } catch (e) { faults = [`the reply is not JSON: ${e.message}`]; }

@@ -11,18 +11,22 @@ export const LOOKS = { [RICKSCLIPS.id]: RICKSCLIPS };
 export const LAYER_NAMES = [...TEMPLATE, 'hero', 'beat', 'surface', 'mood', 'fill', 'cast', 'pantry', 'roles', 'place', 'clutter', 'palette', 'establish', 'hero1', 'jobs', 'hook', 'tex', 'unify'];
 export const STATUS = { candidate: 'ứng viên (candidate)', default: 'mặc định (default)' };
 export const WORLDS = ['per-beat', 'one'];
+const RECIPE_KEYS = ['format', 'look', 'version', 'status', 'layers', 'world'];
 export const LOOK_FLAGS = ['template', 'layers', 'world', 'link', 'join', 'dof', 'pantry'];
 
 export function readRecipe(id) {
   const f = path.join(RECIPES, `${id}.json`);
   if (!/^[a-z0-9-]+$/.test(id) || !fs.existsSync(f)) return { error: `no recipe "${id}" in styles/stick-man/recipes (${recipeIds().join(', ') || 'none'})` };
-  const R = JSON.parse(fs.readFileSync(f, 'utf8')), E = [];
+  let R; try { R = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return { error: `${f}: not valid JSON (${e.message})` }; }
+  if (!R || typeof R !== 'object' || Array.isArray(R)) return { error: `${f}: must be one JSON object` };
+  const E = Object.keys(R).filter(k => !RECIPE_KEYS.includes(k)).map(k => `unknown key "${k}" (${RECIPE_KEYS.join(', ')})`);
   if (!fs.existsSync(path.join(FORMATS, `${R.format}.json`))) E.push(`format "${R.format}" has no formats/${R.format}.json`);
   if (!LOOKS[R.look]) E.push(`look "${R.look}" is not one of ${Object.keys(LOOKS).join(', ')}`);
   if (!Number.isInteger(R.version) || R.version < 1) E.push('version must be a whole number from 1');
   if (!STATUS[R.status]) E.push(`status "${R.status}" is not one of ${Object.keys(STATUS).join(', ')}`);
   if (!WORLDS.includes(R.world)) E.push(`world "${R.world}" is not one of ${WORLDS.join(', ')}`);
   if (!Array.isArray(R.layers) || !R.layers.length || R.layers.some(l => !LAYER_NAMES.includes(l))) E.push(`layers must be some of ${LAYER_NAMES.join(', ')}`);
+  else if (new Set(R.layers).size !== R.layers.length) E.push(`layers lists ${R.layers.find((l, i) => R.layers.indexOf(l) !== i)} twice`);
   return E.length ? { error: `${f}: ${E.join('; ')}` } : { recipe: { id, ...R } };
 }
 

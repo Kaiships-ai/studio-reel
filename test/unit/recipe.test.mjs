@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { readFormat, buildFilm, validate } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { resolveLook, readRecipe, recipeIds, table, readmeBlock, LOOKS } from '../../styles/stick-man/tools/run/recipe.mjs';
@@ -44,8 +44,9 @@ test('a look flag overrides the recipe and is logged; --recipe none is the bare 
 test('every recipe resolves: its format file, its look, known layers and status; only ricksclips has one', async () => {
   assert.deepEqual(recipeIds(), ['ricksclips']);
   for (const id of recipeIds()) { const r = readRecipe(id); assert.ok(r.recipe, r.error); assert.ok(LOOKS[r.recipe.look]); assert.equal(r.recipe.format, id); }
-  const look = await import('../../styles/stick-man/looks/ricksclips.js');
-  assert.deepEqual(Object.keys(look).sort(), ['FRAMING', 'LOOK', 'LOOKS', 'SIDE', 'flight'], 'a look holds tokens only, no set');
+  const files = fs.readdirSync(path.join(ROOT, 'styles/stick-man/looks')).filter(f => f.endsWith('.js'));
+  assert.ok(files.length);
+  for (const f of files) assert.deepEqual(Object.keys(await import(`../../styles/stick-man/looks/${f}`)).sort(), ['FRAMING', 'LOOK', 'LOOKS', 'SIDE', 'flight'], `${f}: a look holds tokens only, no set`);
 });
 
 test('the format -> recipe table in formats/README.md is the generated one', () => {
@@ -76,4 +77,31 @@ test('a script with no world per line stops under the recipe (never a silent bar
   assert.match(r.log.failed.error, /Ricks Clips v1 recipe's .*world and hero layers[\s\S]*--recipe none/);
   const bare = voiceRun({ args: ['--script', BULLS, '--auto', '--recipe', 'none'] });
   assert.deepEqual(bare.stages.slice(0, 3), ['film', 'script', 'voice'], bare.stderr);
+});
+
+test('a bare plan under the recipe stops with the same clear message as a script, no TypeError', () => {
+  const P = heroPlan(); for (const l of P.lines) { delete l.world; delete l.hero; }
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'recipe-plan-')), 'plan.json'); fs.writeFileSync(f, JSON.stringify(P));
+  const r = voiceRun({ args: ['--plan', f] });
+  assert.equal(r.exit, 2); assert.doesNotMatch(r.stderr, /TypeError/);
+  assert.match(r.log.failed.error, /Ricks Clips v1 recipe's .*world and hero layers[\s\S]*the plan has \d+ fault[\s\S]*--recipe none/);
+  assert.deepEqual(voiceRun({ args: ['--plan', f, '--recipe', 'none'] }).stages.slice(0, 3), ['film', 'script', 'voice']);
+});
+
+test('the stop message names the flag that brought the world and hero layers, not always --layers', () => {
+  const recipeWithFlag = voiceRun({ args: ['--script', BULLS, '--auto', '--dof', 'rick'] });
+  assert.match(recipeWithFlag.log.failed.error, /^the Ricks Clips v1 recipe's/); assert.doesNotMatch(recipeWithFlag.log.failed.error, /--layers/);
+  const layers = voiceRun({ args: ['--script', BULLS, '--auto', '--layers', 'light,frame,camera,set,world,hero'] });
+  assert.match(layers.log.failed.error, /^the --layers world and hero layers[\s\S]*drop --layers/); assert.doesNotMatch(layers.log.failed.error, /--recipe none/);
+  const tpl = voiceRun({ args: ['--script', BULLS, '--auto', '--template', 'h2'] });
+  assert.match(tpl.log.failed.error, /^the --template h2 world and hero layers[\s\S]*drop --template h2/);
+});
+
+test('a malformed recipe is one line naming the file and the problem: bad JSON, unknown key, duplicate layer', () => {
+  const dir = path.join(ROOT, 'styles/stick-man/recipes'), f = path.join(dir, 'ricksclips.json'), good = fs.readFileSync(f, 'utf8');
+  const probe = text => { fs.writeFileSync(f, text); try { return readRecipe('ricksclips').error; } finally { fs.writeFileSync(f, good); } };
+  const bad = probe('{ bad'), key = probe(JSON.stringify({ ...JSON.parse(good), bogus: 1 })), dup = probe(JSON.stringify({ ...JSON.parse(good), layers: ['light', 'light'] }));
+  assert.match(bad, /ricksclips\.json: not valid JSON/); assert.match(key, /ricksclips\.json: unknown key "bogus"/); assert.match(dup, /ricksclips\.json: .*layers lists light twice/);
+  for (const e of [bad, key, dup]) assert.ok(!e.includes('\n'), e);
+  assert.equal(fs.readFileSync(f, 'utf8'), good);
 });

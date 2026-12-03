@@ -125,7 +125,7 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `--join cut|d6|d12`, `--dof off|light|rick`): every shot gets an object at the lens (`FG_PROPS`, a tall one at 0.6 of the
   frame's half width, else a low one across the bottom, `SILL_FG`), shown only through its own shot (`during` in
   `kit/sets/worlds.js`), clear of every face and hero at the shot's start, middle and end; shots meet on cuts and each pushes
-  in 30 % and orbits 12 deg (`PLACE_MOVE`, `H2.flight` glide 0 and arc); interior wides stay under the walls' top. Places
+  in 30 % and orbits 12 deg (`PLACE_MOVE`, `LOOK.flight` of `looks/ricksclips.js`, glide 0 and arc); interior wides stay under the walls' top. Places
   meet on a plain cut or a 6 / 12 frame dissolve instead of the whip; `--dof` sets the lens blur of every shot. Proof:
   `layergate.mjs` and `voidgate.mjs` on the draft, a strip at a place change, and the shots' frames: no object on a face.
 - Round 3 layers (P1q r3, all opt-in with the world or hero layers): `clutter` fills each world with many small things of its
