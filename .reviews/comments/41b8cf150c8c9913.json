@@ -1,0 +1,88 @@
+{
+  "comments": "41b8cf150c8c9913",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-41b8cf150c8c9913-s4-crowd",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/kit/sets/worlds.js",
+      "text": "fill: the bands 0.6 as far apart, so no shot shows a bare floor",
+      "why": "Why the fill option exists: tighter band spacing so no shot shows a bare floor; the 0.6 factor alone does not say what it is for."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "The crowd and dress layers of oneline.mjs: each script place's crew (who works or waits there, and what stands about it),",
+      "why": "Module purpose: one crew per script place, from which both the extras and the dressing are built; no single symbol states this split."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "picked once by the model from closed lists, then the extras and the dressing of that place's acts built from it.",
+      "why": "The design constraint that the model picks once and only from closed lists, which crewFaults then enforces."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "place.crew = { jobs: [{ role, does: 'watch'|'work', n }], dress: [<identity-card id>], why }",
+      "why": "Shape of place.crew inside the script JSON, a data contract no type or schema in the repo expresses."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "node styles/stick-man/tools/run/oneline-crowd.mjs pick <script.json> --out <script.json>   the crew picked ahead (a machine",
+      "why": "CLI entry for picking a crew ahead of a run, tied to the reason on the next line."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "with no model login runs the film from that file: oneline.mjs keeps a crew that holds)",
+      "why": "Why the pick command exists: a machine with no model login runs the film from a pre-picked crew, which pickCrew keeps when it holds."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "the pantry rows a place may be dressed with: carded catalog props that stand on the floor, of any film, whose era fits",
+      "why": "Contract of exported dressRows: which pantry rows qualify (carded, in the catalog, floor-standing, not tied to one film, era fits)."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "every place gets a crew: one kept from the script when it holds, else the model picks (one call for all, one repair)",
+      "why": "Contract of exported pickCrew: a valid script crew is kept, otherwise one model call covers all places with at most one repair."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "the extras' spots, from the lead's line (y -0.6): the watchers in two rows behind (they stay out from straight behind the",
+      "why": "Layout rule for crowdSpots and the meaning of y -0.6 (the lead line), which the WATCH_* numbers do not carry."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "lead's head, nearest first so the close shots hold some), the workers at either end of the act, side on",
+      "why": "Why watchers skip the band straight behind the lead (its head would hide them) and are sorted nearest first (close shots keep some)."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "the act's people from its place's crew: [{ id, role, does, at, yaw }]; span: the lead's x range; keep: [[x, y, r]] spots to leave free",
+      "why": "Return shape of exported crowdSpots and the meaning of its span and keep tuples, which are untyped arrays."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "a person's keys over the act's lines: lines [{ id, expr }], LF { id: [a, b] }, reactTo (oneline-plan.mjs)",
+      "why": "Param shapes of exported crowdKeys (lines, LF frame ranges, reactTo from oneline-plan.mjs), all untyped."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "the crowd's looks: { id: { name, role, look, clips, swap? } }, each the first look of its role (then everyman, neighbour) whose",
+      "why": "Return shape of exported crowdCast and its look fallback order (role, then everyman, then neighbour)."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "every clip, or a stand-in, the fits table holds, one no other extra wears when there is one",
+      "why": "Selection rule: a look counts only if the fits table holds every clip or a stand-in, and an unused look is preferred."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
+      "text": "per line of a place: { line, place, extras, seen (frames with an extra in frame), dress, source } and the faults; LF { id: [a, b] }",
+      "why": "Row shape of exported crowdReport, including what seen counts; oneline.mjs logs these rows."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+      "text": "a built set's back wall is not known to the plan: its dressing stays this near",
+      "why": "Why BUILT_BACK_Y is a fixed depth: the plan does not know where a built set back wall is, so dressing is capped this near."
+    }
+  ]
+}
