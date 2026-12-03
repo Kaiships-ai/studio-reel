@@ -159,8 +159,6 @@ test('hero layer (opt-in): the named prop at real size (a small one on a crate),
   const W2 = buildFilm(P, words(P), 'w', 30, ['light', 'frame', 'camera', 'world']);
   assert.ok(!W2.data[0].setOpts.heroes && !W2.promises.some(p => p.kind === 'prop' && p.name === 'misc/phone'), 'without the hero layer nothing changes');
   assert.doesNotMatch(prompt('What if?', F, { worlds: true }), /hero/);
-  // an insert keeps the lead in frame beside its hero, a tall one (a street lamp, 3.9 m) included: the lead's figure and the lamp's
-  // middle on screen from where the glide into the insert lands to its last frame (pictures.mjs measures both there)
   const T = plan(); T.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = 'street-lamp'; l.insert = true; l.expr = 'calm'; delete l.size; });
   const TB = buildFilm(T, words(T), 'w', 30, ['light', 'frame', 'camera', 'world', 'hero']), lamp = TB.promises.find(p => p.kind === 'prop');
   const you = TB.data[0].anim.you.filter(k => k.f <= lamp.frames[0]).at(-1).pos;
