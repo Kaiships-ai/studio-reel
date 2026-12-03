@@ -39,10 +39,13 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   charges, swings ...) and the stressed word's feeling (`FEEL_CUES`) each give a library sound, a few also an effect (`FX`:
   dust on an impact, a sparkle on a smug or proud punchline), as beats on the word in the act's `beats` (`do: 'sound'`, or
   `do: 'fire'` with `sound` on a `make` effect); at most `PER_LINE` a line, `CUE_GAP_S` apart, verbs first; a whoosh on each
-  whip between acts. The `cues` stage writes `audio/cues.json` with `shot.mjs --cues` before the mix, and `sfxFaults` stops
-  oneline (`stopped: 'sound cues'`) when the film has fewer cues a minute than `FLOOR_PER_MIN` (rick's quietest clip,
-  `sound/RESEARCH.md`), a cue is more than `CUE_SLACK_F` frames off its word, or a cue is missing. `oneline.json` `sfx` has
-  each cue's line, word, sound, effect and frame offset. Proof: `audio/cues.json` and `audio/levels.txt`, the film with sound.
+  whip between acts (`WHIP_SOUNDS`). Each row lists its sounds best first: a sound already played within `SAME_SOUND_GAP_S`
+  gives way to the next, and a cue with none left is dropped. The `cues` stage writes `audio/cues.json` with `shot.mjs --cues`
+  before the mix; `sfxFaults` stops oneline (`stopped: 'sound cues'`) when a cue is more than `CUE_SLACK_F` frames off its
+  word, a cue is missing, a sound is not in the library or the film has no frames, and only warns (`sfx.warnings`, the render
+  goes on) when the film has fewer cues a minute than `FLOOR_PER_MIN` (rick's quietest clip, `sound/RESEARCH.md`).
+  `oneline.json` `sfx` has each cue's line, word, sound, effect and frame offset. Proof: `audio/cues.json` and
+  `audio/levels.txt`, the film with sound.
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
