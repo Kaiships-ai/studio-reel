@@ -12,8 +12,6 @@ const STICK = 0.7, TOP = 0.56, HEM = 0.9, DROP = 0.34, BELLY = 0.36, FOLDS = 6, 
 const RED = [0.70, 0.23, 0.16], DEEP = [0.52, 0.15, 0.12], WARM = [0.84, 0.36, 0.24];
 const WOOD = [0.6, 0.4, 0.22], FERRULE = [0.62, 0.55, 0.42];
 
-// the serge: the ring red, threads of a warmer and a deeper red, the folds' shade widening toward the hem, a darker hem
-// band with its stitches in ink, a shaded strip at the top where the cloth turns over the stick
 function serge() {
   return once('bulls:muleta-serge', () => {
     const S = 1024, hem = S * 0.04;
@@ -62,7 +60,6 @@ function layer(back) {
   });
 }
 
-// the fold: the cloth turned over the stick, a soft roll a little wider than the gathered top edge
 function roll() {
   return once('bulls:muleta-roll', () => {
     const geo = new THREE.CylinderGeometry(ROLL, ROLL, TOP + 0.02, 14, 6, true), p = geo.attributes.position;
@@ -71,7 +68,7 @@ function roll() {
   });
 }
 
-// the stick: a turned dowel lying along x, a thick grip with a metal ferrule at the hand end (-x), a pointed tip at +x
+// the stick lies along x: the hand end at -x, the tip at +x
 function stick() {
   return once('bulls:muleta-stick', () => {
     const geo = lathe([[0, 0], [0.013, 0.003], [0.017, 0.012], [0.017, 0.03], [0.015, 0.035], [0.015, 0.12], [0.012, 0.14],
