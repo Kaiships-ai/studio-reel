@@ -15,8 +15,7 @@ const bulls = () => { const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'test
 const wordsOf = S => S.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => ({ line: l.id, i, word: w, t0: k * 5 + i * 0.25, t1: k * 5 + i * 0.25 + 0.2 })));
 const LAYERS = readRecipe('ricksclips').recipe.layers;
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
-// what the page does with a sound beat (play.js resolveBeatFrame + __cues): the word's frame plus the offset, in seconds
-const engineCues = (B, words) => B.data.flatMap(A => A.beats).filter(b => b.do === 'sound' || b.sound).map(b => {
+const cuesPlayJsWrites = (B, words) => B.data.flatMap(A => A.beats).filter(b => b.do === 'sound' || b.sound).map(b => {
   if (typeof b.f === 'number') return { t: b.f / 30, name: b.name };
   const w = words.filter(x => x.line === b.line && norm(x.word) === norm(b.on))[(b.nth || 1) - 1];
   return { t: (Math.round(w.t0 * 30) + (b.offset ?? -2)) / 30, name: b.sound || b.name };
@@ -31,13 +30,13 @@ test('the bulls film: each cue sits on its action word or the stressed word, its
   assert.equal(by['L09 red'], 'ding+sparkle');
   assert.equal(B.cues.filter(r => r.line === 'L06').length, 2, 'both swings of L06 sound');
   for (const A of B.data) for (const b of A.beats.filter(q => q.do === 'fire')) assert.ok(A.make[b.who], `${b.who} fires in an act that builds it`);
-  const R = sfxFaults({ rows: B.cues, cues: engineCues(B, words), words, frames: B.end + 1 });
+  const R = sfxFaults({ rows: B.cues, cues: cuesPlayJsWrites(B, words), words, frames: B.end + 1 });
   assert.deepEqual(R.faults, []);
   assert.ok(R.rows.every(r => r.off === 0));
 });
 
 test('controls: a cue moved off its word, a missing cue and a thin film each fail', () => {
-  const S = bulls(), words = wordsOf(S), B = buildFilm(structuredClone(S), words, 'b', 30, LAYERS), cues = engineCues(B, words), frames = B.end + 1;
+  const S = bulls(), words = wordsOf(S), B = buildFilm(structuredClone(S), words, 'b', 30, LAYERS), cues = cuesPlayJsWrites(B, words), frames = B.end + 1;
   const late = cues.map(c => c.name === 'clunk' ? { ...c, t: c.t + (CUE_SLACK_F + 2) / 30 } : c);
   assert.deepEqual(sfxFaults({ rows: B.cues, cues: late, words, frames }).faults.map(f => f.fault), [`clunk +${CUE_SLACK_F + 2} frames off its word`]);
   assert.deepEqual(sfxFaults({ rows: B.cues, cues: cues.filter(c => c.name !== 'ding'), words, frames }).faults.map(f => f.fault), ['no ding cue in the film']);

@@ -241,7 +241,6 @@ if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.place
   if (R.warnings.length) console.warn(`[oneline] crowd check, a warning (the render goes on):\n  ${R.warnings.join('\n  ')}`);
 });
 
-// ---- sound cues (acting layer): the beats' sounds as the engine places them, checked against their words
 if (B.cues) {
   stage('cues', () => {
     node([path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), '--film', rel, '--cues', path.join(FILM, 'audio/cues.json')]);

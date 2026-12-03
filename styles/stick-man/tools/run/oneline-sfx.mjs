@@ -1,7 +1,3 @@
-// Sound and small effects that go with a line's action (S4 step 4): the line's action words and its acting feeling
-// (oneline-acting.mjs) pick a sound from the kit library and, for a few, a small effect; both are beats on the word,
-// in the act's own beat list. The engine turns a beat's sound into a cue (play.js __cues), shot.mjs --cues writes
-// audio/cues.json and mix.py places it. sfxFaults checks the written cues against the words and rick's density.
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { feelingOf, emphasisOrMiddleWord } from './oneline-acting.mjs';
