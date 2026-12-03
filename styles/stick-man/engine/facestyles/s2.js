@@ -450,7 +450,7 @@ function face6(g, F, blink, t, o, T) {
   if (AG && P.eyeA > 0.01) ageInk(g, AG, { ey, dx, rx: F.rx, ry: F.ry, browY: ey + bh0 - P.cut + Math.max(0, arch, lL, lR) + th, my, k });
   if (P.eyeA > 0.01) { sweat(g, clamp(X.sw || 0), k); if (on('sw2')) { sweat(g, 1, k, -0.205, 0); sweat(g, 0.8, k, 0.232, -0.118); } }
   const mx = F.mx || 0, mY = my + P.mUp;
-  const own = !(F.talk?.open > 0.06) && Object.keys(MOUTHS).find(on);
+  const own = !(F.talk?.open > 0.06 || (F.talk?.env || 0) > 0.5) && Object.keys(MOUTHS).find(on);
   if (AG && !own && ageMouth(g, AG, F, { mx, my: mY, k, t, draw: () => mouth4(g, Fm, t, mY, k, glp) })) { /* a toddler's or a teen's own mouth */ }
   else if (own) MOUTHS[own](g, F, mx, mY, k, t);
   else if (on('mKiss')) kissMouth(g, mx + 0.03 * clamp(F.gx || 0, -1, 1), mY, k, (F.gx || 0) < -0.1 ? -1 : 1);

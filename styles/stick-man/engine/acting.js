@@ -358,7 +358,9 @@ export function visemeTrack(words, fps, lines, { relax = false } = {}) {
     return Object.fromEntries(['open', 'wide', 'round', 'teeth'].map(k => [k, (p[k] || 0) + ((q[k] || 0) - (p[k] || 0)) * u]));
   };
   const f0 = keys[0].f - 2, f1 = keys[keys.length - 1].f + 2;
-  const off = f => Math.min(...ws.map(w => Math.max(0, w.t0 * fps - 1 - f, f - (w.t1 * fps - 1))));
+  const runs = [];
+  for (const w of ws) { const a = w.t0 * fps - 1, b = w.t1 * fps - 1, r = runs.at(-1); if (r && a - r[1] < 2 * RELAX_RAMP) r[1] = Math.max(r[1], b); else runs.push([a, b]); }
+  const off = f => Math.min(...runs.map(([a, b]) => Math.max(0, a - f, f - b)));
   return f => {
     if (f < f0 - (relax ? RELAX_RAMP : 0) || f > f1 + (relax ? RELAX_RAMP : 0)) return null;
     const a = raw(f - 0.5), b = raw(f), c = raw(f + 0.5), v = Object.fromEntries(Object.keys(b).map(k => [k, 0.25 * a[k] + 0.5 * b[k] + 0.25 * c[k]]));
