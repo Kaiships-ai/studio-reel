@@ -104,6 +104,7 @@ export function readHeroes(file, plan) {
   return { lines: H.lines, items: H.items };
 }
 
+export const REF_READS = 16;
 export const REF_SYSTEM = 'You check reference photos for a prop maker. Answer with one JSON object only.';
 const COLOURS = new Set('red blue green yellow pink orange purple violet black white grey gray brown gold golden silver lilac navy'.split(' '));
 const coloursOf = thing => String(thing).toLowerCase().split(/[^a-z]+/).filter(w => COLOURS.has(w));
@@ -125,7 +126,7 @@ export async function fetchRefs(FILM, lines, { fetcher, ask, plan = null } = {})
     if (fs.existsSync(out)) continue;
     let f = { error: 'no ref words' }; const reads = [];
     const first = plan?.lines.find(l => lines[l.id]?.thing === thing), where = (plan?.places || []).find(p => p.id === first?.world)?.what;
-    const vet = async (file, title) => { const r = await ask([img(file), { type: 'text', text: refAsk(thing, coloursOf(thing), where) }], REF_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
+    const vet = async (file, title) => { if (reads.length >= REF_READS) return false; const r = await ask([img(file), { type: 'text', text: refAsk(thing, coloursOf(thing), where) }], REF_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
       reads.push({ title, shows: r.shows ?? null, why: r.why ?? r.error, cost_usd: r.cost_usd ?? 0 }); return r.shows === 'yes'; };
     for (const q of refQueries(thing, ref)) if ((f = await fetchRef(q, out, { colours: true, vet, ...(fetcher ? { fetcher } : {}) })).url) break;
     log[thing] = { q: f.q ?? null, url: f.url ?? null, ...(f.error ? { error: f.error } : {}), reads };
