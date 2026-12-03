@@ -1,9 +1,104 @@
 {
- "comments": "6e361dfa8f11c225",
+ "comments": "da7af98b402b8e95",
  "by": "pstack:comment-sicko",
- "session": "comment-sicko-6e361dfa8f11c225-s4-props",
+ "session": "comment-sicko-da7af98b402b8e95-s4-props",
  "findings": [],
  "keep": [
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "A bullfighter's capote held open by its collar: the big cape of the first act, magenta-pink silk outside and a gold",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "lining inside. The gold faces the camera; the cloth gathers at the collar, opens toward a rounded hem, and both edges",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "turn back over the gold so the pink outside shows down each side, wider toward the hem (the pink flaring round the gold in the",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "reference). A pink collar band (the esclavina) lies over the top. Both faces are painted (weave, folds' shade, a",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "stitched hem); the same strokes in grey are the height map. Same contract as built.js BUILT: Blender metres, origin",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "bottom centre, front to -y, three axes inside (y up, the gold face to +z).",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "the cloth: u across, t down. A row's half arc opens from the collar to the hem; past `flat` it turns over a tight bend",
+   "why": "u/t convention, flap placement and the no-intersection invariant of the cloth geometry"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "and lies back across the gold, so the outside shows as a flap down each side, widest at the hem (the left wider than",
+   "why": "u/t convention, flap placement and the no-intersection invariant of the cloth geometry"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "the right). The folds and the belly follow the final x, so a flap rides its panel at the bend's depth, never through it",
+   "why": "u/t convention, flap placement and the no-intersection invariant of the cloth geometry"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "A bullfighter's muleta: a half disc of red serge folded in two over its short wooden stick, so the fold wraps the stick",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "as a soft roll and two layers of cloth hang under it, the back one showing past the front at the hem's sides. The hem",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "is rounded, longest in the middle; the stick's grip shows past the cloth at the hand end and its pointed tip at the",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "other. The red is the bullring's own (#b23a2a, sampled from the film's ring palette), painted with the weave, the folds'",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "shade and a stitched hem; the same strokes in grey are the height map. Same contract as built.js BUILT: Blender metres,",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "origin bottom centre, front to -y, three axes inside (y up, the face to +z).",
+   "why": "module contract: what the prop depicts, how it is painted and the shared coordinate contract with built.js"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "one hanging layer: u across, t down. The top edge gathered along the stick, the width opening toward the hem, each",
+   "why": "u/t convention, back-layer relation and the invariant that it shows only at the sides"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "column longest in the middle (the half disc's rounded edge); `back` sits behind, a little wider and shorter, its",
+   "why": "u/t convention, back-layer relation and the invariant that it shows only at the sides"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "folds in step with the front, so it shows past the front layer at the sides only, never through it or under the hem",
+   "why": "u/t convention, back-layer relation and the invariant that it shows only at the sides"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "the stick lies along x: the hand end at -x, the tip at +x",
+   "why": "axis contract: which end is the grip and which the tip"
+  },
   {
    "file": "styles/stick-man/stations/places.mjs",
    "text": "-> { file, url, title, q } or { error }. vet(file, title) -> true keeps a photo: then each search's first `tries` hits are",
@@ -108,6 +203,16 @@
    "file": "styles/stick-man/tools/run/oneline-stations.mjs",
    "text": "sets: false leaves the shots' sets out of the order (the place step already gave each place its set).",
    "why": "reason sets can be off: place step already supplies them"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "the kit catalog resolves the prop, asked in a child process (this one may have imported the catalog before the prop was written)",
+   "why": "why a child process: this process may hold a stale catalog import"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "the pantry counts a kept version, asked in a child process: a run imported the kit catalog before its maker wrote the prop",
+   "why": "why a child process: this process may hold a stale catalog import"
   },
   {
    "file": "styles/stick-man/tools/run/oneline-stations.mjs",
