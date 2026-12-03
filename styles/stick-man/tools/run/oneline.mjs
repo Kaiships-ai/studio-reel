@@ -48,6 +48,7 @@ import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } f
 import crypto from 'node:crypto';
 import { loadScript } from './scriptdirector-check.mjs';
 import { resolveLook } from './recipe.mjs';
+import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -239,6 +240,16 @@ if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.place
   const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;
   if (R.warnings.length) console.warn(`[oneline] crowd check, a warning (the render goes on):\n  ${R.warnings.join('\n  ')}`);
 });
+
+// ---- sound cues (acting layer): the beats' sounds as the engine places them, checked against their words
+if (B.cues) {
+  stage('cues', () => {
+    node([path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), '--film', rel, '--cues', path.join(FILM, 'audio/cues.json')]);
+    const R = sfxFaults({ rows: B.cues, cues: JSON.parse(fs.readFileSync(path.join(FILM, 'audio/cues.json'), 'utf8')), words, frames: B.end + 1 });
+    LOG.sfx = { per_min: R.perMin, floor: FLOOR_PER_MIN, rows: R.rows, faults: R.faults };
+  });
+  if (LOG.sfx.faults.length) { LOG.stopped = 'sound cues'; save(); console.error(`[oneline] stopped before render: the sound cue check failed${LOG.sfx.faults.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
+}
 
 // ---- music bed by mood, mix
 stage('music', () => py([path.join(HERE, 'bed.py'), String((B.end + 1) / 30 + 0.5), plan.mood, path.join(FILM, 'audio/bed.wav')]));

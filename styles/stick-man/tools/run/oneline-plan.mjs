@@ -23,6 +23,7 @@ import { flyCam } from '#kit/camera/flight.js';
 import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
+import { lineCues, whipCue } from './oneline-sfx.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -242,7 +243,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const heroes = [];   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
   const ws = {};   // world layer: per world { blackoutF, lightF, win }; the lead starts each world at x 0
   const { lines: LF, end } = lineFrames(plan, words, fps);
-  const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [], acted = [], actBeats = [];
+  const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [], acted = [], actBeats = [], cueRows = [], fxMake = {};
   let blackoutF = null, lightF = null, win = null, winFrom = 0;
   const placed = [];   // [kind, x, y, yaw, line]: each promised prop, beside the lead, alternate sides
   let prevW = null;
@@ -259,6 +260,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     else if (AL) {
       const { row, beats, clipStart } = act;
       key.takeover = TAKEOVER; acted.push(row); actBeats.push(...beats);
+      const cue = lineCues(l, words, fps); cueRows.push(...cue.rows); actBeats.push(...cue.beats); fxMake[l.id] = cue.make;
       if (move || row.clip === action) row.clip = null;
       else if (clipStart - a < 12) key.clip = row.clip;
       else anim.push({ f: Math.min(clipStart, b - 12), clip: row.clip, body: 'adult', pos: [r2(pos.x), pos.y], ...(key.yaw ? { yaw: key.yaw } : {}), takeover: TAKEOVER });
@@ -407,7 +409,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
       lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
-      anim: swapped({ you: an, ...extras(A).anim }), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : [])], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };
+      anim: swapped({ you: an, ...extras(A).anim }), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...(AL && i && BL && !join ? [whipCue(A.frames[0])] : [])], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])) }, direct: cams(A) };
   };
   const talkOf = A => plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => talkBeats(l, words, Object.keys(extras(A).cast)));
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
@@ -540,7 +542,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const ambience = { amb: OUT.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(kitOf(A.state) ?? PW[A.state].time) ? 'street_day' : 'tension', dayish(kitOf(A.state) ?? PW[A.state].time) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
   // the acts' data for tests and the layers (not part of the output: a plan with no layer writes what it wrote before)
   const data = OUT.map(outData);
-  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(AL ? { acting: acted, talk: talkFaults(plan.lines, words, data.flatMap(d => d.beats), fps) } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: data, enumerable: false });
+  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(AL ? { acting: acted, cues: cueRows, talk: talkFaults(plan.lines, words, data.flatMap(d => d.beats), fps) } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: data, enumerable: false });
 }
 // cast layer (pantry): the role of each person (the lead's from the line, the others in turn), then the first look of the role
 // (else of everyman, then neighbour) whose every pair the fits table holds usable: the adult face, each garment, each clip the
