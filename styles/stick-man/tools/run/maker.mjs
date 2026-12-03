@@ -1,7 +1,6 @@
-// A headless maker (`claude -p` running a skill that builds into this checkout) can change files and run tools, never
-// publish: no GitHub login (no token in its env, an empty gh config; `gh auth token` still reads the keychain, so gh is denied as a tool too) and every push to GitHub rewritten to a URL git
-// cannot reach, set in its env so it holds for any git or gh it starts, whatever path it calls them by (PR #288 was
-// opened and merged by a maker told "no PR"). Permissions: acceptEdits with the tools a maker needs, not bypassPermissions.
+// A headless maker (`claude -p` running a skill that builds into this checkout) may change files, never publish.
+// acceptEdits with listed tools, never bypassPermissions;
+// `gh auth token` still reads the keychain, so gh is denied as a tool as well as stripped of its env login.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 
 export const NO_PUSH = 'no-push://maker-cannot-publish/';
