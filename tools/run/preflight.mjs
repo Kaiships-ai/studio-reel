@@ -52,7 +52,7 @@ export function facts(root = ROOT) {
   const shell = rev && join(browserDir(), `chromium_headless_shell-${rev}`);
   const checkout = proCheckout();
   return { root: real(root), hooks, hooksTo: hooks ? real(resolve(root, hooks)) : null, links: [link('node_modules'), link('.pixi')], browser: { rev, dir: shell, ok: !!shell && existsSync(shell) }, main: real(mainCheckout()) || mainCheckout(),
-    pro: { checkout, real: real(checkout), ok: existsSync(join(checkout, '.git')), modules: real(join(checkout, 'node_modules')), worktrees: real(proWorktrees()) || proWorktrees(), depsOff: depsOff(root) },
+    pro: { checkout, real: real(checkout), ok: existsSync(join(checkout, '.git')), modules: real(join(checkout, 'node_modules')), worktrees: real(proWorktrees()) || proWorktrees(), depsOff: depsOff(root), noModel: ['kokoro-v1.0.onnx', 'voices-v1.0.bin'].filter(m => !existsSync(join(checkout, 'core/tts', m))) },
     ffmpeg: !!derive({ os: process.platform, arch: arch(), root, cores: 1, exists: existsSync }).tools?.ffmpeg };
 }
 
@@ -71,6 +71,7 @@ export function problems(f, { pro = false, ffmpeg = false } = {}) {
   if (pro && !under(f.pro.worktrees)(f.root)) out.push({ id: 'worktree', what: `${f.root} is not a job worktree under ${f.pro.worktrees}`, fix: 'make a worktree of the head under ~/studio-reel-pro-jobs from ~/studio-reel-pro: never ~/Desktop or ~/stick-sync' });
   if (pro && f.pro.depsOff.length) out.push({ id: 'deps', what: `node_modules does not hold what package-lock.json pins: ${f.pro.depsOff.slice(0, 4).join(', ')}${f.pro.depsOff.length > 4 ? ` (+${f.pro.depsOff.length - 4})` : ''}`, fix: 'in this job worktree: rm -f node_modules && npm ci --omit=dev; never install in or check out ~/studio-reel-pro, other jobs use it' });
   if (pro && ffmpeg && !f.ffmpeg) out.push({ id: 'ffmpeg', what: 'this job runs ffmpeg, which comes only from .pixi (kit/env.mjs), and there is no ffmpeg in .pixi here', fix: `ln -s ${f.pro.checkout}/.pixi .pixi (in this job worktree)` });
+  if (pro && f.pro.noModel?.length) out.push({ id: 'kokoro', what: `the stable checkout has no ${f.pro.noModel.join(', ')} in core/tts: a job's offline voice will fail`, fix: `put the Kokoro model files in ${f.pro.checkout}/core/tts` });
   if (pro && !f.browser.ok) out.push({ id: 'browser', what: f.browser.rev ? `the Chromium build ${f.browser.rev} is not in ${f.browser.dir}` : 'playwright-core is not installed', fix: 'node node_modules/playwright-core/cli.js install chromium-headless-shell' });
   return out;
 }

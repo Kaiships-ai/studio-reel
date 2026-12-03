@@ -154,7 +154,7 @@ test('a stashed or locked task, or one in any other state, shows under a heading
   for (const want of ['STASHED 2', '  j1  gpu', '  j3  light', 'LOCKED 1', '  j2  cpu', 'WEIRD 1', '  j4  gpu']) assert.ok(lines.includes(want), `${want}\n${lines.join('\n')}`);
 });
 
-test('a slot reset leaves the sha and the three links again, nothing from the last job', async () => {
+test('a slot reset leaves the sha and the links again, the model files too, nothing from the last job', async () => {
   const box = tmp(), repo = join(box, 'repo'), slot = join(box, 'gpu-0'), env = noGitEnv();
   const git = (cwd, ...a) => { const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   try {
@@ -165,6 +165,9 @@ test('a slot reset leaves the sha and the three links again, nothing from the la
     const second = git(repo, 'rev-parse', 'HEAD');
     git(repo, 'worktree', 'add', '-q', '--detach', slot, first);
     for (const k of ['films', 'node_modules', '.pixi']) { mkdirSync(join(repo, k)); writeFileSync(join(repo, k, 'keep'), k); symlinkSync(join(repo, k), join(slot, k)); }
+    const ks = ['core/tts/kokoro-v1.0.onnx', 'core/tts/voices-v1.0.bin'];
+    mkdirSync(join(repo, 'core/tts'), { recursive: true }); mkdirSync(join(slot, 'core/tts'), { recursive: true });
+    for (const k of ks) { writeFileSync(join(repo, k), k); symlinkSync(join(repo, k), join(slot, k)); }
     writeFileSync(join(slot, 'a.txt'), 'edited'); writeFileSync(join(slot, 'junk.txt'), 'x'); writeFileSync(join(slot, 'render.log'), 'ignored');
     mkdirSync(join(slot, 'out/deep'), { recursive: true }); writeFileSync(join(git(slot, 'rev-parse', '--absolute-git-dir'), 'index.lock'), '');
     await resetSlot(slot, second);
@@ -173,7 +176,8 @@ test('a slot reset leaves the sha and the three links again, nothing from the la
     assert.equal(readFileSync(join(slot, 'a.txt'), 'utf8'), 'two');
     assert.deepEqual(['junk.txt', 'render.log', 'out'].filter(f => existsSync(join(slot, f))), [], 'untracked and ignored files are gone');
     assert.ok(['films', 'node_modules', '.pixi'].every(k => readlinkSync(join(slot, k)) === join(repo, k) && readFileSync(join(repo, k, 'keep'), 'utf8') === k), 'the links are back, and what they point at is untouched');
-    assert.equal(git(slot, 'status', '--porcelain', '--ignored'), '?? .pixi\n?? films\n?? node_modules', 'nothing else is in the slot');
+    assert.ok(ks.every(k => readlinkSync(join(slot, k)) === join(repo, k) && readFileSync(join(repo, k), 'utf8') === k), 'the model links are back, the models untouched');
+    assert.deepEqual(git(slot, 'status', '--porcelain', '--ignored').split('\n').sort(), ['?? .pixi', '?? core/', '?? films', '?? node_modules'], 'nothing else is in the slot');
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
@@ -208,8 +212,11 @@ test('a slot gets the git-ignored Kokoro model files linked in, so oneline\'s of
     for (const k of ks) writeFileSync(join(repo, k), k);
     linkSlot(repo, slot);
     for (const k of ks) assert.equal(readlinkSync(join(slot, k)), join(repo, k), k);
-    const bare = join(box, 'bare'); mkdirSync(join(bare, 'core/tts'), { recursive: true }); linkSlot(join(box, 'norepo'), bare);
+    const bare = join(box, 'bare'); mkdirSync(bare);
+    assert.deepEqual(linkSlot(join(box, 'norepo'), bare), ks, 'a host with no model reports both');
     assert.ok(ks.every(k => !existsSync(join(bare, k))));
+    mkdirSync(join(box, 'nodir')); assert.deepEqual(linkSlot(repo, join(box, 'nodir')), [], 'a slot with no core/tts gets it made');
+    assert.ok(ks.every(k => readlinkSync(join(box, 'nodir', k)) === join(repo, k)));
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
