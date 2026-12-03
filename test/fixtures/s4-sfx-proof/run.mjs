@@ -12,3 +12,11 @@ node('framecheck', ['styles/stick-man/tools/gates/framecheck.mjs', mp4], 20 * 60
 for (const f of ['oneline.json', 'reel.js', 'reel2.js', 'vo/words.json', 'audio/cues.json', 'audio/levels.txt', 'audio/mix.wav', 'renders/contact.jpg']) if (fs.existsSync(path.join(FILM, f))) fs.copyFileSync(path.join(FILM, f), path.join(OUT, path.basename(f)));
 if (fs.existsSync(mp4)) fs.copyFileSync(mp4, path.join(OUT, 'film.mp4'));
 R.ended = new Date().toISOString(); save();
+if (TAG === 'after' && fs.existsSync(path.join(FILM, 'reel.js'))) {
+  const B = `${FILM}-B`; fs.cpSync(FILM, B, { recursive: true });
+  for (const f of ['reel.js', 'reel2.js']) { const p = path.join(B, f); if (fs.existsSync(p)) fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/"size": 0\.16,/g, '"size": 0.26,')); }
+  const cuts = JSON.parse(fs.readFileSync(path.join(FILM, 'reel.js'), 'utf8').match(/export const CUTS = (\[[^\]]*\])/)[1]), ids = S.lines.map(l => l.id);
+  for (const L of ['L02', 'L05']) { const k = ids.indexOf(L);
+    node(`B ${L}`, ['styles/stick-man/tools/render/shot.mjs', '--film', B, '--frames', `${cuts[k]}-${cuts[k + 1] - 1}`, '--mp4', path.join(OUT, `B-${L}.mp4`), '--w', '720', '--h', '1280'], 20 * 60000); }
+  R.ended = new Date().toISOString(); save();
+}
