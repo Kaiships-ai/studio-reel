@@ -1,0 +1,144 @@
+{
+ "id": "M02-tablecloth",
+ "name": "pink and yellow tablecloth",
+ "cat": "prop",
+ "status": "missing",
+ "why": "every candidate failed its shot check: accepted/bulls-props-air3/M03-tablecloth/tablecloth.built.json/v1 (bulls-props-air3's own piece, not bulls-props-air6's; no shot check yet: render the dailies and judge them), accepted/bulls-props-air4/M02-tablecloth/tablecloth.built.json/v1 (bulls-props-air4's own piece, not bulls-props-air6's; no shot check yet: render the dailies and judge them), accepted/bulls-props-air5/M02-tablecloth/tablecloth.built.json/v1 (bulls-props-air5's own piece, not bulls-props-air6's; no shot check yet: render the dailies and judge them)",
+ "shots": [
+  "SH010",
+  "SH040",
+  "SH050",
+  "SH060",
+  "SH070",
+  "SH120"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/pink-and-yellow-tablecloth_m.jpg",
+  "refs/pink-and-yellow-tablecloth_m.jpg",
+  "refs/pink-and-yellow-tablecloth_m.jpg",
+  "refs/pink-and-yellow-tablecloth_m.jpg",
+  "refs/pink-and-yellow-tablecloth_m.jpg",
+  "refs/pink-and-yellow-tablecloth_m.jpg"
+ ],
+ "size": {
+  "kind": "tablecloth",
+  "cm": [
+   120,
+   180
+  ],
+  "source": "a square tablecloth 120-180 cm a side, held up and waved",
+  "tol": 1.25
+ },
+ "style": {
+  "look": [],
+  "palette": [
+   {
+    "where": "ring-gate (L01 L02)",
+    "colours": [
+     "#efe6d2",
+     "#b23a2a",
+     "#d8b878",
+     "#6d8fb3"
+    ]
+   },
+   {
+    "where": "ring-fence (L03 L04 L05)",
+    "colours": [
+     "#b23a2a",
+     "#7a4a2c",
+     "#efe6d2",
+     "#6d8fb3"
+    ]
+   },
+   {
+    "where": "ring-sand (L06 L07 L08)",
+    "colours": [
+     "#d8b878",
+     "#b23a2a",
+     "#efe6d2",
+     "#6d8fb3"
+    ]
+   },
+   {
+    "where": "plaza-de-toros (L09 L10 L11)",
+    "colours": [
+     "#d9a95b",
+     "#8c2a22",
+     "#e8dcc4",
+     "#5a4632"
+    ]
+   },
+   {
+    "where": "ring-stands (L12)",
+    "colours": [
+     "#efe6d2",
+     "#b23a2a",
+     "#a37a4c",
+     "#6d8fb3"
+    ]
+   }
+  ],
+  "rules": ""
+ },
+ "detail": [],
+ "budget": {
+  "tris": 6000,
+  "fileKB": 400,
+  "from": "styles/stick-man/tools/gates/props.limits.json",
+  "closeUp": null
+ },
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "SH010: undefined",
+    "SH040: undefined",
+    "SH050: undefined",
+    "SH060: undefined",
+    "SH070: undefined",
+    "SH120: undefined"
+   ],
+   "frame": "720x1280, the shot's camera, the real figure beside the asset"
+  },
+  "object": {
+   "refs": [
+    "refs/pink-and-yellow-tablecloth_m.jpg",
+    "refs/pink-and-yellow-tablecloth_m.jpg",
+    "refs/pink-and-yellow-tablecloth_m.jpg",
+    "refs/pink-and-yellow-tablecloth_m.jpg",
+    "refs/pink-and-yellow-tablecloth_m.jpg",
+    "refs/pink-and-yellow-tablecloth_m.jpg"
+   ],
+   "judges": 3,
+   "colourBox": null,
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  },
+  "look": {
+   "anchors": "an item Kai passed and one he rated worse (accept.mjs --look-anchors)",
+   "rule": "not beaten by the passed anchor and beats the worse one, over both orders"
+  },
+  "height": {
+   "cm": [
+    120,
+    180
+   ],
+   "pass": [
+    96,
+    225
+   ],
+   "tol": 1.25
+  },
+  "fits": null,
+  "catalog": [
+   "test/unit/stick-props-catalog.test.mjs (height class, pivot, base colour, budget) once imported"
+  ],
+  "measures": []
+ }
+}
