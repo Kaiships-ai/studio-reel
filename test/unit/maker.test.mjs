@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { makerEnv, makerArgs, unguardedSpawns, NO_PUSH } from '../../styles/stick-man/tools/run/maker.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const NO_LOGIN = /gh auth login|set the GH_TOKEN environment variable/;
 const clean = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 
 test('a maker cannot push: every GitHub push URL is rewritten to one git cannot reach (control: the env makers ran with before)', () => {
@@ -21,8 +22,8 @@ test('a maker cannot push: every GitHub push URL is rewritten to one git cannot 
 
 test('a maker has no GitHub login: gh finds no token for a call (control: a token in the env gh sends)', { skip: spawnSync('gh', ['--version']).status !== 0 && 'no gh here' }, () => {
   const env = { ...clean(), GH_TOKEN: 'ghp_fake' }, call = e => spawnSync('gh', ['api', 'user'], { env: e, encoding: 'utf8', timeout: 20000 });
-  assert.doesNotMatch(call(env).stderr, /gh auth login/, 'control');
-  const m = call(makerEnv(env)); assert.notEqual(m.status, 0); assert.match(m.stderr, /gh auth login/);
+  assert.doesNotMatch(call(env).stderr, NO_LOGIN, 'control');
+  const m = call(makerEnv(env)); assert.notEqual(m.status, 0); assert.match(m.stderr, NO_LOGIN);
 });
 
 test('every headless maker spawn goes through makerArgs and makerEnv, never bypassPermissions (control: the spawn PR #288 came from)', () => {
