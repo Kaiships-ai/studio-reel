@@ -1,0 +1,201 @@
+{
+ "v": 2,
+ "id": "accepted/bulls-props-air6/M04-capote/capote.built.json/v1",
+ "state": "PASS",
+ "film": "bulls-props-air6",
+ "sheet": "M04-capote",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/spec.json",
+  "sha256": "e53785fc9464b85f70d672539c8edbb4cf37ea4131170d0353fcee904293455d"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/asset/capote.built.json",
+  "sha256": "436d9d8528cf0484f3d15741aea4b60dc20eb1847e9171d3e168169727b6a80f",
+  "built": "bulls/capote"
+ },
+ "source": null,
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/frame.jpg",
+  "sha256": "5fe1364cc693021077a44719f0bf2aa60d3f4c5483a2245881ca49bdcc4f533f"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/dailies/close.jpg",
+   "sha256": "8b87feb1361a11922c89c6d1f3a61acd2b6061e7b430e95200457b63d2a8fa4c"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/dailies/still-0.jpg",
+   "sha256": "7d7ddea6d49926390aee520327ecbad41e5bc5502e0536bcac989522314f0a1e"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/dailies/still-119.jpg",
+   "sha256": "3fc1d2779d75f6cd4ee1be96481011d38618662f53bd07c67b1771e226bc8ca4"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/dailies/still-60.jpg",
+   "sha256": "5fe1364cc693021077a44719f0bf2aa60d3f4c5483a2245881ca49bdcc4f533f"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/dailies/strip.jpg",
+   "sha256": "a91bb1e23e423c88bc3b8c9017651942c8a95844f5e1d6de6e4900aee0390a6f"
+  }
+ ],
+ "doctor": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/dailies/doctor.json",
+  "sha256": "ce16846e9afab4f8effe9b313d73706d39fbd77fc7304a3c27f5daeadda7ed5f"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/refs/pink-and-gold-capote_m.jpg",
+   "sha256": "9fb9e16553df2184279b3cbb9014ba5ba5058f376502030e2a1cad4cbcac58a2"
+  }
+ ],
+ "gltf": {
+  "size": [
+   1.2193,
+   1.11,
+   0.1809
+  ],
+  "height": 1.11,
+  "tris": 3576,
+  "bytes": null,
+  "missing": [],
+  "external": [],
+  "built": "bulls/capote",
+  "geometry": "e5e0f42b9667dfb619ebb1085934de2f7c95221c7317f1f6cf9eb59e11d12d57"
+ },
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "436d9d8528cf0484f3d15741aea4b60dc20eb1847e9171d3e168169727b6a80f",
+    "source": "kit/props/built.js",
+    "author": null,
+    "from": "code-built: every map a kit canvas"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "PASS",
+   "value": 111,
+   "want": [
+    80,
+    162.5
+   ]
+  },
+  {
+   "name": "triangles",
+   "state": "PASS",
+   "value": 3576,
+   "want": "<= 6000"
+  },
+  {
+   "name": "file",
+   "state": "N/A",
+   "value": null,
+   "want": "a code-built prop: the kit loads it from code, no file"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "films/bulls-props-air6/stations/dailies/M04-capote/still-60.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills, assetdoctor PASS",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:e40d2c54-47d7-4c0d-9d50-514ce209c271",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a flared, draped cape with a gold/yellow inner face, a magenta-pink outer lining and a pink collar band at the top. This matches the capote held open by the bullfighter in R, which is magenta outside and yellow-gold inside.",
+    "colour": "X is magenta-pink and golden yellow, the same two colour families as the capote in R (pink outer, yellow-gold inner).",
+    "pattern": "R's capote has a pink exterior, a gold interior and a draped cape shape with a collar. X has the pink edges and collar, the gold centre and soft draped folds. The small lettering in R is not needed.",
+    "size": "In W the capote stands roughly knee-to-waist height next to the 1.75 m stick figures, about 0.9-1.1 m tall and similar in width. That is close to a real capote at about 1.1 m held open, and similar to the capote beside the bullfighter in R.",
+    "era": "The capote is a plain cloth cape with no anachronistic elements. It fits a modern bullfight as in R."
+   },
+   "refSha256": "9fb9e16553df2184279b3cbb9014ba5ba5058f376502030e2a1cad4cbcac58a2",
+   "frameSha256": "8b87feb1361a11922c89c6d1f3a61acd2b6061e7b430e95200457b63d2a8fa4c",
+   "wideSha256": "a91bb1e23e423c88bc3b8c9017651942c8a95844f5e1d6de6e4900aee0390a6f"
+  },
+  {
+   "judge": "sonnet:bb888d57-c126-4747-a72d-9675137d9303",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a draped cape, flared and hanging in folds, with a magenta/pink outer side and collar and a yellow-gold inner face. In R the torero holds a capote with the same pink exterior and gold/yellow lining. It reads as a bullfighter's capote.",
+    "colour": "X is magenta-pink with a golden-yellow interior. R's capote is pink/magenta on the outside with a golden-yellow lining. The colour families match.",
+    "pattern": "The main features in R are the pink outer fabric, the gold/yellow lining and the wide flowing cape shape with a collar at the top. X has the pink edges and collar, the gold panel and the flared draped form. A simpler cape without the small name text is fine.",
+    "size": "In W the capote stands beside figures about 1.75 m tall. It reaches roughly knee to mid-thigh height of the figures and is about as wide as a figure's body height fraction, which gives about 1 m. That matches a real capote held open (100-130 cm) and the one in R.",
+    "era": "X is a plain pink and gold cape with no anachronistic elements. The bullfighting capote looks the same today as in R, so it fits a modern setting."
+   },
+   "refSha256": "9fb9e16553df2184279b3cbb9014ba5ba5058f376502030e2a1cad4cbcac58a2",
+   "frameSha256": "8b87feb1361a11922c89c6d1f3a61acd2b6061e7b430e95200457b63d2a8fa4c",
+   "wideSha256": "a91bb1e23e423c88bc3b8c9017651942c8a95844f5e1d6de6e4900aee0390a6f"
+  },
+  {
+   "judge": "sonnet:00df5d5e-4dd6-4d35-93f0-f7771fe5e430",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a flared, draped cape with a pink collar band at the top, a gold/yellow inner face and pink edges/lining. It looks like a bullfighter's capote, the same kind of thing as the pink and yellow cape held by the matador in R.",
+    "colour": "X is magenta pink and golden yellow, the same two colour families as the capote in R (pink outside, yellow/gold inside).",
+    "pattern": "The main features of the capote in R are the magenta pink outer fabric, the gold/yellow lining and the draped, flowing shape. X has all of them: pink collar and edges, gold interior, and folds in the fabric. The text on R's cape is a small detail and is not needed.",
+    "size": "In W the capote stands roughly waist-high to the 1.75 m stick figures, perhaps 0.9-1.1 m tall, and about as wide as one figure. That fits a real capote of about 1.1 m and the one in R.",
+    "era": "X is a traditional bullfighting cape with no modern or anachronistic elements. R is a present-day bullring. It fits 'modern'."
+   },
+   "refSha256": "9fb9e16553df2184279b3cbb9014ba5ba5058f376502030e2a1cad4cbcac58a2",
+   "frameSha256": "8b87feb1361a11922c89c6d1f3a61acd2b6061e7b430e95200457b63d2a8fa4c",
+   "wideSha256": "a91bb1e23e423c88bc3b8c9017651942c8a95844f5e1d6de6e4900aee0390a6f"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-03T18:17:15.508Z"
+}

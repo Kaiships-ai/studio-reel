@@ -1,0 +1,221 @@
+{
+ "v": 2,
+ "id": "accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1",
+ "state": "PASS",
+ "film": "bulls-props-air6",
+ "sheet": "M02-tablecloth",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/spec.json",
+  "sha256": "8b3a5c2af8f320d79d371ff3d8269086cc2065e68dc066a7b35c6405b416fcb6"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/asset/tablecloth.built.json",
+  "sha256": "cdf8b33dba72aee88dc1b96b9253fe4aeac795087279c9f1115bf87ac7a23ca1",
+  "built": "bulls/tablecloth"
+ },
+ "source": null,
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/frame.jpg",
+  "sha256": "2a9a6de3c42aa6791c12936a86a14e174538a9668601cef4c6ad938517419c8f"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/dailies/close.jpg",
+   "sha256": "4f42266ec2244a3833f4877746333f9fc08eb31070e1c6b9f54542632b69350c"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/dailies/still-0.jpg",
+   "sha256": "bad589cd74a7ffde6b7fd75b4011006c69d465c43b1097a58ab0ca9c3c58d47d"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/dailies/still-119.jpg",
+   "sha256": "a015018c50dbef0b12af835e2d2368e22c13423df3fd0f436cf17d815ad48802"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/dailies/still-60.jpg",
+   "sha256": "2a9a6de3c42aa6791c12936a86a14e174538a9668601cef4c6ad938517419c8f"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/dailies/strip.jpg",
+   "sha256": "7ed2f892a065cca485a9808dd09a1c4bde961d4ac06f7401dc113d52fe297271"
+  }
+ ],
+ "doctor": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/dailies/doctor.json",
+  "sha256": "39c4b3f7b7935942b8b3d15a0ef8a9ad361a1f1c3d480a656478c3d5f68548ed"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/refs/pink-and-yellow-tablecloth_m.jpg",
+   "sha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/refs/pink-and-yellow-tablecloth_m.jpg",
+   "sha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/refs/pink-and-yellow-tablecloth_m.jpg",
+   "sha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/refs/pink-and-yellow-tablecloth_m.jpg",
+   "sha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/refs/pink-and-yellow-tablecloth_m.jpg",
+   "sha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M02-tablecloth/tablecloth.built.json/v1/refs/pink-and-yellow-tablecloth_m.jpg",
+   "sha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b"
+  }
+ ],
+ "gltf": {
+  "size": [
+   1.4,
+   1.4719,
+   0.2072
+  ],
+  "height": 1.4719,
+  "tris": 2160,
+  "bytes": null,
+  "missing": [],
+  "external": [],
+  "built": "bulls/tablecloth",
+  "geometry": "2c54dedbb77ca752dc49e09317e904095922612cdc08ab7f15208f9c0094612f"
+ },
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "cdf8b33dba72aee88dc1b96b9253fe4aeac795087279c9f1115bf87ac7a23ca1",
+    "source": "kit/props/built.js",
+    "author": null,
+    "from": "code-built: every map a kit canvas"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "PASS",
+   "value": 147.2,
+   "want": [
+    96,
+    225
+   ]
+  },
+  {
+   "name": "triangles",
+   "state": "PASS",
+   "value": 2160,
+   "want": "<= 6000"
+  },
+  {
+   "name": "file",
+   "state": "N/A",
+   "value": null,
+   "want": "a code-built prop: the kit loads it from code, no file"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "films/bulls-props-air6/stations/dailies/M02-tablecloth/still-60.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills, assetdoctor PASS",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:d1de45b6-028f-434a-b2b7-acd524fa563f",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a square piece of cloth with gathered folds and stitched hems, hanging upright with a gingham check print. It reads as a tablecloth or cloth sheet.",
+    "colour": "X is pink/red and yellow checks, matching the pink and yellow named in the order. Image R shows no clear pink and yellow tablecloth, but the order name is satisfied by X.",
+    "pattern": "X has a bold gingham check of pink, red and yellow squares across the whole cloth, with stitched edges. This is the expected check pattern for a pink and yellow tablecloth.",
+    "size": "In W the cloth is held up beside the stick figures. It is roughly chest to shoulder height and about as wide as it is tall, so about 1.2-1.5 m a side. That fits a 120-180 cm square tablecloth held up.",
+    "era": "A plain gingham cloth with simple hems has no features tied to any period and nothing anachronistic. It fits a modern setting."
+   },
+   "refSha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b",
+   "frameSha256": "4f42266ec2244a3833f4877746333f9fc08eb31070e1c6b9f54542632b69350c",
+   "wideSha256": "7ed2f892a065cca485a9808dd09a1c4bde961d4ac06f7401dc113d52fe297271"
+  },
+  {
+   "judge": "sonnet:3c52ba3c-5031-4b45-8dfe-9785f942791f",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a square sheet of cloth with a gingham check pattern, hanging with soft folds and stitched edges. It reads as a tablecloth or cloth sheet.",
+    "colour": "X is checked in pink/red and yellow squares. Pink and yellow are the main colours, matching the order name.",
+    "pattern": "X has a bold pink and yellow gingham check across the whole cloth, with darker red overlap squares and a hemmed edge. The check pattern and the two colours are the main features and they are present.",
+    "size": "In W, the cloth is held between the two stick figures. It reaches roughly from their knees or waist to chest height and is about as wide as a figure is tall. That is about 1.2-1.5 m a side, which fits a 120-180 cm tablecloth.",
+    "era": "A plain gingham cloth has no modern or old-fashioned markers. Nothing in it is out of its time."
+   },
+   "refSha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b",
+   "frameSha256": "4f42266ec2244a3833f4877746333f9fc08eb31070e1c6b9f54542632b69350c",
+   "wideSha256": "7ed2f892a065cca485a9808dd09a1c4bde961d4ac06f7401dc113d52fe297271"
+  },
+  {
+   "judge": "sonnet:65568dc5-7650-443a-86fb-971292cd1734",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a square sheet of fabric hanging in soft folds with stitched hems, covered in a pink/red and yellow checked pattern. It reads as a tablecloth.",
+    "colour": "The cloth is pink and red with yellow squares. This matches the pink and yellow of the tablecloth named in the order.",
+    "pattern": "The cloth has a large gingham-style check of alternating pink, red and yellow squares, with a hemmed edge. This is the main identifying feature of a pink and yellow tablecloth.",
+    "size": "In W the cloth is held up beside the 1.75 m stick figures. It is about 80% of their height and about as wide as it is tall, so roughly 1.4-1.5 m a side. That fits a 120-180 cm square tablecloth.",
+    "era": "A plain checked fabric cloth has no anachronistic elements and suits a modern setting."
+   },
+   "refSha256": "d10fc01195714bc0d3a3be256562082c4199e2103d1995459ad88f82fa11228b",
+   "frameSha256": "4f42266ec2244a3833f4877746333f9fc08eb31070e1c6b9f54542632b69350c",
+   "wideSha256": "7ed2f892a065cca485a9808dd09a1c4bde961d4ac06f7401dc113d52fe297271"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-03T18:16:55.359Z"
+}

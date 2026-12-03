@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { inPantry, staticState, runStations, stationBoard, bibleText, machine, draftPlan } from '../../styles/stick-man/tools/run/oneline-stations.mjs';
+import { inKit, inPantry, staticState, runStations, stationBoard, bibleText, machine, draftPlan } from '../../styles/stick-man/tools/run/oneline-stations.mjs';
 import { png } from './stick-stations-fixture.mjs';
 
 const KEYS = ['station', 'start', 'end', 's', 'machine', 'usd', 'tokens', 'state', 'manual_fixes'];
@@ -107,4 +107,9 @@ test('the pantry count runs in a fresh process: a kept row the repo holds counts
   assert.ok(kept, 'the repo pantry holds an accepted row');
   assert.equal(inPantry(kept.id), true);
   assert.equal(inPantry('accepted/no-film/M01-nothing/nothing.built.json/v1'), false);
+});
+
+test('a prop the kit already has is not made again: the catalog is asked in a fresh process (the air6 run skipped all four makers)', () => {
+  assert.equal(inKit('bulls/tablecloth'), true); assert.equal(inKit('bulls/capote'), true);
+  assert.equal(inKit('freeze/pigeon'), false);
 });
