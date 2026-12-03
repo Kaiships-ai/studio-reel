@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { slowIn, MOVE_T, idleBeats, idleGap, phonemes, visemeTrack, faceStateAt, exprAccent, FACE_T, TAKE_T } from '../../styles/stick-man/engine/acting.js';
+import { restOpen, TALK_RELAX } from '../../styles/stick-man/engine/faces.js';
 
 test('slowIn: 7 % of the travel in the first eighth, half at the middle, monotone', () => {
   assert.ok(Math.abs(slowIn(1 / 8) - 0.07) < 0.01);
@@ -80,4 +81,18 @@ test('on a cut the new face is already there (no change carried over from the la
   const track = [{ f: -1e9, expr: 'laugh' }, { f: 100, expr: 'shock', cut: true }];
   const s = faceStateAt(track, 101, 7);
   assert.equal(s.a, 'shock'); assert.equal(s.u, 1);
+});
+
+test('talkMix viseme: on a word the face\'s own open mouth gives way to the visemes, off the words it comes back; without relax the track is as before', () => {
+  const words = [{ line: 'l01', i: 0, word: 'Hey,', t0: 1.0, t1: 1.3 }, { line: 'l01', i: 1, word: 'picnic', t0: 1.4, t1: 1.9 }, { line: 'l02', i: 0, word: 'boy!', t0: 3.0, t1: 3.4 }];
+  const plain = visemeTrack(words, 30, ['l01']), relax = visemeTrack(words, 30, ['l01'], { relax: true });
+  assert.ok(!('env' in plain(45)));
+  assert.equal(relax(45).env, 1);
+  assert.equal(relax(45).open, plain(45).open);
+  assert.equal(relax(80), null, 'l02 is not this speaker\'s');
+  assert.ok(relax(59).env > 0 && relax(59).env < 1, 'eased off the word');
+  const X = { mOpen: 1.1 };
+  assert.equal(restOpen({ talk: null }, X), 1.1);
+  assert.equal(restOpen({ talk: { open: 0, env: 1 } }, X), 1.1 * (1 - TALK_RELAX));
+  assert.deepEqual(visemeTrack(words, 30, [{ line: 'l01', from: 1, to: 1 }])(32), null, 'a part: only its own words move the mouth');
 });
