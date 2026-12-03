@@ -1,5 +1,5 @@
 {
-  "comments": "7c84ff32baa23cb3",
+  "comments": "ac562e39392983da",
   "by": "pstack:comment-sicko",
   "session": "tablecloth-sicko",
   "findings": [],
@@ -63,11 +63,6 @@
       "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
       "text": "t: 0 at the top edge, 1 at the hem",
       "why": "the 0.5 - y/H flip is not self-evident; names the unit of t"
-    },
-    {
-      "file": "styles/stick-man/kit/props/sizes.js",
-      "text": "a vehicle points +x, the saddle and rack sit behind the middle",
-      "why": "pre-existing comment, back on freeze/bicycle where it states the +x front convention for a vehicle"
     }
   ]
 }
