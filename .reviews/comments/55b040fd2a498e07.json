@@ -1,5 +1,5 @@
 {
- "comments": "3d8a6a31fbccb0d2",
+ "comments": "55b040fd2a498e07",
  "by": "pstack:comment-sicko",
  "session": "s4-lipsync-sicko",
  "findings": [],
@@ -8,6 +8,11 @@
    "file": "styles/stick-man/engine/verbs.js",
    "text": "a say is a line id (all its words) or { line, from, to } (its words i from..to, one speaker's part of the line)",
    "why": "contract of the exported saidIn helper: the two shapes a say may take and what from/to index; not obvious from the call sites"
+  },
+  {
+   "file": "styles/stick-man/engine/verbs.js",
+   "text": "mouth opens on each spoken word of a line, or of its words [from, to] (one speaker's part), from words.json; a small head dip on each",
+   "why": "contract of the talk beat verb: what a line or p.words selects and what it drives; the claim now matches the code (head dip on every opened word)"
   }
  ]
 }
