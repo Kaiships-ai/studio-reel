@@ -10,8 +10,6 @@ const RECIPES = path.join(ROOT, 'styles/stick-man/recipes');
 const T = env().tools, skip = !(T?.ffmpeg && T?.ffprobe) && 'needs ffmpeg (pixi run studio install)';
 const RICKS = ['rick:a', 'rick:b', 'rick:c'];
 
-// a judge that ranks by a known ladder: R's own half 0, another rick clip 1, a degraded half `deg`, bare 3, v1 `v1`;
-// on a null pair (one clip at two shifts) it takes the earlier row when `early(R, clip, offset)` says so
 const at = row => Number(row.slice(row.lastIndexOf('@') + 1)), clip = row => row.slice(0, row.lastIndexOf('@'));
 const level = (row, R, { v1, deg }) => {
   const c = clip(row);

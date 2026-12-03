@@ -621,8 +621,6 @@ function placeHero(l, at, wo, heroes) {
 export const HERO_MCU = { d: 2.5, lens: 35, z: 1.3, aimZ: 1.32 };
 // clips whose head leaves an MCU (a jump, a startle back): framed from 3.4 m (round 3: a jump filled the frame with the hat)
 export const HERO_BIG = new Set(['Act_Jump_Once', 'React_Startle_Once']);
-// the insert keeps the lead in frame: a prop alone reads as an empty set. A hero far from the lead turns the camera toward the
-// lead's side, since no spot in front frames both with the hero at heroShare
 export const INSERT = { faceDeg: 75, leadShare: 0.25, heroShare: 0.1, xs: [-2.0, 0.6], ys: [-4.6, -0.3], step: 0.3, zs: [1.0, 1.3, 1.6], lenses: [24, 28, 32, 35] };
 const PX = [9, 16], HEAD = [-0.18, 0.18, HEAD_Z - 0.1, HEAD_Z + 0.4];
 const screen = (cam, pts) => { const p = pts.map(P => project(cam, PX, P)); if (p.some(q => !q)) return null;
