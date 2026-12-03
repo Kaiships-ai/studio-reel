@@ -53,6 +53,47 @@ for (const [name, line, reason] of [
   });
 }
 
+test('comments: a quote inside a regex literal does not hide the comment after it', () => {
+  const d = repo();
+  commit(d, { 'tools/p/a.mjs': [
+    "const re = /'/; // fixed in PR 123 after Kai asked",
+    'const r2 = /"/g; // used to be a loop',
+    "const t = x.replace(/[`]/g, ''); // Kai wants",
+    'const s = a / 2; // PR 77',
+    'export { re, r2, t, s };',
+  ].join('\n') + '\n' });
+  const r = lint(d);
+  assert.equal(r.code, 1, r.out);
+  for (const n of [1, 2, 3, 4]) assert.match(r.out, new RegExp(`tools/p/a\\.mjs:${n}: .*narrates history`), `line ${n}`);
+});
+
+test('comments: html, css, yml, jsx, tsx and packs/ or .github/ files are read, case and lookalikes folded', () => {
+  const d = repo();
+  commit(d, {
+    'styles/stick-man/x.html': '<p>x</p>\n<!-- PR 278 -->\n<script>\nconst q = /"/; // KAI\n</script>\n<style>\na { content: "/*"; } /* round two */\n</style>\n',
+    'kit/s.css': 'a { color: red; } /* changed 3 Dec */\n',
+    '.github/workflows/x.yml': 'on:\n  push: "#1" # P​R 278\n',
+    'packs/x/z.mjs': 'export const z = 1; // Kаi\n',
+    'kit/v.jsx': "export const v = <p>it's // text</p>; // kai asked\n",
+    'kit/w.tsx': 'export const w = <T,>(a: T): T => a; // round 2 found this\n',
+  });
+  const r = lint(d);
+  assert.equal(r.code, 1, r.out);
+  for (const at of ['styles/stick-man/x.html:2', 'styles/stick-man/x.html:4', 'styles/stick-man/x.html:7', 'kit/s.css:1',
+    '.github/workflows/x.yml:2', 'packs/x/z.mjs:1', 'kit/v.jsx:1', 'kit/w.tsx:1']) assert.match(r.out, new RegExp(`${at.replace(/\./g, '\\.')}: .*narrates history`), at);
+  assert.doesNotMatch(r.out, /text/, 'jsx text is not a comment');
+});
+
+test('comments: ratios, dated urls, "round 2 of", "no longer than" and "C1 cache" are not narration', () => {
+  const d = repo();
+  commit(d, { 'kit/b.mjs': ['// ratio 16/9 and 1/2 of 2/3', '// https://x.dev/2026-12-03/a', '// round 2 of the loop',
+    '// no longer than 5 px', '// see C1 cache', 'export const b = 2;'].join('\n') + '\n' });
+  const r = lint(d);
+  assert.equal(r.code, 1, r.out);
+  assert.doesNotMatch(r.out, /narrates|a date/);
+  assert.match(r.out, /missing: 5 new comment line/);
+});
+
 test('comments: a new plain comment with no comment-sicko report fails as missing', () => {
   const d = repo();
   commit(d, { 'kit/b.mjs': WHY });
@@ -126,6 +167,7 @@ test('comments: directives, strings, untouched lines and files out of scope need
   commit(d, {
     'kit/b.mjs': "// @ts-check\n/** @type {number} */\nexport const u = 'https://x.y/z' + \"//\" + `/* no */`;\nconst re = /\\/\\//;\nexport { re };\n",
     'kit/old.mjs': '// an old comment stays until its line changes\nexport const o = 2;\n',
+    'tools/h.mjs': '#!/usr/bin/env node\nexport const h = 1;\n',
     'test/fixtures/x.mjs': '// PR #1 a fixture\n',
     'docs/n.md': '// PR #1 in a doc\n',
   });

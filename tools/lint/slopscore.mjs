@@ -4,7 +4,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NARRATE, CODE } from './comments.mjs';
+import { narrates, CODE } from './comments.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean);
@@ -24,7 +24,7 @@ for (const f of mine) {
   src.split('\n').forEach((line, i) => {
     const at = `${f}:${i + 1}`;
     if (/^\s*\/\//.test(line) && !pinned.test(line)) {
-      if (NARRATE.test(line)) hits.narration.push(at);
+      if (narrates(line)) hits.narration.push(at);
       else if (CODE.test(line.replace(/^\s*\/\//, ''))) hits.commentedCode.push(at);
     }
     if (EMPTY_CATCH.test(line)) hits.emptyCatch.push(at);

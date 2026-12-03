@@ -4,44 +4,84 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { pointerProblems } from '../../styles/stick-man/tools/gates/lib/rules.mjs';
 
-export const NARRATE = /(\bPR ?#?\d+|#\d{2,3}\b|\bKai\b|\b\d{1,2}\/(?:1[0-2]|[1-9])\b|\b(?:review|round|judge) ?\d|\bused to\b|\bno longer\b|\bpreviously\b|\bwas changed\b|\bC[12]\b)/;
+import { ensureDeps } from './deps.mjs';
+
+ensureDeps();
+const { parseSync } = await import('oxc-parser');
+
+const NUM = String.raw`(?:\d+|two|three|four|five|six|seven|eight|nine|ten)`;
+const MONTH = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?`;
+const KAI = /(?<![\w/.'"-])(?:[Kk][Aa][Ii](?![\w'"-])|K[Aa][Ii]-)/;
+const NARRATE = new RegExp([
+  String.raw`\bPR ?#?\d+`, String.raw`#\d{2,4}\b`,
+  String.raw`\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b`, String.raw`\b(?:on|since|from|until|till|by|before|after)\s+\d{1,2}\/\d{1,2}\b`,
+  String.raw`\b\d{1,2}(?:st|nd|rd|th)?\s+(?:${MONTH}|may\b)`, String.raw`\b${MONTH}\s+\d{1,2}\b`,
+  String.raw`\b(?:review|round|judge)\s*${NUM}\b(?!\s+of\b)`, String.raw`\b(?:used to be|(?:we|it|this|that|they|which) used to)\b`,
+  String.raw`\bno longer\b(?!\s+than)`, String.raw`\bpreviously\b`, String.raw`\bwas changed\b`, String.raw`\bC[12](?:\/C[12])?\b(?=\s*(?:[:,)]|$))`,
+].join('|'), 'i');
 export const CODE = /^\s*(?:const |let |var |if \(|else\b|return\b|import |for \(|while \(|[\w.$]+\(.*\);\s*$|[\w.$\[\]]+ = .*;\s*$|\}\s*$)/;
 const DATE = /\b20\d\d-\d\d-\d\d\b/;
+const LOOKALIKE = Object.fromEntries([...'аеорсхуіјкмнтвАЕОРСХУІЈКМНТВΑΒΕΗΙΚΜΝΟΡΤΧΥΖαιοκρ'].map((c, i) => [c, 'aeopcxyijkmhtbAEOPCXYIJKMHTBABEHIKMNOPTXYZaiokp'[i]]));
+export const fold = s => s.normalize('NFKC').replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '')
+  .replace(/[\u0370-\u04FF]/g, c => LOOKALIKE[c] ?? c).replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, ' ');
+export const narrates = s => { const t = fold(s); return NARRATE.test(t) || KAI.test(t); };
 const PINNED = /^tier: heavy$|^!|license|copyright|^@ts-check$|^@(?:type|typedef|param|returns?|template|property|callback|import)\b|^global /i;
-const HARD = [[NARRATE, 'narrates history (a PR, a date, a round, a person, what it used to be): put it in the PR body'],
-  [DATE, 'a date: put it in the PR body'], [CODE, 'commented-out code: delete it, git keeps it']];
-const SCOPE = /^(core|kit|release|styles\/stick-man|tools|test|tmv\/episode|\.githooks)\//;
-const SKIP = /(^|\/)(fixtures|golden|vendor|node_modules)\/|\.min\./;
+const HARD = [[narrates, 'narrates history (a PR, a date, a round, a person, what it used to be): put it in the PR body'],
+  [s => DATE.test(fold(s)), 'a date: put it in the PR body'], [s => CODE.test(s), 'commented-out code: delete it, git keeps it']];
+const SKIP = /(^|\/)(fixtures|golden|vendor|node_modules)\/|\.min\.|^styles\/(?!stick-man\/)/;
 const REPORTS = '.reviews/comments';
 export const SICKO = 'pstack:comment-sicko';
 
-const lang = f => /\.(m?js|cjs|m?ts)$/.test(f) || /^\.githooks\/[^.]+$/.test(f) ? 'js' : /\.(py|sh)$/.test(f) ? 'hash' : null;
+const lang = f => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(f) || /^\.githooks\/[^.]+$/.test(f) ? 'js'
+  : /\.(?:py|sh|ya?ml)$/.test(f) ? 'hash' : /\.css$/.test(f) ? 'css' : /\.html?$/.test(f) ? 'html' : null;
 
-export function scan(src, kind) {
-  const out = new Map();
-  let block = false, tpl = false;
+function put(out, line, text) {
+  text.split('\n').forEach((t, k) => {
+    const body = t.trim().replace(/^\*+\s*/, '').trim();
+    if (body) out.set(line + k, out.has(line + k) ? `${out.get(line + k)} ${body}` : body);
+  });
+}
+
+const lineOf = (src, off) => src.slice(0, off).split('\n').length;
+
+function quoted(src, kind, out, first) {
+  let block = false, q = null;
   src.split('\n').forEach((line, n) => {
-    const parts = [];
-    let q = tpl ? '`' : null;
     for (let i = 0; i < line.length; i++) {
       if (block) {
         const end = line.indexOf('*/', i);
-        parts.push(line.slice(i, end < 0 ? line.length : end));
+        put(out, first + n, line.slice(i, end < 0 ? line.length : end));
         if (end < 0) break;
         block = false; i = end + 1; continue;
       }
       const c = line[i];
       if (c === '\\') { i++; continue; }
       if (q) { if (c === q) q = null; continue; }
-      if (c === '"' || c === "'" || (kind === 'js' && c === '`')) { q = c; continue; }
-      if (kind === 'hash' && c === '#' && (i === 0 || /\s/.test(line[i - 1]))) { parts.push(line.slice(i + 1)); break; }
-      if (kind === 'js' && c === '/' && line[i + 1] === '/') { parts.push(line.slice(i + 2)); break; }
-      if (kind === 'js' && c === '/' && line[i + 1] === '*') { block = true; i++; }
+      if (c === '"' || c === "'") { q = c; continue; }
+      if (kind === 'hash' && c === '#' && (i === 0 || /\s/.test(line[i - 1]))) { put(out, first + n, line.slice(i + 1)); break; }
+      if (kind === 'js' && c === '/' && line[i + 1] === '/') { put(out, first + n, line.slice(i + 2)); break; }
+      if (kind !== 'hash' && c === '/' && line[i + 1] === '*') { block = true; i++; }
     }
-    tpl = q === '`';
-    const body = parts.map(p => p.trim().replace(/^\*+\s*/, '').trim()).filter(Boolean).join(' ');
-    if (body) out.set(n + 1, body);
+    q = null;
   });
+}
+
+function script(src, file, out, first) {
+  const { comments, errors, program } = parseSync(/\.[cm]?[jt]sx?$/.test(file) ? file : `${file}.mjs`, src);
+  if (errors.length) return quoted(src, 'js', out, first);
+  for (const c of comments) if (c.start !== program.hashbang?.start) put(out, first + lineOf(src, c.start) - 1, c.value);
+}
+
+export function scan(src, kind, file = 'x.mjs') {
+  const out = new Map();
+  if (kind === 'js') script(src, file, out, 1);
+  else if (kind !== 'html') quoted(src, kind, out, 1);
+  else for (const m of src.matchAll(/<!--([\s\S]*?)-->|<script\b([^>]*)>([\s\S]*?)<\/script\s*>|<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)) {
+    const at = lineOf(src, m.index);
+    if (m[1] != null) put(out, at, m[1]);
+    else if (m[3] != null && !/type=["']?(?:application\/(?:ld\+)?json|importmap|text\/(?!javascript))/i.test(m[2])) script(m[3], 'x.mjs', out, lineOf(src, m.index + m[0].indexOf('>') + 1));
+    else if (m[4] != null) quoted(m[4], 'css', out, lineOf(src, m.index + m[0].indexOf('>') + 1));
+  }
   return out;
 }
 
@@ -63,11 +103,11 @@ export function newComments(root, base) {
   const lines = [];
   for (const [file, nums] of addedLines(root, base)) {
     const kind = lang(file);
-    if (!kind || !SCOPE.test(file) || SKIP.test(file)) continue;
-    const found = scan(git(root, 'show', `HEAD:${file}`), kind);
+    if (!kind || SKIP.test(file)) continue;
+    const found = scan(git(root, 'show', `HEAD:${file}`), kind, file);
     for (const line of nums) if (found.has(line) && !PINNED.test(found.get(line))) lines.push({ file, line, text: found.get(line) });
   }
-  const hard = lines.flatMap(c => HARD.filter(([re]) => re.test(c.text)).slice(0, 1).map(([, why]) => ({ ...c, why })));
+  const hard = lines.flatMap(c => HARD.filter(([bad]) => bad(c.text)).slice(0, 1).map(([, why]) => ({ ...c, why })));
   const keep = lines.filter(c => !hard.some(h => h.file === c.file && h.line === c.line));
   const id = crypto.createHash('sha256').update(JSON.stringify(keep.map(c => [c.file, c.text]).sort())).digest('hex').slice(0, 16);
   return { id, hard, keep };
@@ -114,7 +154,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const base = at >= 0 ? args[at + 1] : process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main';
   if (args.includes('--help')) {
     console.log(`node tools/lint/comments.mjs [--base <ref>] [--pending]
-Every comment line this branch adds (vs ${base}) under core/ kit/ release/ styles/stick-man/ tools/ test/ tmv/episode/ .githooks/:
+Every comment line this branch adds (vs ${base}) in js/ts/jsx/tsx (oxc-parser), py, sh, yml, css and html
+(<!-- -->, <script>, <style>), outside fixtures/, golden/, vendor/ and the styles other than stick-man:
   narration, a date or commented-out code fails outright;
   any other needs a keep row in ${REPORTS}/<id>.json, written by ${SICKO} with findings: [];
   a keep row's check (path#symbol, or a test file and title) must resolve.
