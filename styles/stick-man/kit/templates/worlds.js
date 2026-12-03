@@ -7,6 +7,7 @@
 //   practicals: the lamps / windows / signs that go out on a `dark` promise (and the pictures gate's src for it)
 //   srcR: the practicals' radius (m: a neon sign is 2.2 m wide, a lamp shade 0.6 m), what the pictures gate reads round each
 //   lightAt: the one source that comes on for a `light` promise (src for it); dark: the world can show both promises
+//   words: what a script's place must name to be built in this world (stations/places.mjs): every word of one of them
 
 const FINISH = { ao: 0.7, aoRadius: 0.6, shadowRadius: 1.2, sat: 1.15, con: 1.1, vig: 0.22, bloom: 0.55, hot: 0.3, ink: 2.1, shafts: 0, mblur: { px: 34, k: 0.45 } };
 const L = (sunDir, sun, power, sky, ground, hemi, fill, fillPower, lit, shade, lamp) => ({ sunDir, sun, power, sky, ground, hemi, fill, fillPower, lit, shade, lamp });
@@ -14,31 +15,31 @@ const L = (sunDir, sun, power, sky, ground, hemi, fill, fillPower, lit, shade, l
 const G = (exp, sat, shadow, lift = 0.02) => ({ exp, lift, sat, haze: 0, shadow: { c: shadow, k: 0.24 }, air: false });
 
 export const WORLDS = {
-  home: { srcR: 0.5, about: 'living room at night, lamps', dark: true,
+  home: { words: ['living room', 'home', 'flat', 'apartment', 'lounge'], srcR: 0.5, about: 'living room at night, lamps', dark: true,
     practicals: [[-2.6, 2.2, 1.55], [2.2, 3.4, 1.2], [5.6, 2.3, 1.55], [8.6, 3.4, 1.2]], lightAt: [3.6, 3.0, 0.95],
     look: { look: { ...FINISH, vig: 0.26 }, light: L([0.25, 0.8, -0.5], [0.55, 0.65, 1.0], 1.1, [0.32, 0.4, 0.7], [0.3, 0.2, 0.14], 0.9, [1.0, 0.72, 0.45], 0.7, [1.05, 0.95, 0.85], [0.42, 0.42, 0.72], 1.4),
       grade: G(1.35, 1.0, [0.08, 0.06, 0.16]), haze: { color: [0.35, 0.22, 0.16], near: 9, far: 40 } } },
-  city: { srcR: 1.1, about: 'neon city street at night', dark: true,
+  city: { words: ['city street', 'neon street', 'downtown street', 'night street'], srcR: 1.1, about: 'neon city street at night', dark: true,
     practicals: [[-3.0, 6.2, 3.0], [1.5, 6.2, 3.4], [5.8, 6.2, 3.0], [9.5, 6.2, 3.4]], lightAt: [3.6, 6.1, 2.2],
     look: { look: { ...FINISH, bloom: 0.7 }, light: L([-0.35, 0.75, -0.55], [0.45, 0.55, 1.0], 1.4, [0.3, 0.3, 0.7], [0.2, 0.12, 0.22], 1.0, [0.9, 0.4, 0.9], 0.55, [0.9, 0.85, 1.05], [0.3, 0.32, 0.75], 1.6),
       grade: G(1.4, 1.05, [0.06, 0.04, 0.16]), haze: { color: [0.22, 0.12, 0.32], near: 10, far: 60 } } },
-  office: { srcR: 0.45, about: 'bright office or lab by day', dark: true,
+  office: { words: ['office', 'lab', 'laboratory', 'workplace'], srcR: 0.45, about: 'bright office or lab by day', dark: true,
     practicals: [[-2.2, 2.6, 1.0], [1.6, 2.6, 1.0], [5.4, 2.6, 1.0], [9.0, 2.6, 1.0]], lightAt: [3.6, 2.6, 1.0],
     look: { look: FINISH, light: L([0.35, 0.8, -0.5], [1.0, 0.92, 0.8], 3.2, [0.7, 0.82, 1.0], [0.6, 0.5, 0.4], 1.1, [0.8, 0.9, 1.0], 0.4, [1.06, 1.02, 0.95], [0.5, 0.56, 0.8], 0.6),
       grade: G(1.1, 1.0, [0.08, 0.1, 0.2]), haze: { color: [0.85, 0.9, 1.0], near: 14, far: 70 } } },
-  nature: { about: 'forest meadow at golden hour', dark: false,
+  nature: { words: ['forest', 'meadow', 'woods', 'woodland', 'glade'], about: 'forest meadow at golden hour', dark: false,
     practicals: [], lightAt: null,
     look: { look: { ...FINISH, bloom: 0.6 }, light: L([0.45, 0.8, -0.35], [1.0, 0.78, 0.48], 4.2, [0.6, 0.72, 1.0], [0.6, 0.5, 0.3], 1.05, [1.0, 0.75, 0.5], 0.35, [1.1, 1.0, 0.82], [0.45, 0.5, 0.82], 0.2),
       grade: G(1.12, 1.05, [0.12, 0.1, 0.2]), haze: { color: [1.0, 0.8, 0.55], near: 10, far: 70 } } },
-  hall: { srcR: 0.75, about: 'palace hall or bank, chandeliers', dark: true,
+  hall: { words: ['palace', 'hall', 'bank', 'ballroom', 'lobby'], srcR: 0.75, about: 'palace hall or bank, chandeliers', dark: true,
     practicals: [[-2.0, 3.0, 3.1], [2.5, 3.0, 3.1], [7.0, 3.0, 3.1], [11.0, 3.0, 3.1]], lightAt: [3.6, 5.6, 1.6],
     look: { look: { ...FINISH, bloom: 0.6 }, light: L([0.3, 0.8, -0.55], [1.0, 0.85, 0.62], 3.0, [0.7, 0.62, 0.6], [0.55, 0.32, 0.2], 1.0, [1.0, 0.7, 0.45], 0.5, [1.1, 1.0, 0.85], [0.5, 0.42, 0.62], 1.0),
       grade: G(1.15, 1.0, [0.14, 0.06, 0.12]), haze: { color: [0.8, 0.55, 0.35], near: 10, far: 50 } } },
-  ruins: { about: 'ruined empty city, wrecks, fires', dark: false,
+  ruins: { words: ['ruins', 'ruined city', 'wasteland'], about: 'ruined empty city, wrecks, fires', dark: false,
     practicals: [[-2.4, 3.2, 1.2], [6.5, 3.8, 1.2]], lightAt: null,
     look: { look: { ...FINISH, bloom: 0.55 }, light: L([-0.4, 0.75, -0.45], [1.0, 0.7, 0.42], 3.6, [0.62, 0.62, 0.7], [0.55, 0.4, 0.28], 0.95, [1.0, 0.65, 0.4], 0.35, [1.1, 0.95, 0.78], [0.38, 0.5, 0.66], 0.6),
       grade: G(1.1, 0.95, [0.06, 0.14, 0.18]), haze: { color: [0.95, 0.68, 0.45], near: 8, far: 55 } } },
-  rooftop: { srcR: 0.4, about: 'city rooftop at dusk, lanterns', dark: true,
+  rooftop: { words: ['rooftop', 'roof terrace'], srcR: 0.4, about: 'city rooftop at dusk, lanterns', dark: true,
     practicals: [[-3.0, 2.8, 2.4], [0.0, 2.8, 2.4], [3.0, 2.8, 2.4], [6.0, 2.8, 2.4], [9.0, 2.8, 2.4]], lightAt: [3.6, 3.2, 1.0],
     look: { look: { ...FINISH, bloom: 0.65 }, light: L([0.5, 0.75, -0.3], [1.0, 0.6, 0.55], 2.6, [0.55, 0.45, 0.85], [0.4, 0.26, 0.3], 1.0, [0.9, 0.55, 0.8], 0.45, [1.08, 0.92, 0.95], [0.4, 0.36, 0.78], 1.2),
       grade: G(1.2, 1.05, [0.12, 0.06, 0.22]), haze: { color: [0.75, 0.5, 0.7], near: 12, far: 80 } } },

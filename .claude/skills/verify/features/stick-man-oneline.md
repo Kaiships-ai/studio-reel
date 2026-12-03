@@ -156,3 +156,12 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   free stations and lists the rest as `DRY` rows with their command. `--refs <dir>` gives a reference picture per need,
   `--bible`/`--era` the world. Flag off: nothing loads and oneline.json gains no key. Proof: a `--stations dry` run's rows,
   `test/unit/oneline-stations.test.mjs` (the cap stop and its control, the $ and tokens a row counts).
+- Places (`tools/run/oneline-places.mjs`, every recipe film with the world or hero layer, after the script): the script's
+  `places` -> `bible/WORLD.md` (its era, places, palette) -> `order.json` (one set line per place) -> each place's set from the
+  pantry when the place names it at its era (`stations/places.mjs` `resolvePlace`: a kit world's `words` or an accepted set's
+  name), else a reference photo (`--refs <dir>/<id>.jpg`, or Wikimedia Commons), a set made in code by make-prop
+  (`kit/sets/places/<slug>.js`, `places.mjs check`), its dailies (`setdailies.mjs`, three 720p stills) and station 5
+  (`accept.mjs --set --judge 3`); the film is then built in it (`kit/sets/worlds.js` loads the module). A set that cannot be
+  made or accepted stops the run (`failed.stage: places`). `--stop places` ends after it. oneline.json `places` rows: how,
+  set, why, usd, tokens, s, machine, ref, verdict, kept. Proof: `test/unit/stick-stations-places.test.mjs` (bulls bible says bullring, the
+  10-topic gold set, the set contract), the made set's still and its verdict.

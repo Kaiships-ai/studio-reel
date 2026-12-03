@@ -1,0 +1,76 @@
+// The place step of oneline.mjs: the script's places -> the world bible -> one set line per place in the order sheet ->
+// each place's set from the pantry (stations/places.mjs), else made in code (make-prop's set path), checked, rendered,
+// accepted (station 5) and found in the pantry again. A place is never built in a set it does not name: a set that
+// cannot be made or accepted stops the run (exit 2).
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
+const ST = 'styles/stick-man/stations';
+export const SET_CAP_MIN = 45;
+
+/** the world bible from the script's places: its era, its places, one palette row per place with the lines there */
+export function placesBible(plan) {
+  const at = p => plan.lines.filter(l => l.world === p.id).map(l => l.id).join(' ');
+  const rows = plan.places.map(p => `| ${p.id} (${at(p)}) | ${p.what} | ${p.palette.join(' ')} | the script's palette |`).join('\n');
+  return `# ${plan.title || 'oneline'}: world bible (the script's places)\n\n## One era\n${[...new Set(plan.places.map(p => p.era))].join('; ')}\n\n## One place\n${plan.places.map(p => `${p.id}: ${p.what}`).join('\n')}\n\n## One palette\n| Where | What | Colours | Reads |\n|---|---|---|---|\n${rows}\n`;
+}
+/** the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel */
+export const placesBoard = (plan, slug) => ({ film: slug, shots: plan.lines.map(l => ({ id: l.id, kind: 'shot', size: l.size || 'WS', set: plan.places.find(p => p.id === l.world).what, props: [], panels: [`refs/${l.world}_m.jpg`] })) });
+
+export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap = SET_CAP_MIN, judges = 3, claude = 'claude' }) {
+  const rel = p => path.relative(ROOT, p), rows = LOG.places = [];
+  const node = (args, ms) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
+  const { breakdown } = await import('../../stations/breakdown.mjs');
+  const { resolvePlace, placeRows, fetchRef, setFaults, setFile, SETS_DIR } = await import('../../stations/places.mjs');
+  const { setDailies } = await import('./setdailies.mjs'), { core } = await import('../../stations/lib.mjs');
+  for (const d of ['bible', 'stations', 'refs']) fs.mkdirSync(path.join(FILM, d), { recursive: true });
+  const bible = path.join(FILM, 'bible', 'WORLD.md'), board = path.join(FILM, 'stations', 'places-board.json');
+  fs.writeFileSync(bible, placesBible(plan));
+  fs.writeFileSync(board, JSON.stringify(placesBoard(plan, slug), null, 1) + '\n');
+  const O = await breakdown(FILM, { storyboard: board, bible, pantry: [] });
+  const lineOf = p => O.missing.find(l => l.cat === 'set' && l.shots.some(s => plan.lines.find(x => x.id === s)?.world === p.id));
+  const writeOrder = () => fs.writeFileSync(path.join(FILM, 'order.json'), JSON.stringify(O, null, 1));
+  writeOrder();
+
+  for (const p of plan.places) {
+    const t = Date.now(), r = { place: p.id, what: p.what, start: new Date(t).toISOString(), machine: /pro/i.test(os.hostname()) ? 'Pro' : 'Air', usd: 0, tokens: 0 }, line = lineOf(p);
+    rows.push(r);
+    const done = (set, how, why) => { p.set = set; Object.assign(r, { how, set: set.kind === 'kit' ? `world/${set.world}` : set.slug, why, s: +((Date.now() - t) / 1000).toFixed(1) });
+      if (line) Object.assign(line, { status: how === 'made' ? 'made' : 'have', via: [set.via || set.slug], reason: why }); writeOrder(); save();
+      console.log(`[oneline] place ${p.id}: ${how} ${r.set} (${why})`); };
+    let R = resolvePlace(p, placeRows());
+    if (R.kind !== 'build') { done(R, 'have', R.why); continue; }
+    if (!line) throw new Error(`place ${p.id}: no set line in the order sheet for its lines`);
+    r.need = R.why;
+    const ref = path.join(FILM, 'refs', `${p.id}_m.jpg`), own = refs && path.join(refs, `${p.id}.jpg`);
+    if (own && fs.existsSync(own)) fs.copyFileSync(own, ref);
+    else { const f = await fetchRef(p.what, ref); if (f.error) throw new Error(`place ${p.id}: no reference photo (${f.error}); give one with --refs <dir>/${p.id}.jpg`); r.ref = f.url; }
+    for (const w of new Set(line.shots.map(id => plan.lines.find(x => x.id === id)?.world))) { const to = path.join(FILM, 'refs', `${w}_m.jpg`); if (w && !fs.existsSync(to)) fs.copyFileSync(ref, to); }
+    const s = core(line.name).slice(-2).join('-'), file = setFile(s), D = path.join(FILM, 'stations', 'dailies', `set-${s}`);
+    const time = plan.lines.filter(l => l.world === p.id).every(l => l.time === 'night') ? 'night' : 'day';
+    const brief = `/make-prop places/${s} ${p.what}. A SET for a script's place, not a prop: follow the skill's section "A set for a place". Write only ${rel(file)}. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${rel(path.join(FILM, 'order.json'))}; the reference photo of the real place is ${rel(ref)}. Done when node ${ST}/places.mjs check ${s} says PASS and node styles/stick-man/tools/run/setdailies.mjs ${s} --out ${rel(D)} renders stills that read as the place. Cap ${cap} min. Never loosen a limit.`;
+    const kept = !setFaults(file).length;
+    const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief], { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
+    if (kept) r.reused = rel(file);
+    try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* killed: no usage */ }
+    r.make_s = +((Date.now() - t) / 1000).toFixed(1); save();
+    if (m.error?.code === 'ETIMEDOUT' || m.signal) throw new Error(`place ${p.id}: the set ${s} was not made within its ${cap} min cap`);
+    if (m.status !== 0) throw new Error(`place ${p.id}: the set maker ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`);
+    const F = setFaults(file); if (F.length) throw new Error(`place ${p.id}: ${rel(file)} breaks the set contract: ${F.join('; ')}`);
+    if (path.dirname(file) !== SETS_DIR) throw new Error(`place ${p.id}: ${rel(file)} is outside kit/sets/places`);
+    setDailies(s, D);
+    const sp = node([path.join(ST, 'spec.mjs'), rel(FILM), '--only', line.id], 120000);
+    if (sp.status !== 0) throw new Error(`place ${p.id}: spec sheet ${line.id}: ${(sp.stdout + sp.stderr).trim().split('\n').slice(-2).join(' | ')}`);
+    const spec = path.join(FILM, 'specs', `${line.id}.json`), a = node([path.join(ST, 'accept.mjs'), rel(spec), '--set', s, '--frame', rel(path.join(D, 'still-1.jpg')), '--dailies', rel(D), '--judge', String(judges)], 900000);
+    r.accept = (a.stdout || '').trim().split('\n').at(-1); r.verdict = rel(spec.replace(/\.json$/, '.verdict.json'));
+    try { for (const x of JSON.parse(fs.readFileSync(spec.replace(/\.json$/, '.verdict.json'), 'utf8')).reads || []) { r.usd = +(r.usd + (x.cost_usd || 0)).toFixed(4); r.tokens += x.tokens || 0; } } catch { /* no verdict */ }
+    if (a.status !== 0) throw new Error(`place ${p.id}: station 5 did not accept the set ${s}: ${r.accept}`);
+    R = resolvePlace(p, placeRows());
+    if (R.kind !== 'built' || R.slug !== s) throw new Error(`place ${p.id}: ${s} was accepted but the pantry does not stand it in the place (${R.why})`);
+    r.kept = (r.accept.match(/-> (accepted\/\S+)/) || [])[1] || null;
+    done(R, 'made', `made and accepted: ${r.kept}`);
+  }
+  return rows;
+}

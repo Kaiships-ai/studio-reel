@@ -48,7 +48,11 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "ring-floor",
+   "hero": "barrier-single",
+   "insert": false,
+   "others": 0
   },
   {
    "id": "L02",
@@ -57,7 +61,7 @@
    "style": "calm, conversational",
    "time": "day",
    "action": "Gest_ShakeNo_Once",
-   "expr": "fear",
+   "expr": "worried",
    "size": "FS",
    "see": "The crowd on its feet, one man shouting through cupped hands.",
    "sfx": "crowd murmur",
@@ -65,7 +69,11 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "ring-stands",
+   "hero": "crowd-pen",
+   "insert": false,
+   "others": 2
   },
   {
    "id": "L03",
@@ -83,7 +91,11 @@
      "kind": "figure"
     }
    ],
-   "fact": 2
+   "fact": 2,
+   "world": "bull-gate",
+   "hero": "fence",
+   "insert": false,
+   "others": 2
   },
   {
    "id": "L04",
@@ -92,7 +104,7 @@
    "style": "calm, conversational",
    "time": "day",
    "action": "React_Startle_Once",
-   "expr": "neutral",
+   "expr": "shock",
    "size": "WS",
    "see": "The bull thunders past the red suit and goes for the waving cowboys.",
    "sfx": "pole thuds into dirt",
@@ -101,7 +113,11 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "bull-gate",
+   "hero": "double-door",
+   "insert": true,
+   "others": 2
   },
   {
    "id": "L05",
@@ -119,7 +135,11 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "ranch-arena",
+   "hero": "banner",
+   "insert": true,
+   "others": 1
   },
   {
    "id": "L06",
@@ -137,7 +157,11 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "ranch-arena",
+   "hero": "banner",
+   "insert": true,
+   "others": 1
   },
   {
    "id": "L07",
@@ -155,7 +179,11 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "bull-pen",
+   "hero": "curtain",
+   "insert": true,
+   "others": 0
   },
   {
    "id": "L08",
@@ -173,7 +201,11 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "plaza-de-toros",
+   "hero": "curtain",
+   "insert": true,
+   "others": 1
   },
   {
    "id": "L09",
@@ -181,7 +213,7 @@
    "text": "The red one only comes out at the very end, with the sword.",
    "style": "calm, intriguing",
    "time": "day",
-   "action": "Gest_LookBack_Once",
+   "action": "Gest_Point_Once",
    "expr": "worried",
    "size": "FS",
    "see": "A small red cape and a sword, held low.",
@@ -191,7 +223,11 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "plaza-de-toros",
+   "hero": "iron-rod",
+   "insert": true,
+   "others": 1
   },
   {
    "id": "L10",
@@ -199,7 +235,7 @@
    "text": "Because by then the bull is bleeding, and red is the one color that hides it.",
    "style": "calm, low, dark",
    "time": "day",
-   "action": "React_Defeated_Once",
+   "action": "Idle_Stand_Loop",
    "expr": "sad",
    "size": "CU",
    "see": "A dark stain soaks into the red cloth and disappears.",
@@ -209,8 +245,75 @@
     {
      "kind": "figure"
     }
-   ]
+   ],
+   "world": "plaza-de-toros",
+   "hero": "curtain",
+   "insert": true,
+   "others": 0
   }
  ],
- "angle": "the man in red who never moves"
+ "angle": "the man in red who never moves",
+ "places": [
+  {
+   "id": "ring-floor",
+   "what": "the sand floor of a village bullring in Spain, raked yellow sand ringed by red wooden barriers",
+   "era": "today, Spain",
+   "palette": [
+    "#e3c98f",
+    "#b23a2a",
+    "#f2ece0"
+   ]
+  },
+  {
+   "id": "ring-stands",
+   "what": "the stands of a village bullring in Spain, whitewashed concrete tiers packed with people",
+   "era": "today, Spain",
+   "palette": [
+    "#efe9dc",
+    "#b23a2a",
+    "#7a6a58"
+   ]
+  },
+  {
+   "id": "bull-gate",
+   "what": "the bull gate of a village bullring in Spain, a heavy red wooden gate in a whitewashed wall",
+   "era": "today, Spain",
+   "palette": [
+    "#9e2f24",
+    "#efe9dc",
+    "#e3c98f"
+   ]
+  },
+  {
+   "id": "ranch-arena",
+   "what": "a ranch test arena in the US, packed dirt inside a round wooden rail fence",
+   "era": "today, a cattle ranch in the US",
+   "palette": [
+    "#a5794f",
+    "#c9b38a",
+    "#6d8fb3"
+   ]
+  },
+  {
+   "id": "bull-pen",
+   "what": "the holding pen behind a bullring in Spain, stone walls and wooden rails over straw",
+   "era": "today, Spain",
+   "palette": [
+    "#8c8578",
+    "#a5794f",
+    "#d9c58e"
+   ]
+  },
+  {
+   "id": "plaza-de-toros",
+   "what": "the ring of a big plaza de toros in Spain, sand floor, red barriers and arched stone stands",
+   "era": "today, Spain",
+   "palette": [
+    "#e3c98f",
+    "#b23a2a",
+    "#c86f9b",
+    "#d4a63a"
+   ]
+  }
+ ]
 }

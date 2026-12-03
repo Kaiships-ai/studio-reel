@@ -95,6 +95,33 @@ What the judges still mark down (dev notes: `~/.claude/orchestrate/dream-studio/
 the film-wide look layer, not one prop; a path too wide and too saturated; a frame missing rubble and smoke. Fix those in
 the look and the set, not by repainting a prop.
 
+## A set for a place
+
+oneline's place step (`styles/stick-man/tools/run/oneline-places.mjs`) calls this skill when a script's place names no set
+the pantry has (`stations/places.mjs` `resolvePlace`: a kit world or an accepted set only when the place names it). The
+brief gives the place `{ id, what, era, palette, time }`, its order line and a reference photo of the real place.
+
+- **One file**: `styles/stick-man/kit/sets/places/<id>.js`, nothing else. Its first export is one line of JSON,
+  `export const PLACE = {...};` with the keys `SET_KEYS` in `stations/places.mjs` names: `name`, `words` (the phrases a
+  later place must name to stand in this set: its kind, never a near one), `time` (`day` or `night`, as the brief says),
+  `dark` (true), `practicals` (the lamps, fires or signs a dark promise puts out), `lightAt` (where a light promise turns
+  one on), `srcR`, `about`. Then `export async function make(c)`.
+- **What `make` gets** (`kit/sets/worlds.js`, the `place` branch of `build`): `c.THREE`, `c.K` (the set kit: `box`, `cyl`,
+  `sphere`, `card`, `mat`, `glow`, `skyDome`), `c.B`, `c.r` (seeded random), `c.tex`, `c.SURF`, `c.room`, `c.windowY`,
+  `c.put(catalogName, [x, y, z], yaw, opts)` (a kit catalog prop), `c.piece(kind, [x, y, z], yaw, opts)` (a `dress.js`
+  piece), `c.practical(kind, [x, y, z], colour)` (`lamp`, `neon`, `chand`, `fire`, `bulb`: call it for every
+  `PLACE.practicals` point), `c.light`, `c.glowMat`, `c.lit`, `c.loadP(names)` (load catalog props first), `c.place`.
+- **The world grammar** (`kit/sets/worlds.js` header): Blender metres, z up; the lead starts at x 0, y -0.6 and walks +x
+  (at most 8 m); the camera stands on -y looking +y; the back plane is at y 4-12; practicals behind the lead's line
+  (`setFaults` holds y ≥ 1.5); nothing on the camera side (y < -1.2) near the path; a ground plane and a sky dome (or a
+  ceiling) so no frame shows the void. Read `hall()` and `ruins()` in `kit/sets/worlds.js` before writing.
+- **The look**: the palette from the brief, the art bible above (volume, painted maps, ink never black), randomness only
+  from `c.r`, every map a kit canvas (`setFaults` refuses a picture loaded from outside). Hero pieces of the place (a
+  barrier, a gate, the stands) come from the craft library.
+- **Done when**: `node styles/stick-man/stations/places.mjs check <id>` says PASS and
+  `node styles/stick-man/tools/run/setdailies.mjs <id> --out <dir>` renders stills that read as the place beside the
+  reference photo. The place step then runs the spec sheet and station 5 (`accept.mjs --set <id>`) itself.
+
 ## Never
 
 - Loosen a limit or add a name to an allow list (`DARK.ok`, `BLACK_OK`, `ANY_SIZE`) to pass: those lists only shrink.

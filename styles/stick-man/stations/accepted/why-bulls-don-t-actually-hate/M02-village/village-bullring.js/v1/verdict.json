@@ -1,0 +1,211 @@
+{
+ "v": 2,
+ "id": "accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1",
+ "state": "PASS",
+ "film": "why-bulls-don-t-actually-hate",
+ "sheet": "M02-village",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/spec.json",
+  "sha256": "90ee9e9363c2c1c5fb7d93695f61f31aa5d688493dfa7ed2070e236556b0f6e6"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+  "sha256": "13ce14afb44766b97e49b9a8e624fad68aba0689a73287db11429f8028d8c5de",
+  "set": "village-bullring"
+ },
+ "source": {
+  "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+  "sha256": "13ce14afb44766b97e49b9a8e624fad68aba0689a73287db11429f8028d8c5de"
+ },
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/frame.jpg",
+  "sha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/close.jpg",
+   "sha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/still-1.jpg",
+   "sha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/still-2.jpg",
+   "sha256": "5faa3864f1cf9c7d9b2084f53cbf3aecd68fe9fe6122c08be8e02f9ee86e5730"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/still-3.jpg",
+   "sha256": "93168fcd6c33bbc1423dc4bdf67380c078be6243b2afd80d71c3e87767d40df5"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/strip.jpg",
+   "sha256": "bc3ddf8c430fed3cf89541d4f72f321d7a90b411aa486c6dfe8771ff9250c4d5"
+  }
+ ],
+ "doctor": null,
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-gate_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-gate_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-fence_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-fence_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-fence_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-sand_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-sand_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-sand_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-stands_m.jpg",
+   "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
+  }
+ ],
+ "gltf": null,
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "13ce14afb44766b97e49b9a8e624fad68aba0689a73287db11429f8028d8c5de",
+    "source": "styles/stick-man/kit/sets/places/village-bullring.js",
+    "author": null,
+    "from": "code-built set: every map a kit canvas, every prop from the kit catalog"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "N/A",
+   "value": null,
+   "want": "a set need has no real height; its scale is judged in the style frame"
+  },
+  {
+   "name": "budget",
+   "state": "N/A",
+   "value": null,
+   "want": "a set has no load budget"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "films/why-bulls-don-t-actually-hate/stations/dailies/set-village-bullring/still-1.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:e420c92a-225e-49fb-b0a2-ae14d16fe32e",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows the outer wall of a bullring: a gated entrance with a 'PLAZA DE TOR(OS)' sign, a curved arched facade behind, and side walls with white masonry, brick trim and lattice openings. It reads clearly as the bullring's perimeter wall and entrance, as in R.",
+    "colour": "R has white block side walls, red-brown brick trim, a beige-ochre central gate section and a dark red door. X has cream-white side walls, orange-red brick, a yellow-ochre entrance section and a bright red door. These are the same warm colour families, only more saturated.",
+    "pattern": "X has the arched brick-framed entrance with a large red double door, the 'PLAZA DE TOROS' sign, a curved tiled parapet, white walls with a brick-framed lattice window, and a top row of brick lattice panels. The main features of R are all present.",
+    "size": "In W the side wall stands several times the height of the roughly 1.75 m figure, and the door is about two to three figure heights even though it stands farther back. The entrance section rises higher still. This agrees with the proportions of the wall and gate in R and of a real village bullring.",
+    "era": "X shows a traditional brick and plaster bullring with a floodlight, wall lanterns, a bench, a bollard and a paved sidewalk with a kerb. Nothing is out of place in a modern setting."
+   },
+   "refSha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784",
+   "frameSha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f",
+   "wideSha256": "bc3ddf8c430fed3cf89541d4f72f321d7a90b411aa486c6dfe8771ff9250c4d5"
+  },
+  {
+   "judge": "sonnet:56b76cbd-f712-4afb-a918-67155c6f1659",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a bullring's outer wall with a street front: a pale block wall with brick trim and lattice openings, an arched entrance with big double doors and a 'PLAZA DE TOR...' sign, and a curved arena wall behind. This is the same kind of structure as in R.",
+    "colour": "R has whitewashed block walls, red-brown brick trim, a beige entrance section and a dark red gate. X has cream-white block walls, red-orange brick trim, a yellow-ochre entrance section and a red gate. These are brighter but in the same colour families.",
+    "pattern": "X has the white block wall framed in brick, the top row of brick lattice openings, small latticed windows, the arched brick portal with red double doors, the 'Plaza de Toros' sign, the curved tiled crest and a lamp on a post.",
+    "size": "In W the figures stand in front of the wall. Allowing for depth, the side wall looks roughly two to three times a figure's height, and the door and entrance are well above head height. The bench and bollard by the wall are in proportion. This matches the scale of R and of a real village bullring.",
+    "era": "The masonry wall, wooden or metal gate, painted sign, lamps, bench, bollard and paved sidewalk with kerb all fit a modern street scene. Nothing looks out of its time."
+   },
+   "refSha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784",
+   "frameSha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f",
+   "wideSha256": "bc3ddf8c430fed3cf89541d4f72f321d7a90b411aa486c6dfe8771ff9250c4d5"
+  },
+  {
+   "judge": "sonnet:2d8ef54c-fee0-43f0-b66b-1043598a9a3f",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows the outer wall of a bullring along a pavement: a white block wall with brick trim and lattice openings, and an entrance with a 'PLAZA DE TOR…' sign, an arched brick surround and a large red double door. A taller curved arena wall rises behind it. This is the same kind of structure as in R.",
+    "colour": "R has white walls, reddish-brown brick, a beige entrance block and a dark red door. X has cream-white walls, orange-red brick, a warmer yellow entrance block and a bright red door. These are the same colour families, only more saturated.",
+    "pattern": "X has the main features of R: the white wall with a top band of brick lattice openings, small latticed windows framed in brick, a raised entrance with a curved tiled top, the 'Plaza de Toros' sign, the arched brick doorway with a red double door, and floodlights on poles.",
+    "size": "In W the figure stands in front of the wall. Allowing for depth, the door and the lower wall are roughly two figure heights (about 3–4 m), and the entrance top and arena wall rise higher. The bench and bollard are in proportion. This is plausible for R and for a real village bullring.",
+    "era": "The masonry bullring wall, painted sign, lamps, floodlight, paved sidewalk, bench and bollard all fit a modern setting. Nothing looks out of its time."
+   },
+   "refSha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784",
+   "frameSha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f",
+   "wideSha256": "bc3ddf8c430fed3cf89541d4f72f321d7a90b411aa486c6dfe8771ff9250c4d5"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-03T10:08:35.353Z"
+}

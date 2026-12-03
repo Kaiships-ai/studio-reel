@@ -1,0 +1,453 @@
+{
+ "comments": "2b42361c3b55a66a",
+ "by": "pstack:comment-sicko",
+ "session": "6a860ae2-e689-447d-ad63-51a8209a06ac",
+ "findings": [],
+ "keep": [
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "The front of a village bullring (the reference: a Spanish \"plaza de toros\" by day): the lead walks the paved apron in front",
+   "why": "module contract: what the set depicts and where the lead walks relative to it"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "of the portal; the red gate stands behind the lead where the walk starts (x 1.5), the whitewashed ring wall runs out both ways, the",
+   "why": "set layout contract (lead, gate, wall). \"(x 1.5)\" copies GX and should go in the next acceptance version; sealed station-5 asset: any byte change voids its acceptance (pantry.mjs passed() compares the source sha256), so it changes only with a new acceptance version"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "arena's upper tier curves away above it. Every surface is a painted canvas (blocks, brick, plaster, planks, tiles).",
+   "why": "states the no-external-picture rule setFaults enforces, as it applies to this set"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "---------------------------------------------------------------- painted maps",
+   "why": "section banner, kit/sets house style (rail.js, outdoor-castle.js)"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "a wall panel between two piers: whitewashed block courses below, a brick band with four lattice openings above",
+   "why": "canvas painting calls do not show what picture they paint"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "---------------------------------------------------------------- ground: the paved apron, the kerb and the village road on the camera side",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "---------------------------------------------------------------- the ring wall: whitewashed panels between brick piers, a tiled coping",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "---------------------------------------------------------------- the portal: an ochre front with a curved crown, the door cut through it",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "the crown line, right to left: straight shoulders, a curve up to the raised middle and a hump over the sign",
+   "why": "the sin/cos point list does not show the silhouette it traces"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "the portal's front face",
+   "why": "PF should be renamed PORTAL_FRONT_Y and this comment dropped in the next acceptance version; sealed station-5 asset: any byte change voids its acceptance (pantry.mjs passed() compares the source sha256), so it changes only with a new acceptance version"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "the brick arch round the door, standing proud of the plaster",
+   "why": "raw box coordinates do not show which architectural piece they build"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "the name board over the arch in a brick frame, a brick cornice above",
+   "why": "raw box coordinates do not show which architectural piece they build"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "the tiled crown along the top line",
+   "why": "raw box coordinates do not show which architectural piece they build"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "---------------------------------------------------------------- the red gate: two plank leaves with raised panels, iron straps and studs, a fan light above",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "---------------------------------------------------------------- the arena's upper tier curving away behind the wall, a tiled roof on it",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "---------------------------------------------------------------- practicals: two iron lanterns by the gate, two floodlights on the crown",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "the light promise's lamp: an unlit iron lantern hung over the name board",
+   "why": "ties c.place.lightAt to the light-promise contract a reader cannot see here"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/places/village-bullring.js",
+   "text": "---------------------------------------------------------------- dressing: orange trees in tubs, a bench, bollards and the village sky",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/worlds.js",
+   "text": "setOpts: { world: <name>, place?: { id, module, ...PLACE }, blackoutF?, lightF?, win? [x, y, z], props? [[kind, x, y, yaw, opts]], heroes? [[catalog name, x, y, z, yaw, { drop?: f, during?: [a, b] }]] }",
+   "why": "documents the setOpts shape callers pass to build()"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/worlds.js",
+   "text": "place: a set made for a script's place (kit/sets/places/<id>.js, stations/places.mjs): its make(c) builds it on this world's grammar.",
+   "why": "contract of the new place option and where its module comes from"
+  },
+  {
+   "file": "styles/stick-man/kit/sets/worlds.js",
+   "text": "unify: one hour, every place by day",
+   "why": "says why unify forces day; the line only gained the place branch here"
+  },
+  {
+   "file": "styles/stick-man/kit/templates/worlds.js",
+   "text": "words: what a script's place must name to be built in this world (stations/places.mjs): every word of one of them",
+   "why": "contract of the words field that places.mjs matches against"
+  },
+  {
+   "file": "styles/stick-man/stations/accept.mjs",
+   "text": "node styles/stick-man/stations/accept.mjs <spec.json> --set <slug> --frame ... --dailies ...   (a set made for a place:",
+   "why": "CLI usage for the --set path"
+  },
+  {
+   "file": "styles/stick-man/stations/accept.mjs",
+   "text": "kit/sets/places/<slug>.js is the asset and its source, so an edit to it is a new version; places.mjs setFaults first)",
+   "why": "an edit to the set source makes a new version: a rule the CLI line cannot show"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "The front of a village bullring (the reference: a Spanish \"plaza de toros\" by day): the lead walks the paved apron in front",
+   "why": "module contract: what the set depicts and where the lead walks relative to it"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "of the portal; the red gate stands behind the lead where the walk starts (x 1.5), the whitewashed ring wall runs out both ways, the",
+   "why": "set layout contract (lead, gate, wall). \"(x 1.5)\" copies GX and should go in the next acceptance version; sealed station-5 asset: any byte change voids its acceptance (pantry.mjs passed() compares the source sha256), so it changes only with a new acceptance version"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "arena's upper tier curves away above it. Every surface is a painted canvas (blocks, brick, plaster, planks, tiles).",
+   "why": "states the no-external-picture rule setFaults enforces, as it applies to this set"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "---------------------------------------------------------------- painted maps",
+   "why": "section banner, kit/sets house style (rail.js, outdoor-castle.js)"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "a wall panel between two piers: whitewashed block courses below, a brick band with four lattice openings above",
+   "why": "canvas painting calls do not show what picture they paint"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "---------------------------------------------------------------- ground: the paved apron, the kerb and the village road on the camera side",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "---------------------------------------------------------------- the ring wall: whitewashed panels between brick piers, a tiled coping",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "---------------------------------------------------------------- the portal: an ochre front with a curved crown, the door cut through it",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "the crown line, right to left: straight shoulders, a curve up to the raised middle and a hump over the sign",
+   "why": "the sin/cos point list does not show the silhouette it traces"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "the portal's front face",
+   "why": "PF should be renamed PORTAL_FRONT_Y and this comment dropped in the next acceptance version; sealed station-5 asset: any byte change voids its acceptance (pantry.mjs passed() compares the source sha256), so it changes only with a new acceptance version"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "the brick arch round the door, standing proud of the plaster",
+   "why": "raw box coordinates do not show which architectural piece they build"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "the name board over the arch in a brick frame, a brick cornice above",
+   "why": "raw box coordinates do not show which architectural piece they build"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "the tiled crown along the top line",
+   "why": "raw box coordinates do not show which architectural piece they build"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "---------------------------------------------------------------- the red gate: two plank leaves with raised panels, iron straps and studs, a fan light above",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "---------------------------------------------------------------- the arena's upper tier curving away behind the wall, a tiled roof on it",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "---------------------------------------------------------------- practicals: two iron lanterns by the gate, two floodlights on the crown",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "the light promise's lamp: an unlit iron lantern hung over the name board",
+   "why": "ties c.place.lightAt to the light-promise contract a reader cannot see here"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "text": "---------------------------------------------------------------- dressing: orange trees in tubs, a bench, bollards and the village sky",
+   "why": "section banner, kit/sets house style"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "The sets a script's places stand in (station 4 for set lines): each place { id, what, era, palette } is built in a set",
+   "why": "module contract: what the step decides"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "the pantry has, else a set is made for it in code (make-prop's set path) and accepted (station 5) before the film is built.",
+   "why": "module contract: build-and-accept fallback order"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "A set is a candidate only when the place NAMES it: every word of one of its identity phrases is a core word of the",
+   "why": "matching rule (naming, not nearness) the code applies but does not state"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "place's id and what (a kit world's `words`, an accepted set's own name), and its era is the place's. Nothing is ever",
+   "why": "matching rule continued: era must match too"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "matched by being near: a bullring is not a hall, a coliseum is not ruins.",
+   "why": "examples of the near-miss the rule forbids"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "node styles/stick-man/stations/places.mjs check <slug>        the set module's contract (exit 1 with the faults)",
+   "why": "CLI usage"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "node styles/stick-man/stations/places.mjs ref \"<what>\" <out.jpg>   a reference photo of the real place (Wikimedia Commons)",
+   "why": "CLI usage"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "the set module's data line -> PLACE | null. PLACE is one line of JSON so node reads it without loading three.js",
+   "why": "return shape, and why PLACE is one JSON line"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "a set module against its contract: [] or the faults",
+   "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "lights stay behind the lead's lane, clear of the figure, the heroes and the cameras",
+   "why": "why lights must sit at y >= 1.5"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "the places' sets the pantry has: the kit worlds and every set module station 5 accepted -> [{ id, kind, world?, slug?, phrases, era }]",
+   "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "one place against the pantry's sets -> the set it stands in, or { kind: 'build' } with why",
+   "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "the most words named wins; an accepted set made for such a place before a kit world",
+   "why": "tie-break order hidden in a dense sort comparator"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "a reference photo of the real place: the first JPEG Wikimedia Commons finds for the words of `what`'s first clause, the",
+   "why": "search source and query-shortening strategy"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "leading words dropped one by one until a search finds one (\"bull gate village bullring spain\" ... \"village bullring spain\")",
+   "why": "example of the query-shortening order"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "-> { file, url, title, q } or { error }",
+   "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "The place step of oneline.mjs: the script's places -> the world bible -> one set line per place in the order sheet ->",
+   "why": "module contract: the step pipeline"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "each place's set from the pantry (stations/places.mjs), else made in code (make-prop's set path), checked, rendered,",
+   "why": "module contract: the step pipeline"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "accepted (station 5) and found in the pantry again. A place is never built in a set it does not name: a set that",
+   "why": "contract: a place is never built in a set it does not name"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "cannot be made or accepted stops the run (exit 2).",
+   "why": "exit code contract"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "the world bible from the script's places: its era, its places, one palette row per place with the lines there",
+   "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel",
+   "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "killed: no usage",
+   "why": "why the catch is empty: a killed run prints no usage"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "no verdict",
+   "why": "why the catch is empty: no verdict file when acceptance did not finish"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+   "text": "With the world or hero layer the plan also names its places, { id, what, era, palette: ['#rrggbb', ...] }, and each line's",
+   "why": "plan schema for places"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+   "text": "`world` is a place id; the place step (oneline-places.mjs) writes each place's `set` before the film is built.",
+   "why": "when set gets written onto a place"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+   "text": "the plan's places against its lines: [] or the faults, one line each",
+   "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+   "text": "each place id -> the world it is built as: a kit world, or the set made for it; a plan without places reads the kit worlds",
+   "why": "return shape and the no-places fallback"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "The world bible, the first of: --bible <WORLD.md>; the one the place step wrote from the script's places (oneline-places.mjs); for a",
+   "why": "where the world bible comes from, in order"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "plan with no places, one written here from --era (default modern: the kit's street sets are today's) with one palette row",
+   "why": "bible fallback for plans without places"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "per shot, the mean colour of its story reel panel (measured). Each shot's set is its line's place. The needs are each",
+   "why": "how each shot gets its set and needs"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "line's promised props (plan must_show kind prop). A spec sheet needs a",
+   "why": "continues the needs contract into the existing spec-sheet lines"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "places (with the world or hero layer, not --world one): the script's places get their sets before anything is built",
+   "why": "CLI contract: when the place step runs"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "(oneline-places.mjs): the world bible bible/WORLD.md, order.json with one set line per place, each set from the pantry or",
+   "why": "CLI contract: what the place step writes"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "made in code and accepted by station 5 (--refs <dir>/<place id>.jpg gives a place's reference photo; else Wikimedia",
+   "why": "CLI contract: --refs and the reference fallback"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "Commons). --stop places ends after it. A place no set can stand in stops the run (exit 2).",
+   "why": "CLI contract: --stop places and exit 2"
+  },
+  {
+   "file": "styles/stick-man/tools/run/scriptdirector-check.mjs",
+   "text": "node styles/stick-man/tools/run/scriptdirector-check.mjs catalog <style>   the kit names a script for the style picks from (its recipe's layers)",
+   "why": "CLI usage for catalog"
+  },
+  {
+   "file": "styles/stick-man/tools/run/scriptdirector-check.mjs",
+   "text": "the picture layers the style's recipe builds by default: { worlds, hero }",
+   "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/tools/run/scriptdirector-check.mjs",
+   "text": "a script for oneline: { plan } or { error }. Checked like a model plan (a script with no places: its picture half by",
+   "why": "return shape and which checks apply"
+  },
+  {
+   "file": "styles/stick-man/tools/run/scriptdirector-check.mjs",
+   "text": "oneline, against the run's own layers); refused unless approved for this exact file or auto",
+   "why": "approval rule for a script file"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setdailies.mjs",
+   "text": "A made set's dailies: the set in a three-line film of its own (the recipe's world grammar, the lead in it), rendered as",
+   "why": "module contract"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setdailies.mjs",
+   "text": "stills for station 5: still-1 (EWS, the style frame), still-2 (WS), still-3 (MS), strip.jpg (the three side by side, the",
+   "why": "output file contract for station 5"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setdailies.mjs",
+   "text": "size question) and close.jpg (the wide, the object questions).",
+   "why": "close.jpg is the wide here, unlike prop dailies: not visible from the copy call"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setdailies.mjs",
+   "text": "node styles/stick-man/tools/run/setdailies.mjs <slug> --out <dir> [--size 720x1280]",
+   "why": "CLI usage"
+  },
+  {
+   "file": "styles/stick-man/tools/run/setdailies.mjs",
+   "text": "the dailies film of one set: { plan, words } (each line 2 s)",
+   "why": "return shape and line length"
+  },
+  {
+   "file": "test/unit/stick-stations-advisory.test.mjs",
+   "text": "pins that). One more runs by default and blocks: tools/run/oneline-places.mjs, the set lines of a script's places (a",
+   "why": "states the one blocking caller the test allows"
+  },
+  {
+   "file": "test/unit/stick-stations-advisory.test.mjs",
+   "text": "place with no set the pantry has is made and must pass station 5, or the run stops). Prop lines stay advisory.",
+   "why": "states why it blocks and that prop lines stay advisory"
+  }
+ ]
+}

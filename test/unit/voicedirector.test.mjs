@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const FX = path.join(ROOT, 'test/fixtures/voice-director');
 const F = readFormat('ricksclips').format;
 const read = f => JSON.parse(fs.readFileSync(path.join(FX, f), 'utf8'));
-const bulls = () => read('bulls-r2.json'), APPROVED = read('bulls-r2.approved.json'), DROP = read('drop-L02-L03.json');
+const bulls = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/s3-world/bulls-r2-places.json'), 'utf8')), APPROVED = read('bulls-r2.approved.json'), DROP = read('drop-L02-L03.json');
 
 test('the approved bulls-r2 passes every check, and the code derives exactly what Kai approved and what was sent', () => {
   const S = bulls();
@@ -192,11 +192,12 @@ test('flag off: oneline\'s voice stage writes what main\'s did before #255, Gemi
     // #252 runs the story reel (station 3) right after the voice; in this sandbox it stops there (no browser for its
     // panels), so what is compared is everything up to and including the voice stage: its files and its log keys.
     // Left out: the build's acts and promises and the stop record (later stages), the look keys (recipe, template).
-    assert.deepEqual(now.stages.slice(0, 4), ['film', 'script', 'voice', 'storyreel'], now.stderr);
+    assert.deepEqual(now.stages.slice(0, 5), ['film', 'script', 'places', 'voice', 'storyreel'], now.stderr);
     assert.deepEqual(main.stages, ['film', 'script', 'voice', 'build', 'music'], main.stderr);
     assert.deepEqual(now.vo, main.vo, `vo/ files, Gemini ${gemini}`);
-    const LATER = ['acts', 'promises', 'failed', 'recipe', 'template', 'size', 'storyreel', 'stopped', 'retake'];
-    const upToVoice = L => Object.fromEntries(Object.entries(L).filter(([k]) => !LATER.includes(k)));
+    const LATER = ['acts', 'promises', 'failed', 'recipe', 'template', 'size', 'storyreel', 'stopped', 'retake', 'places'];
+    const unset = P => P && { ...P, places: P.places?.map(({ set, ...p }) => p) };
+    const upToVoice = L => Object.fromEntries(Object.entries(L).filter(([k]) => !LATER.includes(k)).map(([k, v]) => [k, k === 'plan' ? unset(v) : v]));
     assert.deepEqual(upToVoice(now.log), upToVoice(main.log), `oneline.json, Gemini ${gemini}`);
     assert.equal(now.log.voice_engine, gemini === 'ok' ? 'gemini' : 'kokoro');
     assert.ok(now.vo['vo/words.json'] && !now.vo['vo/direction.json']);

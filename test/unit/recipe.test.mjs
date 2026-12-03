@@ -98,10 +98,12 @@ test('the stop message names the flag that brought the world and hero layers, no
 });
 
 test('a malformed recipe is one line naming the file and the problem: bad JSON, unknown key, duplicate layer', () => {
-  const dir = path.join(ROOT, 'styles/stick-man/recipes'), f = path.join(dir, 'ricksclips.json'), good = fs.readFileSync(f, 'utf8');
-  const probe = text => { fs.writeFileSync(f, text); try { return readRecipe('ricksclips').error; } finally { fs.writeFileSync(f, good); } };
+  const real = path.join(ROOT, 'styles/stick-man/recipes/ricksclips.json'), good = fs.readFileSync(real, 'utf8');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recipe-bad-')), f = path.join(dir, 'ricksclips.json');
+  const probe = text => { fs.writeFileSync(f, text); return readRecipe('ricksclips', dir).error; };
   const bad = probe('{ bad'), key = probe(JSON.stringify({ ...JSON.parse(good), bogus: 1 })), dup = probe(JSON.stringify({ ...JSON.parse(good), layers: ['light', 'light'] }));
   assert.match(bad, /ricksclips\.json: not valid JSON/); assert.match(key, /ricksclips\.json: unknown key "bogus"/); assert.match(dup, /ricksclips\.json: .*layers lists light twice/);
   for (const e of [bad, key, dup]) assert.ok(!e.includes('\n'), e);
-  assert.equal(fs.readFileSync(f, 'utf8'), good);
+  assert.equal(fs.readFileSync(real, 'utf8'), good, 'the real recipe is never written');
+  fs.rmSync(dir, { recursive: true, force: true });
 });

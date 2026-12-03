@@ -1,5 +1,6 @@
 // Worlds: the place of one story beat in a one-line draft (kit/templates/worlds.js has the names, looks and light spots).
-// setOpts: { world: <name>, blackoutF?, lightF?, win? [x, y, z], props? [[kind, x, y, yaw, opts]], heroes? [[catalog name, x, y, z, yaw, { drop?: f, during?: [a, b] }]] }
+// setOpts: { world: <name>, place?: { id, module, ...PLACE }, blackoutF?, lightF?, win? [x, y, z], props? [[kind, x, y, yaw, opts]], heroes? [[catalog name, x, y, z, yaw, { drop?: f, during?: [a, b] }]] }
+//   place: a set made for a script's place (kit/sets/places/<id>.js, stations/places.mjs): its make(c) builds it on this world's grammar.
 //   blackoutF: every practical (lamps, signs, windows) goes out at that frame; lightF + win: one warm source comes on there.
 // Each world: its own palette, practical lights in frame (glowing shades, neon, chandeliers, fire), textured surfaces and
 // props in the mid and far ground from the kit (dress.js pieces) and the CC0 catalog (kit/props/catalog.js). Nothing is
@@ -58,7 +59,7 @@ const cracked = (c, seed = 4) => tex(512, 512, (g, w, h) => { const r = rng(seed
 export const ARCH = [[0.55, 0.36, 0.3], [0.46, 0.4, 0.42], [0.6, 0.5, 0.42], [0.38, 0.34, 0.4]];
 export const ONE_SKY = { zenith: '#41548a', mid: '#b08a90', horizon: '#f3b47a', clouds: 12, rim: '#ffd2a0', seed: 57 };
 export async function build(stage, o = {}) {
-  const name = WORLDS[o.world] ? o.world : 'home', W = WORLDS[name], day = !!o.unify || name === 'office' || name === 'nature' || name === 'ruins';   // unify: one hour, every place by day
+  const name = o.place ? o.place.id : WORLDS[o.world] ? o.world : 'home', W = o.place || WORLDS[name], day = !!o.unify || (o.place ? o.place.time === 'day' : name === 'office' || name === 'nature' || name === 'ruins');   // unify: one hour, every place by day
   const K = createKit(stage, { env: day ? { top: [0.6, 0.7, 0.9], mid: [0.85, 0.75, 0.62], bottom: [0.42, 0.34, 0.26] } : { top: [0.1, 0.1, 0.2], mid: [0.3, 0.2, 0.22], bottom: [0.12, 0.08, 0.08] }, envK: day ? 0.9 : 0.6 });
   stage.scene.background = null; farStage(stage);
   const r = rng(o.seed ?? 21), P = propKit(stage, []), lamps = [], glows = [];
@@ -194,7 +195,8 @@ export async function build(stage, o = {}) {
       if (U) oneSky(); else if (S.sky) S.sky(); else K.skyDome({ zenith: '#1e1650', mid: '#6a3a8a', horizon: '#ff9a8a', clouds: 6, r: 300 });
     },
   };
-  await B_[name]();
+  if (o.place) await (await import(o.place.module)).make({ THREE, K, B, r, tex, SURF, room, windowY, put, piece, practical, light, glowMat, lit, loadP, place: W });
+  else await B_[name]();
   S.dress?.();   // surface layer: wall trim and the floor's decals (a rug, a runner, road markings)
   if (o.mood && RIM[name]) {   // mood layer: a rim from behind and above the lead's line, toward the camera (edges of the figures and props light up)
     const [c, k] = RIM[name], l = new THREE.DirectionalLight(new THREE.Color().setRGB(...c, THREE.SRGBColorSpace), k);

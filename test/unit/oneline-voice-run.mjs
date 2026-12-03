@@ -38,6 +38,9 @@ if (name === 'align.py') {
 console.error('fake python: stop at ' + name); process.exit(9);
 `;
 
+export const KIT_PLACES = [['street', 'a neon city street at night'], ['flat', 'a living room in a flat'], ['bank', 'a bank hall'], ['woods', 'a forest meadow']]
+  .map(([id, what]) => ({ id, what, era: 'today', palette: ['#334455', '#ddccbb'] }));
+
 function sandbox({ source, breakDirection }) {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'oneline-voice-'));
   for (const d of ['styles/stick-man/tools', 'styles/stick-man/formats']) fs.cpSync(path.join(ROOT, d), path.join(box, d), { recursive: true });
@@ -45,7 +48,7 @@ function sandbox({ source, breakDirection }) {
   // oneline-plan.mjs reads the kit through the style's `#kit/*` imports (#254): its package.json, and the kit, engine, looks
   // and recipes linked read-only (the run writes only under films/)
   fs.copyFileSync(path.join(ROOT, 'styles/stick-man/package.json'), path.join(box, 'styles/stick-man/package.json'));
-  for (const d of ['kit', 'engine', 'motion-lib', 'looks', 'recipes']) fs.symlinkSync(path.join(ROOT, 'styles/stick-man', d), path.join(box, 'styles/stick-man', d));
+  for (const d of ['kit', 'engine', 'motion-lib', 'looks', 'recipes', 'stations', 'assets']) fs.symlinkSync(path.join(ROOT, 'styles/stick-man', d), path.join(box, 'styles/stick-man', d));
   const tpl = '.claude/skills/make-reel-stick-man/templates/status.json';   // new_film.mjs reads it
   fs.mkdirSync(path.dirname(path.join(box, tpl)), { recursive: true }); fs.copyFileSync(path.join(ROOT, tpl), path.join(box, tpl));
   fs.writeFileSync(path.join(box, RUN, 'oneline.mjs'), source);
@@ -62,7 +65,8 @@ function sandbox({ source, breakDirection }) {
   fs.writeFileSync(path.join(box, 'node_modules/p5.brush/package.json'), '{}');
   fs.mkdirSync(path.join(box, 'scripts'));
   const placedBulls = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json'), 'utf8'));
-  placedBulls.lines.forEach((l, i) => Object.assign(l, { world: ['city', 'home', 'hall', 'nature'][Math.floor(i / 3) % 4], hero: 'street/bench', insert: true, others: 0, expr: 'calm', action: 'Gest_Talk_Loop', see: 'x', must_show: [{ kind: 'figure' }] }));
+  placedBulls.places = KIT_PLACES;
+  placedBulls.lines.forEach((l, i) => Object.assign(l, { world: KIT_PLACES[Math.floor(i / 3) % 4].id, hero: 'street/bench', insert: true, others: 0, expr: 'calm', action: 'Gest_Talk_Loop', see: 'x', must_show: [{ kind: 'figure' }] }));
   fs.writeFileSync(path.join(box, 'scripts/bulls.json'), JSON.stringify(placedBulls));
   return box;
 }

@@ -127,6 +127,16 @@
    "sha256": "3977662999030e430a9f93c9f7c3f991497984279f95a37b8da5843c63d63a13",
    "file": "styles/stick-man/stations/accepted/freeze-time/E5-doormat/doormat.built.json/v1/asset/doormat.built.json",
    "import": "pending"
+  },
+  {
+   "id": "accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1",
+   "name": "the fence of a village bullring",
+   "cat": "set",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/verdict.json",
+   "sha256": "84e77f9a33fa3ab8181dfe6ed8a23439258e1131d5b8e3a47dba5df99a337a8d",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "import": "pending"
   }
  ]
 }

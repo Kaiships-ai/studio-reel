@@ -1,0 +1,15 @@
+{
+ "about": "Ten topics and one place each: the set the place must stand in (a kit world) or build. A place stands in a set only when it names it.",
+ "topics": [
+  { "topic": "Why Bulls Don't Actually Hate Red", "place": { "id": "ring-sand", "what": "the sand floor of a village bullring in Spain", "era": "today, a village in Spain" }, "want": "build" },
+  { "topic": "Why cats knead blankets", "place": { "id": "flat", "what": "a cosy living room in a small flat", "era": "today" }, "want": "home" },
+  { "topic": "How the Colosseum was flooded", "place": { "id": "arena", "what": "the arena of the Colosseum", "era": "ancient Rome" }, "want": "build" },
+  { "topic": "How banks create money", "place": { "id": "bank", "what": "a marble bank hall with tellers", "era": "today" }, "want": "hall" },
+  { "topic": "Why the deep sea glows", "place": { "id": "seabed", "what": "the deep sea floor, black water and glowing fish", "era": "today" }, "want": "build" },
+  { "topic": "Why open offices make you tired", "place": { "id": "desks", "what": "an open plan office of grey desks", "era": "today" }, "want": "office" },
+  { "topic": "Why forests need fire", "place": { "id": "pines", "what": "a pine forest after rain", "era": "today" }, "want": "nature" },
+  { "topic": "What astronauts eat", "place": { "id": "module", "what": "a space station module", "era": "today" }, "want": "build" },
+  { "topic": "Why Tokyo never sleeps", "place": { "id": "shinjuku", "what": "a neon city street at night", "era": "today" }, "want": "city" },
+  { "topic": "What a medieval feast looked like", "place": { "id": "great-hall", "what": "a castle great hall with long tables", "era": "medieval England" }, "want": "build" }
+ ]
+}
