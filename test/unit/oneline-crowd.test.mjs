@@ -114,7 +114,6 @@ test('a held reply is cached by its prompt: the same places again make no call, 
   assert.equal(calls, 1);
 });
 
-// eraOf gives null for these: nothing of today (a taxi, a screen) may dress them
 for (const era of ['Victorian London 1880s', 'ancient Rome', 'cyberpunk 2090', '1990s', 'Y2K', ''])
   test(`a place of era "${era}" is held: no dress rows, a model's taxi is refused, its people still come`, async () => {
     const p = { id: 'p1', what: 'a busy street', era, palette: ['#aaaaaa', '#333333'] }, plan = { places: [p] }, eras = await placeEras(plan);
