@@ -648,16 +648,18 @@ export function insertCam(hero, at, move = LOOK.MOVE) {
   const [hx, hy, hz] = hero.at, aim = [r2((hx + at[0]) / 2), r2((hy + at[1]) / 2), r2((hz + hero.h / 2 + HEAD_Z + 0.15) / 2)], I = INSERT;
   const poses = c => [c, ...pushEnds(c, aim, move)];
   let best = null;
-  const better = (a, b) => (a.size >= I.heroShare) !== (b.size >= I.heroShare) ? a.size >= I.heroShare
-    : a.size >= I.heroShare ? a.face < b.face || (a.face === b.face && a.size > b.size) : a.size > b.size;
+  const spots = [];
   for (let x = hx + I.xs[0]; x <= at[0] + I.xs[1]; x += I.step) for (let y = at[1] + I.ys[0]; y <= Math.min(at[1] + I.ys[1], hy - hero.d / 2 - 0.4); y += I.step) {
     const face = Math.round(Math.abs(Math.atan2(x - at[0], at[1] - y)) * 180 / Math.PI);
-    if (face > I.faceDeg) continue;
+    if (face <= I.faceDeg) spots.push({ x, y, face });
+  }
+  const reads = b => b.size >= I.heroShare;
+  for (const { x, y, face } of spots.sort((a, b) => a.face - b.face)) {
+    if (best && reads(best) && face > best.face) break;
     for (const z of I.zs) for (const lens of I.lenses) {
-      const c = { pos: [r2(x), r2(y), z], aim, lens }, sizes = poses(c).map(p => insertFits(p, hero, at));
-      if (sizes.some(v => v == null)) continue;
-      const cand = { size: sizes[0], face, c };
-      if (!best || better(cand, best)) best = cand;
+      const c = { pos: [r2(x), r2(y), z], aim, lens }, ends = poses(c), size = insertFits(ends[0], hero, at);
+      if (size == null || ends.slice(1).some(p => insertFits(p, hero, at) == null)) continue;
+      if (!best || (reads({ size }) ? !reads(best) || size > best.size : !reads(best) && size > best.size)) best = { size, face, c };
     }
   }
   return best && best.c;
