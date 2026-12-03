@@ -4,18 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
 import { sheet } from '../review/abtest.mjs';
 import { claudeJson } from '../review/claude_headless.mjs';
-import { recipeIds, readRecipe, writeReadme } from './recipe.mjs';
+import { recipeIds, setStatus, writeReadme } from './recipe.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const STYLE = path.resolve(HERE, '../..'), RECIPES = path.join(STYLE, 'recipes'), BAR = path.join(RECIPES, 'bar');
 export const CONTROL = [0.4, 0.6];
-const USAGE = `The bar row of a recipe: its fixed bar script (recipes/bar/<format>.script.json) built with the recipe and with --recipe none,
-scored blind against rick clips.
-  recipebar.mjs render <format> v1|bare <out> [--env <.env>]   one 720p build -> <out>/<kind>.mp4, run as a Mac Pro job
-      (tools/run/projob.mjs); --env links the key file into a job slot that has none
-  recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir of rick mp4s> [--n 5] [--out <dir>]
-      -> recipes/bar/<format>.json, the recipe's status from its verdict, the formats/README.md table, <out>/sbs.mp4, <out>/stills.jpg
-  recipebar.mjs check   exit 1 on any fault barFaults() names`;
+const USAGE = `recipebar.mjs render <format> v1|bare <out> [--env <.env>]
+recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir of rick mp4s> [--n 5] [--out <dir>]
+recipebar.mjs check`;
 export const SIZE = '720x1280';
 const SYSTEM = 'You are a viewer scrolling short vertical videos on a phone. You are shown contact sheets of two different short videos: row A on top, row B below, 8 frames each, left to right in time. Judge which one is the better-made short that you would keep watching: the picture, light and colour, the characters and their acting, the places and props, how clear each frame reads at phone size. Pick one; there are no ties. Reply with JSON only: {"winner": "A" | "B", "reasons": ["short reason", ...]}';
 
@@ -117,8 +113,8 @@ function ff(args) {
   const r = run('ffmpeg', ['-y', '-v', 'error', ...args], { capture: true, timeout: 600000 });
   if (r.status) throw new Error(`ffmpeg: ${String(r.stderr).slice(0, 300)}`);
 }
-function stills(files, out) {
-  const ids = ['v1', 'bare', Object.keys(files).find(isRick)], dur = id => Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', files[id]], { capture: true }).stdout);
+function stills(files, rick, out) {
+  const ids = ['v1', 'bare', rick], dur = id => Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', files[id]], { capture: true }).stdout);
   const tiles = ids.flatMap(id => [0.25, 0.5, 0.75].map((at, k) => {
     const f = path.join(out, `.still-${id.replace(/\W/g, '-')}-${k}.jpg`);
     ff(['-ss', String(dur(id) * at), '-i', files[id], '-frames:v', '1', '-vf', 'scale=360:640', f]);
@@ -126,20 +122,26 @@ function stills(files, out) {
   }));
   ff([...tiles.flatMap(t => ['-i', t]), '-filter_complex', `xstack=inputs=9:layout=${[0, 1, 2].flatMap(r => [0, 1, 2].map(c => `${c * 360}_${r * 640}`)).join('|')}`, '-q:v', '3', path.join(out, 'stills.jpg')]);
   for (const t of tiles) fs.rmSync(t, { force: true });
-  const ins = ids.flatMap(id => ['-i', files[id]]);
+  return `${path.join(out, 'stills.jpg')} (rows v1, bare, ${rick}; columns at 25, 50, 75 %)`;
+}
+function sideBySide(files, rick, out) {
+  const ids = ['v1', 'bare', rick], ins = ids.flatMap(id => ['-i', files[id]]);
   ff([...ins, '-filter_complex', `${ids.map((_, i) => `[${i}:v]scale=360:640,setsar=1,fps=30[v${i}]`).join(';')};[v0][v1][v2]hstack=inputs=3[v]`, '-map', '[v]', '-map', '0:a?', '-shortest', '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', path.join(out, 'sbs.mp4')]);
-  return { stills: `${path.join(out, 'stills.jpg')} (rows v1, bare, ${ids[2]}; columns at 25, 50, 75 %)`, sbs: `${path.join(out, 'sbs.mp4')} (v1 | bare | ${ids[2]})` };
+  return `${path.join(out, 'sbs.mp4')} (v1 | bare | ${rick})`;
 }
 
 function renderOne(format, kind, out, env) {
-  if (env && !fs.existsSync(path.join(ROOT, '.env'))) fs.symlinkSync(path.resolve(env), path.join(ROOT, '.env'));
+  const key = path.join(ROOT, '.env'), linked = env && !fs.existsSync(key);
+  if (linked) fs.symlinkSync(path.resolve(env), key);
+  try { build(format, kind, out); } finally { if (linked) fs.rmSync(key, { force: true }); }
+}
+function build(format, kind, out) {
   const S = JSON.parse(fs.readFileSync(scriptFile(format), 'utf8')), slug = `bar-${format}-${kind}-${process.env.JOB_ID || Date.now()}`;
   const args = [path.join(HERE, 'oneline.mjs'), S.topic, '--format', format, '--script', scriptFile(format), '--auto', '--storyreel', 'warn', '--size', SIZE, '--out', `films/${slug}`, ...(kind === 'bare' ? ['--recipe', 'none'] : [])];
   const r = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', timeout: 90 * 60000 });
-  const film = fs.readdirSync(path.join(ROOT, 'films')).filter(d => d.startsWith(slug)).sort().at(-1), log = path.join(ROOT, 'films', film, 'oneline.json');
+  const log = path.join(ROOT, 'films', slug, 'oneline.json'), mp4 = fs.existsSync(log) && JSON.parse(fs.readFileSync(log, 'utf8')).outputs?.mp4;
+  if (r.status || !mp4) throw new Error(`oneline ${kind} exit ${r.status}: no mp4 in films/${slug}/oneline.json`);
   fs.mkdirSync(out, { recursive: true }); fs.copyFileSync(log, path.join(out, `${kind}.oneline.json`));
-  const mp4 = JSON.parse(fs.readFileSync(log, 'utf8')).outputs?.mp4;
-  if (r.status || !mp4) { console.error(`oneline ${kind} exit ${r.status}: no mp4 (films/${film}/oneline.json)`); process.exit(1); }
   fs.copyFileSync(path.join(ROOT, mp4), path.join(out, `${kind}.mp4`));
   console.log(`${kind}: ${path.join(out, `${kind}.mp4`)}`);
 }
@@ -160,10 +162,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { reads, lost } = await judge({ files, n, work: path.join(out, 'sheets') });
     const row = barRow({ format, files, reads, lost, n, script: scriptFile(format) });
     fs.mkdirSync(BAR, { recursive: true }); fs.writeFileSync(barFile(format), JSON.stringify(row, null, 1) + '\n');
-    const rf = path.join(RECIPES, `${format}.json`);
-    fs.writeFileSync(rf, fs.readFileSync(rf, 'utf8').replace(/"status": "[a-z]+"/, `"status": "${row.verdict}"`));
-    if (readRecipe(format).error) throw new Error(readRecipe(format).error);
+    setStatus(format, row.verdict);
     writeReadme();
-    console.log(JSON.stringify({ numbers: row.numbers, verdict: row.verdict, why: row.why, lost: lost.length, ...stills(files, out) }, null, 1));
+    const rick = Object.keys(files).find(isRick);
+    console.log(JSON.stringify({ numbers: row.numbers, verdict: row.verdict, why: row.why, lost: lost.length, stills: stills(files, rick, out), sbs: sideBySide(files, rick, out) }, null, 1));
   } else { console.error(USAGE); process.exit(2); }
 }

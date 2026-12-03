@@ -63,6 +63,12 @@ export function readmeBlock(text = fs.readFileSync(README, 'utf8')) {
   return a < 0 || b < a ? null : text.slice(a + START.length, b).trim();
 }
 
+export function setStatus(id, status) {
+  const f = path.join(RECIPES, `${id}.json`), R = JSON.parse(fs.readFileSync(f, 'utf8'));
+  fs.writeFileSync(f, JSON.stringify({ ...R, status }, null, 1).replace(/\[\n\s+([^\]]*?)\n\s*\]/g, (_, xs) => `[${xs.split(/,\n\s+/).join(', ')}]`) + '\n');
+  const r = readRecipe(id); if (r.error) throw new Error(r.error);
+}
+
 export function writeReadme() {
   const text = fs.readFileSync(README, 'utf8');
   if (readmeBlock(text) == null) throw new Error(`${README}: no ${START} ... ${END} markers`);
