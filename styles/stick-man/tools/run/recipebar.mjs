@@ -27,8 +27,6 @@ export function recipeSha(id, recipes = RECIPES) {
 
 // a read shows [R, A, B] (rows top to bottom) and says which of A, B is closer to R, or SAME. Ids: v1, bare, rick:<clip>, its rows
 // rick:<clip>#early and #late (frames a quarter and three quarters of a step after the plain row's) and its halves #h0, #h1.
-// The controls: a clip's #early and #late rows are equally close to any R, since two other rick clips, or one clip's two halves,
-// are not; a clip's own second half is closer to its first half than another clip's is
 const isRick = id => id.startsWith('rick:'), film = id => id.replace(/#(h[01]|early|late)$/, ''), isHalf = id => /#h[01]$/.test(id);
 const picked = r => r.shown[r.closer === 'A' ? 1 : 2];
 const rate = (hit, win) => hit.length ? +(hit.reduce((s, r) => s + (r.closer === 'SAME' ? 0.5 : win(r) ? 1 : 0), 0) / hit.length).toFixed(3) : null;
@@ -72,7 +70,6 @@ async function pool(jobs, width) {
   return out;
 }
 
-/** a rick clip's two halves as mp4s in work: { 'rick:x#h0': file, 'rick:x#h1': file } */
 function halves(files, work) {
   const out = {};
   for (const id of Object.keys(files).filter(isRick)) {

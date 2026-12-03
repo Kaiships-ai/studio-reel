@@ -25,7 +25,7 @@ export const sbsArgs = (a, b, out) => ['-y', '-v', 'error', '-i', a, '-i', b, '-
   `[0:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[a];` +
   `[1:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[b];[a][b]hstack=inputs=2[v]`,
   '-map', '[v]', '-an', '-shortest', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '28', out];
-export const rowArgs = (mp4, dur, out) => ['-y', '-v', 'error', '-i', mp4, '-vf',
+export const rowArgs = (mp4, dur, out, ss = 0) => ['-y', '-v', 'error', ...(ss ? ['-ss', String(ss)] : []), '-i', mp4, '-vf',
   `fps=${TILES / dur},scale=${W / 2}:${H / 2}:force_original_aspect_ratio=decrease,pad=${W / 2}:${H / 2}:(ow-iw)/2:(oh-ih)/2,tile=${TILES}x1`, '-frames:v', '1', '-q:v', '4', out];
 
 const must = (r, what) => { if (r.status) throw new Error(`${what} failed: ${String(r.stderr || '').slice(0, 300)}`); };
@@ -45,9 +45,8 @@ export function verdictOf(raw, key) {
 
 // shift: each frame that share of a step later, so two rows shifted 1/4 and 3/4 sit as far either side of a plain row's frames
 export function contactRow(mp4, file, { shift = 0 } = {}) {
-  const d = duration(mp4), a = rowArgs(mp4, d, file);
-  if (shift) a.splice(a.indexOf('-i'), 0, '-ss', String(d / TILES * shift));
-  must(run('ffmpeg', a, { capture: true }), 'contact row'); return file;
+  const d = duration(mp4);
+  must(run('ffmpeg', rowArgs(mp4, d, file, d / TILES * shift), { capture: true }), 'contact row'); return file;
 }
 export function stack(rows, file) { must(run('ffmpeg', ['-y', '-v', 'error', ...rows.flatMap(r => ['-i', r]), '-filter_complex', `vstack=inputs=${rows.length}`, '-q:v', '4', file], { capture: true }), 'contact sheet'); return file; }
 export function sheet(mp4s, file) {
