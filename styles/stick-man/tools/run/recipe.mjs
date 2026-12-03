@@ -8,7 +8,7 @@ const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'
 const RECIPES = path.join(STYLE, 'recipes'), FORMATS = path.join(STYLE, 'formats'), README = path.join(FORMATS, 'README.md');
 
 export const LOOKS = { [RICKSCLIPS.id]: RICKSCLIPS };
-export const LAYER_NAMES = [...TEMPLATE, 'hero', 'beat', 'surface', 'mood', 'fill', 'cast', 'pantry', 'roles', 'place', 'clutter', 'palette', 'establish', 'hero1', 'jobs', 'hook', 'tex', 'unify', 'acting'];
+export const LAYER_NAMES = [...TEMPLATE, 'hero', 'beat', 'surface', 'mood', 'fill', 'cast', 'pantry', 'roles', 'place', 'clutter', 'palette', 'establish', 'hero1', 'jobs', 'hook', 'tex', 'unify', 'acting', 'crowd', 'dress'];
 export const STATUS = { candidate: 'ứng viên (candidate)', default: 'mặc định (default)' };
 export const WORLDS = ['per-beat', 'one'];
 const RECIPE_KEYS = ['format', 'look', 'version', 'status', 'layers', 'world'];
