@@ -29,7 +29,8 @@ export const SIDE = 0.3;   // the camera's sideways offset per metre of distance
 // One `direct` entry a frame, cut: 'cut' on each (as flyCam writes them): the picture never jumps inside an act.
 const ease = u => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
 const mix3 = (p, q, u) => p.map((v, k) => +(v + (q[k] - v) * u).toFixed(4));
-export function flight(shots, F0, F1, { push = 0.1, glide = 20, arc = 0 } = {}) {
+export const MOVE = { push: 0.1, glide: 20, arc: 0 };
+export function flight(shots, F0, F1, { push, glide, arc } = MOVE) {
   // track: the camera of the line's last frame (a walk or run followed from start to stop); without it the line pushes in
   // glide 0: a hard cut between shots (the place layer: rick cuts every ~2.5 s)
   // arc (deg, world r2 place layer: rick's camera never holds): the push also orbits round the aim, one way then the other shot to shot

@@ -18,6 +18,7 @@ import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
 import { expand } from '#kit/cast/wardrobe.js';
 import * as OW from '#kit/templates/oneworld.js';
 import { flyCam } from '#kit/camera/flight.js';
+import { project, figureBox, boxShare } from '../gates/lib/pictures.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -209,13 +210,13 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   if (dof && !DOFS[dof]) throw new Error(`--dof: ${Object.keys(DOFS).join(', ')}`);   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? LOOK.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
-  const FG = WL && T.has('place') && T.has('camera'), CLT = WL && T.has('clutter');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
+  const FG = WL && T.has('place') && T.has('camera'), CLT = WL && T.has('clutter'), MOVE = FG ? PLACE_MOVE : LOOK.MOVE;   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
   const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
   const ONE = one && WL && T.has('camera');   // one world (--world one): the spots of one city, one flight (kit/templates/oneworld.js)
   if (one && !ONE) throw new Error('--world one needs the world (or hero) and camera layers');
   if (ONE) oneNorm(plan);   // pantry (P1q): the people are person()s of the Quầy's parts; H2.1's skyline and bank in the worlds
-  const SH = { lead: 0, ins: 0, prev: null, ...(WL && T.has('place') ? { place: true } : {}) }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
+  const SH = { lead: 0, prev: null, ...(WL && T.has('place') ? { place: true } : {}) }, dropF = {};   // beat layer: the next view types, the last one, each line's hero drop frame
   if (HL) heroNorm(plan);
   // hero1 layer (P1q r3, rank 3): the reel's one hero prop, the hero of its longest still line with an insert (rick: one hero, many
   // close shots); hook layer (rickwhy 01/12: rick opens with 3 shots in 5 s, one a close on the hero): the first line holds it too
@@ -262,7 +263,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const darkLine = shows.some(m => m.kind === 'dark'), lsz = l.size ?? 'MS';
     if (HL && !move && !shows.some(m => m.kind === 'dark' || m.kind === 'light')) {   // the hero grammar: establish (a world's first line) -> the lead MCU -> insert on the hero
       const first = !wo.seen; wo.seen = true;
-      for (const s of heroShots({ ...l, action }, a, b, at, hero, first, worldOthers[l.world] || 0, BL ? SH : null)) {
+      for (const s of heroShots({ ...l, action }, a, b, at, hero, first, worldOthers[l.world] || 0, MOVE, BL ? SH : null)) {
         if (s.insert && BL) dropF[l.id] = s.a + 12;   // the hero falls into its insert as the glide lands (the drop takes 7 frames)
         if (s.insert) promises.push({ line: l.id, kind: 'prop', name: hero.name, at: hero.at, h: hero.h, frames: [s.a, b] });
         direct.push({ at: { f: s.a }, b: s.b, still: 0, intent: s.intent, why: `${l.id} · ${s.intent} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 80)}`, cut: 'cut', cam: s.cam });
@@ -299,8 +300,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     if (!d0 || d0.at.f !== A.frames[0]) continue;
     const lead = anim.find(q => q.f >= A.frames[0] && q.f <= A.frames[1]), k = direct.indexOf(d0);
     if (HOOK && A.lines.includes(HOOK)) { const h = heroes.find(q => q[5] === HOOK && q[0] === HERO1), f1 = A.frames[0] + HOOK_F[0];
-      if (h && end - f1 >= 15) { const [hx, hy, hz] = h.slice(1, 4);
-        direct.splice(k, 0, { at: { f: A.frames[0] }, b: f1, still: 0, intent: 'insert hook', why: `${HOOK} · hook: the hero first`, cut: 'cut', cam: { pos: [r2(hx - 0.2), r2(hy - 0.8), r2(hz + 0.42)], aim: [r2(hx), r2(hy), r2(hz + 0.27)], lens: 35 } });
+      const [w, dp, hh] = h ? propDims(h[0]) : [], cam = h && lead && insertCam({ at: h.slice(1, 4), w, d: dp, h: hh }, lead.pos, MOVE);
+      if (cam && end - f1 >= 15) { direct.splice(k, 0, { at: { f: A.frames[0] }, b: f1, still: 0, intent: 'insert hook', why: `${HOOK} · hook: the hero first`, cut: 'cut', cam });
         d0.at = { f: f1 }; continue; } }
     if (!T.has('establish') || d0.track) continue;
     const c = d0.cam, far = Math.hypot(c.pos[0] - c.aim[0], c.pos[1] - c.aim[1]) >= 8, x = lead ? lead.pos[0] : 0;
@@ -375,7 +376,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
     if (!T.has('camera')) return ds.map(({ b, still, track, trackN, ...d }) => d);
     const legs = ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) }));
-    const fl = LOOK.flight(legs, A.frames[0], A.frames[1], FG ? PLACE_MOVE : undefined);
+    const fl = LOOK.flight(legs, A.frames[0], A.frames[1], MOVE);
     return dof ? fl.map(e => ({ ...e, dof: DOFS[dof] })) : fl; };
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
@@ -618,19 +619,50 @@ function placeHero(l, at, wo, heroes) {
 export const HERO_MCU = { d: 2.5, lens: 35, z: 1.3, aimZ: 1.32 };
 // clips whose head leaves an MCU (a jump, a startle back): framed from 3.4 m (round 3: a jump filled the frame with the hat)
 export const HERO_BIG = new Set(['Act_Jump_Once', 'React_Startle_Once']);
+// the insert keeps the lead in frame (S2 03/12: prop-alone inserts left 35 % of the bulls reel with no one on screen, 4 of its 8
+// sheet frames a bare set piece; the 3 rick clips, 4 of 24): of the camera spots in front of the hero and the lead,
+// the one that shows the hero biggest while, at the start and the end of the camera's move, the lead faces the camera within
+// INSERT.face deg, covers INSERT.lead of the frame height, the lead's head and the hero's middle are in frame and neither hides the other
+export const INSERT = { face: 35, lead: 0.25, xs: [-2.0, 0.6], ys: [-4.6, -1.2], step: 0.3, zs: [1.0, 1.3, 1.6], lenses: [24, 28, 32, 35] };
+const PX = [9, 16], HEAD = [-0.18, 0.18, HEAD_Z - 0.1, HEAD_Z + 0.4];
+const screen = (cam, pts) => { const p = pts.map(P => project(cam, PX, P)); if (p.some(q => !q)) return null;
+  const u = p.map(q => q[0]), v = p.map(q => q[1]); return [Math.min(...u), Math.min(...v), Math.max(...u), Math.max(...v)]; };
+const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])) / ((a[2] - a[0]) * (a[3] - a[1]));
+function insertFits(c, hero, at) {
+  const cam = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, [hx, hy, hz] = hero.at;
+  const lead = figureBox({ camera: cam, px: PX, actors: { you: { pos: [at[0], at[1], 0], headW: [at[0], at[1], HEAD_Z] } } }, 'you');
+  const head = screen(cam, [HEAD[0], HEAD[1]].flatMap(x => [HEAD[2], HEAD[3]].map(z => [at[0] + x, at[1], z])));
+  const box = screen(cam, [-1, 1].flatMap(sx => [-1, 1].flatMap(sy => [hz, hz + hero.h].map(z => [hx + sx * hero.w / 2, hy + sy * hero.d / 2, z]))));
+  const mid = project(cam, PX, [hx, hy, hz + hero.h / 2]);
+  if (!lead || !head || !box || !mid || boxShare(lead) < INSERT.lead || head[0] < 0 || head[1] < 0 || head[2] > 1 || head[3] > 1 || mid.some(v => v < 0.05 || v > 0.95)) return null;
+  const far = P => Math.hypot(...P.map((v, i) => v - c.pos[i])), heroNear = far([hx, hy, hz + hero.h / 2]) < far([at[0], at[1], HEAD_Z]);
+  if (heroNear ? overlap(head, box) > 0.05 : mid[0] > lead[0] && mid[0] < lead[2] && mid[1] > lead[1] && mid[1] < lead[3]) return null;
+  return Math.min(1, box[3]) - Math.max(0, box[1]);
+}
+export function insertCam(hero, at, move = LOOK.MOVE) {
+  const [hx, hy, hz] = hero.at, aim = [r2((hx + at[0]) / 2), r2((hy + at[1]) / 2), r2((hz + hero.h / 2 + HEAD_Z + 0.15) / 2)], I = INSERT;
+  const poses = c => [c, ...[-1, 1].filter((s, i) => move.arc || !i).map(s => {   // the start, and the end of the push (both ways round the aim when it orbits)
+    const m = c.pos.map((v, i) => v + (aim[i] - v) * move.push), a = s * (move.arc || 0) * Math.PI / 180, x = m[0] - aim[0], y = m[1] - aim[1];
+    return { ...c, pos: [aim[0] + x * Math.cos(a) - y * Math.sin(a), aim[1] + x * Math.sin(a) + y * Math.cos(a), m[2]] }; })];
+  let best = null;
+  for (let x = hx + I.xs[0]; x <= at[0] + I.xs[1]; x += I.step) for (let y = at[1] + I.ys[0]; y <= Math.min(at[1] + I.ys[1], hy - hero.d / 2 - 0.4); y += I.step) {
+    if (Math.abs(Math.atan2(x - at[0], at[1] - y)) * 180 / Math.PI > I.face) continue;
+    for (const z of I.zs) for (const lens of I.lenses) {
+      const c = { pos: [r2(x), r2(y), z], aim, lens }, sizes = poses(c).map(p => insertFits(p, hero, at));
+      if (sizes.some(v => v == null)) continue;
+      if (!best || sizes[0] > best.size) best = { size: sizes[0], c };
+    }
+  }
+  return best && best.c;
+}
 /** the views of one still line: [{ a, b, cam, intent, insert? }] (rick: ~1.5-2 s a view; the flight glides between them) */
-function heroShots(l, a, b, at, hero, first, others, SH = null) {
+function heroShots(l, a, b, at, hero, first, others, move, SH = null) {
   const n = b - a, out = [], ax = at[0] + (others === 1 ? 0.25 : others ? 0.1 : 0), M = HERO_MCU, d = HERO_BIG.has(l.action) ? 3.4 : M.d;   // the people of the world in frame with the lead
   // with people the camera looks straight on (no side offset): the offset turned the axis 14 deg off a reactor straight ahead of the
   // camera, and its head sat on the frame edge for 1.3 s (round 3 listicle, cutgate C4)
   const mcu = { pos: [r2(ax + (others ? 0.05 : 0.25) * d), r2(at[1] - d), M.z], aim: [r2(ax), at[1], M.aimZ], lens: M.lens };
   const est = { pos: [r2(at[0] + 0.6), r2(at[1] - 5.6), 1.75], aim: [r2(at[0] - 0.7), r2(at[1] + 1.2), 1.2], lens: 26 };
-  // the insert frames at most the top metre of a tall prop (a fridge, a street light) from <= 2 m, a phone from 0.45 m (a third of the
-  // frame); the camera stands on the prop's far side from the lead, so the lead never comes between (round 3: a hat filled the fridge's insert)
-  // a prop over 1.8 m (a street lamp) is framed from its middle to its top, so its middle stays on screen (what pictures.mjs measures)
-  const [hx, hy, hz] = hero.at, tall = hero.h > 1.8, part = Math.min(hero.h, 1.0);
-  const cz = hz + (tall ? 0.75 * hero.h : hero.h - part / 2), dist = tall ? 0.7 * hero.h : Math.max(0.45, part / 0.5, Math.min(hero.w, 1.0) / 0.5);
-  const ins = { pos: [r2(hx - 0.3 * dist), r2(hy - hero.d / 2 - dist), r2(cz + 0.12 + 0.08 * dist)], aim: [r2(hx), r2(hy), r2(cz)], lens: 35 };
+  const ins = l.insert !== false ? insertCam(hero, at, move) : null;
   let t = a;
   if (SH) {   // beat layer: a view type a view, never the one before (a wide from above, a close-up, a high or low angle, a top-down insert)
     const view = (list, k) => { let v = list[SH[k] % list.length]; if (v === SH.prev) v = list[++SH[k] % list.length]; SH[k]++; SH.prev = v; return v; };
@@ -641,24 +673,18 @@ function heroShots(l, a, b, at, hero, first, others, SH = null) {
     const big = HERO_BIG.has(l.action), lv = big ? (SH.prev = 'low') : view(LEAD_VIEWS.filter(v => !(others && v === 'cu')), 'lead');
     out.push({ a: t, cam: lv === 'mcu' ? mcu : leadCam(lv, ax, at[1], others, !!others, big), intent: lv });
     const insA = b - Math.max(32, Math.round(n * 0.4));
-    // top-down only on a small thing (a phone, a radio, flowers): a bench or a fridge from above is a flat slab (round 4)
-    if (l.insert !== false && insA - t >= 26) { const iv = hero.h > 1.0 || Math.max(hero.w, hero.d) > 0.8 ? 'side' : view(INSERT_VIEWS, 'ins');
-      const top = { pos: [r2(hx - 0.1 * dist), r2(hy - hero.d / 2 - 0.45 * dist), r2(hz + hero.h + 0.85 * dist)], aim: [r2(hx), r2(hy), r2(hz + 0.6 * hero.h)], lens: 35 };
-      // a big thing (a fridge, a bench) whole with what is round it, never its top metre filling the frame (round 4: a blank fridge door)
-      const D2 = Math.max(1.5 * hero.h, 1.2 * hero.w), whole = !tall && iv === 'side' && (hero.h > 1.0 || Math.max(hero.w, hero.d) > 0.8) ? { pos: [r2(hx - 0.3 * D2), r2(hy - hero.d / 2 - D2), r2(hz + 0.55 * hero.h + 0.1)], aim: [r2(hx), r2(hy), r2(hz + 0.5 * hero.h)], lens: 35 } : null;
-      out.push({ a: insA, cam: iv === 'top' ? top : whole || ins, intent: `insert ${iv}`, insert: true }); SH.prev = iv; }
+    if (ins && insA - t >= 26) { out.push({ a: insA, cam: ins, intent: 'insert', insert: true }); SH.prev = 'insert'; }
     return out.map((s, i) => ({ ...s, b: i + 1 < out.length ? out[i + 1].a : b }));
   }
   if (first && n >= 70) { out.push({ a: t, cam: est, intent: 'establish' }); t = a + Math.round(Math.min(50, n * 0.35)); }
   out.push({ a: t, cam: mcu, intent: 'mcu' });
   const insA = b - Math.max(32, Math.round(n * 0.4));
-  if (l.insert !== false && insA - t >= 26) out.push({ a: insA, cam: ins, intent: 'insert', insert: true });
+  if (ins && insA - t >= 26) out.push({ a: insA, cam: ins, intent: 'insert', insert: true });
   return out.map((s, i) => ({ ...s, b: i + 1 < out.length ? out[i + 1].a : b }));
 }
 // ---- beat layer (round 4): a view type a shot, the lead acting, the hero dropping in, dressing in every band, whip cuts ----
 // the lead's views in turn: low 1 in 6 (cutgate C3: a low camera on at most 0.25 of the lead's frames), one eye-level medium in 6
 export const LEAD_VIEWS = ['cu', 'high', 'low', 'mcu', 'cu', 'high'];
-export const INSERT_VIEWS = ['top', 'side'];
 /** the lead's camera for a view type: cu (the head ~22 % of the frame, at eye level), high (24 deg down, the floor in frame), low (from
  *  knee height up at the face); with people beside the lead the camera looks straight on (round 3: cutgate C4) and the high view
  *  stands back (round 4: from 2.1 m the heads of the people behind the lead sat on the top edge for 62 frames, cutgate C6) */

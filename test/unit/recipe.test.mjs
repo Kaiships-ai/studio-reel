@@ -46,7 +46,7 @@ test('every recipe resolves: its format file, its look, known layers and status;
   for (const id of recipeIds()) { const r = readRecipe(id); assert.ok(r.recipe, r.error); assert.ok(LOOKS[r.recipe.look]); assert.equal(r.recipe.format, id); }
   const files = fs.readdirSync(path.join(ROOT, 'styles/stick-man/looks')).filter(f => f.endsWith('.js'));
   assert.ok(files.length);
-  for (const f of files) assert.deepEqual(Object.keys(await import(`../../styles/stick-man/looks/${f}`)).sort(), ['FRAMING', 'LOOK', 'LOOKS', 'SIDE', 'flight'], `${f}: a look holds tokens only, no set`);
+  for (const f of files) assert.deepEqual(Object.keys(await import(`../../styles/stick-man/looks/${f}`)).sort(), ['FRAMING', 'LOOK', 'LOOKS', 'MOVE', 'SIDE', 'flight'], `${f}: a look holds tokens only, no set`);
 });
 
 test('the format -> recipe table in formats/README.md is the generated one', () => {
