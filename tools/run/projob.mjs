@@ -13,7 +13,7 @@ import { proCheckout, proWorktrees } from './preflight.mjs';
 
 export const GROUPS = { gpu: { parallel: 2, timeout: 30 }, cpu: { parallel: 3, timeout: 60 }, light: { parallel: 2, timeout: 5 }, exclusive: { parallel: 1, timeout: 45 } };
 export const SLOTS = Object.entries(GROUPS).flatMap(([g, { parallel }]) => Array.from({ length: parallel }, (_, w) => `${g}-${w}`));
-const LINKS = ['films', 'node_modules', '.pixi'], SELF = fileURLToPath(import.meta.url), GRACE_MS = 15000;
+const LINKS = ['films', 'node_modules', '.pixi', 'core/tts/kokoro-v1.0.onnx', 'core/tts/voices-v1.0.bin'], SELF = fileURLToPath(import.meta.url), GRACE_MS = 15000;
 const index = repo => join(repo, 'films/_jobs');
 export const jobDir = (repo, id) => join(index(repo), id);
 const load = (repo, id) => JSON.parse(readFileSync(join(jobDir(repo, id), 'job.json'), 'utf8'));
