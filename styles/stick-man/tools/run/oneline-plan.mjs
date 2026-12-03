@@ -644,7 +644,14 @@ function pushEnds(c, aim, move) {
   const turn = deg => { const a = deg * Math.PI / 180; return { ...c, pos: [aim[0] + x * Math.cos(a) - y * Math.sin(a), aim[1] + x * Math.sin(a) + y * Math.cos(a), m[2]] }; };
   return move.arc ? [turn(-move.arc), turn(move.arc)] : [turn(0)];
 }
+const INSERT_CAMS = new Map();
 export function insertCam(hero, at, move = LOOK.MOVE) {
+  const key = JSON.stringify([hero.at, hero.w, hero.d, hero.h, at, move, INSERT]);
+  if (!INSERT_CAMS.has(key)) INSERT_CAMS.set(key, searchInsert(hero, at, move));
+  const c = INSERT_CAMS.get(key);
+  return c && { ...c, pos: [...c.pos], aim: [...c.aim] };
+}
+function searchInsert(hero, at, move) {
   const [hx, hy, hz] = hero.at, aim = [r2((hx + at[0]) / 2), r2((hy + at[1]) / 2), r2((hz + hero.h / 2 + HEAD_Z + 0.15) / 2)], I = INSERT;
   const poses = c => [c, ...pushEnds(c, aim, move)];
   let best = null;
