@@ -3,7 +3,6 @@
 // written by tools/run/oneline.mjs) is measured on what the viewer gets, the rendered mp4 and the dbg rows' camera:
 //   figure  the lead's box covers >= FIG_MIN of the frame height in every view of the line (the median over the view's
 //           frames, its lowest view); a view is a glide and the hold it lands on (a cut is a one-frame glide), VIEW_F frames or more
-//           (S2 03/12: a median over the whole line passed the bulls reel with no one on screen in 35 % of its frames)
 //   dark    lit pixels (lib/pictures.mjs: bright and warm; figures and captions left out) fall by >= DARK_FALL % of the frame
 //           from just before the word to after it (P1 draft 2: an absolute limit read a moonlit cream wall as a lit window;
 //           what the words promise is the change, and P0's windows never changed)

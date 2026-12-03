@@ -619,8 +619,7 @@ function placeHero(l, at, wo, heroes) {
 export const HERO_MCU = { d: 2.5, lens: 35, z: 1.3, aimZ: 1.32 };
 // clips whose head leaves an MCU (a jump, a startle back): framed from 3.4 m (round 3: a jump filled the frame with the hat)
 export const HERO_BIG = new Set(['Act_Jump_Once', 'React_Startle_Once']);
-// the insert keeps the lead in frame (S2 03/12: prop-alone inserts left 35 % of the bulls reel with no one on screen, 4 of its 8
-// sheet frames a bare set piece; the 3 rick clips, 4 of 24): of the camera spots in front of the hero and the lead,
+// the insert keeps the lead in frame (a prop alone reads as an empty set): of the camera spots in front of the hero and the lead,
 // the one that shows the hero biggest while, at the start and the end of the camera's move, the lead faces the camera within
 // INSERT.face deg, covers INSERT.lead of the frame height, the lead's head and the hero's middle are in frame and neither hides the other
 export const INSERT = { face: 35, lead: 0.25, xs: [-2.0, 0.6], ys: [-4.6, -1.2], step: 0.3, zs: [1.0, 1.3, 1.6], lenses: [24, 28, 32, 35] };
