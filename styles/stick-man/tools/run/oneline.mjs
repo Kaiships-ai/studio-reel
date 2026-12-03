@@ -129,7 +129,6 @@ if ((WO.worlds || WO.hero) && !WO.one) {
   LOG.stages.places = +((Date.now() - t) / 1000).toFixed(1);
   const faults = validate(structuredClone(plan), F, WO); if (faults.length) { LOG.plan = plan; LOG.failed = { stage: 'places', error: faults.join('\n') }; save(); console.error(`[oneline] the places' sets do not hold the plan:\n  ${faults.join('\n  ')}`); process.exit(2); }
 }
-if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crew', () => { LOG.crew = pickCrew(plan, ask); });
 LOG.plan = plan; save();
 if (A.stop === 'places') { LOG.stopped = 'places (asked)'; save(); console.log(`[oneline] stopped after the places, as asked: ${rel}/order.json`); process.exit(0); }
 // with the stations, a promised prop the draft cannot place (not one of its pieces) is a need for the stations, not a
@@ -224,6 +223,7 @@ if (STATIONS) {
   LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
 }
 
+if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) { const eras = await (await import('./oneline-places.mjs')).placeEras(plan); stage('crew', () => { LOG.crew = pickCrew(plan, ask, eras); }); }
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
   const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null });
