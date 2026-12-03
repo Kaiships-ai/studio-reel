@@ -58,9 +58,9 @@ export function bibleText(plan, era, colours) {
 const meanHex = file => { const r = run('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'scale=1:1:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { capture: true, encoding: 'buffer', timeout: 30000 });
   const b = Buffer.isBuffer(r.stdout) ? r.stdout : Buffer.from(r.stdout || '', 'latin1'); return r.status === 0 && b.length >= 3 ? '#' + [...b.subarray(0, 3)].map(x => x.toString(16).padStart(2, '0')).join('') : null; };
 
-/** run the stations; rows go into LOG.stations as each ends. Throws an Error (the run stops) on a station that fails. */
-// hold (the heroprop layer): a need a station cannot settle or make is held, its row FAIL, and the run goes on to the next;
-// sets: false leaves the shots' sets out of the order (the place step already gave each place its set)
+/** run the stations; rows go into LOG.stations as each ends. Throws an Error (the run stops) on a station that fails.
+ *  hold (the heroprop layer): a need a station cannot settle or make is held, its row FAIL, and the run goes on to the next.
+ *  sets: false leaves the shots' sets out of the order (the place step already gave each place its set). */
 export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era = 'modern', bible: bibleIn = null, refs: refsIn = null, cap = PROP_CAP_MIN, judges = 3, claude = 'claude', hold = false, sets = true }) {
   const dry = mode === 'dry', rows = LOG.stations = [], rel = p => path.relative(ROOT, p);
   const fixes = (() => { try { return fs.readFileSync(path.join(FILM, 'manual-fixes.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } })();

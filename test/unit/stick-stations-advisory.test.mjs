@@ -3,7 +3,7 @@
 // tools/run/oneline-stations.mjs, which oneline.mjs loads only behind --stations on|dry (off by default; the second test
 // pins that). One more runs by default and blocks: tools/run/oneline-places.mjs, the set lines of a script's places (a
 // place with no set the pantry has is made and must pass station 5, or the run stops). Prop lines stay advisory, except
-// under the heroprop layer (the ricksclips recipe, S4 step 3): tools/run/oneline-heroprop.mjs, and the stations run unless
+// under the heroprop layer: tools/run/oneline-heroprop.mjs, and the stations run unless
 // --stations off; a line whose thing they cannot give is held (no hero), never shown a stand-in.
 // Its own fast file: it reads the repo through git, so a heavy file's traced guards would never see a new caller.
 // Two kinds of file (#269 x #270: reviewtier.test.mjs names stations/lookup.mjs as data, a path it classifies):

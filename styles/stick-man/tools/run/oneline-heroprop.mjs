@@ -1,4 +1,4 @@
-// The heroprop layer (the ricksclips recipe, S4 step 3): every line shows the one object its words name. The thing comes
+// The heroprop layer (the ricksclips recipe): every line shows the one object its words name. The thing comes
 // from the line's own words, never from the closed catalog; the asset stations (oneline-stations.mjs) find it in the pantry
 // or make it and accept it (station 5); a thing they cannot give holds its line (no hero, logged), never a stand-in.
 //   things  { L01: { thing: 'pink and yellow tablecloth', word: 'tablecloth' } }: the line's `thing`, else one model call
@@ -10,7 +10,6 @@ import { key } from '../../stations/lib.mjs';
 import { needSlug } from './oneline-stations.mjs';
 
 const norm = s => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
-/** does a line's text or picture note hold the word (a whole word or words) */
 export const said = (l, word) => !!norm(word).trim() && (norm(l.text).includes(norm(word)) || norm(l.see).includes(norm(word)));
 
 export function thingsPrompt(plan) {
@@ -24,7 +23,6 @@ export function thingsPrompt(plan) {
     `LINES: ${JSON.stringify(lines)}`].join('\n');
 }
 
-/** a things map against the plan -> [] or the faults, one line each */
 export function thingFaults(plan, things) {
   const E = [];
   for (const l of plan.lines) {
@@ -37,7 +35,7 @@ export function thingFaults(plan, things) {
   return E;
 }
 
-/** the things of a plan: each line's own `thing`, else one call of `ask` (repaired once) -> { things, calls } */
+/** a line's own `thing`, else one model call, repaired once */
 export function nameThings(plan, ask) {
   const own = Object.fromEntries(plan.lines.filter(l => l.thing !== undefined).map(l => [l.id, l.thing]));
   if (plan.lines.every(l => own[l.id] !== undefined)) { const E = thingFaults(plan, own); if (E.length) throw new Error(`the plan's things: ${E.join('; ')}`); return { things: own, calls: 0 }; }
@@ -51,15 +49,14 @@ export function nameThings(plan, ask) {
   return { things, calls: 2 };
 }
 
-/** the stations' plan: each line promises its thing as a prop (the order sheet's needs) */
 export function needsPlan(plan, things) {
   const P = structuredClone(plan);
   for (const l of P.lines) if (things[l.id]?.thing) l.must_show = [...(l.must_show || []), { kind: 'prop', name: things[l.id].thing }];
   return P;
 }
 
-/** what the stations gave, by the thing's stations key: a need the shot check settled (have) or one made and accepted
- *  (the pantry row the run found again). kitOf(pantry id) -> the kit name of an accepted code-built row */
+/** a need the shot check settled counts as have; one made and accepted is found again as its pantry row. kitOf maps a
+ *  pantry id to the kit name of an accepted code-built row */
 export function itemsOf(rows, order, kitOf) {
   const items = {};
   for (const s of order?.shots || []) for (const n of s.needs || [])
@@ -70,8 +67,7 @@ export function itemsOf(rows, order, kitOf) {
 }
 
 const exists = kit => { try { resolveProp(kit); return true; } catch { return false; } };
-/** each line shows its thing's item, close (insert); a line whose thing the stations did not give is held: no hero, no
- *  insert, the reason kept. Mutates the plan -> { [line]: reason } */
+/** Mutates the plan. A line whose thing the stations did not give is held: no hero, no insert, the reason kept. */
 export function placeHeroes(plan, { lines, items }) {
   const held = {};
   for (const l of plan.lines) {
@@ -83,7 +79,7 @@ export function placeHeroes(plan, { lines, items }) {
   return held;
 }
 
-/** the check: a line shows only the item its thing got; any other prop it promises is a swap -> [] or the faults */
+/** any other prop a line promises than the item its thing got is a swap */
 export function swapFaults(plan, promises, { lines, items }) {
   const E = [];
   for (const l of plan.lines) {
@@ -94,7 +90,6 @@ export function swapFaults(plan, promises, { lines, items }) {
   return E;
 }
 
-/** per line: the thing named, the kit item shown, held or not -> rows for oneline.json `heroprop` */
 export const table = (plan, { lines, items }, promises) => plan.lines.map(l => ({ line: l.id, thing: lines[l.id]?.thing ?? null, word: lines[l.id]?.word ?? null,
   shown: [...new Set(promises.filter(p => p.line === l.id && p.kind === 'prop').map(p => p.name))], ...(l.held ? { held: l.held } : {}),
   via: lines[l.id]?.thing ? items[key(lines[l.id].thing)]?.via ?? null : null }));
@@ -107,7 +102,7 @@ export function readHeroes(file, plan) {
   return { lines: H.lines, items: H.items };
 }
 
-/** a reference photo per thing (Wikimedia Commons, its colour words first) into FILM/stations/herorefs/<need>.jpg -> the folder */
+/** reference photos from Wikimedia Commons, searched colour words first, saved as FILM/stations/herorefs/<need>.jpg */
 export async function fetchRefs(FILM, lines, { fetcher } = {}) {
   const { fetchRef } = await import('../../stations/places.mjs'), dir = path.join(FILM, 'stations', 'herorefs'), log = {};
   for (const thing of new Set(Object.values(lines).map(t => t?.thing).filter(Boolean))) {
