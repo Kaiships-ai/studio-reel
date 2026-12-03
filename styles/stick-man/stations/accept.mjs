@@ -201,25 +201,26 @@ export async function accept(specFile, o = {}) {
   const state = checks.some(c => c.state === 'FAIL') ? 'FAIL' : checks.some(c => c.state === 'UNMEASURED') ? 'UNMEASURED' : checks.some(c => c.state === 'PASS') ? 'PASS' : 'UNMEASURED';
   const verdict = { v: 2, spec: rel(specFile), specSha256: sha256(specFile), asset: there ? { file: rel(asset), sha256: assetSha, ...(G?.built ? { built: G.built } : {}), ...(SET ? { set: o.set } : {}) } : null, gltf: G, state, checks, reads: (got?.reads || []).filter(r => r && typeof r === 'object'), advisory, at: new Date().toISOString() };
   fs.writeFileSync(latest, JSON.stringify(verdict, null, 1));   // the latest run, beside the sheet
-  if (state === 'PASS') Object.assign(verdict, keep(verdict, { spec, specFile, asset, frame, dfr, doctor: doctor && path.join(D, 'doctor.json'), refs, counted, o }));
+  if (state === 'PASS') Object.assign(verdict, keep(verdict, { spec, specFile, asset, frame, dfr, doctor: doctor && path.join(D, 'doctor.json'), requests: SET && path.join(D, 'requests.json'), refs, counted, o }));
   return verdict;
 }
 
 // A PASS is kept as evidence in git: stations/accepted/<film>/<sheet>/<asset>/v<n>/ holds the asset, the sheet, the style
 // frame, the dailies stills, the references the judges saw and verdict.json naming each by sha256. A kept version is never
 // edited: a changed asset, sheet or source is a new version, and the pantry gains a row for it (the old row stays).
-function keep(V, { spec, specFile, asset, frame, dfr, doctor, refs, counted, o }) {
+function keep(V, { spec, specFile, asset, frame, dfr, doctor, requests, refs, counted, o }) {
   const store = o.store || STORE, film = path.basename(path.dirname(path.dirname(specFile))), sheet = path.basename(specFile, '.json'), base = path.basename(asset);
   const top = path.join(store, film, sheet, base), source = o.source && path.resolve(o.source);
   const srcSha = source && fs.existsSync(source) ? sha256(source) : null;
   const vs = fs.existsSync(top) ? fs.readdirSync(top).filter(d => /^v\d+$/.test(d)).map(d => +d.slice(1)).sort((a, b) => a - b) : [];
-  const same = vs.find(n => { try { const K = readJson(path.join(top, `v${n}`, 'verdict.json')); return K.asset.sha256 === V.asset.sha256 && K.specCopy.sha256 === V.specSha256 && (K.source?.sha256 || null) === srcSha; } catch { return false; } });
+  const same = vs.find(n => { try { const K = readJson(path.join(top, `v${n}`, 'verdict.json')); return K.asset.sha256 === V.asset.sha256 && K.specCopy.sha256 === V.specSha256 && (K.source?.sha256 || null) === srcSha
+      && JSON.stringify(K.checks.find(c => c.name === 'licence')?.value) === JSON.stringify(V.checks.find(c => c.name === 'licence')?.value); } catch { return false; } });
   const n = same ?? (vs.at(-1) || 0) + 1, dir = path.join(top, `v${n}`), id = acceptedId(film, sheet, base, n);
   if (same == null) {
     const put = (from, to) => { const f = path.join(dir, to); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(from, f); return { file: rel(f), sha256: sha256(f) }; };
     const K = { v: 2, id, state: 'PASS', film, sheet, specCopy: put(specFile, 'spec.json'), asset: { ...put(asset, `asset/${base}`), ...(V.asset.built ? { built: V.asset.built } : {}), ...(V.asset.set ? { set: V.asset.set } : {}) },
       source: srcSha ? { file: rel(source), sha256: srcSha } : null, styleFrame: put(frame, `frame${path.extname(frame).toLowerCase()}`),
-      dailies: dfr.map(f => put(f, `dailies/${path.basename(f)}`)), doctor: doctor ? put(doctor, 'dailies/doctor.json') : null,
+      dailies: dfr.map(f => put(f, `dailies/${path.basename(f)}`)), doctor: doctor ? put(doctor, 'dailies/doctor.json') : null, ...(requests ? { requests: put(requests, 'requests.json') } : {}),
       refs: refs.filter(r => counted.some(x => x.refSha256 === r.sha256)).map(r => put(r.path, `refs/${path.basename(r.path)}`)), gltf: V.gltf, checks: V.checks,
       reads: counted.map(({ judge, answers, evidence, refSha256, frameSha256, wideSha256 }) => ({ judge, answers, evidence, refSha256, frameSha256, ...(wideSha256 ? { wideSha256 } : {}) })), advisory: V.advisory, at: V.at };
     fs.writeFileSync(path.join(dir, 'verdict.json'), JSON.stringify(K, null, 1) + '\n');

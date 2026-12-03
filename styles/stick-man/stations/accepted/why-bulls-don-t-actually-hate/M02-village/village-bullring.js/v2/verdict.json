@@ -1,15 +1,15 @@
 {
  "v": 2,
- "id": "accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1",
+ "id": "accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2",
  "state": "PASS",
  "film": "why-bulls-don-t-actually-hate",
  "sheet": "M02-village",
  "specCopy": {
-  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/spec.json",
+  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/spec.json",
   "sha256": "90ee9e9363c2c1c5fb7d93695f61f31aa5d688493dfa7ed2070e236556b0f6e6"
  },
  "asset": {
-  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/asset/village-bullring.js",
   "sha256": "13ce14afb44766b97e49b9a8e624fad68aba0689a73287db11429f8028d8c5de",
   "set": "village-bullring"
  },
@@ -18,67 +18,71 @@
   "sha256": "13ce14afb44766b97e49b9a8e624fad68aba0689a73287db11429f8028d8c5de"
  },
  "styleFrame": {
-  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/frame.jpg",
+  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/frame.jpg",
   "sha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f"
  },
  "dailies": [
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/close.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/dailies/close.jpg",
    "sha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/still-1.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/dailies/still-1.jpg",
    "sha256": "76d9d660eba1c95bc5280ec9133d86847b93bbf05c324f7d27ad1379d65c6f0f"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/still-2.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/dailies/still-2.jpg",
    "sha256": "5faa3864f1cf9c7d9b2084f53cbf3aecd68fe9fe6122c08be8e02f9ee86e5730"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/still-3.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/dailies/still-3.jpg",
    "sha256": "93168fcd6c33bbc1423dc4bdf67380c078be6243b2afd80d71c3e87767d40df5"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/dailies/strip.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/dailies/strip.jpg",
    "sha256": "bc3ddf8c430fed3cf89541d4f72f321d7a90b411aa486c6dfe8771ff9250c4d5"
   }
  ],
  "doctor": null,
+ "requests": {
+  "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/requests.json",
+  "sha256": "bb0550d324634e9c3efbc9e1df569b289bdc52c15db390cf690fe1b0347e5d08"
+ },
  "refs": [
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-gate_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-gate_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-gate_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-gate_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-fence_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-fence_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-fence_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-fence_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-fence_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-fence_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-sand_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-sand_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-sand_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-sand_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-sand_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-sand_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   },
   {
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/refs/ring-stands_m.jpg",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/refs/ring-stands_m.jpg",
    "sha256": "3656b17081a334ed9635fde52b27264f21a5eef3a2d455a3bd90fcff4af83784"
   }
  ],
@@ -92,7 +96,14 @@
     "sha256": "13ce14afb44766b97e49b9a8e624fad68aba0689a73287db11429f8028d8c5de",
     "source": "styles/stick-man/kit/sets/places/village-bullring.js",
     "author": null,
-    "from": "code-built set: every map a kit canvas, every prop from the kit catalog"
+    "props": [
+     {
+      "name": "street/bench",
+      "licence": "CC0 1.0",
+      "author": "Kay Lousberg"
+     }
+    ],
+    "from": "measured: 2 requests while the set was built alone (setdailies.mjs probeSet), and its text (places.mjs setFaults)"
    },
    "want": [
     "CC0 1.0",
@@ -115,7 +126,7 @@
    "name": "styleFrame",
    "state": "PASS",
    "value": {
-    "file": "films/why-bulls-don-t-actually-hate/stations/dailies/set-village-bullring/still-1.jpg",
+    "file": "../../../../../../private/tmp/claude-501/-Users-kienbeovl-orca-workspaces-studio-reel-dream-studio/6a860ae2-e689-447d-ad63-51a8209a06ac/scratchpad/v2/dailies/still-1.jpg",
     "w": 720,
     "h": 1280
    },
@@ -207,5 +218,5 @@
   }
  ],
  "advisory": null,
- "at": "2026-12-03T10:08:35.353Z"
+ "at": "2026-12-03T11:37:29.991Z"
 }

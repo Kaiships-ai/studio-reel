@@ -1,0 +1,9 @@
+{
+ "origin": "http://127.0.0.1:58055",
+ "module": "/styles/stick-man/kit/sets/places/village-bullring.js",
+ "sha256": "13ce14afb44766b97e49b9a8e624fad68aba0689a73287db11429f8028d8c5de",
+ "requests": [
+  "http://127.0.0.1:58055/styles/stick-man/kit/sets/places/village-bullring.js",
+  "http://127.0.0.1:58055/styles/stick-man/assets/props/street/bench.glb"
+ ]
+}

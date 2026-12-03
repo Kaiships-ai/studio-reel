@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { readFormat, validate, buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { placesBible, placesBoard, runPlaces } from '../../styles/stick-man/tools/run/oneline-places.mjs';
 import { resolvePlace, placeRows, setFaults, readPlace, fetchRef, outsideFaults, requestFaults, setFile } from '../../styles/stick-man/stations/places.mjs';
+import { passed } from '../../styles/stick-man/stations/pantry.mjs';
 import { accept } from '../../styles/stick-man/stations/accept.mjs';
 import { sha256 } from '../../styles/stick-man/stations/lib.mjs';
 import { readBible, eraOf, breakdown } from '../../styles/stick-man/stations/breakdown.mjs';
@@ -173,6 +174,22 @@ test('station 5 gives a made set its own licence only from a request log of that
   assert.equal((await licence({ ...real, sha256: '0'.repeat(64) })).state, 'UNMEASURED', 'a log of another version');
   const out = await licence({ ...real, requests: [...real.requests, 'http://203.0.113.9/sand'] });
   assert.equal(out.state, 'FAIL'); assert.match(out.value.requests.join(), /203\.0\.113\.9/);
+});
+
+test('a kept set row counts only through its kept request log: a record without one (the old v1 shape) fails, the kept one passes, and a log of another sha, an uncovered request or a licence row without the bench each fail', () => {
+  const items = JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/stations/pantry.json'), 'utf8')).items.filter(i => /village-bullring/.test(i.id));
+  assert.equal(items.length, 1); const v2 = items[0];
+  assert.equal(passed(v2)?.id, v2.id);
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, v2.accepted), 'utf8')), dir = path.dirname(path.join(ROOT, v2.accepted)), log = path.join(ROOT, V.requests.file);
+  const mutate = (file, fn, then) => { const orig = fs.readFileSync(file, 'utf8'); try { fs.writeFileSync(file, JSON.stringify(fn(JSON.parse(orig)), null, 1) + '\n'); then(); } finally { fs.writeFileSync(file, orig); } };
+  const rebind = fn => mutate(log, fn, () => { const K = { ...V, requests: { ...V.requests, sha256: sha256(log) } }; mutate(path.join(dir, 'verdict.json'), () => K, () => assert.equal(passed({ ...v2, sha256: sha256(path.join(dir, 'verdict.json')) }), null)); });
+  mutate(path.join(dir, 'verdict.json'), ({ requests, ...K }) => ({ ...K, checks: K.checks.map(c => c.name === 'licence' ? { ...c, value: { ...c.value, props: undefined, from: 'code-built set: every map a kit canvas, every prop from the kit catalog' } } : c) }),
+    () => assert.equal(passed({ ...v2, sha256: sha256(path.join(dir, 'verdict.json')) }), null, 'the old v1 record: a licence sentence and no request log'));
+  rebind(L => ({ ...L, sha256: '0'.repeat(64) }));
+  rebind(L => ({ ...L, requests: [...L.requests, 'http://203.0.113.9/sand'] }));
+  rebind(L => ({ ...L, requests: [...L.requests, L.requests[0].replace(/\/styles.*/, '/styles/stick-man/assets/props/street/bench-b.glb')] }));
+  mutate(path.join(dir, 'verdict.json'), K => ({ ...K, checks: K.checks.map(c => c.name === 'licence' ? { ...c, value: { ...c.value, props: [] } } : c) }), () => assert.equal(passed({ ...v2, sha256: sha256(path.join(dir, 'verdict.json')) }), null, 'a licence row that does not list the bench'));
+  assert.equal(passed({ ...v2, sha256: sha256(path.join(dir, 'verdict.json')) })?.id, v2.id, 'restored');
 });
 
 test('the reference photo: the first JPEG Wikimedia Commons finds for the place\'s words, written to the film', async () => {

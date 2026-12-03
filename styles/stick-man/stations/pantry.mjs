@@ -9,6 +9,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs';
 import { readGltf, builtAsset, CLOSE } from './accept.mjs';
+import { requestFaults } from './places.mjs';
 import os from 'node:os';
 import { QUESTIONS, objectVerdict, isEvidence } from './judge.mjs';
 const ANSWERS = ['yes', 'no', 'unsure'];
@@ -60,6 +61,7 @@ export function passed(a, store = STORE, built = {}) {
   if ([...C.values()].some(st => st !== 'PASS' && st !== 'N/A')) return null;
   for (const [name, na] of requiredChecks(S, { built: !!V.asset.built })) if (!(C.get(name) === 'PASS' || (na && C.get(name) === 'N/A'))) return null;
   if (C.get('licence') !== 'PASS' || V.checks.find(c => c.name === 'licence').value?.sha256 !== V.asset.sha256) return null;
+  if (V.asset.set && !setRequestsHold(V, S, inside)) return null;
   // what the kept files are, measured again, never read from the verdict: the frame and dailies are real pictures,
   // assetdoctor said PASS, and the kept asset itself holds the sheet's height and budget
   const pic = e => { const z = imageSize(path.resolve(ROOT, e.file)); return !!z && z.w >= 64 && z.h >= 64; };
@@ -95,6 +97,13 @@ export function passed(a, store = STORE, built = {}) {
     : countReads(V.reads, new Set([V.styleFrame, ...V.dailies].map(e => e.sha256)), new Set(V.refs.map(r => r.sha256)));
   if (objectVerdict(reads, S.acceptance.object.judges).state !== 'PASS') return null;
   return { id: a.id, cat: S.cat === 'light' ? 'prop' : S.cat, name: S.name, words: words(S.name), forms: [core(S.name)], era: S.era, accepted: a.accepted, file: a.file, size: V.gltf?.size || null };
+}
+function setRequestsHold(V, S, inside) {
+  if (!inside(V.requests) || !kept(V.requests) || !V.source) return false;
+  let log; try { log = readJson(path.resolve(ROOT, V.requests.file)); } catch { return false; }
+  if (log.sha256 !== V.asset.sha256) return false;
+  const R = requestFaults(log, path.resolve(ROOT, V.source.file)), row = V.checks.find(c => c.name === 'licence').value, names = a => JSON.stringify((a || []).map(p => `${p.name} ${p.licence}`).sort());
+  return !R.faults.length && names(row.props) === names(R.props) && R.props.every(p => S.licence?.includes(p.licence));
 }
 // the code-built rows' measures, from the kit build now (accept.mjs builtAsset): what passed() compares a kept
 // code-built row with. Every caller of passed() on rows that may be code-built passes this map

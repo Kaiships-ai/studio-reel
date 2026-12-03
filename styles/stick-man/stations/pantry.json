@@ -129,13 +129,13 @@
    "import": "pending"
   },
   {
-   "id": "accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1",
+   "id": "accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2",
    "name": "the fence of a village bullring",
    "cat": "set",
    "era": "modern",
-   "accepted": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/verdict.json",
-   "sha256": "84e77f9a33fa3ab8181dfe6ed8a23439258e1131d5b8e3a47dba5df99a337a8d",
-   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v1/asset/village-bullring.js",
+   "accepted": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/verdict.json",
+   "sha256": "231da3336d6b37d1862971f988e91e4dfc304264d8cd00961813d5b3fdceef94",
+   "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/asset/village-bullring.js",
    "import": "pending"
   }
  ]
