@@ -17,9 +17,17 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
-- Template h2 (`--template h2`, `--layers light,frame,camera,set` for an A|B, `--size 360x640`): `kit/templates/h2.js`, the
-  light, framing, one-camera-an-act glide and street dressing taken from Hot Money Ep1 H2 V2.1; without the flag the draft is
-  the plain street, byte for byte. Its sun travels down (`light.sunDir`); the street's own `SUN_DIR` points up (no sunlight).
+- Recipes (`styles/stick-man/recipes/<format>.json`, `tools/run/recipe.mjs`): a format's golden path, format + look + layers +
+  world + status. `--format ricksclips` with no look flag runs `recipes/ricksclips.json`: the Ricks Clips look v1
+  (`looks/ricksclips.js`: light, grade, framing, one-camera-an-act glide from Hot Money Ep1, tokens only) and the 10 layers
+  light, frame, camera, set, world, hero, beat, surface, mood, fill; status candidate. `oneline.json` `recipe` logs
+  `{ id, look, version, status, overridden }`; `--template`, `--layers`, `--world`, `--link`, `--join`, `--dof`, `--pantry`
+  override it and land in `overridden`; `--recipe none` is the plain street, byte for byte. The other five formats have no
+  recipe and build bare. A `--script` under the recipe must name each line's world and hero, else the run stops at the
+  script stage with the list. The format -> recipe table in `formats/README.md` is generated (`recipe.mjs readme`).
+- Look layers (`--template h2` = light, frame, camera, set, world; `--layers light,frame,camera,set` for an A|B, `--size 360x640`):
+  the look from `looks/ricksclips.js`, the street dressing from `kit/templates/h2.js`. Its sun travels down (`light.sunDir`);
+  the street's own `SUN_DIR` points up (no sunlight).
 - World layer (`--template h2` includes `world`): one place per story beat from `kit/templates/worlds.js` (home, city,
   office, nature, hall, ruins, rooftop: own palette, practical lights, props), built by `kit/sets/worlds.js`; the model picks
   `world` and `people` per line; the lead restarts at x 0 in each world, worlds change by a 10-frame dissolve, a dark or light
@@ -66,6 +74,10 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   each limit at and one step past it; a real oneline run up to the voice stage against faked Gemini / Kokoro, flag off
   equal to main before #255, flag on falling back on every failure).
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
+- `node --test test/unit/recipe.test.mjs` (no flag = the recipe's layers and build, overrides logged, `--recipe none` bare,
+  a script without worlds stops, the generated table matches).
+- The recipe: `oneline.mjs "Why Bulls Don't Actually Hate Red" --format ricksclips --size 720x1280`; `oneline.json` `recipe`
+  names Ricks Clips v1 with nothing overridden.
 - A real run: `oneline.mjs "What if you were the last human on Earth ?" --format what-if`; look at `renders/contact.jpg`.
 - The template: the same with `--template h2 --size 360x640`, then `rickbar.py` on its mp4 with `--bar`.
 - The hero layer: the same with `--layers light,frame,camera,set,world,hero`; look at an insert frame per line (the named thing big).
@@ -113,7 +125,7 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `--join cut|d6|d12`, `--dof off|light|rick`): every shot gets an object at the lens (`FG_PROPS`, a tall one at 0.6 of the
   frame's half width, else a low one across the bottom, `SILL_FG`), shown only through its own shot (`during` in
   `kit/sets/worlds.js`), clear of every face and hero at the shot's start, middle and end; shots meet on cuts and each pushes
-  in 30 % and orbits 12 deg (`PLACE_MOVE`, `H2.flight` glide 0 and arc); interior wides stay under the walls' top. Places
+  in 30 % and orbits 12 deg (`PLACE_MOVE`, `LOOK.flight` of `looks/ricksclips.js`, glide 0 and arc); interior wides stay under the walls' top. Places
   meet on a plain cut or a 6 / 12 frame dissolve instead of the whip; `--dof` sets the lens blur of every shot. Proof:
   `layergate.mjs` and `voidgate.mjs` on the draft, a strip at a place change, and the shots' frames: no object on a face.
 - Round 3 layers (P1q r3, all opt-in with the world or hero layers): `clutter` fills each world with many small things of its

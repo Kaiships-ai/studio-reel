@@ -8,8 +8,9 @@
 // --size 720x1280: the render size (9:16, at most 720x1280; default 270x480). Every generated file's hash goes in
 // oneline.json `generated`, so tools/review/scoreboard.mjs can count hand edits made after the run.
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
-// --template h2: the light, framing, camera and set dressing of Hot Money Ep1 H2 V2.1 (kit/templates/h2.js); --layers a,b picks
-// some of its layers (light, frame, camera, set, world; hero only when named) for an A|B. --size WxH: the render size (default 270x480).
+// --recipe none: the bare street build instead of the format's recipe (recipes/<format>.json, recipe.mjs), which runs when no
+// look flag is given. --template h2: the light, frame, camera, set and world layers; --layers a,b picks layers for an A|B.
+// Each look flag that overrides the recipe lands in oneline.json `recipe.overridden`.
 // --world one: ONE world for the whole reel (the plan's world: its light and sky) with a spot in it per beat, built once side by
 // side, one camera flight spot to spot (kit/templates/oneworld.js, kit/sets/oneworld.js); needs the camera and world (or hero) layers.
 // --link portal|city|mixed (with --world one): how the camera gets from spot to spot without showing the world's edge
@@ -40,8 +41,8 @@ import { prepro } from '../gates/prepro.mjs';
 import { loadFilm } from './shotlist.mjs';
 import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } from './oneline-storyreel.mjs';
 import crypto from 'node:crypto';
-import { LAYERS } from '#kit/templates/h2.js';
 import { loadScript } from './scriptdirector-check.mjs';
+import { resolveLook } from './recipe.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -49,12 +50,10 @@ for (let i = 0; i < argv.length; i++) argv[i] === '--auto' || argv[i] === '--voi
 const LINE = pos[0];
 if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <name> [--out films/<slug>] [--plan <plan.json>]'); process.exit(2); }
 const { format: F, error } = readFormat(A.format);
-if (A.template && A.template !== 'h2') { console.error(`no template "${A.template}" (h2)`); process.exit(2); }
-const TPL = A.layers != null ? A.layers.split(',').filter(Boolean) : A.template ? LAYERS : [];
-const ALL = [...LAYERS, 'hero', 'beat', 'surface', 'mood', 'fill', 'cast', 'pantry', 'roles', 'place', 'clutter', 'palette', 'establish', 'hero1', 'jobs', 'hook', 'tex', 'unify'];   // P1q A/B (opt-in, with world/hero): tex (textured CC0 stand-ins, kit/props/textured.js), unify (one world: one architecture, sky and palette for every place)   // P1q r3 (all opt-in, with world/hero): clutter (dense sets, kit/sets/clutter.js), palette (one film palette + key per place + world bible), establish (a wide opens each place), hero1 (the reel's one hero, finer, own light), jobs (a uniformed crowd), hook (3 views in 5 s, one on the hero)   // place (world r2, with world or hero and camera): an object at the lens in every shot   // roles (P1 A1, with hero): the script names the lead's role, 2-4 roles and a crowd kind; each a fits-pass look of kit/templates/pantry.js
-   // hero (round 3), beat (round 4, with hero), surface, mood and fill (round 5: patterned surfaces; a strong key, a rim, lens blur close; the beat layer's dressing 0.6 as far apart), cast and pantry (P1q: the people as person()s of the Quầy's parts; H2.1's skyline and bank counter, kit/templates/pantry.js): opt-in only (--layers ...,hero,beat), so --template h2 stays the round-2 draft
-if (TPL.some(l => !ALL.includes(l))) { console.error(`--layers: ${ALL.join(', ')}`); process.exit(2); }
-const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero'), one: A.world === 'one', roles: TPL.includes('roles') && TPL.includes('hero') };   // roles (P1 A1)   // one: ONE world for the reel, a spot in it per beat, one flight (kit/templates/oneworld.js)
+const RC = resolveLook(A, A.format);
+if (RC.error) { console.error(RC.error); process.exit(2); }
+const TPL = RC.layers;
+const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero'), one: RC.world === 'one', roles: TPL.includes('roles') && TPL.includes('hero') };   // roles (P1 A1)   // one: ONE world for the reel, a spot in it per beat, one flight (kit/templates/oneworld.js)
 if (A.world != null && A.world !== 'one') { console.error('--world: one'); process.exit(2); }
 if (A.link != null && (!WO.one || !['portal', 'city', 'mixed'].includes(A.link))) { console.error('--link portal|city|mixed (with --world one)'); process.exit(2); }
 if (A.join != null && !['cut', 'd6', 'd12'].includes(A.join)) { console.error('--join cut|d6|d12 (how two places meet: a plain cut, a 6 or 12 frame dissolve)'); process.exit(2); }
@@ -68,7 +67,7 @@ if (error) { console.error(error); process.exit(2); }
 const base = (A.out ? path.basename(A.out) : LINE.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 6).join('-')) || 'oneline';
 let slug = base; for (let k = 2; fs.existsSync(path.join(ROOT, 'films', slug)); k++) slug = `${base}-${k}`;
 const FILM = path.join(ROOT, 'films', slug), rel = `films/${slug}`;
-const LOG = { line: LINE, format: A.format, film: rel, template: TPL.length ? { name: 'h2', layers: TPL, ...(A.pantry ? { pantry: A.pantry } : {}), ...(WO.one ? { world: 'one' } : {}), ...(A.link ? { link: A.link } : {}), ...(A.join ? { join: A.join } : {}), ...(A.dof ? { dof: A.dof } : {}) } : null, size: [W, H], started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
+const LOG = { line: LINE, format: A.format, film: rel, recipe: RC.recipe, template: TPL.length ? { name: RC.look, layers: TPL, ...(A.pantry ? { pantry: A.pantry } : {}), ...(WO.one ? { world: 'one' } : {}), ...(A.link ? { link: A.link } : {}), ...(A.join ? { join: A.join } : {}), ...(A.dof ? { dof: A.dof } : {}) } : null, size: [W, H], started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
 const T0 = Date.now(), save = () => { LOG.total_s = +((Date.now() - T0) / 1000).toFixed(1); fs.writeFileSync(path.join(FILM, 'oneline.json'), JSON.stringify(LOG, null, 1) + '\n'); };
 function stage(name, fn) {
   const t = Date.now(); console.log(`[oneline] ${name} ...`);
@@ -93,9 +92,17 @@ function ask(text) {   // the hero layer asks at low effort: its longer plan cos
   LOG.ai.tokens += tokens; LOG.ai.cost_usd = +(LOG.ai.cost_usd + (J.total_cost_usd || 0)).toFixed(4);
   return J.result;
 }
+function stopOnPlacement(P, what) {
+  const faults = WO.worlds || WO.hero ? validate(structuredClone(P), F, WO) : [];
+  if (!faults.length) return;
+  const flag = A.layers != null ? '--layers' : A.template ? '--template h2' : null;
+  const by = flag ? `the ${flag}` : `the ${RC.recipe?.look} recipe's (recipes/${RC.recipe?.id})`;
+  throw new Error(`${by} world and hero layers place each line in a world beside its hero; ${what} has ${faults.length} fault(s) for them:\n  ${faults.join('\n  ')}\nname world, hero, insert and others per line, or ${flag ? `drop ${flag}` : 'run --recipe none'} for the bare build`);
+}
 const plan = stage('script', () => {
-  if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error); return r.plan; }
-  if (A.plan) return JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8'));
+  if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error);
+    stopOnPlacement(r.plan, 'the script'); return r.plan; }
+  if (A.plan) { const P = JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8')); stopOnPlacement(P, 'the plan'); return P; }
   const P = prompt(LINE, F, WO); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
   let reply = ask(P), plan = null, faults;
   try { plan = parseReply(reply); faults = validate(plan, F, WO); } catch (e) { faults = [`the reply is not JSON: ${e.message}`]; }

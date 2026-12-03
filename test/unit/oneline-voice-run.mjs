@@ -42,10 +42,10 @@ function sandbox({ source, breakDirection }) {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'oneline-voice-'));
   for (const d of ['styles/stick-man/tools', 'styles/stick-man/formats']) fs.cpSync(path.join(ROOT, d), path.join(box, d), { recursive: true });
   fs.mkdirSync(path.join(box, 'kit')); fs.copyFileSync(path.join(ROOT, 'kit/env.mjs'), path.join(box, 'kit/env.mjs'));
-  // oneline-plan.mjs reads the kit through the style's `#kit/*` imports (#254): its package.json, and the kit and engine
-  // linked read-only (the run writes only under films/)
+  // oneline-plan.mjs reads the kit through the style's `#kit/*` imports (#254): its package.json, and the kit, engine, looks
+  // and recipes linked read-only (the run writes only under films/)
   fs.copyFileSync(path.join(ROOT, 'styles/stick-man/package.json'), path.join(box, 'styles/stick-man/package.json'));
-  for (const d of ['kit', 'engine', 'motion-lib']) fs.symlinkSync(path.join(ROOT, 'styles/stick-man', d), path.join(box, 'styles/stick-man', d));
+  for (const d of ['kit', 'engine', 'motion-lib', 'looks', 'recipes']) fs.symlinkSync(path.join(ROOT, 'styles/stick-man', d), path.join(box, 'styles/stick-man', d));
   const tpl = '.claude/skills/make-reel-stick-man/templates/status.json';   // new_film.mjs reads it
   fs.mkdirSync(path.dirname(path.join(box, tpl)), { recursive: true }); fs.copyFileSync(path.join(ROOT, tpl), path.join(box, tpl));
   fs.writeFileSync(path.join(box, RUN, 'oneline.mjs'), source);
@@ -61,7 +61,9 @@ function sandbox({ source, breakDirection }) {
   fs.mkdirSync(path.join(box, 'node_modules/p5.brush'), { recursive: true });
   fs.writeFileSync(path.join(box, 'node_modules/p5.brush/package.json'), '{}');
   fs.mkdirSync(path.join(box, 'scripts'));
-  fs.copyFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json'), path.join(box, 'scripts/bulls.json'));
+  const placedBulls = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json'), 'utf8'));
+  placedBulls.lines.forEach((l, i) => Object.assign(l, { world: ['city', 'home', 'hall', 'nature'][Math.floor(i / 3) % 4], hero: 'street/bench', insert: true, others: 0, expr: 'calm', action: 'Gest_Talk_Loop', see: 'x', must_show: [{ kind: 'figure' }] }));
+  fs.writeFileSync(path.join(box, 'scripts/bulls.json'), JSON.stringify(placedBulls));
   return box;
 }
 
