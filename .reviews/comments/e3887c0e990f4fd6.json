@@ -1,8 +1,15 @@
 {
- "comments": "acf166d7cb899d5b",
+ "comments": "e3887c0e990f4fd6",
  "by": "pstack:comment-sicko",
- "session": "comment-sicko-acf166d7cb899d5b-s4-props",
- "findings": [],
+ "session": "comment-sicko-e3887c0e990f4fd6-s4-props",
+ "findings": [
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "line": 27,
+   "text": "each `spawnSync(<claude>, ...)` in a source that runs a headless maker without makerArgs and makerEnv -> its line numbers",
+   "verdict": "delete: restates unguardedSpawns name and its regex body"
+  }
+ ],
  "keep": [
   {
    "file": "styles/stick-man/kit/props/bulls/capote.js",
@@ -108,6 +115,21 @@
    "file": "styles/stick-man/stations/places.mjs",
    "text": "judged in turn, and a search whose hits all fail drops its next word too",
    "why": "search-fallback rule: how many hits are judged per search and when the next word is dropped"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "A headless maker (`claude -p` running a skill that builds into this checkout) may change files, never publish.",
+   "why": "module contract: the permission boundary a headless maker runs under"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "acceptEdits with listed tools, never bypassPermissions;",
+   "why": "policy: which permission mode and why not bypassPermissions"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "`gh auth token` still reads the keychain, so gh is denied as a tool as well as stripped of its env login.",
+   "why": "HOLD (gh vendor rule, unconfirmed): says `gh auth token` reads the keychain even with the env login stripped; the local `gh auth token --help` does not state it. Check: cli.github.com manual for gh auth token / credential storage"
   },
   {
    "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",

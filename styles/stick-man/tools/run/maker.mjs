@@ -24,5 +24,4 @@ export function makerEnv(env = process.env) {
 export const makerArgs = brief => ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'acceptEdits',
   '--allowedTools', ...MAKER_TOOLS, '--disallowedTools', ...MAKER_DENY, '--', brief];
 
-/** each `spawnSync(<claude>, ...)` in a source that runs a headless maker without makerArgs and makerEnv -> its line numbers */
 export const unguardedSpawns = src => src.split('\n').flatMap((l, i) => /spawnSync\((claude|cmd\[0\])/.test(l) && !(/makerEnv\(\)/.test(l) && /makerArgs|cmd\.slice\(1\)/.test(l)) ? [i + 1] : []);
