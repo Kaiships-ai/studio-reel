@@ -1,18 +1,20 @@
 // The sets a script's places stand in (station 4 for set lines): each place { id, what, era, palette } is built in a set
 // the pantry has, else a set is made for it in code (make-prop's set path) and accepted (station 5) before the film is built.
-// A set is a candidate only when the place NAMES it: every word of one of its identity phrases is a core word of the
-// place's id and what (a kit world's `words`, an accepted set's own name), and its era is the place's. Nothing is ever
-// matched by being near: a bullring is not a hall, a coliseum is not ruins.
+// A place stands in a set only when the place NAMES it (placeFits): one of the place's noun groups has the head noun of one of
+// the set's phrases and every word that phrase qualifies it with; any other qualifying noun in that group must be the set's
+// own word ("a marble bank hall" is the hall world, "a school sports hall" and "a river bank" are not); the place's hour and
+// era are the set's. Nothing is ever matched by being near: a bullring is not a hall, a coliseum is not ruins.
 //   node styles/stick-man/stations/places.mjs check <slug>        the set module's contract (exit 1 with the faults)
 //   node styles/stick-man/stations/places.mjs ref "<what>" <out.jpg>   a reference photo of the real place (Wikimedia Commons)
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, ROOT, readJson, core } from './lib.mjs';
+import { KIT, ROOT, readJson, core, singular, ADJ } from './lib.mjs';
 import { WORLDS } from '../kit/templates/worlds.js';
 import { eraOf } from './breakdown.mjs';
 import { ADDED, passed } from './pantry.mjs';
 
 export const SETS_DIR = path.join(KIT, 'kit/sets/places');
 export const SET_KEYS = { name: 'string', words: 'array', time: 'string', dark: 'boolean', practicals: 'array', lightAt: 'array', srcR: 'number', about: 'string' };
+// PLACE.era (optional, the brief's era as written): a set file a stopped run left is reused only for a place of its era
 
 /** the set module's data line -> PLACE | null. PLACE is one line of JSON so node reads it without loading three.js */
 export function readPlace(file) {
@@ -26,6 +28,7 @@ export function setFaults(file) {
   if (!P) return ['no data line: export const PLACE = {...}; (one line of JSON)'];
   for (const [k, t] of Object.entries(SET_KEYS)) if (t === 'array' ? !Array.isArray(P[k]) : typeof P[k] !== t) E.push(`PLACE.${k} must be a ${t}`);
   if (P.time && !['day', 'night'].includes(P.time)) E.push('PLACE.time must be day or night');
+  if ('era' in P && typeof P.era !== 'string') E.push('PLACE.era must be a string');
   if (Array.isArray(P.words) && (!P.words.length || P.words.some(w => typeof w !== 'string' || !core(w).length))) E.push('PLACE.words: one or more phrases, each naming the place');
   const pt = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
   if (Array.isArray(P.practicals) && (P.practicals.length < 2 || !P.practicals.every(pt))) E.push('PLACE.practicals: 2 or more [x, y, z] lamps, fires or signs (a dark promise puts them out)');
@@ -34,39 +37,96 @@ export function setFaults(file) {
   for (const p of [...(Array.isArray(P.practicals) ? P.practicals : []), ...(pt(P.lightAt) ? [P.lightAt] : [])]) if (pt(p) && p[1] < 1.5) E.push(`light at y ${p[1]}: behind the lead's line (y >= 1.5)`);
   if (!/export async function make\s*\(/.test(src)) E.push('no export async function make(c)');
   if (/Math\.random/.test(src)) E.push('Math.random: use c.r (seeded)');
-  if (/TextureLoader|\bfetch\s*\(|\.(png|jpe?g|webp|ktx2|hdr)['"`]/i.test(src)) E.push('loads a picture from outside: paint every map on a kit canvas');
+  E.push(...outsideFaults(src));
   return E;
 }
-export const setFile = slug => path.join(SETS_DIR, `${slug}.js`);
+// a set's licence is 'own' only when nothing in it can come from outside: it imports only three and the kit's own modules,
+// it reaches the page through `c` alone, and no string in it is a URL, an encoded file or a file name
+const KIT_IMPORT = /^(three|\/styles\/stick-man\/kit\/[\w/.-]+\.js)$/;
+const OUTSIDE = [
+  [/\bimport\s*\(/, 'a dynamic import'],
+  [/\w*Loader\b|\bloadAsync\b/, 'a three.js loader'],
+  [/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts/, 'a network call'],
+  [/\bnew\s+(Image|Audio|URL|Worker|FontFace)\b|\.src\s*=|\bcreateElement\b/, 'an image, a URL or an element'],
+  [/\b(globalThis|window|self|document|navigator|location|eval|require)\b|\bFunction\s*\(/, 'the page itself, past c'],
+  [/\b(THREE|K|c)\s*\[/, 'a computed member of THREE, K or c'],
+  [/:\/\/|['"`]\s*(data|blob):/i, 'a URL or a data: / blob: string'],
+  [/\.(png|jpe?g|webp|gif|avif|bmp|svg|ktx2|basis|hdr|exr|glb|gltf|obj|fbx|bin|mp3|wav|ogg|woff2?|ttf|otf)\b/i, 'a file name'],
+];
+/** what in a set module's source could load from outside -> [] or the faults */
+export function outsideFaults(src) {
+  const E = [];
+  for (const m of src.matchAll(/^\s*(?:import\s+(?:[^'"`;]*?\bfrom\s*)?|export\s+[^'"`;=]*?\bfrom\s*)['"`]([^'"`]+)['"`]/gm)) if (!KIT_IMPORT.test(m[1])) E.push(`imports ${m[1]}: only three and /styles/stick-man/kit/ modules`);
+  const body = src.replace(/^\s*(?:import|export)\s[^;=]*?\bfrom\s*['"`][^'"`]+['"`];?|^\s*import\s*['"`][^'"`]+['"`];?/gm, '');
+  for (const [re, what] of OUTSIDE) { const m = body.match(re); if (m) E.push(`${what} (${m[0].trim()}): paint every map on a kit canvas, take every prop from the kit catalog`); }
+  return E;
+}
+export const setFile = (slug, dir = SETS_DIR) => path.join(dir, `${slug}.js`);
 export const setModule = slug => `/${path.relative(ROOT, setFile(slug))}`;
 
-/** the places' sets the pantry has: the kit worlds and every set module station 5 accepted -> [{ id, kind, world?, slug?, phrases, era }] */
-export function placeRows(added = ADDED) {
-  const out = Object.entries(WORLDS).map(([k, w]) => ({ id: `world/${k}`, kind: 'kit', world: k, phrases: w.words, era: 'modern' }));
+/** the places' sets the pantry has: the kit worlds and every set module station 5 accepted
+ *  -> [{ id, kind, world?, slug?, phrases, era, time }] */
+export function placeRows(added = ADDED, dir = SETS_DIR) {
+  const out = Object.entries(WORLDS).map(([k, w]) => ({ id: `world/${k}`, kind: 'kit', world: k, phrases: w.words, era: 'modern', time: w.time }));
   const items = fs.existsSync(added) ? readJson(added).items : [];
   for (const a of items.filter(i => i.cat === 'set')) {
     const r = passed(a, path.join(path.dirname(added), 'accepted')); if (!r) continue;
     const V = readJson(path.resolve(ROOT, a.accepted)), src = V.source?.file && path.resolve(ROOT, V.source.file);
-    if (!V.asset?.set || !src || path.dirname(src) !== SETS_DIR) continue;
+    if (!V.asset?.set || !src || path.dirname(src) !== dir) continue;
     const P = readPlace(src); if (!P) continue;
-    out.push({ id: r.id, kind: 'built', slug: V.asset.set, phrases: [...new Set([...P.words, core(r.name).at(-1)])], era: r.era, place: P });
+    out.push({ id: r.id, kind: 'built', slug: V.asset.set, phrases: [...new Set([...P.words, groups(r.name).at(-1)?.join(' ')].filter(Boolean))], era: r.era, time: P.time, place: P });
   }
   return out;
 }
-const names = (phrase, have) => core(phrase).length > 0 && core(phrase).every(w => have.has(w));
+
+const SPLIT = new Set(['of', 'in', 'at', 'with', 'on', 'near', 'by', 'from', 'under', 'behind', 'after', 'before', 'during', 'inside',
+  'outside', 'beside', 'beneath', 'along', 'across', 'for', 'over', 'into', 'round', 'and', 'or', 'where', 'while', 'than']);
+const DROP = new Set(['a', 'an', 'the', 'its', 'his', 'her', 'their', 'our', 'my', 'your', 'this', 'that', 'some', 'one']);
+export const HOUR = { night: 'night', midnight: 'night', evening: 'night', dusk: 'night', sunset: 'night', nighttime: 'night',
+  day: 'day', daytime: 'day', noon: 'day', midday: 'day', morning: 'day', afternoon: 'day', dawn: 'day', sunrise: 'day', daylight: 'day' };
+// words that say how a place looks or feels, never what it is: any number of them may qualify a set's head noun
+const LOOK = new Set([...[...ADJ].filter(w => !HOUR[w]), ...'cosy cozy quiet busy noisy crowded messy tidy clean dirty shabby fancy grand modern plain plan marble neon sunny rainy foggy misty snowy dusty'.split(' ')]);
+/** a description's first clause -> its noun groups, each [...qualifiers, head]; hour words leave the groups */
+export function groups(what) {
+  const out = [[]];
+  for (const w of String(what).split(',')[0].toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ')) {
+    if (!w || DROP.has(w)) continue;
+    if (SPLIT.has(w)) { if (out.at(-1).length) out.push([]); continue; }
+    if (!HOUR[w]) out.at(-1).push(singular(w));
+  }
+  return out.filter(g => g.length);
+}
+/** the hour a description names: 'day', 'night' or null */
+export const hourOf = what => [...new Set(String(what).toLowerCase().split(/[^a-z]+/).map(w => HOUR[w]).filter(Boolean))].join('/') || null;
+/** one set row against one place -> { ok: true, phrase } or { ok: false, why } (why: null when the set has no phrase on the place's head nouns) */
+export function placeFits(place, row) {
+  const G = groups(place.what), era = eraOf({ era: place.era }), hour = hourOf(place.what);
+  const own = new Set(row.phrases.flatMap(ph => groups(ph).flat())), near = [];
+  for (const ph of row.phrases) {
+    const P = groups(ph)[0], need = P?.slice(0, -1) || [], at = hourOf(ph);
+    for (const g of P ? G : []) {
+      if (g.at(-1) !== P.at(-1)) continue;
+      const lacks = need.filter(w => !g.includes(w)), extra = g.slice(0, -1).filter(w => !need.includes(w) && !LOOK.has(w) && !own.has(w));
+      if (lacks.length || extra.length || (at && at !== hour)) { near.push(`"${ph}" is not "${g.join(' ')}"${hour ? ` (${hour})` : ''}`); continue; }
+      if (hour && row.time && hour !== row.time) return { ok: false, why: `${row.id} is a ${row.time} set, the place is at ${hour}` };
+      if (row.era !== 'any' && row.era !== era) return { ok: false, why: `${row.id} is named but is ${row.era}, the place is ${era || `"${place.era}"`}` };
+      return { ok: true, phrase: ph };
+    }
+  }
+  return { ok: false, why: near.length ? `${row.id}: ${near[0]}` : null };
+}
 /** one place against the pantry's sets -> the set it stands in, or { kind: 'build' } with why */
 export function resolvePlace(place, rows) {
-  const have = new Set([...core(place.id.replace(/-/g, ' ')), ...core(place.what)]), era = eraOf({ era: place.era });
-  const fit = rows.map(r => ({ r, p: r.phrases.filter(ph => names(ph, have)).sort((a, b) => core(b).length - core(a).length)[0] }))
-    .filter(x => x.p && (x.r.era === 'any' || x.r.era === era));
+  const tried = rows.map(r => ({ r, f: placeFits(place, r) })), fit = tried.filter(x => x.f.ok);
   if (!fit.length) {
-    const named = rows.find(r => r.phrases.some(ph => names(ph, have)));
-    return { kind: 'build', why: named ? `${named.id} is named but is ${named.era}, the place is ${era || `"${place.era}"`}` : `no set in the pantry is a ${core(place.what).join(' ')}` };
+    const why = tried.find(x => x.f.why)?.f.why;
+    return { kind: 'build', why: why || `no set in the pantry names "${groups(place.what).map(g => g.join(' ')).join(' / ')}"` };
   }
-  // the most words named wins; an accepted set made for such a place before a kit world
-  const best = fit.sort((a, b) => core(b.p).length - core(a.p).length || (a.r.kind === 'built' ? -1 : 1) + (b.r.kind === 'built' ? 1 : -1))[0];
-  return best.r.kind === 'kit' ? { kind: 'kit', world: best.r.world, via: best.r.id, why: `names "${best.p}"` }
-    : { kind: 'built', slug: best.r.slug, module: setModule(best.r.slug), place: best.r.place, via: best.r.id, why: `names "${best.p}"` };
+  // the longest phrase named wins; an accepted set made for such a place before a kit world
+  const n = x => groups(x.f.phrase).flat().length;
+  const best = fit.sort((a, b) => n(b) - n(a) || (a.r.kind === 'built' ? -1 : 1) + (b.r.kind === 'built' ? 1 : -1))[0];
+  return best.r.kind === 'kit' ? { kind: 'kit', world: best.r.world, via: best.r.id, why: `names "${best.f.phrase}"` }
+    : { kind: 'built', slug: best.r.slug, module: setModule(best.r.slug), place: best.r.place, via: best.r.id, why: `names "${best.f.phrase}"` };
 }
 
 /** a reference photo of the real place: the first JPEG Wikimedia Commons finds for the words of `what`'s first clause, the

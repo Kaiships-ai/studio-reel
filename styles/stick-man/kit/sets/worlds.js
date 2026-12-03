@@ -59,7 +59,7 @@ const cracked = (c, seed = 4) => tex(512, 512, (g, w, h) => { const r = rng(seed
 export const ARCH = [[0.55, 0.36, 0.3], [0.46, 0.4, 0.42], [0.6, 0.5, 0.42], [0.38, 0.34, 0.4]];
 export const ONE_SKY = { zenith: '#41548a', mid: '#b08a90', horizon: '#f3b47a', clouds: 12, rim: '#ffd2a0', seed: 57 };
 export async function build(stage, o = {}) {
-  const name = o.place ? o.place.id : WORLDS[o.world] ? o.world : 'home', W = o.place || WORLDS[name], day = !!o.unify || (o.place ? o.place.time === 'day' : name === 'office' || name === 'nature' || name === 'ruins');   // unify: one hour, every place by day
+  const name = o.place ? o.place.id : WORLDS[o.world] ? o.world : 'home', W = o.place || WORLDS[name], day = !!o.unify || W.time === 'day';   // unify: one hour, every place by day
   const K = createKit(stage, { env: day ? { top: [0.6, 0.7, 0.9], mid: [0.85, 0.75, 0.62], bottom: [0.42, 0.34, 0.26] } : { top: [0.1, 0.1, 0.2], mid: [0.3, 0.2, 0.22], bottom: [0.12, 0.08, 0.08] }, envK: day ? 0.9 : 0.6 });
   stage.scene.background = null; farStage(stage);
   const r = rng(o.seed ?? 21), P = propKit(stage, []), lamps = [], glows = [];

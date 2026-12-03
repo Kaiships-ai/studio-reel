@@ -118,7 +118,7 @@ export async function accept(specFile, o = {}) {
   // licence: only a recorded row that names the file's sha256; a flag never stands alone, and one against the row fails
   // a code-built prop: the kit's own code, 'own' when it paints every map itself; a map from outside has no row to read
   const row = B?.G ? (B.outside ? null : { licence: 'own', sha256: assetSha, source: 'kit/props/built.js', author: null, from: 'code-built: every map a kit canvas' })
-    : SET && there ? (SET.faults.length ? null : { licence: 'own', sha256: assetSha, source: rel(SET.file), author: null, from: 'code-built set: every map a kit canvas, every prop from the kit catalog' })
+    : SET && there ? (SET.faults.length ? null : { licence: 'own', sha256: assetSha, source: rel(SET.file), author: null, from: 'code-built set: places.mjs outsideFaults found no import past the kit, loader, network call, URL or file' })
     : there ? licenceOf(asset, assetSha) : null;
   if (B?.G && B.outside) add('licence', 'UNMEASURED', { maps: B.outside, why: 'a map not drawn on a kit canvas' }, 'a code-built prop paints its own maps');
   else if (row?.conflict) add('licence', 'FAIL', row, 'one licence per asset');

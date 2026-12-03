@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { readFormat, validate, buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { placesBible, placesBoard } from '../../styles/stick-man/tools/run/oneline-places.mjs';
-import { resolvePlace, placeRows, setFaults, readPlace, fetchRef } from '../../styles/stick-man/stations/places.mjs';
+import { placesBible, placesBoard, runPlaces } from '../../styles/stick-man/tools/run/oneline-places.mjs';
+import { resolvePlace, placeRows, setFaults, readPlace, fetchRef, outsideFaults } from '../../styles/stick-man/stations/places.mjs';
 import { readBible, eraOf, breakdown } from '../../styles/stick-man/stations/breakdown.mjs';
 import { LOOKS } from '../../styles/stick-man/looks/ricksclips.js';
 import { loadScript } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
@@ -17,7 +17,7 @@ const GOLD = JSON.parse(fs.readFileSync(path.join(FX, 'gold-places.json'), 'utf8
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'places-'));
 const kitRows = () => placeRows(path.join(tmp(), 'pantry.json'));
 const PLACE = { name: 'village bullring', words: ['bullring', 'bull ring'], time: 'day', dark: true, practicals: [[-2, 4, 2.5], [6, 4, 2.5]], lightAt: [3.6, 3, 1], srcR: 0.6, about: 'a village bullring' };
-const BULLRING = { id: 'accepted/bulls/M01-bullring/bullring.js/v1', kind: 'built', slug: 'bullring', phrases: PLACE.words, era: 'modern', place: PLACE };
+const BULLRING = { id: 'accepted/bulls/M01-bullring/bullring.js/v1', kind: 'built', slug: 'bullring', phrases: [...PLACE.words, 'village bullring'], era: 'modern', time: 'day', place: PLACE };
 const SET = `import * as THREE from 'three';\nexport const PLACE = ${JSON.stringify(PLACE)};\nexport async function make(c) { c.K.box([-9, 4, 0], [15, 5, 3], c.K.mat([0.9, 0.85, 0.7], 0.9)); }\n`;
 
 test('the bulls script\'s bible says bullring, its era is modern, and the order sheet has one set line for its places', async () => {
@@ -35,19 +35,35 @@ test('the bulls script\'s bible says bullring, its era is modern, and the order 
   assert.deepEqual(sets.flatMap(l => l.shots).sort(), S.lines.map(l => l.id));
 });
 
-test('10-topic gold set: a place stands in a kit world only when it names it, at its era; every other place is built, never the nearest world', () => {
+test('gold set: a place stands in a kit world only when it names it, at its hour and era; every place one word away from a world builds', () => {
   const rows = kitRows();
-  for (const { topic, place, want } of GOLD) {
+  for (const { topic, kind, place, want } of GOLD) {
     const R = resolvePlace(place, rows);
-    assert.equal(R.kind === 'kit' ? R.world : R.kind, want, `${topic}: ${R.why}`);
+    assert.equal(R.kind === 'kit' ? R.world : R.kind, want, `${kind} ${topic}: ${place.what}: ${R.why}`);
   }
-  assert.match(resolvePlace(GOLD.at(-1).place, rows).why, /world\/hall is named but is modern/);
+  assert.ok(GOLD.filter(g => g.kind === 'near').length >= 6 && GOLD.filter(g => g.kind === 'names').length >= 4);
+  const why = what => resolvePlace(GOLD.find(g => g.place.what === what).place, rows).why;
+  assert.match(why('a river bank with reeds'), /"bank" is not "river bank"/);
+  assert.match(why('an office at night'), /world\/office is a day set, the place is at night/);
+  assert.match(resolvePlace({ id: 'b', what: 'a palace ballroom', era: 'Versailles in 1780' }, rows).why, /world\/hall is named but is modern/);
   for (const p of BULLS().places) assert.equal(resolvePlace(p, rows).kind, 'build', p.what);
+});
+
+test('a street names no kit world, so it builds; the street set made for it then stands in the next plain street', () => {
+  const street = { id: 'built/town-street', kind: 'built', slug: 'town-street', phrases: ['street', 'town street'], era: 'modern', time: 'day', place: { ...PLACE, words: ['street'] } };
+  const rows = [...kitRows(), street];
+  assert.equal(resolvePlace({ id: 's', what: 'a street in a small town', era: 'today' }, kitRows()).kind, 'build');
+  assert.equal(resolvePlace({ id: 's', what: 'a street in a small town', era: 'today' }, rows).slug, 'town-street');
+  assert.equal(resolvePlace({ id: 'q', what: 'a quiet street at noon', era: 'today' }, rows).slug, 'town-street');
+  assert.equal(resolvePlace({ id: 'n', what: 'a neon city street at night', era: 'today' }, rows).world, 'city');
+  assert.equal(resolvePlace({ id: 'r', what: 'a rural road street', era: 'today' }, rows).kind, 'build');
 });
 
 test('a set made and accepted for a bullring stands in every bullring place after it, and in nothing else', () => {
   const rows = [...kitRows(), BULLRING];
-  for (const p of BULLS().places) assert.deepEqual([resolvePlace(p, rows).kind, resolvePlace(p, rows).slug], ['built', 'bullring'], p.what);
+  const [city, village] = [BULLS().places.filter(p => /big city/.test(p.what)), BULLS().places.filter(p => !/big city/.test(p.what))];
+  for (const p of village) assert.deepEqual([resolvePlace(p, rows).kind, resolvePlace(p, rows).slug], ['built', 'bullring'], p.what);
+  for (const p of city) assert.match(resolvePlace(p, rows).why, /"bullring" is not "big city bullring"/, 'a village bullring set does not stand in a big city one');
   assert.equal(resolvePlace({ id: 'ring', what: 'a circus ring', era: 'today' }, rows).kind, 'build');
   assert.equal(resolvePlace({ id: 'old-ring', what: 'a bullring', era: 'medieval Spain' }, rows).kind, 'build');
 });
@@ -81,9 +97,23 @@ test('the set contract: a module on it passes; no data line, Math.random, an out
   assert.deepEqual(readPlace(put('ok2', SET)), PLACE);
   assert.match(setFaults(put('a', SET.replace(/^export const PLACE.*$/m, ''))).join(), /no data line/);
   assert.match(setFaults(put('b', SET + 'const x = Math.random();\n')).join(), /Math\.random/);
-  assert.match(setFaults(put('c', SET + "new THREE.TextureLoader().load('sand.jpg');\n")).join(), /picture from outside/);
+  assert.match(setFaults(put('c', SET + "new THREE.TextureLoader().load('sand.jpg');\n")).join(), /a three\.js loader/);
   assert.match(setFaults(put('d', SET.replace('[[-2,4,2.5]', '[[-2,0.5,2.5]'))).join(), /behind the lead's line/);
   assert.match(setFaults(put('e', SET.replace('export async function make', 'function make'))).join(), /no export async function make/);
+});
+
+test('a set\'s licence is its own only when nothing in it can load from outside: each way in fails, the kit\'s own imports pass', () => {
+  const at = body => outsideFaults(SET.replace('{ c.K.box', `{ ${body}; c.K.box`)).join('\n');
+  assert.equal(at('const m = c.tex(64, 64, g => g.fillRect(0, 0, 8, 8))'), '');
+  assert.equal(outsideFaults("import { planks } from '/styles/stick-man/kit/props/craft/textures.js';\nimport {\n  extrude,\n} from '/styles/stick-man/kit/props/craft/mesh.js';\n" + SET).join(), '');
+  assert.deepEqual(setFaults(path.join(ROOT, 'styles/stick-man/kit/sets/places/village-bullring.js')), [], 'the accepted bullring set');
+  for (const [body, want] of [['const g = await new GLTFLoader().loadAsync(u)', /a three\.js loader \(GLTFLoader\)/], ['const { GLTFLoader } = THREE', /loader/],
+    ["c.put('rock.glb', [0, 4, 0])", /a file name \(\.glb\)/], ["const m = 'data:image/png;base64,AAAA'", /data: \/ blob:/],
+    ["const M = await import('/styles/stick-man/kit/props/craft/mesh.js')", /a dynamic import/], ["const u = 'https://example.org/sand'", /a URL/],
+    ['fetch(u)', /a network call/], ['const i = new Image(); i.src = u', /an image, a URL/], ["THREE['Texture' + 'Load' + 'er']", /computed member/],
+    ['globalThis.f(u)', /the page itself/], ['document.body', /the page itself/]]) assert.match(at(body), want, body);
+  assert.match(outsideFaults("import { a } from 'https://cdn.example.org/a.js';\n" + SET).join(), /imports https:\/\/cdn\.example\.org\/a\.js/);
+  assert.match(outsideFaults("import b from '../../../../elsewhere.js';\n" + SET).join(), /imports \.\.\/\.\.\/\.\.\/\.\.\/elsewhere\.js/);
 });
 
 test('the reference photo: the first JPEG Wikimedia Commons finds for the place\'s words, written to the film', async () => {
@@ -103,4 +133,65 @@ test('no era is written into the plan code: the era of a film is its script\'s',
   const src = fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/run/oneline-plan.mjs'), 'utf8');
   assert.doesNotMatch(src, /\bera:\s*['"`](?!<)/);
   assert.doesNotMatch(src, /everyone vanished/);
+});
+
+// runPlaces with the set maker, the network, the pantry, the render and the stations replaced: no paid call, no render
+function placesRun({ places = ['ring-gate', 'ring-fence', 'plaza-de-toros'], maker = 'ok', accept = true, left = null } = {}) {
+  const S = BULLS(), dir = tmp(), FILM = path.join(dir, 'film'), sets = path.join(dir, 'sets'), calls = path.join(dir, 'calls.txt'), made = [];
+  S.places = S.places.filter(p => places.includes(p.id)); S.lines = S.lines.filter(l => places.includes(l.world));
+  fs.mkdirSync(sets, { recursive: true });
+  if (left) fs.writeFileSync(path.join(sets, `${left.slug}.js`), SET.replace(JSON.stringify(PLACE), JSON.stringify({ ...PLACE, ...left.place })));
+  const bin = path.join(dir, 'claude');
+  fs.writeFileSync(bin, `#!/usr/bin/env node
+const fs = require('fs'), path = require('path'), brief = process.argv.at(-1);
+fs.appendFileSync(${JSON.stringify(calls)}, brief.split(' ')[1] + '\\n');
+if (${JSON.stringify(maker)} === 'exit1') { console.error('rate limited'); process.exit(1); }
+const P = JSON.parse(brief.match(/Place: (\\{.*?\\})\\. Its/)[1]), file = path.resolve(${JSON.stringify(ROOT)}, brief.match(/Write only (\\S+)\\./)[1]);
+fs.writeFileSync(file, ${JSON.stringify(SET)}.replace(${JSON.stringify(JSON.stringify(PLACE))}, JSON.stringify({ ...${JSON.stringify(PLACE)}, words: [P.what.split(',')[0].split(' of ').at(-1).replace(/ in .*/, '')], era: P.era })));
+console.log(JSON.stringify({ total_cost_usd: 1.5, usage: { input_tokens: 10, output_tokens: 5 } }));
+`, { mode: 0o755 });
+  const fetcher = async url => url.includes('api.php')
+    ? { json: async () => ({ query: { pages: { 1: { index: 1, title: 'File:a.jpg', imageinfo: [{ mime: 'image/jpeg', thumburl: 'https://x/a.jpg', descriptionurl: 'https://c/a' }] } } } }) }
+    : { ok: true, arrayBuffer: async () => new Uint8Array([0xff, 0xd8, 0xff]).buffer };
+  const station = (script, args) => {
+    if (script === 'spec.mjs') return { status: 0, stdout: '', stderr: '' };
+    if (!accept) return { status: 1, stdout: 'FAIL size', stderr: '' };
+    const slug = args[args.indexOf('--set') + 1], P = readPlace(path.join(sets, `${slug}.js`));
+    made.push({ id: `accepted/bulls/${slug}/v1`, kind: 'built', slug, phrases: P.words, era: 'modern', time: P.time, place: P });
+    return { status: 0, stdout: `PASS -> accepted/bulls/${slug}/v1`, stderr: '' };
+  };
+  const rendered = [];
+  const go = () => runPlaces({ FILM, slug: 'bulls', plan: S, LOG: {}, save: () => {}, claude: maker === 'missing' ? path.join(dir, 'no-such-claude') : bin, fetcher, setsDir: sets,
+    rows: () => [...kitRows(), ...made], dailies: s => rendered.push(s), station });
+  return { go, S, sets, rendered, asked: () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : []) };
+}
+
+test('the place step builds a missing set, accepts it, reuses it for the next place that names it, and builds apart the one it does not', async () => {
+  const R = placesRun(), rows = await R.go();
+  assert.deepEqual(rows.map(r => [r.place, r.how]), [['ring-gate', 'made'], ['ring-fence', 'have'], ['plaza-de-toros', 'made']]);
+  assert.equal(R.asked().length, 2, 'one paid make per new set');
+  assert.equal(rows[1].set, rows[0].set, 'the fence stands in the gate\'s set');
+  assert.notEqual(rows[2].set, rows[0].set, 'the big city arena gets its own set');
+  assert.deepEqual(R.rendered, [rows[0].set, rows[2].set]);
+  assert.equal(rows[0].usd, 1.5);
+  for (const p of R.S.places) assert.equal(p.set.kind, 'built', p.id);
+});
+
+test('the place step stops with the reason: the maker fails, is not installed, or station 5 says no; nothing is made', async () => {
+  await assert.rejects(placesRun({ maker: 'exit1' }).go(), /place ring-gate: the set maker ended with exit 1: rate limited/);
+  await assert.rejects(placesRun({ maker: 'missing' }).go(), /place ring-gate: the set maker ".*no-such-claude" is not installed or not on PATH \(spawn .* ENOENT\)/);
+  const R = placesRun({ accept: false });
+  await assert.rejects(R.go(), /place ring-gate: station 5 did not accept the set .*: FAIL size/);
+  assert.ok(R.S.places.every(p => !p.set), 'no place got a set');
+});
+
+test('a set file a stopped run left is reused only when it is made for this place at its era', async () => {
+  const keep = placesRun({ places: ['ring-gate'], left: { slug: 'village-bullring', place: { words: ['village bullring'], era: 'today, a village in Spain' } } });
+  const [r] = await keep.go();
+  assert.equal(keep.asked().length, 0); assert.match(r.reused, /village-bullring\.js$/);
+  for (const place of [{ words: ['village bullring'], era: 'medieval Spain' }, { words: ['village bullring'] }, { words: ['circus ring'], era: 'today' }]) {
+    const R = placesRun({ places: ['ring-gate'], left: { slug: 'village-bullring', place } });
+    const [x] = await R.go();
+    assert.equal(R.asked().length, 1, JSON.stringify(place)); assert.equal(x.reused, undefined);
+  }
 });

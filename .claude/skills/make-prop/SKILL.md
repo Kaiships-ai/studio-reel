@@ -98,12 +98,15 @@ the look and the set, not by repainting a prop.
 ## A set for a place
 
 oneline's place step (`styles/stick-man/tools/run/oneline-places.mjs`) calls this skill when a script's place names no set
-the pantry has (`stations/places.mjs` `resolvePlace`: a kit world or an accepted set only when the place names it). The
+the pantry has (`stations/places.mjs` `placeFits`: a kit world or an accepted set only when one of the place's noun groups has a
+phrase's head noun and qualifiers and no other qualifying noun, at the set's hour and the place's era). The
 brief gives the place `{ id, what, era, palette, time }`, its order line and a reference photo of the real place.
 
 - **One file**: `styles/stick-man/kit/sets/places/<id>.js`, nothing else. Its first export is one line of JSON,
   `export const PLACE = {...};` with the keys `SET_KEYS` in `stations/places.mjs` names: `name`, `words` (the phrases a
-  later place must name to stand in this set: its kind, never a near one), `time` (`day` or `night`, as the brief says),
+  later place must name to stand in this set: its kind with the nouns that qualify it, "village bullring", never a near
+  one), `time` (`day` or `night`, as the brief says), `era` (the brief's era as written: a file left by a stopped run is
+  reused only for a place of its era),
   `dark` (true), `practicals` (the lamps, fires or signs a dark promise puts out), `lightAt` (where a light promise turns
   one on), `srcR`, `about`. Then `export async function make(c)`.
 - **What `make` gets** (`kit/sets/worlds.js`, the `place` branch of `build`): `c.THREE`, `c.K` (the set kit: `box`, `cyl`,
@@ -116,7 +119,8 @@ brief gives the place `{ id, what, era, palette, time }`, its order line and a r
   (`setFaults` holds y ≥ 1.5); nothing on the camera side (y < -1.2) near the path; a ground plane and a sky dome (or a
   ceiling) so no frame shows the void. Read `hall()` and `ruins()` in `kit/sets/worlds.js` before writing.
 - **The look**: the palette from the brief, the art bible above (volume, painted maps, ink never black), randomness only
-  from `c.r`, every map a kit canvas (`setFaults` refuses a picture loaded from outside). Hero pieces of the place (a
+  from `c.r`, every map a kit canvas: imports only `three` and `/styles/stick-man/kit/` modules, the page only through `c`, no loader,
+  dynamic import, network call, URL, `data:` string or file name (`outsideFaults`; a set's licence is `own` only then). Hero pieces of the place (a
   barrier, a gate, the stands) come from the craft library.
 - **Done when**: `node styles/stick-man/stations/places.mjs check <id>` says PASS and
   `node styles/stick-man/tools/run/setdailies.mjs <id> --out <dir>` renders stills that read as the place beside the
