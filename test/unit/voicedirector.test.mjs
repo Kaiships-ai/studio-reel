@@ -191,11 +191,11 @@ test('flag off: oneline\'s voice stage writes what main\'s did before #255, Gemi
     const now = voiceRun({ gemini }), main = voiceRun({ gemini, source: MAIN });
     // #252 runs the story reel (station 3) right after the voice; in this sandbox it stops there (no browser for its
     // panels), so what is compared is everything up to and including the voice stage: its files and its log keys.
-    // Left out: the build's acts and promises and the stop record (later stages), the H2 template's flag-off defaults.
+    // Left out: the build's acts and promises and the stop record (later stages), the recipe and its layers (the build's look).
     assert.deepEqual(now.stages.slice(0, 4), ['film', 'script', 'voice', 'storyreel'], now.stderr);
     assert.deepEqual(main.stages, ['film', 'script', 'voice', 'build', 'music'], main.stderr);
     assert.deepEqual(now.vo, main.vo, `vo/ files, Gemini ${gemini}`);
-    const LATER = ['acts', 'promises', 'failed', 'template', 'size', 'storyreel', 'stopped', 'retake'];
+    const LATER = ['acts', 'promises', 'failed', 'recipe', 'template', 'size', 'storyreel', 'stopped', 'retake'];
     const upToVoice = L => Object.fromEntries(Object.entries(L).filter(([k]) => !LATER.includes(k)));
     assert.deepEqual(upToVoice(now.log), upToVoice(main.log), `oneline.json, Gemini ${gemini}`);
     assert.equal(now.log.voice_engine, gemini === 'ok' ? 'gemini' : 'kokoro');
