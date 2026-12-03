@@ -61,6 +61,14 @@ test('comments: a new plain comment with no comment-sicko report fails as missin
   assert.match(r.out, /missing: 1 new comment line/);
 });
 
+test('comments: a lint or type suppression needs a keep row like any comment', () => {
+  for (const line of ['// oxlint-disable-next-line no-unused-vars', '// @ts-ignore', '// eslint-disable-line']) {
+    const d = repo();
+    commit(d, { 'kit/b.mjs': `${line}\nexport const b = 2;\n` });
+    assert.match(lint(d).out, /missing: 1 new comment line/, line);
+  }
+});
+
 test('comments: a kept why naming a real check passes', () => {
   const d = repo();
   commit(d, { 'kit/b.mjs': WHY });

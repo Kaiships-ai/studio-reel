@@ -7,7 +7,7 @@ import { pointerProblems } from '../../styles/stick-man/tools/gates/lib/rules.mj
 export const NARRATE = /(\bPR ?#?\d+|#\d{2,3}\b|\bKai\b|\b\d{1,2}\/(?:1[0-2]|[1-9])\b|\b(?:review|round|judge) ?\d|\bused to\b|\bno longer\b|\bpreviously\b|\bwas changed\b|\bC[12]\b)/;
 export const CODE = /^\s*(?:const |let |var |if \(|else\b|return\b|import |for \(|while \(|[\w.$]+\(.*\);\s*$|[\w.$\[\]]+ = .*;\s*$|\}\s*$)/;
 const DATE = /\b20\d\d-\d\d-\d\d\b/;
-const PINNED = /tier: heavy|oxlint|eslint|^!|license|copyright|@ts-|@(?:type|typedef|param|returns?|template|property|callback|import)\b|^global |noqa|type: ignore/i;
+const PINNED = /^tier: heavy$|^!|license|copyright|^@ts-check$|^@(?:type|typedef|param|returns?|template|property|callback|import)\b|^global /i;
 const HARD = [[NARRATE, 'narrates history (a PR, a date, a round, a person, what it used to be): put it in the PR body'],
   [DATE, 'a date: put it in the PR body'], [CODE, 'commented-out code: delete it, git keeps it']];
 const SCOPE = /^(core|kit|release|styles\/stick-man|tools|test|tmv\/episode|\.githooks)\//;
