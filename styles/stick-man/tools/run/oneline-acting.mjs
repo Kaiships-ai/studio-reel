@@ -1,5 +1,3 @@
-// The acting layer: what the lead of each line acts at its stressed word. A row of ACTING is a feeling: a kit expression
-// (engine/expressions.js: face and head marks) or an approved face, and the motion-lib clip the body plays.
 import { EXPRESSIONS, expressionBeats, FACE_READ, MARK_LAG } from '../../engine/expressions.js';
 import { EXPR_LEAD } from '../../engine/acting.js';
 
@@ -18,11 +16,9 @@ export const ACTING = {
   serious: { face: 'stern', clip: 'Gest_Point_Once', delivery: ['serious'], expr: ['stern'] },
   calm: { face: 'calm', clip: 'Gest_Talk_Loop', delivery: ['calm', 'matter-of-fact', 'plain', 'neutral', 'casual'], expr: ['neutral', 'calm'] },
 };
-// delivery words with no feeling in them: feelingOf passes over them
 export const PACE = ['brisk', 'faster', 'fast', 'rising', 'slow', 'slower', 'lower'];
-export const BEAT_LEAD = 8;   // frames before its word the clip starts, so its accent lands on the word
+export const BEAT_LEAD = 8;
 export const TAKEOVER = 6;
-// a face row's mark lands as an expression's mark does
 const MARK_GAP = FACE_READ.normal + MARK_LAG, MARK_HOLD = 45;
 
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
@@ -42,7 +38,7 @@ export function anchorOf(l, words) {
   return ws[Math.floor(ws.length / 2)];
 }
 
-/** one line's acting for actor `who`: { row (what it acts, for the log), beats (face and marks), clip (the body's key or null) } */
+/** one line's acting for actor `who`: { row (what it acts, for the log), beats (face and marks), clipF (the frame its clip starts) } */
 export function lineActing(l, words, who, fps = 30) {
   const { feeling, from } = feelingOf(l), R = ACTING[feeling], w = anchorOf(l, words);
   const nth = words.filter(x => x.line === l.id && norm(x.word) === norm(w.word) && x.t0 < w.t0).length + 1;

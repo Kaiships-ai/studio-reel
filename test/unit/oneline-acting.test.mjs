@@ -14,7 +14,6 @@ const PLACE = { name: 'village bullring', words: ['bullring'], time: 'day', dark
 const bulls = () => { const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/s3-world/bulls-r2-places.json'), 'utf8'));
   for (const p of S.places) p.set = { kind: 'built', slug: 'bullring', module: '/styles/stick-man/kit/sets/places/bullring.js', place: PLACE }; return S; };
 const wordsOf = S => S.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => ({ line: l.id, i, word: w, t0: k * 5 + i * 0.25, t1: k * 5 + i * 0.25 + 0.2 })));
-// the lines whose lead acts nothing inside the line: no face beat of its own
 const unacted = B => B.storyboard.lines.map(l => l.id).filter(id => !B.data.some(A => A.beats.some(b => b.line === id && b.who === 'you' && b.expr)));
 
 test('ricksclips: every line of the bulls film acts a feeling at its stressed word; without the acting layer none does', () => {

@@ -401,7 +401,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
       lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
-      anim: swapped({ you: an, ...extras(A).anim }), beats: actBeats.filter(q => A.lines.includes(q.line)), overlays: [], ...(AL ? { headMarks: 'bold' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };   // make: runs the set's blackout / window anim every frame (kit/fx/make.js)
+      anim: swapped({ you: an, ...extras(A).anim }), beats: actBeats.filter(q => A.lines.includes(q.line)), overlays: [], ...(AL ? { headMarks: 'bold' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };
   };
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
