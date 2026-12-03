@@ -23,7 +23,6 @@ export function makerEnv(env = process.env, port = null) {
 export const makerArgs = brief => ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'acceptEdits',
   '--max-budget-usd', String(MAKER_USD), '--strict-mcp-config', '--tools', MAKER_TOOLS.join(','), '--allowedTools', ...MAKER_TOOLS, '--', brief];
 
-/** the pid of the process on the other end of a local TCP connection from `port` (lsof), or null */
 const peerPid = port => new Promise(res => execFile('/usr/sbin/lsof', ['-nP', '-a', `-iTCP@127.0.0.1:${port}`, '-sTCP:ESTABLISHED', '-Fp'], { timeout: 5000 },
   (e, out) => res((out || '').split('\n').filter(l => l.startsWith('p')).map(l => +l.slice(1)).find(p => p !== process.pid) ?? null)));
 
@@ -104,8 +103,7 @@ export const makeKey = (brief, keyFile) => crypto.createHash('sha256').update(br
   .update(keyFile && fs.existsSync(keyFile) ? crypto.createHash('sha256').update(fs.readFileSync(keyFile)).digest('hex') : '').digest('hex');
 
 const CODE = /\.(m|c)?js$/;
-/** the code files and links a maker may write (under the dirs of `code`) -> Map(file -> sha256 | link) */
-function codeFiles(code) {
+function codeSnapshot(code) {
   const M = new Map(), walk = (d, keep) => { for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) {
     const f = path.join(d, e.name); if (!keep(e.name)) continue;
     if (e.isSymbolicLink()) M.set(f, `a link to ${fs.readlinkSync(f)}`);
@@ -125,7 +123,7 @@ export async function runMaker({ film, brief, keyFile = null, writes = [], code 
   if (spent + MAKER_USD > FILM_MAKER_USD) return { usd: 0, tokens: 0, fault: `the film's makers spent $${spent} of its $${FILM_MAKER_USD} cap and one more may cost $${MAKER_USD}: not started` };
   if (!jail) return { usd: 0, tokens: 0, fault: `${who} runs only inside its macOS sandbox (/usr/bin/sandbox-exec), which this machine lacks: not started` };
   if (!onPath(claude)) return { usd: 0, tokens: 0, fault: `${who} "${claude}" is not installed or not on PATH (spawn ${claude} ENOENT)` };
-  const P = await apiProxy(), t = Date.now(), id = crypto.randomUUID(), before = codeFiles(code);
+  const P = await apiProxy(), t = Date.now(), id = crypto.randomUUID(), before = codeSnapshot(code);
   const row = o => fs.appendFileSync(ledgerOf(film), JSON.stringify({ at: new Date(t).toISOString(), run: id, key, brief: brief.slice(0, 200), ...o }) + '\n');
   fs.mkdirSync(film, { recursive: true }); row({ state: 'started' });
   const m = await run(jail([claude, ...makerArgs(brief)], { root, writes, port: P.port, film }), { cwd: root, env: makerEnv(process.env, P.port) }, cap * 60000, P.only);
@@ -133,7 +131,7 @@ export async function runMaker({ film, brief, keyFile = null, writes = [], code 
   let usd = m.error ? 0 : MAKER_USD, tokens = 0, J = null;
   try { J = JSON.parse(m.stdout); const u = J.usage || {}; usd = +(J.total_cost_usd || 0).toFixed(4);
     tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* killed: its cost is unknown, so it counts the cap */ }
-  const made = [...codeFiles(code)].filter(([f, h]) => before.get(f) !== h).map(([f]) => f);
+  const made = [...codeSnapshot(code)].filter(([f, h]) => before.get(f) !== h).map(([f]) => f);
   const bad = (await Promise.all(made.map(async f => (fs.lstatSync(f).isSymbolicLink() ? ['a link, not code'] : await codeFaults(fs.readFileSync(f, 'utf8'), f))
     .map(e => `${path.relative(root, f)}: ${e}`)))).flat();
   const fault = m.timedOut || m.signal ? `not made within its ${cap} min cap`
@@ -149,15 +147,14 @@ const STICK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'
 const IMPORT_OK = /^(three(\/addons\/[\w/.-]+\.js)?|#(engine|kit|motion-lib)\/[\w/.-]+\.js|\/styles\/stick-man\/kit\/[\w/.-]+\.js)$/;
 const GLOBALS = new Set(['process', 'globalThis', 'global', 'require', 'module', 'exports', 'eval', 'Function', 'Reflect', 'Proxy', 'fetch',
   'XMLHttpRequest', 'WebSocket', 'EventSource', 'Worker', 'WebAssembly', 'Buffer', 'Deno', 'Bun', 'arguments']);
-// properties that lead from any value to the Function constructor, a prototype, a stack frame or a node binding
-const PROPS = ['constructor', 'prototype', '__proto__', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__',
+const ESCAPE_PROPS = ['constructor', 'prototype', '__proto__', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__',
   'getPrototypeOf', 'setPrototypeOf', 'getOwnPropertyDescriptor', 'getOwnPropertyDescriptors', 'prepareStackTrace', 'captureStackTrace',
   'getThis', 'getFunction', 'caller', 'callee', 'getBuiltinModule', 'binding', '_linkedBinding', 'dlopen', 'mainModule'];
-const PROP_WORD = new RegExp(`\\b(${PROPS.join('|')}|process|globalThis)\\b`);
+const PROP_WORD = new RegExp(`\\b(${ESCAPE_PROPS.join('|')}|process|globalThis)\\b`);
 
 /** what in a module the maker wrote reaches past the kit -> [why].
  *  It may import only three, the kit and the engine (the aliases, /styles/stick-man/kit/, or a relative .js file inside
- *  styles/stick-man/), never import() or import.meta, never name GLOBALS, never a PROPS property, in code or in a string. */
+ *  styles/stick-man/), never import() or import.meta, never name GLOBALS, never an ESCAPE_PROPS property, in code or in a string. */
 export async function codeFaults(src, file) {
   const [{ parse }, { full }] = await Promise.all([import('acorn'), import('acorn-walk')]);
   let ast; try { ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module' }); } catch (e) { return [`does not parse: ${e.message}`]; }
@@ -168,10 +165,10 @@ export async function codeFaults(src, file) {
     if (n.source && /^(Import|Export(Named|All))Declaration$/.test(n.type) && !ok(n.source.value)) E.push(`imports ${n.source.value}`);
     else if (n.type === 'ImportExpression') E.push('a dynamic import()');
     else if (n.type === 'MetaProperty' && n.meta.name === 'import') E.push('import.meta');
-    else if (n.type === 'Identifier' && (GLOBALS.has(n.name) || PROPS.includes(n.name))) E.push(`names ${n.name}`);
-    else if (n.type === 'MemberExpression' && !n.computed && PROPS.includes(n.property.name)) E.push(`reaches .${n.property.name}`);
-    else if (/^(Property|PropertyDefinition|MethodDefinition)$/.test(n.type) && n.kind !== 'constructor' && !n.computed && PROPS.includes(key(n.key))) E.push(`defines ${key(n.key)}`);
-    else if (n.type === 'ObjectPattern') for (const p of n.properties) if (p.type === 'Property' && PROPS.includes(key(p.key))) E.push(`takes ${key(p.key)}`);
+    else if (n.type === 'Identifier' && (GLOBALS.has(n.name) || ESCAPE_PROPS.includes(n.name))) E.push(`names ${n.name}`);
+    else if (n.type === 'MemberExpression' && !n.computed && ESCAPE_PROPS.includes(n.property.name)) E.push(`reaches .${n.property.name}`);
+    else if (/^(Property|PropertyDefinition|MethodDefinition)$/.test(n.type) && n.kind !== 'constructor' && !n.computed && ESCAPE_PROPS.includes(key(n.key))) E.push(`defines ${key(n.key)}`);
+    else if (n.type === 'ObjectPattern') for (const p of n.properties) if (p.type === 'Property' && ESCAPE_PROPS.includes(key(p.key))) E.push(`takes ${key(p.key)}`);
     const str = n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateElement' ? n.value.cooked ?? '' : null;
     if (str != null && PROP_WORD.test(str)) E.push(`the string "${str.slice(0, 40)}" names ${str.match(PROP_WORD)[1]}`);
   });

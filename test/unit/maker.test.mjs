@@ -215,7 +215,6 @@ test('a property name built at run time passes the scan, but a hardened import g
   importIt(f); assert.ok(fs.existsSync(marker), 'control: unhardened, the string ran');
 });
 
-// the claude calls that are not makers: each gives claude no tools (`--tools ''`)
 const NOT_MAKERS = ['styles/stick-man/tools/run/oneline.mjs', 'styles/stick-man/tools/run/oneline-crowd.mjs', 'styles/stick-man/tools/run/scriptjudge.mjs', 'styles/stick-man/tools/review/claude_headless.mjs'];
 test('no file in the repository starts claude but runMaker() and the tool-less calls listed (control: the spawns of PR #288 and review 2 F6, in test/fixtures/maker)', () => {
   const files = execFileSync('git', ['-C', ROOT, 'ls-files', '*.mjs', '*.js', '*.cjs'], { encoding: 'utf8', env: clean() }).trim().split('\n').filter(f => !f.startsWith('test/fixtures/'));
