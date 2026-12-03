@@ -252,11 +252,11 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
     if (AL) {
-      const { row, beats, clipF } = lineActing(l, words, 'you', fps);
+      const { row, beats, clipStart } = lineActing(l, words, 'you', fps);
       key.takeover = TAKEOVER; acted.push(row); actBeats.push(...beats);
       if (move || row.clip === action) row.clip = null;
-      else if (clipF - a < 12) key.clip = row.clip;
-      else anim.push({ f: Math.min(clipF, b - 12), clip: row.clip, body: 'adult', pos: [r2(pos.x), pos.y], ...(key.yaw ? { yaw: key.yaw } : {}), takeover: TAKEOVER });
+      else if (clipStart - a < 12) key.clip = row.clip;
+      else anim.push({ f: Math.min(clipStart, b - 12), clip: row.clip, body: 'adult', pos: [r2(pos.x), pos.y], ...(key.yaw ? { yaw: key.yaw } : {}), takeover: TAKEOVER });
     }
     const subj = move ? [(at[0] + pos.x) / 2, pos.y] : at, shows = l.must_show || [];
     const hero = HL ? placeHero(l, at, wo, heroes) : null;

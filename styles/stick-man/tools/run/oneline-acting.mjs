@@ -25,27 +25,24 @@ const norm = s => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
 const byDelivery = Object.fromEntries(Object.entries(ACTING).flatMap(([k, r]) => r.delivery.map(w => [w, k])));
 const byExpr = Object.fromEntries(Object.entries(ACTING).flatMap(([k, r]) => r.expr.map(w => [w, k])));
 
-/** the line's feeling: { feeling, from } (the delivery word or the expr it was read from) */
 export function feelingOf(l) {
   for (const w of String(l.delivery || '').split(',').map(s => s.trim().toLowerCase())) if (byDelivery[w]) return { feeling: byDelivery[w], from: w };
   return { feeling: byExpr[l.expr] ?? 'calm', from: l.expr ?? null };
 }
 
-/** the word the feeling lands on: the first emphasis word heard in the line, else its middle word */
-export function anchorOf(l, words) {
+export function emphasisOrMiddleWord(l, words) {
   const ws = words.filter(w => w.line === l.id);
   for (const e of [].concat(l.emphasis || [])) { const w = ws.find(x => norm(x.word) === norm(e)); if (w) return w; }
   return ws[Math.floor(ws.length / 2)];
 }
 
-/** one line's acting for actor `who`: { row (what it acts, for the log), beats (face and marks), clipF (the frame its clip starts) } */
 export function lineActing(l, words, who, fps = 30) {
-  const { feeling, from } = feelingOf(l), R = ACTING[feeling], w = anchorOf(l, words);
+  const { feeling, from } = feelingOf(l), R = ACTING[feeling], w = emphasisOrMiddleWord(l, words);
   const nth = words.filter(x => x.line === l.id && norm(x.word) === norm(w.word) && x.t0 < w.t0).length + 1;
   const where = { line: l.id, on: w.word, ...(nth > 1 ? { nth } : {}) };
   const beats = R.expression ? expressionBeats(R.expression, where, who).filter(b => !b.do)
     : [{ ...where, who, expr: R.face }, ...(R.mark ? [{ ...where, offset: MARK_GAP - EXPR_LEAD, who, mark: [R.mark, MARK_HOLD], markFace: MARK_GAP }] : [])];
   const face = R.expression ? EXPRESSIONS[R.expression].face : R.face;
   return { row: { line: l.id, feeling, from, on: w.word, face, clip: R.clip, marks: beats.filter(b => b.mark).map(b => b.mark[0]) },
-    beats, clipF: Math.round(w.t0 * fps) - BEAT_LEAD };
+    beats, clipStart: Math.round(w.t0 * fps) - BEAT_LEAD };
 }
