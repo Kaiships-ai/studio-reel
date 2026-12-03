@@ -36,7 +36,7 @@ Every sheet shows two rick episodes R and S (their first halves) on top as the s
 - Ladder, for each R and S: R's own second half > a third rick clip > R's second half degraded (hue: `hue=h=150`; flip: `hflip,crop=iw*0.55:ih*0.55`; sat: `hue=s=0.15`) > the bare build. Each adjacent step (own>other, other>hue, other>flip, other>sat, hue>bare, flip>bare, sat>bare) must be kept on at least 0.8 of at least 8 distinct sheets; the 95 % Wilson lower bound is recorded.
 - Null: the third rick clip against itself shifted 0.5 of a step: every such pair picks its earlier row 0.3-0.7 of the time over at least 4 offsets.
 - Bar: v1 beats bare on at least 8 sheets at a share no lower than the ladder's weakest step (its discrimination). v1 against another rick clip is recorded.
-- The row records the pipeline (a hash of the tracked files under styles/stick-man, kit, core, minus the recipes, the gate and docs) and the gate (a hash of recipebar.mjs, recipebar.question.txt, abtest.mjs, claude_headless.mjs); a `default` recipe on a row whose pipeline, gate or recipe changed fails `recipebar.mjs check`.
+- The row records each render's pipeline (its git sha and a hash of the tracked files under styles/stick-man, kit, core, minus the recipes, the gate and docs) and the gate (a hash of recipebar.mjs, recipebar.question.txt, abtest.mjs, claude_headless.mjs); a `default` recipe on a row where v1's or bare's pipeline is not HEAD's, or whose gate or recipe changed, fails `recipebar.mjs check`.
 <!-- recipebar:end -->
 
 <!-- recipes:start (recipe.mjs readme) -->

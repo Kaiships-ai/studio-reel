@@ -91,12 +91,14 @@ test('a default recipe needs a fresh bar row whose numbers and verdict are its r
   const recipe = JSON.parse(fs.readFileSync(path.join(RECIPES, 'ricksclips.json'), 'utf8'));
   const put = (status, extra = {}) => fs.writeFileSync(path.join(rec, 'ricksclips.json'), JSON.stringify({ ...recipe, status, ...extra }));
   const head = { pipeline: 'p1', gate: 'g1' }, faults = h => barFaults({ recipes: rec, bar, head: h || head }).join();
-  const reads = readsBy(ranker()), row = { blind: true, recipe_sha: recipeSha('ricksclips'), pipeline: { sha: 'abc', hash: 'p1' }, gate: 'g1', numbers: numbers(reads), verdict: 'default', reads };
+  const reads = readsBy(ranker()), row = { blind: true, recipe_sha: recipeSha('ricksclips'), pipeline: { v1: { sha: 'abc', hash: 'p1' }, bare: { sha: 'abc', hash: 'p1' } }, gate: 'g1', numbers: numbers(reads), verdict: 'default', reads };
   const write = r => fs.writeFileSync(path.join(bar, 'ricksclips.json'), JSON.stringify(r));
   put('candidate'); assert.equal(faults(), '');
   put('default'); assert.match(faults(), /no bar row/);
   write(row); assert.equal(faults(), '');
-  assert.match(faults({ pipeline: 'p2', gate: 'g1' }), /pipeline changed since abc/);
+  assert.match(faults({ pipeline: 'p2', gate: 'g1' }), /v1 built at abc, bare built at abc; the pipeline is not HEAD's/);
+  write({ ...row, pipeline: { ...row.pipeline, bare: { sha: 'old', hash: 'p0' } } }); assert.match(faults(), /\(bare built at old;/, 'v1 and bare from two pipelines');
+  write(row);
   assert.match(faults({ pipeline: 'p1', gate: 'g2' }), /gate changed/);
   put('default', { version: 2 }); assert.match(faults(), /recipe or its look changed/);
   put('default');
@@ -104,7 +106,7 @@ test('a default recipe needs a fresh bar row whose numbers and verdict are its r
   const lose = readsBy(ranker({ v1: 3.5 }));
   write({ ...row, reads: lose, numbers: numbers(lose) });
   assert.match(faults(), /verdict default is not its reads' candidate[\s\S]*status default but the bar's verdict is candidate/);
-  put('candidate'); write({ ...row, reads: lose, numbers: numbers(lose), verdict: 'candidate', pipeline: { hash: 'old' } });
+  put('candidate'); write({ ...row, reads: lose, numbers: numbers(lose), verdict: 'candidate', pipeline: {} });
   assert.equal(faults(), '', 'a stale candidate row blocks nothing');
 });
 

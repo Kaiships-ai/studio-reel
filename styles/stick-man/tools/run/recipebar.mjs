@@ -117,7 +117,7 @@ export function rule() {
     `- Ladder, for each R and S: R's own second half > a third rick clip > R's second half degraded (${Object.entries(DEGRADE).map(([k, v]) => `${k}: \`${v}\``).join('; ')}) > the bare build. Each adjacent step (${STEPS.join(', ')}) must be kept on at least ${RULE.ladder} of at least ${RULE.minSheets} distinct sheets; the 95 % Wilson lower bound is recorded.`,
     `- Null: the third rick clip against itself shifted ${NULL_GAP} of a step: every such pair picks its earlier row ${RULE.null.join('-')} of the time over at least ${RULE.nullOffsets} offsets.`,
     `- Bar: v1 beats bare on at least ${RULE.minSheets} sheets at a share no lower than the ladder's weakest step (its discrimination). v1 against another rick clip is recorded.`,
-    `- The row records the pipeline (a hash of the tracked files under ${PIPELINE.join(', ')}, minus the recipes, the gate and docs) and the gate (a hash of ${GATE.map(f => path.basename(f)).join(', ')}); a \`default\` recipe on a row whose pipeline, gate or recipe changed fails \`recipebar.mjs check\`.`].join('\n');
+    `- The row records each render's pipeline (its git sha and a hash of the tracked files under ${PIPELINE.join(', ')}, minus the recipes, the gate and docs) and the gate (a hash of ${GATE.map(f => path.basename(f)).join(', ')}); a \`default\` recipe on a row where v1's or bare's pipeline is not HEAD's, or whose gate or recipe changed, fails \`recipebar.mjs check\`.`].join('\n');
 }
 const START = '<!-- recipebar:start (recipebar.mjs readme) -->', END = '<!-- recipebar:end -->';
 export function ruleBlock(text = fs.readFileSync(README, 'utf8')) {
@@ -211,7 +211,8 @@ export function barFaults({ recipes = RECIPES, bar = BARS, head = { pipeline: pi
     if (R.status !== 'default') continue;
     if (V.status !== 'default') F.push(`${id}: status default but the bar's verdict is ${V.status}`);
     if (B.recipe_sha !== recipeSha(id, recipes)) F.push(`${id}: status default on a stale bar row (the recipe or its look changed since); run recipebar.mjs again`);
-    if (B.pipeline?.hash !== head.pipeline) F.push(`${id}: status default on a stale bar row (the pipeline changed since ${B.pipeline?.sha || 'an unrecorded sha'}); render and judge again`);
+    const stale = ['v1', 'bare'].filter(k => B.pipeline?.[k]?.hash !== head.pipeline);
+    if (stale.length) F.push(`${id}: status default on a stale bar row (${stale.map(k => `${k} built at ${B.pipeline?.[k]?.sha || 'an unrecorded sha'}`).join(', ')}; the pipeline is not HEAD's); render and judge again`);
     if (B.gate !== head.gate) F.push(`${id}: status default on a stale bar row (the gate changed since); judge again`);
   }
   return F;
@@ -260,11 +261,7 @@ function build(format, kind, out) {
   fs.writeFileSync(path.join(out, `${kind}.pipeline.json`), JSON.stringify({ sha, hash: pipelineHash() }) + '\n');
   console.log(`${kind}: ${path.join(out, `${kind}.mp4`)}`);
 }
-function pipelineOf(v1, bare) {
-  const [a, b] = [v1, bare].map(f => JSON.parse(fs.readFileSync(f.replace(/\.mp4$/, '.pipeline.json'), 'utf8')));
-  if (a.hash !== b.hash) throw new Error(`v1 (${a.sha}) and bare (${b.sha}) were built by different pipelines: render both at one sha`);
-  return a;
-}
+const pipelineOf = files => Object.fromEntries(['v1', 'bare'].map(k => [k, JSON.parse(fs.readFileSync(files[k].replace(/\.mp4$/, '.pipeline.json'), 'utf8'))]));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, format, ...rest] = process.argv.slice(2), args = [format, ...rest], opt = k => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -289,7 +286,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const files = { v1: path.resolve(opt('v1')), bare: path.resolve(opt('bare')), ...Object.fromEntries(refs.map(f => [`rick:${f.replace(/^ref-|\.mp4$/g, '')}`, path.join(dir, f)])) };
     const ricks = Object.keys(files).filter(id => id.startsWith('rick:'));
     const { reads, lost, cost_usd } = await judge({ files, sheets: sheets(ricks, offsets), work: path.join(out, 'sheets') });
-    const row = barRow({ format, files, kept: opt('kept'), pipeline: pipelineOf(files.v1, files.bare), reads, lost, cost_usd, script: scriptFile(format) });
+    const row = barRow({ format, files, kept: opt('kept'), pipeline: pipelineOf(files), reads, lost, cost_usd, script: scriptFile(format) });
     fs.mkdirSync(BARS, { recursive: true }); fs.writeFileSync(barFile(format), JSON.stringify(row, null, 1) + '\n');
     setStatus(format, row.verdict);
     writeReadme(); writeRule();
