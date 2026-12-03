@@ -65,9 +65,6 @@ export async function voiceTake(film, F, { key = elevenKey(), fetch, wav = toWav
   return rec;
 }
 
-/** a take made before (Kai approved it; e.g. a voice-director round): <take>.mp3 and its <take>-timeline.json ({ lines: [{ id,
- *  text, words: [{ w, t0, t1 }] }] }) become the film's vo/ files, the same ones voiceTake writes. No provider is called. Throws
- *  when the take's lines are not the script's, word for word, before any file is written: a take of another script is no take. */
 export function reuseTake(film, mp3, lines, { wav = toWav } = {}) {
   const tl = mp3.replace(/\.mp3$/i, '') + '-timeline.json';
   if (!/\.mp3$/i.test(mp3) || !fs.existsSync(mp3)) throw new Error(`--take: no take ${mp3} (an .mp3)`);
@@ -75,7 +72,7 @@ export function reuseTake(film, mp3, lines, { wav = toWav } = {}) {
   const T = JSON.parse(fs.readFileSync(tl, 'utf8')), byId = new Map((T.lines || []).map(l => [l.id, l])), rows = [];
   if ((T.lines || []).length !== lines.length) throw new Error(`--take: the take has ${(T.lines || []).length} lines, the script ${lines.length}`);
   for (const l of lines) {
-    const t = byId.get(l.id), want = String(l.text).replace(/<[^>]+>/g, ' ').replace(/"/g, ' ').split(/\s+/).filter(Boolean);   // wordsFromAlignment's words
+    const t = byId.get(l.id), want = String(l.text).replace(/<[^>]+>/g, ' ').replace(/"/g, ' ').split(/\s+/).filter(Boolean);
     if (!t || t.text !== l.text) throw new Error(`--take: ${l.id} reads "${t?.text ?? '(no line)'}", the script says "${l.text}"`);
     const strip = w => String(w).replace(/"/g, '');
     if ((t.words || []).length !== want.length || t.words.some((w, i) => strip(w.w) !== want[i])) throw new Error(`--take: ${l.id} word times do not match its words`);
