@@ -13,7 +13,7 @@
 // lead a take, the brows a frame later, the mouth two (F.prev); marks thicken on a small face (F.hpx); under a hood or a cap
 // the face fits the window the lens sees (plate3) and answers the head's turn itself (turn, o.sl).
 // Designs: y_ the lead's faces, c_ a second character's.
-import { EXPR, STYLE_DRAW, FACE_STYLE, DRAW_KIT as K, mixFace } from '../faces.js';
+import { EXPR, STYLE_DRAW, FACE_STYLE, DRAW_KIT as K, mixFace, restOpen } from '../faces.js';
 import { FACE_TIMING, TAKE, SMALL_TAKE, BLINKS, CHEW } from '../acting.js';
 import { DEG, clamp, lerp } from '../mathx.js';
 import { EYE, pupil, restLid } from '../eyegeom.js';
@@ -94,7 +94,7 @@ function ramp(F) {
 // the mouth's lowest ink below its line (the plate keeps it in the window); a chew counts a fixed share, so the plate does
 // not breathe with each chew
 function mouthDrop(F) {
-  const X = F.x, open = Math.max(X.mOpen || 0, F.talk ? F.talk.open : 0), c = X.mC ?? 0;
+  const X = F.x, open = Math.max(restOpen(F, X), F.talk ? F.talk.open : 0), c = X.mC ?? 0;
   if ((F.chewX || 0) > 0.02) return 0.08;
   if ((X.mGrim || 0) > 0.02) return 0.045;
   if (open >= 0.06) return c > 0.4 ? 0.040 + 0.110 * clamp(open, 0, 1.2) - 0.034 * c + 0.01 : 0.016 + 0.105 * clamp(open, 0, 1.2);
@@ -184,7 +184,7 @@ function mouth4(g, F, t, y0, k, glp) {
   }
   const cx = F.chewX || 0;
   if (cx > 0.02) return chewMouth6(g, F, X, mw, t, y0, k, cx);
-  const open = Math.max(X.mOpen || 0, F.talk ? F.talk.open : 0), breathOpen = F.talk && F.talk.open > (X.mOpen || 0);
+  const open = Math.max(restOpen(F, X), F.talk ? F.talk.open : 0), breathOpen = F.talk && F.talk.open > restOpen(F, X);
   const c = breathOpen ? Math.min(X.mC ?? 0, TUNE.breathC) : X.mC ?? 0;   // a breath opens the mouth arched down (an open D on the alert face read as a smile)
   const sk = X.mSk || 0, grim = clamp(X.mGrim || 0), pul = (X.mPul || 0) * Math.sin(2 * Math.PI * t / 11);
   const w = 0.105 * (mw || 1) * (1 + 0.10 * (F.breathX || 0) * grim) * (1 + 0.07 * pul) * (1 - 0.22 * glp);
@@ -450,7 +450,7 @@ function face6(g, F, blink, t, o, T) {
   if (AG && P.eyeA > 0.01) ageInk(g, AG, { ey, dx, rx: F.rx, ry: F.ry, browY: ey + bh0 - P.cut + Math.max(0, arch, lL, lR) + th, my, k });
   if (P.eyeA > 0.01) { sweat(g, clamp(X.sw || 0), k); if (on('sw2')) { sweat(g, 1, k, -0.205, 0); sweat(g, 0.8, k, 0.232, -0.118); } }
   const mx = F.mx || 0, mY = my + P.mUp;
-  const own = !(F.talk?.open > 0.06) && Object.keys(MOUTHS).find(on);
+  const own = !(F.talk?.open > 0.06 || (F.talk?.env || 0) > 0.5) && Object.keys(MOUTHS).find(on);
   if (AG && !own && ageMouth(g, AG, F, { mx, my: mY, k, t, draw: () => mouth4(g, Fm, t, mY, k, glp) })) { /* a toddler's or a teen's own mouth */ }
   else if (own) MOUTHS[own](g, F, mx, mY, k, t);
   else if (on('mKiss')) kissMouth(g, mx + 0.03 * clamp(F.gx || 0, -1, 1), mY, k, (F.gx || 0) < -0.1 ? -1 : 1);

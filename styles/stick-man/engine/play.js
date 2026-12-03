@@ -297,7 +297,7 @@ async function buildAct(R, X) {
       gap: a.says?.length ? BLINK_GAP.talk : BLINK_GAP.listen, shapeAt: f => (isTense(exprAt(a.exprs, f)) ? 'fast' : 'regular') });
     if (a.faceKeys) a.faceKeys.sort((x, y) => x.f - y.f);
     a.blinkStarts = [...a.blinks.starts, ...ch.filter(c => c.blink).map(c => c.blink.f), ...(a.blinkBeats || []).map(b => b.f)];
-    a.vis = a.says?.length ? visemeTrack(words, fps, a.says) : null;     // the mouth follows the letters of its lines
+    a.vis = a.says?.length ? visemeTrack(words, fps, a.says, { relax: R.talkMix === 'viseme' }) : null;
     a.focusSegs.sort((x, y) => x.from - y.from);
   }
   for (const n of Object.keys(props)) if (rest[n] || segs[n]) {

@@ -392,11 +392,13 @@ export function mixFace(st) {
   }
   if (st.talk) {
     const v = st.talk, any = v.open > 0.04 ? 1 : 0;
-    F.talk = { open: Math.min(1.1, v.open * (1 + 0.3 * F.rest) + 0.22 * F.rest * any + gasp * 0.3), wide: v.wide ?? 0, round: Math.max(v.round ?? 0, F.round * 0.6), teeth: v.teeth ?? 0 };
+    F.talk = { open: Math.min(1.1, v.open * (1 + 0.3 * F.rest) + 0.22 * F.rest * any + gasp * 0.3), wide: v.wide ?? 0, round: Math.max(v.round ?? 0, F.round * 0.6), teeth: v.teeth ?? 0, ...(v.env ? { env: v.env } : {}) };
   } else if (gasp > 0.12) F.talk = { open: Math.max(F.rest, gasp), wide: 0.2, round: F.round, teeth: 0 };
   return { F, blink };
 }
 
+export const TALK_RELAX = 0.7;
+export const restOpen = (F, X) => (X.mOpen || 0) * (1 - TALK_RELAX * (F.talk?.env || 0));
 // a parametric open mouth (the reference's talking mouth): a dark lens, flat-ish top, round bottom, width from wide /
 // round, depth from open, corners from the expression's curve; a strip of top teeth once it is well open. No tongue.
 // Closed (open < 0.06): the expression's own mouth shape.

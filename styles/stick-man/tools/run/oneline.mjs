@@ -228,8 +228,9 @@ const B = stage('build', () => {
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
   fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify({ ...B.storyboard, scenes: SB.scenes, shots: SB.shots }, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
-  LOG.acts = B.acts; LOG.promises = B.promises.length; return B;
+  LOG.acts = B.acts; LOG.promises = B.promises.length; if (B.talk) LOG.talk = B.talk; return B;
 });
+if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
 
 // ---- music bed by mood, mix
 stage('music', () => py([path.join(HERE, 'bed.py'), String((B.end + 1) / 30 + 0.5), plan.mood, path.join(FILM, 'audio/bed.wav')]));

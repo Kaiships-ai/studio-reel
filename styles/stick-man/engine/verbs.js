@@ -60,6 +60,8 @@ const restOwner = (chan, start, fade = 9) => ({ chan, start, fade, fn: () => ({ 
 // ---------------------------------------------------------------- the verbs
 // Each takes (p, st, C): p = beat params with p.at (frame), st = the actor's running state (mutated to the end
 // state), C = compile context. Returns { end, owners, segs, cues, active } (active = prop motion windows for the eyes).
+// a say is a line id (all its words) or { line, from, to } (its words i from..to, one speaker's part of the line)
+export const saidIn = says => w => says.some(s => typeof s === 'string' ? s === w.line : s.line === w.line && w.i >= s.from && w.i <= s.to);
 export const VERBS = {
   idle(p, st) {
     const owners = [restOwner('handL', p.at, p.fade ?? 10), restOwner('handR', p.at, p.fade ?? 10)];
@@ -195,9 +197,9 @@ export const VERBS = {
     return { end: t0 + lead + dur + (spec.out ?? 12), owners };
   },
 
-  // mouth opens on each spoken word of a line (from words.json); a nod-ish head beat on the stressed ones
+  // mouth opens on each spoken word of a line, or of its words [from, to] (one speaker's part), from words.json; a small head dip on each
   talk(p, st, C) {
-    const ws = C.words.filter(w => w.line === p.line), fps = C.fps, opens = [];
+    const say = p.words ? { line: p.line, from: p.words[0], to: p.words[1] } : p.line, ws = C.words.filter(saidIn([say])), fps = C.fps, opens = [];
     for (const w of ws) {
       const a = Math.round(w.t0 * fps) - 1, b = Math.round(w.t1 * fps), n = b - a > 9 ? 2 : 1;
       for (let i = 0; i < n; i++) { const s = a + Math.round((b - a) * i / n), e = s + Math.max(2, Math.round((b - a) / n * 0.6)); opens.push([s, e]); }
@@ -207,7 +209,7 @@ export const VERBS = {
       for (const [s, e] of opens) if (f >= s && f < e + 3) dv += -0.014 * Math.sin(Math.PI * (f - s) / (e + 3 - s));
       return { head_dv: dv, head_pitch: dv * 120 };
     } }];
-    return { end: opens.length ? opens[opens.length - 1][1] : p.at, owners, mouth: opens, say: p.line };
+    return { end: opens.length ? opens[opens.length - 1][1] : p.at, owners, mouth: opens, say };
   },
 
   look_at(p) { return { end: p.at + 3, owners: [], focus: { from: p.at, target: p.target ?? p.to } }; },

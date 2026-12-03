@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFormat, buildFilm, HERO_CLIPS, HERO_EXPRS } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { ACTING, PACE, feelingOf } from '../../styles/stick-man/tools/run/oneline-acting.mjs';
+import { ACTING, PACE, feelingOf, talkFaults } from '../../styles/stick-man/tools/run/oneline-acting.mjs';
+import { visemeTrack } from '../../styles/stick-man/engine/acting.js';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
 import { EXPRESSIONS } from '../../styles/stick-man/engine/expressions.js';
 import { expandClips } from '../../styles/stick-man/motion-lib/index.js';
@@ -58,4 +59,27 @@ test('a line with no aligned words is skipped and logged, the other lines still 
   assert.deepEqual(B.acting.find(r => r.line === gap), { line: gap, skipped: 'no aligned words' });
   assert.deepEqual(unacted(B), [gap]);
   assert.equal(B.acting.filter(r => !r.skipped).length, S.lines.length - 1);
+});
+
+const talks = B => B.data.flatMap(A => A.beats).filter(b => b.do === 'talk');
+const realWords = S => S.lines.flatMap((l, k) => l.text.replace(/"/g, ' ').split(/\s+/).filter(Boolean).map((w, i) => ({ line: l.id, i, word: w, t0: k * 8 + i * 0.3, t1: k * 8 + i * 0.3 + 0.22 })));
+
+test('lip sync: every voiced line of the bulls film has a talk beat, the farmer says his own words; without the acting layer nobody talks', () => {
+  const S = bulls(), W = realWords(S), layers = readRecipe('ricksclips').recipe.layers, B = buildFilm(structuredClone(S), W, 'b', 30, layers);
+  assert.deepEqual(B.talk, []);
+  assert.deepEqual(S.lines.filter(l => !talks(B).some(b => b.line === l.id)).map(l => l.id), []);
+  assert.deepEqual(talks(B).filter(b => b.line === 'L03').map(b => [b.who, b.words]), [['you', [0, 13]], ['p1', [14, 22]]]);
+  assert.deepEqual(talks(buildFilm(structuredClone(S), W, 'b', 30, layers.filter(x => x !== 'acting'))), []);
+});
+
+test('lip sync check: a voiced line with no talk beat, two mouths on one word, the narrator in another mouth, a mouth open in silence each fail', () => {
+  const S = bulls(), W = realWords(S), B = buildFilm(structuredClone(S), W, 'b', 30, readRecipe('ricksclips').recipe.layers), beats = B.data.flatMap(A => A.beats);
+  assert.deepEqual(talkFaults(S.lines, W, beats), []);
+  assert.deepEqual(talkFaults(S.lines, W, beats.filter(b => !(b.do === 'talk' && b.line === 'L05'))), [{ line: 'L05', fault: 'voiced line, no talk beat' }]);
+  const whole = beats.map(b => b.do === 'talk' && b.line === 'L03' && b.who === 'you' ? { ...b, words: undefined } : b);
+  assert.equal(talkFaults(S.lines, W, whole).filter(f => f.fault === '2 mouths say it').length, 9);
+  const swapped = beats.map(b => b.do === 'talk' && b.line === 'L03' ? { ...b, who: b.who === 'you' ? 'p1' : 'you' } : b);
+  assert.ok(talkFaults(S.lines, W, swapped).some(f => f.fault === "the narrator's word in p1's mouth"));
+  const held = (ws, fps, says) => { const v = visemeTrack(ws, fps, says); return f => { const x = v(f); return x && { ...x, open: Math.max(x.open, 0.3) }; }; };
+  assert.ok(talkFaults(S.lines, W, beats, 30, held).some(f => f.fault === 'mouth open in silence'));
 });
