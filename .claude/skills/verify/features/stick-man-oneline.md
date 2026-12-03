@@ -46,8 +46,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   model call (low effort) also returns per line `hero` (a catalog prop name; an unknown noun falls back to a slug match, else
   a text-free sign), `insert`, `expr` (faces the kit face sheet approved only) and `others` (0-2). The hero stands at real size
   0.9 m left of the lead (a prop under 0.45 m on a crate); a still line glides establish (a world's first line) -> the lead's
-  MCU (lens 35 at 2.4 m) -> an insert on the hero with the lead in frame (`insertCam`: the spot in front of both that shows
-  the hero biggest while the lead faces the camera, fills `INSERT.leadShare` of the frame height and neither hides the other), and
+  MCU (lens 35 at 2.4 m) -> an insert on the hero with the lead in frame (`insertCam`: the lead fills `INSERT.leadShare` of
+  the frame height, neither hides the other, and the camera turns from the lead's front only as far as the hero needs to reach
+  `INSERT.heroShare`, up to `INSERT.faceDeg`), and
   promises the hero's size on screen in that insert; the people stand behind the lead's right shoulder and react to each line's face.
 - Beat layer (opt-in, with hero: `--layers light,frame,camera,set,world,hero,beat`): every world gets a seeded scatter of its own
   dressing in three bands (fore: low things on the camera side, mid: behind the lead's line, back: to the back wall), kept clear

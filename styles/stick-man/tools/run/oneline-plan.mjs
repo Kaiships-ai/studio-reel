@@ -18,7 +18,7 @@ import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
 import { expand } from '#kit/cast/wardrobe.js';
 import * as OW from '#kit/templates/oneworld.js';
 import { flyCam } from '#kit/camera/flight.js';
-import { project, figureBox, boxShare } from '../gates/lib/pictures.mjs';
+import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -621,8 +621,9 @@ function placeHero(l, at, wo, heroes) {
 export const HERO_MCU = { d: 2.5, lens: 35, z: 1.3, aimZ: 1.32 };
 // clips whose head leaves an MCU (a jump, a startle back): framed from 3.4 m (round 3: a jump filled the frame with the hat)
 export const HERO_BIG = new Set(['Act_Jump_Once', 'React_Startle_Once']);
-// the insert keeps the lead in frame: a prop alone reads as an empty set
-export const INSERT = { faceDeg: 35, leadShare: 0.25, xs: [-2.0, 0.6], ys: [-4.6, -1.2], step: 0.3, zs: [1.0, 1.3, 1.6], lenses: [24, 28, 32, 35] };
+// the insert keeps the lead in frame: a prop alone reads as an empty set. A hero far from the lead turns the camera toward the
+// lead's side, since no spot in front frames both with the hero at heroShare
+export const INSERT = { faceDeg: 75, leadShare: 0.25, heroShare: 0.1, xs: [-2.0, 0.6], ys: [-4.6, -0.3], step: 0.3, zs: [1.0, 1.3, 1.6], lenses: [24, 28, 32, 35] };
 const PX = [9, 16], HEAD = [-0.18, 0.18, HEAD_Z - 0.1, HEAD_Z + 0.4];
 const screen = (cam, pts) => { const p = pts.map(P => project(cam, PX, P)); if (p.some(q => !q)) return null;
   const u = p.map(q => q[0]), v = p.map(q => q[1]); return [Math.min(...u), Math.min(...v), Math.max(...u), Math.max(...v)]; };
@@ -636,7 +637,7 @@ function insertFits(c, hero, at) {
   if (!lead || !head || !box || !mid || boxShare(lead) < INSERT.leadShare || head[0] < 0 || head[1] < 0 || head[2] > 1 || head[3] > 1 || mid.some(v => v < 0.05 || v > 0.95)) return null;
   const far = P => Math.hypot(...P.map((v, i) => v - c.pos[i])), heroNear = far([hx, hy, hz + hero.h / 2]) < far([at[0], at[1], HEAD_Z]);
   if (heroNear ? overlap(head, box) > 0.05 : mid[0] > lead[0] && mid[0] < lead[2] && mid[1] > lead[1] && mid[1] < lead[3]) return null;
-  return Math.min(1, box[3]) - Math.max(0, box[1]);
+  return propSize({ camera: cam, px: PX }, hero.at, hero.h);
 }
 function pushEnds(c, aim, move) {
   const m = c.pos.map((v, i) => v + (aim[i] - v) * move.push), x = m[0] - aim[0], y = m[1] - aim[1];
@@ -647,12 +648,16 @@ export function insertCam(hero, at, move = LOOK.MOVE) {
   const [hx, hy, hz] = hero.at, aim = [r2((hx + at[0]) / 2), r2((hy + at[1]) / 2), r2((hz + hero.h / 2 + HEAD_Z + 0.15) / 2)], I = INSERT;
   const poses = c => [c, ...pushEnds(c, aim, move)];
   let best = null;
+  const better = (a, b) => (a.size >= I.heroShare) !== (b.size >= I.heroShare) ? a.size >= I.heroShare
+    : a.size >= I.heroShare ? a.face < b.face || (a.face === b.face && a.size > b.size) : a.size > b.size;
   for (let x = hx + I.xs[0]; x <= at[0] + I.xs[1]; x += I.step) for (let y = at[1] + I.ys[0]; y <= Math.min(at[1] + I.ys[1], hy - hero.d / 2 - 0.4); y += I.step) {
-    if (Math.abs(Math.atan2(x - at[0], at[1] - y)) * 180 / Math.PI > I.faceDeg) continue;
+    const face = Math.round(Math.abs(Math.atan2(x - at[0], at[1] - y)) * 180 / Math.PI);
+    if (face > I.faceDeg) continue;
     for (const z of I.zs) for (const lens of I.lenses) {
       const c = { pos: [r2(x), r2(y), z], aim, lens }, sizes = poses(c).map(p => insertFits(p, hero, at));
       if (sizes.some(v => v == null)) continue;
-      if (!best || sizes[0] > best.size) best = { size: sizes[0], c };
+      const cand = { size: sizes[0], face, c };
+      if (!best || better(cand, best)) best = cand;
     }
   }
   return best && best.c;
