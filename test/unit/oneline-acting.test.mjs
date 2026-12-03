@@ -51,3 +51,11 @@ test('a clip key with takeover stops the clip before it; without it both clips p
   assert.equal(cut.filter(k => k.f > 94).length, point);
   assert.equal(cut.filter(k => k.f <= 94).length, old.filter(k => k.f <= 94).length);
 });
+
+test('a line with no aligned words is skipped and logged, the other lines still act', () => {
+  const S = bulls(), layers = readRecipe('ricksclips').recipe.layers, gap = S.lines[3].id;
+  const B = buildFilm(structuredClone(S), wordsOf(S).filter(w => w.line !== gap), 'b', 30, layers);
+  assert.deepEqual(B.acting.find(r => r.line === gap), { line: gap, skipped: 'no aligned words' });
+  assert.deepEqual(unacted(B), [gap]);
+  assert.equal(B.acting.filter(r => !r.skipped).length, S.lines.length - 1);
+});

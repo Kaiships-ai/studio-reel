@@ -14,13 +14,17 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `.claude/skills/voice-director`); `--voice-format` reads the tagged script with the format's voice (`voicetake.mjs`,
   ElevenLabs; any failure, the direction.json write included, falls back to Gemini / Kokoro) and `voiceqa.mjs` measures
   the take (seconds, words heard, mood drops, a warning line's pitch against both neighbours).
+- The `acting` layer (`tools/run/oneline-acting.mjs`, `ACTING`): each line acts one feeling at its stressed word (the first `emphasis`
+  word, else the middle one): the feeling comes from the line's `delivery`, else its `expr`; it gives a face, a face-on motion-lib clip
+  and a head mark as beats (marks hold `MIN_HOLD` frames, `engine/expressions.js`), and sets `headMarks: 'bold'`. A line with no aligned
+  word is skipped and logged in `acting` (`skipped`). Layer off, the build is main's byte for byte.
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
 - Recipes (`styles/stick-man/recipes/<format>.json`, `tools/run/recipe.mjs`): a format's golden path, format + look + layers +
   world + status. `--format ricksclips` with no look flag runs `recipes/ricksclips.json`: the Ricks Clips look v1
-  (`looks/ricksclips.js`: light, grade, framing, one-camera-an-act glide from Hot Money Ep1, tokens only) and the 10 layers
-  light, frame, camera, set, world, hero, beat, surface, mood, fill; status candidate. `oneline.json` `recipe` logs
+  (`looks/ricksclips.js`: light, grade, framing, one-camera-an-act glide from Hot Money Ep1, tokens only) and the layers
+  light, frame, camera, set, world, hero, beat, surface, mood, fill, acting; status candidate. `oneline.json` `recipe` logs
   `{ id, look, version, status, overridden }`; `--template`, `--layers`, `--world`, `--link`, `--join`, `--dof`, `--pantry`
   override it and land in `overridden`; `--recipe none` is the plain street, byte for byte. The other five formats have no
   recipe and build bare. A `--script` under the recipe must name each line's world and hero, else the run stops at the

@@ -38,6 +38,7 @@ export function emphasisOrMiddleWord(l, words) {
 
 export function lineActing(l, words, who, fps = 30) {
   const { feeling, from } = feelingOf(l), R = ACTING[feeling], w = emphasisOrMiddleWord(l, words);
+  if (!w) return { row: { line: l.id, skipped: 'no aligned words' }, beats: [], clipStart: null };
   const nth = words.filter(x => x.line === l.id && norm(x.word) === norm(w.word) && x.t0 < w.t0).length + 1;
   const where = { line: l.id, on: w.word, ...(nth > 1 ? { nth } : {}) };
   const beats = R.expression ? expressionBeats(R.expression, where, who).filter(b => !b.do)

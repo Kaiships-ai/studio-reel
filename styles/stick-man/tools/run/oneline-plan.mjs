@@ -251,8 +251,10 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const key = { f: a, clip: action, body: 'adult', pos: [r2(pos.x), pos.y], yaw: BL && action === 'Gest_Point_Once' ? -30 : 0, expr: l.expr };
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
-    if (AL) {
-      const { row, beats, clipStart } = lineActing(l, words, 'you', fps);
+    const act = AL ? lineActing(l, words, 'you', fps) : null;
+    if (act?.row.skipped) acted.push(act.row);
+    else if (AL) {
+      const { row, beats, clipStart } = act;
       key.takeover = TAKEOVER; acted.push(row); actBeats.push(...beats);
       if (move || row.clip === action) row.clip = null;
       else if (clipStart - a < 12) key.clip = row.clip;
