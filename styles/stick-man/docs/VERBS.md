@@ -34,7 +34,7 @@ A beat may carry only `expr` / `look` (no `do`).
 | `drop_in` | `prop, hand, into` (default bag), `carry` (frames), `strength` | `{ who: 'teller', do: 'drop_in', prop: 'b1', hand: 'L', carry: 19 }` |
 | `slide` | `prop, hand, to`, `handOn`, `dur`, `turn` | `{ who: 'kai', do: 'slide', prop: 'note', hand: 'L', to: 'note_end', handOn: true }` |
 | `gesture` | `kind`: nod, tilt (`deg`, `hold`), finger_wave, wave, fist_pump (eased: 18 f in, 20 f out), shrug (`hand`); the hand must be empty | `{ who: 'teller', do: 'gesture', kind: 'tilt', deg: -7, hold: 30 }` |
-| `talk` | mouth on every word of the beat's `line` | `{ who: 'teller', do: 'talk', look: 'kai' }` |
+| `talk` | mouth on every word of the beat's `line`, or only its words `[from, to]` (`words`: one speaker's part) | `{ who: 'teller', do: 'talk', look: 'kai' }` |
 | `look_at` | `target` / `to` | `{ who: 'kai', do: 'look_at', to: 'bag' }` |
 | `turn_to` | `yaw` (deg) or `to` / `target`, `dur` | `{ who: 'teller', do: 'turn_to', yaw: -80 }` |
 | `walk_to` | `to`, `style` stroll/walk/brisk/run, `stride`, `step`, `cheat` (deg to camera), `carry` 'L'/'R', `turn`, `gait.stanceFlex` | `{ who: 'kai', do: 'walk_to', to: 'street', style: 'stroll', carry: 'R', cheat: 35 }` |

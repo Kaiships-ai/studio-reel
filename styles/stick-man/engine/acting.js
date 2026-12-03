@@ -1,6 +1,6 @@
 // The automatic acting layer: blinks, expression timing, idle life, eyes on whatever is moving, settle springs.
 // Nothing here is written in the reel data; all of it is a pure function of the frame and a per-actor seed.
-import { hash, clamp, smooth, smoother, settle, rightB, fwdB } from './verbs.js';
+import { hash, clamp, smooth, smoother, settle, rightB, fwdB, saidIn } from './verbs.js';
 import { EXPR, mixFace, FACE_STYLE } from './faces.js';
 
 // ---------------------------------------------------------------- micro-animation timing (reference study, tools/review/microanim.mjs)
@@ -337,8 +337,11 @@ export function phonemes(word) {
   }
   return o;
 }
-export function visemeTrack(words, fps, lines) {
-  const ws = words.filter(w => !lines || lines.includes(w.line));
+// relax: each frame also carries env, 1 on a word and easing to 0 over RELAX_RAMP frames off it (an act's talkMix 'viseme': the face's
+// own open mouth gives way to the visemes while it speaks, faces.js)
+export const RELAX_RAMP = 6;
+export function visemeTrack(words, fps, lines, { relax = false } = {}) {
+  const ws = lines ? words.filter(saidIn(lines)) : words;
   if (!ws.length) return () => null;
   const longest = Math.max(...ws.map(w => w.t1 - w.t0)), keys = [];
   for (let j = 0; j < ws.length; j++) {
@@ -357,10 +360,11 @@ export function visemeTrack(words, fps, lines) {
     return Object.fromEntries(['open', 'wide', 'round', 'teeth'].map(k => [k, (p[k] || 0) + ((q[k] || 0) - (p[k] || 0)) * u]));
   };
   const f0 = keys[0].f - 2, f1 = keys[keys.length - 1].f + 2;
+  const off = f => Math.min(...ws.map(w => Math.max(0, w.t0 * fps - 1 - f, f - (w.t1 * fps - 1))));
   return f => {
-    if (f < f0 || f > f1) return null;
-    const a = raw(f - 0.5), b = raw(f), c = raw(f + 0.5);
-    return Object.fromEntries(Object.keys(b).map(k => [k, 0.25 * a[k] + 0.5 * b[k] + 0.25 * c[k]]));
+    if (f < f0 - (relax ? RELAX_RAMP : 0) || f > f1 + (relax ? RELAX_RAMP : 0)) return null;
+    const a = raw(f - 0.5), b = raw(f), c = raw(f + 0.5), v = Object.fromEntries(Object.keys(b).map(k => [k, 0.25 * a[k] + 0.5 * b[k] + 0.25 * c[k]]));
+    return relax ? { ...v, env: smooth(clamp(1 - off(f) / RELAX_RAMP, 0, 1)) } : v;
   };
 }
 

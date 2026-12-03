@@ -21,7 +21,7 @@ import { expand } from '#kit/cast/wardrobe.js';
 import * as OW from '#kit/templates/oneworld.js';
 import { flyCam } from '#kit/camera/flight.js';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
-import { lineActing, TAKEOVER } from './oneline-acting.mjs';
+import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -403,8 +403,9 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
       lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
-      anim: swapped({ you: an, ...extras(A).anim }), beats: actBeats.filter(q => A.lines.includes(q.line)), overlays: [], ...(AL ? { headMarks: 'bold' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };
+      anim: swapped({ you: an, ...extras(A).anim }), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : [])], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };
   };
+  const talkOf = A => plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => talkBeats(l, words, Object.keys(extras(A).cast)));
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
   const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}`;
@@ -494,7 +495,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       }
       const { backdrop: _b, ...d0 } = ds[0];
       return { ...d0, title: `${slug} one ${plan.world}`, name: plan.world, frames: M.frames, show: [gi ? { from: M.frames[0], dissolve: 0 } : { from: 0 }],
-        set: 'world-one', setModule: '/styles/stick-man/kit/sets/oneworld.js', lines: M.lines, cast, anim, beats: ds.flatMap(d => d.beats),
+        set: 'world-one', setModule: '/styles/stick-man/kit/sets/oneworld.js', lines: M.lines, cast, anim, beats: ds.flatMap((d, k) => d.beats.map(b => b.who && b.who !== 'you' ? { ...b, who: `${b.who}s${acts.indexOf(M.runs[k]) + 1}` } : b)),
         setOpts: { sky: plan.world, ...(T.has('surface') ? { surface: true } : {}), ...(T.has('mood') ? { mood: true } : {}),
           spots: ds.map((d, k) => { const { surface: _s, mood: _m, ...so } = d.setOpts, w = M.runs[k].state;   // a doorway's path stays clear of the dressing
             if (so.dense && doors.some(q => q.kind === 'out' && q.world === w && q.x === x[k])) { const [dx, dy] = OW.DOOR[w].out; so.dense = { ...so.dense, keep: [...so.dense.keep, ...[1.2, 3.4, 5.6, 7.8].map(d => [dx, r2(dy - d), 1.5])] }; }
@@ -521,7 +522,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const dayish = s => s === 'day' || ['office', 'nature', 'ruins'].includes(s);
   const ambience = { amb: OUT.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(kitOf(A.state) ?? PW[A.state].time) ? 'street_day' : 'tension', dayish(kitOf(A.state) ?? PW[A.state].time) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
   // the acts' data for tests and the layers (not part of the output: a plan with no layer writes what it wrote before)
-  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(AL ? { acting: acted } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: OUT.map(outData), enumerable: false });
+  const data = OUT.map(outData);
+  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(AL ? { acting: acted, talk: talkFaults(plan.lines, words, data.flatMap(d => d.beats), fps) } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: data, enumerable: false });
 }
 // cast layer (pantry): the role of each person (the lead's from the line, the others in turn), then the first look of the role
 // (else of everyman, then neighbour) whose every pair the fits table holds usable: the adult face, each garment, each clip the

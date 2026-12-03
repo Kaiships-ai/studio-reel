@@ -7,7 +7,7 @@
 // Opt-in: the age comes from the cast spec's own spec.faceAge and nothing else. A child or an elder body without it draws
 // today's face (films already posted use those bodies; test/unit/stick-head-marks.test.mjs holds them to their hash).
 // Lines add age, never take it away; every added line is at least 2 px on a 120 px head.
-import { DRAW_KIT as K } from '../faces.js';
+import { DRAW_KIT as K, restOpen } from '../faces.js';
 
 // eye: [rx, ry] x adult; eMax: the eye's largest [rx, ry] (a kid's shocked eye never reaches his mouth); dx: eye spacing x
 // adult (0.084 from the nose line); pu: pupil size x adult (kept close to the eye's width, so a big eye never stares,
@@ -67,7 +67,7 @@ export function ageFace(F, A) {
 
 // the age's own mouth, or false (the design's). at: { mx, my, k, draw } (draw() = the design's mouth, for one that adds to it)
 export function ageMouth(g, A, F, at) {
-  const X = F.x || {}, open = Math.max(X.mOpen || 0, F.talk?.open || 0), c = X.mC ?? 0;
+  const X = F.x || {}, open = Math.max(restOpen(F, X), F.talk?.open || 0), c = X.mC ?? 0;
   if (!A.mouth || (F.chewX || 0) > 0.02 || (X.mGrim || 0) > 0.02 || ['mKiss', 'mO', 'mSnarl'].some(n => (X[n] || 0) >= 0.5)) return false;
   if (A.mouth !== 'braces' && open >= 0.06 && c <= 0.4) { gape(g, F, at, open); return true; }
   return A.mouth === 'round' ? false : MOUTH[A.mouth](g, F, at, open, c);
