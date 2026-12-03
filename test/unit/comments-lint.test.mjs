@@ -94,6 +94,28 @@ test('comments: ratios, dated urls, "round 2 of", "no longer than" and "C1 cache
   assert.match(r.out, /missing: 5 new comment line/);
 });
 
+test('comments: a js file oxc cannot parse fails as "cannot parse", it is not read by the old scanner', () => {
+  const d = repo();
+  commit(d, { 'tools/p/b.mjs': "const a = 1 +;\nconst re = /'/; // PR 9 Kai\n", 'styles/stick-man/p.html': '<script>\nconst a = 1 +;\n</script>\n' });
+  const r = lint(d);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /cannot parse tools\/p\/b\.mjs: /);
+  assert.match(r.out, /cannot parse styles\/stick-man\/p\.html: /);
+});
+
+test('comments: fractions after by/after/before/from-to, lowercase may, kai paths, `kai` and Greek and are not narration; real narration still fails', () => {
+  const d = repo();
+  commit(d, { 'kit/b.mjs': ['// by 3/4 of it', '// after 1/2 s', '// from 2/3 to 3/4 turn', '// before 12/12', '// on 1 may be set',
+    '// the kai/engine path', '// the `kai` style', '// see kai.json', '// ΚΑΙ και', 'export const b = 2;'].join('\n') + '\n' });
+  let r = lint(d);
+  assert.doesNotMatch(r.out, /narrates|a date/, r.out);
+  assert.match(r.out, /missing: 9 new comment line/);
+  const e = repo();
+  commit(e, { 'kit/b.mjs': ['// fixed on 3/12', '// since 3/12', '// from 3/12', '// on 3 May', '// Kai said so', '// Kai. then', '// round 2 found it', 'export const b = 2;'].join('\n') + '\n' });
+  r = lint(e);
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) assert.match(r.out, new RegExp(`kit/b\\.mjs:${n}: .*narrates history`), `line ${n}`);
+});
+
 test('comments: a new plain comment with no comment-sicko report fails as missing', () => {
   const d = repo();
   commit(d, { 'kit/b.mjs': WHY });

@@ -11,20 +11,22 @@ const { parseSync } = await import('oxc-parser');
 
 const NUM = String.raw`(?:\d+|two|three|four|five|six|seven|eight|nine|ten)`;
 const MONTH = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?`;
-const KAI = /(?<![\w/.'"-])(?:[Kk][Aa][Ii](?![\w'"-])|K[Aa][Ii]-)/;
+const MAY = /\b\d{1,2}(?:st|nd|rd|th)?\s+May\b/;
+const KAI = /(?<![\w/.'"`-])(?:[Kk][Aa][Ii](?![\w'"`-]|[/.]\w)|K[Aa][Ii]-)/;
+const GREEK_AND = /(?<!\p{L})[κΚ][αΑ][ιΙ](?!\p{L})/gu;
 const NARRATE = new RegExp([
   String.raw`\bPR ?#?\d+`, String.raw`#\d{2,4}\b`,
-  String.raw`\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b`, String.raw`\b(?:on|since|from|until|till|by|before|after)\s+\d{1,2}\/\d{1,2}\b`,
-  String.raw`\b\d{1,2}(?:st|nd|rd|th)?\s+(?:${MONTH}|may\b)`, String.raw`\b${MONTH}\s+\d{1,2}\b`,
+  String.raw`\b(?!(?<same>\d\d)\/\k<same>\b)(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\b`, String.raw`\b(?:on|since|until|till)\s+\d{1,2}\/\d{1,2}\b`, String.raw`\bfrom\s+\d{1,2}\/\d{1,2}\b(?!\s+to\b)`,
+  String.raw`\b\d{1,2}(?:st|nd|rd|th)?\s+${MONTH}`, String.raw`\b${MONTH}\s+\d{1,2}\b`,
   String.raw`\b(?:review|round|judge)\s*${NUM}\b(?!\s+of\b)`, String.raw`\b(?:used to be|(?:we|it|this|that|they|which) used to)\b`,
   String.raw`\bno longer\b(?!\s+than)`, String.raw`\bpreviously\b`, String.raw`\bwas changed\b`, String.raw`\bC[12](?:\/C[12])?\b(?=\s*(?:[:,)]|$))`,
 ].join('|'), 'i');
 export const CODE = /^\s*(?:const |let |var |if \(|else\b|return\b|import |for \(|while \(|[\w.$]+\(.*\);\s*$|[\w.$\[\]]+ = .*;\s*$|\}\s*$)/;
 const DATE = /\b20\d\d-\d\d-\d\d\b/;
 const LOOKALIKE = Object.fromEntries([...'аеорсхуіјкмнтвАЕОРСХУІЈКМНТВΑΒΕΗΙΚΜΝΟΡΤΧΥΖαιοκρ'].map((c, i) => [c, 'aeopcxyijkmhtbAEOPCXYIJKMHTBABEHIKMNOPTXYZaiokp'[i]]));
-export const fold = s => s.normalize('NFKC').replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '')
+export const fold = s => s.normalize('NFKC').replace(GREEK_AND, ' ').replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '')
   .replace(/[\u0370-\u04FF]/g, c => LOOKALIKE[c] ?? c).replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, ' ');
-export const narrates = s => { const t = fold(s); return NARRATE.test(t) || KAI.test(t); };
+export const narrates = s => { const t = fold(s); return NARRATE.test(t) || MAY.test(t) || KAI.test(t); };
 const PINNED = /^tier: heavy$|^!|license|copyright|^@ts-check$|^@(?:type|typedef|param|returns?|template|property|callback|import)\b|^global /i;
 const HARD = [[narrates, 'narrates history (a PR, a date, a round, a person, what it used to be): put it in the PR body'],
   [s => DATE.test(fold(s)), 'a date: put it in the PR body'], [s => CODE.test(s), 'commented-out code: delete it, git keeps it']];
@@ -59,16 +61,15 @@ function quoted(src, kind, out, first) {
       if (q) { if (c === q) q = null; continue; }
       if (c === '"' || c === "'") { q = c; continue; }
       if (kind === 'hash' && c === '#' && (i === 0 || /\s/.test(line[i - 1]))) { put(out, first + n, line.slice(i + 1)); break; }
-      if (kind === 'js' && c === '/' && line[i + 1] === '/') { put(out, first + n, line.slice(i + 2)); break; }
-      if (kind !== 'hash' && c === '/' && line[i + 1] === '*') { block = true; i++; }
+      if (kind === 'css' && c === '/' && line[i + 1] === '*') { block = true; i++; }
     }
     q = null;
   });
 }
 
-function script(src, file, out, first) {
+function script(src, file, out, first, label = file) {
   const { comments, errors, program } = parseSync(/\.[cm]?[jt]sx?$/.test(file) ? file : `${file}.mjs`, src);
-  if (errors.length) return quoted(src, 'js', out, first);
+  if (errors.length) throw new Error(`cannot parse ${label}: ${errors[0].message}`);
   for (const c of comments) if (c.start !== program.hashbang?.start) put(out, first + lineOf(src, c.start) - 1, c.value);
 }
 
@@ -79,7 +80,7 @@ export function scan(src, kind, file = 'x.mjs') {
   else for (const m of src.matchAll(/<!--([\s\S]*?)-->|<script\b([^>]*)>([\s\S]*?)<\/script\s*>|<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)) {
     const at = lineOf(src, m.index);
     if (m[1] != null) put(out, at, m[1]);
-    else if (m[3] != null && !/type=["']?(?:application\/(?:ld\+)?json|importmap|text\/(?!javascript))/i.test(m[2])) script(m[3], 'x.mjs', out, lineOf(src, m.index + m[0].indexOf('>') + 1));
+    else if (m[3] != null && !/type=["']?(?:application\/(?:ld\+)?json|importmap|text\/(?!javascript))/i.test(m[2])) script(m[3], 'x.mjs', out, lineOf(src, m.index + m[0].indexOf('>') + 1), file);
     else if (m[4] != null) quoted(m[4], 'css', out, lineOf(src, m.index + m[0].indexOf('>') + 1));
   }
   return out;
@@ -100,17 +101,18 @@ function addedLines(root, base) {
 }
 
 export function newComments(root, base) {
-  const lines = [];
+  const lines = [], bad = [];
   for (const [file, nums] of addedLines(root, base)) {
     const kind = lang(file);
     if (!kind || SKIP.test(file)) continue;
-    const found = scan(git(root, 'show', `HEAD:${file}`), kind, file);
+    let found;
+    try { found = scan(git(root, 'show', `HEAD:${file}`), kind, file); } catch (e) { bad.push(e.message.split('\n')[0]); continue; }
     for (const line of nums) if (found.has(line) && !PINNED.test(found.get(line))) lines.push({ file, line, text: found.get(line) });
   }
   const hard = lines.flatMap(c => HARD.filter(([bad]) => bad(c.text)).slice(0, 1).map(([, why]) => ({ ...c, why })));
   const keep = lines.filter(c => !hard.some(h => h.file === c.file && h.line === c.line));
   const id = crypto.createHash('sha256').update(JSON.stringify(keep.map(c => [c.file, c.text]).sort())).digest('hex').slice(0, 16);
-  return { id, hard, keep };
+  return { id, hard, keep, bad };
 }
 
 function readReport(root, base, id) {
@@ -125,8 +127,8 @@ function readReport(root, base, id) {
 }
 
 export function check(root, base) {
-  const { id, hard, keep } = newComments(root, base);
-  const out = hard.map(c => `${c.file}:${c.line}: "${c.text}" ${c.why}`);
+  const { id, hard, keep, bad } = newComments(root, base);
+  const out = [...bad, ...hard.map(c => `${c.file}:${c.line}: "${c.text}" ${c.why}`)];
   if (!keep.length) return { id, problems: out };
   const { report: r, missing, broken } = readReport(root, base, id);
   if (broken) return { id, problems: [...out, broken] };
