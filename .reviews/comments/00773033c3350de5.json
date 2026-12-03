@@ -1,7 +1,7 @@
 {
-  "comments": "41b8cf150c8c9913",
+  "comments": "00773033c3350de5",
   "by": "pstack:comment-sicko",
-  "session": "comment-sicko-41b8cf150c8c9913-s4-crowd",
+  "session": "comment-sicko-00773033c3350de5-s4-crowd",
   "findings": [],
   "keep": [
     {
@@ -78,6 +78,11 @@
       "file": "styles/stick-man/tools/run/oneline-crowd.mjs",
       "text": "per line of a place: { line, place, extras, seen (frames with an extra in frame), dress, source } and the faults; LF { id: [a, b] }",
       "why": "Row shape of exported crowdReport, including what seen counts; oneline.mjs logs these rows."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-places.mjs",
+      "text": "each place's era as station 4 reads it: { id: 'modern' | 'period' | null }",
+      "why": "Return contract of exported placeEras: an id-keyed map of the station 4 era reading (eraOf in stations/breakdown.mjs), whose null (mixed or unknown era) the bare Object.fromEntries does not show."
     },
     {
       "file": "styles/stick-man/tools/run/oneline-plan.mjs",
