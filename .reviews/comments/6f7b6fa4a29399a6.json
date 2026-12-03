@@ -1,7 +1,7 @@
 {
-  "comments": "7004817bc83d27a9",
+  "comments": "6f7b6fa4a29399a6",
   "by": "pstack:comment-sicko",
-  "session": "comment-sicko-7004817bc83d27a9-s2-fix-2",
+  "session": "comment-sicko-6f7b6fa4a29399a6-s2-kai-judge",
   "findings": [],
   "keep": [
     {
@@ -41,8 +41,28 @@
     },
     {
       "file": "styles/stick-man/tools/run/recipebar.mjs",
-      "text": "the bar's mp4s against their sha256: a file not in `dir` is UNMEASURED, never a pass",
-      "why": "JSDoc on exported keptFaults(): states the fail-closed contract for a missing file, the opposite of what a reader would assume."
+      "text": "the chance that a viewer flipping a coin picks v1 at least k times in n pairs",
+      "why": "States what coinChance returns (the binomial tail for v1 picked at least k of n); the name alone does not say it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "cut points: n script lines spread over the film, each a window of `sec` centred on the line's anchor second",
+      "why": "Documents the return shape and window semantics of windows(), which the code does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "v1 against bare at the same script line, v1 against a second rick clip at the same point of the clip; sides and order random",
+      "why": "States the pairing contract of pairPlan: same script line, same point of the rick clip, sides and order random."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "the page's picks -> {pair id: pick}: the folder `ArtifactData list --out_dir` writes (`picks/<pair>.json`), or a json array of `{id, data}`",
+      "why": "States the two accepted input formats (the ArtifactData out_dir folder, a list json) and the return shape; an external format the code cannot express."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "the bar's mp4s against their sha256: a file not in `dir` is UNMEASURED, never a pass; `blocking` holds those of a `default` recipe",
+      "why": "States the contract that a missing file is UNMEASURED, never a pass, and what blocking holds."
     }
   ]
 }
