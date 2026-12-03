@@ -14,8 +14,14 @@ const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.
 const cli = (hooks, args = []) => spawnSync(process.execPath, ['tools/run/preflight.mjs', ...args], { cwd: ROOT, encoding: 'utf8',
   env: { ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: hooks } });
 const ok = { root: '/u/studio-reel-pro-jobs/c3', hooks: '.githooks', main: '/u/Desktop/kaiships/studio-reel', links: [{ name: 'node_modules', kind: 'link', to: '/u/studio-reel-pro/node_modules' }, { name: '.pixi', kind: 'missing' }], browser: { rev: '1243', dir: '/c/chromium_headless_shell-1243', ok: true },
-  pro: { checkout: '/u/studio-reel-pro', ok: true, modules: '/u/studio-reel-pro/node_modules', worktrees: '/u/studio-reel-pro-jobs', depsOff: [] }, ffmpeg: true };
+  pro: { checkout: '/u/studio-reel-pro', ok: true, modules: '/u/studio-reel-pro/node_modules', worktrees: '/u/studio-reel-pro-jobs', depsOff: [], noModel: [] }, ffmpeg: true };
 const ids = (f, o) => problems({ ...ok, ...f }, o).map(p => p.id);
+
+test('a Pro job needs the Kokoro model files in the stable checkout; a non-Pro run does not', () => {
+  const f = { pro: { ...ok.pro, noModel: ['voices-v1.0.bin'] } };
+  assert.deepEqual(ids(f, { pro: true }), ['kokoro']);
+  assert.deepEqual(ids(f), []);
+});
 
 test('the relative .githooks passes the CLI; control: the absolute path of F9 fails it', () => {
   const good = cli('.githooks');

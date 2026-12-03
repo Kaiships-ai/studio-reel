@@ -82,7 +82,13 @@ export async function resetSlot(slot, sha, env = noGitEnv(), ms = { git: 60000, 
 }
 
 export function linkSlot(repo, slot) {
-  for (const k of LINKS) { rmSync(join(slot, k), { recursive: true, force: true }); if (existsSync(join(repo, k))) symlinkSync(join(repo, k), join(slot, k)); }
+  const missing = [];
+  for (const k of LINKS) {
+    rmSync(join(slot, k), { recursive: true, force: true });
+    if (!existsSync(join(repo, k))) { missing.push(k); continue; }
+    mkdirSync(dirname(join(slot, k)), { recursive: true }); symlinkSync(join(repo, k), join(slot, k));
+  }
+  return missing.filter(k => k.startsWith('core/tts/'));
 }
 
 export function outcome(t) {
@@ -155,7 +161,9 @@ async function exec(repo, id) {
       }
       if (!stopped) save(dir, { ...load(repo, id), go: true });
     }
-    await resetSlot(slot, job.sha); linkSlot(repo, slot);
+    await resetSlot(slot, job.sha);
+    const noModel = linkSlot(repo, slot);
+    if (noModel.length) say(`no Kokoro model in the checkout (${noModel.join(', ')}): the offline voice will fail`);
   } catch (e) {
     return finish(1, stopped ? `stopped during the slot reset: ${e.message}` : existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`);
   }
