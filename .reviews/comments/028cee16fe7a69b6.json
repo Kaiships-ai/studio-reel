@@ -1,0 +1,58 @@
+{
+  "comments": "028cee16fe7a69b6",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-028cee16fe7a69b6-20261203-s2-recipebar-r4",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/tools/gates/pictures.mjs",
+      "text": "figure  the lead's box covers >= FIG_MIN of the frame height in every view of the line (the median over the view's",
+      "why": "Gate contract in the file header: defines what a figure promise measures (lowest view median share, views under VIEW_F ignored); matches measure() and is the doc the gate readers use."
+    },
+    {
+      "file": "styles/stick-man/tools/gates/pictures.mjs",
+      "text": "frames, its lowest view); a view is a glide and the hold it lands on (a cut is a one-frame glide), VIEW_F frames or more",
+      "why": "Continuation of the figure contract: defines view (a glide plus its hold, a cut counts as a one-frame glide) and the VIEW_F cut-off, a domain definition the code only implies."
+    },
+    {
+      "file": "styles/stick-man/tools/gates/pictures.mjs",
+      "text": "frames a..b-1 split into camera views, a new one where the aim starts to move after holding still: [[f0, f1], ...]",
+      "why": "JSDoc on exported views(): states the split rule (a new view starts when the aim begins moving after a hold), the half-open range and the return shape, which turn && !moving does not make plain."
+    },
+    {
+      "file": "styles/stick-man/tools/review/abtest.mjs",
+      "text": "shift: each frame that share of a step later, so two rows shifted 1/4 and 3/4 sit as far either side of a plain row's frames",
+      "why": "Documents the unit of the shift option (a fraction of one contact-sheet step, d / TILES) and why 1/4 and 3/4 are paired (symmetric either side of the plain row), which the splice does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+      "text": "the insert keeps the lead in frame: a prop alone reads as an empty set",
+      "why": "A design why the code cannot say: the insert must keep the lead in frame because a lone prop reads as an empty set; thresholds carry their units in faceDeg and leadShare."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "a read shows [R, A, B] (rows top to bottom) and says which of A, B is closer to R, or SAME. Ids: v1, bare, rick:<clip>, its rows",
+      "why": "Defines the data model the numbers rest on: a read is [R, A, B] with the judge answering A, B or SAME, and the id vocabulary (v1, bare, rick:clip); none of it is typed in code."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "rick:<clip>#early and #late (frames a quarter and three quarters of a step after the plain row's) and its halves #h0, #h1.",
+      "why": "Defines the derived ids with their units (early and late rows a quarter and three quarters of a step later, halves h0 and h1); the ids are string suffixes parsed by film() and isHalf()."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "every sheet [R, A, B], A and B in both orders: for each rick clip R, v1 against bare, v1 and bare against each other rick clip,",
+      "why": "JSDoc on exported triplets(): the contract of the sheets it returns (every [R, A, B] in both orders), with the purpose of each group."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "each other clip's #early row against its #late row (the null control), and R's second half against another clip's (the same-film",
+      "why": "Names the null control (early against late of one clip) and its purpose, which the pushed tuples do not say."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "control, under R's first half)",
+      "why": "Names the same-film control and which half is shown as R; the tuple order [R#h0, R#h1, X#h1] is otherwise opaque."
+    }
+  ]
+}
