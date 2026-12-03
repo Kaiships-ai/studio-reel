@@ -217,8 +217,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const ONE = one && WL && T.has('camera');   // one world (--world one): the spots of one city, one flight (kit/templates/oneworld.js)
   if (one && !ONE) throw new Error('--world one needs the world (or hero) and camera layers');
   if (ONE) oneNorm(plan);   // pantry (P1q): the people are person()s of the Quầy's parts; H2.1's skyline and bank in the worlds
-  const beatViews = { lead: 0, prev: null, ...(WL && T.has('place') ? { place: true } : {}) };
-  const heroDropF = {};
+  const SH = { lead: 0, prev: null, ...(WL && T.has('place') ? { place: true } : {}) };
+  const dropF = {};
   if (HL) heroNorm(plan);
   // hero1 layer (P1q r3, rank 3): the reel's one hero prop, the hero of its longest still line with an insert (rick: one hero, many
   // close shots); hook layer (rickwhy 01/12: rick opens with 3 shots in 5 s, one a close on the hero): the first line holds it too
@@ -265,8 +265,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const darkLine = shows.some(m => m.kind === 'dark'), lsz = l.size ?? 'MS';
     if (HL && !move && !shows.some(m => m.kind === 'dark' || m.kind === 'light')) {   // the hero grammar: establish (a world's first line) -> the lead MCU -> insert on the hero
       const first = !wo.seen; wo.seen = true;
-      for (const s of heroShots({ ...l, action }, a, b, at, hero, first, worldOthers[l.world] || 0, MOVE, BL ? beatViews : null)) {
-        if (s.insert && BL) heroDropF[l.id] = s.a + 12;   // the hero falls into its insert as the glide lands (the drop takes 7 frames)
+      for (const s of heroShots({ ...l, action }, a, b, at, hero, first, worldOthers[l.world] || 0, MOVE, BL ? SH : null)) {
+        if (s.insert && BL) dropF[l.id] = s.a + 12;   // the hero falls into its insert as the glide lands (the drop takes 7 frames)
         if (s.insert) promises.push({ line: l.id, kind: 'prop', name: hero.name, at: hero.at, h: hero.h, frames: [s.a, b] });
         direct.push({ at: { f: s.a }, b: s.b, still: 0, intent: s.intent, why: `${l.id} · ${s.intent} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 80)}`, cut: 'cut', cam: s.cam });
       }
@@ -284,10 +284,10 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     // the engine starts a walk ~1.3 s late and spreads it over the line, so a camera paced at 1.4 m/s ran ahead and lost the lead
     // for 1 s (round 3 listicle, cutgate C4)
     // beat layer: a walk or run tracked from above (the floor in frame), the next one in a row from eye level
-    const up = BL && beatViews.prev !== 'track high', moveCam = HL && move && !lightAt ? (D => ({ pos: [r2(subj[0] + 0.2 * D), r2(subj[1] - D), up ? (beatViews.place ? 2.0 : 2.6) : 1.45], aim: [r2(subj[0]), subj[1], up ? (beatViews.place ? 1.0 : 0.8) : 1.0], lens: 28 }))((move + 1.4) / 0.7) : null;
-    if (BL) beatViews.prev = moveCam ? `track ${up ? 'high' : 'eye'}` : lightAt ? 'light' : size;
+    const up = BL && SH.prev !== 'track high', moveCam = HL && move && !lightAt ? (D => ({ pos: [r2(subj[0] + 0.2 * D), r2(subj[1] - D), up ? (SH.place ? 2.0 : 2.6) : 1.45], aim: [r2(subj[0]), subj[1], up ? (SH.place ? 1.0 : 0.8) : 1.0], lens: 28 }))((move + 1.4) / 0.7) : null;
+    if (BL) SH.prev = moveCam ? `track ${up ? 'high' : 'eye'}` : lightAt ? 'light' : size;
     const dl = lightAt ? lightAt[0] - at[0] : 0, cam = moveCam ? moveCam : lightAt && !move ? { pos: [r2(at[0] + 0.12 * dl), r2(at[1] - 5.2), 1.35], aim: [r2(at[0] + 0.6 * dl), 4.0, 1.4], lens: 30 } : camera(size, track ? at : subj, { win: w, prop: p, framing, side });
-    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: BL ? beatViews.prev : (T.size ? size : lsz).toLowerCase(),   // no layer: the line's own size, as before (the camera may still frame a walk at FS)
+    direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: BL ? SH.prev : (T.size ? size : lsz).toLowerCase(),   // no layer: the line's own size, as before (the camera may still frame a walk at FS)
       why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
@@ -316,7 +316,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   // pantry layer: the world's rows of a film we made (kit/templates/pantry.js rows), only those whose file is here (film folders are git-ignored)
   const backdrop = A => { const rows = pantry ? filmRows(pantry, A.state).filter(r => fs.existsSync(path.join(ROOT, r.file))).map(({ piece, at, rot, tint }) => ({ piece, at, rot, tint })) : [];
     return rows.length ? { rows, tint: [1, 1, 1] } : null; };
-  const heroOpt = q => BL && heroDropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: heroDropF[q[5]] }] : q.slice(0, 5);
+  const heroOpt = q => BL && dropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
   const heroesOf = A => [...heroes.filter(q => A.lines.includes(q[5])).map(heroOpt), ...(FG ? fgOf(A).map(q => [...q.slice(0, 5), { during: q[5] }]) : [])];
   const setOpts = A => WL ? { world: A.state, ...(heroesOf(A).length ? { heroes: heroesOf(A) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(WL && T.has('clutter') ? { clutter: true } : {}), ...(WL && T.has('tex') ? { tex: true } : {}), ...(WL && T.has('unify') ? { unify: true } : {}), ...(hero1Of(A) ? { hero1: hero1Of(A) } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
@@ -621,10 +621,8 @@ function placeHero(l, at, wo, heroes) {
 export const HERO_MCU = { d: 2.5, lens: 35, z: 1.3, aimZ: 1.32 };
 // clips whose head leaves an MCU (a jump, a startle back): framed from 3.4 m (round 3: a jump filled the frame with the hat)
 export const HERO_BIG = new Set(['Act_Jump_Once', 'React_Startle_Once']);
-// the insert keeps the lead in frame (a prop alone reads as an empty set): of the camera spots in front of the hero and the lead,
-// the one that shows the hero biggest while, at the start and the end of the camera's move, the lead faces the camera within
-// INSERT.face deg, covers INSERT.lead of the frame height, the lead's head and the hero's middle are in frame and neither hides the other
-export const INSERT = { face: 35, lead: 0.25, xs: [-2.0, 0.6], ys: [-4.6, -1.2], step: 0.3, zs: [1.0, 1.3, 1.6], lenses: [24, 28, 32, 35] };
+// the insert keeps the lead in frame: a prop alone reads as an empty set
+export const INSERT = { faceDeg: 35, leadShare: 0.25, xs: [-2.0, 0.6], ys: [-4.6, -1.2], step: 0.3, zs: [1.0, 1.3, 1.6], lenses: [24, 28, 32, 35] };
 const PX = [9, 16], HEAD = [-0.18, 0.18, HEAD_Z - 0.1, HEAD_Z + 0.4];
 const screen = (cam, pts) => { const p = pts.map(P => project(cam, PX, P)); if (p.some(q => !q)) return null;
   const u = p.map(q => q[0]), v = p.map(q => q[1]); return [Math.min(...u), Math.min(...v), Math.max(...u), Math.max(...v)]; };
@@ -635,12 +633,11 @@ function insertFits(c, hero, at) {
   const head = screen(cam, [HEAD[0], HEAD[1]].flatMap(x => [HEAD[2], HEAD[3]].map(z => [at[0] + x, at[1], z])));
   const box = screen(cam, [-1, 1].flatMap(sx => [-1, 1].flatMap(sy => [hz, hz + hero.h].map(z => [hx + sx * hero.w / 2, hy + sy * hero.d / 2, z]))));
   const mid = project(cam, PX, [hx, hy, hz + hero.h / 2]);
-  if (!lead || !head || !box || !mid || boxShare(lead) < INSERT.lead || head[0] < 0 || head[1] < 0 || head[2] > 1 || head[3] > 1 || mid.some(v => v < 0.05 || v > 0.95)) return null;
+  if (!lead || !head || !box || !mid || boxShare(lead) < INSERT.leadShare || head[0] < 0 || head[1] < 0 || head[2] > 1 || head[3] > 1 || mid.some(v => v < 0.05 || v > 0.95)) return null;
   const far = P => Math.hypot(...P.map((v, i) => v - c.pos[i])), heroNear = far([hx, hy, hz + hero.h / 2]) < far([at[0], at[1], HEAD_Z]);
   if (heroNear ? overlap(head, box) > 0.05 : mid[0] > lead[0] && mid[0] < lead[2] && mid[1] > lead[1] && mid[1] < lead[3]) return null;
   return Math.min(1, box[3]) - Math.max(0, box[1]);
 }
-/** where the camera ends its push toward aim: one pose, or both ends of the arc when it orbits */
 function pushEnds(c, aim, move) {
   const m = c.pos.map((v, i) => v + (aim[i] - v) * move.push), x = m[0] - aim[0], y = m[1] - aim[1];
   const turn = deg => { const a = deg * Math.PI / 180; return { ...c, pos: [aim[0] + x * Math.cos(a) - y * Math.sin(a), aim[1] + x * Math.sin(a) + y * Math.cos(a), m[2]] }; };
@@ -651,7 +648,7 @@ export function insertCam(hero, at, move = LOOK.MOVE) {
   const poses = c => [c, ...pushEnds(c, aim, move)];
   let best = null;
   for (let x = hx + I.xs[0]; x <= at[0] + I.xs[1]; x += I.step) for (let y = at[1] + I.ys[0]; y <= Math.min(at[1] + I.ys[1], hy - hero.d / 2 - 0.4); y += I.step) {
-    if (Math.abs(Math.atan2(x - at[0], at[1] - y)) * 180 / Math.PI > I.face) continue;
+    if (Math.abs(Math.atan2(x - at[0], at[1] - y)) * 180 / Math.PI > I.faceDeg) continue;
     for (const z of I.zs) for (const lens of I.lenses) {
       const c = { pos: [r2(x), r2(y), z], aim, lens }, sizes = poses(c).map(p => insertFits(p, hero, at));
       if (sizes.some(v => v == null)) continue;
@@ -661,7 +658,7 @@ export function insertCam(hero, at, move = LOOK.MOVE) {
   return best && best.c;
 }
 /** the views of one still line: [{ a, b, cam, intent, insert? }] (rick: ~1.5-2 s a view; the flight glides between them) */
-function heroShots(l, a, b, at, hero, first, others, move, beatViews = null) {
+function heroShots(l, a, b, at, hero, first, others, move, SH = null) {
   const n = b - a, out = [], ax = at[0] + (others === 1 ? 0.25 : others ? 0.1 : 0), M = HERO_MCU, d = HERO_BIG.has(l.action) ? 3.4 : M.d;   // the people of the world in frame with the lead
   // with people the camera looks straight on (no side offset): the offset turned the axis 14 deg off a reactor straight ahead of the
   // camera, and its head sat on the frame edge for 1.3 s (round 3 listicle, cutgate C4)
@@ -669,16 +666,16 @@ function heroShots(l, a, b, at, hero, first, others, move, beatViews = null) {
   const est = { pos: [r2(at[0] + 0.6), r2(at[1] - 5.6), 1.75], aim: [r2(at[0] - 0.7), r2(at[1] + 1.2), 1.2], lens: 26 };
   const ins = l.insert !== false ? insertCam(hero, at, move) : null;
   let t = a;
-  if (beatViews) {   // beat layer: a view type a view, never the one before (a wide from above, a close-up, a high or low angle)
-    const view = (list, k) => { let v = list[beatViews[k] % list.length]; if (v === beatViews.prev) v = list[++beatViews[k] % list.length]; beatViews[k]++; beatViews.prev = v; return v; };
+  if (SH) {
+    const view = (list, k) => { let v = list[SH[k] % list.length]; if (v === SH.prev) v = list[++SH[k] % list.length]; SH[k]++; SH.prev = v; return v; };
     // place layer (world r2): the wide stays under the walls' top (from 3.8 m it looked over an interior's back wall into the void)
-    if (first && n >= 70) { out.push({ a: t, cam: beatViews.place ? { pos: [r2(at[0] + 0.8), r2(at[1] - 4.6), 2.3], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 1.0], lens: 24 } : { pos: [r2(at[0] + 0.8), r2(at[1] - 5.4), 3.8], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 0.6], lens: 24 }, intent: 'wide' }); beatViews.prev = 'wide'; t = a + Math.round(Math.min(50, n * 0.35)); }
+    if (first && n >= 70) { out.push({ a: t, cam: SH.place ? { pos: [r2(at[0] + 0.8), r2(at[1] - 4.6), 2.3], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 1.0], lens: 24 } : { pos: [r2(at[0] + 0.8), r2(at[1] - 5.4), 3.8], aim: [r2(at[0] - 0.4), r2(at[1] + 1.4), 0.6], lens: 24 }, intent: 'wide' }); SH.prev = 'wide'; t = a + Math.round(Math.min(50, n * 0.35)); }
     // a jump or startle: the low view from 3.4 m (its head stays in, and a hat's brim never hides the face as it did from above: round 4
     // pov "pops"); the high wide establish is 24 deg down (cutgate C5: an eye-level establish made four takes in five one family)
-    const big = HERO_BIG.has(l.action), lv = big ? (beatViews.prev = 'low') : view(LEAD_VIEWS.filter(v => !(others && v === 'cu')), 'lead');
+    const big = HERO_BIG.has(l.action), lv = big ? (SH.prev = 'low') : view(LEAD_VIEWS.filter(v => !(others && v === 'cu')), 'lead');
     out.push({ a: t, cam: lv === 'mcu' ? mcu : leadCam(lv, ax, at[1], others, !!others, big), intent: lv });
     const insA = b - Math.max(32, Math.round(n * 0.4));
-    if (ins && insA - t >= 26) { out.push({ a: insA, cam: ins, intent: 'insert', insert: true }); beatViews.prev = 'insert'; }
+    if (ins && insA - t >= 26) { out.push({ a: insA, cam: ins, intent: 'insert', insert: true }); SH.prev = 'insert'; }
     return out.map((s, i) => ({ ...s, b: i + 1 < out.length ? out[i + 1].a : b }));
   }
   if (first && n >= 70) { out.push({ a: t, cam: est, intent: 'establish' }); t = a + Math.round(Math.min(50, n * 0.35)); }
