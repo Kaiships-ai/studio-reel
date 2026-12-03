@@ -20,6 +20,7 @@ import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
 import { expand } from '#kit/cast/wardrobe.js';
 import * as OW from '#kit/templates/oneworld.js';
 import { flyCam } from '#kit/camera/flight.js';
+import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 
@@ -220,6 +221,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const FG = WL && T.has('place') && T.has('camera'), CLT = WL && T.has('clutter');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
   const MOVE = FG ? PLACE_MOVE : LOOK.MOVE, AL = HL && T.has('acting');
   const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
+  const CR = HL && T.has('crowd'), DR = BL && T.has('dress'), crewOf = A => plan.places?.find(p => p.id === A.state)?.crew;
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
   const ONE = one && WL && T.has('camera');   // one world (--world one): the spots of one city, one flight (kit/templates/oneworld.js)
   if (one && !ONE) throw new Error('--world one needs the world (or hero) and camera layers');
@@ -335,13 +337,14 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     return rows.length ? { rows, tint: [1, 1, 1] } : null; };
   const heroOpt = q => BL && dropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
   const heroesOf = A => [...heroes.filter(q => A.lines.includes(q[5])).map(heroOpt), ...(FG ? fgOf(A).map(q => [...q.slice(0, 5), { during: q[5] }]) : [])];
-  const setOpts = A => WL ? { world: kitOf(A.state) ?? A.state, ...(PW[A.state]?.built ? { place: { ...PW[A.state].built.place, id: PW[A.state].built.slug, module: PW[A.state].built.module } } : {}), ...(heroesOf(A).length ? { heroes: heroesOf(A) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(WL && T.has('clutter') ? { clutter: true } : {}), ...(WL && T.has('tex') ? { tex: true } : {}), ...(WL && T.has('unify') ? { unify: true } : {}), ...(hero1Of(A) ? { hero1: hero1Of(A) } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
+  const setOpts = A => WL ? { world: kitOf(A.state) ?? A.state, ...(PW[A.state]?.built ? { place: { ...PW[A.state].built.place, id: PW[A.state].built.slug, module: PW[A.state].built.module } } : {}), ...(heroesOf(A).length ? { heroes: heroesOf(A) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}), ...(DR && crewOf(A) ? placeDress(A) : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(WL && T.has('clutter') ? { clutter: true } : {}), ...(WL && T.has('tex') ? { tex: true } : {}), ...(WL && T.has('unify') ? { unify: true } : {}), ...(hero1Of(A) ? { hero1: hero1Of(A) } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // beat layer: where the dressing never goes in an act: [x, y, r] round the lead's spots, the people beside the lead, each hero and
   // every camera that frames the act (so no camera stands in a prop and nothing stands between it and the lead)
   const keepOut = A => { const inA = d => (d.at?.f ?? d.f) >= A.frames[0] && (d.at?.f ?? d.f) <= A.frames[1], k = [];
     for (const q of anim.filter(inA)) { k.push([q.pos[0], q.pos[1], 0.9]); if (q.to) k.push([(q.pos[0] + q.to[0]) / 2, q.pos[1], 0.9 + Math.abs(q.to[0] - q.pos[0]) / 2], [q.to[0], q.to[1], 0.9]); }
     if (A.people) for (const [x, dy] of REACT_AT) k.push([x, r2(-0.6 + dy), 0.7]);
+    for (const q of placeCrowd(A)) k.push([...q.at, 0.7]);
     if (RL) for (const keys of Object.values(rolePeople(A).anim)) for (const q of keys) {   // every spot and every walked path of the roles and the crowd
       k.push([q.pos[0], q.pos[1], 0.7]); if (q.to) { const d = Math.hypot(q.to[0] - q.pos[0], q.to[1] - q.pos[1]); for (let u = 0.8; u < d; u += 0.8) k.push([q.pos[0] + (q.to[0] - q.pos[0]) * u / d, q.pos[1] + (q.to[1] - q.pos[1]) * u / d, 0.7]); } }
     for (const q of heroes.filter(q => A.lines.includes(q[5]))) { const [w, d] = propDims(q[0]); k.push([q[1], q[2], 0.4 + Math.max(w, d) / 2]); }
@@ -410,10 +413,24 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
   const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
-  const extras = A => { if (HL) return reactors(A); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
+  const extras = A => { if (HL) return withCrowd(A, reactors(A)); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
     for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: sp(id, others[k % others.length]), at: [x, y], yaw, expr: 'neutral' };
       anim[id] = [{ f: A.frames[0], clip: k % 2 ? 'Gest_Talk_Loop' : 'Idle_Stand_Loop', body: 'adult', pos: [x, y], yaw, expr: k % 2 ? 'happy' : 'neutral' }]; }
     return { cast, anim }; };
+  // crowd layer: the place's extras (its crew's jobs, oneline-crowd.mjs) behind the lead, clear of its heroes and cameras
+  const leadSpan = A => { const xs = anim.filter(q => q.f >= A.frames[0] && q.f <= A.frames[1]).flatMap(q => [q.pos[0], ...(q.to ? [q.to[0]] : [])]); return xs.length ? [Math.min(...xs), Math.max(...xs)] : [0, 0]; };
+  const crowdMemo = new Map(), crowdRole = {};
+  const placeCrowd = A => { if (!CR || !crewOf(A)) return []; if (crowdMemo.has(A)) return crowdMemo.get(A);
+    const keep = [...heroes.filter(q => A.lines.includes(q[5])).map(q => [q[1], q[2], Math.max(...propDims(q[0]).slice(0, 2)) / 2]),
+      ...direct.filter(d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1]).map(d => [d.cam.pos[0], d.cam.pos[1], 0.8]), ...(A.people ? REACT_AT.map(([x, dy]) => [x, r2(-0.6 + dy), 0.5]) : [])];
+    const out = crowdSpots(crewOf(A), `x${plan.places.findIndex(p => p.id === A.state) + 1}`, { span: leadSpan(A), keep });
+    for (const q of out) crowdRole[q.id] = q.role;
+    crowdMemo.set(A, out); return out; };
+  const withCrowd = (A, { cast, anim: an }) => { const L = plan.lines.filter(l => A.lines.includes(l.id));
+    placeCrowd(A).forEach((q, k) => { cast[q.id] = { spec: sp(q.id, 'everyman'), at: q.at, yaw: q.yaw, expr: 'neutral' }; an[q.id] = crowdKeys(q, k, L, LF, reactTo); });
+    return { cast, anim: an }; };
+  // dress layer: the act's dressing is its place's crew list, round the lead (a built set's own back wall is unknown: 3.6 m deep at most)
+  const placeDress = A => { const [x0, x1] = leadSpan(A), built = PW[A.state]?.built; return { list: dressList(crewOf(A)), xs: [r2(x0 - 5), r2(x1 + 5)], ...(built ? { backY: 3.6 } : {}) }; };
   // hero layer: the people the line implies stand just behind the lead's right shoulder, faces to the camera, and react to each line
   const reactors = A => { if (RL) return rolePeople(A); const cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead), y0 = -0.6, named = RL ? actRoles(plan, A) : null;
     for (let k = 0; k < Math.min(RL ? named.length : A.people || 0, REACT_AT.length); k++) { const [x, dy, yaw] = REACT_AT[k], id = RL ? named[k] : `p${k + 1}`, at = [x, r2(y0 + dy)];
@@ -508,6 +525,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const files = {};
   // cast layer (pantry): every person of the film, picked once over all its acts' clips, defined in each reel file (person() takes the same definition twice)
   if (CL) CAST = castOf(plan, OUT.flatMap((A, i) => Object.entries(outData(A, i).anim)), RL ? roleById(plan, acts, ONE) : null, { stand: RL });
+  if (CR) { const ex = OUT.flatMap((A, i) => Object.entries(outData(A, i).anim)).filter(([id]) => crowdRole[id]); if (ex.length) CAST = { ...CAST, ...crowdCast(ex, crowdRole, standIns) }; }
   const people = CAST ? personHead(CAST) : '';
   const act = (A, i) => JSON.stringify(outData(A, i), null, 1).replace(/^\{/, `{\n ${look(A)},`);
   const LOOKS_IMPORT = WL && T.has('mood') ? (T.has('unify') ? 'LOOKS_ONE as LOOKS' : T.has('palette') ? 'LOOKS_FILM as LOOKS' : 'LOOKS_MOOD as LOOKS') : 'LOOKS';   // unify layer (P1q A/B): one palette for every place   // palette layer (P1q r3): one film palette over the mood worlds   // mood layer (round 5): a strong key, a rim, lens blur on close shots

@@ -38,7 +38,8 @@ import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { run, start } from '../../../../kit/env.mjs';
-import { readFormat, prompt, parseReply, validate, buildFilm } from './oneline-plan.mjs';
+import { readFormat, prompt, parseReply, validate, buildFilm, lineFrames } from './oneline-plan.mjs';
+import { crowdReport, pickCrew } from './oneline-crowd.mjs';
 import { evaluate } from '../gates/lib/gate.mjs';
 import { GATE } from '../gates/pictures.mjs';
 import { prepro } from '../gates/prepro.mjs';
@@ -128,6 +129,8 @@ if ((WO.worlds || WO.hero) && !WO.one) {
   LOG.stages.places = +((Date.now() - t) / 1000).toFixed(1);
   const faults = validate(structuredClone(plan), F, WO); if (faults.length) { LOG.plan = plan; LOG.failed = { stage: 'places', error: faults.join('\n') }; save(); console.error(`[oneline] the places' sets do not hold the plan:\n  ${faults.join('\n  ')}`); process.exit(2); }
 }
+// crowd, dress (oneline-crowd.mjs): each place's crew, kept from the script when it holds, else one model call picks it
+if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crew', () => { LOG.crew = pickCrew(plan, ask); });
 LOG.plan = plan; save();
 if (A.stop === 'places') { LOG.stopped = 'places (asked)'; save(); console.log(`[oneline] stopped after the places, as asked: ${rel}/order.json`); process.exit(0); }
 // with the stations, a promised prop the draft cannot place (not one of its pieces) is a need for the stations, not a
@@ -231,6 +234,10 @@ const B = stage('build', () => {
   LOG.acts = B.acts; LOG.promises = B.promises.length; if (B.talk) LOG.talk = B.talk; return B;
 });
 if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
+if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crowd', () => {
+  const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;
+  if (R.faults.length) throw new Error(`the crowd check failed:\n  ${R.faults.join('\n  ')}`);
+});
 
 // ---- music bed by mood, mix
 stage('music', () => py([path.join(HERE, 'bed.py'), String((B.end + 1) / 30 + 0.5), plan.mood, path.join(FILM, 'audio/bed.wav')]));
