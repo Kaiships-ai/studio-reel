@@ -1,9 +1,3 @@
-// The bar row of a recipe: its fixed bar script built twice (the recipe, and --recipe none), scored blind against rick clips.
-//   node styles/stick-man/tools/run/recipebar.mjs render <format> v1|bare <out> [--env <.env>]   a Mac Pro job (tools/run/projob.mjs): one 720p
-//        build -> <out>/<kind>.mp4; --env links the key file into a job slot that has none
-//   node styles/stick-man/tools/run/recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir of rick mp4s> [--n 5] [--out <dir>]
-//        -> recipes/bar/<format>.json, the recipe's status from its verdict, the formats/README.md table, <out>/sbs.mp4 and stills.jpg
-//   node styles/stick-man/tools/run/recipebar.mjs check                          exit 1 on a fault barFaults() names
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +9,13 @@ import { recipeIds, readRecipe, writeReadme } from './recipe.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const STYLE = path.resolve(HERE, '../..'), RECIPES = path.join(STYLE, 'recipes'), BAR = path.join(RECIPES, 'bar');
 export const CONTROL = [0.4, 0.6];
+const USAGE = `The bar row of a recipe: its fixed bar script (recipes/bar/<format>.script.json) built with the recipe and with --recipe none,
+scored blind against rick clips.
+  recipebar.mjs render <format> v1|bare <out> [--env <.env>]   one 720p build -> <out>/<kind>.mp4, run as a Mac Pro job
+      (tools/run/projob.mjs); --env links the key file into a job slot that has none
+  recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir of rick mp4s> [--n 5] [--out <dir>]
+      -> recipes/bar/<format>.json, the recipe's status from its verdict, the formats/README.md table, <out>/sbs.mp4, <out>/stills.jpg
+  recipebar.mjs check   exit 1 on any fault barFaults() names`;
 export const SIZE = '720x1280';
 const SYSTEM = 'You are a viewer scrolling short vertical videos on a phone. You are shown contact sheets of two different short videos: row A on top, row B below, 8 frames each, left to right in time. Judge which one is the better-made short that you would keep watching: the picture, light and colour, the characters and their acting, the places and props, how clear each frame reads at phone size. Pick one; there are no ties. Reply with JSON only: {"winner": "A" | "B", "reasons": ["short reason", ...]}';
 
@@ -140,13 +141,13 @@ function renderOne(format, kind, out, env) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, format, ...rest] = process.argv.slice(2), opt = k => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
   if (cmd === 'check') { const F = barFaults(); for (const f of F) console.error(f); console.log(F.length ? `recipebar: ${F.length} fault(s)` : 'recipebar: ok'); process.exit(F.length ? 1 : 0); }
-  if (!recipeIds().includes(format || '') || !fs.existsSync(scriptFile(format))) { console.error(`usage: recipebar.mjs render|judge <format with a recipe and recipes/bar/<format>.script.json> ... | check`); process.exit(2); }
+  if (!recipeIds().includes(format || '') || !fs.existsSync(scriptFile(format))) { console.error(USAGE); process.exit(2); }
   if (cmd === 'render') {
-    if (!['v1', 'bare'].includes(rest[0]) || !rest[1]) { console.error('usage: recipebar.mjs render <format> v1|bare <out>'); process.exit(2); }
+    if (!['v1', 'bare'].includes(rest[0]) || !rest[1]) { console.error(USAGE); process.exit(2); }
     renderOne(format, rest[0], path.resolve(rest[1]), opt('env'));
   } else if (cmd === 'judge') {
     const dir = opt('refs'), n = Number(opt('n') || 5), out = path.resolve(opt('out') || path.join(ROOT, 'films', `bar-${format}`));
-    if (!opt('v1') || !opt('bare') || !dir || !(n >= 1)) { console.error('usage: recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir> [--n 5] [--out <dir>]'); process.exit(2); }
+    if (!opt('v1') || !opt('bare') || !dir || !(n >= 1)) { console.error(USAGE); process.exit(2); }
     const refs = fs.readdirSync(dir).filter(f => f.endsWith('.mp4')).sort();
     if (refs.length < 2) { console.error(`${dir}: the control needs at least 2 rick clips`); process.exit(2); }
     const files = { v1: path.resolve(opt('v1')), bare: path.resolve(opt('bare')), ...Object.fromEntries(refs.map(f => [`rick:${f.replace(/^ref-|\.mp4$/g, '')}`, path.join(dir, f)])) };
@@ -159,5 +160,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     writeReadme();
     stills(files, out);
     console.log(JSON.stringify({ numbers: { ...row.numbers }, verdict: row.verdict, why: row.why, lost: lost.length, out }, null, 1));
-  } else { console.error('usage: recipebar.mjs render|judge|check'); process.exit(2); }
+  } else { console.error(USAGE); process.exit(2); }
 }
