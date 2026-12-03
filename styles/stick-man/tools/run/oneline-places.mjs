@@ -10,6 +10,11 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 const ST = 'styles/stick-man/stations';
 export const SET_CAP_MIN = 45;
 
+/** each place's era as station 4 reads it: { id: 'modern' | 'period' | null } */
+export async function placeEras(plan) {
+  const { eraOf } = await import('../../stations/breakdown.mjs');
+  return Object.fromEntries(plan.places.map(p => [p.id, eraOf({ era: p.era })]));
+}
 /** the world bible from the script's places: its era, its places, one palette row per place with the lines there */
 export function placesBible(plan) {
   const at = p => plan.lines.filter(l => l.world === p.id).map(l => l.id).join(' ');

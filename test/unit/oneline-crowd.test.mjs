@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buildFilm, lineFrames } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { crowdReport, crewFaults, dressRows, pickCrew, isExtra, WATCH_CLEAR, JOB_MAX } from '../../styles/stick-man/tools/run/oneline-crowd.mjs';
 import { readRecipe, recipeIds } from '../../styles/stick-man/tools/run/recipe.mjs';
+import { placeEras } from '../../styles/stick-man/tools/run/oneline-places.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PLACE = { name: 'village bullring', words: ['bullring'], time: 'day', dark: true, practicals: [[-2, 4.5, 2.5], [4, 4.5, 2.5]], lightAt: [3.6, 4.5, 1], srcR: 0.6, about: 'a village bullring' };
@@ -62,8 +63,10 @@ test('the extras stand behind the lead, out of its back and clear of its heroes,
   }
 });
 
-test('a crew holds only roles, jobs and its era\'s carded floor pieces', () => {
-  const p = { id: 'keep', what: 'a castle courtyard', era: 'medieval, the 1300s', palette: ['#aaaaaa', '#333333'] }, rows = dressRows(p), ids = rows.map(r => r.id);
+test('a crew holds only roles, jobs and its era\'s carded floor pieces', async () => {
+  const p = { id: 'keep', what: 'a castle courtyard', era: 'medieval, the 1300s', palette: ['#aaaaaa', '#333333'] }, era = (await placeEras({ places: [p] })).keep;
+  assert.equal(era, 'period');
+  const rows = dressRows(era), ids = rows.map(r => r.id);
   assert.ok(ids.includes('outdoor/haystack') && !ids.includes('street/taxi'), 'a medieval place lists the haystack, never the taxi');
   assert.ok(!ids.includes('care-home/wall-clock'), 'nothing that hangs on a wall');
   const ok = { jobs: [{ role: 'worker', does: 'work', n: 2 }], dress: ids.slice(0, 3) };
@@ -74,15 +77,16 @@ test('a crew holds only roles, jobs and its era\'s carded floor pieces', () => {
   assert.equal(crewFaults(p, { ...ok, dress: ids.slice(0, 2) }, rows).length, 1);
 });
 
-test('pickCrew keeps a crew that holds, asks once for the rest, repairs once, and stops on a second bad reply', () => {
-  const kept = bulls(), asks = [];
-  assert.deepEqual(pickCrew(kept, t => { asks.push(t); return ''; }), { asked: 0 });
+test('pickCrew keeps a crew that holds, asks once for the rest, repairs once, and stops on a second bad reply', async () => {
+  const kept = bulls(), asks = [], eras = await placeEras(kept);
+  assert.ok(Object.values(eras).every(e => e === 'modern'));
+  assert.deepEqual(pickCrew(kept, t => { asks.push(t); return ''; }, eras), { asked: 0 });
   assert.equal(asks.length, 0);
   const S = bulls(false), good = JSON.stringify({ places: bulls().places.map(p => ({ id: p.id, ...p.crew })) });
   const replies = ['not json', good];
-  assert.deepEqual(pickCrew(S, () => replies.shift()), { asked: 2 });
+  assert.deepEqual(pickCrew(S, () => replies.shift(), eras), { asked: 2 });
   assert.deepEqual(S.places.map(p => p.crew.dress), bulls().places.map(p => p.crew.dress));
-  assert.throws(() => pickCrew(bulls(false), () => '{"places": []}'), /still has faults after one repair/);
+  assert.throws(() => pickCrew(bulls(false), () => '{"places": []}', eras), /still has faults after one repair/);
 });
 
 test('only the ricksclips recipe runs the crowd and dress layers', () => {

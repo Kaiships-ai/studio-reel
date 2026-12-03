@@ -5,11 +5,10 @@
 //   with no model login runs the film from that file: oneline.mjs keeps a crew that holds)
 import { ROLE_NAMES, ROLE_ABOUT, ROLES } from '#kit/templates/pantry.js';
 import { propNames } from '#kit/props/catalog.js';
-import { loadCards, fitsEra } from '../../stations/lookup.mjs';
-import { eraOf } from '../../stations/breakdown.mjs';
 import { project } from '../gates/lib/pictures.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { placeEras } from './oneline-places.mjs';
 
 export const DOES = ['watch', 'work'];
 export const JOB_MAX = { watch: 8, work: 3 };
@@ -18,11 +17,13 @@ export const DENSITY = 1;
 export const BANDS = { carry: 'fore', furniture: 'mid', large: 'back' };
 const ON_WALL = /\b(wall|mounted|hung|hanging|ceiling)\b/i;
 const r2 = v => +v.toFixed(2);
+const IDENTITY = fileURLToPath(new URL('../../stations/identity.json', import.meta.url));
+export const loadCards = () => JSON.parse(fs.readFileSync(IDENTITY, 'utf8')).cards;
 
 /** the pantry rows a place may be dressed with: carded catalog props that stand on the floor, of any film, whose era fits */
-export function dressRows(place, cards = loadCards()) {
-  const era = eraOf({ era: place.era }), have = new Set(propNames());
-  return Object.entries(cards).filter(([id, c]) => BANDS[c.size] && !c.film && have.has(id) && !ON_WALL.test(c.is) && (!era || fitsEra(c, era)))
+export function dressRows(era, cards = loadCards()) {
+  const have = new Set(propNames());
+  return Object.entries(cards).filter(([id, c]) => BANDS[c.size] && !c.film && have.has(id) && !ON_WALL.test(c.is) && (!era || c.era.includes(era)))
     .map(([id, c]) => ({ id, is: c.is, band: BANDS[c.size] }));
 }
 
@@ -56,8 +57,8 @@ export function crewFaults(p, crew, rows) {
 }
 
 /** every place gets a crew: one kept from the script when it holds, else the model picks (one call for all, one repair) */
-export function pickCrew(plan, ask, cards = loadCards()) {
-  const rowsOf = p => dressRows(p, cards), need = plan.places.filter(p => crewFaults(p, p.crew, rowsOf(p)).length);
+export function pickCrew(plan, ask, eras, cards = loadCards()) {
+  const rowsOf = p => dressRows(eras[p.id], cards), need = plan.places.filter(p => crewFaults(p, p.crew, rowsOf(p)).length);
   if (!need.length) return { asked: 0 };
   const P = crewPrompt(need, rowsOf), faultsOf = reply => {
     let J; try { J = JSON.parse(String(reply).replace(/^```(json)?\s*|```\s*$/g, '')); } catch (e) { return { faults: [`the reply is not JSON: ${e.message}`] }; }
@@ -171,7 +172,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, src, flag, out] = process.argv.slice(2);
   if (cmd !== 'pick' || !src || flag !== '--out' || !out) { console.error('usage: oneline-crowd.mjs pick <script.json> --out <script.json>'); process.exit(2); }
   const S = JSON.parse(fs.readFileSync(src, 'utf8')), calls = [];
-  const r = pickCrew(S, t => claudeAsk(t, calls));
+  const r = pickCrew(S, t => claudeAsk(t, calls), await placeEras(S));
   fs.writeFileSync(out, JSON.stringify(S, null, 1) + '\n');
   console.log(JSON.stringify({ ...r, calls, usd: +calls.reduce((s, c) => s + (c.cost_usd || 0), 0).toFixed(4) }));
 }
