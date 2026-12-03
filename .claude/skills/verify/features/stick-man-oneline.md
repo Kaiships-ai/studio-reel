@@ -31,9 +31,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   shows reference sheets (abtest.mjs rows: R on top, A and B below, both orders, several frame offsets; the question in
   `recipebar.question.txt`) to fresh blind reads, and writes `recipes/bar/<format>.json` (every read, the numbers, the mp4
   sha256s and where they are kept, the pipeline and gate hashes), advice only: it never sets the status. `pairs <format> --kept
-  <dir> --out <dir>` checks the kept mp4s against the AI row's sha256s and cuts `KAI.pairs` silent pairs of v1 against bare at
-  the same script line (`oneline.json` `sheet_frames`) and as many of v1 against a second rick clip, sides and order random,
-  plus a reference cut of a third rick clip: `pairs.json` (who is where, kept local) and `page.json` (files and sha256 only,
+  <dir> --out <dir>` checks the kept mp4s against the AI row's sha256s and cuts `KAI.pairs` silent pairs of v1 against bare,
+  each at the same script line (`oneline.json` `sheet_frames`), sides and order random, plus a reference cut of a rick clip
+  (no pair against rick: v1 is still far from it): `pairs.json` (who is where, kept local) and `page.json` (files and sha256 only,
   for the blind page). The page stores one `picks/<pair>` document per pair in its artifact db (`side`, both sides' sha256,
   `at`, `by`, `owner`); `ArtifactData list` of `picks` with `out_dir <d>` saves one `<pair>.json` each, then `kai <format>
   --pairs <out>/pairs.json --picks <d>/picks --artifact <url>` writes `recipes/bar/<format>.kai.json` and the status (UNMEASURED, exit 2, while a pair is
@@ -91,7 +91,7 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   each limit at and one step past it; a real oneline run up to the voice stage against faked Gemini / Kokoro, flag off
   equal to main before #255, flag on falling back on every failure).
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
-- `node --test test/unit/recipebar.test.mjs` (Kai's threshold and its controls, pairs cut at the same line, picks bound to the mp4s and the owner, the AI ladder and null as advice, the check's controls).
+- `node --test test/unit/recipebar.test.mjs` (Kai's threshold and its controls, v1-vs-bare pairs cut at the same line, picks bound to the mp4s and the owner, the AI ladder and null as advice, the check's controls).
 - `node --test test/unit/recipe.test.mjs` (no flag = the recipe's layers and build, overrides logged, `--recipe none` bare,
   a script without worlds stops, the generated table matches).
 - The recipe: `oneline.mjs "Why Bulls Don't Actually Hate Red" --format ricksclips --size 720x1280`; `oneline.json` `recipe`

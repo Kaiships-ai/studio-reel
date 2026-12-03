@@ -18,7 +18,7 @@ recipebar.mjs readme`;
 export const SIZE = '720x1280';
 export const SYSTEM = fs.readFileSync(path.join(HERE, 'recipebar.question.txt'), 'utf8').trim(), ASK = 'Which is more like another episode of the R1/R2 studio: A (third row) or B (bottom row)?';
 
-export const KAI = { pairs: 10, share: 0.8, seconds: 7 };
+export const KAI = { pairs: 12, share: 0.8, seconds: 7 };
 export const RULE = { ladder: 0.8, null: [0.3, 0.7], nullOffsets: 4, minSheets: 8 };
 export const OFFSETS = [0, 0.15, 0.3, 0.45], NULL_GAP = 0.5;
 export const DEGRADE = { hue: 'hue=h=150', flip: 'hflip,crop=iw*0.55:ih*0.55', sat: 'hue=s=0.15' };
@@ -118,8 +118,8 @@ export function verdict(N) {
 export function rule() {
   const k = Math.ceil(KAI.share * KAI.pairs);
   return [`A recipe turns \`default\` only on Kai's own blind picks (constants \`KAI\` in \`recipebar.mjs\`); an AI read never sets it.`,
-    `\`recipebar.mjs pairs\` cuts ${KAI.pairs} pairs of v1 against bare at the same script line and ${KAI.pairs} of v1 against a second rick clip at the same point of the clip, ${KAI.seconds} s each, silent, 720x1280, each side left or right at random and the pairs in random order, under a third rick clip as the reference. On the blind page Kai picks the side that looks more like a Ricks Clips film.`,
-    `- Default: Kai picks v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs (${k} of ${KAI.pairs}: a viewer flipping a coin does that ${coinChance(k, KAI.pairs)} of the time). v1 against rick is recorded as the gap to rick, never a gate.`,
+    `\`recipebar.mjs pairs\` cuts ${KAI.pairs} pairs of v1 against bare, each at the same script line, ${KAI.seconds} s, silent, 720x1280, each side left or right at random and the pairs in random order, under a rick clip as the reference. On the blind page Kai picks the side that looks more like a Ricks Clips film. The page holds no pair against rick: v1 is still far from rick, so such a pair would measure nothing yet.`,
+    `- Default: Kai picks v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs (${k} of ${KAI.pairs}: a viewer flipping a coin does that ${coinChance(k, KAI.pairs)} of the time).`,
     `- \`recipebar.mjs kai\` writes \`recipes/bar/<format>.kai.json\`: who picked and when, each pick with both sides' clip, span and mp4 sha256, and v1's and bare's pipeline (a git sha and a hash of the tracked files under ${PIPELINE.join(', ')}, minus the recipes, the gate and docs). A \`default\` recipe with no Kai row, with picks that no longer give its numbers or verdict, or whose recipe or pipeline is not HEAD's fails \`recipebar.mjs check\`; with \`--kept\`, an mp4 of a \`default\` recipe that is not there is UNMEASURED and exits 2.`,
     `The AI judge is advisory: its row (\`recipes/bar/<format>.json\`, constants \`RULE\`, \`OFFSETS\`, \`DEGRADE\`) is kept and checked for hand edits, never read for the status.`,
     `- Every sheet shows two rick episodes R and S (their first halves) on top as the studio's style and A, B below, in both orders, at ${OFFSETS.length} frame offsets (${OFFSETS.join(', ')} of a step); a sheet read twice still counts once.`,
@@ -214,15 +214,14 @@ export function coinChance(k, n) {
   return +(s / 2 ** n).toFixed(3);
 }
 export function kaiNumbers(pairs) {
-  const tally = test => { const P = pairs.filter(p => p.test === test), v1 = P.filter(p => p[p.picked]?.clip === 'v1').length; return { pairs: P.length, v1, share: P.length ? +(v1 / P.length).toFixed(3) : null }; };
-  const B = tally('v1>bare');
-  return { v1_vs_bare: { ...B, coin: coinChance(B.v1, B.pairs) }, v1_vs_rick: tally('v1>rick') };
+  const P = pairs.filter(p => p.test === 'v1>bare'), v1 = P.filter(p => p[p.picked]?.clip === 'v1').length;
+  return { v1_vs_bare: { pairs: P.length, v1, share: P.length ? +(v1 / P.length).toFixed(3) : null, coin: coinChance(v1, P.length) } };
 }
 export function kaiVerdict(N) {
-  const B = N.v1_vs_bare, gap = `against rick Kai picked v1 ${N.v1_vs_rick.v1} of ${N.v1_vs_rick.pairs}`;
-  if (B.pairs < KAI.pairs) return { status: 'candidate', why: `only ${B.pairs} v1-vs-bare pairs picked, under ${KAI.pairs}; ${gap}` };
-  if (B.share < KAI.share) return { status: 'candidate', why: `Kai picked v1 over bare ${B.v1} of ${B.pairs}, under ${KAI.share}; ${gap}` };
-  return { status: 'default', why: `Kai picked v1 over bare ${B.v1} of ${B.pairs} (a coin does that ${B.coin} of the time); ${gap}` };
+  const B = N.v1_vs_bare;
+  if (B.pairs < KAI.pairs) return { status: 'candidate', why: `only ${B.pairs} v1-vs-bare pairs picked, under ${KAI.pairs}` };
+  if (B.share < KAI.share) return { status: 'candidate', why: `Kai picked v1 over bare ${B.v1} of ${B.pairs}, under ${KAI.share}` };
+  return { status: 'default', why: `Kai picked v1 over bare ${B.v1} of ${B.pairs} (a coin does that ${B.coin} of the time)` };
 }
 
 /** cut points: n script lines spread over the film, each a window of `sec` centred on the line's anchor second */
@@ -230,14 +229,11 @@ export function windows(anchors, dur, n, sec = KAI.seconds) {
   return Array.from({ length: n }, (_, i) => Math.round(i * (anchors.length - 1) / Math.max(1, n - 1)))
     .map(line => ({ line, from: +Math.min(Math.max(anchors[line] - sec / 2, 0), dur - sec).toFixed(2) }));
 }
-/** v1 against bare at the same script line, v1 against a second rick clip at the same point of the clip; sides and order random */
-export function pairPlan({ v1, bare, ricks, n = KAI.pairs, sec = KAI.seconds, coin = () => crypto.randomInt(2), rank = () => crypto.randomInt(1 << 30) }) {
+/** v1 against bare at the same script line, sides and order random */
+export function pairPlan({ v1, bare, n = KAI.pairs, sec = KAI.seconds, coin = () => crypto.randomInt(2), rank = () => crypto.randomInt(1 << 30) }) {
   const V = windows(v1.anchors, v1.dur, n, sec), B = windows(bare.anchors, bare.dur, n, sec), span = (clip, from) => ({ clip, from, to: +(from + sec).toFixed(2) });
-  const raw = V.flatMap((w, i) => {
-    const R = ricks[i % ricks.length], at = +(w.from / (v1.dur - sec) * (R.dur - sec)).toFixed(2);
-    return [{ test: 'v1>bare', line: w.line, a: span('v1', w.from), b: span('bare', B[i].from) }, { test: 'v1>rick', line: w.line, a: span('v1', w.from), b: span(R.id, at) }];
-  });
-  return raw.map(p => ({ p, r: rank() })).sort((x, y) => x.r - y.r)
+  return V.map((w, i) => ({ test: 'v1>bare', line: w.line, a: span('v1', w.from), b: span('bare', B[i].from) }))
+    .map(p => ({ p, r: rank() })).sort((x, y) => x.r - y.r)
     .map(({ p }, k) => { const [left, right] = coin() ? [p.b, p.a] : [p.a, p.b]; return { id: `p${String(k + 1).padStart(2, '0')}`, test: p.test, line: p.line, left, right }; });
 }
 function cut(src, from, sec, out) {
@@ -251,10 +247,10 @@ export function makePairs(format, kept, out, { plan = pairPlan } = {}) {
   const K = keptFaults(kept, { only: `${format}.json` });
   if (K.faults.length || K.unmeasured.length) throw new Error([...K.faults, ...K.unmeasured].join('\n'));
   const film = id => { const f = file(id), log = JSON.parse(fs.readFileSync(f.replace(/\.mp4$/, '.oneline.json'), 'utf8')), r = fps(f); return { anchors: log.sheet_frames.map(x => x / r), dur: duration(f) }; };
-  const [ref, ...ricks] = Object.keys(B.renders).filter(id => id.startsWith('rick:')).sort();
-  if (!ricks.length) throw new Error(`${barFile(format)}: the pairs need two rick clips, one for the top and one to pair`);
+  const [ref] = Object.keys(B.renders).filter(id => id.startsWith('rick:')).sort();
+  if (!ref) throw new Error(`${barFile(format)}: no rick clip for the page's reference`);
   fs.mkdirSync(out, { recursive: true });
-  const pairs = plan({ v1: film('v1'), bare: film('bare'), ricks: ricks.map(id => ({ id, dur: duration(file(id)) })) }).map(p => ({
+  const pairs = plan({ v1: film('v1'), bare: film('bare') }).map(p => ({
     ...p, left: { ...p.left, ...cut(file(p.left.clip), p.left.from, KAI.seconds, path.join(out, `${p.id}-L.mp4`)) }, right: { ...p.right, ...cut(file(p.right.clip), p.right.from, KAI.seconds, path.join(out, `${p.id}-R.mp4`)) },
   }));
   const top = +(duration(file(ref)) * 0.3).toFixed(2), sec = 2 * KAI.seconds;

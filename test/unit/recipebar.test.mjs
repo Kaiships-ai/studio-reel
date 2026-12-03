@@ -86,34 +86,34 @@ test('judge reads each distinct sheet once, builds halves and degraded halves, a
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const side = (clip, k) => ({ clip, from: k, to: k + KAI.seconds, file: `${clip}-${k}.mp4`, sha256: sha(`${clip}${k}`) });
-const kaiPairs = (v1OverBare, v1OverRick = 0) => Array.from({ length: KAI.pairs }, (_, i) => [
-  { id: `b${i}`, test: 'v1>bare', left: side('v1', i), right: side('bare', i), picked: i < v1OverBare ? 'left' : 'right' },
-  { id: `r${i}`, test: 'v1>rick', left: side('rick:x', i), right: side('v1', i), picked: i < v1OverRick ? 'right' : 'left' },
-]).flat();
+const kaiPairs = v1OverBare => Array.from({ length: KAI.pairs }, (_, i) => ({ id: `b${i}`, test: 'v1>bare', left: side('v1', i), right: side('bare', i), picked: i < v1OverBare ? 'left' : 'right' }));
 
-test('Kai sets default only when he picks v1 over bare in at least KAI.share of at least KAI.pairs pairs; rick picks never gate', () => {
+test('Kai sets default only when he picks v1 over bare in at least KAI.share of at least KAI.pairs pairs', () => {
   const k = Math.ceil(KAI.share * KAI.pairs);
-  assert.equal(coinChance(k, KAI.pairs), 0.055, '8 of 10 by a coin: 56/1024');
+  assert.equal(coinChance(k, KAI.pairs), 0.019, '10 of 12 by a coin: 79/4096');
   assert.equal(kaiVerdict(kaiNumbers(kaiPairs(k))).status, 'default');
-  assert.equal(kaiVerdict(kaiNumbers(kaiPairs(k, KAI.pairs))).status, 'default', 'v1 also beating rick does not matter');
-  assert.match(kaiVerdict(kaiNumbers(kaiPairs(k - 1, KAI.pairs))).why, new RegExp(`picked v1 over bare ${k - 1} of ${KAI.pairs}, under ${KAI.share}; against rick Kai picked v1 ${KAI.pairs} of ${KAI.pairs}`));
-  assert.match(kaiVerdict(kaiNumbers(kaiPairs(k).slice(2))).why, /only 9 v1-vs-bare pairs/);
-  const N = kaiNumbers(kaiPairs(k, 1));
-  assert.deepEqual([N.v1_vs_bare.v1, N.v1_vs_bare.share, N.v1_vs_rick.v1, N.v1_vs_rick.share], [k, KAI.share, 1, 0.1]);
+  assert.match(kaiVerdict(kaiNumbers(kaiPairs(k - 1))).why, new RegExp(`picked v1 over bare ${k - 1} of ${KAI.pairs}, under ${KAI.share}$`));
+  assert.match(kaiVerdict(kaiNumbers(kaiPairs(KAI.pairs).slice(1))).why, new RegExp(`only ${KAI.pairs - 1} v1-vs-bare pairs`));
+  const flipped = kaiPairs(k).map(p => ({ ...p, left: p.right, right: p.left, picked: p.picked === 'left' ? 'right' : 'left' }));
+  assert.deepEqual(kaiNumbers(flipped), kaiNumbers(kaiPairs(k)), 'the side v1 sat on does not matter, only which clip was picked');
+  assert.deepEqual(Object.keys(kaiNumbers(kaiPairs(k))), ['v1_vs_bare'], 'nothing about rick is recorded');
 });
 
-test('pairs: v1 and bare cut at the same script line, rick at the same point of its clip, every side a coin, all in random order', () => {
+test('pairs: v1 and bare cut at the same script line, one pair a line, every side a coin, all in random order', () => {
   const anchors = Array.from({ length: 12 }, (_, i) => 3 + i * 6.5), bareA = anchors.map(a => a * 0.86);
   let flips = 0;
-  const P = pairPlan({ v1: { anchors, dur: 84.4 }, bare: { anchors: bareA, dur: 72.4 }, ricks: [{ id: 'rick:b', dur: 56 }, { id: 'rick:c', dur: 65 }], coin: () => flips++ % 2, rank: () => 0 });
-  assert.equal(P.length, 2 * KAI.pairs);
+  const P = pairPlan({ v1: { anchors, dur: 84.4 }, bare: { anchors: bareA, dur: 72.4 }, coin: () => flips++ % 2, rank: () => 0 });
+  assert.equal(P.length, KAI.pairs);
   assert.deepEqual(P.map(p => p.id).slice(0, 3), ['p01', 'p02', 'p03']);
-  const v1Of = p => (p.left.clip === 'v1' ? p.left : p.right), other = p => (p.left.clip === 'v1' ? p.right : p.left);
-  assert.equal(P.filter(p => p.left.clip === 'v1').length, KAI.pairs, 'v1 left in half the pairs');
-  const W = windows(anchors, 84.4, KAI.pairs), WB = windows(bareA, 72.4, KAI.pairs);
-  for (const p of P.filter(x => x.test === 'v1>bare')) assert.equal(other(p).from, WB.find(w => w.line === p.line).from, `${p.id}: bare at v1's line`);
-  for (const p of P) { assert.equal(v1Of(p).from, W.find(w => w.line === p.line).from); assert.equal(+(v1Of(p).to - v1Of(p).from).toFixed(2), KAI.seconds); }
-  assert.deepEqual(new Set(P.filter(x => x.test === 'v1>rick').map(p => other(p).clip)), new Set(['rick:b', 'rick:c']));
+  assert.ok(P.every(p => p.test === 'v1>bare' && [p.left.clip, p.right.clip].sort().join() === 'bare,v1'));
+  assert.equal(P.filter(p => p.left.clip === 'v1').length, KAI.pairs / 2, 'v1 left in half the pairs');
+  assert.equal(new Set(P.map(p => p.line)).size, KAI.pairs, 'no line twice');
+  const W = windows(anchors, 84.4, KAI.pairs), WB = windows(bareA, 72.4, KAI.pairs), of = (p, c) => (p.left.clip === c ? p.left : p.right);
+  for (const p of P) {
+    assert.equal(of(p, 'v1').from, W.find(w => w.line === p.line).from);
+    assert.equal(of(p, 'bare').from, WB.find(w => w.line === p.line).from, `${p.id}: bare at v1's line`);
+    assert.equal(+(of(p, 'v1').to - of(p, 'v1').from).toFixed(2), KAI.seconds);
+  }
   assert.ok(W.every(w => w.from >= 0 && w.from + KAI.seconds <= 84.4));
 });
 
@@ -127,12 +127,12 @@ test('kai: every pair picked on the very mp4s pairs.json names, by the page owne
   fs.rmSync(path.join(dir, 'list.json'));
   assert.deepEqual(readPicks(dir), picks, 'the out_dir folder and the list json read the same');
   const row = kaiRow({ format: 'ricksclips', manifest: M, picks, artifact: 'https://claude.ai/artifact/x' });
-  assert.deepEqual([row.judge, row.who.by, row.when.first, row.pairs.length], ['kai', ['u1'], '2026-12-03T10:00:00Z', 2 * KAI.pairs]);
+  assert.deepEqual([row.judge, row.who.by, row.when.first, row.pairs.length], ['kai', ['u1'], '2026-12-03T10:00:00Z', KAI.pairs]);
   assert.deepEqual(row.numbers, kaiNumbers(row.pairs));
   const { [M.pairs[3].id]: _, ...short } = picks;
-  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: short, artifact: 'x' }), /^Error: UNMEASURED: 1 of 20 pairs not picked yet \(r1\)/);
+  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: short, artifact: 'x' }), /^Error: UNMEASURED: 1 of 12 pairs not picked yet \(b3\)/);
   assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: { ...picks, b0: { ...picks.b0, left: sha('other') } }, artifact: 'x' }), /b0: picked on other mp4s/);
-  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: { ...picks, r0: { ...picks.r0, owner: false } }, artifact: 'x' }), /r0: picked by someone who is not the page's owner/);
+  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: { ...picks, b1: { ...picks.b1, owner: false } }, artifact: 'x' }), /b1: picked by someone who is not the page's owner/);
 });
 
 test('a default recipe needs a fresh Kai row whose numbers and verdict are its picks\'; an AI row never sets default', () => {
@@ -142,7 +142,7 @@ test('a default recipe needs a fresh Kai row whose numbers and verdict are its p
   const put = (status, extra = {}) => fs.writeFileSync(path.join(rec, 'ricksclips.json'), JSON.stringify({ ...recipe, status, ...extra }));
   const head = { pipeline: 'p1' }, faults = h => barFaults({ recipes: rec, bar, head: h || head }).join();
   const reads = readsBy(ranker()), ai = { blind: true, numbers: numbers(reads), verdict: 'advisory-pass', reads };
-  const pairs = kaiPairs(8), kai = { judge: 'kai', blind: true, recipe_sha: recipeSha('ricksclips'), pipeline: { v1: { sha: 'abc', hash: 'p1' }, bare: { sha: 'abc', hash: 'p1' } }, pairs, numbers: kaiNumbers(pairs), verdict: 'default' };
+  const pairs = kaiPairs(Math.ceil(KAI.share * KAI.pairs)), kai = { judge: 'kai', blind: true, recipe_sha: recipeSha('ricksclips'), pipeline: { v1: { sha: 'abc', hash: 'p1' }, bare: { sha: 'abc', hash: 'p1' } }, pairs, numbers: kaiNumbers(pairs), verdict: 'default' };
   const write = (r, f = 'ricksclips.kai.json') => fs.writeFileSync(path.join(bar, f), JSON.stringify(r));
   put('candidate'); assert.equal(faults(), '');
   write(ai, 'ricksclips.json'); put('default'); assert.match(faults(), /no Kai row .*an AI read never sets default/, 'a passing AI row alone');
@@ -151,7 +151,7 @@ test('a default recipe needs a fresh Kai row whose numbers and verdict are its p
   write({ ...kai, pipeline: { ...kai.pipeline, bare: { sha: 'old', hash: 'p0' } } }); assert.match(faults(), /\(bare built at old;/, 'v1 and bare from two pipelines');
   put('default', { version: 2 }); write(kai); assert.match(faults(), /recipe or its look changed/);
   put('default');
-  write({ ...kai, numbers: { ...kai.numbers, v1_vs_bare: { ...kai.numbers.v1_vs_bare, v1: 10 } } }); assert.match(faults(), /Kai row's numbers .* hand edit/);
+  write({ ...kai, numbers: { ...kai.numbers, v1_vs_bare: { ...kai.numbers.v1_vs_bare, v1: KAI.pairs } } }); assert.match(faults(), /Kai row's numbers .* hand edit/);
   const flipped = pairs.map(p => (p.id === 'b0' ? { ...p, picked: 'right' } : p));
   write({ ...kai, pairs: flipped, numbers: kaiNumbers(flipped) });
   assert.match(faults(), /Kai row's verdict default is not its picks' candidate[\s\S]*status default but Kai's picks give candidate/);
