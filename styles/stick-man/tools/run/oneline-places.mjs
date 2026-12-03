@@ -32,7 +32,7 @@ function makerFault(m, bin, cap) {
  *  the pantry, the render and the stations in a test */
 export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap = SET_CAP_MIN, judges = 3, claude = 'claude', fetcher, setsDir, rows, dailies, station }) {
   const rel = p => path.relative(ROOT, p), out = LOG.places = [];
-  const { breakdown, eraOf } = await import('../../stations/breakdown.mjs');
+  const { breakdown } = await import('../../stations/breakdown.mjs');
   const PL = await import('../../stations/places.mjs'), { core } = await import('../../stations/lib.mjs');
   const dir = setsDir || PL.SETS_DIR, pantry = rows || (() => PL.placeRows(undefined, dir));
   const render = dailies || (await import('./setdailies.mjs')).setDailies;
@@ -67,7 +67,7 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     for (const w of new Set(line.shots.map(id => plan.lines.find(x => x.id === id)?.world))) { const to = path.join(FILM, 'refs', `${w}_m.jpg`); if (w && !fs.existsSync(to)) fs.copyFileSync(ref, to); }
     const time = plan.lines.filter(l => l.world === p.id).every(l => l.time === 'night') ? 'night' : 'day';
     const leftOnContract = fs.existsSync(file) && !PL.setFaults(file).length ? PL.readPlace(file) : null;
-    const kept = !!leftOnContract && PL.placeFits(p, { id: rel(file), phrases: leftOnContract.words, time: leftOnContract.time, era: eraOf({ era: leftOnContract.era }) }).ok;
+    const kept = !!leftOnContract && PL.placeFits(p, { id: rel(file), phrases: leftOnContract.words, time: leftOnContract.time, era: 'era' in leftOnContract ? PL.placeEra(leftOnContract.era) : null }).ok;
     const brief = `/make-prop places/${s} ${p.what}. A SET for a script's place, not a prop: follow the skill's section "A set for a place". Write only ${rel(file)}. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${rel(path.join(FILM, 'order.json'))}; the reference photo of the real place is ${rel(ref)}. Done when node ${ST}/places.mjs check ${s} says PASS and node styles/stick-man/tools/run/setdailies.mjs ${s} --out ${rel(D)} renders stills that read as the place. Cap ${cap} min. Never loosen a limit.`;
     const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief], { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
     if (kept) r.reused = rel(file);

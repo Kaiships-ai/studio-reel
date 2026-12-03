@@ -1,5 +1,5 @@
 {
- "about": "Topics and one place each: the set the place must stand in (a kit world) or build. A place stands in a set only when it names it: the same head noun, the set's qualifiers, no qualifying noun the set lacks, the set's hour and era. The first ten are the topic gold set; 'near' rows are places one shared word away from a kit world (each must build); 'names' rows are true matches that must keep their world.",
+ "about": "Topics and one place each: the set the place must stand in (a kit world) or build. A place stands in a set only when it names it (its first noun group, or with 'of the ...' the place it is part of): the same head noun, the set's qualifiers, no qualifying noun the set lacks, the set's hour and era. The first ten are the topic gold set; 'near' rows are places one shared word away from a kit world (each must build); 'names' rows are true matches that must keep their world.",
  "topics": [
   { "topic": "Why Bulls Don't Actually Hate Red", "kind": "topic", "place": { "id": "ring-sand", "what": "the sand floor of a village bullring in Spain", "era": "today, a village in Spain" }, "want": "build" },
   { "topic": "Why cats knead blankets", "kind": "topic", "place": { "id": "flat", "what": "a cosy living room in a small flat", "era": "today" }, "want": "home" },
@@ -19,10 +19,13 @@
   { "topic": "Growing old", "kind": "near", "place": { "id": "ward", "what": "a care home ward", "era": "today" }, "want": "build" },
   { "topic": "Night shift", "kind": "near", "place": { "id": "lab", "what": "an office at night", "era": "today" }, "want": "build" },
   { "topic": "The Sun King", "kind": "near", "place": { "id": "ballroom", "what": "a palace ballroom", "era": "Versailles in 1780" }, "want": "build" },
+  { "topic": "Mission control", "kind": "near", "place": { "id": "monitors", "what": "a bank of monitors in a control room", "era": "today" }, "want": "build" },
+  { "topic": "London's river", "kind": "near", "place": { "id": "thames", "what": "the bank of the Thames at dusk", "era": "today" }, "want": "build" },
   { "topic": "Tokyo after dark", "kind": "names", "place": { "id": "downtown", "what": "a busy downtown street at night", "era": "today" }, "want": "city" },
   { "topic": "Your first apartment", "kind": "names", "place": { "id": "lounge", "what": "a small apartment living room", "era": "today" }, "want": "home" },
   { "topic": "Bank runs", "kind": "names", "place": { "id": "lobby", "what": "the lobby of a bank", "era": "today" }, "want": "hall" },
   { "topic": "Royal weddings", "kind": "names", "place": { "id": "ballroom", "what": "a palace ballroom", "era": "today" }, "want": "hall" },
-  { "topic": "Nine to five", "kind": "names", "place": { "id": "work", "what": "an office by day", "era": "today" }, "want": "office" }
+  { "topic": "Nine to five", "kind": "names", "place": { "id": "work", "what": "an office by day", "era": "today" }, "want": "office" },
+  { "topic": "The heist", "kind": "names", "place": { "id": "night-lobby", "what": "a bank lobby at night", "era": "today" }, "want": "hall" }
  ]
 }

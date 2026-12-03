@@ -85,20 +85,39 @@ export const HOUR = { night: 'night', midnight: 'night', evening: 'night', dusk:
   day: 'day', daytime: 'day', noon: 'day', midday: 'day', morning: 'day', afternoon: 'day', dawn: 'day', sunrise: 'day', daylight: 'day' };
 // words that say how a place looks or feels, never what it is: any number of them may qualify a set's head noun
 const LOOK = new Set([...[...ADJ].filter(w => !HOUR[w]), ...'cosy cozy quiet busy noisy crowded messy tidy clean dirty shabby fancy grand modern plain plan marble neon sunny rainy foggy misty snowy dusty'.split(' ')]);
-/** a description's first clause -> its noun groups, each [...qualifiers, head]; hour words leave the groups */
-export function groups(what) {
-  const out = [[]];
+/** a description's first clause -> its noun groups, each { by, det, words: [...qualifiers, head] }: `by` the word that opens it
+ *  (of, in, at ...), `det` whether a/the/its... starts it; hour words leave the groups */
+function parse(what) {
+  const out = [{ by: null, det: false, words: [] }];
   for (const w of String(what).split(',')[0].toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ')) {
-    if (!w || DROP.has(w)) continue;
-    if (SPLIT.has(w)) { if (out.at(-1).length) out.push([]); continue; }
-    if (!HOUR[w]) out.at(-1).push(singular(w));
+    const g = out.at(-1);
+    if (!w) continue;
+    if (DROP.has(w)) { if (!g.words.length) g.det = true; continue; }
+    if (SPLIT.has(w)) { if (g.words.length) out.push({ by: w, det: false, words: [] }); else g.by = w; continue; }
+    if (!HOUR[w]) g.words.push(singular(w));
   }
-  return out.filter(g => g.length);
+  return out.filter(g => g.words.length);
+}
+export const groups = what => parse(what).map(g => g.words);
+// a noun that names a row of things, never a place, when bare things follow it: "a bank of monitors", "a row of shops"
+const COLLECTIVE = new Set('bank row line rank stack pile heap bunch crowd sea wall array set rack bay cluster'.split(' '));
+/** what a place is, as the noun groups that may name its set: the first group alone; with "of" and a determiner after it
+ *  ("the fence of a village bullring", "the bank of the Thames") the first group is a part of that place, so the part qualified
+ *  by it and the place itself; with "of" and bare things ("an office of grey desks", "a bank of monitors") the things fill
+ *  the first group, unless it only counts them. Groups after in, at, with ... never name the set ("a desk in an office") */
+export function heads(what) {
+  const [h, of] = parse(what);
+  if (of?.by !== 'of') return h ? [h.words] : [];
+  if (of.det) return [[...of.words, ...h.words], of.words];
+  return COLLECTIVE.has(h.words.at(-1)) ? [of.words] : [h.words];
 }
 export const hourOf = what => [...new Set(String(what).toLowerCase().split(/[^a-z]+/).map(w => HOUR[w]).filter(Boolean))].join('/') || null;
+// a place's era as the brief writes it: blank or a word for now is today; anything else is read as station 4 reads a bible
+const NOW = /^\s*(the\s+)?(present([- ]day)?|now|nowadays|today|modern([- ]day| times)?|contemporary|current([- ]day| times)?|these days)?\s*\.?\s*$/i;
+export const placeEra = era => NOW.test(String(era ?? '')) ? 'modern' : eraOf({ era });
 /** one set row against one place -> { ok: true, phrase } or { ok: false, why } (why: null when the set has no phrase on the place's head nouns) */
 export function placeFits(place, row) {
-  const G = groups(place.what), era = eraOf({ era: place.era }), hour = hourOf(place.what);
+  const G = heads(place.what), era = placeEra(place.era), hour = hourOf(place.what);
   const own = new Set(row.phrases.flatMap(ph => groups(ph).flat())), near = [];
   for (const ph of row.phrases) {
     const P = groups(ph)[0], need = P?.slice(0, -1) || [], at = hourOf(ph);
@@ -118,7 +137,7 @@ export function resolvePlace(place, rows) {
   const tried = rows.map(r => ({ r, f: placeFits(place, r) })), fit = tried.filter(x => x.f.ok);
   if (!fit.length) {
     const why = tried.find(x => x.f.why)?.f.why;
-    return { kind: 'build', why: why || `no set in the pantry names "${groups(place.what).map(g => g.join(' ')).join(' / ')}"` };
+    return { kind: 'build', why: why || `no set in the pantry names "${heads(place.what).map(g => g.join(' ')).join(' / ')}"` };
   }
   // the longest phrase named wins; an accepted set made for such a place before a kit world
   const n = x => groups(x.f.phrase).flat().length;

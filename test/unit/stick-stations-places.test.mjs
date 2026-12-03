@@ -49,6 +49,20 @@ test('gold set: a place stands in a kit world only when it names it, at its hour
   for (const p of BULLS().places) assert.equal(resolvePlace(p, rows).kind, 'build', p.what);
 });
 
+test('a place is named by its first noun group: "a bank of" counts monitors and "the bank of" a river is not the bank hall; "the lobby of a bank" is', () => {
+  const rows = kitRows(), at = (what, era = 'today') => resolvePlace({ id: 'x', what, era }, rows);
+  assert.match(at('a bank of monitors in a control room').why, /no set in the pantry names "monitor"/);
+  assert.match(at('the bank of the Thames at dusk').why, /"bank" is not "thame bank"/);
+  assert.equal(at('a desk in an office').kind, 'build', 'a group after "in" never names the set');
+  for (const [what, world] of [['the lobby of a bank', 'hall'], ['a bank lobby at night', 'hall'], ['an open plan office of grey desks', 'office'], ['the edge of the forest', 'nature']]) assert.equal(at(what).world, world, what);
+});
+
+test('an era that means now is today, so a kit world stands in it; an era no rule reads still builds', () => {
+  const rows = kitRows(), at = era => resolvePlace({ id: 'o', what: 'an office', era }, rows);
+  for (const era of ['the present', 'present day', 'today', 'now', 'Nowadays', 'modern', 'contemporary', 'the current day', '', '  ', undefined, null]) assert.equal(at(era).world, 'office', JSON.stringify(era));
+  for (const era of ['the Jurassic', 'the 1890s', 'medieval England', 'the far future', 'present-day Kyoto']) assert.equal(at(era).kind, 'build', era);
+});
+
 test('a street names no kit world, so it builds; the street set made for it then stands in the next plain street', () => {
   const street = { id: 'built/town-street', kind: 'built', slug: 'town-street', phrases: ['street', 'town street'], era: 'modern', time: 'day', place: { ...PLACE, words: ['street'] } };
   const rows = [...kitRows(), street];
