@@ -1,0 +1,2 @@
+      const cmd = [claude, '-p', '--model', 'opus', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief];
+      const m = spawnSync(cmd[0], cmd.slice(1), { cwd: ROOT, encoding: 'utf8' });

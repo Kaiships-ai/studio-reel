@@ -15,7 +15,7 @@
 // manual_fixes: the film's manual-fixes.jsonl rows naming the station (tools/review/scoreboard.mjs counts hand edits).
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { runMaker, makerArgs, JAIL } from './maker.mjs';
+import { runMaker, makerArgs, JAIL, HARDENED } from './maker.mjs';
 import { fileURLToPath } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
 import { PROP_H } from './oneline-plan.mjs';
@@ -65,11 +65,11 @@ const meanHex = file => { const r = run('ffmpeg', ['-v', 'error', '-i', file, '-
 /** the kit catalog resolves the prop, asked in a child process (this one may have imported the catalog before the prop was written) */
 export const inKit = name => spawnSync(process.execPath, ['--input-type=module', '-e',
   `const m = await import(${JSON.stringify(path.join(ROOT, 'styles/stick-man/kit/props/catalog.js'))}); m.resolveProp(${JSON.stringify(name)});`],
-  { cwd: ROOT, timeout: 60000, stdio: 'ignore' }).status === 0;
+  { cwd: ROOT, timeout: 60000, stdio: 'ignore', env: HARDENED() }).status === 0;
 /** the pantry counts a kept version, asked in a child process: a run imported the kit catalog before its maker wrote the prop */
 export const inPantry = id => spawnSync(process.execPath, ['--input-type=module', '-e',
   `const m = await import(${JSON.stringify(path.join(ROOT, 'styles/stick-man/stations/pantry.mjs'))}); process.exit((await m.loadPantry()).some(p => p.id === ${JSON.stringify(id)}) ? 0 : 1);`],
-  { cwd: ROOT, timeout: 300000, stdio: 'ignore' }).status === 0;
+  { cwd: ROOT, timeout: 300000, stdio: 'ignore', env: HARDENED() }).status === 0;
 /** the doctor before the dailies: its dailies conditions cannot be measured yet, and the dailies step runs it again with them */
 export const staticState = V => V.results.some(x => x.state === 'FAIL') ? 'FAIL'
   : V.results.every(x => x.state !== 'UNMEASURED' || /^no dailies\b/.test(x.why)) ? 'PASS' : 'UNMEASURED';
@@ -83,7 +83,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
     const end = () => { r.end = new Date().toISOString(); r.s = +((Date.now() - t) / 1000).toFixed(1); save(); console.log(`[oneline] station ${station}${item ? ` ${item}` : ''}: ${r.state}${r.note ? ` (${r.note})` : ''}`); };
     return Promise.resolve().then(() => fn(r)).then(v => { end(); return v; }, e => { r.state = 'FAIL'; r.note = String(e.message || e).slice(0, 400); end(); throw e; });
   };
-  const node = (args, ms) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
+  const node = (args, ms) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20, env: HARDENED() });
   const state = code => code === 0 ? 'PASS' : code === 1 ? 'FAIL' : 'UNMEASURED';
   const use = (r, files) => Object.assign(r, judgeUse(files));
   const records = () => { const d = path.join(FILM, 'shotcheck'); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.json')).map(f => path.join(d, f)) : []; };
@@ -142,8 +142,8 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       const group = path.join(ROOT, 'styles/stick-man/kit/props', name.split('/')[0]), out = path.join(FILM, 'stations', 'make', l.id);
       const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static). Never loosen a limit. Build it in this checkout (${ROOT}): the station chain reads the prop from here next, so no new worktree, no commit, no PR. A sandbox lets you write only ${rel(group)}/, the kit/props/built.js and kit/props/sizes.js next to it, and ${rel(out)}/: put your brief.md and every render (propsheet --out) there.`;
       if (dry) return dryRow(r, [claude, ...makerArgs(brief)].map(a => a === brief ? JSON.stringify(brief) : a));
-      const M = await runMaker({ film: FILM, brief, keyFile: spec, cap, who: 'the prop maker', claude, root: ROOT, jail,
-        writes: [`${group}/`, `${out}/`, path.join(ROOT, 'styles/stick-man/kit/props/built.js'), path.join(ROOT, 'styles/stick-man/kit/props/sizes.js')],
+      const code = [`${group}/`, path.join(ROOT, 'styles/stick-man/kit/props/built.js'), path.join(ROOT, 'styles/stick-man/kit/props/sizes.js')];
+      const M = await runMaker({ film: FILM, brief, keyFile: spec, cap, who: 'the prop maker', claude, root: ROOT, jail, writes: [...code, `${out}/`], code,
         check: () => {
           const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);
           if (g.status !== 0) return `the limit ledger fails after the maker: ${(g.stdout + g.stderr).trim().split('\n').slice(-3).join(' | ')}`;

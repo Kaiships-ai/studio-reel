@@ -69,7 +69,7 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     const brief = `/make-prop places/${s} ${p.what}. A SET for a script's place, not a prop: follow the skill's section "A set for a place". Write only ${rel(file)}. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${rel(path.join(FILM, 'order.json'))}; the reference photo of the real place is ${rel(ref)}. Done when node ${ST}/places.mjs check ${s} says PASS and node styles/stick-man/tools/run/setdailies.mjs ${s} --out ${rel(D)} renders stills that read as the place. Cap ${cap} min. Never loosen a limit.`;
     if (kept) r.reused = rel(file);
     else {
-      const M = await runMaker({ film: FILM, brief, keyFile: ref, writes: [file, `${D}/`], cap, who: 'the set maker', claude, root: ROOT, jail, check: () => { const F = PL.setFaults(file); return F.length ? `${rel(file)} breaks the set contract: ${F.join('; ')}` : null; } });
+      const M = await runMaker({ film: FILM, brief, keyFile: ref, writes: [file, `${D}/`], code: [file], cap, who: 'the set maker', claude, root: ROOT, jail, check: () => { const F = PL.setFaults(file); return F.length ? `${rel(file)} breaks the set contract: ${F.join('; ')}` : null; } });
       Object.assign(r, { usd: M.usd, tokens: M.tokens, make_s: +((Date.now() - t) / 1000).toFixed(1) }); save();
       if (M.fault) stop(M.fault);
     }
