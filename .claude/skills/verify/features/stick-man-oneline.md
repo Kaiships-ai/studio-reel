@@ -45,12 +45,13 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   model call (low effort) also returns per line `hero` (a catalog prop name; an unknown noun falls back to a slug match, else
   a text-free sign), `insert`, `expr` (faces the kit face sheet approved only) and `others` (0-2). The hero stands at real size
   0.9 m left of the lead (a prop under 0.45 m on a crate); a still line glides establish (a world's first line) -> the lead's
-  MCU (lens 35 at 2.4 m) -> an insert on the hero (its top metre at most, from the side away from the lead), and promises the
-  hero's size on screen in that insert; the people stand behind the lead's right shoulder and react to each line's face.
+  MCU (lens 35 at 2.4 m) -> an insert on the hero with the lead in frame (`insertCam`: the spot in front of both that shows
+  the hero biggest while the lead faces the camera, fills `INSERT.lead` of the frame height and neither hides the other), and
+  promises the hero's size on screen in that insert; the people stand behind the lead's right shoulder and react to each line's face.
 - Beat layer (opt-in, with hero: `--layers light,frame,camera,set,world,hero,beat`): every world gets a seeded scatter of its own
   dressing in three bands (fore: low things on the camera side, mid: behind the lead's line, back: to the back wall), kept clear
   of the lead's spots, the people, the heroes, every camera and the practicals; each still line's views take turns (a wide from
-  above on a world's first line, then cu / high / low / mcu for the lead, top / side for the insert), never one type twice in a
+  above on a world's first line, then cu / high / low / mcu for the lead), never one type twice in a
   row; a lead the plan leaves standing acts instead (points at the hero, reacts, claps, shakes no); the hero drops into its
   insert (hidden before, falls in 7 frames, squashes); worlds change on an 8-frame whip that switches at its peak (`snap`, no
   frame holds two places). A walk or run is tracked from 2.6 m up.
@@ -70,8 +71,8 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - `--size 720x1280` renders at review size; `oneline.json` `generated` holds each generated file's hash.
 - Scoreboard: `tools/review/scoreboard.mjs --rick <mp4> --before <mp4> --after <mp4> --out <dir>` (6 blind judges vs rick,
   machine minutes, $, manual fixes, first-pass gates, voidgate when on the branch).
-- Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size,
-  bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
+- Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size in
+  every camera view of `VIEW_F` frames or more, so a view with no one in it fails; bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
 
 ## Verify
 
