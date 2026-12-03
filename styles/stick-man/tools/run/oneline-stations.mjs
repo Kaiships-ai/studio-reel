@@ -61,6 +61,9 @@ const meanHex = file => { const r = run('ffmpeg', ['-v', 'error', '-i', file, '-
 /** run the stations; rows go into LOG.stations as each ends. Throws an Error (the run stops) on a station that fails.
  *  hold (the heroprop layer): a need a station cannot settle or make is held, its row FAIL, and the run goes on to the next.
  *  sets: false leaves the shots' sets out of the order (the place step already gave each place its set). */
+/** the doctor before the dailies: its dailies conditions cannot be measured yet, and the dailies step runs it again with them */
+export const staticState = V => V.results.some(x => x.state === 'FAIL') ? 'FAIL'
+  : V.results.every(x => x.state !== 'UNMEASURED' || /^no dailies\b/.test(x.why)) ? 'PASS' : 'UNMEASURED';
 export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era = 'modern', bible: bibleIn = null, refs: refsIn = null, cap = PROP_CAP_MIN, judges = 3, claude = 'claude', hold = false, sets = true }) {
   const dry = mode === 'dry', rows = LOG.stations = [], rel = p => path.relative(ROOT, p);
   const fixes = (() => { try { return fs.readFileSync(path.join(FILM, 'manual-fixes.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } })();
@@ -139,9 +142,10 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       if (k.status !== 0) throw new Error(`make-prop ${l.id}: ${name} is not in the kit catalog after the maker: ${(k.stderr || '').trim().split('\n').at(-1)}`);
       r.state = 'PASS';
     });
-    await row('assetdoctor', l.id, async r => { const cmd = [path.join(GATES, 'assetdoctor.mjs'), name];
+    await row('assetdoctor', l.id, async r => { const cmd = [path.join(GATES, 'assetdoctor.mjs'), name, '--json', '1'];
       if (dry) return dryRow(r, ['node', ...cmd]);
-      const a = node(cmd, 300000); r.state = state(a.status); r.note = (a.stdout || '').trim().split('\n').at(-1);
+      const a = node(cmd, 300000); let V = null; try { V = JSON.parse(a.stdout); } catch { /* no verdict: UNMEASURED below */ }
+      r.state = V ? staticState(V) : 'UNMEASURED'; r.note = V ? V.results.filter(x => x.state !== 'PASS' && x.state !== 'N/A').map(x => `${x.id} ${x.state}: ${x.why}`).join('; ') || 'static PASS' : `assetdoctor exit ${a.status}`;
       if (r.state !== 'PASS') throw new Error(`assetdoctor ${name}: ${r.state}, the run stops (${r.note})`); });
     await row('dailies', l.id, async r => { const cmd = [path.join(RUN, 'dailies.mjs'), name, '--out', rel(D)];
       if (dry) return dryRow(r, ['node', ...cmd]);
