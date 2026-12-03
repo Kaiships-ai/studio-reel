@@ -18,13 +18,20 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   word, else the middle one): the feeling comes from the line's `delivery`, else its `expr`; it gives a face, a face-on motion-lib clip
   and a head mark as beats (marks hold `MIN_HOLD` frames, `engine/expressions.js`), and sets `headMarks: 'bold'`. A line with no aligned
   word is skipped and logged in `acting` (`skipped`). Layer off, the build is main's byte for byte.
+- The `crowd` and `dress` layers (`tools/run/oneline-crowd.mjs`): each script place gets a `crew` { jobs: role, watch|work, n; dress:
+  identity-card ids of its era that stand on the floor } in the `crew` stage, kept from the script when `crewFaults` passes, else one
+  Sonnet call (`pickCrew`, one repair); `oneline-crowd.mjs pick <script> --out <script>` picks it ahead for a machine with no model
+  login. The crowd layer stands the jobs' people (`crowdSpots`: watchers in two rows behind the lead, never straight behind it, workers
+  at the act's ends; Quầy looks through the fits table, `crowdCast`; calm faces); the dress layer hands the act's `dense` the crew's
+  list (`dressList`, `worlds.js` `list`, `xs`, `backY`) instead of the world class's. The `crowd` stage (`crowdReport`) fails the run
+  when a line of a place with jobs shows no extra for `SEEN_F` frames or a place is not dressed from its own list.
 - Formats are data: `styles/stick-man/formats/<name>.json` (README there); a new format is one file.
 - Set: `styles/stick-man/kit/sets/street.js` (day / night; `blackoutF`, `lightF` + `win`, `chair` + `prop` in setOpts).
 - Cameras: `FRAMING`, `camera` in `oneline-plan.mjs` (STANDARD.md §6, Camera angle).
 - Recipes (`styles/stick-man/recipes/<format>.json`, `tools/run/recipe.mjs`): a format's golden path, format + look + layers +
   world + status. `--format ricksclips` with no look flag runs `recipes/ricksclips.json`: the Ricks Clips look v1
   (`looks/ricksclips.js`: light, grade, framing, one-camera-an-act glide from Hot Money Ep1, tokens only) and the layers
-  light, frame, camera, set, world, hero, beat, surface, mood, fill, acting; status candidate. `oneline.json` `recipe` logs
+  light, frame, camera, set, world, hero, beat, surface, mood, fill, acting, crowd, dress; status candidate. `oneline.json` `recipe` logs
   `{ id, look, version, status, overridden }`; `--template`, `--layers`, `--world`, `--link`, `--join`, `--dof`, `--pantry`
   override it and land in `overridden`; `--recipe none` is the plain street, byte for byte. The other five formats have no
   recipe and build bare. A `--script` under the recipe must name each line's world and hero, else the run stops at the
