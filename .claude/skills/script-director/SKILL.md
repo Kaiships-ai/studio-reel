@@ -188,5 +188,9 @@ Actions, expressions, sizes, leads and must_show come only from the kit catalog 
   `node styles/stick-man/tools/run/oneline.mjs "<topic>" --format <style> --script films/<slug>/take-N/script.json`.
 - **Mode 2 (later):** one take per topic, the same command with `--auto`: no approval, no stop.
 - oneline refuses a script that fails the check, or is unapproved without `--auto`. Without `--script` it runs as before.
+- A style with a recipe (`styles/stick-man/recipes/<style>.json`; today `recipes/ricksclips.json`, the Ricks Clips look and
+  its 10 layers) builds with it, no flag needed. Its world and hero layers need each line's `world`, `hero`, `insert` and
+  `others` (the catalog in `oneline-plan.mjs`); a script without them stops with the list. Until the script names them, add
+  `--recipe none` for the bare street build.
 - The kit today has a street set and one stick figure: write the full picture in `see`, keep the contract's actions
   and must_show to what the catalog can show, and say in `script.md` what the kit cannot show yet.

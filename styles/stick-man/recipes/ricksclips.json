@@ -1,0 +1,8 @@
+{
+ "format": "ricksclips",
+ "look": "ricksclips",
+ "version": 1,
+ "status": "candidate",
+ "layers": ["light", "frame", "camera", "set", "world", "hero", "beat", "surface", "mood", "fill"],
+ "world": "per-beat"
+}

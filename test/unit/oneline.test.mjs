@@ -99,10 +99,10 @@ test('the window spot oneline-plan.mjs computes is the one the street set uses (
   assert.deepEqual(winSpot(0), [-9.3, 10.95, 1.75]); assert.deepEqual(winSpot(6), [12.3, 10.95, 1.75]);
 });
 
-test('template h2: no layers is the plain street; all layers fly one camera an act with no jump, its own look and dressing', () => {
+test('look layers: --recipe none (no layer) is the plain street; light, frame, camera and set fly one camera an act with no jump, the Ricks Clips look and dressing', () => {
   const p = plan(), W = words(p), plain = buildFilm(p, W, 'tfilm'), h2 = buildFilm(p, W, 'tfilm', 30, ['light', 'frame', 'camera', 'set']);
   assert.deepEqual(buildFilm(p, W, 'tfilm', 30, []).files, plain.files, 'no layers = the street as before');
-  assert.ok(plain.files['reel.js'].includes("from '/styles/stick-man/kit/sets/street.js'") && h2.files['reel.js'].includes("from '/styles/stick-man/kit/templates/h2.js'"));
+  assert.ok(plain.files['reel.js'].includes("from '/styles/stick-man/kit/sets/street.js'") && h2.files['reel.js'].includes("from '/styles/stick-man/looks/ricksclips.js'"));
   const acts = h2.data;
   for (const A of acts) {
     const D = A.direct;
@@ -349,7 +349,7 @@ test('one world with roles (merge of world r1 and cast r1): every spot\'s person
 
 test('place layer, --join, --dof (world r2): an object at the lens through its own shot only, never on a face; shots meet on cuts and drift; places meet on a cut or a 6 / 12 frame dissolve; without them the draft is byte for byte the same', async () => {
   const { FG_PROPS, SILL_FG, INSERT_FG, JOINS, DOFS, PLACE_MOVE } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
-  const H2 = await import('../../styles/stick-man/kit/templates/h2.js');
+  const LOOK = await import('../../styles/stick-man/looks/ricksclips.js');
   const P = plan(); P.lines.forEach((l, i) => { l.world = i < 3 ? 'rooftop' : i < 6 ? 'home' : 'hall'; l.hero = 'street/bench'; l.insert = true; l.expr = 'calm'; l.action = 'Gest_Talk_Loop'; delete l.size; l.others = i === 4 ? 1 : 0; });
   const L = ['light', 'frame', 'camera', 'world', 'hero', 'beat', 'surface', 'mood'], cp = () => structuredClone(P);
   const base = buildFilm(cp(), words(P), 'w', 30, L);
@@ -369,8 +369,8 @@ test('place layer, --join, --dof (world r2): an object at the lens through its o
   assert.ok(n >= 3, `${n} objects at the lens`);
   // the flight: glide 0 cuts at the shot's first frame; arc orbits the push; the defaults leave the flight as it was
   const shots = [{ a: 0, cam: { pos: [0, -3, 1.3], aim: [0, 0, 1.3], lens: 35 } }, { a: 30, cam: { pos: [2, -3, 1.3], aim: [2, 0, 1.3], lens: 35 } }];
-  assert.deepEqual(H2.flight(shots, 0, 59), H2.flight(shots, 0, 59, { push: 0.1, glide: 20, arc: 0 }));
-  const F = H2.flight(shots, 0, 59, PLACE_MOVE); assert.deepEqual(F[30].cam.pos, shots[1].cam.pos, 'a cut lands on the shot');
+  assert.deepEqual(LOOK.flight(shots, 0, 59), LOOK.flight(shots, 0, 59, { push: 0.1, glide: 20, arc: 0 }));
+  const F = LOOK.flight(shots, 0, 59, PLACE_MOVE); assert.deepEqual(F[30].cam.pos, shots[1].cam.pos, 'a cut lands on the shot');
   assert.ok(Math.abs(F[29].cam.pos[0]) > 0.1, 'the first shot orbits sideways as it pushes');
 });
 
@@ -420,10 +420,10 @@ test('textured props (assets/props-tex, P1q A/B): every row CC0 and imported, ev
   for (const v of Object.values(MAN)) for (const n of v.stands_for) assert.ok(n.includes(':') ? NOMINAL_H[n] > 0 : names.has(n), `${v.file}: ${n}`);
 });
 
-// a plan with no layer writes byte for byte what p1-L1 wrote (review 1 of #254: a walk line's intent became 'fs' and a new
+// --recipe none (no layer) writes byte for byte what p1-L1 wrote (review 1 of #254: a walk line's intent became 'fs' and a new
 // `data` key joined the output). The hash is buildFilm's whole output on this file's plan, taken on p1-L1's own code
 // (origin/KineBeo/p1-L1, 02/12); the code before the fix gave fbb89331...
-test('no layer: the output is p1-L1\'s, byte for byte', async () => {
+test('--recipe none (no layer): the output is p1-L1\'s, byte for byte', async () => {
   const { createHash } = await import('node:crypto'), p = plan();
   assert.equal(createHash('sha256').update(JSON.stringify(buildFilm(p, words(p), 'tfilm'))).digest('hex'), '7e9f6fae3c2df2849a1cc5595ab8cf5a90343f0e8897a425c0e613560eb14f15');
 });
