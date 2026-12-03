@@ -230,7 +230,7 @@ if (HP && STATIONS) { NEEDS = HP.needsPlan(NEEDS, HEROES.lines); LOG.plan = NEED
 if (STATIONS) {
   const t = Date.now(), { runStations, builtOf } = await import('./oneline-stations.mjs'); console.log(`[oneline] stations (${A.stations || 'on'}) ...`);
   let refs = A.refs ? path.resolve(A.refs) : null;
-  if (HP && !refs) refs = await HP.fetchRefs(FILM, HEROES.lines, { plan });
+  if (HP && !refs) refs = await HP.fetchRefs(FILM, HEROES.lines);
   try { await runStations({ FILM, slug, plan: NEEDS, SB, LOG, save, mode: A.stations || 'on', era: A.era || 'modern', bible: A.bible ? path.resolve(A.bible) : null, refs, cap: A['prop-cap'] != null ? +A['prop-cap'] : undefined, ...(HP ? { hold: true, sets: false } : {}) }); }
   catch (e) { LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); LOG.failed = { stage: 'stations', error: String(e.message || e).slice(0, 2000) }; save(); console.error(`[oneline] stations failed: ${e.message || e}`); process.exit(2); }
   LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
