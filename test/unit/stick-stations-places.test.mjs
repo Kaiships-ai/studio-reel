@@ -205,6 +205,19 @@ test('the reference photo: the first JPEG Wikimedia Commons finds for the place\
   assert.deepEqual(tried, ['bull gate village bullring spain', 'gate village bullring spain', 'village bullring spain', 'bullring spain']);
 });
 
+test('a vetted reference: the hits of the whole words in turn until the judge says one shows the thing; no word dropped (a lone "cape" finds a headland)', async () => {
+  const out = path.join(tmp(), 'refs/cape_m.jpg'), asked = [], seen = [];
+  const pages = Object.fromEntries(['beach', 'actress', 'matador', 'more'].map((t, i) => [i, { index: i, title: `File:${t}.jpg`, imageinfo: [{ mime: 'image/jpeg', thumburl: `https://x/${t}.jpg`, descriptionurl: `https://c/${t}` }] }]));
+  const fetcher = async url => { asked.push(decodeURIComponent(url)); return url.includes('api.php') ? { json: async () => (url.includes('red') ? { query: { pages } } : {}) } : { ok: true, arrayBuffer: async () => new Uint8Array([0xff, 0xd8, 0xff]).buffer }; };
+  const r = await fetchRef('red cape bullfighting', out, { fetcher, colours: true, vet: async (f, title) => (seen.push(title), title === 'File:matador.jpg') });
+  assert.equal(r.url, 'https://c/matador'); assert.deepEqual(seen, ['File:beach.jpg', 'File:actress.jpg', 'File:matador.jpg']);
+  assert.match(asked[0], /gsrsearch=red cape bullfighting filetype/);
+  const none = await fetchRef('red cape bullfighting', out, { fetcher, colours: true, vet: async () => false });
+  assert.match(none.error, /none of the first 4 photos for "red cape bullfighting" shows it/); assert.ok(!fs.existsSync(out), 'no photo left behind');
+  asked.length = 0; await fetchRef('blue cape bullfighting', out, { fetcher, colours: true, vet: async () => true });
+  assert.equal(asked.filter(u => u.includes('api.php')).length, 1, 'one search, the whole words only');
+});
+
 test('no era is written into the plan code: the era of a film is its script\'s', () => {
   const src = fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/run/oneline-plan.mjs'), 'utf8');
   assert.doesNotMatch(src, /\bera:\s*['"`](?!<)/);
