@@ -4,7 +4,8 @@
 //        [--source <kit file it was exported from>] [--measures <json>] [--pantry <json>]
 //   node styles/stick-man/stations/accept.mjs <spec.json> --built <place/slug> --frame ... --dailies ...   (a code-built prop)
 //   node styles/stick-man/stations/accept.mjs <spec.json> --set <slug> --frame ... --dailies ...   (a set made for a place:
-//        kit/sets/places/<slug>.js is the asset and its source, so an edit to it is a new version; places.mjs setFaults first)
+//        kit/sets/places/<slug>.js is the asset and its source, so an edit to it is a new version; places.mjs setFaults first;
+//        its licence is measured from <dailies>/requests.json, setdailies.mjs's log of the set built alone)
 //   -> <spec>.verdict.json; exit 0 PASS (kept in stations/accepted/, a pantry row added), 1 FAIL, 2 UNMEASURED
 // A code-built prop (kit/props/built.js BUILT) has no file: it is measured from the kit's own build (lib/propmeasure.mjs
 // readBuilt, as assetdoctor and the catalog test measure it): triangles and real size from its THREE group, its identity
@@ -27,7 +28,7 @@ import { ADDED, STORE, acceptedId, countReads } from './pantry.mjs';
 export { STORE };
 import { validateSpec, SIZED } from './spec.mjs';
 import { askObject, objectVerdict, colourCheck, askPair, lookVerdict, pairOutcome, sizeCheck } from './judge.mjs';
-import { setFile, setFaults } from './places.mjs';
+import { setFile, setFaults, requestFaults } from './places.mjs';
 
 
 
@@ -88,6 +89,19 @@ function licenceOf(asset, sha) {
   return unbound ? { unbound } : null;
 }
 
+// a made set: 'own' when its text loads nothing (setFaults) and the measured requests of its build (requests.json, bound to
+// the file's sha256) were three, the set, its kit modules and catalog props; the props it placed are listed with their licences
+function setLicence(SET, sha, dailies) {
+  if (SET.faults.length) return null;
+  const f = dailies && path.join(path.resolve(dailies), 'requests.json');
+  if (!f || !fs.existsSync(f)) return { unbound: { why: 'no requests.json in the dailies: setdailies.mjs measures the set\'s build' } };
+  const log = readJson(f);
+  if (log.sha256 !== sha) return { unbound: { why: 'requests.json was measured on another version of the set', log: log.sha256 || null } };
+  const R = requestFaults(log, SET.file), base = { licence: 'own', sha256: sha, source: rel(SET.file), author: null, props: R.props,
+    from: `measured: ${log.requests.length} requests while the set was built alone (setdailies.mjs probeSet), and its text (places.mjs setFaults)` };
+  return R.faults.length ? { ...base, requests: R.faults } : base;
+}
+
 const IMG = /\.(jpe?g|png)$/i;
 export const CLOSE = /(^|\/)close\.(jpe?g|png)$/i;   // the dailies close-up (dailies.mjs close.jpg)
 const rel = f => path.relative(ROOT, f);
@@ -118,9 +132,11 @@ export async function accept(specFile, o = {}) {
   // licence: only a recorded row that names the file's sha256; a flag never stands alone, and one against the row fails
   // a code-built prop: the kit's own code, 'own' when it paints every map itself; a map from outside has no row to read
   const row = B?.G ? (B.outside ? null : { licence: 'own', sha256: assetSha, source: 'kit/props/built.js', author: null, from: 'code-built: every map a kit canvas' })
-    : SET && there ? (SET.faults.length ? null : { licence: 'own', sha256: assetSha, source: rel(SET.file), author: null, from: 'code-built set: places.mjs outsideFaults found no import past the kit, loader, network call, URL or file' })
+    : SET && there ? setLicence(SET, assetSha, o.dailies)
     : there ? licenceOf(asset, assetSha) : null;
   if (B?.G && B.outside) add('licence', 'UNMEASURED', { maps: B.outside, why: 'a map not drawn on a kit canvas' }, 'a code-built prop paints its own maps');
+  else if (row?.requests) add('licence', 'FAIL', row, 'the set loads only three, its own kit modules and licensed catalog props');
+  else if (row?.props?.some(p => !spec.licence.includes(p.licence))) add('licence', 'FAIL', row, spec.licence);
   else if (row?.conflict) add('licence', 'FAIL', row, 'one licence per asset');
   else if (row?.licence && o.licence && o.licence !== row.licence) add('licence', 'FAIL', { flag: o.licence, row }, 'the flag agrees with the recorded row');
   else if (!row?.licence) add('licence', 'UNMEASURED', row?.unbound || (o.licence ? { flag: o.licence, why: 'a flag is not a record' } : null), 'a LICENSES.json row with the file\'s sha256');

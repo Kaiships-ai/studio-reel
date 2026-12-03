@@ -4,7 +4,9 @@ import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'
 import { fileURLToPath } from 'node:url';
 import { readFormat, validate, buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { placesBible, placesBoard, runPlaces } from '../../styles/stick-man/tools/run/oneline-places.mjs';
-import { resolvePlace, placeRows, setFaults, readPlace, fetchRef, outsideFaults } from '../../styles/stick-man/stations/places.mjs';
+import { resolvePlace, placeRows, setFaults, readPlace, fetchRef, outsideFaults, requestFaults, setFile } from '../../styles/stick-man/stations/places.mjs';
+import { accept } from '../../styles/stick-man/stations/accept.mjs';
+import { sha256 } from '../../styles/stick-man/stations/lib.mjs';
 import { readBible, eraOf, breakdown } from '../../styles/stick-man/stations/breakdown.mjs';
 import { LOOKS } from '../../styles/stick-man/looks/ricksclips.js';
 import { loadScript } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
@@ -128,6 +130,50 @@ test('a set\'s licence is its own only when nothing in it can load from outside:
     ['globalThis.f(u)', /the page itself/], ['document.body', /the page itself/]]) assert.match(at(body), want, body);
   assert.match(outsideFaults("import { a } from 'https://cdn.example.org/a.js';\n" + SET).join(), /imports https:\/\/cdn\.example\.org\/a\.js/);
   assert.match(outsideFaults("import b from '../../../../elsewhere.js';\n" + SET).join(), /imports \.\.\/\.\.\/\.\.\/\.\.\/elsewhere\.js/);
+});
+
+// each way past the text check the round-2 review found; the request log below catches those that reach the network
+const EVASIONS = {
+  'concat URL': "g.canvas.ownerDocument.defaultView['fe' + 'tch']('ht' + 'tp:/' + '/203.0.113.9/sand')",
+  atob: "const f = atob('ZmV0Y2g=')", 'constructor.constructor': "({}).constructor.constructor('return this')()",
+  'import.meta': 'const u = import.meta.url', createImageBitmap: 'createImageBitmap(g.canvas)', "setAttribute('src')": "el.setAttribute('src', u)",
+  innerHTML: "el.innerHTML = '<img>'", 'async constructor': '(async () => {}).constructor', Reflect: "Reflect.get(o, 'k')",
+};
+test('a set\'s text: each evasion of round 2, a path out of the kit by .., and a kit module that loads files each fail; the bullring set passes', () => {
+  const at = body => outsideFaults(SET.replace('{ c.K.box', `{ ${body}; c.K.box`));
+  for (const [name, body] of Object.entries(EVASIONS)) if (name !== 'concat URL') assert.ok(at(body).length, name);
+  assert.match(outsideFaults("import '/styles/stick-man/kit/../../../etc/x.js';\n" + SET).join(), /by a path with no \.\./);
+  assert.match(outsideFaults("import { glbKit } from '/styles/stick-man/kit/sets/glb.js';\n" + SET).join(), /loads files \(styles\/stick-man\/kit\/sets\/glb\.js\)/);
+  assert.match(outsideFaults("import { propKit } from '/styles/stick-man/kit/props/catalog.js';\n" + SET).join(), /catalog\.js: it loads files \(styles\/stick-man\/kit\/sets\/glb\.js\)/);
+  assert.deepEqual(setFaults(setFile('village-bullring')), []);
+});
+
+const O = 'http://127.0.0.1:5000', BULL = setFile('village-bullring'), LOG = (...requests) => ({ origin: O, requests: requests.map(u => u.startsWith('http') || u.startsWith('data:') ? u : O + u) });
+test('a set\'s build, measured: a request outside three, the set, its kit modules and catalog props fails; a catalog prop is listed with its licence', () => {
+  assert.deepEqual(requestFaults(LOG('/styles/stick-man/kit/sets/places/village-bullring.js', '/styles/stick-man/kit/props/craft/mesh.js', '/node_modules/three/build/three.module.js', '/styles/stick-man/assets/props/street/bench.glb'), BULL),
+    { faults: [], props: [{ name: 'street/bench', licence: 'CC0 1.0', author: 'Kay Lousberg' }] });
+  for (const [what, u, want] of [['the concat URL\'s fetch', 'http://203.0.113.9/sand', /outside the page's own server/], ['a data: image', 'data:image/png;base64,AAAA', /a data: load/],
+    ['a file of the repo', '/package.json', /not three, the set/], ['a .glb outside the catalog', '/styles/stick-man/assets/costume/hoodie.glb', /not three, the set/],
+    ['a kit module the set does not import', '/styles/stick-man/kit/sets/glb.js', /not three, the set/], ['a picture by setAttribute', '/styles/stick-man/assets/props-tex/x.jpg', /not three, the set/]])
+    assert.match(requestFaults(LOG(u), BULL).faults.join(), want, what);
+  assert.match(requestFaults({}, BULL).faults.join(), /no request log/);
+});
+
+test('station 5 gives a made set its own licence only from a request log of that very file with nothing outside in it', async () => {
+  const kept = path.dirname(path.join(ROOT, JSON.parse(fs.readFileSync(path.join(ROOT, 'styles/stick-man/stations/pantry.json'), 'utf8')).items.find(i => /village-bullring/.test(i.id)).accepted));
+  const film = path.join(tmp(), 'films/bulls'), D = path.join(film, 'dailies');
+  fs.cpSync(path.join(kept, 'refs'), path.join(film, 'refs'), { recursive: true }); fs.cpSync(path.join(kept, 'dailies'), D, { recursive: true });
+  fs.mkdirSync(path.join(film, 'specs')); fs.copyFileSync(path.join(kept, 'spec.json'), path.join(film, 'specs/M02-village.json'));
+  const licence = async log => { if (log) fs.writeFileSync(path.join(D, 'requests.json'), JSON.stringify(log)); else fs.rmSync(path.join(D, 'requests.json'), { force: true });
+    const V = await accept(path.join(film, 'specs/M02-village.json'), { set: 'village-bullring', frame: path.join(D, 'still-1.jpg'), dailies: D, store: path.join(film, 'accepted'), pantry: path.join(film, 'pantry.json') });
+    return V.checks.find(c => c.name === 'licence'); };
+  const sha = sha256(BULL), real = { ...LOG('/styles/stick-man/kit/sets/places/village-bullring.js', '/styles/stick-man/assets/props/street/bench.glb'), sha256: sha };
+  const ok = await licence(real);
+  assert.equal(ok.state, 'PASS'); assert.equal(ok.value.licence, 'own'); assert.deepEqual(ok.value.props.map(p => [p.name, p.licence]), [['street/bench', 'CC0 1.0']]);
+  assert.equal((await licence(null)).state, 'UNMEASURED', 'no log is no licence');
+  assert.equal((await licence({ ...real, sha256: '0'.repeat(64) })).state, 'UNMEASURED', 'a log of another version');
+  const out = await licence({ ...real, requests: [...real.requests, 'http://203.0.113.9/sand'] });
+  assert.equal(out.state, 'FAIL'); assert.match(out.value.requests.join(), /203\.0\.113\.9/);
 });
 
 test('the reference photo: the first JPEG Wikimedia Commons finds for the place\'s words, written to the film', async () => {

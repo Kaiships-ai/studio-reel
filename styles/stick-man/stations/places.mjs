@@ -40,25 +40,70 @@ export function setFaults(file) {
   E.push(...outsideFaults(src));
   return E;
 }
-// a set's licence is 'own' only when nothing in it can come from outside: it imports only three and the kit's own modules,
-// it reaches the page through `c` alone, and no string in it is a URL, an encoded file or a file name
-const KIT_IMPORT = /^(three|\/styles\/stick-man\/kit\/[\w/.-]+\.js)$/;
+// a set's licence is 'own' only when nothing in it can come from outside. Read from its text (outsideFaults): it imports only
+// three and kit modules that load no file, it reaches the page through `c` alone, and no string in it is a URL, an encoded
+// file or a file name. Measured (requestFaults): every request the page made while the set was built (setdailies.mjs
+// probeSet) is three, the set, a kit module it imports or a catalog prop c.loadP fetched, each prop with its own licence
+const KIT_IMPORT = /^(three|\/styles\/stick-man\/kit\/(?:[\w-]+\/)*[\w-]+\.js)$/;
+const LOADS = /\w*Loader\b|\bloadAsync\b|\bfetch\s*\(|XMLHttpRequest|\bnew\s+(Image|Audio)\b|\bimport\s*\(|createImageBitmap/;
+const IMPORTS = /^\s*(?:import\s+(?:[^'"`;]*?\bfrom\s*)?|export\s+[^'"`;=]*?\bfrom\s*)['"`]([^'"`]+)['"`]/gm;
 const OUTSIDE = [
   [/\bimport\s*\(/, 'a dynamic import'],
   [/\w*Loader\b|\bloadAsync\b/, 'a three.js loader'],
   [/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts/, 'a network call'],
-  [/\bnew\s+(Image|Audio|URL|Worker|FontFace)\b|\.src\s*=|\bcreateElement\b/, 'an image, a URL or an element'],
-  [/\b(globalThis|window|self|document|navigator|location|eval|require)\b|\bFunction\s*\(/, 'the page itself, past c'],
+  [/\bnew\s+(Image|Audio|URL|Worker|FontFace|Blob)\b|\.src\b|\bsrcset\b|\bcreateElement\b|\bcreateImageBitmap\b|\bsetAttribute\b|\b(inner|outer)HTML\b|insertAdjacent/, 'an image, a URL or an element'],
+  [/\b(globalThis|window|self|document|navigator|location|eval|require)\b|\bFunction\s*\(|\bimport\s*\.\s*meta\b/, 'the page itself, past c'],
+  [/\bconstructor\b|__proto__|\bprototype\b|\bReflect\b|\bProxy\b|getPrototypeOf/, 'a constructor or prototype, code past c'],
+  [/\b(atob|btoa|fromCharCode|fromCodePoint|unescape|decodeURI(Component)?)\b/, 'a string decoded at run time'],
   [/\b(THREE|K|c)\s*\[/, 'a computed member of THREE, K or c'],
   [/:\/\/|['"`]\s*(data|blob):/i, 'a URL or a data: / blob: string'],
   [/\.(png|jpe?g|webp|gif|avif|bmp|svg|ktx2|basis|hdr|exr|glb|gltf|obj|fbx|bin|mp3|wav|ogg|woff2?|ttf|otf)\b/i, 'a file name'],
 ];
+const ALIAS = { '/styles/stick-man/': '', '#engine/': 'engine/', '#kit/': 'kit/', '#motion-lib/': 'motion-lib/', '#tools/': 'tools/' };
+const kitPath = (spec, from) => spec.startsWith('.') ? path.resolve(path.dirname(from), spec)
+  : Object.entries(ALIAS).filter(([a]) => spec.startsWith(a)).map(([a, d]) => path.join(KIT, d, spec.slice(a.length)))[0] || null;
+const LOADER = new Map();
+/** the kit file a module loads files through (itself or a module it imports, at any depth) -> path | null */
+export function loaderIn(file, seen = new Set()) {
+  if (LOADER.has(file)) return LOADER.get(file);
+  if (seen.has(file) || !fs.existsSync(file)) return null; seen.add(file);
+  const src = fs.readFileSync(file, 'utf8');
+  let hit = LOADS.test(src.replace(/\/\/.*$/gm, '')) ? file : null;
+  for (const m of src.matchAll(IMPORTS)) { if (hit) break; const f = kitPath(m[1], file); if (f) hit = loaderIn(f, seen); }
+  LOADER.set(file, hit); return hit;
+}
 export function outsideFaults(src) {
   const E = [];
-  for (const m of src.matchAll(/^\s*(?:import\s+(?:[^'"`;]*?\bfrom\s*)?|export\s+[^'"`;=]*?\bfrom\s*)['"`]([^'"`]+)['"`]/gm)) if (!KIT_IMPORT.test(m[1])) E.push(`imports ${m[1]}: only three and /styles/stick-man/kit/ modules`);
+  for (const m of src.matchAll(IMPORTS)) {
+    if (!KIT_IMPORT.test(m[1])) { E.push(`imports ${m[1]}: only three and /styles/stick-man/kit/ modules, by a path with no ..`); continue; }
+    const L = m[1] !== 'three' && loaderIn(kitPath(m[1]));
+    if (L) E.push(`imports ${m[1]}: it loads files (${path.relative(ROOT, L)}); a catalog prop comes only through c.loadP and c.put`);
+  }
   const body = src.replace(/^\s*(?:import|export)\s[^;=]*?\bfrom\s*['"`][^'"`]+['"`];?|^\s*import\s*['"`][^'"`]+['"`];?/gm, '');
-  for (const [re, what] of OUTSIDE) { const m = body.match(re); if (m) E.push(`${what} (${m[0].trim()}): paint every map on a kit canvas, take every prop from the kit catalog`); }
+  for (const [re, what] of OUTSIDE) { const m = body.match(re); if (m) E.push(`${what} (${m[0].trim()}): paint every map on a kit canvas; a catalog prop comes only through c.loadP and c.put`); }
   return E;
+}
+const PROPS = path.join(KIT, 'assets/props');
+/** a set's request log (setdailies.mjs probeSet: { module, requests: [url] }) against what the set may load
+ *  -> { faults: [], props: [{ name, licence, author }] } */
+export function requestFaults(log, file) {
+  const faults = [], props = [], mine = new Set([file]), walk = f => { for (const m of fs.readFileSync(f, 'utf8').matchAll(IMPORTS)) { const k = m[1] !== 'three' && kitPath(m[1], f); if (k && !mine.has(k) && fs.existsSync(k)) { mine.add(k); walk(k); } } };
+  walk(file);
+  const MAN = JSON.parse(fs.readFileSync(path.join(PROPS, 'manifest.json'), 'utf8')).props;
+  const byFile = new Map(Object.values(MAN).map(v => [path.join(PROPS, v.file), v]));
+  if (!Array.isArray(log?.requests)) return { faults: ['no request log of the set\'s build'], props };
+  const origin = log.origin && new URL(log.origin).origin;
+  for (const u of log.requests) {
+    let url; try { url = new URL(u); } catch { faults.push(`${u}: not a URL`); continue; }
+    if (url.protocol === 'data:' || url.protocol === 'blob:') { faults.push(`${u.slice(0, 60)}: a ${url.protocol} load`); continue; }
+    if (url.origin !== origin) { faults.push(`${u}: outside the page's own server`); continue; }
+    const f = path.join(ROOT, decodeURIComponent(url.pathname));
+    if (f.startsWith(path.join(ROOT, 'node_modules/three/')) || mine.has(f)) continue;
+    const prop = byFile.get(f);
+    if (prop) props.push({ name: `${prop.place}/${path.basename(prop.file, '.glb')}`, licence: prop.licence, author: prop.author || null });
+    else faults.push(`${url.pathname}: not three, the set, a kit module it imports or a catalog prop`);
+  }
+  return { faults, props };
 }
 export const setFile = (slug, dir = SETS_DIR) => path.join(dir, `${slug}.js`);
 export const setModule = slug => `/${path.relative(ROOT, setFile(slug))}`;

@@ -75,7 +75,7 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     r.make_s = +((Date.now() - t) / 1000).toFixed(1); save();
     const mf = makerFault(m, claude, cap); if (mf) stop(mf);
     const F = PL.setFaults(file); if (F.length) stop(`${rel(file)} breaks the set contract: ${F.join('; ')}`);
-    render(s, D);
+    await render(s, D);
     const sp = run('spec.mjs', [rel(FILM), '--only', line.id], 120000);
     if (sp.status !== 0) stop(`spec sheet ${line.id}: ${(sp.stdout + sp.stderr).trim().split('\n').slice(-2).join(' | ')}`);
     const spec = path.join(FILM, 'specs', `${line.id}.json`), a = run('accept.mjs', [rel(spec), '--set', s, '--frame', rel(path.join(D, 'still-1.jpg')), '--dailies', rel(D), '--judge', String(judges)], 900000);
