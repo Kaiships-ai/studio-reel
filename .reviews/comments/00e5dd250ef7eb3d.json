@@ -1,15 +1,8 @@
 {
- "comments": "e3887c0e990f4fd6",
+ "comments": "00e5dd250ef7eb3d",
  "by": "pstack:comment-sicko",
- "session": "comment-sicko-e3887c0e990f4fd6-s4-props",
- "findings": [
-  {
-   "file": "styles/stick-man/tools/run/maker.mjs",
-   "line": 27,
-   "text": "each `spawnSync(<claude>, ...)` in a source that runs a headless maker without makerArgs and makerEnv -> its line numbers",
-   "verdict": "delete: restates unguardedSpawns name and its regex body"
-  }
- ],
+ "session": "comment-sicko-00e5dd250ef7eb3d-s4-props",
+ "findings": [],
  "keep": [
   {
    "file": "styles/stick-man/kit/props/bulls/capote.js",
@@ -129,7 +122,7 @@
   {
    "file": "styles/stick-man/tools/run/maker.mjs",
    "text": "`gh auth token` still reads the keychain, so gh is denied as a tool as well as stripped of its env login.",
-   "why": "HOLD (gh vendor rule, unconfirmed): says `gh auth token` reads the keychain even with the env login stripped; the local `gh auth token --help` does not state it. Check: cli.github.com manual for gh auth token / credential storage"
+   "why": "vendor rule confirmed by measurement: with the env login unset and an empty gh config dir, `gh auth token` still exits 0 (keychain) while `gh api user` fails, so the tool deny is needed"
   },
   {
    "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
