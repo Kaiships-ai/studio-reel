@@ -101,11 +101,8 @@ test('the doctor before the dailies passes on its static rows: a dailies conditi
   assert.equal(staticState(V(noD, { id: 'catalog', state: 'FAIL', why: "no prop 'bulls/cape'" })), 'FAIL');
 });
 
-test('the pantry count runs in a fresh process: a kept row the repo holds counts, an id it lacks does not', async () => {
-  const { loadPantry } = await import('../../styles/stick-man/stations/pantry.mjs');
-  const kept = (await loadPantry()).find(p => p.id.startsWith('accepted/'));
-  assert.ok(kept, 'the repo pantry holds an accepted row');
-  assert.equal(inPantry(kept.id), true);
+test('the pantry count runs in a fresh process: a kept row the repo holds counts, an id it lacks does not', () => {
+  assert.equal(inPantry('accepted/bulls-props-air6/M04-capote/capote.built.json/v1'), true);
   assert.equal(inPantry('accepted/no-film/M01-nothing/nothing.built.json/v1'), false);
 });
 
