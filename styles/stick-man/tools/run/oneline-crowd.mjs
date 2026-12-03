@@ -3,7 +3,6 @@
 //   place.crew = { jobs: [{ role, does: 'watch'|'work', n }], dress: [<identity-card id>], why }
 //   node styles/stick-man/tools/run/oneline-crowd.mjs pick <script.json> --out <script.json>   the crew picked ahead (a machine
 //   with no model login runs the film from that file: oneline.mjs keeps a crew that holds)
-//   A model reply that holds is kept in films/.crew/<sha256 of model and prompt>.json, so a re-run of the same places pays nothing.
 import { ROLE_NAMES, ROLE_ABOUT, ROLES } from '#kit/templates/pantry.js';
 import { propNames } from '#kit/props/catalog.js';
 import { project } from '../gates/lib/pictures.mjs';
@@ -21,8 +20,7 @@ const r2 = v => +v.toFixed(2);
 const IDENTITY = fileURLToPath(new URL('../../stations/identity.json', import.meta.url));
 export const loadCards = () => JSON.parse(fs.readFileSync(IDENTITY, 'utf8')).cards;
 
-/** the pantry rows a place may be dressed with: carded catalog props that stand on the floor, of any film, whose era fits.
- *  A null era (eraOf: neither period nor modern, e.g. Roman, Victorian, the 1990s, cyberpunk) has none: held, as station 4 holds it */
+/** a null era (eraOf has no answer: Roman, Victorian, the 1990s, cyberpunk) gets no rows, as station 4 holds it */
 export function dressRows(era, cards = loadCards()) {
   if (!era) return [];
   const have = new Set(propNames());
@@ -61,8 +59,7 @@ export function crewFaults(p, crew, rows) {
 }
 
 export const CREW_MODEL = 'sonnet';
-/** every place gets a crew: one kept from the script when it holds, else the cached reply for the same prompt, else the model picks
- *  (one call for all, one repair). Never throws: a place left without a crew that holds gets no crowd and no dress, named in `skipped` */
+/** never throws: a place with no crew that holds gets no crowd and no dress, and is named in `skipped` */
 export function pickCrew(plan, ask, eras, { cards = loadCards(), cache = null } = {}) {
   const rowsOf = p => dressRows(eras[p.id], cards), need = plan.places.filter(p => crewFaults(p, p.crew, rowsOf(p)).length);
   if (!need.length) return { asked: 0 };
