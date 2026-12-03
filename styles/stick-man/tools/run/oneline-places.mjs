@@ -5,6 +5,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { makerArgs, makerEnv } from './maker.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const ST = 'styles/stick-man/stations';
@@ -74,7 +75,7 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     const leftOnContract = fs.existsSync(file) && !PL.setFaults(file).length ? PL.readPlace(file) : null;
     const kept = !!leftOnContract && PL.placeFits(p, { id: rel(file), phrases: leftOnContract.words, time: leftOnContract.time, era: 'era' in leftOnContract ? PL.placeEra(leftOnContract.era) : null }).ok;
     const brief = `/make-prop places/${s} ${p.what}. A SET for a script's place, not a prop: follow the skill's section "A set for a place". Write only ${rel(file)}. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${rel(path.join(FILM, 'order.json'))}; the reference photo of the real place is ${rel(ref)}. Done when node ${ST}/places.mjs check ${s} says PASS and node styles/stick-man/tools/run/setdailies.mjs ${s} --out ${rel(D)} renders stills that read as the place. Cap ${cap} min. Never loosen a limit.`;
-    const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief], { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
+    const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, makerArgs(brief), { cwd: ROOT, env: makerEnv(), encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
     if (kept) r.reused = rel(file);
     try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* killed: no usage */ }
     r.make_s = +((Date.now() - t) / 1000).toFixed(1); save();
