@@ -1,4 +1,4 @@
-// The heroprop layer (ricksclips, S4 step 3): a line shows the object its words name, never a catalog stand-in.
+// The heroprop layer (ricksclips): a line shows the object its words name, never a catalog stand-in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
@@ -35,7 +35,6 @@ test('control: today\'s build (the catalog hero) shows a banner for the tableclo
   const F = swapFaults(P, B.promises, { lines: lines(), items: ITEMS });
   assert.ok(F.some(f => /^L01: the words name "pink and yellow tablecloth" \("tablecloth"\); the picture shows hall\/banner, not outdoor\/laundry-line$/.test(f)), F.join('\n'));
   assert.ok(F.some(f => /^L07: .*shows hall\/carpet/.test(f)), 'the rug for the dropped tablecloth');
-  // with nothing from the stations, every hero a line promises is a stand-in
   assert.equal(swapFaults(P, B.promises, { lines: lines(), items: {} }).length, B.promises.filter(p => p.kind === 'prop').length);
 });
 
