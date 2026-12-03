@@ -9,7 +9,8 @@
 // prop (a catalog prop beside the lead). `word` (dark, light): the word the change lands on.
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as H2 from '#kit/templates/h2.js';
+import { dress } from '#kit/templates/h2.js';
+import * as LOOK from '../../looks/ricksclips.js';
 import { WORLDS, WORLD_NAMES, EXTRAS, LOOKS_MOOD, FILM, KEY } from '#kit/templates/worlds.js';
 import { propNames, resolveProp } from '#kit/props/catalog.js';
 import { ROLES, OTHERS, roleOf, rows as filmRows, ROLE_NAMES, ROLE_ABOUT, CROWDS } from '#kit/templates/pantry.js';
@@ -200,14 +201,14 @@ export function wordFrame(words, id, word, a, fps = 30) {
   return w ? Math.round(w.t0 * fps) : a + 10;
 }
 
-/** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the h2 template's
- *  layers to use (kit/templates/h2.js: light, frame, camera, set); none = the plain street */
+/** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the
+ *  recipe's layers to use (light, frame, camera from looks/ricksclips.js, set from kit/templates/h2.js, ...); none = the plain street */
 const EST_F = 54, HOOK_F = [36];   // establish: a place's opening wide, 1.8 s (rick's square wide f450-505); hook: the hero close for 1.2 s, then the line's own views (3 views in 5 s)
 export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null } = {}) {   // join (world r2): how places meet, cut|d6|d12 (null: as before); dof: the lens blur on every shot, off|light|rick (null: as before)
   if (join && JOINS[join] == null) throw new Error(`--join: ${Object.keys(JOINS).join(', ')}`);
   if (dof && !DOFS[dof]) throw new Error(`--dof: ${Object.keys(DOFS).join(', ')}`);   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
-  const T = new Set(layers), framing = T.has('frame') ? H2.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
+  const T = new Set(layers), framing = T.has('frame') ? LOOK.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
   const FG = WL && T.has('place') && T.has('camera'), CLT = WL && T.has('clutter');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
   const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
@@ -254,7 +255,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
         ...(m.kind === 'light' ? { at: wo ? wo.win : win, ...(held ? { held } : {}) } : {}),
         ...(wo && m.kind === 'dark' ? { src: Wd.practicals, srcR: Wd.srcR ?? 0.7 } : {}), ...(wo && m.kind === 'light' ? { src: [[wo.win[0], wo.win[1], wo.win[2] + 0.2]], srcR: 0.6 } : {}), frames: [a, b] });
     }
-    const side = T.has('frame') ? H2.SIDE : 0;
+    const side = T.has('frame') ? LOOK.SIDE : 0;
     const at0 = promises.filter(q => q.line === l.id && (q.kind === 'dark' || q.kind === 'light') && q.f != null).map(q => q.f), still = at0.length ? Math.min(...at0) - 3 : 0;   // the camera is still by then
     // a clip that bows or turns the head never in a close shot; a line whose lights go out shows them (round 2: a CU on the face
     // in the city kept the neon out of frame, 0.40 % fell where the gate wants 0.5)
@@ -308,7 +309,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   // hero1 layer (P1q r3, rank 3): the reel's one hero prop, the longest insert of at least 2 s (else the longest): built finer, its own light
   const hero1Of = A => { if (!HERO1) return null; if (HOOK && A.lines.includes(HOOK)) return { name: HERO1, frames: [A.frames[0], A.frames[0] + HOOK_F[0]] };
     const q = promises.find(q => q.kind === 'prop' && q.name === HERO1 && A.lines.includes(q.line)); return q ? { name: HERO1, frames: q.frames } : null; };
-  const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? H2.dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
+  const own = A => placed.filter(q => A.lines.includes(q[4])).map(q => q.slice(0, 4)), dressing = T.has('set') ? dress(0, win ? [win[0], winFrom + 0.63 * (win[0] - winFrom)] : []) : [];   // 0.63: where the line from a camera at y -5.5 to the window (y 10.95) crosses the far pavement (y 4.9)
   // pantry layer: the world's rows of a film we made (kit/templates/pantry.js rows), only those whose file is here (film folders are git-ignored)
   const backdrop = A => { const rows = pantry ? filmRows(pantry, A.state).filter(r => fs.existsSync(path.join(ROOT, r.file))).map(({ piece, at, rot, tint }) => ({ piece, at, rot, tint })) : [];
     return rows.length ? { rows, tint: [1, 1, 1] } : null; };
@@ -340,7 +341,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       if (d.intent === 'establish') return;   // a high wide: an object at its lens would fill it (a tree's crown at 3 m)
       const ins = /insert|macro/.test(d.intent || '');   // an insert: the object stands half way to the hero
       const win = [d.at.f, ds[k + 1]?.at.f ?? A.frames[1] + 1];
-      // the camera's pose at share h of the shot (PLACE_MOVE: the push and the orbit, H2.flight): placed for the middle, kept clear at the start,
+      // the camera's pose at share h of the shot (PLACE_MOVE: the push and the orbit, LOOK.flight): placed for the middle, kept clear at the start,
       // the middle and the end (a near object sweeps across the frame as the camera orbits)
       const Q = d.cam.aim, P0 = d.cam.pos, poseAt = h => { if (d.still || d.track) return P0; const m = [0, 1, 2].map(i => P0[i] + (Q[i] - P0[i]) * PLACE_MOVE.push * h), ang = (k % 2 ? 1 : -1) * PLACE_MOVE.arc * h * Math.PI / 180;
         return [Q[0] + (m[0] - Q[0]) * Math.cos(ang) - (m[1] - Q[1]) * Math.sin(ang), Q[1] + (m[0] - Q[0]) * Math.sin(ang) + (m[1] - Q[1]) * Math.cos(ang), m[2]]; };
@@ -374,7 +375,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const cams = A => { const inA = d => d.at.f >= A.frames[0] && d.at.f <= A.frames[1], ds = direct.filter(inA);
     if (!T.has('camera')) return ds.map(({ b, still, track, trackN, ...d }) => d);
     const legs = ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) }));
-    const fl = H2.flight(legs, A.frames[0], A.frames[1], FG ? PLACE_MOVE : undefined);
+    const fl = LOOK.flight(legs, A.frames[0], A.frames[1], FG ? PLACE_MOVE : undefined);
     return dof ? fl.map(e => ({ ...e, dof: DOFS[dof] })) : fl; };
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
@@ -435,7 +436,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     });
     return { cast, anim: moves };
   };
-  const look = A => `...LOOKS.${A.state}`, LOOKS_FROM = WL ? '/styles/stick-man/kit/templates/worlds.js' : T.has('light') ? '/styles/stick-man/kit/templates/h2.js' : '/styles/stick-man/kit/sets/street.js';
+  const look = A => `...LOOKS.${A.state}`, LOOKS_FROM = WL ? '/styles/stick-man/kit/templates/worlds.js' : T.has('light') ? '/styles/stick-man/looks/ricksclips.js' : '/styles/stick-man/kit/sets/street.js';
   // one world: the spot runs above (each built in its own frame) laid side by side along x, grouped into at most two acts, each
   // one flight through its spots with a flyCam hop (out of the spot, over the city, into the next) at every spot change
   let OUT = acts, outData = actData;

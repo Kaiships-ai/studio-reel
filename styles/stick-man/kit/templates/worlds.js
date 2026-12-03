@@ -1,8 +1,7 @@
 // World library for one-line drafts (round 2 of the P1 quality run): one world per story beat, each with its own palette,
 // practical lights in frame, haze and dense props (rick clips change place every beat, 4-7 s a place, mostly soft changes).
 // Pure data (no three): oneline-plan.mjs reads it in node (the catalog, the promise sources), a film's reel.js reads LOOKS
-// in the page, kit/sets/worlds.js builds each world from it. Used only with `oneline.mjs --template h2` and the `world`
-// layer; no existing look reads it.
+// in the page, kit/sets/worlds.js builds each world from it.
 // Layout of every world (Blender metres, z up): the lead starts at x 0, y -0.6 and walks +x (at most ~8 m in a beat); the
 // camera stands on -y looking +y; the world's back plane is at y ~4-12; practical lights sit behind the lead at x -3..9.
 //   practicals: the lamps / windows / signs that go out on a `dark` promise (and the pictures gate's src for it)

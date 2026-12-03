@@ -66,7 +66,7 @@ test('oneline --script: refused until approved, refused again after an edit, --a
   assert.match(code, /if \(A\.script\) \{ const r = loadScript/);
 });
 
-test('flag off: the film oneline builds from a plan is byte-identical to main (hash pinned on origin/main 02/12)', () => {
+test('--recipe none: the bare film oneline builds from a plan is byte-identical to main (hash pinned on origin/main 02/12)', () => {
   const p = bulls(), words = p.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => ({ line: l.id, i, word: w, t0: k * 4.7 + i * 0.3, t1: k * 4.7 + i * 0.3 + 0.25 })));
   assert.equal(crypto.createHash('sha256').update(JSON.stringify(buildFilm(p, words, 'bulls'))).digest('hex'), 'e15021e46573a69d748f9621bc6e008436a9130716d1f0845c319a6f88bbe26f');
 });
