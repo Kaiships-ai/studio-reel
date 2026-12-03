@@ -21,7 +21,7 @@ test('the numbers come from the reads: shares against rick, head to head, and th
   assert.equal(verdict(N).status, 'default');
 });
 
-test('the verdict falls back when the control is outside 40-60 % or v1 does not beat the bare build', () => {
+test('the verdict falls back when the control is outside 40-60 %, the judge reads the position, or v1 does not beat the bare build', () => {
   const lopsided = numbers([...both('v1', 'rick:x', true), ...both('v1', 'bare', true), ...both('rick:x', 'rick:y', true), ...both('rick:y', 'rick:x', false)]);
   assert.deepEqual([lopsided.control.min, lopsided.control.max], [0, 1]);
   assert.match(verdict(lopsided).why, /not trustworthy/); assert.equal(verdict(lopsided).status, 'candidate');
@@ -48,6 +48,7 @@ test('judge shows each ordered pair to n fresh reads, keeps the winner as shown,
   assert.equal(reads.length + lost.length, shown);
   assert.ok(reads.every(r => r.winner === 'A'));
   assert.equal(numbers(reads).picks_A, 1);
+  assert.match(verdict(numbers(reads)).why, /picks the top row 1 of the time/);
 });
 
 test('a default recipe needs a fresh bar row whose numbers and verdict are its reads\'', () => {

@@ -45,8 +45,9 @@ export function numbers(reads) {
   };
 }
 export function verdict(N) {
-  const trusted = N.control.min != null && N.control.min >= CONTROL[0] && N.control.max <= CONTROL[1];
-  if (!trusted) return { status: 'candidate', why: `the rick-vs-rick control is ${N.control.min}-${N.control.max}, outside ${CONTROL.join('-')}: the judge is not trustworthy` };
+  const inBand = v => v != null && v >= CONTROL[0] && v <= CONTROL[1];
+  if (!inBand(N.control.min) || !inBand(N.control.max)) return { status: 'candidate', why: `the rick-vs-rick control is ${N.control.min}-${N.control.max}, outside ${CONTROL.join('-')}: the judge is not trustworthy` };
+  if (!inBand(N.picks_A)) return { status: 'candidate', why: `the judge picks the top row ${N.picks_A} of the time, outside ${CONTROL.join('-')}: it reads the position, not the films` };
   if (N.v1_vs_bare > 0.5 && N.v1_vs_rick > N.bare_vs_rick) return { status: 'default', why: `v1 beats the bare build: ${N.v1_vs_bare} head to head, ${N.v1_vs_rick} vs ${N.bare_vs_rick} against rick` };
   return { status: 'candidate', why: `v1 does not beat the bare build: ${N.v1_vs_bare} head to head, ${N.v1_vs_rick} vs ${N.bare_vs_rick} against rick` };
 }
@@ -112,17 +113,22 @@ export function barFaults({ recipes = RECIPES, bar = BAR } = {}) {
   return F;
 }
 
+function ff(args) {
+  const r = run('ffmpeg', ['-y', '-v', 'error', ...args], { capture: true, timeout: 600000 });
+  if (r.status) throw new Error(`ffmpeg: ${String(r.stderr).slice(0, 300)}`);
+}
 function stills(files, out) {
   const ids = ['v1', 'bare', Object.keys(files).find(isRick)], dur = id => Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', files[id]], { capture: true }).stdout);
   const tiles = ids.flatMap(id => [0.25, 0.5, 0.75].map((at, k) => {
     const f = path.join(out, `.still-${id.replace(/\W/g, '-')}-${k}.jpg`);
-    run('ffmpeg', ['-y', '-v', 'error', '-ss', String(dur(id) * at), '-i', files[id], '-frames:v', '1', '-vf', `scale=360:640,drawtext=text='${id.replace(':', ' ')} ${at * 100}%':x=10:y=10:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.6`, f], { capture: true });
+    ff(['-ss', String(dur(id) * at), '-i', files[id], '-frames:v', '1', '-vf', 'scale=360:640', f]);
     return f;
   }));
-  run('ffmpeg', ['-y', '-v', 'error', ...tiles.flatMap(t => ['-i', t]), '-filter_complex', `xstack=inputs=9:layout=${[0, 1, 2].flatMap(r => [0, 1, 2].map(c => `${c * 360}_${r * 640}`)).join('|')}`, '-q:v', '3', path.join(out, 'stills.jpg')], { capture: true });
+  ff([...tiles.flatMap(t => ['-i', t]), '-filter_complex', `xstack=inputs=9:layout=${[0, 1, 2].flatMap(r => [0, 1, 2].map(c => `${c * 360}_${r * 640}`)).join('|')}`, '-q:v', '3', path.join(out, 'stills.jpg')]);
   for (const t of tiles) fs.rmSync(t, { force: true });
   const ins = ids.flatMap(id => ['-i', files[id]]);
-  run('ffmpeg', ['-y', '-v', 'error', ...ins, '-filter_complex', `${ids.map((_, i) => `[${i}:v]scale=360:640,setsar=1,fps=30[v${i}]`).join(';')};[v0][v1][v2]hstack=inputs=3[v]`, '-map', '[v]', '-map', '0:a?', '-shortest', '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', path.join(out, 'sbs.mp4')], { capture: true, timeout: 600000 });
+  ff([...ins, '-filter_complex', `${ids.map((_, i) => `[${i}:v]scale=360:640,setsar=1,fps=30[v${i}]`).join(';')};[v0][v1][v2]hstack=inputs=3[v]`, '-map', '[v]', '-map', '0:a?', '-shortest', '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', path.join(out, 'sbs.mp4')]);
+  return { stills: `${path.join(out, 'stills.jpg')} (rows v1, bare, ${ids[2]}; columns at 25, 50, 75 %)`, sbs: `${path.join(out, 'sbs.mp4')} (v1 | bare | ${ids[2]})` };
 }
 
 function renderOne(format, kind, out, env) {
@@ -158,7 +164,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     fs.writeFileSync(rf, fs.readFileSync(rf, 'utf8').replace(/"status": "[a-z]+"/, `"status": "${row.verdict}"`));
     if (readRecipe(format).error) throw new Error(readRecipe(format).error);
     writeReadme();
-    stills(files, out);
-    console.log(JSON.stringify({ numbers: { ...row.numbers }, verdict: row.verdict, why: row.why, lost: lost.length, out }, null, 1));
+    console.log(JSON.stringify({ numbers: row.numbers, verdict: row.verdict, why: row.why, lost: lost.length, ...stills(files, out) }, null, 1));
   } else { console.error(USAGE); process.exit(2); }
 }
