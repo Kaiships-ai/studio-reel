@@ -1,0 +1,188 @@
+{
+ "comments": "413d45b22569e99f",
+ "by": "pstack:comment-sicko",
+ "session": "s4-props-v2-maker-sicko",
+ "findings": [],
+ "keep": [
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "A bullfighter's capote held open by its collar: the big cape of the first act, magenta-pink silk outside and a gold",
+   "why": "module contract of the exported bulls/capote prop: the object and colours station 5's judges check it against"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "lining inside. The gold faces the camera; the cloth gathers at the collar, opens toward a rounded hem, and both edges",
+   "why": "module contract continued: which face meets the camera and the silhouette the film relies on"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "turn back over the gold so the pink outside shows down each side, wider toward the hem (the pink flaring round the gold in the",
+   "why": "module contract continued: the turned-back pink edges, the look matched to the reference photo"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "reference). A pink collar band (the esclavina) lies over the top. Both faces are painted (weave, folds' shade, a",
+   "why": "module contract continued: the collar band and the painted (never cut) faces"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "stitched hem); the same strokes in grey are the height map. Same contract as built.js BUILT: Blender metres, origin",
+   "why": "module contract continued: paint and height map share one drawing; the BUILT frame every built prop shares"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/capote.js",
+   "text": "bottom centre, front to -y, three axes inside (y up, the gold face to +z).",
+   "why": "module contract continued: origin and axes callers place the prop by"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "A bullfighter's muleta: a half disc of red serge folded in two over its short wooden stick, so the fold wraps the stick",
+   "why": "module contract of the exported bulls/muleta prop: the object station 5's judges check it against"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "as a soft roll and two layers of cloth hang under it, the back one showing past the front at the hem's sides. The hem",
+   "why": "module contract continued: the roll and the two hanging layers the film shows"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "is rounded, longest in the middle; the stick's grip shows past the cloth at the hand end and its pointed tip at the",
+   "why": "module contract continued: hem shape and which stick ends show"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "other. The red is the bullring's own (#b23a2a, sampled from the film's ring palette), painted with the weave, the folds'",
+   "why": "module contract continued: the red and where it was sampled, the colour the acceptance colour check measures"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "shade and a stitched hem; the same strokes in grey are the height map. Same contract as built.js BUILT: Blender metres,",
+   "why": "module contract continued: paint and height map share one drawing; the BUILT frame every built prop shares"
+  },
+  {
+   "file": "styles/stick-man/kit/props/bulls/muleta.js",
+   "text": "origin bottom centre, front to -y, three axes inside (y up, the face to +z).",
+   "why": "module contract continued: origin and axes callers place the prop by"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "-> { file, url, title, q } or { error }. vet(file, title) -> true keeps a photo: then each search's first `tries` hits are",
+   "why": "JSDoc of exported fetchRef: its return shapes and the vet callback's meaning, used by oneline-heroprop.mjs fetchRefs"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "judged in turn, and a search whose hits all fail drops its next word too",
+   "why": "JSDoc of exported fetchRef continued: with vet, how many hits are judged and when a search narrows"
+  },
+  {
+   "file": "styles/stick-man/tools/run/harden.mjs",
+   "text": "no function reaches the Function constructor through .constructor, so a property name a module builds at run time gets no code from a string.",
+   "why": "states the JavaScript language rule the loop relies on (every function kind's prototype carries a .constructor reaching the Function constructor); kept by the earlier pass"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "Claude logs in through `/usr/bin/security`, so the keychain stays readable.",
+   "why": "macOS platform gotcha: the Claude CLI reads its login through /usr/bin/security, so the sandbox profile must leave the keychain readable; kept by the earlier pass"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "Claude needs no write to its own state to run (measured)",
+   "why": "why the profile grants Claude no write to its own state dir, a vendor behaviour measured by a live jailed run; kept by the earlier pass"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "The heroprop layer (the ricksclips recipe): every line shows the one object its words name. The thing comes",
+   "why": "module contract: what the heroprop layer guarantees each line"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "from the line's own words, never from the closed catalog; the asset stations (oneline-stations.mjs) find it in the pantry",
+   "why": "module contract continued: where a thing comes from and which module gives it"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "or make it and accept it (station 5); a thing they cannot give holds its line (no hero, logged), never a stand-in.",
+   "why": "module contract continued: a thing the stations cannot give holds its line, never a stand-in"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "things  { L01: { thing: 'pink and yellow tablecloth', word: 'tablecloth' } }: the line's `thing`, else one model call",
+   "why": "data shape of `things` (lines in heroes.json), which no type or schema in the repo states"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "items   { <stations key of the thing>: { kit, via: 'have' | 'made', id } }: what the stations gave",
+   "why": "data shape of `items` keyed by the stations key, which no type or schema in the repo states"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "heroes.json { v: 1, lines: things, items }: written into the film; --heroes <file> reads it back instead of the stations",
+   "why": "file format of heroes.json, a public input of oneline.mjs --heroes that readHeroes validates"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "a line's own `thing`, else one model call, repaired once",
+   "why": "JSDoc of exported nameThings: the line's own thing wins, else at most one call and one repair (calls 0/1/2)"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "a need the shot check settled counts as have; one made and accepted is found again as its pantry row. kitOf maps a",
+   "why": "JSDoc of exported itemsOf: which order needs count as have and how made props are found"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "pantry id to the kit name of an accepted code-built row",
+   "why": "JSDoc of exported itemsOf continued: the kitOf parameter's contract"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "Mutates the plan. A line whose thing the stations did not give is held: no hero, no insert, the reason kept.",
+   "why": "JSDoc of exported placeHeroes: it mutates its argument and what a held line carries"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "any other prop a line promises than the item its thing got is a swap",
+   "why": "JSDoc of exported swapFaults: what counts as a swap fault"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "the searches for a thing, best first: its ref words, its own words, each of its colours with its kind, its kind alone",
+   "why": "JSDoc of exported refQueries: the order of the returned searches"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "reference photos from Wikimedia Commons, searched by refQueries; a photo is kept only when a judge says it shows the thing,",
+   "why": "JSDoc of exported fetchRefs: the source and the keep rule for a reference photo"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "in one of its colours (its setting is station 5's era question). Saved as FILM/stations/herorefs/<need>.jpg",
+   "why": "JSDoc of exported fetchRefs continued: what the judge leaves to station 5, and the output path"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "the kit catalog resolves the prop, asked in a child process (this one may have imported the catalog before the prop was written)",
+   "why": "JSDoc of exported inKit: Node caches an ES module once imported, so a prop written later is seen only in a fresh process; kept by the earlier pass"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "the pantry counts a kept version, asked in a child process: a run imported the kit catalog before its maker wrote the prop",
+   "why": "JSDoc of exported inPantry: the same Node ES module cache rule; kept by the earlier pass"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "The heroprop layer (the ricksclips recipe) turns the stations on unless --stations off: each line's thing (the object its",
+   "why": "CLI usage header of oneline.mjs: the ricksclips recipe turns the stations on unless --stations off"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "words name, oneline-heroprop.mjs) is a need; one the stations cannot give holds its line. --heroes <heroes.json> reads",
+   "why": "CLI usage header continued: a missing thing holds its line; the --heroes flag"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "what an earlier run's stations gave instead of running them; --stop stations ends after them.",
+   "why": "CLI usage header continued: what --heroes skips and --stop stations"
+  }
+ ]
+}
