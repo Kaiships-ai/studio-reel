@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Set probe</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
+</head><body>
+<!-- One set made for a place (kit/sets/places/<slug>.js) built alone on the kit's world grammar, as a film builds it: the page
+     loads the kit first (window.__booted), then window.__go(module, PLACE) builds the set and answers 'ok' or the error.
+     Driven by tools/run/setdailies.mjs probeSet, which records every request the page makes after __booted. -->
+<script type="module">
+import { createStage } from '#engine/look.js';
+import { build } from '#kit/sets/worlds.js';
+window.__go = async (module, place) => {
+  try { await build(createStage({ width: 64, height: 64, shafts: 0 }), { place: { ...place, id: place.name, module } }); return 'ok'; }
+  catch (e) { return String(e?.message || e); }
+};
+window.__booted = true;
+</script>
+</body></html>

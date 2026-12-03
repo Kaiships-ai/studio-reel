@@ -159,6 +159,30 @@ comment) plus `style`, `topic`, `angle`, `facts`:
 
 Actions, expressions, sizes, leads and must_show come only from the kit catalog (`catalog()` in oneline-plan.mjs).
 
+**The picture half** (a style whose recipe has the world or hero layer, today `ricksclips`): the script also names its
+places and puts each line in one, so oneline builds it with no hand edit:
+
+```json
+{ "places": [{ "id": "ring-gate", "what": "the gate of a village bullring, whitewashed walls, red wooden barriers",
+    "era": "today, a village in Spain", "palette": ["#e9dcc0", "#b23a2a", "#6d8fb3"] }],
+  "lines": [{ "id": "L01", "world": "ring-gate", "hero": "outdoor/fence", "insert": true, "others": 0,
+    "action": "Gest_Wave_Loop", "expr": "happy" }] }
+```
+
+- `places`: the real places the facts and the story put the lines in, never a near stand-in (a bullring is not a palace
+  hall). `what` names the real place first, then what it is made of; a spot of a bigger place names that place too ("the
+  stands of a village bullring"), so one set stands in for every spot of it. `era` in words, `palette` 3-5 colours of the
+  real place. At least 3 places, at most 3 lines in one, the lines of a place together (oneline's `validate`).
+- per line: `world` (a place id), `hero` (the one catalog object the line names or implies), `insert` (true when the
+  picture cuts close on it), `others` (0-2 people beside the lead), `action` and `expr` from the hero catalog:
+  `node styles/stick-man/tools/run/scriptdirector-check.mjs catalog <style>` prints the names to pick from.
+- A place no set in the pantry names is made in code and accepted before the film is built (oneline's place step); the
+  script never bends a place toward what the kit has.
+
+**Picture pass** (a script Kai approved, before oneline): add the picture half only. `text`, `delivery`, `emphasis`,
+`parts`, `who`, `pause_before`, `beat`, `fact`, `see` and `sfx` stay byte for byte, so the approved take still fits; then
+`check` and `approve` again (the approval names the file's hash).
+
 **`script.md`: what Kai reads**:
 
 ```markdown
@@ -189,8 +213,7 @@ Actions, expressions, sizes, leads and must_show come only from the kit catalog 
 - **Mode 2 (later):** one take per topic, the same command with `--auto`: no approval, no stop.
 - oneline refuses a script that fails the check, or is unapproved without `--auto`. Without `--script` it runs as before.
 - A style with a recipe (`styles/stick-man/recipes/<style>.json`; today `recipes/ricksclips.json`, the Ricks Clips look and
-  its 10 layers) builds with it, no flag needed. Its world and hero layers need each line's `world`, `hero`, `insert` and
-  `others` (the catalog in `oneline-plan.mjs`); a script without them stops with the list. Until the script names them, add
-  `--recipe none` for the bare street build.
-- The kit today has a street set and one stick figure: write the full picture in `see`, keep the contract's actions
-  and must_show to what the catalog can show, and say in `script.md` what the kit cannot show yet.
+  its 10 layers) builds with it, no flag needed, from the script's picture half (above); `check` refuses a script
+  without it. `--recipe none` builds the bare street instead.
+- Write the full picture in `see`; keep actions and must_show to what the catalog can show, and say in `script.md` what
+  the kit cannot show yet.

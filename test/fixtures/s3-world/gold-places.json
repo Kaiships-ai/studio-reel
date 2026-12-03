@@ -1,0 +1,31 @@
+{
+ "about": "Topics and one place each: the set the place must stand in (a kit world) or build. A place stands in a set only when it names it (its first noun group, or with 'of the ...' the place it is part of): the same head noun, the set's qualifiers, no qualifying noun the set lacks, the set's hour and era. The first ten are the topic gold set; 'near' rows are places one shared word away from a kit world (each must build); 'names' rows are true matches that must keep their world.",
+ "topics": [
+  { "topic": "Why Bulls Don't Actually Hate Red", "kind": "topic", "place": { "id": "ring-sand", "what": "the sand floor of a village bullring in Spain", "era": "today, a village in Spain" }, "want": "build" },
+  { "topic": "Why cats knead blankets", "kind": "topic", "place": { "id": "flat", "what": "a cosy living room in a small flat", "era": "today" }, "want": "home" },
+  { "topic": "How the Colosseum was flooded", "kind": "topic", "place": { "id": "arena", "what": "the arena of the Colosseum", "era": "ancient Rome" }, "want": "build" },
+  { "topic": "How banks create money", "kind": "topic", "place": { "id": "bank", "what": "a marble bank hall with tellers", "era": "today" }, "want": "hall" },
+  { "topic": "Why the deep sea glows", "kind": "topic", "place": { "id": "seabed", "what": "the deep sea floor, black water and glowing fish", "era": "today" }, "want": "build" },
+  { "topic": "Why open offices make you tired", "kind": "topic", "place": { "id": "desks", "what": "an open plan office of grey desks", "era": "today" }, "want": "office" },
+  { "topic": "Why forests need fire", "kind": "topic", "place": { "id": "pines", "what": "a pine forest after rain", "era": "today" }, "want": "nature" },
+  { "topic": "What astronauts eat", "kind": "topic", "place": { "id": "module", "what": "a space station module", "era": "today" }, "want": "build" },
+  { "topic": "Why Tokyo never sleeps", "kind": "topic", "place": { "id": "shinjuku", "what": "a neon city street at night", "era": "today" }, "want": "city" },
+  { "topic": "What a medieval feast looked like", "kind": "topic", "place": { "id": "great-hall", "what": "a castle great hall with long tables", "era": "medieval England" }, "want": "build" },
+  { "topic": "Small-town life", "kind": "near", "place": { "id": "street", "what": "a street in a small town", "era": "today" }, "want": "build" },
+  { "topic": "Lunch break", "kind": "near", "place": { "id": "noon", "what": "a quiet street at noon", "era": "today" }, "want": "build" },
+  { "topic": "Country roads", "kind": "near", "place": { "id": "road", "what": "a rural road street", "era": "today" }, "want": "build" },
+  { "topic": "Why rivers meander", "kind": "near", "place": { "id": "bank", "what": "a river bank with reeds", "era": "today" }, "want": "build" },
+  { "topic": "PE class", "kind": "near", "place": { "id": "gym", "what": "a school sports hall", "era": "today" }, "want": "build" },
+  { "topic": "Growing old", "kind": "near", "place": { "id": "ward", "what": "a care home ward", "era": "today" }, "want": "build" },
+  { "topic": "Night shift", "kind": "near", "place": { "id": "lab", "what": "an office at night", "era": "today" }, "want": "build" },
+  { "topic": "The Sun King", "kind": "near", "place": { "id": "ballroom", "what": "a palace ballroom", "era": "Versailles in 1780" }, "want": "build" },
+  { "topic": "Mission control", "kind": "near", "place": { "id": "monitors", "what": "a bank of monitors in a control room", "era": "today" }, "want": "build" },
+  { "topic": "London's river", "kind": "near", "place": { "id": "thames", "what": "the bank of the Thames at dusk", "era": "today" }, "want": "build" },
+  { "topic": "Tokyo after dark", "kind": "names", "place": { "id": "downtown", "what": "a busy downtown street at night", "era": "today" }, "want": "city" },
+  { "topic": "Your first apartment", "kind": "names", "place": { "id": "lounge", "what": "a small apartment living room", "era": "today" }, "want": "home" },
+  { "topic": "Bank runs", "kind": "names", "place": { "id": "lobby", "what": "the lobby of a bank", "era": "today" }, "want": "hall" },
+  { "topic": "Royal weddings", "kind": "names", "place": { "id": "ballroom", "what": "a palace ballroom", "era": "today" }, "want": "hall" },
+  { "topic": "Nine to five", "kind": "names", "place": { "id": "work", "what": "an office by day", "era": "today" }, "want": "office" },
+  { "topic": "The heist", "kind": "names", "place": { "id": "night-lobby", "what": "a bank lobby at night", "era": "today" }, "want": "hall" }
+ ]
+}

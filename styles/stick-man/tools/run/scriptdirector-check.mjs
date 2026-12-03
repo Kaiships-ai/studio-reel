@@ -4,13 +4,15 @@
 //   node styles/stick-man/tools/run/scriptdirector-check.mjs measure <style>   the style's limits from its reference scripts, into its format file
 //   node styles/stick-man/tools/run/scriptdirector-check.mjs takes <dir>       the 3 takes <dir>/take-{1,2,3}/script.json: each passes, angles and hooks differ
 //   node styles/stick-man/tools/run/scriptdirector-check.mjs taken <topic>...        exit 1 when a topic repeats a film or another topic (N-reel mode only)
+//   node styles/stick-man/tools/run/scriptdirector-check.mjs catalog <style>   the kit names a script for the style picks from (its recipe's layers)
 // A script is a oneline plan (oneline-plan.mjs) plus { style, topic, angle, facts: [{ claim, quote, url }] }; its style names the
 // format file. A line's `fact` is one index or a list of them; every line has an `sfx`.
 // oneline.mjs --script <script.json> runs loadScript: the same checks, then the approval (or --auto).
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readFormat, validate } from './oneline-plan.mjs';
+import { readFormat, validate, catalog } from './oneline-plan.mjs';
 import { directionFaults, directionWarnings } from './voicedirect.mjs';
+import { resolveLook } from './recipe.mjs';
 
 const words = s => String(s || '').split(/\s+/).filter(Boolean).length;
 /** sentences of a VO line: split after . ! ? (a quote may close them) */
@@ -46,8 +48,9 @@ export function callback(sents) {
 }
 
 /** the script against its format: [] or the faults, one line each */
-export function check(S, F) {
-  const E = validate(S, F).map(f => `contract: ${f}`);   // the same validator oneline runs on its own model's plan
+export function check(S, F, WO = pictureLayers(F)) {
+  const E = validate(structuredClone(S), F, WO).map(f => `contract: ${f}`);
+  if ((WO.worlds || WO.hero) && !Array.isArray(S?.places)) E.push('contract: places: the style\'s recipe builds each line in its place ({ id, what, era, palette }); each line\'s world is a place id');
   E.push(...styleCheck(S, F));
   const L = Array.isArray(S?.lines) ? S.lines : [], ids = F.beats.map(b => b.id);
   L.forEach((l, i) => {
@@ -121,13 +124,17 @@ export function approve(file, by = 'Kai') {
   return out;
 }
 
-/** a script for oneline: { plan } or { error }. Checked like a model plan; refused unless approved for this exact file or auto */
+/** the picture layers the style's recipe builds by default: { worlds, hero } */
+export function pictureLayers(F) { const L = resolveLook({}, F.format).layers; return { worlds: L.includes('world'), hero: L.includes('hero') }; }
+
+/** a script for oneline: { plan } or { error }. Checked like a model plan (a script with no places: its picture half by
+ *  oneline, against the run's own layers); refused unless approved for this exact file or auto */
 export function loadScript(file, { auto = false } = {}) {
   if (!fs.existsSync(file)) return { error: `no script ${file}` };
   let S; try { S = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return { error: `${file}: not JSON (${e.message})` }; }
   const { format: F, error } = readFormat(String(S.style || ''));
   if (error) return { error: `${file}: style: ${error}` };
-  const faults = check(S, F);
+  const faults = check(S, F, Array.isArray(S.places) ? pictureLayers(F) : { worlds: false, hero: false });
   if (faults.length) return { error: `${file}: ${faults.length} fault(s):\n  ${faults.join('\n  ')}` };
   if (!auto) {
     const a = approvalOf(file);
@@ -179,11 +186,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const e of E) console.error(e);
     if (!E.length) console.log(`${rest[0]}: 3 takes PASS`);
     process.exit(E.length ? 1 : 0);
+  } else if (cmd === 'catalog') {
+    const W = pictureLayers(readFormat(rest[0] || 'ricksclips').format), C = catalog(W);
+    if (W.hero) delete C.worlds;
+    console.log(JSON.stringify(C, null, 1));
   } else if (cmd === 'measure') {
     console.log(JSON.stringify(remeasure(ROOT, rest[0] || 'ricksclips')));
   } else if (cmd === 'taken') {
     const dir = path.join(ROOT, 'films'), films = fs.existsSync(dir) ? fs.readdirSync(dir) : [], E = taken(rest, films);
     for (const e of E) console.error(e);
     process.exit(E.length ? 1 : 0);
-  } else { console.error('usage: scriptdirector-check.mjs check|approve <script.json> | takes <dir> | measure <style> | taken <topic>...'); process.exit(2); }
+  } else { console.error('usage: scriptdirector-check.mjs check|approve <script.json> | takes <dir> | measure <style> | taken <topic>... | catalog <style>'); process.exit(2); }
 }
