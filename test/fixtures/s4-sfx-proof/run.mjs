@@ -3,6 +3,7 @@ const OUT = path.resolve(process.argv[2]), TAG = process.argv[3] || 'after', FIL
 fs.mkdirSync(OUT, { recursive: true });
 const save = () => fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify(R, null, 1));
 const node = (name, args, ms) => { const t = Date.now(), r = spawnSync(process.execPath, args, { stdio: 'inherit', timeout: ms }); R.steps.push({ name, exit: r.status, signal: r.signal, s: +((Date.now() - t) / 1000).toFixed(1) }); save(); };
+if (!fs.existsSync('.env') && fs.existsSync(path.join(process.env.HOME, 'studio-reel-pro/.env'))) fs.symlinkSync(path.join(process.env.HOME, 'studio-reel-pro/.env'), '.env');
 spawnSync('tar', ['xzf', 'test/fixtures/s4-proof/city-bullring.tgz'], { stdio: 'inherit' });
 const SCRIPT = 'test/fixtures/s4-crowd/bulls-crew.json', S = JSON.parse(fs.readFileSync(SCRIPT, 'utf8'));
 node('oneline', ['styles/stick-man/tools/run/oneline.mjs', S.topic, '--format', 'ricksclips', '--script', SCRIPT, '--auto',
