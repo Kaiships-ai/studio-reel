@@ -63,10 +63,14 @@ export function readmeBlock(text = fs.readFileSync(README, 'utf8')) {
   return a < 0 || b < a ? null : text.slice(a + START.length, b).trim();
 }
 
+export function writeReadme() {
+  const text = fs.readFileSync(README, 'utf8');
+  if (readmeBlock(text) == null) throw new Error(`${README}: no ${START} ... ${END} markers`);
+  fs.writeFileSync(README, text.slice(0, text.indexOf(START) + START.length) + `\n${table()}\n` + text.slice(text.indexOf(END)));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv[2] !== 'readme') { console.error('usage: recipe.mjs readme'); process.exit(2); }
-  const text = fs.readFileSync(README, 'utf8');
-  if (readmeBlock(text) == null) { console.error(`${README}: no ${START} ... ${END} markers`); process.exit(2); }
-  fs.writeFileSync(README, text.slice(0, text.indexOf(START) + START.length) + `\n${table()}\n` + text.slice(text.indexOf(END)));
+  try { writeReadme(); } catch (e) { console.error(e.message); process.exit(2); }
   console.log(`wrote the recipe table into ${path.relative(process.cwd(), README)}`);
 }

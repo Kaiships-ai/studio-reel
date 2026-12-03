@@ -43,6 +43,13 @@ export function verdictOf(raw, key) {
   return { winner, new_wins: key[winner] === 'new', reasons, advisory: true, key };
 }
 
+export function sheet(a, b, file) {
+  const rows = [a, b].map((m, i) => { const r = `${file}.row${i}.jpg`; must(run('ffmpeg', rowArgs(m, duration(m), r), { capture: true }), 'contact row'); return r; });
+  must(run('ffmpeg', ['-y', '-v', 'error', '-i', rows[0], '-i', rows[1], '-filter_complex', 'vstack=inputs=2', '-q:v', '4', file], { capture: true }), 'contact sheet');
+  for (const r of rows) fs.rmSync(r, { force: true });
+  return file;
+}
+
 export async function abtest({ old, new: neu, out, seed, review = claudeJson }) {
   for (const f of [old, neu]) if (!fs.existsSync(f)) throw new Error(`missing ${f}`);
   fs.mkdirSync(out, { recursive: true });
@@ -51,9 +58,7 @@ export async function abtest({ old, new: neu, out, seed, review = claudeJson }) 
   const a = file[side.A], b = file[side.B];
   fs.writeFileSync(path.join(out, 'key.json'), JSON.stringify(key, null, 2) + '\n');
   must(run('ffmpeg', sbsArgs(a, b, path.join(out, 'sbs.mp4')), { capture: true }), 'side by side');
-  const rows = [a, b].map((m, i) => { const r = path.join(out, `.row${i}.jpg`); must(run('ffmpeg', rowArgs(m, duration(m), r), { capture: true }), 'contact row'); return r; });
-  must(run('ffmpeg', ['-y', '-v', 'error', '-i', rows[0], '-i', rows[1], '-filter_complex', 'vstack=inputs=2', '-q:v', '4', path.join(out, 'sheet.jpg')], { capture: true }), 'contact sheet');
-  for (const r of rows) fs.rmSync(r, { force: true });
+  sheet(a, b, path.join(out, 'sheet.jpg'));
   const jpg = fs.readFileSync(path.join(out, 'sheet.jpg')).toString('base64');
   const raw = await review([{ type: 'text', text: 'Which cut is better for a viewer at phone size, and why? Row A on top, row B below.' },
     { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpg } }], SYSTEM);
