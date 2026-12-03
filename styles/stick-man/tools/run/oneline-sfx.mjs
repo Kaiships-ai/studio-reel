@@ -5,8 +5,8 @@ import { feelingOf, emphasisOrMiddleWord } from './oneline-acting.mjs';
 const LIBRARY = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../sound/library.json');
 
 export const FX = {
-  dust: { kind: 'smoke', at: { sole: 'you', fwd: 0.4, up: 0.3 }, size: 0.45, count: 8, color: [0.82, 0.74, 0.62], life: 0.9, rise: 0.35, spread: 1.4 },
-  sparkle: { kind: 'sparks', at: { head: 'you', up: 0.2, side: 0.3, fwd: 0.15 }, n: 8, speed: 1.2, color: [1.0, 0.86, 0.4], life: 0.5 },
+  dust: { kind: 'smoke', at: { sole: 'you', side: 0.2, fwd: 0.1 }, size: 0.16, count: 6, color: [0.82, 0.74, 0.62], life: 0.7, rise: 0.15, spread: 1.6 },
+  sparkle: { kind: 'sparks', at: { head: 'you', up: 0.35, side: 0.45, fwd: 0.25 }, n: 10, speed: 1.0, color: [1.0, 0.86, 0.4], life: 0.6 },
 };
 
 export const VERB_CUES = [
