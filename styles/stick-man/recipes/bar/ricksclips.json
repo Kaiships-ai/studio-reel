@@ -1,0 +1,1458 @@
+{
+ "recipe": "ricksclips",
+ "recipe_sha": "4bc3de2934be8a32a15c3d48792968d47a79167442581b4110bc1f79f2cd0169",
+ "blind": true,
+ "script": {
+  "file": "styles/stick-man/recipes/bar/ricksclips.script.json",
+  "sha256": "485fd4143473e244ab94a3f19d4b9ecfa1bf33d0dd11807b20b11e129d4cebd8"
+ },
+ "renders": {
+  "v1": {
+   "file": "v1.mp4",
+   "sha256": "e8fa0ebb5d25697231f6552eaf687bf912dfca0ac79532fd56a49355cc702093"
+  },
+  "bare": {
+   "file": "bare.mp4",
+   "sha256": "a65e36eaa391b4f2322148e379d43c3e09899f26264aba8f1f600d25de3497fc"
+  },
+  "rick:HxqtHI62otM": {
+   "file": "ref-HxqtHI62otM.mp4",
+   "sha256": "4d34ddbfe88bd9f4d3bbf11a5d831d01f7a6c475cc33d2b4090b7c9924556657"
+  },
+  "rick:LC8hYwUZ-kU": {
+   "file": "ref-LC8hYwUZ-kU.mp4",
+   "sha256": "537d5901d4e9ed8357fbf029e4e1a71964de7e8197bdb9654224ed708f1f07f5"
+  },
+  "rick:VS1Z_Q-Klt8": {
+   "file": "ref-VS1Z_Q-Klt8.mp4",
+   "sha256": "7da9231373d2ffd970000c5389b6065eec5cdc57a59016dd655399a9e61db880"
+  }
+ },
+ "judge": {
+  "model": "sonnet",
+  "fresh_per_read": true,
+  "per_ordered_pair": 5,
+  "lost": 0,
+  "sheet": "abtest.mjs sheet(): 8 frames a row, row A on top"
+ },
+ "numbers": {
+  "v1_vs_rick": 0,
+  "bare_vs_rick": 0,
+  "v1_vs_bare": 0.4,
+  "control": {
+   "per_clip": {
+    "rick:HxqtHI62otM": 0,
+    "rick:LC8hYwUZ-kU": 0.5,
+    "rick:VS1Z_Q-Klt8": 1
+   },
+   "min": 0,
+   "max": 1
+  },
+  "picks_A": 0.54,
+  "reads": 100
+ },
+ "verdict": "candidate",
+ "why": "the rick-vs-rick control is 0-1, outside 0.4-0.6: the judge is not trustworthy",
+ "reads": [
+  {
+   "shown": [
+    "v1",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "Characters stay visible and are the focus in most frames, with clear expressions such as smug, angry, laughing and content. A spends several frames on a table side, a barrier wall and a box with no one in view.",
+    "Staging and shot variety are stronger, with close-ups, reflections through glass, wide shots of the cell block and an overhead-style pink room moment that makes you want to know what happens.",
+    "Light and colour are more deliberate. The cool blue-grey prison against the hot pink room gives clear contrast and mood, plus light shafts add depth. A's saturated reds and oranges get muddy and busy.",
+    "Places and props read as one coherent world (Pod C sign, tables, stopwatch, knitted scarf). A jumps between forest, hall and arcade rooftop with cluttered crates."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Characters act more clearly, with varied expressions and poses such as smug, laughing, annoyed and blissful knitting, so the story reads even without sound.",
+    "Shots are composed around the characters, who are large and easy to find. A has several frames with no character, just a counter, a barrier wall or a box.",
+    "Colour is purposeful: the cool grey-blue prison contrasts strongly with the pink cell, giving a clear visual idea and memorable beats.",
+    "The prison setting is consistent and detailed, with the Pod C sign, tiered cells, tables and a booth. A jumps between forest, casino and arcade rooftop with less coherence."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Characters are consistently framed and readable at phone size, with clear expressions such as smug, annoyed, laughing and content that carry the story.",
+    "The prison setting is cohesive and detailed (Pod C, cells, commissary, pink room), and the props like the stopwatch, knitting and tables read clearly.",
+    "Colour contrast between the cool grey-blue prison and the hot pink room creates strong visual beats and makes the story turns obvious.",
+    "Shot variety is high, with wide shots, close-ups, a reflection through glass, a dramatic cracked-wall moment and a point-of-view desk shot, which keeps interest up."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "B's characters act more expressively, with smug, angry, laughing and content faces and clear poses such as sitting at tables, knitting and holding a stopwatch.",
+    "B has more cohesive, deliberate lighting and colour: cool prison blues against a striking pink cell, with light shafts and depth.",
+    "B's shots are more varied and purposeful, including a reflection through glass, a dramatic cracked-wall moment, a framed window view and a close-up gag.",
+    "A wastes several frames on empty or obstructed views, such as a wooden podium filling the screen, a blank construction barrier twice and a box close-up with no character."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "Characters are expressive and act clearly, with smug, angry, laughing and deadpan faces, poses and interactions that tell the story",
+    "Light and colour are stronger: cool prison blues contrast with the vivid pink room, with light shafts and depth",
+    "Shot variety is purposeful, including wide shots, close-ups, a reflection through glass, a top-down window view and a prop gag with a stopwatch and knitting",
+    "The prison setting and props are consistent and detailed, giving a clear sense of place"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "v1"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "A has a consistent, cohesive prison setting with clear props such as the paint shop bench, pod tables, stopwatch and knitting, so each scene reads as a specific story beat.",
+    "A's lighting and colour are more purposeful: cool blue-grey for the cell block against hot pink for the special room, with light shafts adding depth and mood.",
+    "A's characters act more expressively and variedly, with smug, laughing and content faces and distinct poses like knitting and sitting at tables.",
+    "A's subjects are mostly well framed and large enough to read at phone size."
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "v1"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Light and colour are more deliberate: cool prison blues contrast with pink rooms, with light shafts and consistent shading that give depth.",
+    "Staging is clearer at phone size. Characters are usually large and centred, and each frame shows a readable situation such as the lunch table, the cracked pink room, the counter or the knitting with a stopwatch.",
+    "Acting is more varied, with smug, happy, closed-eye and sly expressions, group interactions and expressive poses. B mostly shows characters standing and facing the camera.",
+    "B has several weak or empty frames, including a blocking wooden pillar, two near-identical shots of a barrier with no character, and a close-up of a prop that is hard to read."
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "v1"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Light and colour are more deliberate: cool blue prison interiors contrast with pink memory and cell scenes, with light shafts and glows that give each beat its own mood.",
+    "Characters act more expressively, with smug, laughing, scheming and contented faces and varied poses, including knitting and group interaction at a table.",
+    "Framing is mostly clear at phone size, with the subject centred and readable. B has several frames dominated by a wooden block, barriers or a book, with no character in view.",
+    "Props and staging carry the story (paint shop bench, stopwatch, scarf, cracked wall, pink doorway), and the prison setting stays consistent."
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "v1"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Clearer storytelling: each frame has a readable subject and action, such as the paint shop, the mess table, the waiting reflection, the counter and the knitting with a stopwatch.",
+    "Consistent, deliberate light and colour: cool blue prison interiors with light shafts, contrasted with pink for key beats, so it reads well at phone size.",
+    "More expressive acting and staging: smug, happy and laughing faces, varied shot sizes, close-ups and a layered reflection effect.",
+    "Props and places support the story, including the Pod C sign, cell doors, cracked pink wall, scarf and timer."
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "v1"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Frames read clearly at phone size, with characters well framed and a clear focal point in nearly every shot",
+    "Light and colour are more deliberate: cool prison blues contrast with pink accent rooms, plus light shafts and glows that support the story",
+    "Acting is more varied, with smug, pleased, angry and relaxed expressions and poses, and props like the stopwatch, knitted scarf and cracked wall",
+    "Shot variety is purposeful, including close-ups, group shots, reflections and framing through windows"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "Varied locations (shop, cell block, pink cell, guard booth) give each beat a new image, while A repeats one house and street throughout",
+    "Stronger light and colour, with the pink cell contrasting against the cool blue prison and adding depth and mood",
+    "Several characters interacting with distinct expressions and actions, compared with A's single figure standing and changing faces",
+    "Richer props and sets such as the benches, signage, stopwatch, knitting and cracked wall make the story feel staged"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Varied locations such as the shop counter, prison pod, pink cell and guard booth give each beat a new picture, while A repeats one street and house throughout",
+    "Stronger light and colour, with pink against cool blue, light shafts and reflections, compared with A's flat, dim dusk palette",
+    "Several characters interact and act with props like trays, a stopwatch, knitting and a glass reflection; A has a single figure standing and changing faces",
+    "Camera angles and framing change a lot, including close-ups, wides and through-window shots, which keeps interest high; A mostly just zooms in and out"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Varied locations (shop, prison pod, pink cell, guard booth) with detailed props, compared with A's single repeated street and house",
+    "Stronger light and colour: shafts of light, glow and bold pink-versus-cool-blue contrast that marks story beats",
+    "Several characters interact and act through poses and expressions, while A has one character standing still and mostly changing its face",
+    "Dynamic framing with close-ups, reflections, wide shots and inserts such as the stopwatch keeps the viewer watching; A only zooms in and out"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "Varied locations (workshop, prison pod, pink cell, guard booth) keep each beat fresh, while A repeats one street and house throughout",
+    "Richer lighting and colour, with strong contrast between cool prison blues and hot pink that reads as deliberate mood",
+    "Several characters interact and act with clear expressions and poses, while A has a single figure mostly standing and facing the camera",
+    "Dynamic camera work with close-ups, reflections, over-the-counter and wide shots, compared with A's simple zooms in and out"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "Varied locations (shop room, prison pod, pink cell, guard booth) with detailed props, while A stays on one flat street with the same house",
+    "Dynamic shot choices such as close-ups, reflections, over-booth views and wide group shots, while A mostly alternates zooms on a single character",
+    "Stronger light and colour: light shafts, depth and a bold pink-versus-cool-blue contrast that makes story beats pop; A has flat, dull lighting",
+    "Several characters with distinct acting and interaction (guards, laughing inmate, smug expressions, knitting), while A has one lone figure with only face changes"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "bare"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (paint shop, prison pod, cells, office) with detailed props, while B repeats one house-and-street backdrop in every frame",
+    "Stronger light and colour: sun shafts, cool prison blues and bold pink accents, compared with B's flat, dull dusk palette",
+    "Dynamic staging with close-ups, reflections, multi-character shots and an overhead cracked-wall moment; B mostly just moves one character nearer or farther",
+    "More characters with distinct expressions and actions, such as smirking, laughing, knitting and waiting, which tell a story visually"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "bare"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (paint shop, prison pod, cell, pink room, booth) keep the eye engaged, while B repeats one house and street in every frame",
+    "Richer light and colour, with sun shafts, pink accent scenes and strong contrast, compared with B's flat, dull dusk palette",
+    "Multiple characters with distinct costumes, poses and interactions; B has a single figure standing and mostly changing facial expression",
+    "More inventive staging and props, such as the stopwatch, knitted scarf, cracked wall and see-through overlay, plus varied camera angles"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "bare"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (paint shop, cell block, desk, pink cell) with detailed props, while B repeats one flat house-and-street backdrop in every frame",
+    "Richer light and colour, with sun shafts, cool prison blues and bold pink accents that mark story beats; B is muted and flat",
+    "Multiple characters with distinct costumes, poses and interactions, compared with B's single character mostly standing still",
+    "Dynamic framing and effects (close-ups, reflections, cracks, stopwatch) keep the visuals changing; B only alternates between near and far shots"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "bare"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (paint shop, prison pod, pink cell, office window) with detailed props, while B repeats one house-and-road backdrop in every frame",
+    "Richer light and colour, with sun shafts, cool blue interiors and bold pink contrast that make story beats stand out; B is flat and muted",
+    "Several characters with distinct expressions, poses and interactions, compared with B's single character mostly standing still",
+    "Dynamic framing and visual ideas such as the reflection, cracked wall, stopwatch and knitted scarf invite continued watching"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "bare"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (paint shop, prison pod, pink cell, workbench) give each beat a fresh picture, while B repeats the same house-and-street backdrop throughout",
+    "Richer light and colour, with sun shafts, pink accent scenes and strong contrast, compared with B's flat, dull dusk palette",
+    "More characters and props (guards, tables, stopwatch, knitted scarf, cracks) with staged action and interaction",
+    "Dynamic camera angles and compositions keep attention; B mostly just moves closer to or farther from a single standing character"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "Shots are more varied and purposeful: a bullet close-up, a hero framing, a fall with a flying hat, a saloon table, a view through a round window and a moody blue interior.",
+    "The western setting is cohesive and detailed, with storefronts, signs, a porch, a poker table and props that clearly belong to one world.",
+    "Light and colour are stronger, moving from warm sunny streets to a dim saloon and a cool blue night room while staying readable.",
+    "The characters act more expressively, with moustached scowls, a surprised grin, a face-plant and reactions at the table. Their hats and outfits make them easy to tell apart."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Varied, clearly staged shots: close-ups, a bullet detail, a fall with a flying hat, a poker table and a view through a round window keep it visually interesting",
+    "Characters act more expressively, with moustaches, hats, shocked eyes and physical action that reads at phone size",
+    "Cohesive western setting with rich props and storefronts, plus strong light and colour shifts from sunny street to warm saloon to cool blue night",
+    "A has several frames where the view is blocked by a counter, barrier wall or box, leaving no character or focal point"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Shots are more varied and purposeful: a bullet close-up, a hat flying off during a fall, a poker table, a view through a round window and a moody blue interior",
+    "The western setting is consistent and detailed, with saloon fronts, signs, props and a desert street that read as one world",
+    "Light and colour are stronger, moving from bright midday sun to warm saloon light to cool blue night, and the characters stand out clearly against the backgrounds",
+    "Characters act more expressively, with moustached glares, a shocked grin, a faceplant and surprised stares at the table"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "Shots are framed around readable characters and clear actions: the bullet at the holster, the duel, the fall with the hat flying, the card table and the view through a round window. Row A spends several frames on a blank desk side, a construction barrier and a box.",
+    "The western setting is cohesive and detailed, with a saloon, shopfronts, a photo studio, a poker table and a blue night interior. Row A jumps between a forest, a casino floor and city rooftops with flatter, more cluttered props.",
+    "Light and colour are stronger. Warm desert sun, a clear blue sky, a candlelit interior and a moody blue night give each beat its own look and good contrast.",
+    "The characters act more expressively, with moustached scowls, a goofy grin, shocked eyes and a faceplant. Row A's faces are mostly static smiles or small figures lost in the background."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "Characters read clearly at phone size, with distinct hats, moustaches and expressive faces that show surprise, menace and a knockout",
+    "Shots are varied and well staged: a gun close-up with a bullet, a wide street shot, a fall with a flying hat, a saloon table and a porthole view",
+    "The western town, saloon and interiors form a rich, consistent world with detailed props",
+    "Light and colour are deliberate, with warm desert daylight, a cosy saloon and a moody blue night that each set a tone while keeping subjects clear"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "v1"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "A has a cohesive western setting with detailed storefronts, a saloon interior and strong depth, so each place feels designed",
+    "Lighting and colour are richer in A: warm desert sun, a moody saloon and a blue night interior give clear variety and atmosphere",
+    "A's framing is dynamic, with a bullet close-up, a hat flying off, a view through a round window and expressive reactions that suggest action and stakes",
+    "A's characters act more clearly, with squints, surprise, sweat and tongue-out faces, while B's mostly stand with neutral or smiling faces"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "v1"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Cinematic composition with varied shots: bullet close-up, a hit with a flying hat, saloon interior, a view through a round window and a moody blue night interior",
+    "Stronger light and colour, with depth of field, warm and cool contrast and clear mood shifts between scenes",
+    "Characters act more expressively, with squints, sweat, shocked faces, action poses and a knockdown",
+    "The Western town is a cohesive, detailed world with readable signs, props and storefronts"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "v1"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Strong, consistent western setting with detailed storefronts, saloon and photo shop that read as real places",
+    "Varied, cinematic shot choices (bullet close-up, face hit, porthole framing, moody blue interior) keep it visually interesting",
+    "Characters act clearly, with expressive brows, shock, sweat and physical action that read at phone size",
+    "Warm daylight, dusk interior and cool night lighting give distinct mood and good contrast"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "v1"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "A has a cohesive western setting with detailed storefronts, a saloon interior and a themed peephole shot, so the places and props feel designed and consistent.",
+    "Light and colour in A are stronger: warm sunny street, moody saloon and a cool blue night interior give clear contrast and atmosphere.",
+    "A's characters act more expressively, with squinting glares, shocked faces, sweat drops and a dynamic hit with a flying hat and bullet.",
+    "A uses varied, purposeful framing (close-up, action, point of view through a window) that reads well at phone size and builds curiosity."
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "v1"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "A's frames have clear staging and varied shot types, including a bullet close-up, a face hit with a flying hat, a view through a round window and a moody blue night interior, so the story keeps pulling you forward.",
+    "A has richer light and colour, with warm dusty daylight, a lamplit saloon and cool blue shadows, plus depth of field that separates characters from the background.",
+    "A's characters act more, with squints, sweat drops, a tongue-out goofy face and walking poses. B's faces are mostly neutral or smiling and stand still.",
+    "A's western town is a cohesive, detailed setting with readable signs, storefronts and props such as cards, chips and a phone."
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "B has varied, detailed settings (western street, saloon, interior seen through eyes) while A repeats one flat street with a purple house in every frame",
+    "B uses richer light and colour, with bright daytime, warm saloon and moody blue scenes; A is dull and unchanging",
+    "B has dynamic staging and camera angles, such as a bullet close-up, a fall with a flying hat and a point-of-view through a window, whereas A mostly just zooms in and out on one character",
+    "B has several characters with expressive reactions and props like guns, cards and a phone; A relies on a single figure, though its sad close-up reads well"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Varied shots and camera angles (bullet close-up, street duel, saloon table, view through eyes) keep attention, while A repeats the same framing in front of one house",
+    "Richer western setting with detailed buildings, signs, interiors and props; A has a plain, sparse suburban backdrop",
+    "Stronger light and colour, with bright desert day, warm saloon and cool blue interior giving clear mood shifts",
+    "Several characters with expressive poses and action; A has a single character mostly standing still with only face changes"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Varied locations (western street, saloon, interior with round windows, blue night room) with detailed props, while A repeats one flat suburban backdrop",
+    "Richer light and colour: bright desert sun, warm saloon lamps and a moody blue scene, compared with A's dull, muted dusk",
+    "Dynamic staging and camera angles, including a bullet close-up, a knockdown, over-table and through-window shots; A mostly just cuts between zoom levels on one standing character",
+    "Several characters with expressive faces and physical action, whereas A has a single figure with little body acting despite a nice teary close-up"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "Varied western settings (street, saloon, card table, an interior seen through eyes) keep every frame fresh, while A repeats one purple house and road throughout",
+    "Richer light and colour, with warm sunlit desert, a moody saloon and a deep blue interior, against A's flat, dull dusk palette",
+    "Dynamic staging with close-ups, a flying bullet, a falling character, depth of field and unusual viewpoints; A mostly just zooms in and out on one standing figure",
+    "Several characters with expressive poses and reactions create a sense of story; A has a single character whose acting is mainly facial changes, though its tearful close-up reads well"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "B has varied locations (western street, saloon, interior eye-window room, night scene), while A repeats one purple house and road in every frame",
+    "B has richer light and colour, with bright desert daylight, warm saloon tones and moody blue night; A is flat and dull",
+    "B shows action and staging such as a bullet close-up, a fallen character, flying hat and reaction faces; A is mostly one character standing and changing expression",
+    "B uses dynamic camera angles and depth of field that keep viewers curious; A only alternates between wide and closer shots"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "bare"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "Varied shots and angles (close-ups, action, wide, interior, spyglass view, night) keep the eye engaged, while B repeats almost the same static framing of one character in front of one house.",
+    "Richer, detailed places and props: western street, saloon table with cards and phone, signs, guns, bullet. B has a plain house, road and sidewalk.",
+    "Stronger light and colour, with warm desert sun, a moody saloon and a blue night interior. B has flat, dull lighting throughout.",
+    "Livelier characters and acting, with dynamic poses, a fall with a flying hat, interactions between several characters and exaggerated faces. B's single character mostly stands still and changes only its expression."
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "bare"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Varied shots and angles (close-ups, action, wide street, saloon interior, porthole view, night room) keep the eye engaged, while B repeats almost the same framing in front of one house",
+    "Richer light and colour, with warm desert, saloon lamplight and moody blue night, compared with B's flat, dull dusk palette",
+    "Detailed western town with signs, props, cards and depth of field creates a convincing place, while B has a bare street and plain boxy houses",
+    "A shows clear action and several characters with distinct expressions; B is mostly one character standing and changing faces"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "bare"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Varied shots and angles (close-ups, action, wide street, saloon interior, inside-the-head view) keep attention, while B repeats nearly the same framing of one character in front of one house.",
+    "Richer light and colour: bright western daylight, warm saloon and cool blue night interior, compared with B's flat, dull dusk palette.",
+    "Detailed, themed sets and props (storefronts, signs, cards, chips, guns, bullet) make a believable world; B's street and houses are sparse and generic.",
+    "Multiple characters with distinct costumes, expressions and physical action tell a visual story; B has a single character with only small changes in face and distance."
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "bare"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Varied shots and angles (close-up gun and bullet, slapstick fall, wide street, saloon table, surreal eye windows) give constant visual interest, while B repeats one framing of one character in front of one house",
+    "Richer western setting with detailed buildings, signs and props, compared with B's flat, sparse suburban backdrop",
+    "Stronger light and colour: warm desert sun, moody saloon and blue night interior, against B's muted, unchanging dusk",
+    "More expressive acting and action, with multiple characters interacting; B mostly stands still and changes only its face and distance"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "bare"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (western street, saloon table, a surreal interior, a night room) give each beat something new, while B repeats one flat suburban street in every frame.",
+    "Light and colour are richer, with warm desert sun, cast shadows, a moody saloon and a blue night scene. B has dull, even lighting and muted flat colours.",
+    "A's staging is dynamic, with close-ups, a bullet, a flying hat, a fall and a view through a round window. B mostly just moves the same character nearer or farther.",
+    "A's characters act with props and interact with each other. B has one character standing front-on, with changes mostly limited to facial expression."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "Richer lighting and colour, with clear day, night and sunset moods and good depth",
+    "Strong, distinctive props such as the bronze vessel with dragon heads, the frogs and the interior mechanism, which make you curious",
+    "Settings like the castle gate, moonlit street and hall are detailed and cohesive",
+    "Subjects are mostly centred and large, so they read well at phone size"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Light and colour are richer, with depth and mood shifting across day, night and sunset, while A is flat and oversaturated indoors.",
+    "Every frame in B has a clear subject, such as the dragon-headed vessel, the metal frog, the castle gate or the cutaway interior. A has frames filled by a counter, a blank barrier or a box.",
+    "A's camera often seems blocked or misframed, and two near-identical wall shots stall the story.",
+    "B's characters show distinct expressions and sit well in detailed sets. A's stick figures mostly stand and stare."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Richer lighting and colour, with clear moods across day, moonlit night, interior and sunset",
+    "Detailed, distinctive props such as the bronze vessel, dragon heads, frogs and the inner mechanism, which make you curious to keep watching",
+    "Strong, varied compositions, including close-ups, a wide castle gate and a top-down interior, that read well at phone size",
+    "Characters show clear expressions and sit well within polished sets"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "Richer lighting and colour, with distinct day, night, sunset and interior moods that look polished and cinematic",
+    "Detailed, dimensional props such as the bronze vessel, dragon heads, frogs and castle give a clear visual subject in nearly every frame",
+    "Compositions are mostly centred and readable at phone size, with striking close-ups and a top-down interior shot that add variety and curiosity",
+    "The character shows distinct expressions and stays well framed against the backgrounds"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "B has richer lighting and colour, with dimensional props such as the bronze dragon-headed vessel and metal frog, and distinct day, night and sunset moods.",
+    "B's framing keeps a clear subject in nearly every frame. A has several frames filled by a blank wall, a table side or a box, with no character or focal point.",
+    "B's close-ups (the frog catching the golden ball, the top-down view inside the vessel) are striking and readable at phone size and create curiosity.",
+    "B's characters show varied expressions and sit well in detailed castle and courtyard settings. A's stick figures mostly stand and smile or frown, and the camera seems to lose them."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "v1"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "Richer lighting and colour: warm interior, bright castle gate, moonlit night and sunset each read as a distinct mood",
+    "Striking, detailed props such as the bronze vessel with dragon heads, the metal frogs and the golden ball give a clear visual hook",
+    "Varied shot scales, including close-ups, wides and a top-down interior view, keep the sequence moving and inviting",
+    "The main character has expressive faces and a consistent costume that fits the setting"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "v1"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Richer lighting and colour, with distinct moods for the throne hall, sunlit gate, moonlit night and sunset, while B stays flatter and more uniform",
+    "The central prop (a bronze vessel with dragon heads and frogs) is detailed and consistent, and the close-ups of the frog and ball and the interior view add visual intrigue",
+    "Strong compositions with a clear subject in nearly every frame that reads well at phone size",
+    "Characters show readable expressions, such as smug, shocked and worried, that fit the scenes"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "v1"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Cinematic lighting and cohesive colour across the throne room, city gate, moonlit night and sunset scenes give each shot mood and depth",
+    "Distinctive, detailed props (the bronze vessel with dragon heads, the frogs, the golden ball, the interior mechanism) create curiosity and make me want to keep watching",
+    "Shot variety is strong, with close-ups, wide shots and a top-down view, and each has a clear focal point at phone size",
+    "Characters have readable expressions such as smug, shocked and worried, and they sit well in their settings"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "v1"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Richer lighting and colour: warm interiors, moonlit blue night and golden sunset give each scene a distinct mood, while B looks flatter with repetitive saturated reds",
+    "Detailed, consistent props and places (the bronze vessel with dragon heads, frogs and golden ball, castle gate, cutaway of the mechanism) build a clear and intriguing story",
+    "Varied shot design with close-ups, wide shots and a top-down interior keeps visual interest high",
+    "Frames read clearly at phone size with strong focal subjects; B has frames blocked by a wooden post, a blank barrier wall or a tiny distant character"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "v1"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Cinematic lighting with distinct day, night and sunset moods gives depth and colour contrast, while B is flatter and dominated by saturated red and orange.",
+    "Striking props such as the metal vessel with golden dragon heads, the frog with a gold ball and the top-down interior view create curiosity and a clear visual hook.",
+    "Shot variety is strong, with close-ups, wide castle views and overheads, and the subject stays centred and readable at phone size.",
+    "B has weak frames where a wooden block, barrier walls or a book fill the screen with no clear subject, and some views look like camera clipping."
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "Much richer picture: detailed 3D castle, throne hall, night scenes and a sunset, while A repeats one flat house-and-street backdrop",
+    "Light and colour vary with mood and time (warm hall, bright day, moonlit blue, golden dusk); A stays dull and uniform",
+    "Strong, varied shots (frog close-up, top-down interior of the device, wide city gate) keep the eye moving; A mostly just zooms in and out on one character",
+    "Distinctive props, such as the bronze vessel with dragon heads and frogs, give a clear story hook that invites continued watching"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Rich, varied settings (castle gate, night city, throne hall, interior of the device) compared with A's single repeated house-and-street backdrop",
+    "Stronger light and colour, with warm sunset, moonlit blues and golden highlights, while A is flat and muted",
+    "Varied shot design, including close-ups, a top-down view and wide shots, keeps the eye engaged; A mostly alternates near and far views of one character",
+    "Detailed props such as the bronze vessel, dragon heads and frogs give a clear visual hook and sense of story"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Richer picture: detailed castle, hall, night and sunset settings with depth, while A repeats one flat house and street backdrop",
+    "Light and colour change with each scene (warm interior, bright day, blue moonlit night, golden sunset), whereas A stays in the same dull dusk throughout",
+    "Shot variety is strong, with close-ups of the frog and dragon heads, a top-down interior view and wide establishing shots, so each frame offers something new",
+    "Props such as the bronze vessel, dragon heads, frogs and golden ball are tactile and intriguing and create curiosity to keep watching"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "Varied, detailed settings (throne hall, castle gate, moonlit night, sunset meadow, inside the vessel) against A's single repeated street with a purple house",
+    "Richer light and colour, with distinct warm, cool and golden moods, where A stays flat and unchanging",
+    "Dynamic shot variety, including close-ups of props, wide shots and a top-down interior, which keeps the eye interested; A mostly alternates near and far framings of one standing character",
+    "Striking, specific props such as the bronze dragon-head vessel and the frog catching a golden ball suggest a story worth following"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "Settings are far richer and more varied: castle hall, city gate, moonlit night, an overhead interior of the device and a sunset meadow. A repeats one purple house and empty road in every frame.",
+    "Light and colour change with mood and time of day, with depth and glow. A has flat, unchanging dusk lighting and large areas of dull grey road.",
+    "Distinctive props such as the bronze vessel with dragon heads, the frogs and the golden ball are shown in close-ups that invite curiosity.",
+    "Camera work varies between close-ups, wides and top-down shots, so each beat looks new. A mostly alternates near and far views of the same standing figure."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "bare"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "Varied shot design, with close-ups, wide shots, a top-down view and an arrival through the gate, while B repeats almost the same static street framing",
+    "Richer light and colour across warm interior, daylight, moonlit night and sunset scenes; B is flat and dull",
+    "Detailed places and props such as the castle, the bronze vessel with dragon heads and the frogs make a clear, intriguing world; B has only a plain house and road",
+    "Characters sit in staged situations with distinct expressions; B's lone figure mostly stands facing the camera, though its faces read well in close-up"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "bare"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Varied, richly built places (throne hall, castle gate, moonlit road, sunset meadow) against B's single repeated street and house",
+    "Stronger light and colour, with clear shifts between warm day, blue night and golden dusk",
+    "Dynamic shot variety, including close-ups of the frog and golden ball, a top-down view inside the vessel and wide establishing shots; B mostly repeats one framing",
+    "Detailed props such as the dragon-headed urn and metal frogs create curiosity and a reason to keep watching"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "bare"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (throne hall, city gate, moonlit castle, device interior, sunset meadow) keep each beat fresh, while B repeats one static street and house.",
+    "Richer light and colour, with warm daylight, blue night and orange sunset moods; B is flat and unchanging.",
+    "Dynamic camera work with close-ups, top-down and wide shots; B mostly just moves the same character nearer or farther.",
+    "Detailed props such as the bronze vessel, golden dragon heads and frogs with a ball create curiosity and a reason to keep watching."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "bare"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Richer, detailed settings (throne hall, castle gate, moonlit road, sunset meadow) compared with B's single repeated street and house",
+    "Strong light and colour shifts between interior, day, night and sunset give each beat its own mood, while B stays flat and unchanged",
+    "Varied shot design, with close-ups of the dragon heads and the frog holding a golden ball, a top-down view inside the vessel and wide shots, creates curiosity to keep watching",
+    "Distinctive props such as the bronze vessel, frogs and pendulum mechanism are well modelled and tell a visual story"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "bare"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Settings are far richer: throne hall, castle gate, moonlit night, mechanism interior and sunset garden, while B repeats one flat street with a purple house.",
+    "Lighting and colour shift with mood and time of day (warm gold, blue night, orange sunset). B's light is flat and unchanging.",
+    "Shot variety is strong, with close-ups of the frog and dragon heads, a top-down interior and wide establishing views. B mostly changes only the character's distance from the camera.",
+    "Detailed props such as the bronze vessel, dragon heads, frogs and golden ball create curiosity and make you want to keep watching."
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "Warm western palette with blue sky, sandy streets and moody saloon and night interiors gives stronger light and colour contrast than A's washed-out grey-teal and flat pink",
+    "Characters are more distinct and expressive, with hats, moustaches and costumes that read instantly at phone size",
+    "Locations and props are richer and more varied: street storefronts, porch, poker table, round window, holster and bullet",
+    "Shot variety is more cinematic, including a bullet close-up, a low-angle fall, depth of field and a framed view through a window"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Richer light and colour: warm desert sun, blue sky, a candlelit saloon and a cool blue night interior give each beat its own mood, while A relies on flat grey-teal and washed pink",
+    "Characters act more clearly, with distinct hats, moustaches, outfits and expressions that are easy to tell apart at phone size",
+    "Places and props feel more detailed and lived-in, including storefronts, the porch, the poker table, the holster and the bullet",
+    "More dynamic framing, such as the holster close-up, the fall in the dust, the porthole view and the eyes-as-windows shot, which makes me want to keep watching"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Richer, warmer light and colour: blue sky, sandy street, saloon interior and a moody blue night shot give clear variety, while A leans on flat grey-teal and pink",
+    "Western setting and props are more detailed and distinctive: storefronts, hats, holsters, poker table and framed window views",
+    "Characters read better at phone size, with hats, moustaches and costumes that tell them apart and give more expressive faces",
+    "More dynamic staging, including a bullet close-up, a fall with a flying hat, depth of field and a view through a round window, which makes me want to keep watching"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "Warmer, richer light and colour: blue sky, sandy street, saloon interior and a blue night scene give clear variety and depth, while A leans on flat grey-teal and washed pink",
+    "Characters read better at phone size, with distinct hats, moustaches, costumes and clearer expressions",
+    "The Western town, saloon table and storefronts feel like detailed, cohesive places with good props",
+    "More dynamic framing, including a bullet close-up, a low-angle fall, a view through a round window and depth of field, which makes it more tempting to keep watching"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "Warm western light, blue sky and dusk interiors give richer, more varied colour than the washed-out grey and pink prison",
+    "Locations such as the street, saloon, photo shop, porch and binocular view are detailed and distinct, with depth of field that separates characters from the background",
+    "Characters read clearly at phone size, with hats, moustaches and costumes that tell them apart and expressive faces",
+    "Dynamic framing (bullet close-up, low-angle fall, view through a round window, eyes-as-windows shot) makes each beat more inviting to keep watching"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "Richer, warmer light and colour: blue sky, sandy street, saloon interior and a blue night scene give strong contrast and variety, while B is mostly washed-out grey-blue with pink.",
+    "More cinematic framing, with close-ups, a bullet in flight, a view through a round window and depth of field, so the action stays dynamic.",
+    "The western town and its props (signs, cards, chips, hats, guns) feel detailed and cohesive, giving a clear sense of place.",
+    "Characters read well at phone size, with distinct hats, outfits and expressive faces such as the sweating card players and the tongue-out weirdo."
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Richer, warmer colour and strong light: blue sky, sandy street and night interiors give each scene its own mood, while B leans on flat grey-teal and washed pink",
+    "More varied, dynamic shots, including a bullet close-up, a hat flying off, a spyglass-style framing and a moody blue room",
+    "Western town sets and props (storefronts, saloon, poker table, signs) are detailed and instantly readable",
+    "Characters have clear expressions and distinct costumes such as hats, moustaches and vests that stand out at phone size"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Richer, warmer colour and light: sunny western street, saloon interior and a moody blue night give each beat its own look, while B stays mostly flat grey-blue with a pink room",
+    "More varied and cinematic staging, including a flying bullet, a hat knocked off, a view through a round window and big reaction close-ups",
+    "Characters read clearly with distinct hats, moustaches and expressions that stand out against the backgrounds at phone size",
+    "The western sets are detailed and cohesive, with depth of field that separates the subjects; B's wide prison shots make figures small and washed out"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Richer, warmer light and colour with strong contrast between the sunny western street, the saloon interior and the blue night scene, while B leans on washed-out grey-blue and flat pink",
+    "More varied and detailed places and props (storefronts, saloon table, cards, round window, gun and bullet) that build a convincing world",
+    "Dynamic staging with close-ups, depth of field, flying hat and impact action, so there is more reason to keep watching",
+    "Characters read clearly at phone size with distinct hats, moustaches and expressions against simpler backgrounds"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Richer light and colour: warm desert, saloon interior and moody blue night give each scene a distinct look, while B leans on flat grey-teal and pink.",
+    "More varied and cinematic shots, including a bullet close-up, a flying hat, a framed view through a round window and depth-of-field street views, which keep the eye moving.",
+    "Western places and props are detailed and cohesive (storefronts, signs, cards, chips, guns, hats), giving a strong sense of world.",
+    "Characters have clear expressive faces and dynamic action such as the fall, the shocked gamblers and the goofy tongue-out look."
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "Richer light and colour, with warm sunset, moonlit blue night and gold interior; A leans on flat grey-teal and pink",
+    "Places and props are more detailed and dimensional: castle gate, street, bronze seismoscope with dragon heads, frogs, mechanism cutaway",
+    "Varied shot scale and angles, including a close-up of the frog catching the ball, a top-down interior view and wide establishing shots, keep it visually fresh",
+    "Subjects read clearly at phone size, with a strong focal object in most frames"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Richer picture: textured 3D-style sets such as the throne hall, castle gate, moonlit road and sunset meadow, with real depth and material detail",
+    "Stronger light and colour variety across scenes (warm interior, bright day, blue night, golden dusk), while A mostly repeats a flat grey-blue prison and pink room",
+    "Striking, readable hero props like the bronze dragon vessel, the frog with a gold ball and the top-down view inside the device, which create curiosity to keep watching",
+    "Varied shot design with close-ups, wides and overhead angles keeps the visual rhythm fresh"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Richer light and colour, moving from warm throne hall to sunny gate, moonlit night and sunset, with clear mood in each",
+    "Detailed props and places (bronze vessel with dragon heads, frogs, castle, interior mechanism) have depth and a polished 3D look",
+    "More varied shot design: close-ups, wide shots and a top-down interior keep the eye interested",
+    "Strong focal subjects read clearly at phone size, though a few night frames are busier"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "Richer light and colour: warm sunset, moonlit blue night and gilded interior give each scene a distinct mood, while A repeats flat grey-blue and pink prison rooms",
+    "Props and places are more detailed and dimensional, including the bronze seismoscope with dragon heads, the frog with a ball in its mouth, the castle gate and the cutaway mechanism",
+    "Shot variety is stronger, with wide establishing views, tight close-ups and a top-down interior that hold curiosity",
+    "Focal subjects read clearly at phone size, whereas A has a confusing overlapping reflection frame and a dark, cluttered window shot"
+   ]
+  },
+  {
+   "shown": [
+    "rick:HxqtHI62otM",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "Richer lighting and colour: warm sunset, moonlit blue night and golden interiors give each frame depth and mood, while A relies on flat grey-blue and pink washes.",
+    "Props and places are more detailed and distinctive, including the dragon-headed vessel, the frog with a golden ball, the castle gate and the overhead mechanism view.",
+    "Shot variety is stronger, with close-ups, wide establishing shots and a top-down interior that make you want to see what happens next.",
+    "The main subjects are large, centred and well separated from their backgrounds, so most frames read quickly on a phone."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "Richer light and colour: warm throne room, moonlit blue night and golden sunset give each beat a distinct mood, while B leans on flat grey-teal and pink.",
+    "Props and places are more detailed and dimensional, especially the bronze vessel with dragon heads, the frogs, the castle gate and the interior mechanism shot.",
+    "More cinematic framing, with close-ups, top-down views and wide shots that stay clear at phone size and build curiosity.",
+    "B has expressive characters and readable gags, but its sets are plainer, and some frames (glass reflection, pink cell burst, dark office) are muddier or cluttered."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Richer lighting and colour: warm throne hall, sunny castle gate, moonlit blue night and sunset give each beat its own mood and depth.",
+    "Props are far more detailed and tactile, with the bronze vessel, golden dragon heads, metal frogs and golden ball, plus a striking top-down view of the mechanism.",
+    "Shot variety is strong, mixing close-ups, wide establishing views and overhead angles, so it keeps drawing the eye.",
+    "The subject stays large and centred in most frames and reads well at phone size, with high contrast behind the captions."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Richer light and colour: the warm throne hall, moonlit blue night and golden sunset give each scene its own mood, while B relies on flat grey-blue and pink.",
+    "Props and places are more detailed and tactile, such as the bronze vessel with dragon heads, the metal frogs holding a gold ball, the castle gate and the interior mechanism shot.",
+    "Camera work is more varied and cinematic, with close-ups, a top-down cutaway and wide establishing shots that make you want to see what happens next.",
+    "The central object reads instantly at phone size and creates curiosity. Several of B's frames are cluttered, hazy or dark, with small figures."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Richer light and colour: warm throne room, moonlit blue night and golden sunset give each scene its own mood, while B mostly uses flat grey-blue prison tones broken up by pink.",
+    "Props and places are more detailed and dimensional, including the bronze vessel with dragon heads, the frogs catching a gold ball, the castle gate and the interior mechanism shot.",
+    "Stronger camera variety, with close-ups, a top-down view inside the device and wide establishing shots that keep the visuals fresh.",
+    "The main subjects are large, centred and high in contrast, so most frames read quickly at phone size. Several of B's frames are busy or washed out, such as the glass reflection and the distant figures."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:HxqtHI62otM"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Richer lighting and colour: warm throne room, moonlit night and sunset field give each beat a distinct mood, while B leans on flat grey-blue and pink interiors",
+    "More detailed and dimensional props and places, such as the bronze vessel with dragon heads, the frog catching a gold ball, the castle gate and the cutaway interior",
+    "Strong, varied framing with close-ups, wide shots and a top-down mechanism view that keeps curiosity up",
+    "Main subjects are large and high-contrast, so most frames read clearly at phone size; B has several small or cluttered frames, including a murky glass reflection and a dim window shot"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 0,
+   "winner": "B",
+   "reasons": [
+    "Richer, more dimensional sets: castle gate, throne hall, moonlit city and the bronze device have depth and texture that go beyond the flatter western street",
+    "Stronger light and colour variety across warm interior, bright day, blue moonlight and sunset, with each mood distinct",
+    "Striking hero props such as the dragon-headed vessel, the metal frog with its golden ball and the top-down interior mechanism make a clear curiosity hook that keeps you watching",
+    "Captions and subjects mostly read well at phone size, with bold central compositions"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 1,
+   "winner": "B",
+   "reasons": [
+    "Richer 3D-style sets with more depth and material detail: castle gate, throne hall, moonlit garden and the bronze vessel with dragon heads and frogs.",
+    "Light and colour vary clearly between warm interior, bright day, blue night and sunset, with polished shading and glow.",
+    "Strong, distinctive props and close-ups, such as the frog catching the golden ball and the top-down view of the mechanism, create curiosity to keep watching.",
+    "A has clear western staging and expressive characters, but its sets are flatter, some frames are cluttered or confusing (the first close-up, the dark window-eyes room), and it feels less visually striking."
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "Richer, more dimensional sets: castle gate, throne hall, bronze vessel and moonlit landscape feel crafted and varied",
+    "Stronger lighting and colour range, with warm sunset, cool moonlight and metallic interiors giving each beat its own mood",
+    "Distinctive props such as the dragon heads, frogs, golden ball and overhead mechanism view create curiosity that keeps you watching",
+    "A has clearer, more expressive character gags and a consistent western town, but its sets are flatter and some frames, like the dark blue room and the cropped gun close-up, read weakly at phone size"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 3,
+   "winner": "B",
+   "reasons": [
+    "Richer, more dimensional props and places: the bronze dragon-headed vessel, metal frogs, castle gate and cutaway interior look crafted and distinct",
+    "Stronger light and colour variety across warm interior, bright day, moonlit blue night and pink sunset, with good depth",
+    "Striking close-ups and a top-down mechanism shot add visual curiosity that makes you want to see what happens next",
+    "A has lively western staging and expressive faces, but its flatter characters and thin stick limbs get lost against busy backgrounds, and some frames are dim or hard to parse at phone size"
+   ]
+  },
+  {
+   "shown": [
+    "rick:LC8hYwUZ-kU",
+    "rick:VS1Z_Q-Klt8"
+   ],
+   "judge": 4,
+   "winner": "B",
+   "reasons": [
+    "Richer, more dimensional places and props: the stone castle gate, the bronze vessel with dragon heads and frogs, and the top-down interior view all look detailed and crafted.",
+    "Light and colour vary more and with more intent: warm hall, bright daytime road, moonlit blue night and pink sunset, each with depth and atmosphere.",
+    "Strong visual hook in the unusual object (dragon heads, frogs, golden ball), with close-ups and wide shots that build curiosity about what happens next.",
+    "A has clearer character acting and gags, with expressive faces, a bullet and a hat flying, but its sets are flatter and some frames, such as the gun-rig close-up and the dark blue room, are hard to read at phone size."
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "Richer, more varied lighting: warm throne hall, bright castle gate, moonlit blue night and golden sunset each give a distinct mood",
+    "Detailed props with a strong visual hook, including the golden dragon heads, the bronze vessel, the frog catching a ball and the top-down interior mechanism, which make you want to know what happens next",
+    "Varied shot design with close-ups, wide shots and an overhead view keeps the eye moving",
+    "B has a clear, charming western setting and readable character expressions, but its frames feel more repetitive and flat"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "Richer, more cinematic lighting and colour, with warm interiors, moonlit blue night and a golden sunset that give each beat its own mood",
+    "Detailed places and props, including the castle gate, bronze vessel with dragon heads, frog with a gold ball and cutaway interior, feel crafted and intriguing",
+    "Varied shot scales and angles (close-up, wide, top-down) build curiosity about the mechanism and keep the scroll paused",
+    "Subjects are mostly large and centred, and captions read clearly at phone size"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "Richer light and colour: warm palace interior, bright castle gate, moonlit blue night and sunset give each beat its own mood",
+    "The dragon-and-frog vessel is a striking, detailed prop, and the close-ups of the frog catching the gold ball and the cutaway interior create curiosity",
+    "Strong shot variety, from wide establishing views to tight inserts and top-down angles, keeps the eye moving",
+    "Places such as the castle, city road and garden feel layered and crafted, while B's western street and saloon look flatter and more repetitive"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Richer, more layered environments (throne hall, castle gate, moonlit meadow, sunset field) with real depth and detail",
+    "Stronger and more varied light and colour: warm interiors, bright day, blue night and golden dusk each set a clear mood",
+    "The bronze vessel with dragon heads and metal frogs is an intriguing, tactile prop that invites you to keep watching",
+    "Shot variety is high, with close-ups, a wide establishing shot and a top-down view inside the device, and most frames still read clearly at phone size"
+   ]
+  },
+  {
+   "shown": [
+    "rick:VS1Z_Q-Klt8",
+    "rick:LC8hYwUZ-kU"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Richer, more detailed sets: throne hall, castle gate, moonlit grounds and sunset garden feel fully dressed and distinct",
+    "Stronger light and colour, with warm interior, day, night and sunset moods that clearly separate the beats",
+    "A striking central prop (the bronze vessel with dragon heads and frogs), shown in close-ups, a top-down interior cutaway and wide shots that spark curiosity",
+    "Varied camera angles and scale keep each frame fresh and mostly readable at phone size"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "bare"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "Much richer places: forest with fence, a tiled hall and a neon city arcade, while B stays on the same street and purple house throughout",
+    "Warmer, more varied light and colour with more depth, compared with B's flat, dull grey road and sky",
+    "Several characters and props give a sense of a story unfolding, while B shows a lone figure moving nearer and farther",
+    "A has clear weaknesses: frames blocked by a table or box and wall shots with no characters, which hurt readability at phone size"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "bare"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "A has varied places (forest fence, casino-like hall, arcade street, city rooftop floor), so the picture keeps changing and invites continued watching. B repeats the same house-and-road backdrop in every frame.",
+    "A has richer light and colour, with warm sunset, neon and patterned floors. B is flat, muted and grey.",
+    "A includes several characters and detailed props such as fences, crates, barriers and signs. B has a single character on an almost empty set.",
+    "B is clearer at phone size and has more readable facial acting (smile, frown, tears). A has some weak frames where the camera is blocked by a table, wall or box with no character visible."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "bare"
+   ],
+   "judge": 2,
+   "winner": "B",
+   "reasons": [
+    "The character is visible and centred in every frame, so each shot reads instantly at phone size.",
+    "The acting is clearer: smile, frown, surprise, flat stare and a teary close-up give a readable emotional arc.",
+    "A has richer places, colour and lighting, but about half its frames show a table base, a barrier wall or a box with no character, which looks like the camera is blocked or lost.",
+    "A's busy backgrounds and jumps between forest, hall and city make the story harder to follow."
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "bare"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (forest park, castle-like hall, construction street with arcade, rooftop plaza) keep the eye interested, while B repeats the same house and road in every frame",
+    "Richer colour and lighting with warm and neon moods, compared with B's flat, dull grey-purple palette",
+    "Several characters and more detailed props give a sense of a story happening",
+    "Varied camera angles and shot sizes make it more likely to hold a viewer"
+   ]
+  },
+  {
+   "shown": [
+    "v1",
+    "bare"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "Varied locations (forest farm, ornate hall, arcade street, rooftop plaza) with rich props, while B repeats one flat house-and-road backdrop",
+    "Warmer, more saturated light and colour with more depth and atmosphere",
+    "Several characters appear and interact, giving a sense of a story world; B has a lone character",
+    "Camera angles and shot types change often, which better holds attention"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "v1"
+   ],
+   "judge": 0,
+   "winner": "A",
+   "reasons": [
+    "The character is visible and centred in every frame, so each one reads instantly at phone size",
+    "The acting is easy to follow, with expressions moving from smiling to worried, surprised, thoughtful and tearful, and a final close-up that gives an emotional payoff",
+    "Shot sizes alternate between wide and closer views in a controlled way, and captions sit cleanly against the plain road",
+    "B has richer colour, lighting and more varied places, but several frames are blocked by a wooden post, a barrier wall or a large prop, with no character visible"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "v1"
+   ],
+   "judge": 1,
+   "winner": "A",
+   "reasons": [
+    "The character stays clearly visible and centred in every frame, so it reads well at phone size",
+    "Acting is readable: the face moves from happy to worried to surprised to tearful, with a strong close-up payoff",
+    "Framing varies between wide, medium and close shots in a way that feels deliberate and supports the narration",
+    "B has richer colour and more varied sets, but several frames are blocked by a wooden pillar, a barrier wall or a prop, with no character visible"
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "v1"
+   ],
+   "judge": 2,
+   "winner": "A",
+   "reasons": [
+    "The character is visible and centred in every frame, so each shot reads at phone size. B loses the character in several frames.",
+    "B's camera is often blocked by a wooden pillar, a barrier wall or a book-like prop, so those shots look like framing errors.",
+    "A's acting is easy to follow, moving from a smile to worry, surprise, thought and a tearful close-up that works as a payoff.",
+    "A's captions sit on clean road or pavement and stay legible. Some of B's overlap characters and busy detail."
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "v1"
+   ],
+   "judge": 3,
+   "winner": "A",
+   "reasons": [
+    "The character is visible and clearly framed in every frame, so each one reads at phone size. B often loses its subject.",
+    "B has badly blocked shots: a wooden counter fills one frame, and a barrier wall fills two others with no character in sight.",
+    "A's acting is easy to follow, moving from smile to worry to surprise to a tearful close-up that gives an emotional payoff.",
+    "B has much richer colour, lighting, locations and supporting characters, but its erratic camera makes the story confusing."
+   ]
+  },
+  {
+   "shown": [
+    "bare",
+    "v1"
+   ],
+   "judge": 4,
+   "winner": "A",
+   "reasons": [
+    "The character stays visible and centred in every frame, so it reads clearly at phone size, while several B frames are blocked by a wooden block, a barrier wall or a book prop with no character in view.",
+    "A's acting progresses clearly from smiling to worried, surprised, thoughtful and a tearful close-up, which gives an emotional arc worth following.",
+    "A's framing alternates wide, medium and close shots in a controlled way, and the captions sit cleanly against the plain road.",
+    "B has richer colour, lighting and more varied places, but its camera placement looks broken and the jumps between forest, hall, arcade and rooftop feel disjointed."
+   ]
+  }
+ ]
+}
