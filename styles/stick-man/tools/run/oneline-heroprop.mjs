@@ -16,10 +16,11 @@ export function thingsPrompt(plan) {
   const lines = plan.lines.map(l => ({ id: l.id, text: l.text, ...(l.see ? { see: l.see } : {}) }));
   return ['For each line of this reel, name the one object its picture shows close: an object the line\'s text or its picture note (see) names.',
     'Never a person, an animal or a place. Never a nearest stand-in: the object the words name.',
-    'thing: the object\'s name with the colour or kind the words give it ("pink and yellow tablecloth"); every line that shows the same object uses the same thing.',
+    'thing: the object\'s name with the colour or kind the words give it ("pink and yellow tablecloth"); every line that shows the same object uses the same thing, even when its words call it something else ("it", "the red one", "the cloth").',
     'word: the word of the line\'s text or see that names the object, copied exactly as written there.',
+    'ref: 2-4 words to search Wikimedia Commons for a photo of that real object where the story has it ("umbrella rain street"), never a word with another common meaning on its own.',
     'A line whose words name no object: {"thing": null, "word": null}.',
-    `Reply with JSON only, one key per line id: ${JSON.stringify({ L01: { thing: 'red umbrella', word: 'umbrella' } })}`, '',
+    `Reply with JSON only, one key per line id: ${JSON.stringify({ L01: { thing: 'red umbrella', word: 'umbrella', ref: 'red umbrella rain' } })}`, '',
     `LINES: ${JSON.stringify(lines)}`].join('\n');
 }
 
@@ -31,6 +32,7 @@ export function thingFaults(plan, things) {
     if (t.thing == null && t.word == null) continue;
     if (typeof t.thing !== 'string' || !key(t.thing)) E.push(`${l.id}: thing "${t.thing}" names no object`);
     if (typeof t.word !== 'string' || !said(l, t.word)) E.push(`${l.id}: word "${t.word}" is not in the line's text or see`);
+    if (t.ref != null && (typeof t.ref !== 'string' || !t.ref.trim())) E.push(`${l.id}: ref must be search words`);
   }
   return E;
 }
@@ -102,14 +104,16 @@ export function readHeroes(file, plan) {
   return { lines: H.lines, items: H.items };
 }
 
-/** reference photos from Wikimedia Commons, searched colour words first, saved as FILM/stations/herorefs/<need>.jpg */
+/** reference photos from Wikimedia Commons, searched by the thing's ref words, then its own words with colours, saved as
+ *  FILM/stations/herorefs/<need>.jpg */
 export async function fetchRefs(FILM, lines, { fetcher } = {}) {
   const { fetchRef } = await import('../../stations/places.mjs'), dir = path.join(FILM, 'stations', 'herorefs'), log = {};
   for (const thing of new Set(Object.values(lines).map(t => t?.thing).filter(Boolean))) {
-    const out = path.join(dir, `${needSlug(thing)}.jpg`);
+    const out = path.join(dir, `${needSlug(thing)}.jpg`), ref = Object.values(lines).find(t => t?.thing === thing && t.ref)?.ref;
     if (fs.existsSync(out)) continue;
-    const f = await fetchRef(thing, out, { colours: true, ...(fetcher ? { fetcher } : {}) });
-    log[thing] = f.error || f.url;
+    let f = { error: 'no ref words' };
+    for (const q of [ref, thing].filter(Boolean)) if ((f = await fetchRef(q, out, { colours: true, ...(fetcher ? { fetcher } : {}) })).url) break;
+    log[thing] = { q: f.q ?? null, url: f.url ?? null, ...(f.error ? { error: f.error } : {}) };
   }
   fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'SOURCES.json'), JSON.stringify(log, null, 1) + '\n');
   return dir;
