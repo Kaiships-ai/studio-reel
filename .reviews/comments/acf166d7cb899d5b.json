@@ -1,7 +1,7 @@
 {
- "comments": "da7af98b402b8e95",
+ "comments": "acf166d7cb899d5b",
  "by": "pstack:comment-sicko",
- "session": "comment-sicko-da7af98b402b8e95-s4-props",
+ "session": "comment-sicko-acf166d7cb899d5b-s4-props",
  "findings": [],
  "keep": [
   {
@@ -258,6 +258,16 @@
    "file": "test/unit/oneline-heroprop.test.mjs",
    "text": "the stations' answer in the test: stand-ins from the catalog, so the build can place them (no made prop in the fast tier)",
    "why": "why the stub returns catalog stand-ins"
+  },
+  {
+   "file": "test/unit/oneline-stations-film.mjs",
+   "text": "a film with three promised props (the Freeze Time order): two the pantry has, one it lacks, a reference for it",
+   "why": "fixture shape (which props are had, which missing) that the tests rely on and the code does not name"
+  },
+  {
+   "file": "test/unit/oneline-stations-film.mjs",
+   "text": "a given bible: the fast tier has no ffmpeg to measure the panels (bibleText is tested on its own above)",
+   "why": "why the bible is passed in: the fast tier has no ffmpeg"
   },
   {
    "file": "test/unit/stick-stations-advisory.test.mjs",
