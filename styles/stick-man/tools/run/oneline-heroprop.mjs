@@ -1,0 +1,121 @@
+// The heroprop layer (the ricksclips recipe, S4 step 3): every line shows the one object its words name. The thing comes
+// from the line's own words, never from the closed catalog; the asset stations (oneline-stations.mjs) find it in the pantry
+// or make it and accept it (station 5); a thing they cannot give holds its line (no hero, logged), never a stand-in.
+//   things  { L01: { thing: 'pink and yellow tablecloth', word: 'tablecloth' } }: the line's `thing`, else one model call
+//   items   { <stations key of the thing>: { kit, via: 'have' | 'made', id } }: what the stations gave
+//   heroes.json { v: 1, lines: things, items }: written into the film; --heroes <file> reads it back instead of the stations
+import fs from 'node:fs'; import path from 'node:path';
+import { resolveProp } from '#kit/props/catalog.js';
+import { key } from '../../stations/lib.mjs';
+import { needSlug } from './oneline-stations.mjs';
+
+const norm = s => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+/** does a line's text or picture note hold the word (a whole word or words) */
+export const said = (l, word) => !!norm(word).trim() && (norm(l.text).includes(norm(word)) || norm(l.see).includes(norm(word)));
+
+export function thingsPrompt(plan) {
+  const lines = plan.lines.map(l => ({ id: l.id, text: l.text, ...(l.see ? { see: l.see } : {}) }));
+  return ['For each line of this reel, name the one object its picture shows close: an object the line\'s text or its picture note (see) names.',
+    'Never a person, an animal or a place. Never a nearest stand-in: the object the words name.',
+    'thing: the object\'s name with the colour or kind the words give it ("pink and yellow tablecloth"); every line that shows the same object uses the same thing.',
+    'word: the word of the line\'s text or see that names the object, copied exactly as written there.',
+    'A line whose words name no object: {"thing": null, "word": null}.',
+    `Reply with JSON only, one key per line id: ${JSON.stringify({ L01: { thing: 'red umbrella', word: 'umbrella' } })}`, '',
+    `LINES: ${JSON.stringify(lines)}`].join('\n');
+}
+
+/** a things map against the plan -> [] or the faults, one line each */
+export function thingFaults(plan, things) {
+  const E = [];
+  for (const l of plan.lines) {
+    const t = things?.[l.id];
+    if (!t || typeof t !== 'object') { E.push(`${l.id}: no thing`); continue; }
+    if (t.thing == null && t.word == null) continue;
+    if (typeof t.thing !== 'string' || !key(t.thing)) E.push(`${l.id}: thing "${t.thing}" names no object`);
+    if (typeof t.word !== 'string' || !said(l, t.word)) E.push(`${l.id}: word "${t.word}" is not in the line's text or see`);
+  }
+  return E;
+}
+
+/** the things of a plan: each line's own `thing`, else one call of `ask` (repaired once) -> { things, calls } */
+export function nameThings(plan, ask) {
+  const own = Object.fromEntries(plan.lines.filter(l => l.thing !== undefined).map(l => [l.id, l.thing]));
+  if (plan.lines.every(l => own[l.id] !== undefined)) { const E = thingFaults(plan, own); if (E.length) throw new Error(`the plan's things: ${E.join('; ')}`); return { things: own, calls: 0 }; }
+  const P = thingsPrompt(plan), parse = r => { const s = String(r || ''), a = s.indexOf('{'), b = s.lastIndexOf('}'); return JSON.parse(s.slice(a, b + 1)); };
+  let reply = ask(P), things = null, E;
+  try { things = parse(reply); E = thingFaults(plan, things); } catch (e) { E = [`the reply is not JSON: ${e.message}`]; }
+  if (!E.length) return { things, calls: 1 };
+  reply = ask(`${P}\n\nYour last reply:\n${reply}\n\nIt has these faults; fix every one and reply with the whole JSON again:\n- ${E.join('\n- ')}`);
+  things = parse(reply); E = thingFaults(plan, things);
+  if (E.length) throw new Error(`the things still have faults after one repair: ${E.join('; ')}`);
+  return { things, calls: 2 };
+}
+
+/** the stations' plan: each line promises its thing as a prop (the order sheet's needs) */
+export function needsPlan(plan, things) {
+  const P = structuredClone(plan);
+  for (const l of P.lines) if (things[l.id]?.thing) l.must_show = [...(l.must_show || []), { kind: 'prop', name: things[l.id].thing }];
+  return P;
+}
+
+/** what the stations gave, by the thing's stations key: a need the shot check settled (have) or one made and accepted
+ *  (the pantry row the run found again). kitOf(pantry id) -> the kit name of an accepted code-built row */
+export function itemsOf(rows, order, kitOf) {
+  const items = {};
+  for (const s of order?.shots || []) for (const n of s.needs || [])
+    if (n.status === 'have' && (n.cat === 'prop' || n.cat === 'handprop')) { const id = n.via?.[0], kit = id?.startsWith('accepted/') ? kitOf(id) : id;
+      if (kit) items[key(n.name)] ??= { kit, via: 'have', id }; }
+  for (const r of rows || []) if (r.station === 'pantry' && r.state === 'PASS' && r.kit) for (const n of r.names || []) items[key(n)] ??= { kit: r.kit, via: 'made', id: r.note };
+  return items;
+}
+
+const exists = kit => { try { resolveProp(kit); return true; } catch { return false; } };
+/** each line shows its thing's item, close (insert); a line whose thing the stations did not give is held: no hero, no
+ *  insert, the reason kept. Mutates the plan -> { [line]: reason } */
+export function placeHeroes(plan, { lines, items }) {
+  const held = {};
+  for (const l of plan.lines) {
+    const t = lines[l.id], it = t?.thing && items[key(t.thing)];
+    if (it && exists(it.kit)) { l.hero = it.kit; l.insert = true; delete l.held; continue; }
+    held[l.id] = !t?.thing ? 'the words name no object' : it ? `${it.kit} is not in the kit catalog` : `the stations gave no ${t.thing}`;
+    l.held = held[l.id]; l.insert = false;
+  }
+  return held;
+}
+
+/** the check: a line shows only the item its thing got; any other prop it promises is a swap -> [] or the faults */
+export function swapFaults(plan, promises, { lines, items }) {
+  const E = [];
+  for (const l of plan.lines) {
+    const t = lines[l.id], want = t?.thing ? items[key(t.thing)]?.kit : null;
+    for (const p of promises.filter(p => p.line === l.id && p.kind === 'prop' && p.name !== want))
+      E.push(`${l.id}: the words name ${t?.thing ? `"${t.thing}"` : 'no object'}${t?.word ? ` ("${t.word}")` : ''}; the picture shows ${p.name}${want ? `, not ${want}` : ''}`);
+  }
+  return E;
+}
+
+/** per line: the thing named, the kit item shown, held or not -> rows for oneline.json `heroprop` */
+export const table = (plan, { lines, items }, promises) => plan.lines.map(l => ({ line: l.id, thing: lines[l.id]?.thing ?? null, word: lines[l.id]?.word ?? null,
+  shown: [...new Set(promises.filter(p => p.line === l.id && p.kind === 'prop').map(p => p.name))], ...(l.held ? { held: l.held } : {}),
+  via: lines[l.id]?.thing ? items[key(lines[l.id].thing)]?.via ?? null : null }));
+
+export const writeHeroes = (FILM, heroes) => fs.writeFileSync(path.join(FILM, 'stations', 'heroes.json'), JSON.stringify({ v: 1, ...heroes }, null, 1) + '\n');
+export function readHeroes(file, plan) {
+  const H = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (H.v !== 1 || !H.lines || !H.items) throw new Error(`${file}: not a heroes file ({ v: 1, lines, items })`);
+  const E = thingFaults(plan, H.lines); if (E.length) throw new Error(`${file} does not fit the script: ${E.join('; ')}`);
+  return { lines: H.lines, items: H.items };
+}
+
+/** a reference photo per thing (Wikimedia Commons, its colour words first) into FILM/stations/herorefs/<need>.jpg -> the folder */
+export async function fetchRefs(FILM, lines, { fetcher } = {}) {
+  const { fetchRef } = await import('../../stations/places.mjs'), dir = path.join(FILM, 'stations', 'herorefs'), log = {};
+  for (const thing of new Set(Object.values(lines).map(t => t?.thing).filter(Boolean))) {
+    const out = path.join(dir, `${needSlug(thing)}.jpg`);
+    if (fs.existsSync(out)) continue;
+    const f = await fetchRef(thing, out, { colours: true, ...(fetcher ? { fetcher } : {}) });
+    log[thing] = f.error || f.url;
+  }
+  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'SOURCES.json'), JSON.stringify(log, null, 1) + '\n');
+  return dir;
+}

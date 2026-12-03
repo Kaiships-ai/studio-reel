@@ -43,11 +43,11 @@ export function draftPlan(plan, placeable = PROP_H) {
 export const needSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** a station storyboard from the run's plan and shot list: one shot per line, its promised props as the shot's props; a
  *  prop with a reference picture in refs/ (<need>_m.jpg, spec.mjs reads it) has it as the shot's panel */
-export function stationBoard(plan, SB, slug, refs = new Set()) {
+export function stationBoard(plan, SB, slug, refs = new Set(), { sets = true } = {}) {
   const byLine = new Map(plan.lines.map(l => [l.id, l]));
   return { film: slug, shots: SB.shots.map(s => {
     const props = s.lines.flatMap(id => (byLine.get(id)?.must_show || []).filter(m => m.kind === 'prop' && m.name).map(m => m.name));
-    const place = plan.places?.find(p => p.id === byLine.get(s.lines[0])?.world);
+    const place = sets && plan.places?.find(p => p.id === byLine.get(s.lines[0])?.world);
     return { id: s.id, kind: 'shot', size: s.size, ...(place ? { set: place.what } : {}), panels: [...(s.panels || []), ...props.filter(p => refs.has(needSlug(p))).map(p => `refs/${needSlug(p)}_m.jpg`)], props }; }) };
 }
 /** the bible oneline has none of: its era, and per shot the mean colour of its story reel panel */
@@ -59,7 +59,9 @@ const meanHex = file => { const r = run('ffmpeg', ['-v', 'error', '-i', file, '-
   const b = Buffer.isBuffer(r.stdout) ? r.stdout : Buffer.from(r.stdout || '', 'latin1'); return r.status === 0 && b.length >= 3 ? '#' + [...b.subarray(0, 3)].map(x => x.toString(16).padStart(2, '0')).join('') : null; };
 
 /** run the stations; rows go into LOG.stations as each ends. Throws an Error (the run stops) on a station that fails. */
-export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era = 'modern', bible: bibleIn = null, refs: refsIn = null, cap = PROP_CAP_MIN, judges = 3, claude = 'claude' }) {
+// hold (the heroprop layer): a need a station cannot settle or make is held, its row FAIL, and the run goes on to the next;
+// sets: false leaves the shots' sets out of the order (the place step already gave each place its set)
+export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era = 'modern', bible: bibleIn = null, refs: refsIn = null, cap = PROP_CAP_MIN, judges = 3, claude = 'claude', hold = false, sets = true }) {
   const dry = mode === 'dry', rows = LOG.stations = [], rel = p => path.relative(ROOT, p);
   const fixes = (() => { try { return fs.readFileSync(path.join(FILM, 'manual-fixes.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } })();
   const row = (station, item, fn) => {
@@ -79,7 +81,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
   const board = path.join(FILM, 'stations', 'storyboard.json'), bible = path.join(FILM, 'bible', 'WORLD.md'), refs = new Set();
   if (refsIn) { fs.mkdirSync(path.join(FILM, 'refs'), { recursive: true });
     for (const f of fs.readdirSync(refsIn).filter(f => /\.jpe?g$/i.test(f))) { const n = needSlug(f.replace(/\.jpe?g$/i, '')); fs.copyFileSync(path.join(refsIn, f), path.join(FILM, 'refs', `${n}_m.jpg`)); refs.add(n); } }
-  fs.writeFileSync(board, JSON.stringify(stationBoard(plan, SB, slug, refs), null, 1) + '\n');
+  fs.writeFileSync(board, JSON.stringify(stationBoard(plan, SB, slug, refs, { sets }), null, 1) + '\n');
   if (bibleIn) fs.copyFileSync(bibleIn, bible);
   else if (!(plan.places && fs.existsSync(bible))) fs.writeFileSync(bible, bibleText(plan, era, SB.shots.map(s => [s.id, s.panels?.[0] && meanHex(path.join(FILM, s.panels[0]))]).filter(([, h]) => h)));
   const { breakdown } = await import('../../stations/breakdown.mjs');
@@ -107,19 +109,21 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
   // 3. the order: the needs again with the shot checks' records (a pass is HAVE now)
   O = await row('order', null, async r => { const O = await order(); r.state = 'PASS'; r.note = `${O.missing.length} lines: ${O.missing.map(l => `${l.id} ${l.status}`).join(', ') || 'none'}`; return O; });
   const make = O.missing.filter(l => MAKE.has(l.cat) && l.status === 'missing');
-  for (const l of O.missing.filter(l => !make.includes(l))) await row('order', l.id, async r => {
+  const held = fn => hold ? fn().catch(() => null) : fn();
+  for (const l of O.missing.filter(l => !make.includes(l))) await held(() => row('order', l.id, async r => {
     if (!MAKE.has(l.cat)) { r.state = 'SKIP'; r.note = `${l.cat} ${l.status}: not a prop; the film builds its own`; return; }
     if (l.status === 'candidate' && dry) { r.state = 'DRY'; r.note = `candidate ${l.check.join(', ')}: settled by its shot check`; return; }
     // a prop the shot check could not settle, or one blocked for the hand, is neither HAVE nor ordered: stop, never wave it through
-    throw new Error(`${l.id}: ${l.status} (${l.reason}); the run stops before the build`); });
+    throw new Error(`${l.id}: ${l.status} (${l.reason}); the run stops before the build`); }));
   if (!make.length) return rows;
 
   // 4. spec sheets for the lines to make
-  await row('spec', null, async r => { const s = node([path.join(ST, 'spec.mjs'), rel(FILM), '--only', make.map(l => l.id).join(',')], 120000);
-    r.state = state(s.status); r.note = (s.stdout || s.stderr || '').trim().split('\n')[0]; if (r.state !== 'PASS') throw new Error(`spec sheets: ${r.note}`); });
+  await held(() => row('spec', null, async r => { const s = node([path.join(ST, 'spec.mjs'), rel(FILM), '--only', make.map(l => l.id).join(',')], 120000);
+    r.state = state(s.status); r.note = (s.stdout || s.stderr || '').trim().split('\n')[0]; if (r.state !== 'PASS') throw new Error(`spec sheets: ${r.note}`); }));
+  const sheets = (() => { try { return JSON.parse(fs.readFileSync(path.join(FILM, 'specs', 'INDEX.json'), 'utf8')); } catch { return []; } })();
 
   // 5. each missing prop: make it, check it, accept it, find it in the pantry
-  for (const l of make) {
+  for (const l of make.filter(l => !hold || sheets.some(i => i.id === l.id && i.valid))) await held(async () => {
     const place = slug.split('-')[0] || 'film', name = `${place}/${l.id.replace(/^M\d+-/, '')}`, spec = path.join(FILM, 'specs', `${l.id}.json`), D = path.join(FILM, 'stations', 'dailies', l.id);
     await row('make-prop', l.id, async r => {
       const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static). Never loosen a limit.`;
@@ -152,14 +156,14 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
     await row('pantry', l.id, async r => {
       if (dry) return dryRow(r, ['(read)', `${ST}/pantry.json`, 'row for', name]);
       const { loadPantry } = await import('../../stations/pantry.mjs'), P = await loadPantry();
-      r.state = kept && P.some(p => p.id === kept) ? 'PASS' : 'FAIL'; r.note = kept || 'no kept version';
+      r.state = kept && P.some(p => p.id === kept) ? 'PASS' : 'FAIL'; r.note = kept || 'no kept version'; r.kit = name; r.names = l.names || [l.name];
       if (r.state !== 'PASS') throw new Error(`pantry: ${name} accepted but not counted (${r.note})`); });
-  }
+  });
   return rows;
 }
 
 // an accepted code-built row's kit name (its kept verdict names it), or null
-function builtOf(id) {
+export function builtOf(id) {
   try { const P = JSON.parse(fs.readFileSync(path.join(ROOT, ST, 'pantry.json'), 'utf8')).items.find(i => i.id === id);
     return JSON.parse(fs.readFileSync(path.join(ROOT, P.accepted), 'utf8')).asset?.built || null; } catch { return null; }
 }
