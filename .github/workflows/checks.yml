@@ -39,7 +39,7 @@ jobs:
         run: node release/build.mjs --dry-run
       - name: Typecheck core/, kit/ and release/ (JSDoc, dev-only TypeScript in tools/typecheck)
         run: node tools/typecheck/run.mjs
-      - name: Lint core/, kit/, release/, test/, tmv/episode/ and the stick-man engine (oxlint, dev-only in tools/lint)
+      - name: Lint core/, kit/, release/, test/, tmv/episode/ and the stick-man engine (oxlint), every added comment (comments.mjs) and the slop score ratchet (dev-only in tools/lint)
         run: node tools/lint/run.mjs
       - name: pack-guard (a stick-man pack change never edits styles/stick-man)
         if: github.event_name == 'pull_request'

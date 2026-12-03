@@ -123,6 +123,7 @@ release/
 styleboard/
 docs/
 .agents/
+.reviews/
 kaiships/
 KAISHIPS.md
 kit.manifest

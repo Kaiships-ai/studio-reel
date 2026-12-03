@@ -1,8 +1,9 @@
 {
   "name": "kaiships-studio-lint",
   "private": true,
-  "description": "Dev-only: the oxlint linter that checks core/, kit/, release/, test/ and tmv/episode/. Kept out of the root package.json so buyers' npm ci never downloads it.",
+  "description": "Dev-only: the oxlint linter and the oxc-parser tokenizer that comments.mjs reads comments with. Kept out of the root package.json so buyers' npm ci never downloads it.",
   "devDependencies": {
+    "oxc-parser": "0.159.0",
     "oxlint": "1.92.0"
   }
 }
