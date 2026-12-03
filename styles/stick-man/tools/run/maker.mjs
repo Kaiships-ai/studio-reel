@@ -1,13 +1,13 @@
 // A headless maker (`claude -p` running /make-prop) runs inside a macOS sandbox (sandbox-exec) around its whole process tree:
 // the network only through a local proxy to Claude's API hosts, gh and the git keychain helper cannot start, the GitHub and
 // SSH config files cannot be read, and in this repository's checkouts only the files it makes can be written.
-// Claude logs in through `/usr/bin/security`, so the keychain stays readable: a token read from it has no road to GitHub.
+// Claude logs in through `/usr/bin/security`, so the keychain stays readable.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import net from 'node:net';
 import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 
-export const MAKER_USD = 3;        // per call; the measured makes cost $0.6-1.7
-export const FILM_MAKER_USD = 15;  // every make of one film, reruns included
+export const MAKER_USD = 3;
+export const FILM_MAKER_USD = 15;
 export const MAKER_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'TodoWrite'];
 export const API_HOSTS = /^(?:[a-z0-9-]+\.)*(?:anthropic\.com|claude\.ai|claude\.com)$/;
 const BLENDER_MCP_PORT = 9876;

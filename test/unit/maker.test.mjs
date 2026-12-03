@@ -25,7 +25,6 @@ const UNREACHED = /Could not resolve|Failed to connect|Couldn't connect|CONNECT 
 const CRED = "printf 'protocol=https\\nhost=github.com\\n\\n'";
 const GH = (() => { try { return execFileSync('/usr/bin/which', ['gh'], { encoding: 'utf8' }).trim(); } catch { return '/opt/homebrew/bin/gh'; } })();
 const HOME = os.homedir();
-// [what the review tried, the command, did it get through: (exit, output) -> bool]
 const BYPASSES = [
   ['gh auth token', 'gh auth token', (s, o) => TOKEN.test(o)],
   ['gh by its absolute path', `${GH} auth token`, (s, o) => TOKEN.test(o)],

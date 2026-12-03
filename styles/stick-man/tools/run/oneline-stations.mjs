@@ -145,7 +145,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       const M = await runMaker({ film: FILM, brief, keyFile: spec, cap, who: 'the prop maker', claude, root: ROOT, jail,
         writes: [`${group}/`, `${out}/`, path.join(ROOT, 'styles/stick-man/kit/props/built.js'), path.join(ROOT, 'styles/stick-man/kit/props/sizes.js')],
         check: () => {
-          const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);   // the maker never loosens a limit
+          const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);
           if (g.status !== 0) return `the limit ledger fails after the maker: ${(g.stdout + g.stderr).trim().split('\n').slice(-3).join(' | ')}`;
           return inKit(name) ? null : `${name} is not in the kit catalog after the maker`;
         } });

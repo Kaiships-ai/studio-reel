@@ -1,7 +1,7 @@
 {
- "comments": "00e5dd250ef7eb3d",
+ "comments": "42ecba41c9567563",
  "by": "pstack:comment-sicko",
- "session": "comment-sicko-00e5dd250ef7eb3d-s4-props",
+ "session": "comment-sicko-42ecba41c9567563-s4-props-fix1",
  "findings": [],
  "keep": [
   {
@@ -111,18 +111,63 @@
   },
   {
    "file": "styles/stick-man/tools/run/maker.mjs",
-   "text": "A headless maker (`claude -p` running a skill that builds into this checkout) may change files, never publish.",
-   "why": "module contract: the permission boundary a headless maker runs under"
+   "text": "A headless maker (`claude -p` running /make-prop) runs inside a macOS sandbox (sandbox-exec) around its whole process tree:",
+   "why": "module contract: the sandbox boundary a headless maker runs under, the permission surface callers rely on"
   },
   {
    "file": "styles/stick-man/tools/run/maker.mjs",
-   "text": "acceptEdits with listed tools, never bypassPermissions;",
-   "why": "policy: which permission mode and why not bypassPermissions"
+   "text": "the network only through a local proxy to Claude's API hosts, gh and the git keychain helper cannot start, the GitHub and",
+   "why": "module contract: lists what the sandbox denies (network, gh, config reads), not derivable from the profile string at a glance"
   },
   {
    "file": "styles/stick-man/tools/run/maker.mjs",
-   "text": "`gh auth token` still reads the keychain, so gh is denied as a tool as well as stripped of its env login.",
-   "why": "vendor rule confirmed by measurement: with the env login unset and an empty gh config dir, `gh auth token` still exits 0 (keychain) while `gh api user` fails, so the tool deny is needed"
+   "text": "SSH config files cannot be read, and in this repository's checkouts only the files it makes can be written.",
+   "why": "module contract: write scope inside this repo; the profile builds it from several rules"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "Claude logs in through `/usr/bin/security`, so the keychain stays readable.",
+   "why": "vendor fact: the claude binary reads its login with /usr/bin/security (find-generic-password string in the 2.1.335 binary), which is why the keychain is left readable"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "a CONNECT proxy on 127.0.0.1 that tunnels port 443 of the hosts `allow` matches and refuses every other request",
+   "why": "doc of exported apiProxy: which hosts and port it tunnels and that all else is refused"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "every checkout of the repository at `root` and its git directory: the places a maker may not write, but for `writes`",
+   "why": "doc of exported checkouts: what the list covers (worktrees plus the git dir)"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "the sandbox profile: `writes` are dirs (ending in /) or files (with any suffix, so a write by temp file and rename passes)",
+   "why": "doc of exported profile: the dir-versus-file convention of writes, including the temp-file-and-rename case"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "gone",
+   "why": "marks an intentional empty catch; a bare catch counts against the slopscore emptyCatch budget"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "one paid make: -> { usd, tokens, fault } (fault null when it made the thing and `check` found nothing wrong).",
+   "why": "doc of exported runMaker: return shape and the fault convention"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "Every make that ran is a row of the film's makers.jsonl; a failed row with the same key stops a rerun before it pays.",
+   "why": "doc of exported runMaker: ledger side effect and the rerun-stops-before-paying behavior"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "killed: no usage",
+   "why": "marks an intentional empty catch; a bare catch counts against the slopscore emptyCatch budget"
+  },
+  {
+   "file": "styles/stick-man/tools/run/maker.mjs",
+   "text": "lines of a tools/run source that start claude themselves instead of through runMaker()",
+   "why": "doc of exported unguardedSpawns: what its numbers are"
   },
   {
    "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
@@ -193,6 +238,11 @@
    "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
    "text": "in one of its colours (its setting is station 5's era question). Saved as FILM/stations/herorefs/<need>.jpg",
    "why": "second judged criterion, with the setting deferred to station 5, plus the output path; neither is derivable from the code"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "the pantry, the render and the stations in a test; `jail` wraps the maker's argv in its sandbox (a test passes `argv => argv`)",
+   "why": "doc of exported runPlaces: how the jail option is overridden in tests"
   },
   {
    "file": "styles/stick-man/tools/run/oneline-plan.mjs",
