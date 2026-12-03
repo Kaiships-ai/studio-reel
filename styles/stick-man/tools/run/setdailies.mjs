@@ -4,11 +4,10 @@
 // alone was built (probeSet), which station 5 reads for the set's licence.
 //   node styles/stick-man/tools/run/setdailies.mjs <slug> --out <dir> [--size 720x1280]
 import fs from 'node:fs'; import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url'; import { createHash } from 'node:crypto';
 import { run } from '../../../../kit/env.mjs';
 import { buildFilm } from './oneline-plan.mjs';
 import { readPlace, setFile, setModule } from '../../stations/places.mjs';
-import { sha256 } from '../../stations/lib.mjs';
 import { serveFiles, launchGpu } from '../render/pageserver.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -37,7 +36,7 @@ export async function probeSet(slug) {
     const built = await page.evaluate(([m, p]) => window.__go(m, p), [module, P]);
     await page.waitForTimeout(1500);
     if (built !== 'ok') throw new Error(`${slug} did not build alone: ${built}`);
-    return { origin, module, sha256: sha256(file), requests };
+    return { origin, module, sha256: createHash('sha256').update(fs.readFileSync(file)).digest('hex'), requests };
   } finally { await browser.close(); server.close(); }
 }
 
