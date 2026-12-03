@@ -1,5 +1,5 @@
 {
- "comments": "2b42361c3b55a66a",
+ "comments": "d6749051557b25bb",
  "by": "pstack:comment-sicko",
  "session": "6a860ae2-e689-447d-ad63-51a8209a06ac",
  "findings": [],
@@ -295,6 +295,11 @@
    "why": "return shape"
   },
   {
+   "file": "styles/stick-man/tools/run/mix.py",
+   "text": "a provider's last word may end past the decoded wav",
+   "why": "why the end is clamped to len(vo): a vendor take can time its last word past the decoded audio"
+  },
+  {
    "file": "styles/stick-man/tools/run/oneline-places.mjs",
    "text": "The place step of oneline.mjs: the script's places -> the world bible -> one set line per place in the order sheet ->",
    "why": "module contract: the step pipeline"
@@ -376,6 +381,21 @@
   },
   {
    "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "--take <take.mp3>: a take made before (its <take>-timeline.json beside it, voicetake.mjs reuseTake) is the film's voice, no",
+   "why": "CLI contract for --take: what the flag reuses"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "provider called, no key needed; its lines must be the script's word for word, and when the script's approval names a take",
+   "why": "CLI contract: no provider or key, and the word-for-word rule"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "(script-approved.json voice.take) it must be that one.",
+   "why": "CLI contract: an approval that names a take pins it"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
    "text": "places (with the world or hero layer, not --world one): the script's places get their sets before anything is built",
    "why": "CLI contract: when the place step runs"
   },
@@ -440,6 +460,21 @@
    "why": "return shape and line length"
   },
   {
+   "file": "styles/stick-man/tools/run/voicetake.mjs",
+   "text": "a take made before (an approved one, e.g. from voice-director): <take>.mp3 and its <take>-timeline.json ({ lines: [{ id,",
+   "why": "doc comment: the take and timeline file shapes reuseTake reads"
+  },
+  {
+   "file": "styles/stick-man/tools/run/voicetake.mjs",
+   "text": "text, words: [{ w, t0, t1 }] }] }) become the film's vo/ files, the same ones voiceTake writes. No provider is called. Throws",
+   "why": "doc comment: which files it writes and that no provider is called"
+  },
+  {
+   "file": "styles/stick-man/tools/run/voicetake.mjs",
+   "text": "when the take's lines are not the script's, word for word, before any file is written: a take of another script is no take.",
+   "why": "doc comment: throws before any write when the take is of another script"
+  },
+  {
    "file": "test/unit/stick-stations-advisory.test.mjs",
    "text": "pins that). One more runs by default and blocks: tools/run/oneline-places.mjs, the set lines of a script's places (a",
    "why": "states the one blocking caller the test allows"
@@ -448,6 +483,26 @@
    "file": "test/unit/stick-stations-advisory.test.mjs",
    "text": "place with no set the pantry has is made and must pass station 5, or the run stops). Prop lines stay advisory.",
    "why": "states why it blocks and that prop lines stay advisory"
+  },
+  {
+   "file": "test/unit/voicetake-reuse.test.mjs",
+   "text": "oneline.mjs --take (voicetake.mjs reuseTake): a take made before becomes the film's voice with no provider call. The fixture",
+   "why": "what the test file proves"
+  },
+  {
+   "file": "test/unit/voicetake-reuse.test.mjs",
+   "text": "is Kai's approved script (bulls-r2) with word times in the voice-director timeline form; the wav step is faked (no ffmpeg).",
+   "why": "what the fixture is and what is faked"
+  },
+  {
+   "file": "test/unit/voicetake-reuse.test.mjs",
+   "text": "Controls: a take of another script (one word changed, one line missing, word times off by one) must throw before any file.",
+   "why": "the controls that must throw"
+  },
+  {
+   "file": "test/unit/voicetake-reuse.test.mjs",
+   "text": "a timeline like the voice-director's <take>-timeline.json: per line its text and one { w, t0, t1 } per word",
+   "why": "the timeline shape the helper builds, which the code does not name"
   }
  ]
 }
