@@ -1,5 +1,5 @@
-import { EXPRESSIONS, expressionBeats, FACE_READ, MARK_LAG } from '../../engine/expressions.js';
-import { EXPR_LEAD } from '../../engine/acting.js';
+import { EXPRESSIONS, expressionBeats, FACE_READ, MARK_LAG } from '#engine/expressions.js';
+import { EXPR_LEAD } from '#engine/acting.js';
 
 export const ACTING = {
   excited: { expression: 'excited', clip: 'Gest_Clap_Loop', delivery: ['excited', 'gleeful', 'building', 'dramatic'], expr: ['excited', 'laugh'] },
