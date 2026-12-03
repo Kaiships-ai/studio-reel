@@ -1,7 +1,7 @@
 {
-  "comments": "028cee16fe7a69b6",
+  "comments": "5ca8c05c275f0b91",
   "by": "pstack:comment-sicko",
-  "session": "comment-sicko-028cee16fe7a69b6-20261203-s2-recipebar-r4",
+  "session": "comment-sicko-5ca8c05c275f0b91-20261203-s2-recipebar-r5",
   "findings": [],
   "keep": [
     {
@@ -26,8 +26,13 @@
     },
     {
       "file": "styles/stick-man/tools/run/oneline-plan.mjs",
-      "text": "the insert keeps the lead in frame: a prop alone reads as an empty set",
-      "why": "A design why the code cannot say: the insert must keep the lead in frame because a lone prop reads as an empty set; thresholds carry their units in faceDeg and leadShare."
+      "text": "the insert keeps the lead in frame: a prop alone reads as an empty set. A hero far from the lead turns the camera toward the",
+      "why": "Design why the code cannot say: the insert keeps the lead in frame because a lone prop reads as an empty set; also why a far hero turns the camera (the cause of the wide faceDeg)."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+      "text": "lead's side, since no spot in front frames both with the hero at heroShare",
+      "why": "Completes the why: with a far hero no spot in front of both frames them at heroShare, which is the reason the camera may sit toward the lead side; not derivable from the INSERT numbers."
     },
     {
       "file": "styles/stick-man/tools/run/recipebar.mjs",
