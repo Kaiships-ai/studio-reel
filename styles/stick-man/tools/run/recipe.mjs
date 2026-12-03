@@ -1,5 +1,3 @@
-// A recipe is a format's golden path: recipes/<format>.json pairs the format with a look (looks/<id>.js), the layers and the
-// world. oneline.mjs runs a format's recipe when no look flag is given; a look flag overrides it and the override is logged.
 //   node styles/stick-man/tools/run/recipe.mjs readme   writes the format -> recipe table into formats/README.md
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +29,6 @@ export function readRecipe(id) {
 export const recipeIds = () => fs.readdirSync(RECIPES).filter(x => x.endsWith('.json')).map(x => x.slice(0, -5)).sort();
 const formatIds = () => fs.readdirSync(FORMATS).filter(x => x.endsWith('.json')).map(x => x.slice(0, -5)).sort();
 
-// A: oneline.mjs's parsed flags. -> { layers, look: the look the layers draw, world: 'one' | null, recipe: what oneline.json logs
-// (null: the format has none) } | { error }
 export function resolveLook(A, format) {
   if (A.template && A.template !== 'h2') return { error: `no template "${A.template}" (h2)` };
   const own = recipeIds().includes(format) ? readRecipe(format) : null;

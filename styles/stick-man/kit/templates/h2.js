@@ -1,6 +1,4 @@
-// The street dressing of Hot Money Ep1 H2 V2.1 (the `set` layer) and the layer list of `oneline.mjs --template h2`. The light,
-// framing and camera are the Ricks Clips look (looks/ricksclips.js); this file re-exports them for the films whose reel.js
-// imports LOOKS from here.
+// Re-exports the look for reel.js files written before looks/ricksclips.js, which import LOOKS from this path.
 export { LOOKS, FRAMING, SIDE, flight } from '../../looks/ricksclips.js';
 
 export const LAYERS = ['light', 'frame', 'camera', 'set', 'world'];   // world: a place per beat (kit/templates/worlds.js), round 2

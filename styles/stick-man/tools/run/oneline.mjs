@@ -8,11 +8,9 @@
 // --size 720x1280: the render size (9:16, at most 720x1280; default 270x480). Every generated file's hash goes in
 // oneline.json `generated`, so tools/review/scoreboard.mjs can count hand edits made after the run.
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
-// Recipe: a format with recipes/<format>.json (recipe.mjs; today ricksclips: the Ricks Clips look, looks/ricksclips.js, and its
-// 10 layers) runs it when no look flag is given; oneline.json `recipe` logs it and every flag that overrode it. --recipe none:
-// the bare street build. --template h2: the round-2 layers (light, frame, camera, set, world); --layers a,b picks layers for an
-// A|B (hero only when named). A --script under a recipe with the world or hero layer must name each line's world and hero.
-// --size WxH: the render size (default 270x480).
+// --recipe none: the bare street build instead of the format's recipe (recipes/<format>.json, recipe.mjs), which runs when no
+// look flag is given. --template h2: the light, frame, camera, set and world layers; --layers a,b picks layers for an A|B.
+// Each look flag that overrides the recipe lands in oneline.json `recipe.overridden`.
 // --world one: ONE world for the whole reel (the plan's world: its light and sky) with a spot in it per beat, built once side by
 // side, one camera flight spot to spot (kit/templates/oneworld.js, kit/sets/oneworld.js); needs the camera and world (or hero) layers.
 // --link portal|city|mixed (with --world one): how the camera gets from spot to spot without showing the world's edge

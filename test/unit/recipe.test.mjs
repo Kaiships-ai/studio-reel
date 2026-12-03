@@ -1,5 +1,3 @@
-// The recipe is the default: `oneline.mjs "<line>" --format ricksclips` with no look flag runs recipes/ricksclips.json
-// (the Ricks Clips look and its 10 layers), a look flag overrides it and is logged, --recipe none is the bare street.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
@@ -9,7 +7,7 @@ import { resolveLook, readRecipe, recipeIds, table, readmeBlock, LOOKS } from '.
 import { voiceRun } from './oneline-voice-run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const RECIPE = ['light', 'frame', 'camera', 'set', 'world', 'hero', 'beat', 'surface', 'mood', 'fill'];   // P1 round 5, commit 617ebc49
+const RECIPE = ['light', 'frame', 'camera', 'set', 'world', 'hero', 'beat', 'surface', 'mood', 'fill'];
 const BULLS = path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json');
 
 const heroPlan = () => ({ title: 't', mood: 'eerie', lead: 'BRAM', lines: Array.from({ length: 12 }, (_, i) => ({

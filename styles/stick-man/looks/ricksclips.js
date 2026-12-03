@@ -1,13 +1,5 @@
-// The Ricks Clips look, version 1: the light, grade, framing and camera grammar of Hot Money Ep1 H2 V2.1, our best film.
-// Tokens only: no set lives here (the street dressing is kit/templates/h2.js `dress`). recipes/ricksclips.json pairs it
-// with the format and the layers. Pure data and functions (no three): oneline-plan.mjs imports it in node, a film's reel.js
-// imports LOOKS in the page.
-//   LOOKS    day / night: the finish (AO 0.7, bloom 0.45, vignette) and the bright night (warm fill, cool shade, exposure and
-//            saturation up) so the mean luma sits near the rick clips' 112-136; sunDir is the way the light TRAVELS
-//            (docs/SETS.md): a low sun from behind the camera's left lays each figure's shadow behind it
-//   FRAMING  the figure fills a third of the frame width at MS, the camera at eye level, SIDE 17 deg off the nose, one side all film
-//   flight   one continuous camera per act through each line's framing: a slow push inside a line, a short eased glide
-//            between lines, one hard cut per film (the act change)
+// Tokens only, no set: a look must stay free of three, since node (oneline-plan.mjs) and the page (reel.js) both import it.
+// sunDir is the way the light travels (docs/SETS.md), not where the sun is.
 
 export const LOOK = { id: 'ricksclips', name: 'Ricks Clips v1', from: 'Hot Money Ep1, our best film' };
 
