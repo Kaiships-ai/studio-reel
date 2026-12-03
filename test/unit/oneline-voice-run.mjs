@@ -61,9 +61,9 @@ function sandbox({ source, breakDirection }) {
   fs.mkdirSync(path.join(box, 'node_modules/p5.brush'), { recursive: true });
   fs.writeFileSync(path.join(box, 'node_modules/p5.brush/package.json'), '{}');
   fs.mkdirSync(path.join(box, 'scripts'));
-  const bulls = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json'), 'utf8'));   // the recipe's world and hero layers place every line, so the plan the run reads does
-  bulls.lines.forEach((l, i) => Object.assign(l, { world: ['city', 'home', 'hall', 'nature'][Math.floor(i / 3) % 4], hero: 'street/bench', insert: true, others: 0, expr: 'calm', action: 'Gest_Talk_Loop', see: 'x', must_show: [{ kind: 'figure' }] }));
-  fs.writeFileSync(path.join(box, 'scripts/bulls.json'), JSON.stringify(bulls));
+  const placedBulls = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json'), 'utf8'));
+  placedBulls.lines.forEach((l, i) => Object.assign(l, { world: ['city', 'home', 'hall', 'nature'][Math.floor(i / 3) % 4], hero: 'street/bench', insert: true, others: 0, expr: 'calm', action: 'Gest_Talk_Loop', see: 'x', must_show: [{ kind: 'figure' }] }));
+  fs.writeFileSync(path.join(box, 'scripts/bulls.json'), JSON.stringify(placedBulls));
   return box;
 }
 
