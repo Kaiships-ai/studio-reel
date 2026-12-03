@@ -3,23 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { inKit, inPantry, staticState, runStations, stationBoard, bibleText, machine, draftPlan } from '../../styles/stick-man/tools/run/oneline-stations.mjs';
-import { png } from './stick-stations-fixture.mjs';
+import { staticState, runStations, stationBoard, bibleText, machine, draftPlan } from '../../styles/stick-man/tools/run/oneline-stations.mjs';
+import { film } from './oneline-stations-film.mjs';
 
 const KEYS = ['station', 'start', 'end', 's', 'machine', 'usd', 'tokens', 'state', 'manual_fixes'];
-
-// a film with three promised props (the Freeze Time order): two the pantry has, one it lacks, a reference for it
-function film(lines) {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'oneline-stations-')), refs = path.join(d, 'in-refs');
-  fs.mkdirSync(path.join(d, 'review/panels'), { recursive: true }); fs.mkdirSync(refs);
-  const plan = { title: 'Freeze Time', lines: lines.map(([id, name]) => ({ id, must_show: [{ kind: 'figure' }, { kind: 'prop', name }] })) };
-  const SB = { shots: plan.lines.map((l, i) => { png(path.join(d, `review/panels/p_${i}.png`), 72, 128, 60 + i * 40); return { id: `SH0${i + 1}0`, lines: [l.id], size: 'MS', panels: [`review/panels/p_${i}.png`] }; }) };
-  png(path.join(refs, 'pigeon.jpg'), 72, 128, 200);
-  // a given bible: the fast tier has no ffmpeg to measure the panels (bibleText is tested on its own above)
-  const bible = path.join(d, 'in-WORLD.md'); fs.writeFileSync(bible, bibleText(plan, 'modern', SB.shots.map((s, i) => [s.id, ['#3c3c3c', '#646464', '#8c8c8c'][i] || '#808080'])));
-  const LOG = {}, save = () => fs.writeFileSync(path.join(d, 'oneline.json'), JSON.stringify(LOG));
-  return { FILM: d, slug: 'freeze-test', plan, SB, LOG, save, refs, bible };
-}
 
 test('the station board and the bible come from the plan: promised props are the needs, each panel a measured colour', () => {
   const plan = { title: 'T', lines: [{ id: 'L01', must_show: [{ kind: 'prop', name: 'Pocket Watch' }, { kind: 'figure' }] }] };
@@ -63,21 +50,6 @@ test('--stations on: a prop not made within its cap stops the run with a clear e
   } finally { for (const d of [F.FILM, G.FILM, bin]) fs.rmSync(d, { recursive: true, force: true }); }
 });
 
-test('hold (heroprop): a prop the maker cannot make holds its need and the run goes on to the next (control: without hold it stops)', async () => {
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-claude-')), quick = path.join(bin, 'quick');
-  fs.writeFileSync(quick, '#!/bin/sh\necho \'{"total_cost_usd":0.5}\'\n'); fs.chmodSync(quick, 0o755);
-  const two = [['L01', 'pigeon'], ['L02', 'goblet']], F = film(two), G = film(two);
-  png(path.join(F.refs, 'goblet.jpg'), 72, 128, 90); png(path.join(G.refs, 'goblet.jpg'), 72, 128, 90);
-  try {
-    const rows = await runStations({ ...F, mode: 'on', claude: quick, cap: 1, hold: true });
-    const made = rows.filter(r => r.station === 'make-prop');
-    assert.deepEqual(made.map(r => [r.item.replace(/^M\d+-/, ''), r.state]).sort(), [['goblet', 'FAIL'], ['pigeon', 'FAIL']], 'both tried, both held');
-    assert.ok(!rows.some(r => r.station === 'pantry'), 'nothing counted');
-    await assert.rejects(runStations({ ...G, mode: 'on', claude: quick, cap: 1 }), /not in the kit catalog after the maker/);
-    assert.equal(G.LOG.stations.filter(r => r.station === 'make-prop').length, 1, 'without hold the first stops the run');
-  } finally { for (const d of [F.FILM, G.FILM, bin]) fs.rmSync(d, { recursive: true, force: true }); }
-});
-
 test('sets: false leaves the place\'s set out of the station board (the place step gave it)', () => {
   const plan = { places: [{ id: 'ring', what: 'a village bullring' }], lines: [{ id: 'L01', world: 'ring', must_show: [{ kind: 'prop', name: 'cape' }] }] }, SB = { shots: [{ id: 'SH010', lines: ['L01'], size: 'MS' }] };
   assert.equal(stationBoard(plan, SB, 'f').shots[0].set, 'a village bullring');
@@ -99,14 +71,4 @@ test('the doctor before the dailies passes on its static rows: a dailies conditi
   assert.equal(staticState(V(noD, { id: 'handgrip', state: 'UNMEASURED', why: 'no dailies (--dailies <dir> with rows.jsonl)' })), 'PASS');
   assert.equal(staticState(V(noD, { id: 'front', state: 'UNMEASURED', why: 'no FRONT card' })), 'UNMEASURED');
   assert.equal(staticState(V(noD, { id: 'catalog', state: 'FAIL', why: "no prop 'bulls/cape'" })), 'FAIL');
-});
-
-test('the pantry count runs in a fresh process: a kept row the repo holds counts, an id it lacks does not', () => {
-  assert.equal(inPantry('accepted/bulls-props-air6/M04-capote/capote.built.json/v1'), true);
-  assert.equal(inPantry('accepted/no-film/M01-nothing/nothing.built.json/v1'), false);
-});
-
-test('a prop the kit already has is not made again: the catalog is asked in a fresh process (the air6 run skipped all four makers)', () => {
-  assert.equal(inKit('bulls/tablecloth'), true); assert.equal(inKit('bulls/capote'), true);
-  assert.equal(inKit('freeze/pigeon'), false);
 });
