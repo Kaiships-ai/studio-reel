@@ -302,6 +302,7 @@ export function expandClips(keys, base = {}) {
   out.props = [];
   for (const k of [...keys].sort((a, b) => a.f - b.f)) {
     if (!k.clip) { out.push(k); if (Array.isArray(k.pos)) cur = { ...cur, pos: k.pos.slice(0, 2) }; if (typeof k.yaw === 'number') cur = { ...cur, yaw: k.yaw }; continue; }
+    if (k.takeover != null) for (let i = out.length - 1; i >= 0; i--) if (out[i].f > k.f - k.takeover) out.splice(i, 1);
     const r = placeClip(k, cur); out.push(...r.keys); out.props.push(...r.props); cur = { pos: r.pos, yaw: r.yaw, support: r.support };
   }
   return out;

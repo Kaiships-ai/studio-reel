@@ -8,7 +8,7 @@ import { voiceRun } from './oneline-voice-run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const STATUS = readRecipe('ricksclips').recipe.status;
-const RECIPE = ['light', 'frame', 'camera', 'set', 'world', 'hero', 'beat', 'surface', 'mood', 'fill'];
+const RECIPE = ['light', 'frame', 'camera', 'set', 'world', 'hero', 'beat', 'surface', 'mood', 'fill', 'acting'];
 const BULLS = path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json');
 
 const heroPlan = () => ({ title: 't', mood: 'eerie', lead: 'BRAM', lines: Array.from({ length: 12 }, (_, i) => ({
@@ -16,7 +16,7 @@ const heroPlan = () => ({ title: 't', mood: 'eerie', lead: 'BRAM', lines: Array.
   world: i < 3 ? 'city' : i < 6 ? 'home' : i < 9 ? 'hall' : 'nature', hero: 'street/bench', insert: true, others: 0, expr: 'calm', action: 'Gest_Talk_Loop', see: 'x', must_show: [{ kind: 'figure' }] })) });
 const words = p => p.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => ({ line: l.id, i, word: w, t0: k * 3.5 + i * 0.3, t1: k * 3.5 + i * 0.3 + 0.25, est: false })));
 
-test('ricksclips with no look flag runs its recipe: the Ricks Clips look and the 10 layers, logged with nothing overridden', () => {
+test('ricksclips with no look flag runs its recipe: the Ricks Clips look and the 11 layers, logged with nothing overridden', () => {
   const R = resolveLook({}, 'ricksclips');
   assert.deepEqual(R.layers, RECIPE);
   assert.deepEqual(R.recipe, { id: 'ricksclips', look: 'Ricks Clips v1', version: 1, status: STATUS, overridden: {} });

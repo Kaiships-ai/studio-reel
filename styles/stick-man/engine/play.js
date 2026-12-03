@@ -372,6 +372,7 @@ async function buildAct(R, X) {
   function poseActor(a, f) {
     // (the props its clips hold are scene objects: where they rest out of the hand, engine/propobj.js, once per track)
     if (a.anim) { const Q = animFrame(a, f), A = a.anim; A.plan ||= propPlan(A.track, g => animFrame(a, g), a.S); const pr = A.plan.at(Math.round(f)); if (pr) Q.propRest = pr;
+      for (const o of a.owners.add) if (o.verb === 'mark') Object.assign(Q, o.fn(f));
       F.bodies[a.name] = { pos: Q.pos, yaw: Q.yaw }; a.S.pose2(Q); F.posed.add(a.name); a.P = Q; return; }
     const body = bodyAt(a, f), root = { pos: body.pos, yaw: body.yaw };
     F.bodies[a.name] = body;

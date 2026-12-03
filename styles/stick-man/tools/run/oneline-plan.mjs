@@ -21,6 +21,7 @@ import { expand } from '#kit/cast/wardrobe.js';
 import * as OW from '#kit/templates/oneworld.js';
 import { flyCam } from '#kit/camera/flight.js';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
+import { lineActing, TAKEOVER } from './oneline-acting.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -217,7 +218,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? LOOK.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
   const FG = WL && T.has('place') && T.has('camera'), CLT = WL && T.has('clutter');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
-  const MOVE = FG ? PLACE_MOVE : LOOK.MOVE;
+  const MOVE = FG ? PLACE_MOVE : LOOK.MOVE, AL = HL && T.has('acting');
   const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
   const ONE = one && WL && T.has('camera');   // one world (--world one): the spots of one city, one flight (kit/templates/oneworld.js)
@@ -238,7 +239,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const heroes = [];   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
   const ws = {};   // world layer: per world { blackoutF, lightF, win }; the lead starts each world at x 0
   const { lines: LF, end } = lineFrames(plan, words, fps);
-  const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [];
+  const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [], acted = [], actBeats = [];
   let blackoutF = null, lightF = null, win = null, winFrom = 0;
   const placed = [];   // [kind, x, y, yaw, line]: each promised prop, beside the lead, alternate sides
   let prevW = null;
@@ -250,6 +251,15 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const key = { f: a, clip: action, body: 'adult', pos: [r2(pos.x), pos.y], yaw: BL && action === 'Gest_Point_Once' ? -30 : 0, expr: l.expr };
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
+    const act = AL ? lineActing(l, words, 'you', fps) : null;
+    if (act?.row.skipped) acted.push(act.row);
+    else if (AL) {
+      const { row, beats, clipStart } = act;
+      key.takeover = TAKEOVER; acted.push(row); actBeats.push(...beats);
+      if (move || row.clip === action) row.clip = null;
+      else if (clipStart - a < 12) key.clip = row.clip;
+      else anim.push({ f: Math.min(clipStart, b - 12), clip: row.clip, body: 'adult', pos: [r2(pos.x), pos.y], ...(key.yaw ? { yaw: key.yaw } : {}), takeover: TAKEOVER });
+    }
     const subj = move ? [(at[0] + pos.x) / 2, pos.y] : at, shows = l.must_show || [];
     const hero = HL ? placeHero(l, at, wo, heroes) : null;
     let w = null, p = null;
@@ -393,11 +403,11 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
       lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
-      anim: swapped({ you: an, ...extras(A).anim }), beats: [], overlays: [], make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };   // make: runs the set's blackout / window anim every frame (kit/fx/make.js)
+      anim: swapped({ you: an, ...extras(A).anim }), beats: actBeats.filter(q => A.lines.includes(q.line)), overlays: [], ...(AL ? { headMarks: 'bold' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' } }, direct: cams(A) };
   };
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
-  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n`;
+  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
   const extras = A => { if (HL) return reactors(A); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
     for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: sp(id, others[k % others.length]), at: [x, y], yaw, expr: 'neutral' };
@@ -484,7 +494,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       }
       const { backdrop: _b, ...d0 } = ds[0];
       return { ...d0, title: `${slug} one ${plan.world}`, name: plan.world, frames: M.frames, show: [gi ? { from: M.frames[0], dissolve: 0 } : { from: 0 }],
-        set: 'world-one', setModule: '/styles/stick-man/kit/sets/oneworld.js', lines: M.lines, cast, anim,
+        set: 'world-one', setModule: '/styles/stick-man/kit/sets/oneworld.js', lines: M.lines, cast, anim, beats: ds.flatMap(d => d.beats),
         setOpts: { sky: plan.world, ...(T.has('surface') ? { surface: true } : {}), ...(T.has('mood') ? { mood: true } : {}),
           spots: ds.map((d, k) => { const { surface: _s, mood: _m, ...so } = d.setOpts, w = M.runs[k].state;   // a doorway's path stays clear of the dressing
             if (so.dense && doors.some(q => q.kind === 'out' && q.world === w && q.x === x[k])) { const [dx, dy] = OW.DOOR[w].out; so.dense = { ...so.dense, keep: [...so.dense.keep, ...[1.2, 3.4, 5.6, 7.8].map(d => [dx, r2(dy - d), 1.5])] }; }
@@ -511,7 +521,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const dayish = s => s === 'day' || ['office', 'nature', 'ruins'].includes(s);
   const ambience = { amb: OUT.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(kitOf(A.state) ?? PW[A.state].time) ? 'street_day' : 'tension', dayish(kitOf(A.state) ?? PW[A.state].time) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
   // the acts' data for tests and the layers (not part of the output: a plan with no layer writes what it wrote before)
-  return Object.defineProperty({ files, storyboard, ambience, promises, end, acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: OUT.map(outData), enumerable: false });
+  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(AL ? { acting: acted } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: OUT.map(outData), enumerable: false });
 }
 // cast layer (pantry): the role of each person (the lead's from the line, the others in turn), then the first look of the role
 // (else of everyman, then neighbour) whose every pair the fits table holds usable: the adult face, each garment, each clip the

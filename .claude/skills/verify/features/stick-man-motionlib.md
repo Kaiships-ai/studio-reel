@@ -12,6 +12,8 @@ before, except where an old one had a hand forced off a target (now kept when re
 - `clip` keys: `to` (heading, fitted cycles, first and closing steps), `times` (a captured loop in place blends in once,
   repeats its capture, blends out once: a phone stays at the ear), `stop`, `pos`, `yaw`, `swap`, `expr`. Every clip starts
   at its own origin (`index.js` zeroes its first key and its marks), so clips chained in one track never jump the actor.
+- `takeover: n` on a clip key ends the clip playing before it and blends the new one in over n frames; without it the earlier
+  clip's keys interleave with the new one's (only the oneline `acting` layer sets it).
 - `fit`: a clip fitted to the film's set, `{ clip: 'Act_DropInTrunk_Once', fit: { lip: 0.85 } }`,
   `{ clip: 'Trans_JumpWindow_Once', fit: { sill: 0.8, top: 1.9, width: 1.0 } }` (a narrower window draws the airborne legs in
   toward the hips and thrusts the bag through ahead), `{ clip: 'Act_HandOver_Once', fit: { top: 1.12 } }` (the cash set down on
