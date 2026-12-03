@@ -23,7 +23,7 @@ import { flyCam } from '#kit/camera/flight.js';
 import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
-import { lineCues, whipCue } from './oneline-sfx.mjs';
+import { lineCues, whipCues } from './oneline-sfx.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -260,7 +260,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     else if (AL) {
       const { row, beats, clipStart } = act;
       key.takeover = TAKEOVER; acted.push(row); actBeats.push(...beats);
-      const cue = lineCues(l, words, fps); cueRows.push(...cue.rows); actBeats.push(...cue.beats); fxMake[l.id] = cue.make;
+      const cue = lineCues(l, words, fps, cueRows); cueRows.push(...cue.rows); actBeats.push(...cue.beats); fxMake[l.id] = cue.make;
       if (move || row.clip === action) row.clip = null;
       else if (clipStart - a < 12) key.clip = row.clip;
       else anim.push({ f: Math.min(clipStart, b - 12), clip: row.clip, body: 'adult', pos: [r2(pos.x), pos.y], ...(key.yaw ? { yaw: key.yaw } : {}), takeover: TAKEOVER });
@@ -316,6 +316,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const acts = [];
   for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); if (RL && l.crowd === true && plan.cast.crowd !== 'none') acts.at(-1).crowd = true; }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
+  const whips = AL && BL && !join ? whipCues(acts.slice(1).map(A => A.frames[0]), cueRows, fps) : new Map();
   // establish and hook layers (P1q r3): views put into the act's shot list (so the place layer's object at the lens, the dressing's
   // keep-out and the flight all see them): every place opens on a wide (EST_F frames, high, the whole set behind the lead) unless
   // its first view is already one (8 m or more from what it looks at); the hook opens the reel on a close of its hero
@@ -409,7 +410,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
       lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
-      anim: swapped({ you: an, ...extras(A).anim }), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...(AL && i && BL && !join ? [whipCue(A.frames[0])] : [])], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])) }, direct: cams(A) };
+      anim: swapped({ you: an, ...extras(A).anim }), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...[whips.get(A.frames[0])].filter(Boolean)], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])) }, direct: cams(A) };
   };
   const talkOf = A => plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => talkBeats(l, words, Object.keys(extras(A).cast)));
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked

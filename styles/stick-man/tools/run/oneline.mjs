@@ -250,8 +250,9 @@ if (B.cues) {
   stage('cues', () => {
     node([path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), '--film', rel, '--cues', path.join(FILM, 'audio/cues.json')]);
     const R = sfxFaults({ rows: B.cues, cues: JSON.parse(fs.readFileSync(path.join(FILM, 'audio/cues.json'), 'utf8')), words, frames: B.end + 1 });
-    LOG.sfx = { per_min: R.perMin, floor: FLOOR_PER_MIN, rows: R.rows, faults: R.faults };
+    LOG.sfx = { per_min: R.perMin, floor: FLOOR_PER_MIN, rows: R.rows, faults: R.faults, warnings: R.warnings };
   });
+  if (LOG.sfx.warnings.length) console.warn(`[oneline] sound cue check, a warning (the render goes on):\n  ${LOG.sfx.warnings.join('\n  ')}`);
   if (LOG.sfx.faults.length) { LOG.stopped = 'sound cues'; save(); console.error(`[oneline] stopped before render: the sound cue check failed${LOG.sfx.faults.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
 }
 

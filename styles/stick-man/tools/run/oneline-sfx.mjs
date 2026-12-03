@@ -10,33 +10,36 @@ export const FX = {
 };
 
 export const VERB_CUES = [
-  { sound: 'clunk', fx: 'dust', strength: 0.7, words: ['bang', 'slam', 'knock', 'shut'] },
-  { sound: 'thud', fx: 'dust', strength: 0.7, words: ['stomp', 'stamp', 'charge', 'land', 'fall', 'fell', 'kick', 'jump', 'crash', 'smash', 'thump', 'hit'] },
-  { sound: 'thud', fx: null, strength: 0.35, words: ['drop', 'dropped'] },
-  { sound: 'whoosh', fx: null, strength: 0.5, words: ['swing', 'swung', 'wave', 'waving', 'flap', 'swish', 'swipe', 'throw', 'threw', 'toss', 'whip', 'spin', 'dash', 'rush', 'zoom', 'fast'] },
-  { sound: 'rustle', fx: null, strength: 0.4, words: ['grab', 'pull', 'wrap', 'fold', 'climb', 'sniff'] },
-  { sound: 'ting', fx: null, strength: 0.4, words: ['coin', 'cash', 'pay', 'money'] },
+  { sounds: ['clunk', 'thud'], fx: 'dust', strength: 0.7, words: ['bang', 'slam', 'knock', 'shut'] },
+  { sounds: ['thud', 'clunk'], fx: 'dust', strength: 0.7, words: ['stomp', 'stamp', 'charge', 'land', 'fall', 'fell', 'kick', 'jump', 'crash', 'smash', 'thump', 'hit'] },
+  { sounds: ['thud', 'rustle'], fx: null, strength: 0.35, words: ['drop', 'dropped'] },
+  { sounds: ['whoosh', 'slide', 'rustle'], fx: null, strength: 0.5, words: ['swing', 'swung', 'wave', 'waving', 'flap', 'swish', 'swipe', 'throw', 'threw', 'toss', 'whip', 'spin', 'dash', 'rush', 'zoom', 'fast'] },
+  { sounds: ['rustle', 'slide'], fx: null, strength: 0.4, words: ['grab', 'pull', 'wrap', 'fold', 'climb', 'sniff'] },
+  { sounds: ['ting', 'ding'], fx: null, strength: 0.4, words: ['coin', 'cash', 'pay', 'money'] },
 ];
 
 export const FEEL_CUES = {
-  shocked: { sound: 'whoosh', fx: null, strength: 0.45 },
-  excited: { sound: 'ting', fx: null, strength: 0.4 },
-  amused: { sound: 'ting', fx: null, strength: 0.35 },
-  proud: { sound: 'ding', fx: 'sparkle', strength: 0.45 },
-  smug: { sound: 'ding', fx: 'sparkle', strength: 0.45 },
-  curious: { sound: 'tick', fx: null, strength: 0.35 },
-  deadpan: { sound: 'tick', fx: null, strength: 0.35 },
+  shocked: { sounds: ['whoosh', 'slide'], fx: null, strength: 0.45 },
+  excited: { sounds: ['ting', 'ding'], fx: null, strength: 0.4 },
+  amused: { sounds: ['ting', 'tick'], fx: null, strength: 0.35 },
+  proud: { sounds: ['ding', 'ting'], fx: 'sparkle', strength: 0.45 },
+  smug: { sounds: ['ding', 'ting'], fx: 'sparkle', strength: 0.45 },
+  curious: { sounds: ['tick', 'ting'], fx: null, strength: 0.35 },
+  deadpan: { sounds: ['tick', 'ting'], fx: null, strength: 0.35 },
 };
 
-export const CUE_GAP_S = 0.8, PER_LINE = 3, CUE_SLACK_F = 3;
+export const WHIP_SOUNDS = ['whoosh', 'slide'];
+
+export const CUE_GAP_S = 0.8, PER_LINE = 3, CUE_SLACK_F = 3, SAME_SOUND_GAP_S = 4;
 export const RICK_FX_PER_MIN = { low: 15.6, median: 15.7, high: 23.5 };
 export const FLOOR_PER_MIN = RICK_FX_PER_MIN.low;
 
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
 const ENDS = ['', 's', 'es', 'ed', 'd', 'ing'];
+const pick = (sounds, f, placed, fps) => sounds.find(s => placed.every(p => p.sound !== s || Math.abs(p.f - f) >= SAME_SOUND_GAP_S * fps));
 const verbOf = word => { const w = norm(word); return VERB_CUES.find(r => r.words.some(s => ENDS.some(e => w === s + e || w === s.replace(/e$/, '') + e))); };
 
-export function lineCues(l, words, fps = 30) {
+export function lineCues(l, words, fps = 30, placed = []) {
   const ws = words.filter(w => w.line === l.id), found = [], { feeling } = feelingOf(l), bw = emphasisOrMiddleWord(l, words);
   for (const w of ws) { const r = verbOf(w.word); if (r) found.push({ w, r, why: `verb ${norm(w.word)}` }); }
   const feel = FEEL_CUES[feeling];
@@ -45,21 +48,28 @@ export function lineCues(l, words, fps = 30) {
   for (const c of found) if (kept.length < PER_LINE && kept.every(k => Math.abs(k.w.t0 - c.w.t0) >= CUE_GAP_S)) kept.push(c);
   kept.sort((p, q) => p.w.t0 - q.w.t0);
   const rows = [], beats = [], make = {};
-  kept.forEach(({ w, r, why }, k) => {
+  for (const { w, r, why } of kept) {
+    const f = Math.round(w.t0 * fps), sound = pick(r.sounds, f, [...placed, ...rows], fps);
+    if (!sound) continue;
     const nth = ws.filter(x => norm(x.word) === norm(w.word) && x.t0 < w.t0).length + 1, where = { line: l.id, on: w.word, ...(nth > 1 ? { nth } : {}), offset: 0 };
-    const id = r.fx ? `fx_${l.id}_${k + 1}` : null;
+    const id = r.fx ? `fx_${l.id}_${rows.length + 1}` : null;
     if (id) make[id] = FX[r.fx];
-    beats.push(id ? { ...where, who: id, do: 'fire', sound: r.sound, strength: r.strength } : { ...where, who: 'sfx', do: 'sound', name: r.sound, strength: r.strength });
-    rows.push({ line: l.id, word: w.word, ...(nth > 1 ? { nth } : {}), f: Math.round(w.t0 * fps), sound: r.sound, fx: r.fx, why });
-  });
+    beats.push(id ? { ...where, who: id, do: 'fire', sound, strength: r.strength } : { ...where, who: 'sfx', do: 'sound', name: sound, strength: r.strength });
+    rows.push({ line: l.id, word: w.word, ...(nth > 1 ? { nth } : {}), f, sound, fx: r.fx, why });
+  }
   return { rows, beats, make };
 }
 
-export const whipCue = f => ({ f, who: 'sfx', do: 'sound', name: 'whoosh', strength: 0.3 });
+export function whipCues(frames, placed, fps = 30) {
+  const out = [];
+  for (const f of frames) { const sound = pick(WHIP_SOUNDS, f, [...placed, ...out], fps); if (sound) out.push({ f, sound }); }
+  return new Map(out.map(({ f, sound }) => [f, { f, who: 'sfx', do: 'sound', name: sound, strength: 0.3 }]));
+}
 
 export function sfxFaults({ rows, cues, words, frames, fps = 30 }) {
-  const faults = [], perMin = +(cues.length / (frames / fps / 60)).toFixed(1), LIB = JSON.parse(fs.readFileSync(LIBRARY, 'utf8'));
-  if (perMin < FLOOR_PER_MIN) faults.push({ fault: `${perMin} effects a minute, under rick's ${FLOOR_PER_MIN}` });
+  if (!(frames > 0)) return { perMin: null, rows, faults: [{ fault: `UNMEASURED: ${frames} frames, no rate to count cues over` }], warnings: [] };
+  const faults = [], warnings = [], perMin = +(cues.length / (frames / fps / 60)).toFixed(1), LIB = JSON.parse(fs.readFileSync(LIBRARY, 'utf8'));
+  if (perMin < FLOOR_PER_MIN) warnings.push(`${perMin} effects a minute, under rick's ${FLOOR_PER_MIN}`);
   const placed = rows.map(r => {
     if (!LIB[r.sound]) faults.push({ line: r.line, word: r.word, fault: `${r.sound} is not in sound/library.json` });
     const w = words.filter(x => x.line === r.line && norm(x.word) === norm(r.word))[(r.nth || 1) - 1];
@@ -69,5 +79,5 @@ export function sfxFaults({ rows, cues, words, frames, fps = 30 }) {
     else if (Math.abs(off) > CUE_SLACK_F) faults.push({ line: r.line, word: r.word, fault: `${r.sound} ${off > 0 ? '+' : ''}${off} frames off its word` });
     return { ...r, off };
   });
-  return { perMin, rows: placed, faults };
+  return { perMin, rows: placed, faults, warnings };
 }
