@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFormat, validate, buildFilm, camera, FRAMING, HEAD_Z, SIZES, winSpot, prompt } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
+import { readFormat, validate, buildFilm, camera, FRAMING, HEAD_Z, SIZES, winSpot, prompt, insertCam, INSERT, propDims } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
+import { MOVE } from '../../styles/stick-man/looks/ricksclips.js';
 import { runGate } from '../../styles/stick-man/tools/gates/lib/gate.mjs';
 import { GATE } from '../../styles/stick-man/tools/gates/pictures.mjs';
-import { project, litShare } from '../../styles/stick-man/tools/gates/lib/pictures.mjs';
+import { project, litShare, figureBox, boxShare, propSize } from '../../styles/stick-man/tools/gates/lib/pictures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FIX = p => JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/pictures', p), 'utf8'));
@@ -158,11 +159,14 @@ test('hero layer (opt-in): the named prop at real size (a small one on a crate),
   const W2 = buildFilm(P, words(P), 'w', 30, ['light', 'frame', 'camera', 'world']);
   assert.ok(!W2.data[0].setOpts.heroes && !W2.promises.some(p => p.kind === 'prop' && p.name === 'misc/phone'), 'without the hero layer nothing changes');
   assert.doesNotMatch(prompt('What if?', F, { worlds: true }), /hero/);
-  // a tall hero (a street lamp, 3.9 m): its insert keeps the prop's middle on screen (pictures.mjs measures it there)
   const T = plan(); T.lines.forEach((l, i) => { l.world = i < 3 ? 'city' : i < 6 ? 'home' : 'hall'; l.hero = 'street-lamp'; l.insert = true; l.expr = 'calm'; delete l.size; });
-  const TB = buildFilm(T, words(T), 'w', 30, ['light', 'frame', 'camera', 'world', 'hero']), lamp = TB.promises.find(p => p.kind === 'prop'), D = TB.data[0].direct.find(d => d.at.f === lamp.frames[1] - 1);
-  const half = D.cam.pos[1] < D.cam.aim[1] ? (D.cam.aim[1] - D.cam.pos[1]) / 2 : 0;
-  assert.ok(D.cam.aim[2] - half * 0.8 <= lamp.h / 2 && D.cam.aim[2] + half >= lamp.h * 0.9, 'the lamp from its middle to its top');
+  const TB = buildFilm(T, words(T), 'w', 30, ['light', 'frame', 'camera', 'world', 'hero']), lamp = TB.promises.find(p => p.kind === 'prop');
+  const you = TB.data[0].anim.you.filter(k => k.f <= lamp.frames[0]).at(-1).pos;
+  for (const f of [lamp.frames[0] + MOVE.glide, lamp.frames[1] - 1]) {
+    const c = TB.data[0].direct.find(d => d.at.f === f).cam, row = { camera: { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, px: [9, 16], actors: { you: { pos: [...you, 0], headW: [...you, HEAD_Z] } } };
+    const mid = project(row.camera, row.px, [lamp.at[0], lamp.at[1], lamp.at[2] + lamp.h / 2]);
+    assert.ok(boxShare(figureBox(row, 'you')) >= 0.25 && mid.every(v => v > 0 && v < 1), `f${f}: the lead and the lamp's middle on screen`);
+  }
   // a light line: the lead and the lamp that comes on, the camera aimed between them
   const LL = TB.promises.find(p => p.kind === 'light'), LD = TB.data.flatMap(d => d.direct).find(d => d.at.f === LL.f);
   assert.ok(LD.cam.pos[0] < LD.cam.aim[0] && LD.cam.aim[0] > 0 && LD.cam.aim[0] < LL.at[0] && LD.cam.lens === 30);
@@ -426,4 +430,14 @@ test('textured props (assets/props-tex, P1q A/B): every row CC0 and imported, ev
 test('--recipe none (no layer): the output is p1-L1\'s, byte for byte', async () => {
   const { createHash } = await import('node:crypto'), p = plan();
   assert.equal(createHash('sha256').update(JSON.stringify(buildFilm(p, words(p), 'tfilm'))).digest('hex'), '7e9f6fae3c2df2849a1cc5595ab8cf5a90343f0e8897a425c0e613560eb14f15');
+});
+
+test('an insert shows a hero 3 m from the lead at the pictures gate\'s size, the lead still in frame; facing the camera only it cannot', () => {
+  const [w, d, h] = propDims('misc/book'), hero = { at: [-3, -0.55, 0.6], w, d, h }, lead = [0, -0.6], { PROP_MIN } = GATE.limits;
+  const sizes = () => { const c = insertCam(hero, lead, MOVE), cam = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, px = [9, 16];
+    return [propSize({ camera: cam, px }, hero.at, h), boxShare(figureBox({ camera: cam, px, actors: { you: { pos: [...lead, 0], headW: [...lead, HEAD_Z] } } }, 'you'))]; };
+  const [prop, you] = sizes();
+  assert.ok(prop >= PROP_MIN.value && you >= INSERT.leadShare, `book ${prop}, lead ${you}`);
+  const keep = { ...INSERT }; Object.assign(INSERT, { faceDeg: 35, ys: [-4.6, -1.2] });
+  try { assert.ok(sizes()[0] < PROP_MIN.value, 'the front-only search leaves the book under the gate'); } finally { Object.assign(INSERT, keep); }
 });

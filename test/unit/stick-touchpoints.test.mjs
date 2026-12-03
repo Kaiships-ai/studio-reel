@@ -27,9 +27,10 @@ test('GATES.json lists exactly the six Kai touchpoints, and only K1 (◇2b) and 
 // Present-tense approval words; a line that names one must say which touchpoint it is. History ("Kai picked … 17/11")
 // lives in WHOCHECKS sources and is not an approval point.
 const ASK = /\bKai (approves|signs|confirms|merges|picks|chooses|decides|accepts|reviews|OKs)\b|\bKai's call\b|\b(wait|waits|waiting) (on|for) Kai\b|\buntil Kai\b|\bneeds Kai\b|\bshow Kai\b|READY FOR KAI(?! (K1|K2|\$\{))|kai-ok|--lock-story kai/i;
+const KIT_DECISION = { 'recipebar.mjs': 'a kit recipe decision (Kai picks which recipe becomes default), recorded as data and checked by barFaults; not a touchpoint of an episode' };
 test('every approval point in the skill, its playbook and the tools\' messages names one of the six touchpoints', () => {
   const files = [...fs.readdirSync(SKILL_DIR).filter(f => f.endsWith('.md')).map(f => path.join(SKILL_DIR, f)), path.join(ROOT, '.agents/playbooks/stick-man-film.md'),
-    ...TOOL_DIRS.flatMap(d => fs.readdirSync(d).filter(f => /\.(mjs|js|py)$/.test(f)).map(f => path.join(d, f)))];
+    ...TOOL_DIRS.flatMap(d => fs.readdirSync(d).filter(f => /\.(mjs|js|py)$/.test(f) && !KIT_DECISION[f]).map(f => path.join(d, f)))];
   const bad = [];
   for (const f of files) fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
     if (ASK.test(l) && !new RegExp(`\\b(${TOUCHPOINTS.join('|')})\\b`).test(l)) bad.push(`${path.relative(ROOT, f)}:${i + 1}: ${l.trim().slice(0, 120)}`);

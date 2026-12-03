@@ -25,6 +25,21 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   override it and land in `overridden`; `--recipe none` is the plain street, byte for byte. The other five formats have no
   recipe and build bare. A `--script` under the recipe must name each line's world and hero, else the run stops at the
   script stage with the list. The format -> recipe table in `formats/README.md` is generated (`recipe.mjs readme`).
+- The bar (`tools/run/recipebar.mjs`): `render <format> v1|bare <out>` builds the fixed bar script
+  `recipes/bar/<format>.script.json` at 720x1280 with the recipe or `--recipe none` (a Mac Pro job) and writes
+  `<kind>.pipeline.json` (the git sha and the pipeline hash); `judge` builds the halves and degraded halves of each rick clip,
+  shows reference sheets (abtest.mjs rows: R on top, A and B below, both orders, several frame offsets; the question in
+  `recipebar.question.txt`) to fresh blind reads, and writes `recipes/bar/<format>.json` (every read, the numbers, the mp4
+  sha256s and where they are kept, the pipeline and gate hashes), advice only: it never sets the status. `pairs <format> --kept
+  <dir> --out <dir>` checks the kept mp4s against the AI row's sha256s and cuts `KAI.pairs` silent pairs of v1 against bare,
+  each at the same script line (`oneline.json` `sheet_frames`), sides and order random, plus a reference cut of a rick clip
+  (no pair against rick: v1 is still far from it): `pairs.json` (who is where, kept local) and `page.json` (files and sha256 only,
+  for the blind page). The page stores one `picks/<pair>` document per pair in its artifact db (`side`, both sides' sha256,
+  `at`, `by`, `owner`); `ArtifactData list` of `picks` with `out_dir <d>` saves one `<pair>.json` each, then `kai <format>
+  --pairs <out>/pairs.json --picks <d>/picks --artifact <url>` writes `recipes/bar/<format>.kai.json` and the status (UNMEASURED, exit 2, while a pair is
+  unpicked). The rule is generated into `formats/README.md` (`recipebar.mjs readme`). `recipebar.mjs check [--kept <dir>]`
+  fails a `default` recipe with no Kai row, a stale pipeline or recipe, numbers or a verdict its picks do not give, or a kept
+  mp4 whose sha256 changed; an mp4 not in `--kept` prints UNMEASURED, and exits 2 for a `default` recipe.
 - Look layers (`--template h2` = light, frame, camera, set, world; `--layers light,frame,camera,set` for an A|B, `--size 360x640`):
   the look from `looks/ricksclips.js`, the street dressing from `kit/templates/h2.js`. Its sun travels down (`light.sunDir`);
   the street's own `SUN_DIR` points up (no sunlight).
@@ -38,12 +53,14 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   model call (low effort) also returns per line `hero` (a catalog prop name; an unknown noun falls back to a slug match, else
   a text-free sign), `insert`, `expr` (faces the kit face sheet approved only) and `others` (0-2). The hero stands at real size
   0.9 m left of the lead (a prop under 0.45 m on a crate); a still line glides establish (a world's first line) -> the lead's
-  MCU (lens 35 at 2.4 m) -> an insert on the hero (its top metre at most, from the side away from the lead), and promises the
-  hero's size on screen in that insert; the people stand behind the lead's right shoulder and react to each line's face.
+  MCU (lens 35 at 2.4 m) -> an insert on the hero with the lead in frame (`insertCam`: the lead fills `INSERT.leadShare` of
+  the frame height, neither hides the other, and the camera turns from the lead's front only as far as the hero needs to reach
+  `INSERT.heroShare`, up to `INSERT.faceDeg`), and
+  promises the hero's size on screen in that insert; the people stand behind the lead's right shoulder and react to each line's face.
 - Beat layer (opt-in, with hero: `--layers light,frame,camera,set,world,hero,beat`): every world gets a seeded scatter of its own
   dressing in three bands (fore: low things on the camera side, mid: behind the lead's line, back: to the back wall), kept clear
   of the lead's spots, the people, the heroes, every camera and the practicals; each still line's views take turns (a wide from
-  above on a world's first line, then cu / high / low / mcu for the lead, top / side for the insert), never one type twice in a
+  above on a world's first line, then cu / high / low / mcu for the lead), never one type twice in a
   row; a lead the plan leaves standing acts instead (points at the hero, reacts, claps, shakes no); the hero drops into its
   insert (hidden before, falls in 7 frames, squashes); worlds change on an 8-frame whip that switches at its peak (`snap`, no
   frame holds two places). A walk or run is tracked from 2.6 m up.
@@ -63,8 +80,8 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - `--size 720x1280` renders at review size; `oneline.json` `generated` holds each generated file's hash.
 - Scoreboard: `tools/review/scoreboard.mjs --rick <mp4> --before <mp4> --after <mp4> --out <dir>` (6 blind judges vs rick,
   machine minutes, $, manual fixes, first-pass gates, voidgate when on the branch).
-- Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size,
-  bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
+- Words have pictures: `tools/gates/pictures.mjs` measures each line's `must_show` on the mp4 and the dbg rows (figure size in
+  every camera view of `VIEW_F` frames or more, so a view with no one in it fails; bright share after a blackout, the rise when a window lights, a prop's size on screen); fails the draft when one is missing.
 
 ## Verify
 
@@ -74,6 +91,7 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   each limit at and one step past it; a real oneline run up to the voice stage against faked Gemini / Kokoro, flag off
   equal to main before #255, flag on falling back on every failure).
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
+- `node --test test/unit/recipebar.test.mjs` (Kai's threshold and its controls, v1-vs-bare pairs cut at the same line, picks bound to the mp4s and the owner, the AI ladder and null as advice, the check's controls).
 - `node --test test/unit/recipe.test.mjs` (no flag = the recipe's layers and build, overrides logged, `--recipe none` bare,
   a script without worlds stops, the generated table matches).
 - The recipe: `oneline.mjs "Why Bulls Don't Actually Hate Red" --format ricksclips --size 720x1280`; `oneline.json` `recipe`

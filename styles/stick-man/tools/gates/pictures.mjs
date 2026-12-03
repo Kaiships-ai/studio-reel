@@ -1,7 +1,8 @@
 // Words-have-pictures gate (dream studio P0, 30/11: "every window goes black" over lit windows, "one window turns on" with
 // no window seen; a blind review's two posting blockers). Every promise a line makes (storyboard.json lines[].must_show,
 // written by tools/run/oneline.mjs) is measured on what the viewer gets, the rendered mp4 and the dbg rows' camera:
-//   figure  the lead's box covers >= FIG_MIN of the frame height (median over the line)
+//   figure  the lead's box covers >= FIG_MIN of the frame height in every view of the line (the median over the view's
+//           frames, its lowest view); a view is a glide and the hold it lands on (a cut is a one-frame glide), VIEW_F frames or more
 //   dark    lit pixels (lib/pictures.mjs: bright and warm; figures and captions left out) fall by >= DARK_FALL % of the frame
 //           from just before the word to after it (P1 draft 2: an absolute limit read a moonlit cream wall as a lit window;
 //           what the words promise is the change, and P0's windows never changed)
@@ -25,6 +26,7 @@ import { figureBox, boxShare, litShare, srcDiscs, propSize, textBoxes } from './
 
 const CODE = ['tools/gates/pictures.mjs', 'tools/gates/lib/pictures.mjs'];
 const W = 135, H = 240, LEAD = 'you', SAMPLES = 6;
+export const VIEW_F = 15;
 const median = xs => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
 const spread = (a, b, n) => { if (b <= a) return [a]; const k = Math.min(n, b - a + 1); return [...new Set(Array.from({ length: k }, (_, i) => Math.round(a + (b - a) * i / Math.max(1, k - 1))))]; };
 
@@ -40,6 +42,19 @@ function grab(mp4, frames) {
   return out;
 }
 
+/** frames a..b-1 split into camera views, a new one where the aim starts to move after holding still: [[f0, f1], ...] */
+export function views(rowAt, a, b) {
+  const out = [];
+  let prev = null, moving = false;
+  for (let f = a; f < b; f++) {
+    const c = rowAt[f]?.camera; if (!c) continue;
+    const turn = !!prev && Math.hypot(...c.target.map((v, i) => v - prev.target[i])) > 1e-3;
+    if (!prev || (turn && !moving)) out.push([f, f]); else out.at(-1)[1] = f;
+    moving = turn; prev = c;
+  }
+  return out;
+}
+
 /** the measure of one promise from the rows (by frame) and the frames: a number, or null when nothing could be read */
 export function measure(p, rowAt, pix) {
   const [a, b] = p.frames, masks = f => [...Object.keys(rowAt[f]?.actors || {}).map(k => figureBox(rowAt[f], k)), ...textBoxes(rowAt[f] || {})];
@@ -50,7 +65,8 @@ export function measure(p, rowAt, pix) {
     return d ? litShare(pix[f], W, H, masks(f), d) : null;
   };
   const ok = xs => xs.filter(x => x != null);
-  if (p.kind === 'figure') { const v = ok(spread(a, b - 1, SAMPLES).map(f => rowAt[f] ? boxShare(figureBox(rowAt[f], p.who || LEAD)) : null)); return v.length ? median(v) : null; }
+  if (p.kind === 'figure') { const v = views(rowAt, a, b).filter(([f0, f1]) => f1 - f0 + 1 >= VIEW_F).map(([f0, f1]) => median(ok(Array.from({ length: f1 - f0 + 1 }, (_, i) => rowAt[f0 + i] ? boxShare(figureBox(rowAt[f0 + i], p.who || LEAD)) : null))));
+    return v.length ? Math.min(...v) : null; }
   if (p.kind === 'prop') { const v = ok(spread(a, b - 1, SAMPLES).map(f => rowAt[f] ? (p.at ? propSize(rowAt[f], p.at, p.h || 0.9) : 0) : null)); return v.length ? Math.max(...v) : null; }
   const w = p.f ?? a;
   if (p.kind === 'dark') { const before = lit(Math.max(a, w - 3)), v = ok(spread(Math.min(w + 8, b - 1), b - 1, SAMPLES).map(lit)); return before != null && v.length ? +(before - median(v)).toFixed(3) : null; }

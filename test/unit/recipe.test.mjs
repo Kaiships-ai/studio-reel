@@ -7,6 +7,7 @@ import { resolveLook, readRecipe, recipeIds, table, readmeBlock, LOOKS } from '.
 import { voiceRun } from './oneline-voice-run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const STATUS = readRecipe('ricksclips').recipe.status;
 const RECIPE = ['light', 'frame', 'camera', 'set', 'world', 'hero', 'beat', 'surface', 'mood', 'fill'];
 const BULLS = path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json');
 
@@ -18,7 +19,7 @@ const words = p => p.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => ({ 
 test('ricksclips with no look flag runs its recipe: the Ricks Clips look and the 10 layers, logged with nothing overridden', () => {
   const R = resolveLook({}, 'ricksclips');
   assert.deepEqual(R.layers, RECIPE);
-  assert.deepEqual(R.recipe, { id: 'ricksclips', look: 'Ricks Clips v1', version: 1, status: 'candidate', overridden: {} });
+  assert.deepEqual(R.recipe, { id: 'ricksclips', look: 'Ricks Clips v1', version: 1, status: STATUS, overridden: {} });
   assert.equal(R.world, null);
 });
 
@@ -32,7 +33,7 @@ test('the no-flag build is the recipe build, on world sets, never the plain stre
 });
 
 test('a look flag overrides the recipe and is logged; --recipe none is the bare street; a format with no recipe stays bare', () => {
-  assert.deepEqual(resolveLook({ recipe: 'none' }, 'ricksclips'), { layers: [], look: 'ricksclips', world: null, recipe: { id: 'ricksclips', look: 'Ricks Clips v1', version: 1, status: 'candidate', overridden: { recipe: 'none' } } });
+  assert.deepEqual(resolveLook({ recipe: 'none' }, 'ricksclips'), { layers: [], look: 'ricksclips', world: null, recipe: { id: 'ricksclips', look: 'Ricks Clips v1', version: 1, status: STATUS, overridden: { recipe: 'none' } } });
   const L = resolveLook({ layers: 'light,frame', dof: 'rick' }, 'ricksclips');
   assert.deepEqual([L.layers, L.recipe.overridden], [['light', 'frame'], { layers: 'light,frame', dof: 'rick' }]);
   assert.deepEqual(resolveLook({ template: 'h2' }, 'ricksclips').layers, ['light', 'frame', 'camera', 'set', 'world']);
@@ -46,7 +47,7 @@ test('every recipe resolves: its format file, its look, known layers and status;
   for (const id of recipeIds()) { const r = readRecipe(id); assert.ok(r.recipe, r.error); assert.ok(LOOKS[r.recipe.look]); assert.equal(r.recipe.format, id); }
   const files = fs.readdirSync(path.join(ROOT, 'styles/stick-man/looks')).filter(f => f.endsWith('.js'));
   assert.ok(files.length);
-  for (const f of files) assert.deepEqual(Object.keys(await import(`../../styles/stick-man/looks/${f}`)).sort(), ['FRAMING', 'LOOK', 'LOOKS', 'SIDE', 'flight'], `${f}: a look holds tokens only, no set`);
+  for (const f of files) assert.deepEqual(Object.keys(await import(`../../styles/stick-man/looks/${f}`)).sort(), ['FRAMING', 'LOOK', 'LOOKS', 'MOVE', 'SIDE', 'flight'], `${f}: a look holds tokens only, no set`);
 });
 
 test('the format -> recipe table in formats/README.md is the generated one', () => {
@@ -65,7 +66,7 @@ test('the documented hand-off names the recipe', () => {
 test('oneline.mjs end to end: no flag logs the recipe and its layers, --recipe none and --layers log the override', () => {
   const off = voiceRun(), none = voiceRun({ args: ['--recipe', 'none'] }), some = voiceRun({ args: ['--layers', 'light,frame'] });
   assert.deepEqual(off.log.template, { name: 'ricksclips', layers: RECIPE }, off.stderr);
-  assert.deepEqual(off.log.recipe, { id: 'ricksclips', look: 'Ricks Clips v1', version: 1, status: 'candidate', overridden: {} });
+  assert.deepEqual(off.log.recipe, { id: 'ricksclips', look: 'Ricks Clips v1', version: 1, status: STATUS, overridden: {} });
   assert.equal(none.log.template, null); assert.deepEqual(none.log.recipe.overridden, { recipe: 'none' });
   assert.deepEqual(some.log.template.layers, ['light', 'frame']); assert.deepEqual(some.log.recipe.overridden, { layers: 'light,frame' });
   assert.deepEqual(off.vo, none.vo, 'the recipe changes the picture, never the voice');

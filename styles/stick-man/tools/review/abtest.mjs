@@ -25,7 +25,7 @@ export const sbsArgs = (a, b, out) => ['-y', '-v', 'error', '-i', a, '-i', b, '-
   `[0:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[a];` +
   `[1:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[b];[a][b]hstack=inputs=2[v]`,
   '-map', '[v]', '-an', '-shortest', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '28', out];
-export const rowArgs = (mp4, dur, out) => ['-y', '-v', 'error', '-i', mp4, '-vf',
+export const rowArgs = (mp4, dur, out, ss = 0) => ['-y', '-v', 'error', ...(ss ? ['-ss', String(ss)] : []), '-i', mp4, '-vf',
   `fps=${TILES / dur},scale=${W / 2}:${H / 2}:force_original_aspect_ratio=decrease,pad=${W / 2}:${H / 2}:(ow-iw)/2:(oh-ih)/2,tile=${TILES}x1`, '-frames:v', '1', '-q:v', '4', out];
 
 const must = (r, what) => { if (r.status) throw new Error(`${what} failed: ${String(r.stderr || '').slice(0, 300)}`); };
@@ -43,6 +43,19 @@ export function verdictOf(raw, key) {
   return { winner, new_wins: key[winner] === 'new', reasons, advisory: true, key };
 }
 
+// shift: each frame that share of a step later, so two rows shifted 1/4 and 3/4 sit as far either side of a plain row's frames
+export function contactRow(mp4, file, { shift = 0 } = {}) {
+  const d = duration(mp4);
+  must(run('ffmpeg', rowArgs(mp4, d, file, d / TILES * shift), { capture: true }), 'contact row'); return file;
+}
+export function stack(rows, file) { must(run('ffmpeg', ['-y', '-v', 'error', ...rows.flatMap(r => ['-i', r]), '-filter_complex', `vstack=inputs=${rows.length}`, '-q:v', '4', file], { capture: true }), 'contact sheet'); return file; }
+export function sheet(mp4s, file) {
+  const rows = mp4s.map((m, i) => contactRow(m, `${file}.row${i}.jpg`));
+  stack(rows, file);
+  for (const r of rows) fs.rmSync(r, { force: true });
+  return file;
+}
+
 export async function abtest({ old, new: neu, out, seed, review = claudeJson }) {
   for (const f of [old, neu]) if (!fs.existsSync(f)) throw new Error(`missing ${f}`);
   fs.mkdirSync(out, { recursive: true });
@@ -51,9 +64,7 @@ export async function abtest({ old, new: neu, out, seed, review = claudeJson }) 
   const a = file[side.A], b = file[side.B];
   fs.writeFileSync(path.join(out, 'key.json'), JSON.stringify(key, null, 2) + '\n');
   must(run('ffmpeg', sbsArgs(a, b, path.join(out, 'sbs.mp4')), { capture: true }), 'side by side');
-  const rows = [a, b].map((m, i) => { const r = path.join(out, `.row${i}.jpg`); must(run('ffmpeg', rowArgs(m, duration(m), r), { capture: true }), 'contact row'); return r; });
-  must(run('ffmpeg', ['-y', '-v', 'error', '-i', rows[0], '-i', rows[1], '-filter_complex', 'vstack=inputs=2', '-q:v', '4', path.join(out, 'sheet.jpg')], { capture: true }), 'contact sheet');
-  for (const r of rows) fs.rmSync(r, { force: true });
+  sheet([a, b], path.join(out, 'sheet.jpg'));
   const jpg = fs.readFileSync(path.join(out, 'sheet.jpg')).toString('base64');
   const raw = await review([{ type: 'text', text: 'Which cut is better for a viewer at phone size, and why? Row A on top, row B below.' },
     { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpg } }], SYSTEM);

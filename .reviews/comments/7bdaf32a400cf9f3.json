@@ -1,0 +1,68 @@
+{
+  "comments": "7bdaf32a400cf9f3",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-7bdaf32a400cf9f3-s2-kai-judge-v1-bare",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/tools/gates/pictures.mjs",
+      "text": "figure  the lead's box covers >= FIG_MIN of the frame height in every view of the line (the median over the view's",
+      "why": "Header contract of the gate: defines what a figure promise measures (lowest view median share); measure() only computes it."
+    },
+    {
+      "file": "styles/stick-man/tools/gates/pictures.mjs",
+      "text": "frames, its lowest view); a view is a glide and the hold it lands on (a cut is a one-frame glide), VIEW_F frames or more",
+      "why": "Continues the figure contract: defines a view (glide plus its hold, a cut as a one-frame glide) and the VIEW_F cut-off, domain terms the code only implies."
+    },
+    {
+      "file": "styles/stick-man/tools/gates/pictures.mjs",
+      "text": "frames a..b-1 split into camera views, a new one where the aim starts to move after holding still: [[f0, f1], ...]",
+      "why": "JSDoc on exported views(): half-open frame range, the split rule and the return shape, none of which `turn && !moving` states."
+    },
+    {
+      "file": "styles/stick-man/tools/review/abtest.mjs",
+      "text": "shift: each frame that share of a step later, so two rows shifted 1/4 and 3/4 sit as far either side of a plain row's frames",
+      "why": "Documents the unit of the exported shift option (a fraction of one contact-sheet step) and the symmetric 1/4 and 3/4 pairing, which the ffmpeg offset d / TILES * shift hides."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "A sheet is [R, S, A, B]: R and S the first halves (#h0) of two rick episodes, A and B the rows to rank. A row is `<clip>@<shift>`;",
+      "why": "Defines the sheet tuple and row string format that clipOf, shiftOf, rung and classify parse out of plain strings; no type carries it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "clips: rick:<id>#h0, rick:<id>#h1, rick:<id>#h1~<degrade> (R's second half degraded), v1#h1, bare#h1.",
+      "why": "Grammar of the clip ids the regexes in rung() accept, including the ~degrade suffix meaning; the ids are bare string suffixes."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "each distinct sheet counts once: repeated reads of one sheet average into its score (the expected row picked 1, SAME 0.5)",
+      "why": "JSDoc on exported numbers(): the dedupe-by-sheet rule and the 1 / 0.5 / 0 scoring that decide the reported share and Wilson bound."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "the chance that a viewer flipping a coin picks v1 at least k times in n pairs",
+      "why": "States what coinChance returns (the binomial tail for v1 picked at least k of n); the name alone does not say it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "cut points: n script lines spread over the film, each a window of `sec` centred on the line's anchor second",
+      "why": "Documents the return shape and window semantics of windows(), which the code does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "v1 against bare at the same script line, sides and order random",
+      "why": "States the one pairing rule the code spreads over several lines (same script line for both clips, coin and rank for random sides and order), the blind design the names do not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "the page's picks -> {pair id: pick}: the folder `ArtifactData list --out_dir` writes (`picks/<pair>.json`), or a json array of `{id, data}`",
+      "why": "States the two accepted input formats (the ArtifactData out_dir folder, a list json) and the return shape; an external format the code cannot express."
+    },
+    {
+      "file": "styles/stick-man/tools/run/recipebar.mjs",
+      "text": "the bar's mp4s against their sha256: a file not in `dir` is UNMEASURED, never a pass; `blocking` holds those of a `default` recipe",
+      "why": "States the contract that a missing file is UNMEASURED, never a pass, and what blocking holds."
+    }
+  ]
+}
