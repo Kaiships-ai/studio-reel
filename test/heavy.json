@@ -30,6 +30,10 @@
    "tools/run"
   ]
  },
+ "test/unit/oneline-stations-kit.test.mjs": {
+  "secs": 11.1,
+  "guards": "always"
+ },
  "test/unit/projob-pueue.test.mjs": {
   "secs": 0.2,
   "guards": [

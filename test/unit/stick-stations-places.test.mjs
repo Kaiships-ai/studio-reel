@@ -205,6 +205,20 @@ test('the reference photo: the first JPEG Wikimedia Commons finds for the place\
   assert.deepEqual(tried, ['bull gate village bullring spain', 'gate village bullring spain', 'village bullring spain', 'bullring spain']);
 });
 
+test('a vetted reference: each search\'s hits in turn until the judge says one shows the thing, then the next search', async () => {
+  const out = path.join(tmp(), 'refs/cape_m.jpg'), asked = [], seen = [];
+  const pages = Object.fromEntries(['beach', 'actress', 'matador', 'more'].map((t, i) => [i, { index: i, title: `File:${t}.jpg`, imageinfo: [{ mime: 'image/jpeg', thumburl: `https://x/${t}.jpg`, descriptionurl: `https://c/${t}` }] }]));
+  const fetcher = async url => { asked.push(decodeURIComponent(url)); return url.includes('api.php') ? { json: async () => (url.includes('gsrsearch=red') ? { query: { pages } } : {}) } : { ok: true, arrayBuffer: async () => new Uint8Array([0xff, 0xd8, 0xff]).buffer }; };
+  const r = await fetchRef('red cape bullfighting', out, { fetcher, colours: true, vet: async (f, title) => (seen.push(title), title === 'File:matador.jpg') });
+  assert.equal(r.url, 'https://c/matador'); assert.deepEqual(seen, ['File:beach.jpg', 'File:actress.jpg', 'File:matador.jpg']);
+  assert.match(asked[0], /gsrsearch=red cape bullfighting filetype/);
+  const none = await fetchRef('red cape bullfighting', out, { fetcher, colours: true, vet: async () => false });
+  assert.match(none.error, /no photo the judge passed for "red cape bullfighting"/); assert.ok(!fs.existsSync(out), 'no photo left behind');
+  asked.length = 0; const late = await fetchRef('blue red cape', out, { fetcher, colours: true, vet: async (f, t) => t === 'File:beach.jpg' });
+  assert.deepEqual(asked.filter(u => u.includes('api.php')).map(u => u.match(/gsrsearch=(.*) filetype/)[1]), ['blue red cape', 'red cape'], 'a search with no hits drops its first word');
+  assert.equal(late.q, 'red cape');
+});
+
 test('no era is written into the plan code: the era of a film is its script\'s', () => {
   const src = fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/run/oneline-plan.mjs'), 'utf8');
   assert.doesNotMatch(src, /\bera:\s*['"`](?!<)/);
@@ -222,7 +236,7 @@ function placesRun({ places = ['ring-gate', 'ring-fence', 'plaza-de-toros'], mak
 const fs = require('fs'), path = require('path'), brief = process.argv.at(-1);
 fs.appendFileSync(${JSON.stringify(calls)}, brief.split(' ')[1] + '\\n');
 if (${JSON.stringify(maker)} === 'exit1') { console.error('rate limited'); process.exit(1); }
-const P = JSON.parse(brief.match(/Place: (\\{.*?\\})\\. Its/)[1]), file = path.resolve(${JSON.stringify(ROOT)}, brief.match(/Write only (\\S+)\\./)[1]);
+const P = JSON.parse(brief.match(/Place: (\\{.*?\\})\\. Its/)[1]), file = path.resolve(brief.match(/Write only (\\S+):/)[1]);
 fs.writeFileSync(file, ${JSON.stringify(SET)}.replace(${JSON.stringify(JSON.stringify(PLACE))}, JSON.stringify({ ...${JSON.stringify(PLACE)}, words: [P.what.split(',')[0].split(' of ').at(-1).replace(/ in .*/, '')], era: P.era })));
 console.log(JSON.stringify({ total_cost_usd: 1.5, usage: { input_tokens: 10, output_tokens: 5 } }));
 `, { mode: 0o755 });
@@ -237,7 +251,7 @@ console.log(JSON.stringify({ total_cost_usd: 1.5, usage: { input_tokens: 10, out
     return { status: 0, stdout: `PASS -> accepted/bulls/${slug}/v1`, stderr: '' };
   };
   const rendered = [];
-  const go = () => runPlaces({ FILM, slug: 'bulls', plan: S, LOG: {}, save: () => {}, claude: maker === 'missing' ? path.join(dir, 'no-such-claude') : bin, fetcher, setsDir: sets,
+  const go = () => runPlaces({ FILM, slug: 'bulls', plan: S, LOG: {}, save: () => {}, claude: maker === 'missing' ? path.join(dir, 'no-such-claude') : bin, jail: argv => argv, root: dir, fetcher, setsDir: sets,
     rows: () => [...kitRows(), ...made], dailies: s => rendered.push(s), station });
   return { go, S, sets, rendered, asked: () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : []) };
 }

@@ -1,0 +1,2 @@
+const bin = process.env.CLAUDE_BIN || 'claude';
+execFile(bin, ['-p', x]);

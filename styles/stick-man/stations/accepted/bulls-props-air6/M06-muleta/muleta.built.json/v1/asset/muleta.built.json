@@ -1,0 +1,12 @@
+{
+ "built": "bulls/muleta",
+ "from": "kit/props/built.js BUILT, measured by lib/propmeasure.mjs readBuilt",
+ "tris": 4636,
+ "size": [
+  0.918,
+  0.7502,
+  0.142
+ ],
+ "geometry": "1ee6f283329784f5983e3c537feceb62875a9564b13a13899d64216e3e128313",
+ "outsideMaps": 0
+}

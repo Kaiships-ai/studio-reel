@@ -34,6 +34,9 @@
 // order, spec, make-prop, assetdoctor, dailies, accept, pantry), one row each in oneline.json `stations`; dry lists the
 // stations that cost money or a render with their commands. --era period|modern (default modern), --bible <WORLD.md>,
 // --refs <dir> (a reference picture per prop need, <need>.jpg), --prop-cap <min> (45).
+// The heroprop layer (the ricksclips recipe) turns the stations on unless --stations off: each line's thing (the object its
+// words name, oneline-heroprop.mjs) is a need; one the stations cannot give holds its line. --heroes <heroes.json> reads
+// what an earlier run's stations gave instead of running them; --stop stations ends after them.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -67,7 +70,8 @@ if (A.join != null && !['cut', 'd6', 'd12'].includes(A.join)) { console.error('-
 if (A.dof != null && !['off', 'light', 'rick'].includes(A.dof)) { console.error('--dof off|light|rick (the lens blur on every shot)'); process.exit(2); }
 if ('take' in A && !(A.take && /\.mp3$/i.test(A.take) && fs.existsSync(A.take))) { console.error('--take <take.mp3>: an existing .mp3 (its <take>-timeline.json beside it)'); process.exit(2); }
 if (A.stations != null && !['off', 'on', 'dry'].includes(A.stations)) { console.error('--stations off|on|dry (the asset stations before the build: oneline-stations.mjs)'); process.exit(2); }
-const STATIONS = A.stations === 'on' || A.stations === 'dry';
+const HEROPROP = TPL.includes('heroprop');
+const STATIONS = A.stations === 'on' || A.stations === 'dry' || (HEROPROP && A.stations == null && !A.heroes);
 if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
 const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
@@ -139,7 +143,8 @@ if (A.stop === 'places') { LOG.stopped = 'places (asked)'; save(); console.log(`
 // with the stations, a promised prop the draft cannot place (not one of its pieces) is a need for the stations, not a
 // picture of the draft: the story reel and the build go without it (LOG.plan keeps the script as written)
 let NEEDS = plan;
-if (STATIONS) { const { draftPlan } = await import('./oneline-stations.mjs'); NEEDS = structuredClone(plan); LOG.plan = NEEDS; LOG.stations_needs = draftPlan(plan); save(); }
+const HP = HEROPROP ? await import('./oneline-heroprop.mjs') : null;
+if (STATIONS) { const { draftPlan } = await import('./oneline-stations.mjs'); NEEDS = structuredClone(plan); LOG.plan = NEEDS; const drop = draftPlan(plan); if (!HP || drop.length) LOG.stations_needs = drop; save(); }
 
 // ---- voice: the script, one TTS take, word times (a second take only when the story reel finds the first too long)
 const takeVoice = name => stage(name, () => {
@@ -222,12 +227,23 @@ if (LOG.storyreel.state !== 'PASS' && A.storyreel !== 'warn') {   // gated befor
 if (A.stop === 'storyreel') { LOG.stopped = 'storyreel (asked)'; save(); console.log(`[oneline] stopped after the story reel, as asked: ${LOG.storyreel.mp4}`); process.exit(0); }
 
 // ---- the asset stations (--stations on|dry, off by default: then nothing here runs and oneline.json gains no key)
+let HEROES = null;
+if (HP) HEROES = stage('things', () => {
+  if (A.heroes) return HP.readHeroes(path.resolve(A.heroes), plan);
+  const { things, calls } = HP.nameThings(plan, ask); LOG.things_calls = calls; return { lines: things, items: {} };
+});
+if (HP && STATIONS) { NEEDS = HP.needsPlan(NEEDS, HEROES.lines); LOG.plan = NEEDS; }
 if (STATIONS) {
-  const t = Date.now(), { runStations } = await import('./oneline-stations.mjs'); console.log(`[oneline] stations (${A.stations}) ...`);
-  try { await runStations({ FILM, slug, plan: NEEDS, SB, LOG, save, mode: A.stations, era: A.era || 'modern', bible: A.bible ? path.resolve(A.bible) : null, refs: A.refs ? path.resolve(A.refs) : null, cap: A['prop-cap'] != null ? +A['prop-cap'] : undefined }); }
+  const t = Date.now(), { runStations, builtOf } = await import('./oneline-stations.mjs'); console.log(`[oneline] stations (${A.stations || 'on'}) ...`);
+  let refs = A.refs ? path.resolve(A.refs) : null;
+  if (HP && !refs) refs = await HP.fetchRefs(FILM, HEROES.lines);
+  try { await runStations({ FILM, slug, plan: NEEDS, SB, LOG, save, mode: A.stations || 'on', era: A.era || 'modern', bible: A.bible ? path.resolve(A.bible) : null, refs, cap: A['prop-cap'] != null ? +A['prop-cap'] : undefined, ...(HP ? { hold: true, sets: false } : {}) }); }
   catch (e) { LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); LOG.failed = { stage: 'stations', error: String(e.message || e).slice(0, 2000) }; save(); console.error(`[oneline] stations failed: ${e.message || e}`); process.exit(2); }
   LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
+  if (HP) { HEROES.items = HP.itemsOf(LOG.stations, JSON.parse(fs.readFileSync(path.join(FILM, 'order.json'), 'utf8')), builtOf); HP.writeHeroes(FILM, HEROES); }
 }
+if (HP) { LOG.held = HP.placeHeroes(plan, HEROES); LOG.heroes = HEROES; save(); }
+if (A.stop === 'stations') { LOG.stopped = 'stations (asked)'; save(); console.log(`[oneline] stopped after the stations, as asked: ${rel}/stations/heroes.json`); process.exit(0); }
 
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) { const eras = await (await import('./oneline-places.mjs')).placeEras(plan); stage('crew', () => {
   LOG.crew = pickCrew(plan, ask, eras, { cache: path.join(ROOT, 'films', '.crew') });
@@ -295,11 +311,15 @@ LOG.stages.check = +((Date.now() - t) / 1000).toFixed(1);
 LOG.storyreel.final = reelVsFinal(LOG.storyreel.measures.reel?.frames, reelProbe(MP4)?.frames);
 if (!LOG.storyreel.final.ok) console.error(`[oneline] the story reel (${LOG.storyreel.final.reel} f) is not the length of the render (${LOG.storyreel.final.final} f)`);
 LOG.check = R.verdict ? { state: R.verdict.state, checked: R.verdict.checked, unmeasured: R.verdict.unmeasured, faults: R.verdict.faults } : { error: R.error };
+const SWAPS = HP ? HP.swapFaults(plan, B.promises, HEROES) : [];
+if (HP) LOG.heroprop = { lines: HP.table(plan, HEROES, B.promises), swaps: SWAPS };
 LOG.generated = Object.fromEntries(['reel.js', 'reel2.js', 'storyboard.json', 'vo/script.json', 'audio/ambience.json'].filter(f => fs.existsSync(path.join(FILM, f)))
   .map(f => [f, crypto.createHash('sha256').update(fs.readFileSync(path.join(FILM, f))).digest('hex').slice(0, 16)]));
 LOG.outputs = { mp4: path.relative(ROOT, MP4), sheet: path.relative(ROOT, SHEET), plan: `${rel}/oneline.json`, check: `${rel}/review/pictures.md`, storyreel: LOG.storyreel.mp4 };
 save();
 console.log(`[oneline] ${rel}: ${LOG.total_s} s wall, AI ${LOG.ai.calls.length} call(s) ${LOG.ai.tokens} tokens $${LOG.ai.cost_usd}; words-have-pictures ${LOG.check.state || 'ERROR'}`);
 for (const f of LOG.check.faults || []) console.log(`  MISSING ${f.line} ${f.kind} ${f.what}: ${f.value} (wants ${f.want})`);
+for (const f of SWAPS) console.log(`  SWAP ${f}`);
+for (const [id, why] of Object.entries(LOG.held || {})) console.log(`  HELD ${id}: ${why}`);
 console.log(`  ${LOG.outputs.mp4}\n  ${LOG.outputs.sheet}`);
-process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok ? 0 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok ? 1 : 2);
+process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok && !SWAPS.length ? 0 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok || SWAPS.length ? 1 : 2);
