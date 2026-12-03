@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildFilm, lineFrames } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { crowdReport, crewFaults, dressRows, pickCrew, isExtra, WATCH_CLEAR, JOB_MAX } from '../../styles/stick-man/tools/run/oneline-crowd.mjs';
+import { crowdReport, crewFaults, dressRows, pickCrew, isExtra, WATCH_CLEAR, JOB_MAX, DENSITY } from '../../styles/stick-man/tools/run/oneline-crowd.mjs';
 import { readRecipe, recipeIds } from '../../styles/stick-man/tools/run/recipe.mjs';
 import { placeEras } from '../../styles/stick-man/tools/run/oneline-places.mjs';
 
@@ -24,7 +24,7 @@ test('ricksclips: every bullring line shows the place\'s extras and every place 
   for (const A of B.data) {
     const crew = S.places.find(p => p.id === A.name).crew, ex = Object.keys(A.cast).filter(isExtra);
     const want = crew.jobs.reduce((n, j) => ({ ...n, [j.does]: (n[j.does] || 0) + j.n }), {});
-    assert.equal(ex.length, Math.min(JOB_MAX.watch, want.watch || 0) + Math.min(JOB_MAX.work, want.work || 0), A.name);
+    assert.equal(ex.length, Math.round(DENSITY * Math.min(JOB_MAX.watch, want.watch || 0)) + Math.round(DENSITY * Math.min(JOB_MAX.work, want.work || 0)), A.name);
     const L = A.setOpts.dense.list;
     assert.deepEqual([...new Set([...L.fore, ...L.mid, ...L.back])].sort(), [...crew.dress].sort(), A.name);
     assert.match(B.files['reel.js'] + (B.files['reel2.js'] || ''), new RegExp(`person\\(\\{"name":"PANTRY_${ex[0].toUpperCase()}"`));
