@@ -25,6 +25,13 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   override it and land in `overridden`; `--recipe none` is the plain street, byte for byte. The other five formats have no
   recipe and build bare. A `--script` under the recipe must name each line's world and hero, else the run stops at the
   script stage with the list. The format -> recipe table in `formats/README.md` is generated (`recipe.mjs readme`).
+- The bar (`tools/run/recipebar.mjs`): `render <format> v1|bare <out>` builds the fixed bar script
+  `recipes/bar/<format>.script.json` at 720x1280 with the recipe or `--recipe none` (a Mac Pro job); `judge` shows contact
+  sheets (abtest.mjs `sheet()`) of v1, bare and the rick clips in both orders to fresh blind reads and writes
+  `recipes/bar/<format>.json` (sha256 of every mp4, `recipe_sha`, every read, the numbers) and the recipe's status from the
+  verdict: `default` only when the rick-vs-rick control lands 40-60 % for every clip and v1 beats bare head to head and
+  against rick. `recipebar.mjs check` (and its test) fails a `default` recipe with no row, a stale `recipe_sha`, or numbers or
+  a verdict its reads do not give.
 - Look layers (`--template h2` = light, frame, camera, set, world; `--layers light,frame,camera,set` for an A|B, `--size 360x640`):
   the look from `looks/ricksclips.js`, the street dressing from `kit/templates/h2.js`. Its sun travels down (`light.sunDir`);
   the street's own `SUN_DIR` points up (no sunlight).
@@ -74,6 +81,7 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   each limit at and one step past it; a real oneline run up to the voice stage against faked Gemini / Kokoro, flag off
   equal to main before #255, flag on falling back on every failure).
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
+- `node --test test/unit/recipebar.test.mjs` (numbers and verdict from the reads, both orders, the check's controls).
 - `node --test test/unit/recipe.test.mjs` (no flag = the recipe's layers and build, overrides logged, `--recipe none` bare,
   a script without worlds stops, the generated table matches).
 - The recipe: `oneline.mjs "Why Bulls Don't Actually Hate Red" --format ricksclips --size 720x1280`; `oneline.json` `recipe`

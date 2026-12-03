@@ -25,8 +25,9 @@ Formats: `what-if`, `listicle`, `explanation`, `myth-vs-fact`, `pov`. Adding a f
 A recipe (`../recipes/<format>.json`) pairs a format with a look (`../looks/<id>.js`: light, grade, framing, camera, no set),
 the layers and the world. `oneline.mjs "<line>" --format <name>` with no look flag runs the format's recipe; `--template`,
 `--layers`, `--world` and the other look flags override it, `--recipe none` builds the bare street, and `oneline.json`
-`recipe` logs which recipe ran and what overrode it. A recipe is `candidate` until it is scored against the rick clips,
-then `default`. The table below is generated (`node styles/stick-man/tools/run/recipe.mjs readme`); a test fails when it drifts.
+`recipe` logs which recipe ran and what overrode it. A recipe is `candidate` until `../tools/run/recipebar.mjs` scores its
+fixed bar script (`../recipes/bar/<format>.script.json`) blind against the rick clips and writes `../recipes/bar/<format>.json`;
+its verdict alone sets `default`. The table below is generated (`node styles/stick-man/tools/run/recipe.mjs readme`); a test fails when it drifts.
 
 <!-- recipes:start (recipe.mjs readme) -->
 | Format | Recipe | Look | Layers | Status |

@@ -1,5 +1,6 @@
 // The bar row of a recipe: its fixed bar script built twice (the recipe, and --recipe none), scored blind against rick clips.
-//   node styles/stick-man/tools/run/recipebar.mjs render <format> v1|bare <out>   a Mac Pro job (tools/run/projob.mjs): one 720p build -> <out>/<kind>.mp4
+//   node styles/stick-man/tools/run/recipebar.mjs render <format> v1|bare <out> [--env <.env>]   a Mac Pro job (tools/run/projob.mjs): one 720p
+//        build -> <out>/<kind>.mp4; --env links the key file into a job slot that has none
 //   node styles/stick-man/tools/run/recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir of rick mp4s> [--n 5] [--out <dir>]
 //        -> recipes/bar/<format>.json, the recipe's status from its verdict, the formats/README.md table, <out>/sbs.mp4 and stills.jpg
 //   node styles/stick-man/tools/run/recipebar.mjs check                          exit 1 on a fault barFaults() names
@@ -123,7 +124,8 @@ function stills(files, out) {
   run('ffmpeg', ['-y', '-v', 'error', ...ins, '-filter_complex', `${ids.map((_, i) => `[${i}:v]scale=360:640,setsar=1,fps=30[v${i}]`).join(';')};[v0][v1][v2]hstack=inputs=3[v]`, '-map', '[v]', '-map', '0:a?', '-shortest', '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', path.join(out, 'sbs.mp4')], { capture: true, timeout: 600000 });
 }
 
-function renderOne(format, kind, out) {
+function renderOne(format, kind, out, env) {
+  if (env && !fs.existsSync(path.join(ROOT, '.env'))) fs.symlinkSync(path.resolve(env), path.join(ROOT, '.env'));
   const S = JSON.parse(fs.readFileSync(scriptFile(format), 'utf8')), slug = `bar-${format}-${kind}-${process.env.JOB_ID || Date.now()}`;
   const args = [path.join(HERE, 'oneline.mjs'), S.topic, '--format', format, '--script', scriptFile(format), '--auto', '--storyreel', 'warn', '--size', SIZE, '--out', `films/${slug}`, ...(kind === 'bare' ? ['--recipe', 'none'] : [])];
   const r = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', timeout: 90 * 60000 });
@@ -141,7 +143,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!recipeIds().includes(format || '') || !fs.existsSync(scriptFile(format))) { console.error(`usage: recipebar.mjs render|judge <format with a recipe and recipes/bar/<format>.script.json> ... | check`); process.exit(2); }
   if (cmd === 'render') {
     if (!['v1', 'bare'].includes(rest[0]) || !rest[1]) { console.error('usage: recipebar.mjs render <format> v1|bare <out>'); process.exit(2); }
-    renderOne(format, rest[0], path.resolve(rest[1]));
+    renderOne(format, rest[0], path.resolve(rest[1]), opt('env'));
   } else if (cmd === 'judge') {
     const dir = opt('refs'), n = Number(opt('n') || 5), out = path.resolve(opt('out') || path.join(ROOT, 'films', `bar-${format}`));
     if (!opt('v1') || !opt('bare') || !dir || !(n >= 1)) { console.error('usage: recipebar.mjs judge <format> --v1 <mp4> --bare <mp4> --refs <dir> [--n 5] [--out <dir>]'); process.exit(2); }
