@@ -36,6 +36,6 @@ its verdict alone sets `default`. The table below is generated (`node styles/sti
 | `listicle` | chưa có công thức (no recipe) | | | |
 | `myth-vs-fact` | chưa có công thức (no recipe) | | | |
 | `pov` | chưa có công thức (no recipe) | | | |
-| `ricksclips` | `recipes/ricksclips.json` v1 | Ricks Clips v1 (`looks/ricksclips.js`) | light, frame, camera, set, world, hero, beat, surface, mood, fill | ứng viên (candidate) |
+| `ricksclips` | `recipes/ricksclips.json` v1 | Ricks Clips v1 (`looks/ricksclips.js`) | light, frame, camera, set, world, hero, beat, surface, mood, fill | mặc định (default) |
 | `what-if` | chưa có công thức (no recipe) | | | |
 <!-- recipes:end -->
