@@ -61,6 +61,10 @@ const meanHex = file => { const r = run('ffmpeg', ['-v', 'error', '-i', file, '-
 /** run the stations; rows go into LOG.stations as each ends. Throws an Error (the run stops) on a station that fails.
  *  hold (the heroprop layer): a need a station cannot settle or make is held, its row FAIL, and the run goes on to the next.
  *  sets: false leaves the shots' sets out of the order (the place step already gave each place its set). */
+/** the pantry counts a kept version, asked in a child process: a run imported the kit catalog before its maker wrote the prop */
+export const inPantry = id => spawnSync(process.execPath, ['--input-type=module', '-e',
+  `const m = await import(${JSON.stringify(path.join(ROOT, 'styles/stick-man/stations/pantry.mjs'))}); process.exit((await m.loadPantry()).some(p => p.id === ${JSON.stringify(id)}) ? 0 : 1);`],
+  { cwd: ROOT, timeout: 300000, stdio: 'ignore' }).status === 0;
 /** the doctor before the dailies: its dailies conditions cannot be measured yet, and the dailies step runs it again with them */
 export const staticState = V => V.results.some(x => x.state === 'FAIL') ? 'FAIL'
   : V.results.every(x => x.state !== 'UNMEASURED' || /^no dailies\b/.test(x.why)) ? 'PASS' : 'UNMEASURED';
@@ -159,8 +163,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       if (r.state !== 'PASS') throw new Error(`accept ${l.id}: ${r.state}, the run stops (${r.note})`); });
     await row('pantry', l.id, async r => {
       if (dry) return dryRow(r, ['(read)', `${ST}/pantry.json`, 'row for', name]);
-      const { loadPantry } = await import('../../stations/pantry.mjs'), P = await loadPantry();
-      r.state = kept && P.some(p => p.id === kept) ? 'PASS' : 'FAIL'; r.note = kept || 'no kept version'; r.kit = name; r.names = l.names || [l.name];
+      r.state = kept && inPantry(kept) ? 'PASS' : 'FAIL'; r.note = kept || 'no kept version'; r.kit = name; r.names = l.names || [l.name];
       if (r.state !== 'PASS') throw new Error(`pantry: ${name} accepted but not counted (${r.note})`); });
   });
   return rows;
