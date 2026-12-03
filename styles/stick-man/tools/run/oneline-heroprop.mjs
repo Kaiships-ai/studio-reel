@@ -108,16 +108,16 @@ export const REF_READS = 16;
 export const REF_SYSTEM = 'You check reference photos for a prop maker. Answer with one JSON object only.';
 const COLOURS = new Set('red blue green yellow pink orange purple violet black white grey gray brown gold golden silver lilac navy'.split(' '));
 const coloursOf = thing => String(thing).toLowerCase().split(/[^a-z]+/).filter(w => COLOURS.has(w));
-const refAsk = (thing, colours, where) => `Does this photo show a ${key(thing)}, the object itself, big enough to see its shape and colour` +
-  `${colours.length ? `, its main colour one of: ${colours.join(', ')}` : ''}, of a kind that belongs in ${where || 'the story'}? Reply exactly: {"why":"<what the photo shows>","shows":"yes|no"}`;
+const refAsk = (thing, colours) => `Does this photo show a ${key(thing)}, the object itself, big enough to see its shape and colour` +
+  `${colours.length ? `, its main colour one of: ${colours.join(', ')}` : ''}? Its style, era and setting do not matter. Reply exactly: {"why":"<what the photo shows>","shows":"yes|no"}`;
 /** the searches for a thing, best first: its ref words, its own words, each of its colours with its kind, its kind alone */
 export function refQueries(thing, ref) {
   const k = key(thing);
   return [...new Set([ref, thing, ...coloursOf(thing).map(c => `${c} ${k}`), k].filter(Boolean))];
 }
 /** reference photos from Wikimedia Commons, searched by refQueries; a photo is kept only when a judge says it shows the thing,
- *  in one of its colours, of a kind that belongs in its line's place. Saved as FILM/stations/herorefs/<need>.jpg */
-export async function fetchRefs(FILM, lines, { fetcher, ask, plan = null } = {}) {
+ *  in one of its colours (its setting is station 5's era question). Saved as FILM/stations/herorefs/<need>.jpg */
+export async function fetchRefs(FILM, lines, { fetcher, ask } = {}) {
   const { fetchRef } = await import('../../stations/places.mjs'), dir = path.join(FILM, 'stations', 'herorefs'), log = {};
   ask ||= (await import('../review/claude_headless.mjs')).claudeJson;
   const img = f => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(f).toString('base64') } });
@@ -125,8 +125,7 @@ export async function fetchRefs(FILM, lines, { fetcher, ask, plan = null } = {})
     const out = path.join(dir, `${needSlug(thing)}.jpg`), ref = Object.values(lines).find(t => t?.thing === thing && t.ref)?.ref;
     if (fs.existsSync(out)) continue;
     let f = { error: 'no ref words' }; const reads = [];
-    const first = plan?.lines.find(l => lines[l.id]?.thing === thing), where = (plan?.places || []).find(p => p.id === first?.world)?.what;
-    const vet = async (file, title) => { if (reads.length >= REF_READS) return false; const r = await ask([img(file), { type: 'text', text: refAsk(thing, coloursOf(thing), where) }], REF_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
+    const vet = async (file, title) => { if (reads.length >= REF_READS) return false; const r = await ask([img(file), { type: 'text', text: refAsk(thing, coloursOf(thing)) }], REF_SYSTEM).catch(e => ({ error: String(e.message).slice(0, 200) }));
       reads.push({ title, shows: r.shows ?? null, why: r.why ?? r.error, cost_usd: r.cost_usd ?? 0 }); return r.shows === 'yes'; };
     for (const q of refQueries(thing, ref)) if ((f = await fetchRef(q, out, { colours: true, vet, ...(fetcher ? { fetcher } : {}) })).url) break;
     log[thing] = { q: f.q ?? null, url: f.url ?? null, ...(f.error ? { error: f.error } : {}), reads };
