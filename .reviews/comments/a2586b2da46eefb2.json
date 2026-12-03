@@ -1,0 +1,163 @@
+{
+ "comments": "a2586b2da46eefb2",
+ "by": "pstack:comment-sicko",
+ "session": "comment-sicko-a2586b2da46eefb2-s4-props",
+ "findings": [],
+ "keep": [
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "-> { file, url, title, q } or { error }. vet(file, title) -> true keeps a photo: then each search's first `tries` hits are",
+   "why": "return shape and the vet callback contract; the signature alone does not say true means keep"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "judged in turn, and a search whose hits all fail drops its next word too",
+   "why": "search-fallback rule: how many hits are judged per search and when the next word is dropped"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "The heroprop layer (the ricksclips recipe): every line shows the one object its words name. The thing comes",
+   "why": "layer contract: where a line's object comes from and what a stand-in is not"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "from the line's own words, never from the closed catalog; the asset stations (oneline-stations.mjs) find it in the pantry",
+   "why": "rule that the catalog is never the source, and who supplies the item"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "or make it and accept it (station 5); a thing they cannot give holds its line (no hero, logged), never a stand-in.",
+   "why": "failure rule: an ungivable thing holds its line instead of showing a substitute"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "things  { L01: { thing: 'pink and yellow tablecloth', word: 'tablecloth' } }: the line's `thing`, else one model call",
+   "why": "shape of the things map; the types do not show it"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "items   { <stations key of the thing>: { kit, via: 'have' | 'made', id } }: what the stations gave",
+   "why": "shape of the items map and the meaning of its via values"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "heroes.json { v: 1, lines: things, items }: written into the film; --heroes <file> reads it back instead of the stations",
+   "why": "file format and the flag that replays it; no schema exists elsewhere"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "a line's own `thing`, else one model call, repaired once",
+   "why": "fallback order and the one-repair limit are behavior the body does not name"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "a need the shot check settled counts as have; one made and accepted is found again as its pantry row. kitOf maps a",
+   "why": "distinguishes the two ways a need is satisfied, which the key lookup hides"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "pantry id to the kit name of an accepted code-built row",
+   "why": "kitOf maps ids to kit names only for code-built rows; a domain fact"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "Mutates the plan. A line whose thing the stations did not give is held: no hero, no insert, the reason kept.",
+   "why": "warns callers of in-place mutation and states the hold outcome"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "any other prop a line promises than the item its thing got is a swap",
+   "why": "defines what counts as a swap, the check's whole rule"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "the searches for a thing, best first: its ref words, its own words, each of its colours with its kind, its kind alone",
+   "why": "priority order of the search queries, a ranking decision not readable from the list building"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "reference photos from Wikimedia Commons, searched by refQueries; a photo is kept only when a judge says it shows the thing,",
+   "why": "external source plus the acceptance rule a photo must pass before it is kept"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-heroprop.mjs",
+   "text": "in one of its colours (its setting is station 5's era question). Saved as FILM/stations/herorefs/<need>.jpg",
+   "why": "second judged criterion, with the setting deferred to station 5, plus the output path; neither is derivable from the code"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+   "text": "with the lead, each next one further left (wo.left): { name, at, h, w, d }. own (the heroprop layer): a world holds one of each",
+   "why": "extends the placement doc with the own-thing rule"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-plan.mjs",
+   "text": "thing, a line naming it again shows the one there; a second thing stands to the lead's right, as close as the first",
+   "why": "placement rule for repeated and second things; not visible in the arithmetic"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "run the stations; rows go into LOG.stations as each ends. Throws an Error (the run stops) on a station that fails.",
+   "why": "public contract of runStations: side effects and the throw condition"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "hold (the heroprop layer): a need a station cannot settle or make is held, its row FAIL, and the run goes on to the next.",
+   "why": "defines the hold option's behavior on a failing need"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-stations.mjs",
+   "text": "sets: false leaves the shots' sets out of the order (the place step already gave each place its set).",
+   "why": "reason sets can be off: place step already supplies them"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "The heroprop layer (the ricksclips recipe) turns the stations on unless --stations off: each line's thing (the object its",
+   "why": "default of the stations under this layer and how to turn it off"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "words name, oneline-heroprop.mjs) is a need; one the stations cannot give holds its line. --heroes <heroes.json> reads",
+   "why": "ties the flag to the module and its hold outcome"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "what an earlier run's stations gave instead of running them; --stop stations ends after them.",
+   "why": "replay flag and early-stop flag semantics for the CLI"
+  },
+  {
+   "file": "test/unit/oneline-heroprop.test.mjs",
+   "text": "The heroprop layer (ricksclips): a line shows the object its words name, never a catalog stand-in.",
+   "why": "states the property the file protects"
+  },
+  {
+   "file": "test/unit/oneline-heroprop.test.mjs",
+   "text": "Kai's approved bulls script with its places, each place on a kit world (the place step's sets are not in the fast tier)",
+   "why": "fixture origin and why sets are faked in the fast tier"
+  },
+  {
+   "file": "test/unit/oneline-heroprop.test.mjs",
+   "text": "what the words name, line by line (the cape lines share one thing: the stations' key of \"red cape\" and \"pink and gold cape\" is \"cape\")",
+   "why": "explains a surprising shared key that the expected values depend on"
+  },
+  {
+   "file": "test/unit/oneline-heroprop.test.mjs",
+   "text": "the stations' answer in the test: stand-ins from the catalog, so the build can place them (no made prop in the fast tier)",
+   "why": "why the stub returns catalog stand-ins"
+  },
+  {
+   "file": "test/unit/stick-stations-advisory.test.mjs",
+   "text": "place with no set the pantry has is made and must pass station 5, or the run stops). Prop lines stay advisory, except",
+   "why": "scope of the advisory rule and its exception"
+  },
+  {
+   "file": "test/unit/stick-stations-advisory.test.mjs",
+   "text": "under the heroprop layer: tools/run/oneline-heroprop.mjs, and the stations run unless",
+   "why": "names the module and default-on condition that exempt it"
+  },
+  {
+   "file": "test/unit/stick-stations-advisory.test.mjs",
+   "text": "--stations off; a line whose thing they cannot give is held (no hero), never shown a stand-in.",
+   "why": "off switch and the hold-not-stand-in outcome the exception relies on"
+  }
+ ]
+}
