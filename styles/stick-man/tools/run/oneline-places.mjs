@@ -19,7 +19,6 @@ export function placesBible(plan) {
 /** the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel */
 export const placesBoard = (plan, slug) => ({ film: slug, shots: plan.lines.map(l => ({ id: l.id, kind: 'shot', size: l.size || 'WS', set: plan.places.find(p => p.id === l.world).what, props: [], panels: [`refs/${l.world}_m.jpg`] })) });
 
-/** the set maker could not run or did not finish -> the reason, or null when it ended with exit 0 */
 function makerFault(m, bin, cap) {
   if (m.error?.code === 'ENOENT') return `the set maker "${bin}" is not installed or not on PATH (spawn ${bin} ENOENT)`;
   if (m.error?.code === 'ETIMEDOUT' || m.signal) return `the set was not made within its ${cap} min cap`;
@@ -59,9 +58,8 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     if (R.kind !== 'build') { done(R, 'have', R.why); continue; }
     if (!line) stop('no set line in the order sheet for its lines');
     r.need = R.why;
-    // the set's file: the line's name, or the name and the place when an accepted set (made for another place) has it
-    const base = core(line.name).slice(-2).join('-'), taken = new Set(have.filter(x => x.kind === 'built').map(x => x.slug));
-    const s = [base, `${base}-${p.id}`].find(x => !taken.has(x)) || stop(`the accepted sets ${base} and ${base}-${p.id} are made for other places`);
+    const lineSlug = core(line.name).slice(-2).join('-'), acceptedSlugs = new Set(have.filter(x => x.kind === 'built').map(x => x.slug));
+    const s = [lineSlug, `${lineSlug}-${p.id}`].find(x => !acceptedSlugs.has(x)) || stop(`the accepted sets ${lineSlug} and ${lineSlug}-${p.id} are made for other places`);
     const file = PL.setFile(s, dir), D = path.join(FILM, 'stations', 'dailies', `set-${s}`);
     const ref = path.join(FILM, 'refs', `${p.id}_m.jpg`), own = refs && path.join(refs, `${p.id}.jpg`);
     if (own && fs.existsSync(own)) fs.copyFileSync(own, ref);

@@ -53,7 +53,6 @@ const OUTSIDE = [
   [/:\/\/|['"`]\s*(data|blob):/i, 'a URL or a data: / blob: string'],
   [/\.(png|jpe?g|webp|gif|avif|bmp|svg|ktx2|basis|hdr|exr|glb|gltf|obj|fbx|bin|mp3|wav|ogg|woff2?|ttf|otf)\b/i, 'a file name'],
 ];
-/** what in a set module's source could load from outside -> [] or the faults */
 export function outsideFaults(src) {
   const E = [];
   for (const m of src.matchAll(/^\s*(?:import\s+(?:[^'"`;]*?\bfrom\s*)?|export\s+[^'"`;=]*?\bfrom\s*)['"`]([^'"`]+)['"`]/gm)) if (!KIT_IMPORT.test(m[1])) E.push(`imports ${m[1]}: only three and /styles/stick-man/kit/ modules`);
@@ -96,7 +95,6 @@ export function groups(what) {
   }
   return out.filter(g => g.length);
 }
-/** the hour a description names: 'day', 'night' or null */
 export const hourOf = what => [...new Set(String(what).toLowerCase().split(/[^a-z]+/).map(w => HOUR[w]).filter(Boolean))].join('/') || null;
 /** one set row against one place -> { ok: true, phrase } or { ok: false, why } (why: null when the set has no phrase on the place's head nouns) */
 export function placeFits(place, row) {

@@ -1,5 +1,5 @@
 {
- "comments": "2b42361c3b55a66a",
+ "comments": "f05306b997124c68",
  "by": "pstack:comment-sicko",
  "session": "6a860ae2-e689-447d-ad63-51a8209a06ac",
  "findings": [],
@@ -111,8 +111,8 @@
   },
   {
    "file": "styles/stick-man/kit/templates/worlds.js",
-   "text": "words: what a script's place must name to be built in this world (stations/places.mjs): every word of one of them",
-   "why": "contract of the words field that places.mjs matches against"
+   "text": "words: what a script's place must name to be built in this world (stations/places.mjs placeFits); time: its hour, day or night",
+   "why": "documents the words/time fields placeFits reads; the grammar of the field is not in the template data"
   },
   {
    "file": "styles/stick-man/stations/accept.mjs",
@@ -226,18 +226,23 @@
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
-   "text": "A set is a candidate only when the place NAMES it: every word of one of its identity phrases is a core word of the",
-   "why": "matching rule (naming, not nearness) the code applies but does not state"
+   "text": "A place stands in a set only when the place NAMES it (placeFits): one of the place's noun groups has the head noun of one of",
+   "why": "matching rule (naming, not nearness) that placeFits applies but a reader cannot infer from the code"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
-   "text": "place's id and what (a kit world's `words`, an accepted set's own name), and its era is the place's. Nothing is ever",
-   "why": "matching rule continued: era must match too"
+   "text": "the set's phrases and every word that phrase qualifies it with; any other qualifying noun in that group must be the set's",
+   "why": "matching rule continued: qualifier handling"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
-   "text": "matched by being near: a bullring is not a hall, a coliseum is not ruins.",
-   "why": "examples of the near-miss the rule forbids"
+   "text": "own word (\"a marble bank hall\" is the hall world, \"a school sports hall\" and \"a river bank\" are not); the place's hour and",
+   "why": "examples of near-misses the rule rejects (bank hall, sports hall, river bank)"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "era are the set's. Nothing is ever matched by being near: a bullring is not a hall, a coliseum is not ruins.",
+   "why": "states the no-nearness invariant with its counterexamples"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
@@ -248,6 +253,11 @@
    "file": "styles/stick-man/stations/places.mjs",
    "text": "node styles/stick-man/stations/places.mjs ref \"<what>\" <out.jpg>   a reference photo of the real place (Wikimedia Commons)",
    "why": "CLI usage"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "PLACE.era (optional, the brief's era as written): a set file a stopped run left is reused only for a place of its era",
+   "why": "contract of the optional PLACE.era field: when a leftover set file is reused"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
@@ -266,8 +276,38 @@
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
-   "text": "the places' sets the pantry has: the kit worlds and every set module station 5 accepted -> [{ id, kind, world?, slug?, phrases, era }]",
-   "why": "return shape"
+   "text": "a set's licence is 'own' only when nothing in it can come from outside: it imports only three and the kit's own modules,",
+   "why": "contract of what makes a set licence own; lists the conditions outsideFaults enforces"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "it reaches the page through `c` alone, and no string in it is a URL, an encoded file or a file name",
+   "why": "continues the licence contract: c-only access and no URL, encoded file or file name strings"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "the places' sets the pantry has: the kit worlds and every set module station 5 accepted",
+   "why": "doc comment: which sets count as the pantry for places"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "-> [{ id, kind, world?, slug?, phrases, era, time }]",
+   "why": "doc comment: shape of a placeRows row"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "words that say how a place looks or feels, never what it is: any number of them may qualify a set's head noun",
+   "why": "defines what the LOOK word list means: appearance words that may qualify a head noun but never name a place"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "a description's first clause -> its noun groups, each [...qualifiers, head]; hour words leave the groups",
+   "why": "doc comment: groups() output shape [...qualifiers, head] and that hour words are removed"
+  },
+  {
+   "file": "styles/stick-man/stations/places.mjs",
+   "text": "one set row against one place -> { ok: true, phrase } or { ok: false, why } (why: null when the set has no phrase on the place's head nouns)",
+   "why": "doc comment: result shape of placeFits including the why:null case"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
@@ -276,8 +316,8 @@
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
-   "text": "the most words named wins; an accepted set made for such a place before a kit world",
-   "why": "tie-break order hidden in a dense sort comparator"
+   "text": "the longest phrase named wins; an accepted set made for such a place before a kit world",
+   "why": "tie-break rule: longest phrase, then a built set before a kit world; not derivable from the sort expression at a glance"
   },
   {
    "file": "styles/stick-man/stations/places.mjs",
@@ -323,6 +363,21 @@
    "file": "styles/stick-man/tools/run/oneline-places.mjs",
    "text": "the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel",
    "why": "return shape"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "each place -> its set: found in the pantry, or made, checked, rendered and accepted. `claude` is the set maker's binary;",
+   "why": "public API contract of runPlaces: what each place resolves to"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "`fetcher`, `setsDir`, `rows`, `dailies` and `station` (runs a station script) replace the network, the kit's set folder,",
+   "why": "documents the injectable test seams of runPlaces"
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "the pantry, the render and the stations in a test",
+   "why": "continues the injectable test seams of runPlaces"
   },
   {
    "file": "styles/stick-man/tools/run/oneline-places.mjs",
@@ -448,6 +503,11 @@
    "file": "test/unit/stick-stations-advisory.test.mjs",
    "text": "place with no set the pantry has is made and must pass station 5, or the run stops). Prop lines stay advisory.",
    "why": "states why it blocks and that prop lines stay advisory"
+  },
+  {
+   "file": "test/unit/stick-stations-places.test.mjs",
+   "text": "runPlaces with the set maker, the network, the pantry, the render and the stations replaced: no paid call, no render",
+   "why": "states what the test replaces so no paid call or render happens"
   }
  ]
 }
