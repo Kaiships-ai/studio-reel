@@ -30,11 +30,16 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `<kind>.pipeline.json` (the git sha and the pipeline hash); `judge` builds the halves and degraded halves of each rick clip,
   shows reference sheets (abtest.mjs rows: R on top, A and B below, both orders, several frame offsets; the question in
   `recipebar.question.txt`) to fresh blind reads, and writes `recipes/bar/<format>.json` (every read, the numbers, the mp4
-  sha256s and where they are kept, the pipeline and gate hashes) and the recipe's status from the verdict. The rule (a likeness
-  ladder, a per-pair null, v1 over bare at the ladder's discrimination) is generated into `formats/README.md`
-  (`recipebar.mjs readme`). `recipebar.mjs check [--kept <dir>]` fails a `default` recipe with no row, a stale pipeline, gate
-  or recipe, numbers or a verdict its reads do not give, or a kept mp4 whose sha256 changed; an mp4 not in `--kept` prints
-  UNMEASURED.
+  sha256s and where they are kept, the pipeline and gate hashes), advice only: it never sets the status. `pairs <format> --kept
+  <dir> --out <dir>` checks the kept mp4s against the AI row's sha256s and cuts `KAI.pairs` silent pairs of v1 against bare at
+  the same script line (`oneline.json` `sheet_frames`) and as many of v1 against a second rick clip, sides and order random,
+  plus a reference cut of a third rick clip: `pairs.json` (who is where, kept local) and `page.json` (files and sha256 only,
+  for the blind page). The page stores one `picks/<pair>` document per pair in its artifact db (`side`, both sides' sha256,
+  `at`, `by`, `owner`); `ArtifactData list` of `picks` with `out_dir <d>` saves one `<pair>.json` each, then `kai <format>
+  --pairs <out>/pairs.json --picks <d>/picks --artifact <url>` writes `recipes/bar/<format>.kai.json` and the status (UNMEASURED, exit 2, while a pair is
+  unpicked). The rule is generated into `formats/README.md` (`recipebar.mjs readme`). `recipebar.mjs check [--kept <dir>]`
+  fails a `default` recipe with no Kai row, a stale pipeline or recipe, numbers or a verdict its picks do not give, or a kept
+  mp4 whose sha256 changed; an mp4 not in `--kept` prints UNMEASURED, and exits 2 for a `default` recipe.
 - Look layers (`--template h2` = light, frame, camera, set, world; `--layers light,frame,camera,set` for an A|B, `--size 360x640`):
   the look from `looks/ricksclips.js`, the street dressing from `kit/templates/h2.js`. Its sun travels down (`light.sunDir`);
   the street's own `SUN_DIR` points up (no sunlight).
@@ -86,7 +91,7 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   each limit at and one step past it; a real oneline run up to the voice stage against faked Gemini / Kokoro, flag off
   equal to main before #255, flag on falling back on every failure).
 - `node --test test/unit/oneline.test.mjs` (the P0 draft's measured rows FAIL on the blackout, the window and the chair).
-- `node --test test/unit/recipebar.test.mjs` (ladder, null and bar from distinct sheets, the judge controls, the check's controls).
+- `node --test test/unit/recipebar.test.mjs` (Kai's threshold and its controls, pairs cut at the same line, picks bound to the mp4s and the owner, the AI ladder and null as advice, the check's controls).
 - `node --test test/unit/recipe.test.mjs` (no flag = the recipe's layers and build, overrides logged, `--recipe none` bare,
   a script without worlds stops, the generated table matches).
 - The recipe: `oneline.mjs "Why Bulls Don't Actually Hate Red" --format ricksclips --size 720x1280`; `oneline.json` `recipe`

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { run, env } from '../../kit/env.mjs';
-import { numbers, verdict, sheets, judge, barFaults, keptFaults, recipeSha, rule, ruleBlock, wilsonLow, RULE, STEPS, OFFSETS } from '../../styles/stick-man/tools/run/recipebar.mjs';
+import { numbers, verdict, sheets, judge, barFaults, keptFaults, recipeSha, rule, ruleBlock, wilsonLow, coinChance, kaiNumbers, kaiVerdict, pairPlan, windows, readPicks, kaiRow, RULE, STEPS, OFFSETS, KAI } from '../../styles/stick-man/tools/run/recipebar.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RECIPES = path.join(ROOT, 'styles/stick-man/recipes');
@@ -23,14 +23,14 @@ const ranker = ({ v1 = 2.5, deg = 2, early = (R, c, o) => o === 0 || o === 0.3 }
 };
 const readsBy = (judgeOf, offsets) => sheets(RICKS, offsets).map(judgeOf);
 
-test('a judge that keeps the ladder, splits every null pair across offsets and puts v1 over bare sets default', () => {
+test('a judge that keeps the ladder, splits every null pair across offsets and puts v1 over bare passes, as advice only', () => {
   const N = numbers(readsBy(ranker()));
   assert.deepEqual(STEPS.map(s => N.ladder[s].share), STEPS.map(() => 1));
   assert.equal(N.ladder['own>other'].sheets, 3 * 2 * OFFSETS.length * 2);
   assert.equal(N.ladder['other>hue'].low, wilsonLow(1, 48));
   assert.ok(Object.values(N.null).every(p => p.share === 0.5 && p.offsets === OFFSETS.length));
   assert.deepEqual([N.v1_vs_bare.share, N.v1_vs_rick.share, N.discrimination], [1, 0, 1]);
-  assert.equal(verdict(N).status, 'default');
+  assert.equal(verdict(N).status, 'advisory-pass');
 });
 
 test('a sheet read many times counts once', () => {
@@ -85,28 +85,80 @@ test('judge reads each distinct sheet once, builds halves and degraded halves, a
 });
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
-test('a default recipe needs a fresh bar row whose numbers and verdict are its reads\' and whose pipeline, gate and recipe are HEAD\'s', () => {
+const side = (clip, k) => ({ clip, from: k, to: k + KAI.seconds, file: `${clip}-${k}.mp4`, sha256: sha(`${clip}${k}`) });
+const kaiPairs = (v1OverBare, v1OverRick = 0) => Array.from({ length: KAI.pairs }, (_, i) => [
+  { id: `b${i}`, test: 'v1>bare', left: side('v1', i), right: side('bare', i), picked: i < v1OverBare ? 'left' : 'right' },
+  { id: `r${i}`, test: 'v1>rick', left: side('rick:x', i), right: side('v1', i), picked: i < v1OverRick ? 'right' : 'left' },
+]).flat();
+
+test('Kai sets default only when he picks v1 over bare in at least KAI.share of at least KAI.pairs pairs; rick picks never gate', () => {
+  const k = Math.ceil(KAI.share * KAI.pairs);
+  assert.equal(coinChance(k, KAI.pairs), 0.055, '8 of 10 by a coin: 56/1024');
+  assert.equal(kaiVerdict(kaiNumbers(kaiPairs(k))).status, 'default');
+  assert.equal(kaiVerdict(kaiNumbers(kaiPairs(k, KAI.pairs))).status, 'default', 'v1 also beating rick does not matter');
+  assert.match(kaiVerdict(kaiNumbers(kaiPairs(k - 1, KAI.pairs))).why, new RegExp(`picked v1 over bare ${k - 1} of ${KAI.pairs}, under ${KAI.share}; against rick Kai picked v1 ${KAI.pairs} of ${KAI.pairs}`));
+  assert.match(kaiVerdict(kaiNumbers(kaiPairs(k).slice(2))).why, /only 9 v1-vs-bare pairs/);
+  const N = kaiNumbers(kaiPairs(k, 1));
+  assert.deepEqual([N.v1_vs_bare.v1, N.v1_vs_bare.share, N.v1_vs_rick.v1, N.v1_vs_rick.share], [k, KAI.share, 1, 0.1]);
+});
+
+test('pairs: v1 and bare cut at the same script line, rick at the same point of its clip, every side a coin, all in random order', () => {
+  const anchors = Array.from({ length: 12 }, (_, i) => 3 + i * 6.5), bareA = anchors.map(a => a * 0.86);
+  let flips = 0;
+  const P = pairPlan({ v1: { anchors, dur: 84.4 }, bare: { anchors: bareA, dur: 72.4 }, ricks: [{ id: 'rick:b', dur: 56 }, { id: 'rick:c', dur: 65 }], coin: () => flips++ % 2, rank: () => 0 });
+  assert.equal(P.length, 2 * KAI.pairs);
+  assert.deepEqual(P.map(p => p.id).slice(0, 3), ['p01', 'p02', 'p03']);
+  const v1Of = p => (p.left.clip === 'v1' ? p.left : p.right), other = p => (p.left.clip === 'v1' ? p.right : p.left);
+  assert.equal(P.filter(p => p.left.clip === 'v1').length, KAI.pairs, 'v1 left in half the pairs');
+  const W = windows(anchors, 84.4, KAI.pairs), WB = windows(bareA, 72.4, KAI.pairs);
+  for (const p of P.filter(x => x.test === 'v1>bare')) assert.equal(other(p).from, WB.find(w => w.line === p.line).from, `${p.id}: bare at v1's line`);
+  for (const p of P) { assert.equal(v1Of(p).from, W.find(w => w.line === p.line).from); assert.equal(+(v1Of(p).to - v1Of(p).from).toFixed(2), KAI.seconds); }
+  assert.deepEqual(new Set(P.filter(x => x.test === 'v1>rick').map(p => other(p).clip)), new Set(['rick:b', 'rick:c']));
+  assert.ok(W.every(w => w.from >= 0 && w.from + KAI.seconds <= 84.4));
+});
+
+test('kai: every pair picked on the very mp4s pairs.json names, by the page owner, else no row', () => {
+  const M = { seconds: KAI.seconds, ref: side('rick:a', 0), pairs: kaiPairs(0).map(({ picked, ...p }) => p) };
+  const docs = M.pairs.map((p, i) => ({ id: p.id, data: { side: i % 3 ? 'left' : 'right', left: p.left.sha256, right: p.right.sha256, at: `2026-12-03T10:${String(i).padStart(2, '0')}:00Z`, by: 'u1', owner: true } }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-picks-'));
+  for (const d of docs) fs.writeFileSync(path.join(dir, `${d.id}.json`), JSON.stringify(d.data));
+  fs.writeFileSync(path.join(dir, 'list.json'), JSON.stringify(docs));
+  const picks = readPicks(path.join(dir, 'list.json'));
+  fs.rmSync(path.join(dir, 'list.json'));
+  assert.deepEqual(readPicks(dir), picks, 'the out_dir folder and the list json read the same');
+  const row = kaiRow({ format: 'ricksclips', manifest: M, picks, artifact: 'https://claude.ai/artifact/x' });
+  assert.deepEqual([row.judge, row.who.by, row.when.first, row.pairs.length], ['kai', ['u1'], '2026-12-03T10:00:00Z', 2 * KAI.pairs]);
+  assert.deepEqual(row.numbers, kaiNumbers(row.pairs));
+  const { [M.pairs[3].id]: _, ...short } = picks;
+  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: short, artifact: 'x' }), /^Error: UNMEASURED: 1 of 20 pairs not picked yet \(r1\)/);
+  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: { ...picks, b0: { ...picks.b0, left: sha('other') } }, artifact: 'x' }), /b0: picked on other mp4s/);
+  assert.throws(() => kaiRow({ format: 'ricksclips', manifest: M, picks: { ...picks, r0: { ...picks.r0, owner: false } }, artifact: 'x' }), /r0: picked by someone who is not the page's owner/);
+});
+
+test('a default recipe needs a fresh Kai row whose numbers and verdict are its picks\'; an AI row never sets default', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-check-')), rec = path.join(d, 'recipes'), bar = path.join(d, 'bar');
   fs.mkdirSync(rec); fs.mkdirSync(bar);
   const recipe = JSON.parse(fs.readFileSync(path.join(RECIPES, 'ricksclips.json'), 'utf8'));
   const put = (status, extra = {}) => fs.writeFileSync(path.join(rec, 'ricksclips.json'), JSON.stringify({ ...recipe, status, ...extra }));
-  const head = { pipeline: 'p1', gate: 'g1' }, faults = h => barFaults({ recipes: rec, bar, head: h || head }).join();
-  const reads = readsBy(ranker()), row = { blind: true, recipe_sha: recipeSha('ricksclips'), pipeline: { v1: { sha: 'abc', hash: 'p1' }, bare: { sha: 'abc', hash: 'p1' } }, gate: 'g1', numbers: numbers(reads), verdict: 'default', reads };
-  const write = r => fs.writeFileSync(path.join(bar, 'ricksclips.json'), JSON.stringify(r));
+  const head = { pipeline: 'p1' }, faults = h => barFaults({ recipes: rec, bar, head: h || head }).join();
+  const reads = readsBy(ranker()), ai = { blind: true, numbers: numbers(reads), verdict: 'advisory-pass', reads };
+  const pairs = kaiPairs(8), kai = { judge: 'kai', blind: true, recipe_sha: recipeSha('ricksclips'), pipeline: { v1: { sha: 'abc', hash: 'p1' }, bare: { sha: 'abc', hash: 'p1' } }, pairs, numbers: kaiNumbers(pairs), verdict: 'default' };
+  const write = (r, f = 'ricksclips.kai.json') => fs.writeFileSync(path.join(bar, f), JSON.stringify(r));
   put('candidate'); assert.equal(faults(), '');
-  put('default'); assert.match(faults(), /no bar row/);
-  write(row); assert.equal(faults(), '');
-  assert.match(faults({ pipeline: 'p2', gate: 'g1' }), /v1 built at abc, bare built at abc; the pipeline is not HEAD's/);
-  write({ ...row, pipeline: { ...row.pipeline, bare: { sha: 'old', hash: 'p0' } } }); assert.match(faults(), /\(bare built at old;/, 'v1 and bare from two pipelines');
-  write(row);
-  assert.match(faults({ pipeline: 'p1', gate: 'g2' }), /gate changed/);
-  put('default', { version: 2 }); assert.match(faults(), /recipe or its look changed/);
+  write(ai, 'ricksclips.json'); put('default'); assert.match(faults(), /no Kai row .*an AI read never sets default/, 'a passing AI row alone');
+  write(kai); assert.equal(faults(), '');
+  assert.match(faults({ pipeline: 'p2' }), /v1 built at abc, bare built at abc; the pipeline is not HEAD's/);
+  write({ ...kai, pipeline: { ...kai.pipeline, bare: { sha: 'old', hash: 'p0' } } }); assert.match(faults(), /\(bare built at old;/, 'v1 and bare from two pipelines');
+  put('default', { version: 2 }); write(kai); assert.match(faults(), /recipe or its look changed/);
   put('default');
-  write({ ...row, numbers: { ...row.numbers, discrimination: 0.9 } }); assert.match(faults(), /hand edit/);
-  const lose = readsBy(ranker({ v1: 3.5 }));
-  write({ ...row, reads: lose, numbers: numbers(lose) });
-  assert.match(faults(), /verdict default is not its reads' candidate[\s\S]*status default but the bar's verdict is candidate/);
-  put('candidate'); write({ ...row, reads: lose, numbers: numbers(lose), verdict: 'candidate', pipeline: {} });
+  write({ ...kai, numbers: { ...kai.numbers, v1_vs_bare: { ...kai.numbers.v1_vs_bare, v1: 10 } } }); assert.match(faults(), /Kai row's numbers .* hand edit/);
+  const flipped = pairs.map(p => (p.id === 'b0' ? { ...p, picked: 'right' } : p));
+  write({ ...kai, pairs: flipped, numbers: kaiNumbers(flipped) });
+  assert.match(faults(), /Kai row's verdict default is not its picks' candidate[\s\S]*status default but Kai's picks give candidate/);
+  write({ ...kai, pairs: [{ ...pairs[0], picked: undefined }, ...pairs.slice(1)] }); assert.match(faults(), /has no pick/);
+  write({ ...kai, judge: 'sonnet' }); assert.match(faults(), /not Kai's blind picks/);
+  write({ ...ai, numbers: { ...ai.numbers, discrimination: 0.5 } }, 'ricksclips.json'); write(kai); assert.match(faults(), /AI bar row's numbers .* hand edit/);
+  put('candidate'); write({ ...kai, pairs: flipped, numbers: kaiNumbers(flipped), verdict: 'candidate', pipeline: {} }); write(ai, 'ricksclips.json');
   assert.equal(faults(), '', 'a stale candidate row blocks nothing');
 });
 
@@ -114,17 +166,25 @@ test('kept mp4s: a missing file is UNMEASURED, a changed one a fault, the judged
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-kept-')), bar = path.join(d, 'bar'), kept = path.join(d, 'kept');
   fs.mkdirSync(bar); fs.mkdirSync(kept);
   fs.writeFileSync(path.join(bar, 'x.json'), JSON.stringify({ kept: 'pro:films/bar-x', renders: { v1: { file: 'v1.mp4', sha256: sha('v1') }, bare: { file: 'bare.mp4', sha256: sha('bare') } } }));
-  fs.writeFileSync(path.join(bar, 'x.script.json'), '{}');
-  assert.deepEqual(keptFaults(undefined, { bar }).unmeasured.length, 2);
+  fs.writeFileSync(path.join(bar, 'x.script.json'), '{}'); fs.writeFileSync(path.join(bar, 'x.kai.json'), '{}');
+  const rec = path.join(d, 'recipes'); fs.mkdirSync(rec);
+  const status = s => fs.writeFileSync(path.join(rec, 'x.json'), JSON.stringify({ status: s }));
+  status('candidate');
+  assert.deepEqual(keptFaults(undefined, { bar, recipes: rec }).unmeasured.length, 2);
+  assert.deepEqual(keptFaults(kept, { bar, recipes: rec }).blocking, [], 'a candidate\'s absent mp4s block nothing');
+  status('default');
+  assert.equal(keptFaults(kept, { bar, recipes: rec }).blocking.length, 2, 'a default recipe\'s absent mp4s block');
+  assert.equal(keptFaults(undefined, { bar, recipes: rec }).blocking.length, 0, 'no --kept: nothing to measure against');
   fs.writeFileSync(path.join(kept, 'v1.mp4'), 'v1'); fs.writeFileSync(path.join(kept, 'bare.mp4'), 'bare?');
-  const K = keptFaults(kept, { bar });
-  assert.deepEqual([K.unmeasured, K.faults.length], [[], 1]);
+  const K = keptFaults(kept, { bar, recipes: rec });
+  assert.deepEqual([K.unmeasured, K.faults.length, K.blocking], [[], 1, []]);
   assert.match(K.faults[0], /bare/);
 });
 
 test('the bar rule in formats/README.md is the one the code applies', () => {
   assert.equal(ruleBlock(), rule(), 'run: node styles/stick-man/tools/run/recipebar.mjs readme');
   assert.match(rule(), new RegExp(`at least ${RULE.ladder} of at least ${RULE.minSheets}`));
+  assert.match(rule(), new RegExp(`Kai picks v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs`));
 });
 
 test('the repo\'s recipes pass the bar check', () => assert.deepEqual(barFaults(), []));

@@ -25,18 +25,22 @@ Formats: `what-if`, `listicle`, `explanation`, `myth-vs-fact`, `pov`. Adding a f
 A recipe (`../recipes/<format>.json`) pairs a format with a look (`../looks/<id>.js`: light, grade, framing, camera, no set),
 the layers and the world. `oneline.mjs "<line>" --format <name>` with no look flag runs the format's recipe; `--template`,
 `--layers`, `--world` and the other look flags override it, `--recipe none` builds the bare street, and `oneline.json`
-`recipe` logs which recipe ran and what overrode it. A recipe is `candidate` until `../tools/run/recipebar.mjs` scores its
-fixed bar script (`../recipes/bar/<format>.script.json`) blind against the rick clips and writes `../recipes/bar/<format>.json`;
-its verdict alone sets `default`. The table below is generated (`node styles/stick-man/tools/run/recipe.mjs readme`); a test fails when it drifts.
+`recipe` logs which recipe ran and what overrode it. A recipe is `candidate` until Kai picks its fixed bar script's render
+(`../recipes/bar/<format>.script.json`) blind against the bare build on the page `../tools/run/recipebar.mjs pairs` feeds;
+`recipebar.mjs kai` writes `../recipes/bar/<format>.kai.json`, and its verdict alone sets `default`. The table below is generated (`node styles/stick-man/tools/run/recipe.mjs readme`); a test fails when it drifts.
 The bar's rule is generated too (`node styles/stick-man/tools/run/recipebar.mjs readme`):
 
 <!-- recipebar:start (recipebar.mjs readme) -->
-A recipe turns `default` only when the judge first proves it ranks likeness to rick (constants `RULE`, `OFFSETS`, `DEGRADE` in `recipebar.mjs`).
-Every sheet shows two rick episodes R and S (their first halves) on top as the studio's style and A, B below, in both orders, at 4 frame offsets (0, 0.15, 0.3, 0.45 of a step); a sheet read twice still counts once.
-- Ladder, for each R and S: R's own second half > a third rick clip > R's second half degraded (hue: `hue=h=150`; flip: `hflip,crop=iw*0.55:ih*0.55`; sat: `hue=s=0.15`) > the bare build. Each adjacent step (own>other, other>hue, other>flip, other>sat, hue>bare, flip>bare, sat>bare) must be kept on at least 0.8 of at least 8 distinct sheets; the 95 % Wilson lower bound is recorded.
+A recipe turns `default` only on Kai's own blind picks (constants `KAI` in `recipebar.mjs`); an AI read never sets it.
+`recipebar.mjs pairs` cuts 10 pairs of v1 against bare at the same script line and 10 of v1 against a second rick clip at the same point of the clip, 7 s each, silent, 720x1280, each side left or right at random and the pairs in random order, under a third rick clip as the reference. On the blind page Kai picks the side that looks more like a Ricks Clips film.
+- Default: Kai picks v1 over bare in at least 0.8 of at least 10 pairs (8 of 10: a viewer flipping a coin does that 0.055 of the time). v1 against rick is recorded as the gap to rick, never a gate.
+- `recipebar.mjs kai` writes `recipes/bar/<format>.kai.json`: who picked and when, each pick with both sides' clip, span and mp4 sha256, and v1's and bare's pipeline (a git sha and a hash of the tracked files under styles/stick-man, kit, core, minus the recipes, the gate and docs). A `default` recipe with no Kai row, with picks that no longer give its numbers or verdict, or whose recipe or pipeline is not HEAD's fails `recipebar.mjs check`; with `--kept`, an mp4 of a `default` recipe that is not there is UNMEASURED and exits 2.
+The AI judge is advisory: its row (`recipes/bar/<format>.json`, constants `RULE`, `OFFSETS`, `DEGRADE`) is kept and checked for hand edits, never read for the status.
+- Every sheet shows two rick episodes R and S (their first halves) on top as the studio's style and A, B below, in both orders, at 4 frame offsets (0, 0.15, 0.3, 0.45 of a step); a sheet read twice still counts once.
+- Ladder, for each R and S: R's own second half > a third rick clip > R's second half degraded (hue: `hue=h=150`; flip: `hflip,crop=iw*0.55:ih*0.55`; sat: `hue=s=0.15`) > the bare build. It passes when each adjacent step (own>other, other>hue, other>flip, other>sat, hue>bare, flip>bare, sat>bare) is kept on at least 0.8 of at least 8 distinct sheets; the 95 % Wilson lower bound is recorded.
+- Sample size: with r rick clips a step has r(r-1) (R, S) pairs x 4 offsets x 2 orders sheets, and the two orders show the same images, so about r(r-1) x 4 of them are independent (3 clips: 24 of 48); the Wilson bounds over all sheets read high.
 - Null: the third rick clip against itself shifted 0.5 of a step: every such pair picks its earlier row 0.3-0.7 of the time over at least 4 offsets.
-- Bar: v1 beats bare on at least 8 sheets at a share no lower than the ladder's weakest step (its discrimination). v1 against another rick clip is recorded.
-- The row records each render's pipeline (its git sha and a hash of the tracked files under styles/stick-man, kit, core, minus the recipes, the gate and docs) and the gate (a hash of recipebar.mjs, recipebar.question.txt, abtest.mjs, claude_headless.mjs); a `default` recipe on a row where v1's or bare's pipeline is not HEAD's, or whose gate or recipe changed, fails `recipebar.mjs check`.
+- v1 beats bare on at least 8 sheets at a share no lower than the ladder's weakest step; v1 against another rick clip is recorded.
 <!-- recipebar:end -->
 
 <!-- recipes:start (recipe.mjs readme) -->
