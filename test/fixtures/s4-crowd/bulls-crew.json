@@ -1,0 +1,587 @@
+{
+ "style": "ricksclips",
+ "topic": "Why Bulls Don't Actually Hate Red",
+ "title": "Why Bulls Don't Actually Hate Red",
+ "mood": "eerie",
+ "lead": "OTIS",
+ "round": 2,
+ "angle": "the stranger who fights the bull with grandma's pink tablecloth",
+ "facts": [
+  {
+   "claim": "Bulls lack red cones (only green and blue); to them a red cape looks yellowish grey.",
+   "url": "https://www.wtamu.edu/~cbaird/sq/2012/12/12/what-is-it-about-red-that-makes-bulls-so-angry/",
+   "quote": "Bulls lack the red cones, but still have the green and blue cones. ... To them, a red cape looks yellowish-gray."
+  },
+  {
+   "claim": "The first cape, the capote, is magenta and gold; the small red muleta comes only in the last third.",
+   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting",
+   "quote": "with the magenta and gold capote (dress cape) ... with a small red cape or muleta in one hand and a sword (estoque) in the other."
+  },
+  {
+   "claim": "The cape's movement is what irritates the bull; the red colour masks blood stains.",
+   "url": "https://en.wikipedia.org/wiki/Spanish-style_bullfighting",
+   "quote": "The movement of the cape is what irritates bulls; the colour by itself has the purpose of masking blood stains."
+  },
+  {
+   "claim": "Still red, white and blue flags were all charged; a moved blue flag was chased while the still red one was ignored; a still person in red was left alone while moving cowboys were chased.",
+   "url": "http://kwc.org/mythbusters/2007/08/episode_85_red_rag_to_a_bull_h.html",
+   "quote": "The bulls charged the flags regardless of color ... The bull chased after it, completely ignoring the static red flag."
+  }
+ ],
+ "places": [
+  {
+   "id": "ring-gate",
+   "what": "the bull gate of a village bullring in Spain, whitewashed walls, a red wooden gate",
+   "era": "today, a village in Spain",
+   "palette": [
+    "#efe6d2",
+    "#b23a2a",
+    "#d8b878",
+    "#6d8fb3"
+   ],
+   "crew": {
+    "jobs": [
+     {
+      "role": "worker",
+      "does": "work",
+      "n": 2
+     },
+     {
+      "role": "neighbour",
+      "does": "watch",
+      "n": 4
+     },
+     {
+      "role": "police",
+      "does": "work",
+      "n": 1
+     }
+    ],
+    "dress": [
+     "street/crowd-pen",
+     "street/ad-board",
+     "street/street-lamp",
+     "outdoor/haystack",
+     "street/bench",
+     "misc/crate"
+    ],
+    "why": "Ring hands mind the red gate while locals wait behind pens, with a poster board and hay nearby."
+   }
+  },
+  {
+   "id": "ring-fence",
+   "what": "the fence of a village bullring in Spain, red wooden boards, villagers sitting on the top rail",
+   "era": "today, a village in Spain",
+   "palette": [
+    "#b23a2a",
+    "#7a4a2c",
+    "#efe6d2",
+    "#6d8fb3"
+   ],
+   "crew": {
+    "jobs": [
+     {
+      "role": "neighbour",
+      "does": "watch",
+      "n": 5
+     },
+     {
+      "role": "friend",
+      "does": "watch",
+      "n": 3
+     },
+     {
+      "role": "worker",
+      "does": "work",
+      "n": 1
+     }
+    ],
+    "dress": [
+     "outdoor/haystack",
+     "misc/crate",
+     "street/crowd-pen",
+     "misc/backpack",
+     "supermarket/cooler-box"
+    ],
+    "why": "Villagers perch on the rail with bags and cold drinks, with hay and crates along the boards."
+   }
+  },
+  {
+   "id": "ring-sand",
+   "what": "the sand floor of a village bullring in Spain, yellow sand ringed by red wooden boards",
+   "era": "today, a village in Spain",
+   "palette": [
+    "#d8b878",
+    "#b23a2a",
+    "#efe6d2",
+    "#6d8fb3"
+   ],
+   "crew": {
+    "jobs": [
+     {
+      "role": "worker",
+      "does": "work",
+      "n": 2
+     },
+     {
+      "role": "neighbour",
+      "does": "watch",
+      "n": 6
+     }
+    ],
+    "dress": [
+     "outdoor/haystack",
+     "misc/crate",
+     "street/crowd-pen"
+    ],
+    "why": "The sand stays mostly clear, with only a few sturdy things at the edges while hands work and locals look on."
+   }
+  },
+  {
+   "id": "plaza-de-toros",
+   "what": "the arena of a big city bullring in Spain, raked sand, stone arches, tiers of seats",
+   "era": "today, a city in Spain",
+   "palette": [
+    "#d9a95b",
+    "#8c2a22",
+    "#e8dcc4",
+    "#5a4632"
+   ],
+   "crew": {
+    "jobs": [
+     {
+      "role": "neighbour",
+      "does": "watch",
+      "n": 8
+     },
+     {
+      "role": "worker",
+      "does": "work",
+      "n": 3
+     },
+     {
+      "role": "police",
+      "does": "work",
+      "n": 1
+     }
+    ],
+    "dress": [
+     "arena/speaker",
+     "street/barrier-fixed",
+     "street/crowd-pen",
+     "street/ad-board"
+    ],
+    "why": "A big ring has a large audience, sand crew and police, with sound and barriers kept to the edges."
+   }
+  },
+  {
+   "id": "ring-stands",
+   "what": "the stands of a village bullring in Spain, wooden benches above the red fence",
+   "era": "today, a village in Spain",
+   "palette": [
+    "#efe6d2",
+    "#b23a2a",
+    "#a37a4c",
+    "#6d8fb3"
+   ],
+   "crew": {
+    "jobs": [
+     {
+      "role": "neighbour",
+      "does": "watch",
+      "n": 8
+     },
+     {
+      "role": "friend",
+      "does": "watch",
+      "n": 4
+     },
+     {
+      "role": "everyman",
+      "does": "watch",
+      "n": 3
+     }
+    ],
+    "dress": [
+     "street/bench",
+     "street/bench-2",
+     "supermarket/cooler-box",
+     "supermarket/shopping-basket",
+     "misc/backpack",
+     "arena/speaker"
+    ],
+    "why": "Locals fill wooden benches with picnic things and bags, and a speaker carries announcements."
+   }
+  }
+ ],
+ "lines": [
+  {
+   "id": "L01",
+   "beat": "hook",
+   "text": "He walked into the bull ring waving his grandma's pink and yellow tablecloth.",
+   "delivery": "warm, amused",
+   "class": "narrate",
+   "emphasis": [
+    "tablecloth"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Gest_Wave_Loop",
+   "expr": "happy",
+   "size": "WS",
+   "see": "A man in the ring waves a pink and yellow tablecloth.",
+   "sfx": "crowd gasp",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-gate",
+   "hero": "hall/banner",
+   "insert": true,
+   "others": 0
+  },
+  {
+   "id": "L02",
+   "beat": "story",
+   "text": "The gate bangs open, the bull trots out, and the whole village laughs.",
+   "delivery": "brisk, amused",
+   "class": "narrate",
+   "emphasis": [
+    "laughs"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Idle_Stand_Loop",
+   "expr": "happy",
+   "size": "WS",
+   "see": "The gate swings open; the bull trots into the ring; villagers on the fence laugh.",
+   "sfx": "gate bang, crowd laughter",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-gate",
+   "hero": "hall/door",
+   "insert": true,
+   "others": 2
+  },
+  {
+   "id": "L03",
+   "beat": "story",
+   "text": "Loudest of all, an old farmer on the fence holds out a red cape. \"Hey, picnic boy! Is the bull coming for lunch?\"",
+   "delivery": "excited, grinning",
+   "class": "character",
+   "emphasis": [
+    "red",
+    "picnic"
+   ],
+   "who": "farmer",
+   "parts": [
+    {
+     "text": "Loudest of all, an old farmer on the fence holds out a red cape."
+    },
+    {
+     "text": "\"Hey, picnic boy! Is the bull coming for lunch?\"",
+     "who": "farmer",
+     "delivery": "laughing"
+    }
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Gest_ShakeNo_Once",
+   "expr": "happy",
+   "size": "MS",
+   "see": "An old farmer sits on the fence holding a red cape out, still, and grins.",
+   "sfx": "crowd chuckle",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-fence",
+   "hero": "outdoor/fence",
+   "insert": true,
+   "others": 1
+  },
+  {
+   "id": "L04",
+   "beat": "story",
+   "text": "He just shakes his head and keeps swinging the tablecloth.",
+   "delivery": "deadpan",
+   "class": "narrate",
+   "emphasis": [
+    "swinging"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Gest_ShakeNo_Once",
+   "expr": "neutral",
+   "size": "MS",
+   "see": "He shakes his head and keeps swinging the tablecloth.",
+   "sfx": "cloth whoosh",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-fence",
+   "hero": "hall/banner",
+   "insert": true,
+   "others": 1
+  },
+  {
+   "id": "L05",
+   "beat": "escalation",
+   "text": "The bull walks right past the farmer's red cape and charges the tablecloth.",
+   "delivery": "brisk, surprised",
+   "class": "narrate",
+   "emphasis": [
+    "past"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "React_Startle_Once",
+   "expr": "shock",
+   "size": "WS",
+   "see": "The bull passes the farmer's still red cape and charges the swinging tablecloth.",
+   "sfx": "hooves thunder",
+   "fact": 3,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-fence",
+   "hero": "hall/banner",
+   "insert": false,
+   "others": 1
+  },
+  {
+   "id": "L06",
+   "beat": "escalation",
+   "text": "He swings it left, the bull goes left. He swings it right, the bull goes right. The laughing stops.",
+   "delivery": "faster, rising",
+   "class": "escalation",
+   "emphasis": [
+    "left",
+    "right"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Gest_Wave_Loop",
+   "expr": "worried",
+   "size": "FS",
+   "see": "The bull follows the cloth left, then right; the crowd falls quiet.",
+   "sfx": "cloth whoosh, hooves",
+   "fact": 2,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-sand",
+   "hero": "hall/banner",
+   "insert": false,
+   "others": 0
+  },
+  {
+   "id": "L07",
+   "beat": "escalation",
+   "text": "So he drops the tablecloth and freezes. The bull sniffs him and walks off.",
+   "delivery": "hushed, slow",
+   "class": "warning",
+   "emphasis": [
+    "freezes"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Idle_Stand_Loop",
+   "expr": "worried",
+   "size": "FS",
+   "see": "The tablecloth lies still; the man stands frozen; the bull sniffs him and turns away.",
+   "sfx": "silence, one snort",
+   "fact": 3,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-sand",
+   "hero": "hall/carpet",
+   "insert": true,
+   "others": 0
+  },
+  {
+   "id": "L08",
+   "beat": "escalation",
+   "text": "Now the farmer gets brave and flaps his red cape. \"Over here, big guy!\" Big guy comes over, fast. The farmer goes up the fence.",
+   "delivery": "rising, faster",
+   "class": "escalation",
+   "emphasis": [
+    "brave",
+    "fast"
+   ],
+   "who": "farmer",
+   "parts": [
+    {
+     "text": "Now the farmer gets brave and flaps his red cape."
+    },
+    {
+     "text": "\"Over here, big guy!\"",
+     "who": "farmer",
+     "delivery": "cheerful"
+    },
+    {
+     "text": "Big guy comes over, fast. The farmer goes up the fence."
+    }
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "React_Startle_Once",
+   "expr": "shock",
+   "size": "WS",
+   "see": "The farmer flaps the red cape; the bull charges the fence; the farmer scrambles up it.",
+   "sfx": "hooves, wood creak",
+   "fact": [
+    2,
+    3
+   ],
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-sand",
+   "hero": "outdoor/fence",
+   "insert": false,
+   "others": 1
+  },
+  {
+   "id": "L09",
+   "beat": "reveal",
+   "text": "You see, a bull's eyes have no red cones. To him, that red cape is a dull yellowish grey.",
+   "delivery": "slower, knowing",
+   "class": "you-see",
+   "emphasis": [
+    "red"
+   ],
+   "pause_before": 0.5,
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Gest_Talk_Loop",
+   "expr": "neutral",
+   "size": "MCU",
+   "see": "Bull's-eye view: the red cape drains to a dull yellowish grey.",
+   "sfx": "low hum",
+   "fact": 0,
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "plaza-de-toros",
+   "hero": "hall/banner",
+   "insert": true,
+   "others": 0
+  },
+  {
+   "id": "L10",
+   "beat": "reveal",
+   "text": "What he chases is the swing. And the first cape real bullfighters use? Pink and gold.",
+   "delivery": "matter-of-fact",
+   "class": "narrate",
+   "emphasis": [
+    "swing",
+    "Pink"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Gest_Point_Once",
+   "expr": "neutral",
+   "size": "MS",
+   "see": "A pink and gold cape swings; the bull follows the swing.",
+   "sfx": "cape snap",
+   "fact": [
+    1,
+    2
+   ],
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "plaza-de-toros",
+   "hero": "hall/wall-hanging",
+   "insert": true,
+   "others": 0
+  },
+  {
+   "id": "L11",
+   "beat": "reveal",
+   "text": "The small red one comes out only in the last act, to hide the blood.",
+   "delivery": "lower, plain",
+   "class": "narrate",
+   "emphasis": [
+    "blood"
+   ],
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Idle_Stand_Loop",
+   "expr": "sad",
+   "size": "CU",
+   "see": "A small red cloth; a dark stain soaks in and disappears.",
+   "sfx": "one heartbeat",
+   "fact": [
+    1,
+    2
+   ],
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "plaza-de-toros",
+   "hero": "hall/curtain",
+   "insert": true,
+   "others": 0
+  },
+  {
+   "id": "L12",
+   "beat": "reveal",
+   "text": "Turns out, grandma's tablecloth was the most professional thing in that ring.",
+   "delivery": "dry, amused",
+   "class": "narrate",
+   "emphasis": [
+    "professional"
+   ],
+   "pause_before": 1,
+   "style": "calm, friendly storyteller",
+   "time": "day",
+   "action": "Gest_NodYes_Once",
+   "expr": "smug",
+   "size": "MS",
+   "see": "Grandma holds up her pink and yellow tablecloth; the farmer, still on the fence, stares.",
+   "sfx": "cloth flap",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "world": "ring-stands",
+   "hero": "hall/banner",
+   "insert": true,
+   "others": 2
+  }
+ ],
+ "changes": [
+  {
+   "at": "2026-12-02",
+   "line": "L03",
+   "why": "Kai: L02 -> L03 mood drops (dang vui tu nhien buon); narration was [plain]",
+   "from": "[plain] An old farmer on the fence holds out a **red** cape. [as the farmer, mocking] \"Hey, **picnic** boy! Is the bull coming for lunch?\"",
+   "to": "[excited, grinning] Loudest of all, an old farmer on the fence holds out a **red** cape. [as the farmer, laughing] \"Hey, **picnic** boy! Is the bull coming for lunch?\""
+  }
+ ]
+}
