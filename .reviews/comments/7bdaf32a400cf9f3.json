@@ -1,7 +1,7 @@
 {
-  "comments": "6f7b6fa4a29399a6",
+  "comments": "7bdaf32a400cf9f3",
   "by": "pstack:comment-sicko",
-  "session": "comment-sicko-6f7b6fa4a29399a6-s2-kai-judge",
+  "session": "comment-sicko-7bdaf32a400cf9f3-s2-kai-judge-v1-bare",
   "findings": [],
   "keep": [
     {
@@ -51,8 +51,8 @@
     },
     {
       "file": "styles/stick-man/tools/run/recipebar.mjs",
-      "text": "v1 against bare at the same script line, v1 against a second rick clip at the same point of the clip; sides and order random",
-      "why": "States the pairing contract of pairPlan: same script line, same point of the rick clip, sides and order random."
+      "text": "v1 against bare at the same script line, sides and order random",
+      "why": "States the one pairing rule the code spreads over several lines (same script line for both clips, coin and rank for random sides and order), the blind design the names do not show."
     },
     {
       "file": "styles/stick-man/tools/run/recipebar.mjs",
