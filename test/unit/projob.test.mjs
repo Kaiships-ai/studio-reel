@@ -208,7 +208,7 @@ test('a slot gets the git-ignored Kokoro model files linked in, so oneline\'s of
     for (const k of ks) writeFileSync(join(repo, k), k);
     linkSlot(repo, slot);
     for (const k of ks) assert.equal(readlinkSync(join(slot, k)), join(repo, k), k);
-    const bare = join(box, 'bare'); mkdirSync(join(bare, 'core/tts'), { recursive: true }); linkSlot(join(box, 'norepo'), bare);   // no model in the checkout: no dangling link
+    const bare = join(box, 'bare'); mkdirSync(join(bare, 'core/tts'), { recursive: true }); linkSlot(join(box, 'norepo'), bare);
     assert.ok(ks.every(k => !existsSync(join(bare, k))));
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
