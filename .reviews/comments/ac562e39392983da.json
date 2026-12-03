@@ -1,0 +1,68 @@
+{
+  "comments": "ac562e39392983da",
+  "by": "pstack:comment-sicko",
+  "session": "tablecloth-sicko",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "A pink and yellow gingham tablecloth, 1.4 m square, held up by its two top corners and hanging: the top edge sags",
+      "why": "module contract: what the prop is and the BUILT frame (metres, origin, front, axes)"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "between the hands, folds fan down from each corner and open toward the hem, and the hem swings in a soft wave. The",
+      "why": "contract continued: the shape the film relies on"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "checks are painted on the face, never cut, with a stitched hem; the same strokes drawn in grey make the height map, so a",
+      "why": "contract continued: paint and height map share one drawing"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "lamp catches each fold. Same contract as built.js BUILT: Blender metres, origin bottom centre, front to -y, three axes",
+      "why": "contract continued: the axis and origin convention"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "inside (y up, the face to +z).",
+      "why": "contract continued: axes"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "the cloth face: a warm yellow ground, pink bands across and down at half strength, deeper rose where they cross; a hem",
+      "why": "canvas painting calls do not show what picture they paint (same keep as village-bullring)"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "band at the edge with its stitches in ink; broad soft shade down each fold so the pattern reads as hanging cloth",
+      "why": "canvas painting: the picture the strokes make"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "the weave: short threads across and down",
+      "why": "names the picture drawn by random strokes"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "the folds' shade, soft and broad, darkest toward the hem",
+      "why": "names the picture drawn by gradient strokes"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "the hanging sheet: the top edge a catenary between the two held corners, folds that fan out of each corner and open",
+      "why": "names the shape the vertex maths makes, which the formulas do not show"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "toward the hem (their depth grows as the cloth falls), the hem a soft wave; UVs keep the checks square on the cloth",
+      "why": "same shape description; the UV note states a design intent the code hides"
+    },
+    {
+      "file": "styles/stick-man/kit/props/bulls/tablecloth.js",
+      "text": "t: 0 at the top edge, 1 at the hem",
+      "why": "the 0.5 - y/H flip is not self-evident; names the unit of t"
+    }
+  ]
+}
