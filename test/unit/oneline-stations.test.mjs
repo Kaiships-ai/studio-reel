@@ -42,7 +42,7 @@ test('--stations dry: every station has its row; what costs money or a render is
     assert.equal(of('breakdown').state, 'PASS'); assert.equal(of('order').state, 'PASS'); assert.equal(of('spec').state, 'PASS');
     for (const want of ['bistro-chair', 'pocket-watch']) { assert.equal(of('shotcheck', want).state, 'DRY'); assert.match(of('shotcheck', want).cmd, /dailies\.mjs .*shotcheck\.mjs .*--judge 3/); }
     for (const st of ['make-prop', 'assetdoctor', 'dailies', 'accept', 'pantry']) assert.equal(of(st, 'pigeon').state, 'DRY', st);
-    assert.match(of('make-prop', 'pigeon').cmd, /\/make-prop freeze\/pigeon pigeon.*Path: CODE/);
+    assert.match(of('make-prop', 'pigeon').cmd, /\/make-prop freeze\/pigeon pigeon.*Path: CODE.*Build it in this checkout .*no new worktree, no commit, no PR/, 'the chain reads the prop from the film\'s checkout next');
     assert.ok(R.every(r => r.usd === 0 && r.tokens === 0));
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(F.FILM, 'oneline.json'), 'utf8')).stations.length, R.length, 'each row saved');
   } finally { fs.rmSync(F.FILM, { recursive: true, force: true }); }
