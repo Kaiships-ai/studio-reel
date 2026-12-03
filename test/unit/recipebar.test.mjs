@@ -184,7 +184,7 @@ test('kept mp4s: a missing file is UNMEASURED, a changed one a fault, the judged
 test('the bar rule in formats/README.md is the one the code applies', () => {
   assert.equal(ruleBlock(), rule(), 'run: node styles/stick-man/tools/run/recipebar.mjs readme');
   assert.match(rule(), new RegExp(`at least ${RULE.ladder} of at least ${RULE.minSheets}`));
-  assert.match(rule(), new RegExp(`Kai picks v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs`));
+  assert.match(rule(), new RegExp(`Kai's picks put v1 over bare in at least ${KAI.share} of at least ${KAI.pairs} pairs`));
 });
 
 test('the repo\'s recipes pass the bar check', () => assert.deepEqual(barFaults(), []));
