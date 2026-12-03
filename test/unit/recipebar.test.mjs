@@ -1,89 +1,129 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { run, env } from '../../kit/env.mjs';
-import { numbers, verdict, triplets, judge, barFaults, recipeSha } from '../../styles/stick-man/tools/run/recipebar.mjs';
+import { numbers, verdict, sheets, judge, barFaults, keptFaults, recipeSha, rule, ruleBlock, wilsonLow, RULE, STEPS, OFFSETS } from '../../styles/stick-man/tools/run/recipebar.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RECIPES = path.join(ROOT, 'styles/stick-man/recipes');
 const T = env().tools, skip = !(T?.ffmpeg && T?.ffprobe) && 'needs ffmpeg (pixi run studio install)';
+const RICKS = ['rick:a', 'rick:b', 'rick:c'];
 
-const read = (R, a, b, win) => ({ shown: [R, a, b], judge: 0, closer: win === a ? 'A' : 'B' });
-const both = (R, a, b, aWins) => [read(R, a, b, aWins ? a : b), read(R, b, a, aWins ? a : b)];
-const E = x => `${x}#early`, La = x => `${x}#late`;
-const twins = (R, x) => [read(R, E(x), La(x), E(x)), read(R, E(x), La(x), La(x)), read(R, La(x), E(x), La(x)), read(R, La(x), E(x), E(x))];
-const sameFilm = (x, y, wins) => both(`${x}#h0`, `${x}#h1`, `${y}#h1`, wins);
-const fair = [...twins('rick:x', 'rick:y'), ...twins('rick:y', 'rick:x'), ...sameFilm('rick:x', 'rick:y', true), ...sameFilm('rick:y', 'rick:x', true)];
-const wins = [...both('rick:x', 'v1', 'rick:y', true), ...both('rick:x', 'bare', 'rick:y', false), ...both('rick:x', 'v1', 'bare', true)];
-const loses = [...both('rick:x', 'v1', 'rick:y', false), ...both('rick:x', 'bare', 'rick:y', true), ...both('rick:x', 'v1', 'bare', false)];
+// a judge that ranks by a known ladder: R's own half 0, another rick clip 1, a degraded half `deg`, bare 3, v1 `v1`;
+// on a null pair (one clip at two shifts) it takes the earlier row when `early(R, clip, offset)` says so
+const at = row => Number(row.slice(row.lastIndexOf('@') + 1)), clip = row => row.slice(0, row.lastIndexOf('@'));
+const level = (row, R, { v1, deg }) => {
+  const c = clip(row);
+  if (c === 'bare#h1') return 3; if (c === 'v1#h1') return v1; if (c.includes('~')) return deg;
+  return c.startsWith(R.slice(0, R.indexOf('#')) + '#') ? 0 : 1;
+};
+const ranker = ({ v1 = 2.5, deg = 2, early = (R, c, o) => o === 0 || o === 0.3 } = {}) => shown => {
+  const [R, A, B] = shown, a = level(A, R, { v1, deg }), b = level(B, R, { v1, deg });
+  if (clip(A) === clip(B) && at(A) !== at(B)) return { shown, judge: 0, closer: early(clip(R), clip(A), Math.min(at(A), at(B))) === at(A) < at(B) ? 'A' : 'B' };
+  return { shown, judge: 0, closer: a === b ? 'A' : a < b ? 'A' : 'B' };
+};
+const readsBy = (judgeOf, offsets) => sheets(RICKS, offsets).map(judgeOf);
 
-test('the numbers come from the reads: shares against rick, head to head, the null control per clip and the same-film control', () => {
-  const N = numbers([...wins, ...both('rick:y', 'v1', 'rick:x', false), ...both('rick:y', 'bare', 'rick:x', false), ...fair]);
-  assert.deepEqual([N.v1_vs_rick, N.bare_vs_rick, N.v1_vs_bare], [0.5, 0, 1]);
-  assert.deepEqual(N.control, { all: 0.5, per_clip: { 'rick:x': 0.5, 'rick:y': 0.5 }, min: 0.5, max: 0.5 });
-  assert.equal(N.same_film, 1); assert.equal(N.picks_A, 0.5);
+test('a judge that keeps the ladder, splits every null pair across offsets and puts v1 over bare sets default', () => {
+  const N = numbers(readsBy(ranker()));
+  assert.deepEqual(STEPS.map(s => N.ladder[s].share), STEPS.map(() => 1));
+  assert.equal(N.ladder['own>other'].sheets, 3 * 2 * OFFSETS.length * 2);
+  assert.equal(N.ladder['other>hue'].low, wilsonLow(1, 24));
+  assert.ok(Object.values(N.null).every(p => p.share === 0.5 && p.offsets === OFFSETS.length));
+  assert.deepEqual([N.v1_vs_bare.share, N.v1_vs_rick.share, N.discrimination], [1, 0, 1]);
   assert.equal(verdict(N).status, 'default');
 });
 
-test('a SAME read counts half to each side and is left out of the position share', () => {
-  const N = numbers([...wins, ...fair, { shown: ['rick:x', E('rick:y'), La('rick:y')], judge: 0, closer: 'SAME' }]);
-  assert.equal(N.control.per_clip['rick:x'], 0.5); assert.equal(N.picks_A, numbers([...wins, ...fair]).picks_A);
+test('a sheet read many times counts once', () => {
+  const R = readsBy(ranker()), flipped = R.filter(r => clip(r.shown[2]) === 'bare#h1' && r.shown[1].includes('~')).map(r => ({ ...r, closer: 'B' }));
+  const again = numbers([...R, ...flipped]);
+  assert.equal(again.sheets, numbers(R).sheets);
+  assert.equal(again.ladder['hue>bare'].share, 0.75);
+  assert.equal(again.reads, R.length + flipped.length);
 });
 
-test('the verdict falls back when the null control is outside 40-60 %, the same film does not win, the judge reads the position, or v1 does not beat the bare build', () => {
-  const early = (R, x) => [read(R, E(x), La(x), E(x)), read(R, La(x), E(x), E(x))];
-  const lopsided = numbers([...wins, ...early('rick:x', 'rick:y'), ...early('rick:y', 'rick:x'), ...fair.slice(8)]);
-  assert.deepEqual([lopsided.control.all, lopsided.control.min], [1, 1]);
-  assert.match(verdict(lopsided).why, /not trustworthy/); assert.equal(verdict(lopsided).status, 'candidate');
-  const blind = numbers([...wins, ...fair.slice(0, 8), ...sameFilm('rick:x', 'rick:y', false)]);
-  assert.equal(blind.same_film, 0); assert.match(verdict(blind).why, /does not measure likeness/);
-  const middle = numbers([...wins.map(r => ({ ...r, closer: 'A' })), ...fair]);
-  assert.match(verdict(middle).why, /picks the middle row/);
-  const L = verdict(numbers([...loses, ...fair]));
-  assert.equal(L.status, 'candidate'); assert.match(L.why, /does not beat/);
+test('controls: each way the judge can fail to measure likeness leaves the recipe candidate', () => {
+  assert.match(verdict(numbers(readsBy(ranker({ deg: 0.5 })))).why, /does not keep the likeness ladder: other>hue held on 0 /, 'a judge that prefers R\'s own frames when degraded (content, not style)');
+  assert.match(verdict(numbers(readsBy(s => ({ shown: s, closer: 'A' })))).why, /does not keep the likeness ladder: own>other held on 0.5 /, 'a judge that always picks the middle row');
+  const decisive = numbers(readsBy(ranker({ early: (R, c) => c < R })));
+  assert.equal(Object.values(decisive.null).reduce((s, p) => s + p.share, 0) / Object.keys(decisive.null).length, 0.5, 'pooled, the null still looks fair');
+  assert.match(verdict(decisive).why, /null pair rick:a#h0\|rick:b#h1 picked its earlier row 0 over 4 offsets/);
+  assert.match(verdict(numbers(readsBy(ranker({ early: () => true })))).why, /picked its earlier row 1 over 4/, 'a judge that always takes the earlier frames');
+  assert.match(verdict(numbers(readsBy(ranker(), [0, 0.15, 0.3]))).why, /over 3 offsets/, 'fewer than 4 offsets');
+  const weakV1 = numbers(readsBy(ranker({ v1: 3 })));
+  assert.equal(weakV1.v1_vs_bare.share, 0.5);
+  assert.match(verdict(weakV1).why, /v1 beats bare on 0.5 of 24 sheets, under the ladder's discrimination 1/);
 });
 
-test('every sheet is shown with A and B in both orders: per rick clip, v1 against bare, v1 and bare against each other clip, both controls', () => {
-  const P = triplets(['rick:a', 'rick:b', 'rick:c']);
-  assert.equal(P.length, 3 * 2 * (1 + 4 * 2));
-  for (const [R, a, b] of P) assert.ok(P.some(([S, c, d]) => S === R && c === b && d === a), `${R} ${a} ${b} in one order only`);
-  assert.ok(P.some(([R, a, b]) => R === 'rick:a' && a === 'rick:b#early' && b === 'rick:b#late'), 'another clip\'s #early row against its #late row, under R');
-  assert.ok(P.some(([R, a, b]) => R === 'rick:a#h0' && a === 'rick:a#h1' && b === 'rick:b#h1'), 'R\'s own second half against another clip\'s under R\'s first half');
+test('every sheet is shown in both orders, at every offset, with a null pair per other clip', () => {
+  const P = sheets(RICKS);
+  assert.equal(P.length, 3 * OFFSETS.length * 2 * (2 + 2 * 3 + 2 + 2));
+  const keys = new Set(P.map(s => s.join('|')));
+  assert.equal(keys.size, P.length, 'no sheet twice');
+  for (const [R, a, b] of P) assert.ok(keys.has([R, b, a].join('|')), `${R} ${a} ${b} in one order only`);
+  assert.ok(P.some(s => s.join() === 'rick:a#h0@0.15,rick:b#h1@0.15,rick:b#h1@0.65'), 'a null pair: the same clip half a step apart');
 });
 
-test('judge shows each sheet to n fresh reads, keeps the pick as shown, and drops a reply that is not A or B', { skip }, async () => {
+test('wilsonLow is the 95 % lower bound', () => {
+  assert.equal(wilsonLow(0.8, 24), 0.604); assert.equal(wilsonLow(1, 8), 0.676); assert.equal(wilsonLow(0.5, 0), null);
+});
+
+test('judge reads each distinct sheet once, builds halves and degraded halves, and drops a reply that is not A, B or same', { skip }, async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-')), files = {};
   for (const [id, c] of [['v1', 'red'], ['bare', 'blue'], ['rick:a', 'green'], ['rick:b', 'white']]) {
     files[id] = path.join(d, `${id.replace(':', '-')}.mp4`);
     assert.equal(run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=${c}:s=72x128:d=2:r=8`, '-pix_fmt', 'yuv420p', files[id]], { capture: true }).status, 0);
   }
   let calls = 0;
-  const review = async content => { calls++; assert.equal(content[1].type, 'image'); return calls % 7 === 0 ? { closer: 'tie' } : { closer: 'A', reasons: ['middle'] }; };
-  const { reads, lost } = await judge({ files, n: 2, work: path.join(d, 'w'), review, width: 2 });
-  assert.equal(reads.length + lost.length, triplets(['rick:a', 'rick:b']).length * 2);
-  assert.ok(reads.every(r => r.closer === 'A'));
-  assert.equal(numbers(reads).picks_A, 1);
-  assert.match(verdict(numbers(reads)).why, /does not measure likeness/);
+  const review = async content => { calls++; assert.equal(content[1].type, 'image'); return calls <= 3 ? { closer: 'tie' } : { closer: 'A', reasons: ['middle'], cost_usd: 0.01 }; };
+  const list = sheets(['rick:a', 'rick:b'], [0]);
+  const { reads, lost, cost_usd } = await judge({ files, sheets: [...list, ...list], work: path.join(d, 'w'), review, width: 1 });
+  assert.equal(reads.length + lost.length, list.length);
+  assert.equal(lost.length, 1, 'three bad replies to one sheet lose that read'); assert.ok(reads.every(r => r.closer === 'A'));
+  assert.equal(cost_usd, +(reads.length * 0.01).toFixed(2));
+  assert.ok(fs.existsSync(path.join(d, 'w', 'rick-a-h1-hue.mp4')));
 });
 
-test('a default recipe needs a fresh bar row whose numbers and verdict are its reads\'', () => {
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+test('a default recipe needs a fresh bar row whose numbers and verdict are its reads\' and whose pipeline, gate and recipe are HEAD\'s', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-check-')), rec = path.join(d, 'recipes'), bar = path.join(d, 'bar');
   fs.mkdirSync(rec); fs.mkdirSync(bar);
   const recipe = JSON.parse(fs.readFileSync(path.join(RECIPES, 'ricksclips.json'), 'utf8'));
   const put = (status, extra = {}) => fs.writeFileSync(path.join(rec, 'ricksclips.json'), JSON.stringify({ ...recipe, status, ...extra }));
-  const reads = [...wins, ...fair];
-  const row = { blind: true, recipe_sha: recipeSha('ricksclips'), numbers: numbers(reads), verdict: 'default', reads };
-  put('candidate'); assert.deepEqual(barFaults({ recipes: rec, bar }), []);
-  put('default'); assert.match(barFaults({ recipes: rec, bar }).join(), /no bar row/);
-  fs.writeFileSync(path.join(bar, 'ricksclips.json'), JSON.stringify(row)); assert.deepEqual(barFaults({ recipes: rec, bar }), []);
-  put('default', { version: 2 }); assert.match(barFaults({ recipes: rec, bar }).join(), /stale bar row/);
+  const head = { pipeline: 'p1', gate: 'g1' }, faults = h => barFaults({ recipes: rec, bar, head: h || head }).join();
+  const reads = readsBy(ranker()), row = { blind: true, recipe_sha: recipeSha('ricksclips'), pipeline: { sha: 'abc', hash: 'p1' }, gate: 'g1', numbers: numbers(reads), verdict: 'default', reads };
+  const write = r => fs.writeFileSync(path.join(bar, 'ricksclips.json'), JSON.stringify(r));
+  put('candidate'); assert.equal(faults(), '');
+  put('default'); assert.match(faults(), /no bar row/);
+  write(row); assert.equal(faults(), '');
+  assert.match(faults({ pipeline: 'p2', gate: 'g1' }), /pipeline changed since abc/);
+  assert.match(faults({ pipeline: 'p1', gate: 'g2' }), /gate changed/);
+  put('default', { version: 2 }); assert.match(faults(), /recipe or its look changed/);
   put('default');
-  fs.writeFileSync(path.join(bar, 'ricksclips.json'), JSON.stringify({ ...row, numbers: { ...row.numbers, v1_vs_rick: 0.9 } }));
-  assert.match(barFaults({ recipes: rec, bar }).join(), /hand edit/);
-  const lost = [...loses, ...fair];
-  fs.writeFileSync(path.join(bar, 'ricksclips.json'), JSON.stringify({ ...row, reads: lost, numbers: numbers(lost) }));
-  assert.match(barFaults({ recipes: rec, bar }).join(), /verdict default is not its reads' candidate[\s\S]*status default but the bar's verdict is candidate/);
+  write({ ...row, numbers: { ...row.numbers, discrimination: 0.9 } }); assert.match(faults(), /hand edit/);
+  const lose = readsBy(ranker({ v1: 3.5 }));
+  write({ ...row, reads: lose, numbers: numbers(lose) });
+  assert.match(faults(), /verdict default is not its reads' candidate[\s\S]*status default but the bar's verdict is candidate/);
+  put('candidate'); write({ ...row, reads: lose, numbers: numbers(lose), verdict: 'candidate', pipeline: { hash: 'old' } });
+  assert.equal(faults(), '', 'a stale candidate row blocks nothing');
+});
+
+test('kept mp4s: a missing file is UNMEASURED, a changed one a fault, the judged one passes', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'recipebar-kept-')), bar = path.join(d, 'bar'), kept = path.join(d, 'kept');
+  fs.mkdirSync(bar); fs.mkdirSync(kept);
+  fs.writeFileSync(path.join(bar, 'x.json'), JSON.stringify({ kept: 'pro:films/bar-x', renders: { v1: { file: 'v1.mp4', sha256: sha('v1') }, bare: { file: 'bare.mp4', sha256: sha('bare') } } }));
+  fs.writeFileSync(path.join(bar, 'x.script.json'), '{}');
+  assert.deepEqual(keptFaults(undefined, { bar }).unmeasured.length, 2);
+  fs.writeFileSync(path.join(kept, 'v1.mp4'), 'v1'); fs.writeFileSync(path.join(kept, 'bare.mp4'), 'bare?');
+  const K = keptFaults(kept, { bar });
+  assert.deepEqual([K.unmeasured, K.faults.length], [[], 1]);
+  assert.match(K.faults[0], /bare/);
+});
+
+test('the bar rule in formats/README.md is the one the code applies', () => {
+  assert.equal(ruleBlock(), rule(), 'run: node styles/stick-man/tools/run/recipebar.mjs readme');
+  assert.match(rule(), new RegExp(`at least ${RULE.ladder} of at least ${RULE.minSheets}`));
 });
 
 test('the repo\'s recipes pass the bar check', () => assert.deepEqual(barFaults(), []));

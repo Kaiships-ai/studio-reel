@@ -28,6 +28,16 @@ the layers and the world. `oneline.mjs "<line>" --format <name>` with no look fl
 `recipe` logs which recipe ran and what overrode it. A recipe is `candidate` until `../tools/run/recipebar.mjs` scores its
 fixed bar script (`../recipes/bar/<format>.script.json`) blind against the rick clips and writes `../recipes/bar/<format>.json`;
 its verdict alone sets `default`. The table below is generated (`node styles/stick-man/tools/run/recipe.mjs readme`); a test fails when it drifts.
+The bar's rule is generated too (`node styles/stick-man/tools/run/recipebar.mjs readme`):
+
+<!-- recipebar:start (recipebar.mjs readme) -->
+A recipe turns `default` only when the judge first proves it ranks likeness to rick (constants `RULE`, `OFFSETS`, `DEGRADE` in `recipebar.mjs`).
+Every sheet is a reference R (a rick clip's first half) on top and A, B below, in both orders, at 4 frame offsets (0, 0.15, 0.3, 0.45 of a step); a sheet read twice still counts once.
+- Ladder, for each R: R's own second half > another rick clip > R's second half degraded (hue: `hue=h=150`; flip: `hflip,crop=iw*0.55:ih*0.55`; sat: `hue=s=0.15`) > the bare build. Each adjacent step (own>other, other>hue, other>flip, other>sat, hue>bare, flip>bare, sat>bare) must be kept on at least 0.8 of at least 8 distinct sheets; the 95 % Wilson lower bound is recorded.
+- Null: another rick clip against itself shifted 0.5 of a step: every such pair picks its earlier row 0.3-0.7 of the time over at least 4 offsets.
+- Bar: v1 beats bare on at least 8 sheets at a share no lower than the ladder's weakest step (its discrimination). v1 against another rick clip is recorded.
+- The row records the pipeline (a hash of the tracked files under styles/stick-man, kit, core, minus the recipes, the gate and docs) and the gate (a hash of recipebar.mjs, recipebar.question.txt, abtest.mjs, claude_headless.mjs); a `default` recipe on a row whose pipeline, gate or recipe changed fails `recipebar.mjs check`.
+<!-- recipebar:end -->
 
 <!-- recipes:start (recipe.mjs readme) -->
 | Format | Recipe | Look | Layers | Status |
@@ -36,6 +46,6 @@ its verdict alone sets `default`. The table below is generated (`node styles/sti
 | `listicle` | chưa có công thức (no recipe) | | | |
 | `myth-vs-fact` | chưa có công thức (no recipe) | | | |
 | `pov` | chưa có công thức (no recipe) | | | |
-| `ricksclips` | `recipes/ricksclips.json` v1 | Ricks Clips v1 (`looks/ricksclips.js`) | light, frame, camera, set, world, hero, beat, surface, mood, fill | mặc định (default) |
+| `ricksclips` | `recipes/ricksclips.json` v1 | Ricks Clips v1 (`looks/ricksclips.js`) | light, frame, camera, set, world, hero, beat, surface, mood, fill | ứng viên (candidate) |
 | `what-if` | chưa có công thức (no recipe) | | | |
 <!-- recipes:end -->
