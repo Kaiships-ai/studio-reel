@@ -61,6 +61,10 @@ const meanHex = file => { const r = run('ffmpeg', ['-v', 'error', '-i', file, '-
 /** run the stations; rows go into LOG.stations as each ends. Throws an Error (the run stops) on a station that fails.
  *  hold (the heroprop layer): a need a station cannot settle or make is held, its row FAIL, and the run goes on to the next.
  *  sets: false leaves the shots' sets out of the order (the place step already gave each place its set). */
+/** the kit catalog resolves the prop, asked in a child process (this one may have imported the catalog before the prop was written) */
+export const inKit = name => spawnSync(process.execPath, ['--input-type=module', '-e',
+  `const m = await import(${JSON.stringify(path.join(ROOT, 'styles/stick-man/kit/props/catalog.js'))}); m.resolveProp(${JSON.stringify(name)});`],
+  { cwd: ROOT, timeout: 60000, stdio: 'ignore' }).status === 0;
 /** the pantry counts a kept version, asked in a child process: a run imported the kit catalog before its maker wrote the prop */
 export const inPantry = id => spawnSync(process.execPath, ['--input-type=module', '-e',
   `const m = await import(${JSON.stringify(path.join(ROOT, 'styles/stick-man/stations/pantry.mjs'))}); process.exit((await m.loadPantry()).some(p => p.id === ${JSON.stringify(id)}) ? 0 : 1);`],
@@ -133,6 +137,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
   for (const l of make.filter(l => !hold || sheets.some(i => i.id === l.id && i.valid))) await held(async () => {
     const place = slug.split('-')[0] || 'film', name = `${place}/${l.id.replace(/^M\d+-/, '')}`, spec = path.join(FILM, 'specs', `${l.id}.json`), D = path.join(FILM, 'stations', 'dailies', l.id);
     await row('make-prop', l.id, async r => {
+      if (!dry && inKit(name)) { r.state = 'PASS'; r.note = `${name} is in the kit already: not made again, the checks below still run`; return; }
       const brief = `/make-prop ${name} ${l.name}${l.detail.length ? `: ${l.detail.join('; ')}` : ''}. The order line and spec sheet: ${rel(spec)}. Path: CODE (the craft library, kit/props/craft/), Kai's blind picks 4 of 5 (exp/RESULT.md). Cap ${cap} min. Done when node ${GATES}/assetdoctor.mjs ${name} says PASS (static). Never loosen a limit. Build it in this checkout (${ROOT}): the station chain reads the prop from here next, so no new worktree, no commit, no PR.`;
       const cmd = [claude, '-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief];
       if (dry) return dryRow(r, cmd.map(a => a === brief ? JSON.stringify(brief) : a));
@@ -142,8 +147,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
       if (m.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the maker ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`);
       const g = node([path.join(ROOT, 'styles/stick-man/tools/gates/ledger.mjs')], 120000);   // the maker never loosens a limit
       if (g.status !== 0) throw new Error(`make-prop ${l.id} (${name}): the limit ledger fails after the maker, the run stops: ${(g.stdout + g.stderr).trim().split('\n').slice(-3).join(' | ')}`);
-      const k = node(['--input-type=module', '-e', `const m = await import(${JSON.stringify(path.join(ROOT, 'styles/stick-man/kit/props/catalog.js'))}); m.resolveProp(${JSON.stringify(name)});`], 60000);
-      if (k.status !== 0) throw new Error(`make-prop ${l.id}: ${name} is not in the kit catalog after the maker: ${(k.stderr || '').trim().split('\n').at(-1)}`);
+      if (!inKit(name)) throw new Error(`make-prop ${l.id}: ${name} is not in the kit catalog after the maker`);
       r.state = 'PASS';
     });
     await row('assetdoctor', l.id, async r => { const cmd = [path.join(GATES, 'assetdoctor.mjs'), name, '--json', '1'];
