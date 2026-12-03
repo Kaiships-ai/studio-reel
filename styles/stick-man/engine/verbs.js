@@ -197,7 +197,7 @@ export const VERBS = {
     return { end: t0 + lead + dur + (spec.out ?? 12), owners };
   },
 
-  // mouth opens on each spoken word of a line, or of its words [from, to] (one speaker's part), from words.json; a nod-ish head beat on the stressed ones
+  // mouth opens on each spoken word of a line, or of its words [from, to] (one speaker's part), from words.json; a small head dip on each
   talk(p, st, C) {
     const say = p.words ? { line: p.line, from: p.words[0], to: p.words[1] } : p.line, ws = C.words.filter(saidIn([say])), fps = C.fps, opens = [];
     for (const w of ws) {

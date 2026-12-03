@@ -1,0 +1,13 @@
+{
+ "comments": "3d8a6a31fbccb0d2",
+ "by": "pstack:comment-sicko",
+ "session": "s4-lipsync-sicko",
+ "findings": [],
+ "keep": [
+  {
+   "file": "styles/stick-man/engine/verbs.js",
+   "text": "a say is a line id (all its words) or { line, from, to } (its words i from..to, one speaker's part of the line)",
+   "why": "contract of the exported saidIn helper: the two shapes a say may take and what from/to index; not obvious from the call sites"
+  }
+ ]
+}

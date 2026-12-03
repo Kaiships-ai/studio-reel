@@ -397,7 +397,6 @@ export function mixFace(st) {
   return { F, blink };
 }
 
-// the face's own open mouth, given way to the visemes while it speaks (F.talk.env: an act's talkMix 'viseme', acting.js visemeTrack)
 export const TALK_RELAX = 0.7;
 export const restOpen = (F, X) => (X.mOpen || 0) * (1 - TALK_RELAX * (F.talk?.env || 0));
 // a parametric open mouth (the reference's talking mouth): a dark lens, flat-ish top, round bottom, width from wide /

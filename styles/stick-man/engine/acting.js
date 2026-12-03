@@ -337,8 +337,6 @@ export function phonemes(word) {
   }
   return o;
 }
-// relax: each frame also carries env, 1 on a word and easing to 0 over RELAX_RAMP frames off it (an act's talkMix 'viseme': the face's
-// own open mouth gives way to the visemes while it speaks, faces.js)
 export const RELAX_RAMP = 6;
 export function visemeTrack(words, fps, lines, { relax = false } = {}) {
   const ws = lines ? words.filter(saidIn(lines)) : words;
