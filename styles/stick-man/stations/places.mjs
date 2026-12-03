@@ -7,7 +7,7 @@
 //   node styles/stick-man/stations/places.mjs check <slug>        the set module's contract (exit 1 with the faults)
 //   node styles/stick-man/stations/places.mjs ref "<what>" <out.jpg>   a reference photo of the real place (Wikimedia Commons)
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, ROOT, readJson, core, singular, ADJ } from './lib.mjs';
+import { KIT, ROOT, readJson, core, words, singular, ADJ } from './lib.mjs';
 import { WORLDS } from '../kit/templates/worlds.js';
 import { eraOf } from './breakdown.mjs';
 import { ADDED, passed } from './pantry.mjs';
@@ -193,22 +193,29 @@ export function resolvePlace(place, rows) {
 
 /** a reference photo of the real place: the first JPEG Wikimedia Commons finds for the words of `what`'s first clause, the
  *  leading words dropped one by one until a search finds one ("bull gate village bullring spain" ... "village bullring spain")
- *  -> { file, url, title, q } or { error } */
-export async function fetchRef(what, out, { fetcher = fetch } = {}) {
-  const W = core(what.split(',')[0]), headers = { 'user-agent': 'stick-man-places/1.0 (reference lookup)' };
+ *  -> { file, url, title, q } or { error }. vet(file, title) -> true keeps a photo: then each search's first `tries` hits are
+ *  judged in turn, and a search whose hits all fail drops its next word too */
+export async function fetchRef(what, out, { fetcher = fetch, colours = false, vet = null, tries = 4 } = {}) {
+  const W = (colours ? words : core)(what.split(',')[0]), headers = { 'user-agent': 'stick-man-places/1.0 (reference lookup)' };
   try {
-    let hits = [], q = '';
-    for (let i = 0; i < Math.max(1, W.length - 1) && !hits.length; i++) {
+    let searched = 0, q = '';
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    for (let i = 0; i < Math.max(1, W.length - 1); i++) {
       q = W.slice(i).join(' ');
       const api = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(`${q} filetype:bitmap`)}&prop=imageinfo&iiprop=url|mime&iiurlwidth=900`;
       const J = await (await fetcher(api, { headers })).json();
-      hits = Object.values(J?.query?.pages || {}).sort((a, b) => a.index - b.index).filter(p => p.imageinfo?.[0]?.mime === 'image/jpeg' && p.imageinfo[0].thumburl);
+      const hits = Object.values(J?.query?.pages || {}).sort((a, b) => a.index - b.index).filter(p => p.imageinfo?.[0]?.mime === 'image/jpeg' && p.imageinfo[0].thumburl);
+      if (!hits.length) continue;
+      searched++;
+      for (const h of hits.slice(0, vet ? tries : 1)) {
+        const r = await fetcher(h.imageinfo[0].thumburl, { headers });
+        if (!r.ok) { if (!vet) return { error: `${h.imageinfo[0].thumburl}: HTTP ${r.status}` }; continue; }
+        fs.writeFileSync(out, Buffer.from(await r.arrayBuffer()));
+        if (!vet || await vet(out, h.title)) return { file: out, url: h.imageinfo[0].descriptionurl || h.imageinfo[0].url, title: h.title, q };
+      }
     }
-    if (!hits.length) return { error: `Wikimedia Commons has no photo for "${W.join(' ')}" or its last words` };
-    const r = await fetcher(hits[0].imageinfo[0].thumburl, { headers });
-    if (!r.ok) return { error: `${hits[0].imageinfo[0].thumburl}: HTTP ${r.status}` };
-    fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, Buffer.from(await r.arrayBuffer()));
-    return { file: out, url: hits[0].imageinfo[0].descriptionurl || hits[0].imageinfo[0].url, title: hits[0].title, q };
+    fs.rmSync(out, { force: true });
+    return { error: searched ? `no photo the judge passed for "${W.join(' ')}" or its last words` : `Wikimedia Commons has no photo for "${W.join(' ')}" or its last words` };
   } catch (e) { return { error: `Wikimedia Commons: ${String(e.message || e).slice(0, 200)}` }; }
 }
 

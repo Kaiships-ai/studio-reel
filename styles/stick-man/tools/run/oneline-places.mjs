@@ -5,6 +5,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { runMaker, JAIL } from './maker.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const ST = 'styles/stick-man/stations';
@@ -24,19 +25,8 @@ export function placesBible(plan) {
 /** the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel */
 export const placesBoard = (plan, slug) => ({ film: slug, shots: plan.lines.map(l => ({ id: l.id, kind: 'shot', size: l.size || 'WS', set: plan.places.find(p => p.id === l.world).what, props: [], panels: [`refs/${l.world}_m.jpg`] })) });
 
-function makerFault(m, bin, cap) {
-  if (m.error?.code === 'ENOENT') return `the set maker "${bin}" is not installed or not on PATH (spawn ${bin} ENOENT)`;
-  if (m.error?.code === 'ETIMEDOUT' || m.signal) return `the set was not made within its ${cap} min cap`;
-  if (m.error) return `the set maker "${bin}" could not start: ${m.error.code || m.error.message}`;
-  if (m.status !== 0) return `the set maker ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`;
-  return null;
-}
-
-/** each place -> its set: found in the pantry, or made, checked, rendered and accepted. `claude` is the set maker's binary;
- *  `fetcher`, `setsDir`, `rows`, `dailies` and `station` (runs a station script) replace the network, the kit's set folder,
- *  the pantry, the render and the stations in a test */
-export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap = SET_CAP_MIN, judges = 3, claude = 'claude', fetcher, setsDir, rows, dailies, station }) {
-  const rel = p => path.relative(ROOT, p), out = LOG.places = [];
+export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap = SET_CAP_MIN, judges = 3, claude = 'claude', jail = JAIL, root = ROOT, fetcher, setsDir, rows, dailies, station }) {
+  const rel = p => path.relative(root, p), out = LOG.places = [];
   const { breakdown } = await import('../../stations/breakdown.mjs');
   const PL = await import('../../stations/places.mjs'), { core } = await import('../../stations/lib.mjs');
   const dir = setsDir || PL.SETS_DIR, pantry = rows || (() => PL.placeRows(undefined, dir));
@@ -73,13 +63,13 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     const time = plan.lines.filter(l => l.world === p.id).every(l => l.time === 'night') ? 'night' : 'day';
     const leftOnContract = fs.existsSync(file) && !PL.setFaults(file).length ? PL.readPlace(file) : null;
     const kept = !!leftOnContract && PL.placeFits(p, { id: rel(file), phrases: leftOnContract.words, time: leftOnContract.time, era: 'era' in leftOnContract ? PL.placeEra(leftOnContract.era) : null }).ok;
-    const brief = `/make-prop places/${s} ${p.what}. A SET for a script's place, not a prop: follow the skill's section "A set for a place". Write only ${rel(file)}. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${rel(path.join(FILM, 'order.json'))}; the reference photo of the real place is ${rel(ref)}. Done when node ${ST}/places.mjs check ${s} says PASS and node styles/stick-man/tools/run/setdailies.mjs ${s} --out ${rel(D)} renders stills that read as the place. Cap ${cap} min. Never loosen a limit.`;
-    const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief], { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
+    const brief = `/make-prop places/${s} ${p.what}. A SET for a script's place, not a prop: follow the skill's section "A set for a place". You work in a scratch copy of the repository (this folder: no commit, no PR). Write only ${path.relative(root, file)}: it alone comes back into the kit, and a change to any other file fails the make. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${path.join(FILM, 'order.json')}; the reference photo of the real place is ${ref}. Done when node ${ST}/places.mjs check ${s} says PASS and node styles/stick-man/tools/run/setdailies.mjs ${s} --out out/dailies renders stills that read as the place. Cap ${cap} min. Never loosen a limit.`;
     if (kept) r.reused = rel(file);
-    try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* killed: no usage */ }
-    r.make_s = +((Date.now() - t) / 1000).toFixed(1); save();
-    const mf = makerFault(m, claude, cap); if (mf) stop(mf);
-    const F = PL.setFaults(file); if (F.length) stop(`${rel(file)} breaks the set contract: ${F.join('; ')}`);
+    else {
+      const M = await runMaker({ film: FILM, brief, keyFile: ref, take: { own: [file] }, notes: path.join(FILM, 'stations', 'make', `set-${s}`), cap, who: 'the set maker', claude, root, jail, check: () => { const F = PL.setFaults(file); return F.length ? `${rel(file)} breaks the set contract: ${F.join('; ')}` : null; } });
+      Object.assign(r, { usd: M.usd, tokens: M.tokens, make_s: +((Date.now() - t) / 1000).toFixed(1) }); save();
+      if (M.fault) stop(M.fault);
+    }
     await render(s, D);
     const sp = run('spec.mjs', [rel(FILM), '--only', line.id], 120000);
     if (sp.status !== 0) stop(`spec sheet ${line.id}: ${(sp.stdout + sp.stderr).trim().split('\n').slice(-2).join(' | ')}`);

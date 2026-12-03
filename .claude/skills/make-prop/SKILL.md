@@ -8,7 +8,8 @@ argument-hint: "<place/slug> <what it is, the shot it is for>"
 
 Station 3 of a missing prop (dev only): order line in, a pantry prop with its proof out. Every number below lives in the
 code it names; this file never repeats one. Work in a fresh worktree from `origin/main`; a prop lands by PR (an
-independent reviewer says CLEAN, CI green, ≤ 3 rounds).
+independent reviewer says CLEAN, CI green, ≤ 3 rounds). A headless maker a station starts (`runMaker`) works instead in the
+scratch copy its brief names: no worktree, no commit, no PR; only the files its brief lists come back into the kit.
 
 Paths: station files are `styles/stick-man/stations/`, `kit/props/hall/` and `kit/props/castle.js` under
 `styles/stick-man/` (all on main), and so is `kit/props/craft/` (#258). Not on main until they merge: `assetdoctor.mjs`,

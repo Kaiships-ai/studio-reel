@@ -1,0 +1,244 @@
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import net from 'node:net';
+import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
+import { spawn, execFile, execFileSync } from 'node:child_process';
+
+export const MAKER_USD = 3;
+export const FILM_MAKER_USD = 15;
+export const MAKER_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'TodoWrite'];
+export const API_HOSTS = /^(?:[a-z0-9-]+\.)*(?:anthropic\.com|claude\.ai|claude\.com)$/;
+const DROP = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'SSH_AUTH_SOCK',
+  'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'];
+
+export function makerEnv(env = process.env, port = null) {
+  const E = Object.fromEntries(Object.entries(env).filter(([k]) => !DROP.includes(k) && !/^GIT_CONFIG_(KEY|VALUE)_\d+$/.test(k)));
+  Object.assign(E, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: '',
+    GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/usr/bin/false', SSH_ASKPASS: '/usr/bin/false', GH_PROMPT_DISABLED: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
+  if (port) for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY']) { E[k] = E[k.toLowerCase()] = `http://127.0.0.1:${port}`; }
+  if (port) E.NO_PROXY = E.no_proxy = 'localhost,127.0.0.1';
+  return E;
+}
+
+export const makerArgs = (brief, { model = 'opus', budget = MAKER_USD } = {}) => ['-p', '--model', model, '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'acceptEdits',
+  '--max-budget-usd', String(budget), '--strict-mcp-config', '--tools', MAKER_TOOLS.join(','), '--allowedTools', ...MAKER_TOOLS, '--', brief];
+
+const peerPid = port => new Promise(res => execFile('/usr/sbin/lsof', ['-nP', '-a', `-iTCP@127.0.0.1:${port}`, '-sTCP:ESTABLISHED', '-Fp'], { timeout: 5000 },
+  (e, out) => res((out || '').split('\n').filter(l => l.startsWith('p')).map(l => +l.slice(1)).find(p => p !== process.pid) ?? null)));
+
+export function apiProxy(allow = API_HOSTS) {
+  const refused = new Set(), socks = new Set(); let owner = null;
+  const s = http.createServer((req, res) => { refused.add(req.headers.host || req.url); res.writeHead(403); res.end(); });
+  s.on('connect', async (req, sock, head) => {
+    socks.add(sock); sock.on('close', () => socks.delete(sock)); sock.on('error', () => {});
+    const [host, port] = req.url.split(':'), pid = owner && await peerPid(sock.remotePort);
+    if (!allow.test(host) || port !== '443' || (owner && pid !== owner)) { refused.add(owner && pid !== owner ? `${req.url} from pid ${pid}` : req.url); return sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); }
+    const up = net.connect(443, host, () => { sock.write('HTTP/1.1 200 Connection Established\r\n\r\n'); up.write(head); up.pipe(sock); sock.pipe(up); });
+    socks.add(up); up.on('close', () => socks.delete(up)); up.on('error', () => sock.destroy());
+  });
+  return new Promise(res => s.listen(0, '127.0.0.1', () => res({ port: s.address().port, refused, only: pid => { owner = pid; },
+    close: () => new Promise(r => { for (const x of socks) x.destroy(); s.close(() => r()); }) })));
+}
+
+const real = p => { const parts = []; let q = path.resolve(p);
+  while (!fs.existsSync(q)) { parts.unshift(path.basename(q)); q = path.dirname(q); }
+  return path.join(fs.realpathSync(q), ...parts); };
+const str = s => JSON.stringify(s), esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function checkouts(root) {
+  const g = o => execFileSync('git', ['-C', root, ...o], { encoding: 'utf8', env: makerEnv() }).trim();
+  return [g(['rev-parse', '--path-format=absolute', '--git-common-dir']),
+    ...g(['worktree', 'list', '--porcelain']).split('\n').filter(l => l.startsWith('worktree ')).map(l => l.slice(9))];
+}
+
+const TMP = [...new Set([os.tmpdir(), '/private/tmp'].map(real))];
+// Claude logs in through `/usr/bin/security`, so the keychain stays readable.
+// Claude needs no write to its own state to run (measured)
+export function profile({ root, writes = [], home = os.homedir(), port = null, film = null }) {
+  const W = writes.map(w => w.endsWith('/') ? `(subpath ${str(real(w))})` : `(regex #"^${esc(real(w))}[^/]*$")`);
+  const keep = [...checkouts(root).map(c => `(subpath ${str(real(c))})`), ...(film ? [`(regex #"^${esc(real(ledgerOf(film)))}")`] : [])];
+  return `(version 1)
+(allow default)
+(deny network-outbound)
+${port ? `(allow network-outbound (remote ip "localhost:${port}"))` : ''}
+(deny process-exec (regex #"/gh$") (regex #"/git-credential-osxkeychain$"))
+(deny file-read* ${['.config/gh', '.ssh', '.git-credentials', '.netrc'].map(f => `(subpath ${str(path.join(home, f))})`).join(' ')})
+(deny file-write*)
+(allow file-write* ${TMP.map(t => `(subpath ${str(t)})`).join(' ')} (regex #"^/dev/(null|zero|tty|dtracehelper|fd/)"))
+(deny file-write* ${keep.join(' ')})
+${W.length ? `(allow file-write* ${W.join(' ')})` : ''}
+(deny user-preference-write)
+(deny appleevent-send)
+(deny lsopen)
+`;
+}
+
+export const sandboxed = (argv, o) => ['/usr/bin/sandbox-exec', '-p', profile(o), ...argv];
+export const JAIL = process.platform === 'darwin' && fs.existsSync('/usr/bin/sandbox-exec') ? sandboxed : null;
+
+export const json = s => { try { return JSON.parse(s); } catch { return null; } };
+const kill = (pid, sig) => { try { process.kill(pid, sig); return true; } catch { return false; } };
+const onPath = bin => bin.includes('/') ? fs.existsSync(bin) : (process.env.PATH || '').split(path.delimiter).some(d => fs.existsSync(path.join(d, bin)));
+const procs = () => new Promise(res => execFile('ps', ['-A', '-o', 'pid=,ppid=,lstart='], { timeout: 5000 }, (e, out) =>
+  res((out || '').split('\n').map(l => l.match(/^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/)).filter(Boolean).map(m => [+m[1], +m[2], m[3]]))));
+const descend = (T, kin) => { let n; do { n = kin.size; for (const [p, pp, at] of T) if (kin.has(pp) && !kin.has(p)) kin.set(p, at); } while (kin.size > n); };
+const cwdIn = dir => new Promise(res => execFile('lsof', ['-n', '-w', '-d', 'cwd', '-Fpn'], { timeout: 15000, maxBuffer: 16 << 20 }, (e, out) => {
+  let pid = 0; const hit = [];
+  for (const l of (out || '').split('\n')) if (l[0] === 'p') pid = +l.slice(1); else if (l[0] === 'n' && (l.slice(1) === dir || l.startsWith(`n${dir}/`))) hit.push(pid);
+  res(hit); }));
+
+function runTracked(argv, opts, ms, onSpawn = () => {}) {
+  return new Promise(res => {
+    let out = '', err = '', timedOut = false, done = false, busy = false;
+    const c = spawn(argv[0], argv.slice(1), { ...opts, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    onSpawn(c.pid);
+    const kin = new Map([[c.pid, null]]), poll = () => { if (!busy) { busy = true; procs().then(T => { busy = false; descend(T, kin); }); } };
+    const tick = setInterval(poll, 250); poll();
+    const end = r => { if (!done) { done = true; clearTimeout(t); clearInterval(tick); res({ ...r, kin, timedOut, stdout: out, stderr: err }); } };
+    const t = setTimeout(() => { timedOut = true; kill(-c.pid, 'SIGTERM'); }, ms);
+    c.stdout.on('data', d => { out += d; }); c.stderr.on('data', d => { err += d; });
+    c.on('error', error => end({ error }));
+    c.on('close', (status, signal) => { kill(-c.pid, 'SIGKILL'); end({ status, signal }); });
+  });
+}
+
+async function sweep(kin, dir) {
+  const killed = new Set();
+  for (let i = 0; i < 5; i++) {
+    const T = await procs(); descend(T, kin);
+    const hit = [...new Set([...T.filter(([p, , at]) => kin.get(p) === at).map(([p]) => p), ...await cwdIn(dir)])].filter(p => p !== process.pid);
+    if (!hit.length) break;
+    for (const p of hit) if (kill(p, 'SIGKILL')) killed.add(p);
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return killed.size;
+}
+
+export const ledgerOf = film => path.join(film, 'makers.jsonl');
+export const readLedger = film => { try { return fs.readFileSync(ledgerOf(film), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } };
+export const spentOf = rows => +rows.reduce((s, r) => s + (r.state !== 'started' ? r.usd || 0
+  : rows.some(e => e.run === r.run && e.state !== 'started') ? 0 : MAKER_USD), 0).toFixed(4);
+export const makeKey = (brief, keyFile) => crypto.createHash('sha256').update(brief).update('\0')
+  .update(keyFile && fs.existsSync(keyFile) ? crypto.createHash('sha256').update(fs.readFileSync(keyFile)).digest('hex') : '').digest('hex');
+
+export const COPIED_WHOLE = ['package.json', 'kit', 'styles/stick-man', 'test'];
+function mirror(from, to, seeds) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from)) {
+    if (e === '.git') continue;
+    const f = path.join(from, e), t = path.join(to, e);
+    if (seeds.includes(f)) fs.cpSync(f, t, { recursive: true, verbatimSymlinks: true });
+    else if (seeds.some(s => s.startsWith(f + path.sep))) mirror(f, t, seeds);
+    else fs.symlinkSync(f, t);
+  }
+}
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+function tree(dir, M = new Map(), at = '') {
+  for (const e of fs.readdirSync(path.join(dir, at), { withFileTypes: true })) {
+    const r = path.join(at, e.name), f = path.join(dir, r);
+    if (e.isSymbolicLink()) M.set(r, `link ${fs.readlinkSync(f)}`); else if (e.isDirectory()) tree(dir, M, r); else M.set(r, e.isFile() ? sha(fs.readFileSync(f)) : 'special');
+  }
+  return M;
+}
+const LITTER = /(^|\/)(__pycache__|\.DS_Store)(\/|$)/;
+export function grows(before, after) {
+  const A = after.split('\n'); let i = 0;
+  for (const l of before.split('\n').filter(l => l.trim())) { while (i < A.length && !A[i].startsWith(l.trimEnd())) i++; if (i++ >= A.length) return false; }
+  return true;
+}
+const copyNotes = (from, to) => { for (const e of fs.existsSync(from) ? fs.readdirSync(from, { withFileTypes: true }) : []) {
+  const f = path.join(from, e.name);
+  if (e.isDirectory()) copyNotes(f, path.join(to, e.name)); else if (e.isFile() && /\.(md|png|jpe?g)$/i.test(e.name)) { fs.mkdirSync(to, { recursive: true }); fs.copyFileSync(f, path.join(to, e.name)); } } };
+
+export async function runMaker({ film, brief, keyFile = null, root, take: { own = [], grow = [] } = {}, notes = null, cap, who = 'the maker', claude = 'claude',
+  model = 'opus', budget = MAKER_USD, check = () => null, jail = JAIL }) {
+  const rows = readLedger(film), key = makeKey(brief, keyFile), spent = spentOf(rows);
+  const failed = rows.find(r => r.key === key && r.state === 'failed');
+  if (failed) return { usd: 0, tokens: 0, took: [], fault: `made before from this brief and key file and failed (${failed.why}); not paid again: delete its row in ${ledgerOf(film)} to retry` };
+  if (spent + MAKER_USD > FILM_MAKER_USD) return { usd: 0, tokens: 0, took: [], fault: `the film's makers spent $${spent} of its $${FILM_MAKER_USD} cap and one more may cost $${MAKER_USD}: not started` };
+  if (!jail) return { usd: 0, tokens: 0, took: [], fault: `${who} runs only inside its macOS sandbox (/usr/bin/sandbox-exec), which this machine lacks: not started` };
+  if (!onPath(claude)) return { usd: 0, tokens: 0, took: [], fault: `${who} "${claude}" is not installed or not on PATH (spawn ${claude} ENOENT)` };
+  const back = [...own.map(f => [path.relative(root, f), false]), ...grow.map(f => [path.relative(root, f), true])];
+  const S = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'maker-')));
+  mirror(root, S, [...COPIED_WHOLE.map(s => path.join(root, s)), ...back.map(([r]) => path.dirname(path.join(root, r)))]);
+  fs.mkdirSync(path.join(S, 'out'));
+  const base = tree(S), was = new Map(back.map(([r]) => [r, fs.existsSync(path.join(root, r)) ? fs.readFileSync(path.join(root, r)) : null]));
+  const P = await apiProxy(), t = Date.now(), id = crypto.randomUUID();
+  const row = o => fs.appendFileSync(ledgerOf(film), JSON.stringify({ at: new Date(t).toISOString(), run: id, key, brief: brief.slice(0, 200), ...o }) + '\n');
+  fs.mkdirSync(film, { recursive: true }); row({ state: 'started' });
+  const m = await runTracked(jail([claude, ...makerArgs(brief, { model, budget })], { root, writes: [`${S}/`], port: P.port, film }), { cwd: S, env: makerEnv(process.env, P.port) }, cap * 60000, P.only);
+  await P.close();
+  const killed = await sweep(m.kin, S);
+  const J = json(m.stdout), u = J?.usage || {}, usd = J ? +(J.total_cost_usd || 0).toFixed(4) : m.error ? 0 : budget;
+  const tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+  const now = tree(S), changed = [...new Set([...base.keys(), ...now.keys()])].filter(r => base.get(r) !== now.get(r));
+  const stray = changed.filter(r => !back.some(([b]) => b === r) && !r.startsWith(`out${path.sep}`) && !LITTER.test(r));
+  const hand = new Map(), bad = [];
+  for (const [r, isGrow] of back.filter(([r]) => changed.includes(r))) {
+    const f = path.join(S, r), st = fs.lstatSync(f, { throwIfNoEntry: false });
+    if (!st?.isFile() || !r.endsWith('.js')) { bad.push(`${r}: ${st ? 'not a regular .js file' : 'deleted'}`); continue; }
+    const bytes = fs.readFileSync(f), prior = was.get(r), dst = path.join(root, r), there = fs.existsSync(dst) ? fs.readFileSync(dst) : null;
+    bad.push(...(await codeFaults(bytes.toString('utf8'), dst, path.join(root, 'styles/stick-man'))).map(e => `${r}: ${e}`));
+    if (isGrow && !grows(prior ? prior.toString('utf8') : '', bytes.toString('utf8'))) bad.push(`${r}: drops or changes a line it had (a shared file may only gain lines)`);
+    if (!(there === null ? prior === null : prior !== null && there.equals(prior))) bad.push(`${r}: changed in the checkout while the maker ran`);
+    hand.set(r, bytes);
+  }
+  const fault = m.timedOut || m.signal ? `not made within its ${cap} min cap`
+    : m.error ? `${who} "${claude}" could not start: ${m.error.code || m.error.message}`
+      : m.status !== 0 ? `${who} ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`
+        : J?.is_error ? `${who} stopped: ${J.subtype || 'error'}`
+          : stray.length ? `${who} wrote outside what it may hand back, nothing taken: ${stray.slice(0, 8).join(', ')}${stray.length > 8 ? ` and ${stray.length - 8} more` : ''}`
+            : bad.length ? `${who} wrote code that may not come back, nothing taken: ${bad.join('; ')}` : takeBack(root, hand, was, check);
+  if (notes) copyNotes(path.join(S, 'out'), notes);
+  fs.rmSync(S, { recursive: true, force: true });
+  const took = fault ? [] : [...hand.keys()];
+  row({ s: +((Date.now() - t) / 1000).toFixed(1), usd, tokens, state: fault ? 'failed' : 'made', took, killed, ...(fault ? { why: fault.slice(0, 300) } : {}), refused: [...P.refused] });
+  return { usd, tokens, fault, took };
+}
+
+function takeBack(root, hand, was, check) {
+  const undo = () => { for (const [r] of hand) { const dst = path.join(root, r), prior = was.get(r); if (prior === null) fs.rmSync(dst, { force: true }); else fs.writeFileSync(dst, prior); } };
+  for (const [r, bytes] of hand) { const dst = path.join(root, r); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.writeFileSync(dst, bytes); }
+  const moved = [...hand].filter(([r, bytes]) => sha(fs.readFileSync(path.join(root, r))) !== sha(bytes)).map(([r]) => r);
+  const fault = moved.length ? `${moved.join(', ')} changed between the scan and the check` : check();
+  if (fault) undo();
+  return fault;
+}
+
+const STICK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const IMPORT_OK = /^(three(\/addons\/[\w/.-]+\.js)?|#(engine|kit|motion-lib)\/[\w/.-]+\.js|\/styles\/stick-man\/kit\/[\w/.-]+\.js)$/;
+const GLOBALS = new Set(['process', 'globalThis', 'global', 'require', 'module', 'exports', 'eval', 'Function', 'Reflect', 'Proxy', 'fetch',
+  'XMLHttpRequest', 'WebSocket', 'EventSource', 'Worker', 'WebAssembly', 'Buffer', 'Deno', 'Bun', 'arguments']);
+const ESCAPE_PROPS = ['constructor', 'prototype', '__proto__', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__',
+  'getPrototypeOf', 'setPrototypeOf', 'getOwnPropertyDescriptor', 'getOwnPropertyDescriptors', 'prepareStackTrace', 'captureStackTrace',
+  'getThis', 'getFunction', 'caller', 'callee', 'getBuiltinModule', 'binding', '_linkedBinding', 'dlopen', 'mainModule'];
+const PROP_WORD = new RegExp(`\\b(${ESCAPE_PROPS.join('|')}|process|globalThis)\\b`);
+
+export async function codeFaults(src, file, stick = STICK) {
+  const [{ parse }, { full }] = await Promise.all([import('acorn'), import('acorn-walk')]);
+  let ast; try { ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module' }); } catch (e) { return [`does not parse: ${e.message}`]; }
+  const E = [], ok = spec => IMPORT_OK.test(spec) && !spec.includes('..')
+    || /^\.\.?\//.test(spec) && spec.endsWith('.js') && path.resolve(path.dirname(file), spec).startsWith(stick + path.sep);
+  const key = k => k && !k.computed && (k.type === 'Identifier' ? k.name : typeof k.value === 'string' ? k.value : null);
+  full(ast, n => {
+    if (n.source && /^(Import|Export(Named|All))Declaration$/.test(n.type) && !ok(n.source.value)) E.push(`imports ${n.source.value}`);
+    else if (n.type === 'ImportExpression') E.push('a dynamic import()');
+    else if (n.type === 'MetaProperty' && n.meta.name === 'import') E.push('import.meta');
+    else if (n.type === 'Identifier' && (GLOBALS.has(n.name) || ESCAPE_PROPS.includes(n.name))) E.push(`names ${n.name}`);
+    else if (n.type === 'MemberExpression' && !n.computed && ESCAPE_PROPS.includes(n.property.name)) E.push(`reaches .${n.property.name}`);
+    else if (/^(Property|PropertyDefinition|MethodDefinition)$/.test(n.type) && n.kind !== 'constructor' && !n.computed && ESCAPE_PROPS.includes(key(n.key))) E.push(`defines ${key(n.key)}`);
+    else if (n.type === 'ObjectPattern') for (const p of n.properties) if (p.type === 'Property' && ESCAPE_PROPS.includes(key(p.key))) E.push(`takes ${key(p.key)}`);
+    const str = n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateElement' ? n.value.cooked ?? '' : null;
+    if (str != null && PROP_WORD.test(str)) E.push(`the string "${str.slice(0, 40)}" names ${str.match(PROP_WORD)[1]}`);
+  });
+  return [...new Set(E)];
+}
+
+export const HARDEN = path.join(STICK, 'tools/run/harden.mjs');
+export const HARDENED = (env = process.env) => ({ ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --import="${HARDEN}"`.trim() });
+
+const SPAWN = /\b(spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(\s*([^,)]*)/g;
+export function claudeSpawns(src) {
+  const named = new Set(['claude', ...[...src.matchAll(/\b(\w+)\s*=\s*[^;\n]*['"`]claude\b/gi)].map(m => m[1])]);
+  const arrays = new Set([...src.matchAll(/\b(\w+)\s*=\s*\[\s*([\w.]+|['"`][^'"`]*['"`])/g)].filter(m => /claude/i.test(m[2]) || named.has(m[2])).map(m => m[1]));
+  return src.split('\n').flatMap((l, i) => [...l.matchAll(SPAWN)].some(([, , a]) => /claude/i.test(a) || named.has(a.trim())
+    || [...arrays].some(x => a.trim() === `${x}[0]`)) ? [i + 1] : []);
+}

@@ -134,6 +134,8 @@ export const PROP_HEIGHT = [
   ['a city bicycle (to its handlebar)', /^freeze\/bicycle$/, [0.95, 1.15]],
   ['a coir doormat lying flat (1-3 cm thick: coir mats on a rubber edge)', /^freeze\/doormat$/, [0.01, 0.03]],
   ['a square tablecloth held up by two corners, hanging its side (120-180 cm a side)', /^bulls\/tablecloth$/, [1.2, 1.8]],
+  ["a bullfighter's capote held open by its collar, hanging (100-130 cm: the big pink and gold cape of the first act, about 1.1 m held open)", /^bulls\/capote$/, [1.0, 1.3]],
+  ["a bullfighter's muleta: the red cloth folded over its short stick, hanging under it (50-90 cm: the cloth about 90 x 50 cm on its stick)", /^bulls\/muleta$/, [0.5, 0.9]],
   ['a stage under its truss', /^arena\/(concert-stage|stage)$/, [3.2, 5]],
 ];
 export const heightClasses = name => PROP_HEIGHT.filter(([, re]) => re.test(name));
@@ -239,7 +241,7 @@ export const FRONT = {
   'freeze/pocket-watch': ['rear', [204, 168, 97]],   // the crown and bow (12 o'clock) at the back: the dial reads upright from the front
   'freeze/bistro-chair': ['back'],
   'freeze/bicycle': ['x'],   // a vehicle points +x, the saddle and rack sit behind the middle
-  'bulls/tablecloth': ['card'],
+  'bulls/tablecloth': ['card'], 'bulls/capote': ['card'], 'bulls/muleta': ['card'],
   'supermarket/shelf-end-cap': ['rear', [221, 221, 216]], 'supermarket/shelf-stocked': ['rear', [221, 221, 216]], 'supermarket/shop-trolley': ['rear', [221, 101, 85]],
 };
 // the first two reasons are measured (frontSigns finds no side with a mark, a part or more detail of its own)

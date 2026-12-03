@@ -52,11 +52,18 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
 - Recipes (`styles/stick-man/recipes/<format>.json`, `tools/run/recipe.mjs`): a format's golden path, format + look + layers +
   world + status. `--format ricksclips` with no look flag runs `recipes/ricksclips.json`: the Ricks Clips look v1
   (`looks/ricksclips.js`: light, grade, framing, one-camera-an-act glide from Hot Money Ep1, tokens only) and the layers
-  light, frame, camera, set, world, hero, beat, surface, mood, fill, acting, crowd, dress; status candidate. `oneline.json` `recipe` logs
+  light, frame, camera, set, world, hero, beat, surface, mood, fill, acting, crowd, dress, heroprop; status candidate. `oneline.json` `recipe` logs
   `{ id, look, version, status, overridden }`; `--template`, `--layers`, `--world`, `--link`, `--join`, `--dof`, `--pantry`
   override it and land in `overridden`; `--recipe none` is the plain street, byte for byte. The other five formats have no
   recipe and build bare. A `--script` under the recipe must name each line's world and hero, else the run stops at the
   script stage with the list. The format -> recipe table in `formats/README.md` is generated (`recipe.mjs readme`).
+- Heroprop layer (the ricksclips recipe, `tools/run/oneline-heroprop.mjs`): after the story reel each line names its thing, the
+  object its text or `see` names (the line's own `thing`, else one model call, checked word by word), and the asset stations run
+  on those things unless `--stations off` (`hold`: a thing they cannot find, make or accept holds its line: no hero, no insert,
+  `oneline.json` `held`). Each line then shows its thing's item close; a world holds one of each thing (a second one stands to the
+  lead's right). `stations/heroes.json` keeps what the stations gave; `--heroes <file>` reads it back instead of running them,
+  `--stop stations` ends after them. After the build, `heroprop.swaps` lists any line showing another prop, and the run exits 1.
+  Look at: `oneline.json` `heroprop.lines` (thing, word, shown, held) and an insert frame per line.
 - The bar (`tools/run/recipebar.mjs`): `render <format> v1|bare <out>` builds the fixed bar script
   `recipes/bar/<format>.script.json` at 720x1280 with the recipe or `--recipe none` (a Mac Pro job) and writes
   `<kind>.pipeline.json` (the git sha and the pipeline hash); `judge` builds the halves and degraded halves of each rick clip,
@@ -200,7 +207,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   of each place beside the draft without the layer, `test/unit/oneline.test.mjs` (no layer = byte for byte the same files).
 - Asset stations (`--stations on|dry`, off by default; `tools/run/oneline-stations.mjs`): after the story reel, breakdown
   (lookup inside) -> shotcheck per candidate -> order -> spec -> per missing prop make-prop (code path, `--prop-cap` minutes,
-  default 45; the limit ledger must still pass after it) -> assetdoctor -> dailies -> accept `--built --judge 3` -> pantry. Each
+  default 45; the maker works in a jailed scratch copy (`maker.mjs` `runMaker`) and only the prop's file and the lines it adds
+  to its group's `index.js`, `built.js` and `sizes.js` come back, scanned; `stations/make/<line>/` keeps its notes; the limit
+  ledger must still pass after it) -> assetdoctor -> dailies -> accept `--built --judge 3` -> pantry. Each
   station writes one row in oneline.json `stations` (start, end, s, machine, usd, tokens from the judge reads or the maker,
   state, manual_fixes); any non-PASS or a maker past its cap stops the run (exit 2, `failed.stage: stations`). `dry` runs the
   free stations and lists the rest as `DRY` rows with their command. `--refs <dir>` gives a reference picture per need,

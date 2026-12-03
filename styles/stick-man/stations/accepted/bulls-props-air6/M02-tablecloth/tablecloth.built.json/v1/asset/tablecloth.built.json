@@ -1,0 +1,12 @@
+{
+ "built": "bulls/tablecloth",
+ "from": "kit/props/built.js BUILT, measured by lib/propmeasure.mjs readBuilt",
+ "tris": 2160,
+ "size": [
+  1.4,
+  1.4719,
+  0.2072
+ ],
+ "geometry": "2c54dedbb77ca752dc49e09317e904095922612cdc08ab7f15208f9c0094612f",
+ "outsideMaps": 0
+}
