@@ -26,6 +26,10 @@
 // reel2.js, storyboard.json with each line's must_show, ambience) · music (bed.py by the plan's mood) · mix (mix.py) ·
 // rows (shot.mjs --dbg) · render (shot.mjs --mp4 270x480) · sheet (one frame per line) · check (tools/gates/pictures.mjs:
 // every promised picture on screen). Exit 1 when the check fails, 2 when a stage cannot run.
+// places (with the world or hero layer, not --world one): the script's places get their sets before anything is built
+// (oneline-places.mjs): the world bible bible/WORLD.md, order.json with one set line per place, each set from the pantry or
+// made in code and accepted by station 5 (--refs <dir>/<place id>.jpg gives a place's reference photo; else Wikimedia
+// Commons). --stop places ends after it. A place no set can stand in stops the run (exit 2).
 // --stations on|dry (off by default): after the story reel, the asset stations (oneline-stations.mjs: breakdown, shot check,
 // order, spec, make-prop, assetdoctor, dailies, accept, pantry), one row each in oneline.json `stations`; dry lists the
 // stations that cost money or a render with their commands. --era period|modern (default modern), --bible <WORLD.md>,
@@ -94,6 +98,7 @@ function ask(text) {   // the hero layer asks at low effort: its longer plan cos
 }
 function stopOnPlacement(P, what) {
   const faults = WO.worlds || WO.hero ? validate(structuredClone(P), F, WO) : [];
+  if ((WO.worlds || WO.hero) && !WO.one && !Array.isArray(P.places)) faults.unshift('places: name the places the story happens in ({ id, what, era, palette }); each line\'s world is a place id');
   if (!faults.length) return;
   const flag = A.layers != null ? '--layers' : A.template ? '--template h2' : null;
   const by = flag ? `the ${flag}` : `the ${RC.recipe?.look} recipe's (recipes/${RC.recipe?.id})`;
@@ -115,11 +120,20 @@ const plan = stage('script', () => {
   return plan;
 });
 LOG.plan = plan; save();
+if (A.stop === 'script') { LOG.stopped = 'script (asked)'; save(); console.log(`[oneline] stopped after the script, as asked: ${rel}/oneline.json`); process.exit(0); }
+if ((WO.worlds || WO.hero) && !WO.one) {
+  const t = Date.now(), { runPlaces } = await import('./oneline-places.mjs'); console.log('[oneline] places ...');
+  try { await runPlaces({ FILM, slug, plan, LOG, save, refs: A.refs ? path.resolve(A.refs) : null }); }
+  catch (e) { LOG.stages.places = +((Date.now() - t) / 1000).toFixed(1); LOG.plan = plan; LOG.failed = { stage: 'places', error: String(e.message || e).slice(0, 2000) }; save(); console.error(`[oneline] places failed: ${e.message || e}`); process.exit(2); }
+  LOG.stages.places = +((Date.now() - t) / 1000).toFixed(1);
+  const faults = validate(structuredClone(plan), F, WO); if (faults.length) { LOG.plan = plan; LOG.failed = { stage: 'places', error: faults.join('\n') }; save(); console.error(`[oneline] the places' sets do not hold the plan:\n  ${faults.join('\n  ')}`); process.exit(2); }
+}
+LOG.plan = plan; save();
+if (A.stop === 'places') { LOG.stopped = 'places (asked)'; save(); console.log(`[oneline] stopped after the places, as asked: ${rel}/order.json`); process.exit(0); }
 // with the stations, a promised prop the draft cannot place (not one of its pieces) is a need for the stations, not a
 // picture of the draft: the story reel and the build go without it (LOG.plan keeps the script as written)
 let NEEDS = plan;
 if (STATIONS) { const { draftPlan } = await import('./oneline-stations.mjs'); NEEDS = structuredClone(plan); LOG.plan = NEEDS; LOG.stations_needs = draftPlan(plan); save(); }
-if (A.stop === 'script') { LOG.stopped = 'script (asked)'; save(); console.log(`[oneline] stopped after the script, as asked: ${rel}/oneline.json`); process.exit(0); }
 
 // ---- voice: the script, one TTS take, word times (a second take only when the story reel finds the first too long)
 const takeVoice = name => stage(name, () => {

@@ -6,9 +6,10 @@
 // station costs money or a render, so it is listed with the command it would run, never run).
 // A prop not made within its cap (--prop-cap <min>, default 45: the sp-experiment cap) or failing any station after it
 // stops the run with a clear error (exit 2): the bar is never lowered, no prop is waved through.
-// The film has no world bible (oneline writes none): --bible <WORLD.md> gives one, else bible/WORLD.md is written here
-// from --era (default modern: the kit's street sets are today's) with one palette row per shot, the mean colour of its
-// story reel panel (measured). The needs are each line's promised props (plan must_show kind prop). A spec sheet needs a
+// The world bible, the first of: --bible <WORLD.md>; the one the place step wrote from the script's places (oneline-places.mjs); for a
+// plan with no places, one written here from --era (default modern: the kit's street sets are today's) with one palette row
+// per shot, the mean colour of its story reel panel (measured). Each shot's set is its line's place. The needs are each
+// line's promised props (plan must_show kind prop). A spec sheet needs a
 // reference picture of the real thing: --refs <dir> holds <need>.jpg (e.g. pigeon.jpg, CC0 or own); without one the
 // sheet is incomplete and the run stops before any prop is made.
 // manual_fixes: the film's manual-fixes.jsonl rows naming the station (tools/review/scoreboard.mjs counts hand edits).
@@ -46,7 +47,8 @@ export function stationBoard(plan, SB, slug, refs = new Set()) {
   const byLine = new Map(plan.lines.map(l => [l.id, l]));
   return { film: slug, shots: SB.shots.map(s => {
     const props = s.lines.flatMap(id => (byLine.get(id)?.must_show || []).filter(m => m.kind === 'prop' && m.name).map(m => m.name));
-    return { id: s.id, kind: 'shot', size: s.size, panels: [...(s.panels || []), ...props.filter(p => refs.has(needSlug(p))).map(p => `refs/${needSlug(p)}_m.jpg`)], props }; }) };
+    const place = plan.places?.find(p => p.id === byLine.get(s.lines[0])?.world);
+    return { id: s.id, kind: 'shot', size: s.size, ...(place ? { set: place.what } : {}), panels: [...(s.panels || []), ...props.filter(p => refs.has(needSlug(p))).map(p => `refs/${needSlug(p)}_m.jpg`)], props }; }) };
 }
 /** the bible oneline has none of: its era, and per shot the mean colour of its story reel panel */
 export function bibleText(plan, era, colours) {
@@ -79,7 +81,7 @@ export async function runStations({ FILM, slug, plan, SB, LOG, save, mode, era =
     for (const f of fs.readdirSync(refsIn).filter(f => /\.jpe?g$/i.test(f))) { const n = needSlug(f.replace(/\.jpe?g$/i, '')); fs.copyFileSync(path.join(refsIn, f), path.join(FILM, 'refs', `${n}_m.jpg`)); refs.add(n); } }
   fs.writeFileSync(board, JSON.stringify(stationBoard(plan, SB, slug, refs), null, 1) + '\n');
   if (bibleIn) fs.copyFileSync(bibleIn, bible);
-  else fs.writeFileSync(bible, bibleText(plan, era, SB.shots.map(s => [s.id, s.panels?.[0] && meanHex(path.join(FILM, s.panels[0]))]).filter(([, h]) => h)));
+  else if (!(plan.places && fs.existsSync(bible))) fs.writeFileSync(bible, bibleText(plan, era, SB.shots.map(s => [s.id, s.panels?.[0] && meanHex(path.join(FILM, s.panels[0]))]).filter(([, h]) => h)));
   const { breakdown } = await import('../../stations/breakdown.mjs');
   const order = async () => { const O = await breakdown(FILM, { storyboard: board, bible }); fs.writeFileSync(path.join(FILM, 'order.json'), JSON.stringify(O, null, 1)); return O; };
 

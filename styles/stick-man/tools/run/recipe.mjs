@@ -14,8 +14,8 @@ export const WORLDS = ['per-beat', 'one'];
 const RECIPE_KEYS = ['format', 'look', 'version', 'status', 'layers', 'world'];
 export const LOOK_FLAGS = ['template', 'layers', 'world', 'link', 'join', 'dof', 'pantry'];
 
-export function readRecipe(id) {
-  const f = path.join(RECIPES, `${id}.json`);
+export function readRecipe(id, dir = RECIPES) {
+  const f = path.join(dir, `${id}.json`);
   if (!/^[a-z0-9-]+$/.test(id) || !fs.existsSync(f)) return { error: `no recipe "${id}" in styles/stick-man/recipes (${recipeIds().join(', ') || 'none'})` };
   let R; try { R = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return { error: `${f}: not valid JSON (${e.message})` }; }
   if (!R || typeof R !== 'object' || Array.isArray(R)) return { error: `${f}: must be one JSON object` };
