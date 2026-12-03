@@ -139,14 +139,77 @@ function tree(dir, M = new Map(), at = '') {
   return M;
 }
 const LITTER = /(^|\/)(__pycache__|\.DS_Store)(\/|$)/;
+const LINE = /\r\n|[\r\n\u2028\u2029]/;
 export function grows(before, after) {
-  const A = after.split('\n'); let i = 0;
-  for (const l of before.split('\n').filter(l => l.trim())) { while (i < A.length && !A[i].startsWith(l.trimEnd())) i++; if (i++ >= A.length) return false; }
+  const A = after.split(LINE); let i = 0;
+  for (const l of before.split(LINE)) { while (i < A.length && A[i] !== l) i++; if (i++ >= A.length) return false; }
   return true;
 }
-const copyNotes = (from, to) => { for (const e of fs.existsSync(from) ? fs.readdirSync(from, { withFileTypes: true }) : []) {
-  const f = path.join(from, e.name);
-  if (e.isDirectory()) copyNotes(f, path.join(to, e.name)); else if (e.isFile() && /\.(md|png|jpe?g)$/i.test(e.name)) { fs.mkdirSync(to, { recursive: true }); fs.copyFileSync(f, path.join(to, e.name)); } } };
+
+const parseModule = async src => { const [{ parse }, walk] = await Promise.all([import('acorn'), import('acorn-walk')]);
+  try { return [parse(src, { ecmaVersion: 'latest', sourceType: 'module' }), walk]; } catch { return [null, walk]; } };
+const ENTRY = /^[a-z0-9-]+\/[a-z0-9-]+$/;
+const keyName = k => k && (k.type === 'Identifier' ? k.name : typeof k.value === 'string' ? k.value : null);
+export async function entryNames(src) {
+  const [ast] = await parseModule(src), N = new Set();
+  for (const s of ast?.body || []) for (const d of s.type === 'ExportNamedDeclaration' && s.declaration?.declarations || [])
+    for (const p of d.init?.type === 'ObjectExpression' ? d.init.properties : []) if (p.type === 'Property' && !p.computed && ENTRY.test(keyName(p.key))) N.add(keyName(p.key));
+  return N;
+}
+export async function namesAgain(prior, after, names) {
+  const count = async src => { const C = new Map(), [ast, { full }] = await parseModule(src);
+    if (ast) full(ast, n => { const k = n.type === 'Property' && !n.computed && keyName(n.key); if (k && names.has(k)) C.set(k, (C.get(k) || 0) + 1); });
+    return C; };
+  const [B, A] = await Promise.all([count(prior), count(after)]);
+  return [...A].filter(([k, n]) => n > (B.get(k) || 0)).map(([k]) => k);
+}
+
+const FINGERPRINT = `const fp = (v, seen = new Set()) => {
+  if (typeof v === 'function' || v instanceof RegExp) return typeof v + ' ' + String(v);
+  if (v === null || typeof v !== 'object') return typeof v + ' ' + String(v);
+  if (seen.has(v)) return 'cycle'; seen.add(v);
+  const s = Array.isArray(v) ? '[' + v.map(x => fp(x, seen)).join(',') + ']' : '{' + Object.keys(v).map(k => JSON.stringify(k) + ':' + fp(v[k], seen)).join(',') + '}';
+  seen.delete(v); return s; };
+const out = {};
+for (const f of JSON.parse(process.argv[1])) out[f] = Object.fromEntries(Object.entries(await import(f)).map(([n, v]) =>
+  [n, Array.isArray(v) ? ['list', v.map(x => fp(x))] : v && typeof v === 'object' && !(v instanceof RegExp) ? ['map', Object.fromEntries(Object.keys(v).map(k => [k, fp(v[k])]))] : ['value', fp(v)]]));
+process.stdout.write(JSON.stringify(out));`;
+function registries(root, files) {
+  try { return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', FINGERPRINT, JSON.stringify(files)], { cwd: root, env: HARDENED(), encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] })); }
+  catch (e) { return `${(e.stderr || e.message || '').trim().split('\n').slice(-2).join(' | ')}`; }
+}
+export function entryChanges(before, after, rel = f => f) {
+  const F = [];
+  for (const [f, E] of Object.entries(before)) for (const [n, [kind, v]] of Object.entries(E)) {
+    const [k2, w] = after[f]?.[n] || [], at = `${rel(f)} ${n}`;
+    if (k2 !== kind) F.push(`${at} is gone or no longer a ${kind}`);
+    else if (kind === 'map') F.push(...Object.keys(v).filter(k => w[k] !== v[k]).map(k => `${at}['${k}'] ${k in w ? 'changed' : 'is gone'}`));
+    else if (kind === 'list') { if (v.some((x, i) => w[i] !== x)) F.push(`${at} changed a row it had (a list gains rows only at its end)`); }
+    else if (w !== v) F.push(`${at} changed`);
+  }
+  return F;
+}
+
+export const NOTES = { entries: 5000, files: 100, bytes: 50 << 20 };
+function copyNotes(from, to) {
+  const top = fs.lstatSync(from, { throwIfNoEntry: false });
+  if (!top?.isDirectory()) return;
+  let entries = 0, files = 0, bytes = 0;
+  const walk = (d, t) => {
+    if (fs.realpathSync(d) !== d) return;
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (++entries > NOTES.entries) return;
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) { walk(f, path.join(t, e.name)); continue; }
+      if (!e.isFile() || !/\.(md|png|jpe?g)$/i.test(e.name) || files >= NOTES.files) continue;
+      let fd; try { fd = fs.openSync(f, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW); } catch { continue; }
+      try { const st = fs.fstatSync(fd); if (!st.isFile() || bytes + st.size > NOTES.bytes) continue;
+        const b = fs.readFileSync(fd);
+        fs.mkdirSync(t, { recursive: true }); fs.writeFileSync(path.join(t, e.name), b); files++; bytes += st.size; } finally { fs.closeSync(fd); }
+    }
+  };
+  walk(from, to);
+}
 
 export async function runMaker({ film, brief, keyFile = null, root, take: { own = [], grow = [] } = {}, notes = null, cap, who = 'the maker', claude = 'claude',
   model = 'opus', budget = MAKER_USD, check = () => null, jail = JAIL }) {
@@ -167,17 +230,20 @@ export async function runMaker({ film, brief, keyFile = null, root, take: { own 
   const m = await runTracked(jail([claude, ...makerArgs(brief, { model, budget })], { root, writes: [`${S}/`], port: P.port, film }), { cwd: S, env: makerEnv(process.env, P.port) }, cap * 60000, P.only);
   await P.close();
   const killed = await sweep(m.kin, S);
-  const J = json(m.stdout), u = J?.usage || {}, usd = J ? +(J.total_cost_usd || 0).toFixed(4) : m.error ? 0 : budget;
+  const J = json(m.stdout), u = J?.usage || {}, cost = J?.total_cost_usd;
+  const usd = m.error ? 0 : typeof cost === 'number' && Number.isFinite(cost) ? +cost.toFixed(4) : budget;
   const tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
   const now = tree(S), changed = [...new Set([...base.keys(), ...now.keys()])].filter(r => base.get(r) !== now.get(r));
   const stray = changed.filter(r => !back.some(([b]) => b === r) && !r.startsWith(`out${path.sep}`) && !LITTER.test(r));
-  const hand = new Map(), bad = [];
+  const hand = new Map(), bad = [], names = new Set();
+  for (const [r, isGrow] of back) if (isGrow && was.get(r)) for (const k of await entryNames(was.get(r).toString('utf8'))) names.add(k);
   for (const [r, isGrow] of back.filter(([r]) => changed.includes(r))) {
     const f = path.join(S, r), st = fs.lstatSync(f, { throwIfNoEntry: false });
     if (!st?.isFile() || !r.endsWith('.js')) { bad.push(`${r}: ${st ? 'not a regular .js file' : 'deleted'}`); continue; }
     const bytes = fs.readFileSync(f), prior = was.get(r), dst = path.join(root, r), there = fs.existsSync(dst) ? fs.readFileSync(dst) : null;
     bad.push(...(await codeFaults(bytes.toString('utf8'), dst, path.join(root, 'styles/stick-man'))).map(e => `${r}: ${e}`));
-    if (isGrow && !grows(prior ? prior.toString('utf8') : '', bytes.toString('utf8'))) bad.push(`${r}: drops or changes a line it had (a shared file may only gain lines)`);
+    if (isGrow && prior && !grows(prior.toString('utf8'), bytes.toString('utf8'))) bad.push(`${r}: drops or changes a line it had (a shared file may only gain whole lines)`);
+    bad.push(...(await namesAgain(prior ? prior.toString('utf8') : '', bytes.toString('utf8'), names)).map(k => `${r}: names '${k}' again (an entry the kit has)`));
     if (!(there === null ? prior === null : prior !== null && there.equals(prior))) bad.push(`${r}: changed in the checkout while the maker ran`);
     hand.set(r, bytes);
   }
@@ -186,19 +252,25 @@ export async function runMaker({ film, brief, keyFile = null, root, take: { own 
       : m.status !== 0 ? `${who} ended with exit ${m.status}: ${(m.stderr || '').trim().slice(-300)}`
         : J?.is_error ? `${who} stopped: ${J.subtype || 'error'}`
           : stray.length ? `${who} wrote outside what it may hand back, nothing taken: ${stray.slice(0, 8).join(', ')}${stray.length > 8 ? ` and ${stray.length - 8} more` : ''}`
-            : bad.length ? `${who} wrote code that may not come back, nothing taken: ${bad.join('; ')}` : takeBack(root, hand, was, check);
-  if (notes) copyNotes(path.join(S, 'out'), notes);
+            : bad.length ? `${who} wrote code that may not come back, nothing taken: ${bad.join('; ')}`
+              : takeBack(root, hand, was, back.filter(([r, isGrow]) => isGrow && was.get(r)).map(([r]) => path.join(root, r)), check);
+  if (notes && !fault) copyNotes(path.join(S, 'out'), notes);
   fs.rmSync(S, { recursive: true, force: true });
   const took = fault ? [] : [...hand.keys()];
   row({ s: +((Date.now() - t) / 1000).toFixed(1), usd, tokens, state: fault ? 'failed' : 'made', took, killed, ...(fault ? { why: fault.slice(0, 300) } : {}), refused: [...P.refused] });
   return { usd, tokens, fault, took };
 }
 
-function takeBack(root, hand, was, check) {
+function takeBack(root, hand, was, shared, check) {
+  const before = shared.length ? registries(root, shared) : {};
+  if (typeof before === 'string') return `the shared files do not load before the take: ${before}`;
   const undo = () => { for (const [r] of hand) { const dst = path.join(root, r), prior = was.get(r); if (prior === null) fs.rmSync(dst, { force: true }); else fs.writeFileSync(dst, prior); } };
   for (const [r, bytes] of hand) { const dst = path.join(root, r); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.writeFileSync(dst, bytes); }
   const moved = [...hand].filter(([r, bytes]) => sha(fs.readFileSync(path.join(root, r))) !== sha(bytes)).map(([r]) => r);
-  const fault = moved.length ? `${moved.join(', ')} changed between the scan and the check` : check();
+  const after = moved.length || !shared.length ? {} : registries(root, shared);
+  const changes = typeof after === 'string' ? [`the shared files do not load after the maker: ${after}`] : entryChanges(before, after, f => path.relative(root, f));
+  const fault = moved.length ? `${moved.join(', ')} changed between the scan and the check`
+    : changes.length ? `the maker changed an entry the kit has, nothing taken: ${changes.slice(0, 8).join('; ')}` : check();
   if (fault) undo();
   return fault;
 }

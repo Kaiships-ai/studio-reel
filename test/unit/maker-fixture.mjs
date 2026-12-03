@@ -20,7 +20,7 @@ export function repo() {
 
 export function fakeClaude(mode = 'ok', usd = 1, before = '') {
   const d = tmp('fake-maker-'), bin = path.join(d, 'claude'), calls = path.join(d, 'calls'), pid = path.join(d, 'pid');
-  const end = mode === 'exit1' ? 'echo "rate limited" >&2; exit 1' : mode === 'sleep' ? 'sleep 30' : `echo '{"total_cost_usd":${usd},"usage":{"input_tokens":10,"output_tokens":5}}'`;
+  const end = mode === 'exit1' ? 'echo "rate limited" >&2; exit 1' : mode === 'sleep' ? 'sleep 30' : mode === 'nocost' ? `echo '{"is_error":false}'` : `echo '{"total_cost_usd":${usd},"usage":{"input_tokens":10,"output_tokens":5}}'`;
   fs.writeFileSync(bin, `#!/bin/sh\necho $$ > ${pid}\necho "$@" >> ${calls}\n${before}\n${end}\n`, { mode: 0o755 });
   return { bin, calls: () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : []),
     stop: () => { try { process.kill(+fs.readFileSync(pid, 'utf8'), 'SIGKILL'); } catch {} } };

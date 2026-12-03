@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { makerArgs, JAIL, runMaker, readLedger, spentOf, MAKER_USD, FILM_MAKER_USD } from '../../styles/stick-man/tools/run/maker.mjs';
-import { tmp, repo, fakeClaude, open, importIt } from './maker-fixture.mjs';
+import { makerArgs, JAIL, runMaker, readLedger, spentOf, MAKER_USD, FILM_MAKER_USD, NOTES } from '../../styles/stick-man/tools/run/maker.mjs';
+import { tmp, repo, fakeClaude, open, importIt, ROOT } from './maker-fixture.mjs';
 
 test('every maker call carries its dollar cap, and a film starts no maker once one more could pass its cap (control: under the cap they run)', async () => {
   const A = makerArgs('/make-prop x'); assert.equal(A[A.indexOf('--max-budget-usd') + 1], String(MAKER_USD)); assert.ok(!A.includes('bypassPermissions'));
@@ -118,3 +118,71 @@ test('a process the maker starts in its own session (setsid) is dead before anyt
   try { assert.ok(alive(q), 'control: the group kill leaves the setsid child alive'); } finally { try { process.kill(q, 'SIGKILL'); } catch {} }
 });
 
+
+test('a reply with no reported cost counts MAKER_USD (control: a reported cost counts what it says)', async () => {
+  const film = tmp('film-'), go = F => runMaker({ film, brief: `/make-prop ${Math.random()}`, cap: 1, claude: F.bin, root: tmp('root-'), jail: open });
+  assert.equal((await go(fakeClaude('nocost'))).usd, MAKER_USD);
+  assert.equal((await go(fakeClaude('ok', 0.25))).usd, 0.25, 'control');
+  assert.deepEqual(readLedger(film).filter(r => r.state !== 'started').map(r => r.usd), [MAKER_USD, 0.25]);
+});
+
+const oldCopyNotes = (from, to) => { for (const e of fs.existsSync(from) ? fs.readdirSync(from, { withFileTypes: true }) : []) {
+  const f = path.join(from, e.name);
+  if (e.isDirectory()) oldCopyNotes(f, path.join(to, e.name)); else if (e.isFile() && /\.(md|png|jpe?g)$/i.test(e.name)) { fs.mkdirSync(to, { recursive: true }); fs.copyFileSync(f, path.join(to, e.name)); } } };
+const listAll = d => fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).sort() : [];
+
+test('notes come back only from a made prop, only from a real out/ folder, never through a link, and capped (review 1 M1; control: the old copy follows the link)', async () => {
+  const secret = tmp('secret-'); fs.mkdirSync(path.join(secret, 'sub')); fs.writeFileSync(path.join(secret, 'secret.md'), 's'); fs.writeFileSync(path.join(secret, 'sub', 'deep.png'), 'p');
+  const K = kitRepo(), film = tmp('film-'), notes = path.join(film, 'notes');
+  const linked = await make(K, {}, { film, notes, claude: fakeClaude('ok', 0.1, `rm -rf out; ln -s ${sh(secret)} out`).bin });
+  assert.match(linked.fault, /wrote outside what it may hand back, nothing taken: out/);
+  assert.deepEqual(listAll(notes), [], 'nothing copied through the link');
+  const failed = await make(K, { [K.own]: "import fs from 'node:fs';\n" }, { film, notes, claude: fakeClaude('ok', 0.1, `${writes(K, { [K.own]: "import fs from 'node:fs';\n" })}\necho b > out/brief.md`).bin });
+  assert.ok(failed.fault); assert.deepEqual(listAll(notes), [], 'a failed make copies no notes');
+  const many = Array.from({ length: NOTES.files + 5 }, (_, i) => `echo n > out/n${String(i).padStart(3, '0')}.md`).join('\n');
+  const made = await make(K, GOOD(K), { film, notes, claude: fakeClaude('ok', 0.1, `${writes(K, GOOD(K))}\n${many}\nln -s ${sh(path.join(secret, 'secret.md'))} out/zz-link.md\nln -s ${sh(secret)} out/zz-dir`).bin });
+  assert.equal(made.fault, null);
+  const got = listAll(notes);
+  assert.equal(got.length, NOTES.files, 'capped at NOTES.files'); assert.ok(!got.some(f => /zz-|secret|deep/.test(f)), 'no link followed');
+  const ctl = tmp('old-'); oldCopyNotes(path.join(tmp('scratch-'), 'none'), ctl);
+  const S = tmp('scratch-'); fs.symlinkSync(secret, path.join(S, 'out')); oldCopyNotes(path.join(S, 'out'), ctl);
+  assert.deepEqual(listAll(ctl), ['secret.md', 'sub', 'sub/deep.png'], 'control: the old copy follows the link');
+});
+
+const oldGrows = (before, after) => { const A = after.split('\n'); let i = 0;
+  for (const l of before.split('\n').filter(l => l.trim())) { while (i < A.length && !A[i].startsWith(l.trimEnd())) i++; if (i++ >= A.length) return false; }
+  return true; };
+
+function realKit() {
+  const K = kitRepo(), P = path.join(ROOT, 'styles/stick-man/kit/props'), props = path.dirname(K.g);
+  fs.copyFileSync(path.join(P, 'bulls/index.js'), K.index); fs.copyFileSync(path.join(P, 'sizes.js'), path.join(props, 'sizes.js'));
+  fs.mkdirSync(path.join(props, 'craft'));
+  fs.writeFileSync(path.join(props, 'craft/index.js'), 'export const settle = g => g;\n');
+  for (const f of ['tablecloth', 'capote', 'muleta']) fs.writeFileSync(path.join(K.g, `${f}.js`), `export const ${f} = g => g;\n`);
+  const sizes = path.join(props, 'sizes.js');
+  return { ...K, sizes, take: { own: [K.own], grow: [K.index, K.built, sizes] } };
+}
+const sub = (s, from, to) => { assert.ok(s.includes(from), from); return s.replace(from, to); };
+const edit = (f, from, to) => sub(fs.readFileSync(f, 'utf8'), from, to);
+
+test('a shared file gains only whole new lines and no entry the kit has changes: review 1 M2 appended duplicate, its \\r line end, a later assignment, a list row put first (control: the old check takes the first two; whole new lines land)', async () => {
+  const K = realKit(), before = () => Object.fromEntries([K.index, K.built, K.sizes].map(f => [f, fs.readFileSync(f, 'utf8')])), was = before();
+  const T = "  'bulls/tablecloth': { size: [1.4, 0.2, 1.47], make: make(tablecloth) },", W = "// the crown and bow (12 o'clock) at the back: the dial reads upright from the front";
+  const cases = [
+    ['an appended duplicate', { [K.index]: edit(K.index, T, `${T} 'bulls/tablecloth': { size: [9, 9, 9], make: make(tablecloth) },`) }, /bulls\/index\.js: drops or changes a line it had/, true],
+    ['a \\r line end', { [K.sizes]: edit(K.sizes, W, `${W}\r  'freeze/pocket-watch': ['card'],`) }, /sizes\.js: names 'freeze\/pocket-watch' again/, true],
+    ['a new line naming it again', { [K.index]: edit(K.index, T, `${T}\n  'bulls/tablecloth': { size: [1.4, 0.2, 1.47], make: make(capote) },`) }, /bulls\/index\.js: names 'bulls\/tablecloth' again/],
+    ['a later assignment', { [K.index]: `${was[K.index]}BULLS['bulls/tablecloth'].size[0] = 9;\n` }, /changed an entry the kit has, nothing taken: .*bulls\/index\.js BULLS\['bulls\/tablecloth'\] changed/],
+    ['a list row put first', { [K.sizes]: edit(K.sizes, 'export const PROP_HEIGHT = [\n', "export const PROP_HEIGHT = [\n  ['anything', /^bulls\\//, [0, 9]],\n") }, /sizes\.js PROP_HEIGHT changed a row it had/],
+  ];
+  for (const [what, files, fault, old] of cases) {
+    if (old) for (const [f, src] of Object.entries(files)) assert.ok(oldGrows(was[f], src), `control: the old check takes ${what}`);
+    let checked = 0; const M = await make(K, files, { check: () => { checked++; return null; } });
+    assert.match(M.fault || '', fault, what); assert.equal(checked, 0, `${what}: check never ran`); assert.deepEqual(M.took, [], what);
+    assert.deepEqual(before(), was, `${what}: the checkout is as it was`);
+  }
+  const good = { [K.own]: CAPE, [K.index]: sub(edit(K.index, T, `${T}\n  'bulls/cape': { size: [1, 0.2, 1.1], make: make(cape) },`), "import { muleta } from './muleta.js';", "import { muleta } from './muleta.js';\nimport { cape } from './cape.js';"),
+    [K.sizes]: sub(edit(K.sizes, W, `${W}\n  'bulls/cape': ['card'],`), '[3.2, 5]],\n];', "[3.2, 5]],\n  ['a cape', /^bulls\\/cape$/, [1, 1.2]],\n];") };
+  const M = await make(K, good, { check: () => null });
+  assert.equal(M.fault, null, 'control: whole new lines land'); assert.deepEqual(M.took.sort(), [K.own, K.index, K.sizes].map(K.rel).sort());
+});
