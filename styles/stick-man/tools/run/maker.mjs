@@ -156,28 +156,95 @@ export async function entryNames(src) {
     for (const p of d.init?.type === 'ObjectExpression' ? d.init.properties : []) if (p.type === 'Property' && !p.computed && ENTRY.test(keyName(p.key))) N.add(keyName(p.key));
   return N;
 }
-export async function namesAgain(prior, after, names) {
-  const count = async src => { const C = new Map(), [ast, { full }] = await parseModule(src);
-    if (ast) full(ast, n => { const k = n.type === 'Property' && !n.computed && keyName(n.key); if (k && names.has(k)) C.set(k, (C.get(k) || 0) + 1); });
-    return C; };
-  const [B, A] = await Promise.all([count(prior), count(after)]);
-  return [...A].filter(([k, n]) => n > (B.get(k) || 0)).map(([k]) => k);
+const SHARED = ['Math', 'Object', 'Array', 'JSON', 'Number', 'String', 'Symbol', 'Date', 'Promise', 'Map', 'Set', 'WeakMap', 'RegExp', 'Error', 'console', 'document', 'window', 'self'];
+const OBJECT_WRITE = /^(assign|defineProperty|defineProperties|setPrototypeOf|freeze|seal|preventExtensions)$/;
+const MUTATORS = new Set(['push', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin', 'pop', 'shift', 'set', 'delete', 'clear', 'add']);
+const ids = p => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(q => ids(q.value ?? q.argument))
+  : p.type === 'ArrayPattern' ? p.elements.flatMap(ids) : p.type === 'RestElement' ? ids(p.argument) : p.type === 'AssignmentPattern' ? ids(p.left) : [];
+const targets = p => !p ? [] : p.type === 'ObjectPattern' ? p.properties.flatMap(q => targets(q.value ?? q.argument)) : p.type === 'ArrayPattern' ? p.elements.flatMap(targets)
+  : p.type === 'RestElement' ? targets(p.argument) : p.type === 'AssignmentPattern' ? targets(p.left) : [p];
+const rootOf = n => { while (n && (n.type === 'MemberExpression' || n.type === 'ChainExpression')) n = n.type === 'ChainExpression' ? n.expression : n.object; return n?.type === 'Identifier' ? n.name : null; };
+function bindings(ast) {
+  const B = new Set(), I = new Set();
+  for (const s of ast?.body || []) {
+    const d = s.declaration || s;
+    if (s.type === 'ImportDeclaration') for (const x of s.specifiers) I.add(x.local.name);
+    else if (d.type === 'VariableDeclaration') for (const v of d.declarations) for (const n of ids(v.id)) B.add(n);
+    else if (d.id?.name) B.add(d.id.name);
+  }
+  return { B, I };
+}
+async function kitTouches(src, names, had) {
+  const C = new Map(), [ast, { full }] = await parseModule(src), hit = k => C.set(k, (C.get(k) || 0) + 1);
+  if (!ast) return C;
+  const { I } = bindings(ast), shared = new Set([...had, ...I, ...SHARED]), text = n => src.slice(n.start, n.end).replace(/\s+/g, '');
+  const into = n => shared.has(rootOf(n));
+  const adds = (t, n) => n.operator === '=' && t.type === 'MemberExpression' && t.object.type === 'Identifier' && t.computed
+    && typeof t.property.value === 'string' && ENTRY.test(t.property.value) && !names.has(t.property.value);
+  full(ast, n => {
+    const str = n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateElement' ? n.value.cooked
+      : /^(Property|PropertyDefinition|MethodDefinition)$/.test(n.type) && !n.computed ? keyName(n.key) : null;
+    if (str != null && names.has(str)) hit(`names '${str}' again (an entry the kit has)`);
+    const wrote = t => hit(`writes ${text(t)} (a shared object: a maker only adds new entries)`);
+    if (n.type === 'AssignmentExpression') { for (const t of targets(n.left)) if (into(t) && !adds(t, n)) wrote(t); }
+    else if (/^For(In|Of)Statement$/.test(n.type) && n.left.type !== 'VariableDeclaration') { for (const t of targets(n.left)) if (into(t)) wrote(t); }
+    else if (n.type === 'UpdateExpression' || n.type === 'UnaryExpression' && n.operator === 'delete') { if (into(n.argument)) wrote(n.argument); }
+    else if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed) {
+      const { object: o, property: { name: m } } = n.callee;
+      if (o.type === 'Identifier' && o.name === 'Object' && OBJECT_WRITE.test(m) && n.arguments[0] && into(n.arguments[0])
+        && !(m === 'assign' && n.arguments.length === 2 && n.arguments[0].type === 'Identifier' && n.arguments[1].type === 'Identifier' && !had.has(n.arguments[1].name))) wrote(n.arguments[0]);
+      else if (MUTATORS.has(m) && into(o) && !(m === 'push' && o.type === 'Identifier')) wrote(n.callee);
+    }
+  });
+  return C;
+}
+async function touchesOld(prior, after, names) {
+  const [pa] = await parseModule(prior), { B, I } = bindings(pa), had = new Set([...B, ...I]);
+  const [Bc, Ac] = await Promise.all([kitTouches(prior, names, had), kitTouches(after, names, had)]);
+  return [...Ac].filter(([k, n]) => n > (Bc.get(k) || 0)).map(([k]) => k);
 }
 
-const FINGERPRINT = `const fp = (v, seen = new Set()) => {
+const FINGERPRINT = `import crypto from 'node:crypto';
+const fp = (v, seen = new Set()) => {
   if (typeof v === 'function' || v instanceof RegExp) return typeof v + ' ' + String(v);
   if (v === null || typeof v !== 'object') return typeof v + ' ' + String(v);
   if (seen.has(v)) return 'cycle'; seen.add(v);
-  const s = Array.isArray(v) ? '[' + v.map(x => fp(x, seen)).join(',') + ']' : '{' + Object.keys(v).map(k => JSON.stringify(k) + ':' + fp(v[k], seen)).join(',') + '}';
+  const s = Array.isArray(v) ? '[' + v.map(x => fp(x, seen)).join(',') + ']' : '{' + Reflect.ownKeys(v).map(k => { const d = Object.getOwnPropertyDescriptor(v, k);
+    return (d.enumerable ? '' : '~') + JSON.stringify(String(k)) + ':' + ('value' in d ? fp(d.value, seen) : 'get ' + String(d.get) + ' set ' + String(d.set)); }).join(',') + '}';
   seen.delete(v); return s; };
-const out = {};
-for (const f of JSON.parse(process.argv[1])) out[f] = Object.fromEntries(Object.entries(await import(f)).map(([n, v]) =>
+const [files, built, names] = process.argv.slice(1).map(a => JSON.parse(a));
+const reg = {};
+for (const f of files) reg[f] = Object.fromEntries(Object.entries(await import(f)).map(([n, v]) =>
   [n, Array.isArray(v) ? ['list', v.map(x => fp(x))] : v && typeof v === 'object' && !(v instanceof RegExp) ? ['map', Object.fromEntries(Object.keys(v).map(k => [k, fp(v[k])]))] : ['value', fp(v)]]));
-process.stdout.write(JSON.stringify(out));`;
-function registries(root, files) {
-  try { return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', FINGERPRINT, JSON.stringify(files)], { cwd: root, env: HARDENED(), encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] })); }
+const out = {};
+if (built) {
+  let seed = 1; Math.random = () => { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; };
+  const ctx = log => new Proxy({}, { get: (_, k) => (...a) => { log.push([String(k), ...a.map(String)]); return k === 'measureText' ? { width: 10 } : { addColorStop: (...b) => log.push(['stop', ...b.map(String)]) }; },
+    set: (_, k, v) => { log.push(['=', String(k), String(v)]); return true; } });
+  globalThis.document = { createElement: () => { const c = { width: 0, height: 0, log: [] }; c.getContext = () => ctx(c.log); return c; } };
+  const SKIP = new Set(['uuid', 'id', 'version', 'parent', '_listeners']);
+  const dump = (h, v, seen) => {
+    if (v === null || typeof v !== 'object' && typeof v !== 'function') return void h.update(typeof v + String(v) + ';');
+    if (typeof v === 'function') return void h.update('fn ' + String(v) + ';');
+    if (seen.has(v)) return void h.update('#' + seen.get(v) + ';');
+    seen.set(v, seen.size);
+    if (ArrayBuffer.isView(v)) return void h.update(v.constructor.name).update(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    h.update('{');
+    for (const k of Reflect.ownKeys(v)) if (!SKIP.has(k)) { const d = Object.getOwnPropertyDescriptor(v, k); h.update(String(k) + ':'); dump(h, 'value' in d ? d.value : [d.get, d.set], seen); }
+    h.update('}');
+  };
+  const M = await import(built);
+  const build = n => { seed = 1; const h = crypto.createHash('sha256');
+    try { dump(h, M.builtGroup(n), new Map()); return h.digest('hex'); } catch (e) { return 'throws ' + String(e?.message ?? e); } };
+  for (const n of names || Object.keys(M.BUILT)) out[n] = [build(n), build(n)];
+}
+process.stdout.write(JSON.stringify({ reg, out }));`;
+function registries(root, files, built = null, names = null) {
+  try { return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', FINGERPRINT, ...[files, built, names].map(a => JSON.stringify(a))], { cwd: root, env: HARDENED(), encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] })); }
   catch (e) { return `${(e.stderr || e.message || '').trim().split('\n').slice(-2).join(' | ')}`; }
 }
+const outputChanges = (before, after) => Object.entries(before).flatMap(([n, [one, two]]) =>
+  after[n]?.[0] !== one ? [`${n} builds something else now`] : after[n][1] !== two ? [`${n} builds something else when built again`] : []);
 export function entryChanges(before, after, rel = f => f) {
   const F = [];
   for (const [f, E] of Object.entries(before)) for (const [n, [kind, v]] of Object.entries(E)) {
@@ -211,7 +278,7 @@ function copyNotes(from, to) {
   walk(from, to);
 }
 
-export async function runMaker({ film, brief, keyFile = null, root, take: { own = [], grow = [] } = {}, notes = null, cap, who = 'the maker', claude = 'claude',
+export async function runMaker({ film, brief, keyFile = null, root, take: { own = [], grow = [], built = null } = {}, notes = null, cap, who = 'the maker', claude = 'claude',
   model = 'opus', budget = MAKER_USD, check = () => null, jail = JAIL }) {
   const rows = readLedger(film), key = makeKey(brief, keyFile), spent = spentOf(rows);
   const failed = rows.find(r => r.key === key && r.state === 'failed');
@@ -243,7 +310,7 @@ export async function runMaker({ film, brief, keyFile = null, root, take: { own 
     const bytes = fs.readFileSync(f), prior = was.get(r), dst = path.join(root, r), there = fs.existsSync(dst) ? fs.readFileSync(dst) : null;
     bad.push(...(await codeFaults(bytes.toString('utf8'), dst, path.join(root, 'styles/stick-man'))).map(e => `${r}: ${e}`));
     if (isGrow && prior && !grows(prior.toString('utf8'), bytes.toString('utf8'))) bad.push(`${r}: drops or changes a line it had (a shared file may only gain whole lines)`);
-    bad.push(...(await namesAgain(prior ? prior.toString('utf8') : '', bytes.toString('utf8'), names)).map(k => `${r}: names '${k}' again (an entry the kit has)`));
+    bad.push(...(await touchesOld(prior ? prior.toString('utf8') : '', bytes.toString('utf8'), names)).map(k => `${r}: ${k}`));
     if (!(there === null ? prior === null : prior !== null && there.equals(prior))) bad.push(`${r}: changed in the checkout while the maker ran`);
     hand.set(r, bytes);
   }
@@ -253,7 +320,7 @@ export async function runMaker({ film, brief, keyFile = null, root, take: { own 
         : J?.is_error ? `${who} stopped: ${J.subtype || 'error'}`
           : stray.length ? `${who} wrote outside what it may hand back, nothing taken: ${stray.slice(0, 8).join(', ')}${stray.length > 8 ? ` and ${stray.length - 8} more` : ''}`
             : bad.length ? `${who} wrote code that may not come back, nothing taken: ${bad.join('; ')}`
-              : takeBack(root, hand, was, back.filter(([r, isGrow]) => isGrow && was.get(r)).map(([r]) => path.join(root, r)), check);
+              : takeBack(root, hand, was, back.filter(([r, isGrow]) => isGrow && was.get(r)).map(([r]) => path.join(root, r)), built, check);
   if (notes && !fault) copyNotes(path.join(S, 'out'), notes);
   fs.rmSync(S, { recursive: true, force: true });
   const took = fault ? [] : [...hand.keys()];
@@ -261,14 +328,15 @@ export async function runMaker({ film, brief, keyFile = null, root, take: { own 
   return { usd, tokens, fault, took };
 }
 
-function takeBack(root, hand, was, shared, check) {
-  const before = shared.length ? registries(root, shared) : {};
+function takeBack(root, hand, was, shared, built, check) {
+  const before = shared.length || built ? registries(root, shared, built) : { reg: {}, out: {} };
   if (typeof before === 'string') return `the shared files do not load before the take: ${before}`;
   const undo = () => { for (const [r] of hand) { const dst = path.join(root, r), prior = was.get(r); if (prior === null) fs.rmSync(dst, { force: true }); else fs.writeFileSync(dst, prior); } };
   for (const [r, bytes] of hand) { const dst = path.join(root, r); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.writeFileSync(dst, bytes); }
   const moved = [...hand].filter(([r, bytes]) => sha(fs.readFileSync(path.join(root, r))) !== sha(bytes)).map(([r]) => r);
-  const after = moved.length || !shared.length ? {} : registries(root, shared);
-  const changes = typeof after === 'string' ? [`the shared files do not load after the maker: ${after}`] : entryChanges(before, after, f => path.relative(root, f));
+  const after = moved.length || !(shared.length || built) ? { reg: {}, out: {} } : registries(root, shared, built, built && Object.keys(before.out));
+  const changes = typeof after === 'string' ? [`the shared files do not load after the maker: ${after}`]
+    : [...entryChanges(before.reg, after.reg, f => path.relative(root, f)), ...outputChanges(before.out, after.out)];
   const fault = moved.length ? `${moved.join(', ')} changed between the scan and the check`
     : changes.length ? `the maker changed an entry the kit has, nothing taken: ${changes.slice(0, 8).join('; ')}` : check();
   if (fault) undo();
