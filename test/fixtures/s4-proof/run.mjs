@@ -1,11 +1,12 @@
-// S4 proof (not for merge): the bulls film, no look flag, the recipe bar's approved script with take r2fix-b, 720x1280.
+// S4 proof (not for merge): the bulls film, no look flag, Kai's approved script with its places (bulls-r2-places); the city bullring set made and accepted on the Air ($1.85) comes in a tarball with take r2fix-b, 720x1280.
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 const OUT = process.argv[2], FILM = `films/s4-bulls-${process.env.JOB_ID || 'local'}`, R = { started: new Date().toISOString(), steps: [] };
 fs.mkdirSync(OUT, { recursive: true });
 const save = () => fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify(R, null, 1));
 const step = (name, args, ms) => { const t = Date.now(), r = spawnSync(process.execPath, args, { stdio: 'inherit', timeout: ms }); R.steps.push({ name, exit: r.status, signal: r.signal, s: +((Date.now() - t) / 1000).toFixed(1) }); save(); };
-const S = JSON.parse(fs.readFileSync('styles/stick-man/recipes/bar/ricksclips.script.json', 'utf8'));
-step('oneline', ['styles/stick-man/tools/run/oneline.mjs', S.topic, '--format', 'ricksclips', '--script', 'styles/stick-man/recipes/bar/ricksclips.script.json', '--auto',
+spawnSync('tar', ['xzf', 'test/fixtures/s4-proof/city-bullring.tgz'], { stdio: 'inherit' });
+const SCRIPT = 'test/fixtures/s3-world/bulls-r2-places.json', S = JSON.parse(fs.readFileSync(SCRIPT, 'utf8'));
+step('oneline', ['styles/stick-man/tools/run/oneline.mjs', S.topic, '--format', 'ricksclips', '--script', SCRIPT, '--auto',
   '--take', path.resolve('test/fixtures/gd3-run/r2fix-b.mp3'), '--storyreel', 'warn', '--size', '720x1280', '--out', FILM], 60 * 60000);
 const mp4 = path.join(FILM, 'renders', `${path.basename(FILM)}_draft_720.mp4`);
 step('framecheck', ['styles/stick-man/tools/gates/framecheck.mjs', mp4], 20 * 60000);
