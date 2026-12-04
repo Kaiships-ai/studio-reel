@@ -85,7 +85,8 @@ const py = (args, t = 300000) => must(run('python', args, { capture: true, timeo
 const node = (args, t = 300000) => must(run('node', args, { capture: true, timeout: t }), args[0].split('/').pop());
 
 // ---- film
-stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]); if (!fs.existsSync(path.join(ROOT, '.env'))) throw new Error('no .env with GOOGLE_API_KEY in the library root (copy it from the main checkout)'); });
+stage('film', () => { node([path.join(HERE, 'new_film.mjs'), slug]);
+  if (!fs.existsSync(path.join(ROOT, '.env'))) { LOG.no_env = 'no .env in the library root: the voices that need a key fall back (link or copy it from the main checkout)'; console.warn(`[oneline] ${LOG.no_env}`); } });
 
 // ---- script + shot list: the one model call
 function ask(text) {   // the hero layer asks at low effort: its longer plan cost $0.058 a draft at the default (round 3, the listicle)

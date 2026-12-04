@@ -213,10 +213,23 @@ test('a slot gets the git-ignored Kokoro model files linked in, so oneline\'s of
     linkSlot(repo, slot);
     for (const k of ks) assert.equal(readlinkSync(join(slot, k)), join(repo, k), k);
     const bare = join(box, 'bare'); mkdirSync(bare);
-    assert.deepEqual(linkSlot(join(box, 'norepo'), bare), ks, 'a host with no model reports both');
+    assert.deepEqual(linkSlot(join(box, 'norepo'), bare), ['.env', ...ks], 'a host with no model and no .env reports all three');
     assert.ok(ks.every(k => !existsSync(join(bare, k))));
-    mkdirSync(join(box, 'nodir')); assert.deepEqual(linkSlot(repo, join(box, 'nodir')), [], 'a slot with no core/tts gets it made');
+    mkdirSync(join(box, 'nodir')); assert.deepEqual(linkSlot(repo, join(box, 'nodir')), ['.env'], 'a slot with no core/tts gets it made');
     assert.ok(ks.every(k => readlinkSync(join(box, 'nodir', k)) === join(repo, k)));
+  } finally { rmSync(box, { recursive: true, force: true }); }
+});
+
+test('a slot gets the checkout\'s git-ignored .env linked in, so a job\'s voice has its keys', () => {
+  const box = tmp(), repo = join(box, 'repo'), slot = join(box, 'cpu-0');
+  try {
+    mkdirSync(repo); mkdirSync(slot); writeFileSync(join(repo, '.env'), 'K=v\n'); writeFileSync(join(slot, '.env'), 'stale');
+    assert.ok(!linkSlot(repo, slot).includes('.env'));
+    assert.equal(readlinkSync(join(slot, '.env')), join(repo, '.env'));
+    assert.equal(readFileSync(join(repo, '.env'), 'utf8'), 'K=v\n', 'the checkout\'s .env is untouched');
+    rmSync(join(repo, '.env'));
+    assert.ok(linkSlot(repo, slot).includes('.env'), 'a checkout with no .env is reported');
+    assert.ok(!existsSync(join(slot, '.env')));
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
