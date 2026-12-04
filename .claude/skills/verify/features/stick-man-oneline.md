@@ -22,6 +22,14 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   word, else the middle one): the feeling comes from the line's `delivery`, else its `expr`; it gives a face, a face-on motion-lib clip
   and a head mark as beats (marks hold `MIN_HOLD` frames, `engine/expressions.js`), and sets `headMarks: 'bold'`. A line with no aligned
   word is skipped and logged in `acting` (`skipped`). Layer off, the build is main's byte for byte.
+- Staging (the `stage` layer, `tools/run/oneline-staging.mjs`): each line's `stage` lists who does what to whom on which word
+  (`{ who, verb, target, word }`: actors lead, other, crowd or an animal of `ANIMALS`; verbs `VERBS`). A plan without it gets one
+  `claude -p` staging call before the build (a failed call leaves the film unstaged, logged as `staging_error`). The build keys
+  each action on its word's frame: a person plays the verb's clip turned to the target, an animal (`kit/fx/creature.js`, a stand-in
+  quadruped) walks, runs or charges a path that stays inside the act, head down on a charge. A line whose action reaches past the
+  lead gets a `stage` view that frames the actors and targets together. `stageGate` warns (never stops) when an action is out
+  of the shot camera's view on its word or for most of its frames, or covers the frame; rows in `oneline.json` `staging`.
+  Layer off, the build is main's byte for byte.
 - Lip sync (the `acting` layer, `talkBeats`): each voiced line gets a `talk` beat per speaker. The narrator's words are the lead's;
   a character's part (`parts[].who`) goes to the act's person of that name, else its first other person, else the lead (the
   beat's `words: [from, to]`, the word indices of the part). Acts set `talkMix: 'viseme'`: while a figure speaks, the face's own

@@ -53,6 +53,7 @@ import { loadScript, approvalOf } from './scriptdirector-check.mjs';
 import { reuseTake, takeRows, approvedTake, envKey } from './voicetake.mjs';
 import { resolveLook } from './recipe.mjs';
 import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
+import { stagePrompt, applyStage, stageFaults, stageGate } from './oneline-staging.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -65,6 +66,7 @@ const RC = resolveLook(A, A.format);
 if (RC.error) { console.error(RC.error); process.exit(2); }
 const TPL = RC.layers;
 const WO = { worlds: TPL.includes('world'), hero: TPL.includes('hero'), one: RC.world === 'one', roles: TPL.includes('roles') && TPL.includes('hero') };   // roles (P1 A1)   // one: ONE world for the reel, a spot in it per beat, one flight (kit/templates/oneworld.js)
+WO.stage = TPL.includes('stage') && TPL.includes('hero');
 if (A.world != null && A.world !== 'one') { console.error('--world: one'); process.exit(2); }
 if (A.link != null && (!WO.one || !['portal', 'city', 'mixed'].includes(A.link))) { console.error('--link portal|city|mixed (with --world one)'); process.exit(2); }
 if (A.join != null && !['cut', 'd6', 'd12'].includes(A.join)) { console.error('--join cut|d6|d12 (how two places meet: a plain cut, a 6 or 12 frame dissolve)'); process.exit(2); }
@@ -243,6 +245,17 @@ if (STATIONS) {
   LOG.stages.stations = +((Date.now() - t) / 1000).toFixed(1); save();
 }
 
+if (WO.stage && plan.lines.some(l => !Array.isArray(l.stage))) stage('staging', () => {
+  const P = stagePrompt(plan); fs.writeFileSync(path.join(FILM, 'review', 'staging-prompt.txt'), P);
+  let reply, faults;
+  try { reply = ask(P); } catch (e) { LOG.staging_error = String(e.message || e).slice(0, 300); console.warn(`[oneline] staging: no model reply, the film goes on unstaged (${LOG.staging_error})`); for (const l of plan.lines) l.stage = []; return; }
+  try { faults = stageFaults(applyStage(structuredClone(plan), parseReply(reply))); } catch (e) { faults = [`the reply is not JSON: ${e.message}`]; }
+  if (faults.length) { LOG.staging_repair = faults; try { reply = ask(`${P}\n\nYour last reply:\n${reply}\n\nIt has these faults; fix every one and reply with the whole JSON again:\n- ${faults.join('\n- ')}`); } catch (e) { LOG.staging_error = e.message; } }
+  try { applyStage(plan, parseReply(reply)); } catch (e) { LOG.staging_error = e.message; for (const l of plan.lines) l.stage = []; }
+  const bad = new Set(stageFaults(plan).map(f => f.split(':')[0]));
+  for (const l of plan.lines) if (bad.has(l.id)) { (LOG.staging_dropped ||= []).push({ line: l.id, stage: l.stage }); l.stage = []; }
+});
+LOG.plan = plan; save();
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) { const eras = await (await import('./oneline-places.mjs')).placeEras(plan); stage('crew', () => {
   LOG.crew = pickCrew(plan, ask, eras, { cache: path.join(ROOT, 'films', '.crew') });
   if (LOG.crew.skipped) console.warn(`[oneline] crew: no crowd or dress at ${LOG.crew.skipped.join(', ')}: ${LOG.crew.why}`); }); }
@@ -254,6 +267,8 @@ const B = stage('build', () => {
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
   LOG.acts = B.acts; LOG.promises = B.promises.length; if (B.talk) LOG.talk = B.talk; return B;
 });
+if (B.staging) { const G = stageGate(B.data, B.staging); LOG.staging = G.rows; LOG.staging_warnings = G.warnings; save();
+  if (G.warnings.length) console.warn(`[oneline] staging check, a warning (the render goes on):\n  ${G.warnings.join('\n  ')}`); }
 if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crowd', () => {
   const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;
