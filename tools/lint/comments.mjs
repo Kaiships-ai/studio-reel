@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { pointerProblems } from '../../styles/stick-man/tools/gates/lib/rules.mjs';
 
@@ -126,6 +127,16 @@ function readReport(root, base, id) {
   }
 }
 
+export function defaultBase(env = process.env) {
+  if (env.GITHUB_EVENT_NAME === 'merge_group' && env.GITHUB_EVENT_PATH) {
+    try {
+      const sha = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH, 'utf8')).merge_group?.base_sha;
+      if (/^[0-9a-f]{40}$/.test(sha || '')) return sha;
+    } catch { }
+  }
+  return env.GITHUB_BASE_REF ? `origin/${env.GITHUB_BASE_REF}` : 'origin/main';
+}
+
 export function check(root, base) {
   const { id, hard, keep, bad } = newComments(root, base);
   const out = [...bad, ...hard.map(c => `${c.file}:${c.line}: "${c.text}" ${c.why}`)];
@@ -153,7 +164,7 @@ export function check(root, base) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2), at = args.indexOf('--base');
-  const base = at >= 0 ? args[at + 1] : process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main';
+  const base = at >= 0 ? args[at + 1] : defaultBase();
   if (args.includes('--help')) {
     console.log(`node tools/lint/comments.mjs [--base <ref>] [--pending]
 Every comment line this branch adds (vs ${base}) in js/ts/jsx/tsx (oxc-parser), py, sh, yml, css and html

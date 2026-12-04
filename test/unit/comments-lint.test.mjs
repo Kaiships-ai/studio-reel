@@ -222,3 +222,26 @@ test('slopscore: the total is a ratchet, it may only go down', () => {
   commit(d, { [MAX]: max(1) });
   assert.equal(ratchet(d).code, 0, ratchet(d).out);
 });
+
+test('comments: a merge_group run reads its base from the event, not the stale origin/main', () => {
+  const d = repo();
+  git(d, 'branch', 'origin/main', 'main');
+  git(d, 'checkout', '-q', 'main');
+  commit(d, { 'kit/queued.mjs': 'export const q = 1; // PR #40 did this\n' });
+  const queued = git(d, 'rev-parse', 'HEAD').trim();
+  git(d, 'checkout', '-q', 'work');
+  git(d, 'merge', '-q', '--no-edit', 'main');
+  const event = path.join(d, '.git', 'event.json');
+  fs.writeFileSync(event, JSON.stringify({ merge_group: { base_sha: queued } }));
+  const go = env => {
+    const r = spawnSync(process.execPath, [path.join(LINT, 'comments.mjs')], { cwd: d, encoding: 'utf8', env: { ...noGitEnv(), GITHUB_BASE_REF: '', ...env } });
+    return { code: r.status, out: r.stdout + r.stderr };
+  };
+  const old = go({});
+  assert.equal(old.code, 1, `control: without the event the stale origin/main blames this branch: ${old.out}`);
+  assert.match(old.out, /kit\/queued\.mjs:1/);
+  const fixed = go({ GITHUB_EVENT_NAME: 'merge_group', GITHUB_EVENT_PATH: event });
+  assert.equal(fixed.code, 0, fixed.out);
+  const pr = go({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event });
+  assert.equal(pr.code, 1, 'a pull_request run keeps origin/main');
+});
