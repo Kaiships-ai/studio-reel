@@ -26,7 +26,7 @@ import { placeDressOf } from '#kit/templates/dressing.js';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 import { lineCues, whipCues } from './oneline-sfx.mjs';
-import { addEmanata } from './oneline-emanata.mjs';
+import { addEmanata, seenMarks } from './oneline-emanata.mjs';
 import { actionFrames, blockLine, stageCam, stageFaults, inShot, HOLD_MAX, HELD_AT, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR, PERCH } from './oneline-staging.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -456,7 +456,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const legs = ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) }));
     const fl = LOOK.flight(legs, A.frames[0], A.frames[1], MOVE);
     return dof ? fl.map(e => ({ ...e, dof: DOFS[dof] })) : fl; };
-  const emSeen = new Set();
+  const emSeen = new Set(), markSeen = new Set();
   const actData = (A, i) => { if (!EM) return actData0(A, i);
     const E = addEmanata(actData0(A, i), staged.filter(r => A.lines.includes(r.line)));
     if (!emSeen.has(A)) { emSeen.add(A); emRows.push(...E.rows.map(r => ({ ...r, act: A.state }))); } return E.data; };
@@ -469,8 +469,9 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       anim: swapped(withStage(A, { you: an, ...extras(A).anim }, extras(A).cast)), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...[whips.get(A.frames[0])].filter(Boolean)], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])), ...beastsOf(A), ...clothsOf(A) }, direct: cams(A), ...(captions && !i ? { captions: { mode: captions } } : {}) };
   };
   const coverData = (A, i) => { const D = actData(A, i); if (!CV) return D;
-    const direct = coverFlight(D, staged, { base: D.direct, hook: i ? null : plan.lines[0].id }), keep = coverKeep(direct);
-    return { ...D, direct, ...(D.setOpts?.dense ? { setOpts: { ...D.setOpts, dense: { ...D.setOpts.dense, keep: [...D.setOpts.dense.keep, ...keep] } } } : {}) }; };
+    const direct = coverFlight(D, staged, { base: D.direct, hook: i ? null : plan.lines[0].id }), keep = coverKeep(direct), M = EM ? seenMarks({ ...D, direct }) : { data: D, moved: [], dropped: [] };
+    if (EM && !markSeen.has(A)) { markSeen.add(A); for (const r of emRows.filter(q => q.mark && q.act === A.state)) { const m = M.moved.find(q => q.who === r.who && q.f === r.f && q.mark === r.mark), d = M.dropped.find(q => q.who === r.who && q.f === r.f && q.mark === r.mark); if (m) r.moved_to = m.to; if (d) r.dropped = 'not in view'; } }
+    return { ...D, beats: M.data.beats, direct, ...(D.setOpts?.dense ? { setOpts: { ...D.setOpts, dense: { ...D.setOpts.dense, keep: [...D.setOpts.dense.keep, ...keep] } } } : {}) }; };
   const worn = cast => WORN && cast.p1 ? { ...cast, p1: { ...cast.p1, spec: WORN } } : cast;
   const actAt = id => acts.findIndex(B => B.lines.includes(id)), holdOf = (A, who) => (heldBy[who] || []).filter(h => actAt(h.line) <= acts.indexOf(A)).at(-1);
   const holding = (A, out) => { for (const who of Object.keys(heldBy)) { const h = holdOf(A, who); if (h && out[who]?.length) { const ks = [...out[who]].sort((p, q) => p.f - q.f); ks[0] = { ...ks[0], props: h.props }; out[who] = ks; } } return out; };

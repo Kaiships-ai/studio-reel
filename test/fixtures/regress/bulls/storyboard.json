@@ -1,0 +1,275 @@
+{
+  "scenes": [
+    {
+      "id": "S1",
+      "feel": "the fun of the premise, light and open",
+      "set": "street-day"
+    }
+  ],
+  "shots": [
+    {
+      "id": "SH010",
+      "scene": "S1",
+      "f0": 0,
+      "lines": [
+        "L01"
+      ],
+      "size": "WS",
+      "lens": 26,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "hook: the absurd action already happening",
+      "see": "A man in the ring waves a pink and yellow tablecloth.",
+      "story": 6,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 76,
+      "panels": [
+        "review/panels/p_76.jpg"
+      ]
+    },
+    {
+      "id": "SH020",
+      "scene": "S1",
+      "f0": 151,
+      "lines": [
+        "L02"
+      ],
+      "size": "WS",
+      "lens": 26,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "story: the character, the doubters, one line of inline dialogue",
+      "see": "The gate swings open; the bull trots into the ring; villagers on the fence laugh.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 216,
+      "panels": [
+        "review/panels/p_216.jpg"
+      ]
+    },
+    {
+      "id": "SH030",
+      "scene": "S1",
+      "f0": 281,
+      "lines": [
+        "L03"
+      ],
+      "size": "MS",
+      "lens": 32,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "story: the character, the doubters, one line of inline dialogue",
+      "see": "An old farmer sits on the fence holding a red cape out, still, and grins.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 396,
+      "panels": [
+        "review/panels/p_396.jpg"
+      ]
+    },
+    {
+      "id": "SH040",
+      "scene": "S1",
+      "f0": 510,
+      "lines": [
+        "L04"
+      ],
+      "size": "MS",
+      "lens": 32,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "story: the character, the doubters, one line of inline dialogue",
+      "see": "He shakes his head and keeps swinging the tablecloth.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 560,
+      "panels": [
+        "review/panels/p_560.jpg"
+      ]
+    },
+    {
+      "id": "SH050",
+      "scene": "S1",
+      "f0": 610,
+      "lines": [
+        "L05"
+      ],
+      "size": "WS",
+      "lens": 26,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "escalation: the doubters seem right, then the stakes rise",
+      "see": "The bull passes the farmer's still red cape and charges the swinging tablecloth.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 677,
+      "panels": [
+        "review/panels/p_677.jpg"
+      ]
+    },
+    {
+      "id": "SH060",
+      "scene": "S1",
+      "f0": 744,
+      "lines": [
+        "L06"
+      ],
+      "size": "FS",
+      "lens": 28,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "escalation: the doubters seem right, then the stakes rise",
+      "see": "The bull follows the cloth left, then right; the crowd falls quiet.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 838,
+      "panels": [
+        "review/panels/p_838.jpg"
+      ]
+    },
+    {
+      "id": "SH070",
+      "scene": "S1",
+      "f0": 931,
+      "lines": [
+        "L07"
+      ],
+      "size": "FS",
+      "lens": 28,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "escalation: the doubters seem right, then the stakes rise",
+      "see": "The tablecloth lies still; the man stands frozen; the bull sniffs him and turns away.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 1021,
+      "panels": [
+        "review/panels/p_1021.jpg"
+      ]
+    },
+    {
+      "id": "SH080",
+      "scene": "S1",
+      "f0": 1111,
+      "lines": [
+        "L08"
+      ],
+      "size": "WS",
+      "lens": 26,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "escalation: the doubters seem right, then the stakes rise",
+      "see": "The farmer flaps the red cape; the bull charges the fence; the farmer scrambles up it.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 1238,
+      "panels": [
+        "review/panels/p_1238.jpg"
+      ]
+    },
+    {
+      "id": "SH090",
+      "scene": "S1",
+      "f0": 1365,
+      "lines": [
+        "L09"
+      ],
+      "size": "MCU",
+      "lens": 35,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "reveal: 'You see': the real mechanism with an everyday comparison, then the twist",
+      "see": "Bull's-eye view: the red cape drains to a dull yellowish grey.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 1465,
+      "panels": [
+        "review/panels/p_1465.jpg"
+      ]
+    },
+    {
+      "id": "SH100",
+      "scene": "S1",
+      "f0": 1565,
+      "lines": [
+        "L10"
+      ],
+      "size": "MS",
+      "lens": 32,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "reveal: 'You see': the real mechanism with an everyday comparison, then the twist",
+      "see": "A pink and gold cape swings; the bull follows the swing.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 1656,
+      "panels": [
+        "review/panels/p_1656.jpg"
+      ]
+    },
+    {
+      "id": "SH110",
+      "scene": "S1",
+      "f0": 1746,
+      "lines": [
+        "L11"
+      ],
+      "size": "CU",
+      "lens": 40,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "reveal: 'You see': the real mechanism with an everyday comparison, then the twist",
+      "see": "A small red cloth; a dark stain soaks in and disappears.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 1808,
+      "panels": [
+        "review/panels/p_1808.jpg"
+      ]
+    },
+    {
+      "id": "SH120",
+      "scene": "S1",
+      "f0": 1870,
+      "lines": [
+        "L12"
+      ],
+      "size": "MS",
+      "lens": 32,
+      "angle": "eye",
+      "move": "static",
+      "purpose": "reveal: 'You see': the real mechanism with an everyday comparison, then the twist",
+      "see": "Grandma holds up her pink and yellow tablecloth; the farmer, still on the fence, stares.",
+      "story": 5,
+      "must_show": [
+        "figure"
+      ],
+      "panel_f": 1944,
+      "panels": [
+        "review/panels/p_1944.jpg"
+      ]
+    }
+  ]
+}

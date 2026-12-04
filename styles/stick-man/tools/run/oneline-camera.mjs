@@ -4,6 +4,8 @@ import { pathAt } from '#kit/fx/creature-path.js';
 import { project } from '../gates/lib/pictures.mjs';
 import { sceneScores, CUT_SCORE, CUT_MERGE_S, duration } from '../gates/cutgate.mjs';
 import { ANIMALS, IN, LANE, SIDES, SIDE_X, posAt } from './oneline-staging.mjs';
+import { bodiesAt, coverOf, sightFaults, boxOf, SIGHT, PRINCIPAL } from './oneline-sight.mjs';
+import { GATE as PICTURES } from '../gates/pictures.mjs';
 
 export const RICK_CUTS_PER_MIN = [0.92, 1.07];
 export const COVER = {
@@ -20,6 +22,7 @@ export const STRENGTH = { knock: 2, sit: 0.5, charge: 5, run: 4, prop: 3, wave: 
 export const FLY = { vmax: 0.4, gap: 8, step: 12, margin: 0.5 };
 export const FRONT = { min: 0.8 };
 export const FIT = { back: 4.0, lens: 20 };
+export const CLEAR = { dx: [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2], mark: 24, edge: 0.12, rounds: 3 };
 export const KEEP = { every: 6, r: 0.8, sight: 0.5, sightR: 0.45, near: 2.5 };
 export const GATE = { halfW: 0.25, jump: 0.6, turn: 30, body: 0.45, head: 1.6, headR: 1.0, top: 1.95, lr: 0.5 };
 
@@ -41,12 +44,35 @@ export function fit(points, { z, lens, aimZ, back }, dx = 0) {
   return { pos: [r3(cx + dx), r3(cy - Math.min(needAt(L), Math.max(back, FIT.back))), z], aim: [r3(cx), r3(cy), aimZ], lens: L };
 }
 
+/** how hidden the worst body of a camera is at frame f: each of `ids` with its middle out of frame or within CLEAR.edge of a side counts 1, else the share a nearer body covers; any
+ *  other lead, other or animal counts only while in frame */
+export function hidden(cam, B, ids = []) {
+  return Math.max(0, ...ids.map(id => { const v = coverOf(cam, B, id); return v.at && v.at[0] >= CLEAR.edge && v.at[0] <= 1 - CLEAR.edge && v.inside ? v.share : 1; }), ...B.filter(b => PRINCIPAL.test(b.id) && !ids.includes(b.id)).map(b => coverOf(cam, B, b.id).share ?? 0));
+}
+
+/** the first of `cams(o)` over CLEAR.dx whose worst body is at most SIGHT.max hidden, else the least hidden */
+function clearest(D, f, ids, cams) {
+  const B = bodiesAt(D, f), seen = ids.filter(id => B.some(b => b.id === id));
+  let best = null;
+  for (const o of CLEAR.dx) { const c = cams(o), w = hidden(c, B, seen); if (w <= SIGHT.aim) return c; if (!best || w < best.w) best = { w, c }; }
+  return best.c;
+}
+
+/** a base key trucked sideways so no lead, other or animal in its frame is hidden behind another body */
+export const clearKey = (D, key) => clearest(D, key.f, [], o => ({ ...key, pos: [r3(key.pos[0] + o), ...key.pos.slice(1)], aim: [r3(key.aim[0] + o), ...key.aim.slice(1)] }));
+
+/** fit (above) moved sideways so every one of `ids` is in frame and no body in it is hidden behind another */
+export const clearFit = (D, f, ids, points, K, dx = 0) => clearest(D, f, ids, o => fit(points, K, dx + o));
+
+const marked = (D, f0, f1) => [...new Set((D.beats || []).filter(b => b.mark && typeof b.f === 'number' && b.f >= f0 - CLEAR.mark && b.f <= f1 + CLEAR.mark && /^(you|p\d+)$/.test(b.who)).map(b => b.who))];
+const idOf = t => t === 'lead' ? 'you' : t === 'other' ? 'p1' : ANIMALS[t] ? `creature_${t}` : null;
+
 const kindOf = r => (r.knock ? 'knock' : r.hold && r.verb === 'wave' ? 'prop' : COVER[r.verb] ? r.verb : r.verb === 'sit' ? 'sit' : 'act');
 
 function targetAt(D, r, me, f) {
   if (SIDES.includes(r.target)) return me && [me[0] + (r.target === 'left' ? -SIDE_X : SIDE_X), me[1]];
   const named = r.target === 'lead' ? actorAt(D, 'you', f) : r.target === 'other' ? actorAt(D, 'p1', f) : ANIMALS[r.target] ? actorAt(D, `creature_${r.target}`, f) : null;
-  return named || (r.pts?.length > 1 ? r.pts.at(-1) : null);
+  return named || r.goal || (r.pts?.length > 1 ? r.pts.at(-1) : null);
 }
 
 /** the coverage keys of one staged action ({ f, pos, aim, lens }), [] when its actor is not in this act */
@@ -71,11 +97,13 @@ export function coverKeys(D, r) {
   const k = kindOf(r), K = COVER[k] || COVER.act, f0 = Math.max(r.span[0], r.f - K.lead), f1 = Math.max(r.f, r.span[1]);
   const me0 = actorAt(D, r.id, f0), me1 = actorAt(D, r.id, f1);
   if (!me0 || !me1) return [];
-  const lead = actorAt(D, 'you', r.f), tg = targetAt(D, r, me0, r.f);
+  const lead = actorAt(D, 'you', r.f), tg = targetAt(D, r, me0, r.f), heads = marked(D, f0, f1).filter(id => id !== r.id);
+  const subjects = (more = []) => [...new Set([r.id, idOf(r.target), ...more, ...heads].filter(Boolean))];
+  const withHeads = (f, pts) => [...pts, ...heads.map(id => actorAt(D, id, f)).filter(Boolean)];
   if (k === 'charge') {
-    const t = tg || lead, dx = -(Math.sign(me0[0] - t[0]) || 1) * K.head;
-    const a = fit([t, me0], K, dx), b = fit([t, me1], { ...K, back: K.back + K.settle }, dx);
-    return [{ f: f0, ...a }, { f: f1, ...b }];
+    const t = tg || lead, dx = -(Math.sign(me0[0] - t[0]) || 1) * K.head, ids = subjects(tg ? [] : ['you']), fm = Math.round((f0 + f1) / 2), mm = actorAt(D, r.id, fm);
+    const a = clearFit(D, f0, ids, withHeads(f0, [t, me0]), K, dx), m = clearFit(D, fm, ids, withHeads(fm, [t, mm]), K, dx), b = clearFit(D, f1, ids, withHeads(f1, [t, me1]), { ...K, back: K.back + K.settle }, dx);
+    return [{ f: f0, ...a }, ...(f1 - f0 >= 2 * FLY.gap ? [{ f: fm, ...m }] : []), { f: f1, ...b }];
   }
   if (k === 'knock') {
     const H = r.knock.at, aim = [r3((me0[0] + H[0]) / 2), r3(H[1] - 0.05), K.aimZ], ins = { pos: [r3(aim[0] + K.dx), r3(aim[1] - K.d), K.z], aim, lens: K.lens };
@@ -83,16 +111,31 @@ export function coverKeys(D, r) {
     return [{ f: r.f - K.lead, ...ins }, { f: r.land - K.hold, ...ins }, { f: r.land + K.after, ...out }];
   }
   if (k === 'prop') {
-    const side = r.target === 'left' ? -1 : r.target === 'right' ? 1 : 0, p = [me0[0] + side * K.reach, me0[1]], c = fit([me0, p], K);
+    const side = r.target === 'left' ? -1 : r.target === 'right' ? 1 : 0, p = [me0[0] + side * K.reach, me0[1]], c = clearFit(D, r.f, subjects(), [me0, p], K);
     const view = [c.aim[0] - c.pos[0], c.aim[1] - c.pos[1]], L = Math.hypot(...view) || 1, P = COVER.pull;
     return [{ f: r.f, ...c }, { f: r.f + P.after, pos: [r3(c.pos[0] - view[0] / L * P.back), r3(c.pos[1] - view[1] / L * P.back), r3(c.pos[2] + P.up)], aim: c.aim, lens: c.lens + P.lens }];
   }
   if (k === 'run' && r.id.startsWith('creature_')) {
-    const dx = (Math.sign(me0[0] - (lead?.[0] ?? 0)) || 1) * K.side;
-    return [{ f: f0, ...fit([me0, ...(tg ? [tg] : [])], K, dx) }, { f: f1, ...fit([me1, ...(tg ? [tg] : [])], K, dx) }];
+    const dx = (Math.sign(me0[0] - (lead?.[0] ?? 0)) || 1) * K.side, key = f => ({ f, ...clearFit(D, f, subjects(), withHeads(f, [actorAt(D, r.id, f), ...(tg ? [tg] : [])]), K, dx) });
+    return [key(f0), ...(f1 - f0 >= 2 * FLY.gap ? [key(Math.round((f0 + f1) / 2))] : []), key(f1)];
   }
-  const with0 = [me0, ...(tg ? [tg] : []), ...(lead && r.id !== 'you' ? [lead] : [])], with1 = [me1, ...(tg ? [tg] : []), ...(lead && r.id !== 'you' ? [lead] : [])];
-  return [{ f: f0, ...fit(with0, K) }, { f: f1, ...fit(with1, K) }];
+  const ids = subjects(lead && r.id !== 'you' ? ['you'] : []);
+  const with0 = withHeads(f0, [me0, ...(tg ? [tg] : []), ...(lead && r.id !== 'you' ? [lead] : [])]), with1 = withHeads(f1, [me1, ...(tg ? [tg] : []), ...(lead && r.id !== 'you' ? [lead] : [])]);
+  return [{ f: f0, ...clearFit(D, f0, ids, with0, K) }, { f: f1, ...clearFit(D, f1, ids, with1, K) }];
+}
+
+/** keys with one in between every FLY.step frames where two are further apart (a straight line between them, trucked clear of
+ *  any body hiding another), so the curve through them never swings round a held pose into a covered view */
+export function filled(D, keys) {
+  const K = [...keys].sort((p, q) => p.f - q.f), out = [];
+  K.forEach((k, i) => {
+    out.push(k); const n = K[i + 1]; if (!n) return;
+    for (let f = k.f + FLY.step; f <= n.f - FLY.step; f += FLY.step) {
+      const u = (f - k.f) / (n.f - k.f), mix = (a, b) => a.map((v, j) => r3(v + (b[j] - v) * u));
+      out.push(clearKey(D, { f, pos: mix(k.pos, n.pos), aim: mix(k.aim, n.aim), lens: r3(k.lens + (n.lens - k.lens) * u) }));
+    }
+  });
+  return out;
 }
 
 /** keys in frame order, no two closer than FLY.gap, none reached faster than FLY.vmax (a later key waits, or is dropped) */
@@ -108,7 +151,8 @@ export function paced(keys, F1) {
 }
 
 /** the act's flight: the base flight's poses every FLY.step frames outside the actions, a coverage key on each action; hook: the
- *  act opens on the strongest action of its first line (its first key moved to the act's first frame) */
+ *  act opens on the strongest action of its first line (its key refit on the act's first frame); then, CLEAR.rounds times, a
+ *  key trucked clear in the middle of each stretch where sightFaults finds a body hidden */
 export function coverFlight(D, rows, { base, hook = null }) {
   const [F0, F1] = D.frames, mine = rows.filter(r => r.f >= F0 && r.f <= F1 && !r.skipped);
   const all = mine.map(r => ({ r, ks: coverKeys(D, r).filter(k => k.f >= F0 && k.f <= F1) })).filter(a => a.ks.length);
@@ -120,14 +164,21 @@ export function coverFlight(D, rows, { base, hook = null }) {
   let keys = acts.flatMap(a => a.ks), from = F0;
   if (hook) {
     const first = acts.filter(a => a.r.line === hook).sort((p, q) => (STRENGTH[kindOf(q.r)] ?? 1) - (STRENGTH[kindOf(p.r)] ?? 1))[0];
-    if (first) { keys.push({ ...first.ks[0], f: F0 }); from = first.ks[0].f; }
+    if (first) { keys.push({ ...(coverKeys(D, { ...first.r, f: F0, span: [F0, F0] })[0] ?? first.ks[0]), f: F0 }); from = first.ks[0].f; }
   }
   const busy = acts.map(a => [a.ks[0].f - FLY.step, a.ks.at(-1).f + FLY.step]), cam = new Map(base.map(e => [e.at.f, e.cam]));
-  for (let f = F0; f <= F1; f += FLY.step) if (f >= from && !busy.some(([a, b]) => f >= a && f <= b) && cam.get(f)) keys.push({ f, ...cam.get(f) });
-  if (!busy.some(([a, b]) => F1 >= a && F1 <= b) && cam.get(F1)) keys.push({ f: F1, ...cam.get(F1) });
-  const P = paced(keys, F1);
-  if (!P.length) return base;
-  return flyCam(P, F0, F1, { intent: 'cover', why: 'coverage flight: the camera follows the staged action' });
+  for (let f = F0; f <= F1; f += FLY.step) if (f >= from && !busy.some(([a, b]) => f >= a && f <= b) && cam.get(f)) keys.push(clearKey(D, { f, ...cam.get(f) }));
+  if (!busy.some(([a, b]) => F1 >= a && F1 <= b) && cam.get(F1)) keys.push(clearKey(D, { f: F1, ...cam.get(F1) }));
+  const fly = K => { const P = paced(filled(D, K), F1); return P.length ? flyCam(P, F0, F1, { intent: 'cover', why: 'coverage flight: the camera follows the staged action' }) : null; };
+  let out = fly(keys);
+  if (!out) return base;
+  for (let i = 0; i < CLEAR.rounds; i++) {
+    const bad = sightFaults([{ ...D, direct: out }]);
+    if (!bad.length) break;
+    for (const b of bad) { const f = b.f + Math.floor(b.frames / 2), c = out[f - F0].cam; keys = keys.filter(k => Math.abs(k.f - f) >= FLY.gap); keys.push(clearKey(D, { f, pos: c.pos, aim: c.aim, lens: c.lens })); }
+    out = fly(keys) || out;
+  }
+  return out;
 }
 
 /** [x, y, r] spots the set dressing keeps clear of: the flight's path and the near part of its sight line */
@@ -183,6 +234,13 @@ export function cameraFaults(data, rows) {
       const tg = r.id === 'crowd' ? null : targetAt(D, r, me[0], r.f);
       if (tg && !r.auto && !SIDES.includes(r.target) && !inFrame(c, [tg[0], tg[1], 0.8])) add(r.f, 'target', `${r.line} ${r.who} ${r.verb} on "${r.word}": the target (${r.target}) is out of frame`);
     }
+  }
+  for (const v of sightFaults(data)) faults.push(v);
+  const D0 = data[0], c0 = D0 && (D0.direct || []).find(e => e.at.f === D0.frames[0])?.cam;
+  if (c0 && rows.some(r => !r.skipped && r.line === D0.lines?.[0])) {
+    const B = bodiesAt(D0, D0.frames[0]), v = coverOf(c0, B, 'you'), box = B.find(b => b.id === 'you') && boxOf(c0, B.find(b => b.id === 'you'));
+    if (!v.at || v.at[0] < CLEAR.edge || v.at[0] > 1 - CLEAR.edge || !box || box[3] - box[1] < PICTURES.limits.FIG_MIN.value || v.share > SIGHT.max)
+      faults.push({ act: D0.name, f: D0.frames[0], kind: 'hook', what: `the first frame does not show the lead whole: middle at ${v.at ? v.at[0].toFixed(2) : 'none'} of the width, ${box ? (box[3] - box[1]).toFixed(2) : 0} of the height (wants ${CLEAR.edge}-${1 - CLEAR.edge}, >= ${PICTURES.limits.FIG_MIN.value}), ${Math.round((v.share ?? 0) * 100)} % covered` });
   }
   return { faults };
 }

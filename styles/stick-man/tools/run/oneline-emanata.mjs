@@ -1,6 +1,8 @@
 import { pathAt } from '#kit/fx/creature-path.js';
 import { project } from '../gates/lib/pictures.mjs';
 import { posAt, PACE_F, ANIMALS, HELD_AT } from './oneline-staging.mjs';
+import { headSeen, SIGHT } from './oneline-sight.mjs';
+import { MARK_CLEAR } from '#engine/acting.js';
 export const RULES = {
   dust_paw: { verbs: ['charge'], from: 'F2', what: 'a puff where a charge starts, before it goes (the paw)' },
   dust_launch: { verbs: ['charge', 'run'], from: 'F2', what: 'a puff where a run or charge starts' },
@@ -25,14 +27,14 @@ export const DUST = { kind: 'smoke', count: 7, color: [0.80, 0.62, 0.40], life: 
 export const DUST_SIZE = { dust_paw: 0.18, dust_launch: 0.3, dust_pass: 0.28, dust_skid: 0.35, crash: 0.18 };
 export const KNOCK_GAZE = { look_f: 47, back_f: 12 };
 export const SPEED_LINES = { from: 3, full: 5 };
-export const PAW_LEAD_F = 10, PASS_EDGE_F = 4, PASS_NEAR = 1.6, SCARE_NEAR = 2.2, SCREAM_NEAR = 1.4, DUST_GAP_F = 8;
+export const PAW_LEAD_F = 10, SCARE_LEAD_F = 10, PASS_EDGE_F = 4, PASS_NEAR = 1.6, SCARE_NEAR = 2.2, SCREAM_NEAR = 1.4, DUST_GAP_F = 8;
 export const FACE_LEAD_F = 4, SWEAT_AFTER_F = 10, CROWD_STAGGER_F = 2, SMUG_AFTER_F = 12, RELIEF_GAP_F = 20, RELIEF_AFTER_F = 14;
 export const MARK_HOLD = { exclaim: 18, sweat: 40, question: 30 };
 export const MARK_FACE = { exclaim: 4, sweat: 10, question: 5 };
 export const FEAR_FACES = new Set(['shock', 'e_shock', 'panic', 'scream', 'e_scream', 'worried', 'nervous', 'fear', 'pain']);
 export const FEAR_MARKS = new Set(['exclaim', 'sweat']);
 export const HEAD_Z = 1.55, EYE_Z = 1.0, HUMAN_BACK = 0.3;
-export const COVER_STEP_F = 2;
+export const COVER_STEP_F = 2, MARK_SHIFT_F = 12;
 
 const MOVES = new Set(['charge', 'run']);
 const scares = (D, r) => !!ANIMALS[D.make?.[r.id]?.species]?.scares;
@@ -95,9 +97,9 @@ export function actEmanata(D, rows) {
         if (c.d < PASS_NEAR && c.f > P.f0 + PASS_EDGE_F && c.f < P.f1 - PASS_EDGE_F && !passed) { dust('dust_pass', r, c.f, c.at); passed = true; }
         if (!r.id.startsWith('creature_') || !scares(D, r)) continue;
         if (id === master) { if (c.d < SCARE_NEAR) face('master_smug', r, id, c.f + SMUG_AFTER_F, 'e_smug'); continue; }
-        if (c.d >= SCARE_NEAR) continue;
+        if (c.d >= SCARE_NEAR && !(r.target === 'other' && id === 'p1')) continue;
         scared[id] ||= faceAt(D, id, P.f0 - 1);
-        face('scare', r, id, P.f0 - FACE_LEAD_F, 'e_shock'); mark('scare', r, id, P.f0, 'exclaim');
+        face('scare', r, id, P.f0 - SCARE_LEAD_F, 'e_shock'); mark('scare', r, id, P.f0 - SCARE_LEAD_F + FACE_LEAD_F, 'exclaim');
         const fp = Math.max(c.f, P.f0 + SWEAT_AFTER_F); mark('scare_pass', r, id, fp, 'sweat'); if (c.d < SCREAM_NEAR) face('scare_pass', r, id, fp, 'e_scream');
         const next = animalMoves.find(q => q !== r && MOVES.has(q.verb) && q.span[0] > P.f1);
         if (!next || next.span[0] - P.f1 > RELIEF_GAP_F) face('relief', r, id, Math.max(P.f1, fp + RELIEF_AFTER_F), FEAR_FACES.has(scared[id]) ? 'happy' : scared[id]);
@@ -118,6 +120,7 @@ export function actEmanata(D, rows) {
       face('freeze_self', r, r.id, f - FACE_LEAD_F, 'e_shock'); mark('freeze_self', r, r.id, f + SWEAT_AFTER_F, 'sweat');
     } else if (r.verb === 'wave' && r.id === master) face('master', r, master, f - FACE_LEAD_F, 'e_proud');
   }
+  for (const b of out.beats.filter(q => q.mark)) for (const q of out.beats) if (q.who === b.who && q.expr && q.f <= b.f && q.f > b.f - b.markFace) b.markFace = b.f - q.f;
   if (master) (D.beats || []).forEach((b, i) => { if (b.who === master && ((b.mark && FEAR_MARKS.has(b.mark[0])) || (b.expr && FEAR_FACES.has(b.expr)))) out.drop.add(i); });
   const heldBy = new Set(live.filter(q => q.hold).map(q => q.id));
   for (const r of animalMoves.filter(q => q.knock)) {
@@ -166,6 +169,30 @@ export function coverFaults(D, px = [9, 16]) {
   }
   return faults;
 }
+const PERSON = /^(you|p\d+)$/;
+/** the frames [from, to) play.js draws a head mark beat: its hold from its frame, cut MARK_CLEAR frames before the first face of
+ *  its owner after (its frame - markFace) (a face on a line's word, not a frame, is not counted) */
+export function markSpan(D, b) {
+  const faces = [...(D.anim?.[b.who] || []), ...(D.beats || []).filter(q => q.who === b.who)].filter(q => q.expr && typeof q.f === 'number').map(q => q.f);
+  const cut = b.markFace == null ? Infinity : Math.min(...faces.filter(f => f > b.f - b.markFace)) - MARK_CLEAR;
+  return [b.f, Math.min(b.f + b.mark[1], cut)];
+}
+const seenFor = (D, b) => { const [a, z] = markSpan(D, b); return z > a ? headSeen(D, b.who, a, z - a) : 0; };
+
+/** after the camera: a person's head mark drawn where its head is out of frame or behind a body for all but SIGHT.markSeen frames
+ *  moves up to MARK_SHIFT_F frames later to where it is seen, else it is left out; { data, moved: [{ who, f, to }], dropped: [{ who, f }] } */
+export function seenMarks(D) {
+  const moved = [], dropped = [], beats = [];
+  for (const b of D.beats || []) {
+    if (!b.mark || !PERSON.test(b.who) || typeof b.f !== 'number' || seenFor(D, b) >= SIGHT.markSeen) { beats.push(b); continue; }
+    let to = null;
+    for (let s = 1; s <= MARK_SHIFT_F && to == null; s++) if (b.f + s <= D.frames[1] && seenFor(D, { ...b, f: b.f + s }) >= SIGHT.markSeen) to = b.f + s;
+    if (to == null) dropped.push({ who: b.who, f: b.f, mark: b.mark[0] });
+    else { moved.push({ who: b.who, f: b.f, mark: b.mark[0], to }); beats.push({ ...b, f: to }); }
+  }
+  return { data: { ...D, beats }, moved, dropped };
+}
+
 export function emanataFaults(data, rows, staged) {
   const faults = [];
   for (const r of rows.filter(q => !q.dropped)) {
@@ -174,6 +201,8 @@ export function emanataFaults(data, rows, staged) {
   }
   for (const D of data) {
     for (const c of coverFaults(D)) faults.push(c);
+    for (const b of (D.beats || []).filter(q => q.mark && PERSON.test(q.who) && typeof q.f === 'number')) { const n = seenFor(D, b);
+      if (n < SIGHT.markSeen) faults.push({ who: b.who, f: b.f, mark: b.mark[0], fault: `${b.who}'s "${b.mark[0]}" at f${b.f} is seen ${n} frames (head in frame, not behind a body), under ${SIGHT.markSeen}` }); }
     if (!rows.some(r => r.rule === 'master' && D.lines?.includes(r.line))) continue;
     const fear = q => (q.mark && FEAR_MARKS.has(q.mark[0])) || (q.expr && FEAR_FACES.has(q.expr));
     for (const q of [...(D.beats || []).filter(b => b.who === 'you'), ...(D.anim?.you || [])]) if (fear(q))

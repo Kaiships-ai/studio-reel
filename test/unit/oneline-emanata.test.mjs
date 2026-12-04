@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { actEmanata, addEmanata, coverFaults, emanataFaults, RULES, DUST, CROWD_STAGGER_F, FACE_LEAD_F, SWEAT_AFTER_F } from '../../styles/stick-man/tools/run/oneline-emanata.mjs';
+import { actEmanata, addEmanata, coverFaults, emanataFaults, RULES, DUST, CROWD_STAGGER_F, FACE_LEAD_F, SWEAT_AFTER_F, SCARE_LEAD_F } from '../../styles/stick-man/tools/run/oneline-emanata.mjs';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
 import { MAKE } from '../../styles/stick-man/engine/verbs_fx.js';
 import '../../styles/stick-man/kit/fx/speedlines.js';
@@ -20,19 +20,19 @@ const LAYERS = readRecipe('ricksclips').recipe.layers;
 const staged = () => {
   const S = bulls(), [l4, l5] = [S.lines[3], S.lines[4]];
   l4.stage = [{ who: 'lead', verb: 'wave', target: 'left', word: 'swinging', with: 'hero', hands: 2 }];
-  l5.stage = [{ who: 'bull', verb: 'walk', target: 'other', word: 'walks' }, { who: 'bull', verb: 'charge', target: 'hero', word: 'charges' }];
+  l5.stage = [{ who: 'bull', verb: 'walk', target: 'other', word: 'walks' }, { who: 'bull', verb: 'charge', target: 'lead', word: 'charges' }];
   return S;
 };
 const build = (S, layers = LAYERS) => buildFilm(structuredClone(S), wordsOf(S), 'b', 30, layers);
 const cams = (n, z = 1.4) => Array.from({ length: n }, (_, f) => ({ at: { f }, cam: { pos: [0, -5, z], aim: [0, 0, z < 1 ? 1 : 1.2], lens: 28 } }));
 
-test('the bull walks past the farmer and charges the held cloth: "?" as it passes him, "!" and a gape as it charges, dust where it starts, passes and stops, speed lines on the charge, the lead who leads it grins and shows no fear', () => {
+test('the bull walks past the farmer and charges the lead: "?" as it passes him, "!" and a gape before it charges, dust where it starts, passes and stops, speed lines on the charge, the lead who leads it grins and shows no fear', () => {
   const B = build(staged()), rows = B.emanata, A = B.data.find(d => d.lines.includes('L05'));
   const by = rule => rows.filter(r => r.rule === rule);
   assert.deepEqual(by('passed_by').map(r => r.mark ?? r.expr).sort(), ['e_confused', 'question']);
   assert.ok(by('scare').some(r => r.who === 'p1' && r.mark === 'exclaim') && by('scare').some(r => r.who === 'p1' && r.expr === 'e_shock'));
   const charge = A.make.creature_bull.charge[0], ex = by('scare').find(r => r.mark).f, sweat = by('scare_pass').find(r => r.mark).f;
-  assert.equal(ex, charge[0], 'the "!" on the charge\'s first frame');
+  assert.equal(ex, charge[0] - SCARE_LEAD_F + FACE_LEAD_F, 'the "!" leads the charge as the paw does, its face FACE_LEAD_F before it');
   assert.ok(sweat - ex >= SWEAT_AFTER_F, 'the sweat after the "!", never on top of it');
   for (const rule of ['dust_paw', 'dust_launch']) assert.equal(by(rule).length, 1, rule);
   assert.ok(by('dust_paw')[0].f < by('dust_launch')[0].f);

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildFilm, validate, readFormat } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { stageFaults, stagePrompt, applyStage, actionFrames, stageGate, VERBS, ANIMALS } from '../../styles/stick-man/tools/run/oneline-staging.mjs';
+import { stageFaults, stagePrompt, applyStage, actionFrames, stageGate, VERBS, ANIMALS, LANE } from '../../styles/stick-man/tools/run/oneline-staging.mjs';
+import { cameraFaults } from '../../styles/stick-man/tools/run/oneline-camera.mjs';
 import { pathAt } from '../../styles/stick-man/kit/fx/creature-path.js';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
 
@@ -100,12 +101,14 @@ test('a lead who walks stays where the walk ends: the next line starts there, a 
   assert.ok(r?.to, 'a run with no target still runs to a side');
 });
 
-test('a hero placed far from the lead is aimed at on the lead\'s side toward it, so the action stays in the shot', () => {
+test('a hero placed far from the lead is aimed at on the lead\'s side toward it, and the charge passes it in its own column: the coverage camera holds it', () => {
   const S = bulls(), l = S.lines[4];
   l.stage = [{ who: 'bull', verb: 'charge', target: 'hero', word: wordOf(l, 1) }];
-  const B = buildFilm(S, wordsOf(S), 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l.id)), end = A.make.creature_bull.keys.at(-1).p, lead = A.anim.you[0].pos;
-  assert.ok(Math.abs(end[0] - lead[0]) < 1.8, JSON.stringify({ end, lead }));
+  const B = buildFilm(S, wordsOf(S), 'b', 30, readRecipe('ricksclips').recipe.layers), A = B.data.find(d => d.lines.includes(l.id)), end = A.make.creature_bull.keys.at(-1).p, lead = A.anim.you[0].pos;
+  assert.ok(end[0] < lead[0] && lead[0] - end[0] < 1.8, JSON.stringify({ end, lead }));
+  assert.ok(lead[0] - end[0] >= LANE.body / 2 + LANE.side, 'clear of the lead\'s column');
   assert.deepEqual(stageGate(B.data, B.staging).warnings, []);
+  assert.deepEqual(cameraFaults(B.data, B.staging).faults, []);
 });
 
 test('wardrobe by role: the staging call\'s wear dresses the person beside the lead (farmer: straw hat), none leaves the cast as it was, an unknown one is a fault', () => {
