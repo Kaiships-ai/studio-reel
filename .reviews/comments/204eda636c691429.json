@@ -1,0 +1,33 @@
+{
+  "comments": "204eda636c691429",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-204eda636c691429-cats-places",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/stations/breakdown.mjs",
+      "text": "plumed cap). The merged line keeps every name, shot and detail, and the worst status. setsApart: each set line stays",
+      "why": "The first half is base text that was only re-wrapped. The setsApart clause opens the why that the next two lines finish."
+    },
+    {
+      "file": "styles/stick-man/stations/breakdown.mjs",
+      "text": "its own (the place step: the script's places are distinct places by id, and 'a small home kitchen' and 'a dim home",
+      "why": "Why sets skip anchor merging: place ids already separate them, and a shared word would merge two rooms. mergeLines cannot show this."
+    },
+    {
+      "file": "styles/stick-man/stations/breakdown.mjs",
+      "text": "study' share the word home, not the room)",
+      "why": "The end of that same why."
+    },
+    {
+      "file": "styles/stick-man/stations/spec.mjs",
+      "text": "colour: with a photo of any real place of the kind as the reference (the place step), the order's colours are the",
+      "why": "Why a photo reference switches colour to the palette: a stock photo of some kitchen does not carry the film's colours. The `photo` ternary shows the switch, not the reason."
+    },
+    {
+      "file": "styles/stick-man/stations/spec.mjs",
+      "text": "place's palette, so the judges answer colour against it; otherwise against the reference",
+      "why": "The end of that same why."
+    }
+  ]
+}
