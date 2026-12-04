@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { TIERS, builtStyles, ciFps, fullEpisode, smokeStyles, tierNeeded, zipEntries } from '../../release/install-needed.mjs';
+import { TIERS, ciFps, tierNeeded, zipEntries } from '../../release/install-needed.mjs';
 import { classify, parseManifest, tierFiles, zip } from '../../release/build.mjs';
 
 const WF = join(ROOT, '.github', 'workflows');
@@ -49,12 +49,10 @@ const BASE = zips();
 const tiers = edited => { const head = zips(edited); return TIERS.filter(t => tierNeeded(edited, BASE[t], head[t]).run); };
 
 test('install test runs exactly the tiers whose zip a change reaches', () => {
-  assert.deepEqual(tiers(['tmv/episode/make.mjs']), ['tmv'], 'a tmv engine change runs tmv and only tmv');
-  assert.deepEqual(tiers(['tmv/README.md', 'core/README.md']), [], 'docs that ship change no install');
-  assert.deepEqual(tiers(['core/render/mux.mjs']), ['pro', 'tmv'], 'core code ships in both zips');
+  assert.deepEqual(tiers(['core/README.md']), [], 'docs that ship change no install');
+  assert.deepEqual(tiers(['core/render/mux.mjs']), ['pro'], 'core code ships in the zip');
   assert.deepEqual(tiers(['.claude/skills/verify/SKILL.md', 'test/unit/ci-policy.test.mjs']), [], 'dev-only files are in no zip');
-  assert.deepEqual(tiers(['test/clean-install.mjs']), ['pro', 'tmv'], 'a change to the test itself runs both');
-  assert.deepEqual(tiers(['test/tmv-smoke.mjs']), ['pro', 'tmv'], 'so does a change to the ci-smoke episode');
+  assert.deepEqual(tiers(['test/clean-install.mjs']), ['pro'], 'a change to the test itself runs it');
 });
 
 test('zipEntries reads back what zip wrote, stored and deflated', () => {
@@ -72,22 +70,6 @@ test('Linux CI draws the smoke at 4 fps and the full sample at 8, hand-draw at 4
   assert.equal(ciFps({ platform: 'darwin', full: true, style: 'handdraw' }), undefined, 'machines with a GPU render at the episode fps');
 });
 
-test('the whole tmv sample runs nightly on main, for a tag, by hand or with the PR label full-episode; a plain PR makes ci-smoke', () => {
-  assert.equal(fullEpisode({ event: 'schedule', ref: 'refs/heads/main' }), true);
-  assert.equal(fullEpisode({ event: 'schedule', ref: 'refs/heads/ci/x' }), false, 'a schedule runs the full episode only on main');
-  assert.equal(fullEpisode({ event: 'pull_request', ref: 'refs/pull/9/merge', labels: [] }), false, 'a plain PR never runs the full episode');
-  assert.equal(fullEpisode({ event: 'pull_request', ref: 'refs/pull/9/merge', labels: ['test-all-os'] }), false);
-  assert.equal(fullEpisode({ event: 'pull_request', ref: 'refs/pull/9/merge', labels: ['full-episode'] }), true);
-  assert.equal(fullEpisode({ event: 'push', ref: 'refs/tags/v1.6.0' }), true);
-  assert.equal(fullEpisode({ event: 'workflow_dispatch', ref: 'refs/heads/main' }), true);
-  assert.equal(fullEpisode({ event: 'pull_request', ref: 'refs/pull/9/merge', labels: ['full-episode'], base: 'lane/paper' }), false, 'a lane PR never runs the full episode');
-  assert.equal(fullEpisode({ event: 'pull_request', ref: 'refs/pull/9/merge', labels: ['full-episode'], base: 'main' }), true, 'a lane to main PR with the label does');
-  const y = read('install.yml');
-  assert.match(y, /full=\$\(node release\/install-needed\.mjs --full-episode\); full=\$\{full#full=\}/, 'the matrix step decides the episode with fullEpisode()');
-  assert.deepEqual(y.match(/--full-episode/g).length, 2, 'the clean-install run passes --full-episode only from matrix.episode');
-  assert.match(y, /test\/clean-install\.mjs "[^"]+" \$\{\{ matrix\.episode == 'full' && '--full-episode' \|\| '' \}\}/);
-  assert.deepEqual(y.split('\n').filter(l => /"episode":/.test(l)).map(l => /ubuntu/.test(l) && !/windows|macos/.test(l)), [true], 'the full episode runs on the Linux tmv leg only');
-});
 
 test('lane/** PRs: checks run, never the five machines, main PRs unchanged', () => {
   for (const f of ['checks.yml', 'install.yml']) {
@@ -100,28 +82,6 @@ test('lane/** PRs: checks run, never the five machines, main PRs unchanged', () 
   assert.match(full, /'test-all-os'\) && !startsWith\(github\.base_ref, 'lane\/'\)/, 'the test-all-os label never makes a lane PR FULL');
 });
 
-test('the tmv smoke renders in the styles a PR touches (all of them for shared code); the full episode in every built style', () => {
-  const built = ['3d', 'paper', 'handdraw'];
-  assert.deepEqual(smokeStyles(['tmv/episode/paper/main.js'], built), ['paper']);
-  assert.deepEqual(smokeStyles(['tmv/episode/handdraw/main.js'], built), ['handdraw']);
-  assert.deepEqual(smokeStyles(['tmv/episode/paper/cards.js', 'tmv/episode/handdraw/index.html'], built), ['paper', 'handdraw']);
-  assert.deepEqual(smokeStyles(['core/character-card.mjs'], built), built, 'shared code smokes every built style');
-  assert.deepEqual(smokeStyles(['core/character-card.mjs', 'tmv/episode/paper/cards.js'], built), built, 'shared code plus one style dir still smokes all');
-  for (const f of ['tmv/episode/make.mjs', 'tmv/episode/timeline.js', 'core/paper-figure.js', 'tmv/episode/voice.py', 'tmv/episode/gates.py', 'tmv/episode/fonts/InterTight-var.woff2', 'core/render/mux.mjs'])
-    assert.deepEqual(smokeStyles([f], built), built, `${f} is shared code`);
-  assert.deepEqual(smokeStyles(['tmv/README.md', 'core/README.md', 'docs/x.md'], built), ['3d'], 'docs touch no engine');
-  assert.deepEqual(smokeStyles(['test/unit/x.test.mjs'], built), ['3d'], 'tests-only changes name no style');
-  assert.deepEqual(smokeStyles(['tmv/episode/paper/main.js', 'tmv/episode/paper/README.md'], built), ['paper'], 'a doc beside a style file does not widen it');
-  assert.deepEqual(smokeStyles(['tmv/episode/engines.mjs'], ['3d', 'paper']), ['3d', 'paper'], 'the registry change smokes every built style');
-  assert.deepEqual(smokeStyles(['tmv/episode/handdraw/x.js'], ['3d', 'paper']), ['3d'], 'a style not built here falls back to 3d');
-  assert.ok(builtStyles(ROOT).includes('3d'));
-  const y = read('install.yml');
-  assert.match(y, /STYLES: \$\{\{ steps\.f\.outputs\.styles \}\}/, 'the matrix step reads the smoke styles the changes step decided');
-  assert.match(y, /\[ "\$full" = true \] && node release\/install-needed\.mjs --built-styles/, 'the full episode takes every built style');
-  assert.match(y, /for st in \$\{styles\/\/,\/ \}; do m=.*"style":"'\$st'"/, 'one Linux tmv leg per style');
-  assert.match(y, /test\/clean-install\.mjs .*format\('--style \{0\}', matrix\.style\)/, 'the leg passes its style to the install test');
-  assert.match(y, /format\('tmv-\{0\}-episode-\{1\}-\{2\}-\{3\}', matrix\.episode \|\| 'smoke', matrix\.style \|\| '3d'/, 'each style uploads its own episode');
-});
 
 test('checks.yml runs the fast tier with its budget, and the heavy files on Linux legs before merge, nightly and with heavy-all', async () => {
   const { FAST, HEAVY } = await import('../tier.mjs');
