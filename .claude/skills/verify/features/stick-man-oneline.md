@@ -27,12 +27,31 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `claude -p` staging call before the build (a failed call leaves the film unstaged, logged as `staging_error`). The build keys
   each action on its word's frame: a person plays the verb's clip turned to the target, an animal (`kit/fx/creature.js`, a stand-in
   quadruped) walks, runs or charges a path that stays inside the act, head down on a charge. A line whose action reaches past the
-  lead gets a `stage` view that frames the actors and targets together. `stageGate` warns (never stops) when an action is out
+  lead keeps its planned views while the action stays in them (`inShot`); only around an action that leaves its shot does a
+  `stage` view frame the actors and targets together (`STAGE_LEAD_F` before its word to `STAGE_TAIL_F` after it), then the planned
+  views come back. A stage view gets no foreground object at the lens, and the fill keeps out of its sight line (`SIGHT`). `stageGate` warns (never stops) when an action is out
   of the shot camera's view on its word or for most of its frames, or covers the frame; rows in `oneline.json` `staging`.
   Casting: the bull's body is the kit's toon bull (`kit/cast/animals.js` `toonBull`: hump, curved horns, nose ring, a walk and
   a gallop leg cycle, head down and a snort on a charge, stretch on the run); other animals stand in until they have a body. The
   staging call also names the other person's `wear` (`WEAR`: farmer, police, scientist, or none); the stage layer dresses `p1` in
   that role's spec (`kit/cast/rolewear.js` `FARMER`: straw hat, denim bib, red kerchief).
+  Acting: a staged wave, point, throw, flinch or freeze by the lead or the other is keyed as a pose set (`oneline-poses.mjs`
+  `POSE_SETS`): anticipation before the word against the move, an overshoot past the settle, follow-through after; a one-hand set
+  lets the arms go `RELEASE_F` frames after. Hold: an action `with: "hero"` takes the line's hero off the floor into the hands
+  (`hands: 2`: between both, else the right; `kit/cast/hold.js` makes any pantry prop a hand prop, a flat one gripped by its top
+  edge); a prop over `HOLD_MAX` stays on the floor and the gate warns. A hero held in a place is held from the act's first key
+  and off the floor for every line there; a charge at it goes through it (`HELD_AT`).
+  Cloth: a hero whose catalog entry has `cloth` (the bulls tablecloth, capote, muleta) held in two hands hangs from both hands as
+  a verlet cloth with folds (`kit/fx/heldcloth.js` `heldCloth`, `CLOTH`), and the line cuts to an insert on it around the word
+  (`INSERT_F`, `INSERT_CAM`), unless an animal in that line comes at the holder.
+  `with` may name another object of the line (the farmer's red cape: `capote`); a person keeps what they hold through every act
+  they are in, from its first key. A staged crowd action the planned view misses gets a view that frames the crowd with the lead
+  (`CROWD_HOLD_F`).
+  A hold is decided only for a holder the place has, and starts in the act of its line; a `with` name matches a catalog
+  slug or a whole word of one (`namedProp`); a held prop has no floor copy in the acts it is held (one object, one owner).
+  A place where the script stages a crowd action gets watchers in its crew (`crewFaults`); the stage gate warns when under
+  `IN.crowd` of the crowd is in frame on its word. Proof for a staging change: `node tools/run/slicegate.mjs render --film
+  films/<f> --sha <sha>` (the 10 s slice on the Pro, stills against the hand-made golden master for a blind reviewer).
   Layer off, the build is main's byte for byte.
 - Lip sync (the `acting` layer, `talkBeats`): each voiced line gets a `talk` beat per speaker. The narrator's words are the lead's;
   a character's part (`parts[].who`) goes to the act's person of that name, else its first other person, else the lead (the

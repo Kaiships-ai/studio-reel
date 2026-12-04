@@ -60,6 +60,7 @@ function sheet() {
   });
 }
 
+export const tableclothCloth = { w: 1.4, h: 0.75, sag: 0.06, folds: 0.035, materials: () => [painted('bulls:tablecloth', gingham, { rough: 0.9, side: THREE.DoubleSide, relief: 0.6 })] };
 export function tablecloth(g) {
   const m = painted('bulls:tablecloth', gingham, { rough: 0.9, side: THREE.DoubleSide, relief: 0.6 });
   g.add(mesh(sheet(), m, [0, H / 2, 0], { name: 'tablecloth:cloth' }));

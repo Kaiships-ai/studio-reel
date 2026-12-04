@@ -28,7 +28,7 @@ export function dressRows(era, cards = loadCards()) {
     .map(([id, c]) => ({ id, is: c.is, band: BANDS[c.size] }));
 }
 
-export function crewPrompt(places, rowsOf) {
+export function crewPrompt(places, rowsOf, actsOf = () => []) {
   const lists = {}, listOf = new Map();
   for (const p of places) { const L = JSON.stringify(Object.fromEntries(rowsOf(p).map(r => [r.id, r.is])));
     const k = Object.keys(lists).find(x => lists[x] === L) ?? String.fromCharCode(65 + Object.keys(lists).length); lists[k] = L; listOf.set(p, k); }
@@ -38,14 +38,15 @@ export function crewPrompt(places, rowsOf) {
     `Per place: jobs = 0-3 rows { role, does, n }: role from roles; does "watch" (an audience, onlookers, customers: they face the action) or "work" (staff doing the place's job: they go about it); n how many (watch 1-${JOB_MAX.watch}, work 1-${JOB_MAX.work}). An empty place a story needs empty gets []. dress = ${DRESS_N[0]}-${DRESS_N[1]} different ids from that place's own list, things a viewer expects to see standing about there (on the ground, in the open or by the walls); a place whose list is empty gets dress []. why = one line.`,
     `roles: ${JSON.stringify(ROLE_ABOUT)}`,
     ...Object.entries(lists).map(([k, L]) => `list ${k}: ${L}`),
-    ...places.map(p => `place ${p.id}: ${p.what} (era: ${p.era}; palette ${p.palette.join(' ')}). Its list: ${listOf.get(p)}`),
+    ...places.map(p => `place ${p.id}: ${p.what} (era: ${p.era}; palette ${p.palette.join(' ')}). Its list: ${listOf.get(p)}${actsOf(p).length ? `. The crowd here: ${actsOf(p).join(', ')}, so it has watchers` : ''}`),
     `Reply with one JSON object only, this shape: ${JSON.stringify(shape)}`,
   ].join('\n\n');
 }
 
-export function crewFaults(p, crew, rows) {
+export function crewFaults(p, crew, rows, acts = []) {
   const at = `place ${p.id}`, E = [], ids = new Set(rows.map(r => r.id));
   if (!crew || typeof crew !== 'object') return [`${at}: no crew`];
+  if (acts.length && Array.isArray(crew.jobs) && !crew.jobs.some(j => j?.does === 'watch')) E.push(`${at}: the script has the crowd ${acts.join(', ')} here, so it needs a watch row`);
   if (!Array.isArray(crew.jobs) || crew.jobs.length > 3) E.push(`${at}: jobs must be 0-3 rows`);
   else crew.jobs.forEach((j, i) => {
     if (!ROLE_NAMES.includes(j?.role)) E.push(`${at} job ${i + 1}: role "${j?.role}" is not one of ${ROLE_NAMES.join(', ')}`);
@@ -61,13 +62,14 @@ export function crewFaults(p, crew, rows) {
 export const CREW_MODEL = 'sonnet';
 /** never throws: a place with no crew that holds gets no crowd and no dress, and is named in `skipped` */
 export function pickCrew(plan, ask, eras, { cards = loadCards(), cache = null } = {}) {
-  const rowsOf = p => dressRows(eras[p.id], cards), need = plan.places.filter(p => crewFaults(p, p.crew, rowsOf(p)).length);
+  const actsOf = p => (plan.lines || []).filter(l => l.world === p.id).flatMap(l => (l.stage || []).filter(s => s?.who === 'crowd').map(s => `${s.verb}s on "${s.word}"`));
+  const rowsOf = p => dressRows(eras[p.id], cards), need = plan.places.filter(p => crewFaults(p, p.crew, rowsOf(p), actsOf(p)).length);
   if (!need.length) return { asked: 0 };
-  const P = crewPrompt(need, rowsOf), crewIn = (got, p) => got.get(p.id) && { jobs: got.get(p.id).jobs, dress: got.get(p.id).dress };
+  const P = crewPrompt(need, rowsOf, actsOf), crewIn = (got, p) => got.get(p.id) && { jobs: got.get(p.id).jobs, dress: got.get(p.id).dress };
   const read = reply => {
     let J; try { J = JSON.parse(String(reply).replace(/^```(json)?\s*|```\s*$/g, '')); } catch (e) { return { got: new Map(), faults: [`the reply is not JSON: ${e.message}`] }; }
     const got = new Map((Array.isArray(J?.places) ? J.places : []).map(x => [x?.id, x]));
-    return { got, faults: need.flatMap(p => crewFaults(p, crewIn(got, p), rowsOf(p))) };
+    return { got, faults: need.flatMap(p => crewFaults(p, crewIn(got, p), rowsOf(p), actsOf(p))) };
   };
   const file = cache && path.join(cache, `${crypto.createHash('sha256').update(`${CREW_MODEL}\n${P}`).digest('hex')}.json`);
   let r = file && fs.existsSync(file) ? read(fs.readFileSync(file, 'utf8')) : null, asked = 0, failed = null;
@@ -81,7 +83,7 @@ export function pickCrew(plan, ask, eras, { cards = loadCards(), cache = null } 
   const skipped = [];
   for (const p of need) {
     const g = r?.got.get(p.id);
-    if (!g || crewFaults(p, crewIn(r.got, p), rowsOf(p)).length) { skipped.push(p.id); continue; }
+    if (!g || crewFaults(p, crewIn(r.got, p), rowsOf(p), actsOf(p)).length) { skipped.push(p.id); continue; }
     p.crew = { jobs: g.jobs, dress: g.dress, why: String(g.why || '') };
   }
   return { asked, ...(cached ? { cached } : {}), ...(skipped.length ? { skipped, why: failed || r.faults.join('; ') } : {}) };

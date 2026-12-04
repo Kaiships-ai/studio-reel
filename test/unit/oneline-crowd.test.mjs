@@ -137,3 +137,10 @@ test('a held place with people and no dress gets its extras and the world class\
 test('only the ricksclips recipe runs the crowd and dress layers', () => {
   for (const id of recipeIds()) { const L = readRecipe(id).recipe.layers; assert.equal(L.includes('crowd') || L.includes('dress'), id === 'ricksclips', id); }
 });
+
+test('a place where the script stages a crowd action needs watchers: a crew of workers only is a fault there and nowhere else', () => {
+  const p = { id: 'ring-sand' }, workers = { jobs: [{ role: 'worker', does: 'work', n: 2 }], dress: [] };
+  assert.match(crewFaults(p, workers, [], ['freezes on "stops"']).join('\n'), /needs a watch row/);
+  assert.deepEqual(crewFaults(p, workers, []), []);
+  assert.deepEqual(crewFaults(p, { ...workers, jobs: [...workers.jobs, { role: 'neighbour', does: 'watch', n: 4 }] }, [], ['freezes on "stops"']), []);
+});

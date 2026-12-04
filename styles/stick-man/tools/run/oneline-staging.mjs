@@ -1,5 +1,8 @@
 import { project } from '../gates/lib/pictures.mjs';
 import { pathAt } from '#kit/fx/creature-path.js';
+import { poseKeys, POSE_SETS } from './oneline-poses.mjs';
+import { heldKind } from '#kit/cast/hold.js';
+import { markKind } from '#kit/fx/heldcloth-marks.js';
 
 export const VERBS = {
   wave: 'swing a cloth or an arm toward a side or at someone',
@@ -37,11 +40,12 @@ const HUMAN = {
 };
 export const ANIMAL_GO = { charge: 'charge', run: 'run', walk: 'walk', wave: null, point: null, climb: null, throw: null, fall: null, flinch: null, freeze: null, laugh: null };
 export const WEAR = { farmer: { spec: 'FARMER', about: 'straw hat, denim bib, red kerchief' }, police: { spec: 'OFFICER', about: 'police cap and tie' }, scientist: { spec: 'WARREN', about: 'grey hair, glasses, tie' } };
-export const STAGE_MAX = 5, HERO_NEAR = 1.8;
+export const HELD_AT = [0.7, 0.1];
+export const STAGE_MAX = 5, HERO_NEAR = 1.8, HOLD_MAX = { 1: 0.7, 2: 1.6 };
 export const PACE_F = { Move_Walk_Fwd_Loop: 1.4 / 30, Move_Run_Fwd_Loop: 3.5 / 30 };
 export const SIDE_X = 1.15, SIDE_Y = 0.6, HOME = [2.2, 1.6], SHORT = 0.9, CLOSE = 0.4, PAST = 1.0, MIN_MOVE_F = 10;
 export const STAGE_LENS = [28, 24], STAGE_LEAD_F = 24, STAGE_D = [3.2, 4.4];
-export const IN = { u: [0.02, 0.98], v: [0.04, 0.96], share: 0.6, cover: 0.55 };
+export const IN = { u: [0.02, 0.98], v: [0.04, 0.96], share: 0.6, cover: 0.55, crowd: 0.7 };
 
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
 const r2 = v => +v.toFixed(2);
@@ -63,6 +67,9 @@ export function stageFaults(plan) {
       if (s?.target != null && s.target === s.who) E.push(`${k}: who and target are the same`);
       if (!ws.includes(norm(s?.word))) E.push(`${k}: word "${s?.word}" is not in the line`);
       if (animals.includes(s?.who) && VERBS[s?.verb] && !ANIMAL_GO[s.verb]) E.push(`${k}: an animal can ${Object.keys(ANIMAL_GO).filter(v => ANIMAL_GO[v]).join(', ')}, not ${s.verb}`);
+      if (s?.with != null && (typeof s.with !== 'string' || !s.with.trim() || !['lead', 'other'].includes(s.who))) E.push(`${k}: with "${s.with}": only the lead or the other holds, the line's hero or a named object`);
+      if (s?.with != null && s.hands != null && s.hands !== 1 && s.hands !== 2) E.push(`${k}: hands ${s.hands} is not 1 or 2`);
+      if (s?.with === 'hero' && !l.hero) E.push(`${k}: with hero, but the line names no hero`);
     });
   }
   if (plan?.wear != null && !(plan.wear === 'none' || (typeof plan.wear === 'string' && Object.hasOwn(WEAR, plan.wear)))) E.push(`wear "${plan.wear}" is not one of ${Object.keys(WEAR).join(', ')}, none`);
@@ -77,6 +84,7 @@ export function stagePrompt(plan) {
     '- word: the exact word of the line the action lands on (the verb\'s word: "charges", "left").',
     '- Only what the words say happens; an animal the story is about is cast as itself (the bull that charges is who: "bull").',
     '- A line that only talks gets []. An animal can only walk, run or charge.',
+    '- A person holding something they hold in the line (the farmer\'s red cape) adds "with": the object\'s name ("capote"), or "hero" for the line\'s object, and "hands": 2 for a cloth, a box or anything big, else 1.',
     '- wear: what the other person is, from wear, when the story names it (an old farmer: farmer), else none.', '',
     `LINES: ${JSON.stringify(lines)}`, '',
     'Reply with JSON only: { "wear": "none", "L01": [ { "who": "lead", "verb": "wave", "target": "left", "word": "left" } ], "L02": [] }'].join('\n');
@@ -108,27 +116,37 @@ export function spotOf(t, { at, other, hero, beasts }) {
 }
 
 export function blockLine(l, frames, [a, b], ctx) {
-  const { at, other, hero, beasts, crowd = false, fps = 30 } = ctx, rows = [], keys = {}, points = [at], near = [];
+  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false, heroCloth = false, propOf = () => null } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
   let lead = at.slice(), moved = null;
   const put = (id, k) => (keys[id] ||= []).push(k);
   (l.stage || []).forEach((s, i) => {
     const f = Math.max(a + 2, Math.min(b - 6, frames[i])), row = { line: l.id, who: s.who, verb: s.verb, ...(s.target ? { target: s.target } : {}), word: s.word, f };
-    let tgt = s.target ? spotOf(s.target, { at: s.target === 'lead' ? lead : at, other, hero, beasts }) : null;
+    const through = s.target === 'hero' && heroHeld;
+    let tgt = through ? [r2(lead[0] - HELD_AT[0]), r2(lead[1] + HELD_AT[1])] : s.target ? spotOf(s.target, { at: s.target === 'lead' ? lead : at, other, hero, beasts }) : null;
     if (ANIMALS[s.who]) {
       const A = ANIMALS[s.who], go = ANIMAL_GO[s.verb], me = beasts[s.who] ||= { pos: [r2(at[0] + HOME[0]), r2(at[1] + HOME[1])], keys: [], charge: [] };
       const from = me.pos, to0 = tgt || spotOf('right', { at, other, hero, beasts }), d = Math.hypot(to0[0] - from[0], to0[1] - from[1]);
-      const stop = go === 'walk' && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? [r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(to0[1] - (to0[1] - from[1]) * stop / d)] : from;
+      const stop = (go === 'walk' || through) && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? [r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(to0[1] - (to0[1] - from[1]) * stop / d)] : from;
       const n = Math.max(MIN_MOVE_F, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / A.speed[go] * fps)), f0 = Math.max(a, f - 4), f1 = Math.min(b + 30, f0 + n);
       if (!me.keys.length || me.keys.at(-1).f < f0 - 1) me.keys.push({ f: f0 - 1, p: from, stop: true });
       me.keys.push({ f: f0, p: from }, { f: f1, p: to, stop: true });
       if (go === 'charge') me.charge.push([f0, f1]);
       me.pos = to; points.push(from, to); if (tgt) near.push(tgt);
-      rows.push({ ...row, id: `creature_${s.who}`, span: [f0, f1] });
+      rows.push({ ...row, id: `creature_${s.who}`, span: [f0, f1], pts: [from, to] });
       return;
     }
     const H = HUMAN[s.verb], id = s.who === 'lead' ? 'you' : s.who === 'other' ? 'p1' : 'crowd', me = s.who === 'lead' ? lead : s.who === 'other' ? other : null;
     if (id !== 'crowd' && !me) { rows.push({ ...row, skipped: `no ${s.who} in this place` }); return; }
     if (id === 'crowd' && !crowd) { rows.push({ ...row, skipped: 'no crowd in this place' }); return; }
+    let props = null;
+    const P = s.with === 'hero' ? (heroName ? { name: heroName, size: heroSize, cloth: heroCloth } : null) : s.with ? propOf(s.with) : null;
+    if (s.with && me && !P) row.hold_skipped = `no object "${s.with}" in the catalog`;
+    if (P && me) {
+      const two = s.hands === 2, big = Math.max(...(P.size || [0])), heroName = P.name;
+      if (big > HOLD_MAX[two ? 2 : 1]) row.hold_skipped = `${heroName} is ${big} m, over ${HOLD_MAX[two ? 2 : 1]} m for ${two ? 'two hands' : 'one hand'}`;
+      else if (two && P.cloth) { props = { L: markKind(id, 'l'), R: markKind(id, 'r') }; row.hold = heroName; held.push({ name: heroName, who: id, props, cloth: true, f, pos: me.slice(), side: (tgt && me ? Math.sign(tgt[0] - me[0]) : s.target === 'left' ? -1 : 1) || 1 }); }
+      else { props = { [two ? 'B' : 'R']: heldKind(heroName) }; row.hold = heroName; held.push({ name: heroName, who: id, props }); }
+    }
     const f0 = Math.max(a, f - H.lead), k = { f: f0, clip: H.clip, body: 'adult', takeover: 6, ...(H.expr ? { expr: H.expr } : {}), ...(H.snap ? { ease: 'snap' } : {}) };
     if (me) {
       k.pos = me.slice();
@@ -141,10 +159,14 @@ export function blockLine(l, frames, [a, b], ctx) {
       points.push(me);
     }
     if (tgt) (k.to ? points : near).push(tgt);
+    const sideOf = tgt && me ? Math.sign(tgt[0] - me[0]) || 1 : s.target === 'left' ? -1 : 1;
+    const ks = me && !k.to && POSE_SETS[s.verb] ? poseKeys(s.verb, f, { pos: me, yaw: k.yaw ?? 0, side: sideOf, two: !!props && s.hands === 2, props, expr: H.expr, a, b }) : null;
+    if (ks) { for (const q of ks) put(id, q); rows.push({ ...row, id, span: [ks[0].f, ks.at(-1).f] }); return; }
+    if (props) k.props = props;
     put(id, k);
-    rows.push({ ...row, id, span: [f0, Math.min(b, f0 + 30)] });
+    rows.push({ ...row, id, span: [f0, Math.min(b, f0 + 30)], pts: [me, k.to, tgt].filter(Boolean) });
   });
-  return { rows, keys, points, near, ...(moved ? { leadTo: moved } : {}) };
+  return { rows, keys, points, near, ...(moved ? { leadTo: moved } : {}), ...(held.length ? { held } : {}) };
 }
 
 const tanH = lens => 18 / lens * 9 / 16;
@@ -168,10 +190,16 @@ const posAt = (ks, f) => {
   return k.pos;
 };
 
+export function inShot(c, pts, px = [9, 16]) {
+  const cam = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI };
+  return pts.every(p => [0.1, 1.6].every(z => { const q = project(cam, px, [p[0], p[1], z]); return q && q[0] >= IN.u[0] && q[0] <= IN.u[1] && q[1] >= IN.v[0] && q[1] <= IN.v[1]; }));
+}
+
 export function stageGate(data, rows, px = [9, 16]) {
   const out = [], warnings = [];
   for (const r of rows) {
     if (r.skipped) { warnings.push(`${r.line} ${r.who} ${r.verb}: ${r.skipped}`); out.push(r); continue; }
+    if (r.hold_skipped) warnings.push(`${r.line} ${r.who} ${r.verb}: not held, ${r.hold_skipped}`);
     const D = data.find(d => r.f >= d.frames[0] && r.f <= d.frames[1]);
     if (!D) continue;
     const cams = new Map((D.direct || []).map(e => [e.at.f, e.cam])), ids = r.id === 'crowd' ? Object.keys(D.anim || {}).filter(i => /^x\d+[wk]\d+$/.test(i)) : [r.id];
@@ -179,7 +207,7 @@ export function stageGate(data, rows, px = [9, 16]) {
       if (id.startsWith('creature_')) { const m = D.make?.[id]; const p = m && pathAt(m.keys, f); return p && { p, h: ANIMALS[m.species].h, w: ANIMALS[m.species].len }; }
       const p = D.anim?.[id] && posAt(D.anim[id], f); return p && { p, h: 1.7, w: 0.6 };
     }).filter(Boolean);
-    let seen = 0, n = 0, cover = 0, onWord = false;
+    let seen = 0, n = 0, cover = 0, onWord = false, crowdSeen = null;
     for (let f = r.span[0]; f <= r.span[1]; f += 2) {
       const c = cams.get(f); if (!c) continue;
       const cam = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, P = pts(f);
@@ -188,11 +216,12 @@ export function stageGate(data, rows, px = [9, 16]) {
         if (a && b) cover = Math.max(cover, Math.abs(b[0] - a[0]) * Math.abs(b[1] - a[1]));
         return q && q[0] >= IN.u[0] && q[0] <= IN.u[1] && q[1] >= IN.v[0] && q[1] <= IN.v[1]; });
       const any = ins.some(Boolean); if (any) seen++;
-      if (Math.abs(f - r.f) <= 1 || (r.f - r.span[0]) % 2 && Math.abs(f - r.f) <= 2) onWord ||= any;
+      if (Math.abs(f - r.f) <= 1 || (r.f - r.span[0]) % 2 && Math.abs(f - r.f) <= 2) { onWord ||= any; if (r.id === 'crowd' && ins.length) crowdSeen = Math.max(crowdSeen ?? 0, ins.filter(Boolean).length / ins.length); }
     }
-    const row = { ...r, in_frame: n ? r2(seen / n) : 0, on_word: onWord, cover: r2(cover) };
+    const row = { ...r, in_frame: n ? r2(seen / n) : 0, on_word: onWord, cover: r2(cover), ...(crowdSeen != null ? { crowd_seen: r2(crowdSeen) } : {}) };
     out.push(row);
     if (!onWord || row.in_frame < IN.share) warnings.push(`${r.line} ${r.who} ${r.verb} on "${r.word}" (f${r.f}): out of frame (${Math.round(row.in_frame * 100)} % of its frames in view${onWord ? '' : ', not on its word'})`);
+    if (row.crowd_seen != null && row.crowd_seen < IN.crowd) warnings.push(`${r.line} crowd ${r.verb} on "${r.word}": ${Math.round(row.crowd_seen * 100)} % of the crowd in frame, under ${Math.round(IN.crowd * 100)} %`);
     if (row.cover > IN.cover) warnings.push(`${r.line} ${r.who} ${r.verb}: covers ${Math.round(row.cover * 100)} % of the frame`);
   }
   return { rows: out, warnings };
