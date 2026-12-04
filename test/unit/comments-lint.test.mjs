@@ -234,7 +234,7 @@ test('comments: a merge_group run reads its base from the event, not the stale o
   const event = path.join(d, '.git', 'event.json');
   fs.writeFileSync(event, JSON.stringify({ merge_group: { base_sha: queued } }));
   const go = env => {
-    const r = spawnSync(process.execPath, [path.join(LINT, 'comments.mjs')], { cwd: d, encoding: 'utf8', env: { ...noGitEnv(), GITHUB_BASE_REF: '', ...env } });
+    const r = spawnSync(process.execPath, [path.join(LINT, 'comments.mjs')], { cwd: d, encoding: 'utf8', env: { ...noGitEnv(), GITHUB_BASE_REF: '', GITHUB_EVENT_NAME: '', GITHUB_EVENT_PATH: '', ...env } });
     return { code: r.status, out: r.stdout + r.stderr };
   };
   const old = go({});
