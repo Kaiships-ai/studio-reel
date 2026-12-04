@@ -35,6 +35,12 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   a gallop leg cycle, head down and a snort on a charge, stretch on the run); other animals stand in until they have a body. The
   staging call also names the other person's `wear` (`WEAR`: farmer, police, scientist, or none); the stage layer dresses `p1` in
   that role's spec (`kit/cast/rolewear.js` `FARMER`: straw hat, denim bib, red kerchief).
+  Acting: a staged wave, point, throw, flinch or freeze by the lead or the other is keyed as a pose set (`oneline-poses.mjs`
+  `POSE_SETS`): anticipation before the word against the move, an overshoot past the settle, follow-through after; a one-hand set
+  lets the arms go `RELEASE_F` frames after. Hold: an action `with: "hero"` takes the line's hero off the floor into the hands
+  (`hands: 2`: between both, else the right; `kit/cast/hold.js` makes any pantry prop a hand prop, a flat one gripped by its top
+  edge); a prop over `HOLD_MAX` stays on the floor and the gate warns. A hero held in a place is held from the act's first key
+  and off the floor for every line there; a charge at it goes through it (`HELD_AT`).
   Layer off, the build is main's byte for byte.
 - Lip sync (the `acting` layer, `talkBeats`): each voiced line gets a `talk` beat per speaker. The narrator's words are the lead's;
   a character's part (`parts[].who`) goes to the act's person of that name, else its first other person, else the lead (the

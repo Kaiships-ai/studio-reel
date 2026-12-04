@@ -54,7 +54,8 @@ test('a staged line plays on its words: the bull charges in its own act from its
   const p0 = pathAt(bull.keys, fCharge - 6), p1 = pathAt(bull.keys, bull.charge[0][1]);
   assert.ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1, 'it covers ground on the charge');
   assert.equal(B.data.filter(d => d.make.creature_bull).length, 1, 'only the act that stages it holds the bull');
-  assert.ok(A.anim.you.some(k => k.clip === 'React_Startle_Once' && Math.abs(k.f + 4 - fFlinch) <= 1));
+  const fl = A.anim.you.filter(k => k.f >= fFlinch - 4 && k.f <= fFlinch + 20 && !k.clip);
+  assert.ok(fl.some(k => k.f < fFlinch) && fl.some(k => k.f === fFlinch + 1 && k.spine?.bend < 0), 'the flinch is keyed: a rise before its word, the recoil on it');
   assert.match(B.files['reel.js'] + (B.files['reel2.js'] || ''), /kit\/fx\/creature\.js/);
   const G = stageGate(B.data, B.staging);
   assert.deepEqual(G.warnings, []);
@@ -156,4 +157,62 @@ test('a stage view is kept clear: the fill keeps out of its sight line and it ge
   assert.ok(sight.length >= 3, 'points along the stage camera\'s line to its aim');
   const plain = buildFilm(structuredClone(bulls()), words, 'b', 30, LAYERS);
   assert.ok((plain.data.find(d => d.lines.includes(l.id)).setOpts.dense?.keep || []).filter(k => k[2] === SIGHT.r).length < sight.length);
+});
+
+test('key poses per verb: anticipation before the word against the move, the overshoot past the settle, follow-through after; a one-hand set lets the arms go after it', async () => {
+  const { poseKeys, POSE_SETS } = await import('../../styles/stick-man/tools/run/oneline-poses.mjs');
+  const reach = k => Math.max(...['armL', 'armR'].map(a => Math.abs(k[a]?.ik?.[0] ?? 0)));
+  for (const verb of Object.keys(POSE_SETS)) for (const two of [false, true]) {
+    const ks = poseKeys(verb, 100, { pos: [0, -0.6], side: -1, two });
+    assert.ok(ks.length >= 2 && ks.every((k, i) => i === 0 || k.f > ks[i - 1].f), verb);
+    assert.ok(ks[0].f <= 100, `${verb}: the first key is on or before the word`);
+    if (two) assert.ok(ks.every(k => k.armL?.ikw !== 0), `${verb}: a two-hand hold keeps its hands`);
+    else assert.deepEqual([ks.at(-1).armL?.ikw, ks.at(-1).armR?.ikw], [0, 0], `${verb}: the arms are let go after the set`);
+  }
+  const w = poseKeys('wave', 100, { pos: [0, -0.6], side: -1, two: true });
+  assert.ok(w[0].f < 100 && w[0].armL.ik[0] > 0, 'the wind-up goes the other way first');
+  assert.ok(reach(w[1]) > reach(w[2]) && w[1].armL.ik[0] < 0, 'the overshoot swings past where it settles');
+  assert.ok(w.at(-1).f >= 120, 'follow-through after');
+  assert.equal(poseKeys('run', 100, { pos: [0, 0] }), null, 'a mover keeps its clip');
+});
+
+test('a hold: the hero leaves the floor and rides between both hands, keyed until the act ends; too big a prop for one hand is not held and warns', () => {
+  const S = bulls(), l = S.lines[4], w = wordOf(l, 1), kind = 'pantry_bulls_muleta';
+  l.hero = 'bulls/muleta';
+  l.stage = [{ who: 'lead', verb: 'wave', target: 'left', word: w, with: 'hero', hands: 2 }];
+  assert.deepEqual(stageFaults(S), []);
+  const B = buildFilm(structuredClone(S), wordsOf(S), 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l.id));
+  assert.equal(B.staging.find(r => r.line === l.id).hold, 'bulls/muleta');
+  assert.ok(A.anim.you.some(k => k.props?.B === kind));
+  assert.ok(!(A.setOpts.heroes || []).some(h => h[0] === 'bulls/muleta'), 'off the floor');
+  assert.match(B.files['reel.js'] + (B.files['reel2.js'] || ''), /await holdable\(\["bulls\/muleta"\]\)/);
+  assert.deepEqual(stageGate(B.data, B.staging).warnings.filter(x => /held/.test(x)), []);
+  const T = structuredClone(S); T.lines[4].stage[0].hands = 1;
+  const C = buildFilm(T, wordsOf(T), 'b', 30, LAYERS);
+  assert.ok(!C.data.flatMap(d => d.anim.you || []).some(k => k.props));
+  assert.ok(C.data.find(d => d.lines.includes(l.id)).setOpts.heroes.some(h => h[0] === 'bulls/muleta'), 'not held: it stays where it was');
+  assert.match(stageGate(C.data, C.staging).warnings.join('\n'), /not held, bulls\/muleta is 0.92 m, over 0.7 m for one hand/);
+  for (const bad of [{ with: 'cup' }, { with: 'hero', hands: 3 }]) { const U = structuredClone(S); Object.assign(U.lines[4].stage[0], bad); assert.ok(stageFaults(U).length, JSON.stringify(bad)); }
+});
+
+test('a held prop is gripped at its middle, a flat one (a cloth, a banner) by its top edge so it hangs below the hands', async () => {
+  const THREE = await import('three'), { gripOf, TOP_IN } = await import('../../styles/stick-man/kit/cast/hold.js');
+  const box = (x, y, z) => new THREE.Box3(new THREE.Vector3(-x / 2, 0, -z / 2), new THREE.Vector3(x / 2, y, z / 2));
+  assert.deepEqual(gripOf(box(0.4, 0.4, 0.4)).toArray().map(v => +v.toFixed(3)), [0, 0.2, 0]);
+  assert.deepEqual(gripOf(box(1.4, 1.47, 0.2)).toArray().map(v => +v.toFixed(3)), [0, +(1.47 - TOP_IN).toFixed(3), 0]);
+});
+
+test('a hero held anywhere in a place is in the holder\'s hands from the act\'s start, off the floor for every line there, and a charge at it goes through it', () => {
+  const S = bulls(), [l4, l5] = [S.lines[3], S.lines[4]];
+  assert.equal(l4.world, l5.world);
+  l4.hero = l5.hero = 'misc/cardboard-boxes';
+  l4.stage = [{ who: 'bull', verb: 'charge', target: 'hero', word: wordOf(l4, 1) }];
+  l5.stage = [{ who: 'lead', verb: 'wave', target: 'left', word: wordOf(l5, 1), with: 'hero', hands: 2 }];
+  const B = buildFilm(structuredClone(S), wordsOf(S), 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l4.id));
+  assert.ok(A.lines.includes(l5.id));
+  const you = [...A.anim.you].sort((p, q) => p.f - q.f);
+  assert.equal(you[0].props?.B, 'pantry_misc_cardboard_boxes', 'held from the first key of the act');
+  assert.ok(!(A.setOpts.heroes || []).some(h => h[0] === 'misc/cardboard-boxes'), 'not on the floor in either line');
+  const bull = A.make.creature_bull.keys, lead = you[0].pos, end = bull.at(-1).p;
+  assert.ok(end[0] < lead[0] - 0.7, `the charge carries past the held prop: ends at ${end} from a lead at ${lead}`);
 });
