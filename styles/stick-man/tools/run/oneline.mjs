@@ -21,7 +21,7 @@
 // error falls back to the Gemini / Kokoro voice, logged as voice_format_error. Off by default: without it nothing here changes.
 // --take <take.mp3>: a take made before (its <take>-timeline.json beside it, voicetake.mjs reuseTake) is the film's voice, no
 // provider called, no key needed; its lines must be the script's word for word, and when the script's approval names a take
-// (script-approved.json voice.take) it must be that one.
+// (voicetake.mjs approvedTake) it must be that one.
 // Stages (each timed into films/<slug>/oneline.json as it ends): film (new_film.mjs) · script (claude -p, Sonnet: the format
 // file + the compact catalog of oneline-plan.mjs, never the process docs) · voice (voice.py, align.py) · storyreel (station 3:
 // the shot list in storyboard.json, animatic.mjs -> review/animatic_v001.mp4, oneline-storyreel.mjs checks it; a failed check
