@@ -186,34 +186,47 @@ test('a provider error throws without the key (oneline then falls back) and writ
 
 // oneline's voice stage, run for real (oneline-voice-run.mjs: the repo's tools in a temp copy, python and ffmpeg faked)
 const MAIN = fs.readFileSync(path.join(FX, 'oneline.main-6772e662.mjs.txt'), 'utf8');   // origin/main before #255
-test('flag off: oneline\'s voice stage writes what main\'s did before #255, Gemini up and Gemini down (Kokoro)', () => {
+const WRITTEN_BEFORE_THE_CALL = ['vo/direction.json', 'vo/take.txt'];
+const without = (vo, ks) => Object.fromEntries(Object.entries(vo).filter(([k]) => !ks.includes(k)));
+test('no ElevenLabs key: the format voice falls back to Gemini (logged), and the voice stage is main\'s Gemini / Kokoro one beside its own records', () => {
   for (const gemini of ['ok', 'down']) {
     const now = voiceRun({ gemini }), main = voiceRun({ gemini, source: MAIN });
-    // #252 runs the story reel (station 3) right after the voice; in this sandbox it stops there (no browser for its
-    // panels), so what is compared is everything up to and including the voice stage: its files and its log keys.
-    // Left out: the build's acts and promises and the stop record (later stages), the look keys (recipe, template).
     assert.deepEqual(now.stages.slice(0, 5), ['film', 'script', 'places', 'voice', 'storyreel'], now.stderr);
     assert.deepEqual(main.stages, ['film', 'script', 'voice', 'build', 'music'], main.stderr);
-    assert.deepEqual(now.vo, main.vo, `vo/ files, Gemini ${gemini}`);
-    const LATER = ['acts', 'promises', 'failed', 'recipe', 'template', 'size', 'defaults', 'storyreel', 'stopped', 'retake', 'places'];
+    assert.deepEqual(without(now.vo, WRITTEN_BEFORE_THE_CALL), main.vo, `vo/ files, Gemini ${gemini}`);
+    assert.equal(JSON.parse(now.vo['vo/direction.json']).lines.length, 12); assert.equal(now.vo['vo/take.txt'], APPROVED.sent_to_v4);
+    assert.match(now.log.voice_format_error, /no ELEVENLABS_API_KEY/);
+    const LATER = ['acts', 'promises', 'failed', 'recipe', 'template', 'size', 'defaults', 'storyreel', 'stopped', 'retake', 'places', 'voice_format_error', 'voice_error'];
     const unset = P => P && { ...P, places: P.places?.map(({ set, ...p }) => p) };
     const upToVoice = L => Object.fromEntries(Object.entries(L).filter(([k]) => !LATER.includes(k)).map(([k, v]) => [k, k === 'plan' ? unset(v) : v]));
     assert.deepEqual(upToVoice(now.log), upToVoice(main.log), `oneline.json, Gemini ${gemini}`);
     assert.equal(now.log.voice_engine, gemini === 'ok' ? 'gemini' : 'kokoro');
-    assert.ok(now.vo['vo/words.json'] && !now.vo['vo/direction.json']);
+    if (gemini === 'down') assert.match(now.log.voice_error, /503 unavailable/);
   }
 });
-test('flag on: any failure in the format voice falls back to the flag-off voice, the direction.json write included', () => {
-  const off = voiceRun();
-  const noKey = voiceRun({ args: ['--voice-format'] });
-  assert.match(noKey.log.voice_format_error, /ELEVENLABS_API_KEY/);
-  const { 'vo/direction.json': dj, 'vo/take.txt': sent, ...rest } = noKey.vo;   // the format voice's own records stay beside
-  assert.equal(JSON.parse(dj).lines.length, 12); assert.equal(sent, APPROVED.sent_to_v4);
-  assert.deepEqual(rest, off.vo); assert.equal(noKey.log.voice_engine, 'gemini');
-  const broken = voiceRun({ args: ['--voice-format'], breakDirection: true });
+test('no key at all (no .env, no environment key): ElevenLabs and Gemini are skipped with their reasons and Kokoro reads', () => {
+  const r = voiceRun({ dotenv: false });
+  assert.ok(r.stages.includes('voice'), r.stderr);
+  assert.equal(r.log.voice_engine, 'kokoro');
+  assert.match(r.log.voice_format_error, /no ELEVENLABS_API_KEY/);
+  assert.equal(r.log.voice_error, 'no GOOGLE_API_KEY in .env or the environment');
+  assert.match(r.vo['vo/vo.wav'], /^KOKORO /);
+});
+test('control: no Kokoro model at the end of the chain stops the voice stage naming the missing files and how to fetch them', () => {
+  const r = voiceRun({ dotenv: false, kokoroModel: false });
+  assert.equal(r.exit, 2); assert.equal(r.log.failed.stage, 'voice');
+  assert.match(r.log.failed.error, /the Kokoro offline voice has no model: core\/tts\/kokoro-v1\.0\.onnx, core\/tts\/voices-v1\.0\.bin missing; fetch it from the library root with pixi run fetch voice/);
+  assert.match(r.log.failed.error, /the format voice: .*ELEVENLABS_API_KEY.*; Gemini: no GOOGLE_API_KEY/);
+});
+test('--voice kokoro skips both keyed voices; --voice-format is still taken and is the default', () => {
+  const k = voiceRun({ args: ['--voice', 'kokoro'] });
+  assert.equal(k.log.voice_engine, 'kokoro'); assert.equal(k.log.voice_format_error, undefined); assert.equal(k.log.voice_error, undefined);
+  const flag = voiceRun({ args: ['--voice-format'] }), off = voiceRun();
+  assert.deepEqual(flag.vo, off.vo); assert.equal(flag.log.voice_engine, 'gemini');
+  const broken = voiceRun({ breakDirection: true });
   assert.deepEqual(broken.stages, off.stages, broken.stderr);
   assert.match(broken.log.voice_format_error, /EISDIR|illegal operation on a directory/);
-  assert.deepEqual(broken.vo, off.vo); assert.equal(broken.log.voice_engine, 'gemini');
+  assert.deepEqual(broken.vo, without(off.vo, WRITTEN_BEFORE_THE_CALL)); assert.equal(broken.log.voice_engine, 'gemini');
 });
 
 test('the voice-director skill keeps Kai\'s lessons and stays under 200 lines; it is dev only', () => {

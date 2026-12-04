@@ -16,7 +16,7 @@ if '--env' in args: i = args.index('--env'); env = args[i + 1]; args = args[:i] 
 mode, voices = args[1], args[2:]
 S = json.load(open(os.path.join(film, 'vo', 'script.json'))); LINES = S['lines']
 if not LINES: sys.exit('vo/script.json has no lines')
-key = os.environ.get('GOOGLE_API_KEY') or next((l.split('=', 1)[1].strip().strip('"\'') for l in open(env) if l.startswith('GOOGLE_API_KEY=')), None)
+key = os.environ.get('GOOGLE_API_KEY') or (next((l.split('=', 1)[1].strip().strip('"\'') for l in open(env) if l.startswith('GOOGLE_API_KEY=')), None) if os.path.exists(env) else None)
 if not key: sys.exit(f'no GOOGLE_API_KEY in the environment or {env}')
 
 

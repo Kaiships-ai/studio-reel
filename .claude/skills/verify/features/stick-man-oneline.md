@@ -11,8 +11,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   model call; `tools/run/scriptdirector-check.mjs` checks it with the same `validate` plus the style's measured bar and
   source URLs, and refuses it unless `script-approved.json` holds its hash or `--auto` is passed.
 - Voice-director: script lines carry `delivery`, `emphasis`, `pause_before`, `parts`/`who` (`tools/run/voicedirect.mjs`;
-  `.claude/skills/voice-director`); `--voice-format` reads the tagged script with the format's voice (`voicetake.mjs`,
-  ElevenLabs; any failure, the direction.json write included, falls back to Gemini / Kokoro) and `voiceqa.mjs` measures
+  `.claude/skills/voice-director`); a format with a `voice.provider` reads the tagged script with its own voice by default (`voicetake.mjs`,
+  ElevenLabs; any failure, the direction.json write included, falls back to Gemini, then Kokoro; a missing key skips a
+  provider; no Kokoro model stops the voice stage naming the missing file and `pixi run fetch voice`) and `voiceqa.mjs` measures
   the take (seconds, words heard, mood drops, a warning line's pitch against both neighbours).
 - Reused take: `--take <take.mp3>` (its `<take>-timeline.json` beside it; `voicetake.mjs` `reuseTake`) is the film's voice
   with no provider call and no `.env`: the take's lines must be the script's word for word, and the take the script's approval
