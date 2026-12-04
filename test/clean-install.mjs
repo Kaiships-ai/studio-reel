@@ -1,8 +1,5 @@
 // test/clean-install.mjs: what a buyer does, start to finish, in a folder that came out of a zip.
-//   node test/clean-install.mjs <unzipped folder>
 // The folder must not be a git checkout (the bug this test exists for: an installer that only trusted git).
-// Needs `pixi` on PATH, nothing else. Runs: studio install → studio doctor → studio install again (it must change nothing).
-// Exit 0 only if every step passes.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';

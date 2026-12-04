@@ -44,7 +44,7 @@ if (!changed) console.log(`pre-push: ${BASE} not found locally, skipping the cov
 
 const t0 = Date.now();
 for (const [name, cmd, input] of steps) {
-  const t = Date.now(), r = exec(cmd, input, name === 'preflight' ? preflightEnv() : noGitEnv());   // only preflight sees the push's git -c config
+  const t = Date.now(), r = exec(cmd, input, name === 'preflight' ? preflightEnv() : noGitEnv());
   console.log(`${r.ok ? '✓' : '✗'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
   if (!r.ok) { console.error(`\n${cmd}\n${r.out}\npre-push: blocked. Fix it, or push anyway with: git push --no-verify`); process.exit(1); }
 }
