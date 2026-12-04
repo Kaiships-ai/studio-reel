@@ -1,9 +1,3 @@
-// A bullfighter's capote held open by its collar: the big cape of the first act, magenta-pink silk outside and a gold
-// lining inside. The gold faces the camera; the cloth gathers at the collar, opens toward a rounded hem, and both edges
-// turn back over the gold so the pink outside shows down each side, wider toward the hem (the pink flaring round the gold in the
-// reference). A pink collar band (the esclavina) lies over the top. Both faces are painted (weave, folds' shade, a
-// stitched hem); the same strokes in grey are the height map. Same contract as built.js BUILT: Blender metres, origin
-// bottom centre, front to -y, three axes inside (y up, the gold face to +z).
 import * as THREE from 'three';
 import { rng } from '#engine/rng.js';
 import { canvas, texOf, normalFrom, css, INK, once, painted, mesh, smooth, mix } from '../craft/index.js';

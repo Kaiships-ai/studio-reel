@@ -1,9 +1,3 @@
-// A bullfighter's muleta: a half disc of red serge folded in two over its short wooden stick, so the fold wraps the stick
-// as a soft roll and two layers of cloth hang under it, the back one showing past the front at the hem's sides. The hem
-// is rounded, longest in the middle; the stick's grip shows past the cloth at the hand end and its pointed tip at the
-// other. The red is the bullring's own (#b23a2a, sampled from the film's ring palette), painted with the weave, the folds'
-// shade and a stitched hem; the same strokes in grey are the height map. Same contract as built.js BUILT: Blender metres,
-// origin bottom centre, front to -y, three axes inside (y up, the face to +z).
 import * as THREE from 'three';
 import { rng } from '#engine/rng.js';
 import { canvas, texOf, normalFrom, css, INK, once, painted, flat, mesh, lathe, smooth, mix } from '../craft/index.js';
