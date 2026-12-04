@@ -107,7 +107,7 @@ export function measure(md) {
 export function remeasure(ROOT, style) {
   const ref = path.join(ROOT, '.claude/skills/script-director/references', `${style}.md`), fmt = path.join(ROOT, 'styles/stick-man/formats', `${style}.json`);
   const M = measure(fs.readFileSync(ref, 'utf8')), F = JSON.parse(fs.readFileSync(fmt, 'utf8'));
-  F.length.words = M.words; if (M.seconds && !F.voice?.rate_wps) F.length.seconds = M.seconds; else delete F.length.seconds;
+  F.length.words = M.words; if (M.seconds) F.length.seconds = M.seconds;
   F.sentence_words_max = M.sentence_words_max; F.hook_words_max = M.hook_words_max; if (M.hook_seconds_max != null) F.hook_seconds_max = M.hook_seconds_max; if (M.pivot_in_all) F.pivot = 'You see'; else delete F.pivot;
   F.last_words_max = M.last_words_max; F.callback = M.callback_in_all;
   F.measured = `written by scriptdirector-check.mjs measure ${style} from ${M.scripts} scripts in references/${style}.md; never by hand`;

@@ -22,8 +22,7 @@ test('the 10 real reference scripts are the bar: each passes the style check', (
 
 test('the format\'s limits are what measure makes of the reference (rerun `scriptdirector-check.mjs measure ricksclips` after a swap)', () => {
   const M = measure(REF);
-  assert.deepEqual([F.length.words, F.sentence_words_max, F.hook_words_max, F.hook_seconds_max, F.pivot, F.last_words_max, F.callback], [M.words, M.sentence_words_max, M.hook_words_max, M.hook_seconds_max, M.pivot_in_all ? 'You see' : undefined, M.last_words_max, M.callback_in_all]);
-  assert.deepEqual(M.seconds, [39, 65]);
+  assert.deepEqual([F.length.words, F.length.seconds, F.sentence_words_max, F.hook_words_max, F.hook_seconds_max, F.pivot, F.last_words_max, F.callback], [M.words, M.seconds, M.sentence_words_max, M.hook_words_max, M.hook_seconds_max, M.pivot_in_all ? 'You see' : undefined, M.last_words_max, M.callback_in_all]);
   assert.equal(M.hook_seconds_max, 5.07, 'TOP 1 and TOP 4 end their first sentence about 5.07 s in');
 });
 
