@@ -56,6 +56,7 @@ import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
 import { stagePrompt, applyStage, stageFaults, stageGate } from './oneline-staging.mjs';
 import { dressFaults, coverFaults, placedFaults } from './oneline-dress.mjs';
 import { cameraFaults, cutRate, hookEnd } from './oneline-camera.mjs';
+import { emanataFaults } from './oneline-emanata.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -278,6 +279,8 @@ if (B.staging && COVERED) { const C = cameraFaults(B.data, B.staging); LOG.camer
   if (C.faults.length) { LOG.stopped = 'camera'; save(); console.error(`[oneline] stopped before render: the camera check failed${C.faults.slice(0, 12).map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); } }
 if (COVERED) { LOG.hook = hookEnd(words, plan.lines[0].id, F.hook_seconds_max); save(); }
 if (LOG.hook && !LOG.hook.ok) console.error(`[oneline] the hook check fails (exit 1 after the render): line 1's first sentence ends at ${LOG.hook.end_s} s, after ${LOG.hook.max_s} s`);
+if (B.emanata) { const E = emanataFaults(B.data, B.emanata, B.staging || []); LOG.emanata = { rows: B.emanata, faults: E }; save();
+  if (E.length) { LOG.stopped = 'emanata'; save(); console.error(`[oneline] stopped before render: the emanata check failed${E.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); } }
 if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crowd', () => {
   const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;

@@ -3,7 +3,7 @@ import { toon } from '#engine/look.js';
 import { solid } from '#engine/cast.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-export const BULL_SCALE = 0.85;
+export const BULL_SCALE = 0.85, PUPIL_SHIFT = 0.022;
 
 export function toonBull() {
   const root = new THREE.Group(), body = new THREE.Group(), T = 0.016;
@@ -22,9 +22,11 @@ export function toonBull() {
   sph(1, [0.25, 0.25, 0.30], hide, [0, 0, 0.12], head);
   sph(1, [0.20, 0.15, 0.15], snout, [0, -0.13, 0.36], head);
   for (const s of [-1, 1]) sph(0.028, [1, 1, 0.6], black, [s * 0.07, -0.11, 0.50], head);
+  const eyes = [];
   const ring = solid(new THREE.TorusGeometry(0.06, 0.013, 8, 20), gold, 0.008); ring.position.set(0, -0.21, 0.47); head.add(ring);
   for (const s of [-1, 1]) {
-    sph(0.065, [1, 1, 0.6], white, [s * 0.15, 0.08, 0.30], head); sph(0.03, [1, 1, 0.6], black, [s * 0.155, 0.075, 0.345], head);
+    sph(0.065, [1, 1, 0.6], white, [s * 0.15, 0.08, 0.30], head);
+    const pupil = sph(0.03, [1, 1, 0.6], black, [s * 0.155, 0.075, 0.345], head); eyes.push({ pupil, p0: pupil.position.clone() });
     const brow = solid(new THREE.BoxGeometry(0.13, 0.03, 0.03), tip, 0.006); brow.position.set(s * 0.14, 0.17, 0.33); brow.rotation.z = s * 0.35; head.add(brow);
     sph(1, [0.12, 0.05, 0.08], hide, [s * 0.28, 0.06, 0.02], head).rotation.z = s * 0.4;
     const pts = [V(s * 0.18, 0.12, 0.05), V(s * 0.36, 0.18, 0.08), V(s * 0.47, 0.34, 0.16), V(s * 0.44, 0.50, 0.28)];
@@ -49,5 +51,8 @@ export function toonBull() {
     const sq = 1 + 0.06 * run * Math.sin(ph * 2); body.scale.set(1 / Math.sqrt(sq), 1, sq);
     body.rotation.x = run * 0.06 * Math.sin(ph * 2) - 0.08 * run + 0.04 * down;
   };
-  return { root, body, neck, legs, tail, stride: 0.9 * BULL_SCALE, update };
+  const look = w => { root.updateMatrixWorld(true);
+    for (const e of eyes) { const q = e.pupil.parent.worldToLocal(w.clone()).sub(e.p0).normalize();
+      e.pupil.position.copy(e.p0).addScaledVector(q, PUPIL_SHIFT); e.pupil.position.z = Math.max(e.pupil.position.z, e.p0.z - 0.005); } };
+  return { root, body, neck, legs, tail, stride: 0.9 * BULL_SCALE, update, look, eyes };
 }
