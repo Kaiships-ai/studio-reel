@@ -60,6 +60,17 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   corners stay the face's. `talkFaults` runs before the render and stops oneline (`stopped: 'lip sync'`): a voiced line with
   no talk beat, a word with no mouth or two, a narrator's word in another mouth, a mouth open more than `OPEN_MIN` over
   `SLACK` frames off its own words.
+- Emanata (the `emanata` layer, with `stage` and `acting`; `tools/run/oneline-emanata.mjs`, `RULES`): marks, faces and small
+  effects follow the staged verbs. A run or charge gets sand dust (`DUST`, the kit's `smoke`) where it starts, passes a person and
+  stops (a charge also paws first), and speed lines over `SPEED_LINES.from` m/s (`kit/fx/speedlines.js`); a person near its path
+  gets "!" and a gape as it starts, sweat (a scream when close) as it passes, the old face back once it stops; an animal walking
+  past someone gives a "?" and a puzzled face; a flinch, climb or fall gives "!" and sweat; a crowd freeze gapes the crowd one face
+  after the other and marks the other person; the lead who waves the hero an animal runs at grins (`e_proud`) on the swing, smirks
+  after a pass and loses the act's fear marks and faces; the bull's pupils turn to its target (`gaze` on the creature,
+  `kit/cast/animals.js` `look`). Only s2 faces (`e_shock`, `e_scream`, `e_proud`, `e_smug`, `e_confused`). A puff that would cover
+  a face in the shot camera is left out (`coverFaults`). `emanataFaults` stops oneline before the render (`stopped: 'emanata'`):
+  an effect whose line has no staged verb its rule names, a puff in front of a face, a fear mark or face on that lead; rows in
+  `oneline.json` `emanata`. Layer off, the staged film is as before.
 - The `crowd` and `dress` layers (`tools/run/oneline-crowd.mjs`): each script place gets a `crew` { jobs: role, watch|work, n; dress:
   identity-card ids of its era that stand on the floor } in the `crew` stage, kept from the script when `crewFaults` passes, else one
   Sonnet call (`pickCrew`, one repair), cached in `films/.crew/` by the sha256 of model and prompt so a re-run pays nothing. A failed

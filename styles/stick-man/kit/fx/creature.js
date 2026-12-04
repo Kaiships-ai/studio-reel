@@ -30,6 +30,8 @@ export function standIn(species) {
   return { root: g, body, neck, legs, tail, stride: len * 0.55 };
 }
 
+export const gazeAt = (keys, f) => { let at = null; for (const k of keys || []) if (k.f <= f) at = k.at; return at; };
+
 MAKE.creature = (stage, o, ctx) => {
   const R = (BODIES[o.species] || standIn)(o.species), g = R.root;
   g.name = `creature:${o.species}`; ctx.group.add(g);
@@ -50,5 +52,7 @@ MAKE.creature = (stage, o, ctx) => {
     let snort = 0;
     for (const [a] of o.charge || []) { const d = f - a + 10; if (d >= 0 && d < 14) snort = Math.sin(Math.PI * d / 14); }
     R.update?.(f, { run, mov, ph, down, snort });
+    const at = gazeAt(o.gaze, f);
+    if (at && R.look) R.look(new THREE.Vector3(at[0], at[2], -at[1]));
   } };
 };

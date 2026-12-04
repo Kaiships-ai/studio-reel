@@ -26,6 +26,7 @@ import { placeDressOf } from '#kit/templates/dressing.js';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 import { lineCues, whipCues } from './oneline-sfx.mjs';
+import { addEmanata } from './oneline-emanata.mjs';
 import { actionFrames, blockLine, stageCam, stageFaults, inShot, HOLD_MAX, HELD_AT, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR } from './oneline-staging.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -230,6 +231,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const T = new Set(layers), framing = T.has('frame') ? LOOK.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
   const FG = WL && T.has('place') && T.has('camera'), CLT = WL && T.has('clutter');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
   const MOVE = FG ? PLACE_MOVE : LOOK.MOVE, AL = HL && T.has('acting'), ST = HL && T.has('stage'), staged = [], stageKeys = {};
+  const EM = ST && AL && T.has('emanata'), emRows = [];
   const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
   const CR = HL && T.has('crowd'), DR = BL && T.has('dress'), crewOf = A => plan.places?.find(p => p.id === A.state)?.crew;
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
@@ -438,7 +440,11 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const legs = ds.map(d => ({ a: d.at.f, b: Math.min(d.b, A.frames[1] + 1), cam: d.cam, still: d.still, ...(d.track ? { track: d.track, trackN: d.trackN } : {}) }));
     const fl = LOOK.flight(legs, A.frames[0], A.frames[1], MOVE);
     return dof ? fl.map(e => ({ ...e, dof: DOFS[dof] })) : fl; };
-  const actData = (A, i) => {
+  const emSeen = new Set();
+  const actData = (A, i) => { if (!EM) return actData0(A, i);
+    const E = addEmanata(actData0(A, i), staged.filter(r => A.lines.includes(r.line)));
+    if (!emSeen.has(A)) { emSeen.add(A); emRows.push(...E.rows.map(r => ({ ...r, act: A.state }))); } return E.data; };
+  const actData0 = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,
       show: [i ? (CV ? { from: A.frames[0], dissolve: 0 } : join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
@@ -463,7 +469,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
   const beasts = Object.values(ws).some(w => Object.keys(w.beasts || {}).length), WORN = ST && !RL && typeof plan.wear === 'string' && Object.hasOwn(WEAR, plan.wear) ? WEAR[plan.wear].spec : null;
-  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}${beasts ? "import '/styles/stick-man/kit/fx/creature.js';\n" : ''}${WORN ? "import '/styles/stick-man/kit/cast/rolewear.js';\n" : ''}${Object.values(heldBy).flat().some(h => h.cloth) ? "import '/styles/stick-man/kit/fx/heldcloth.js';\n" : ''}${Object.values(heldBy).flat().some(h => !h.cloth) ? `import { holdable } from '/styles/stick-man/kit/cast/hold.js';\nawait holdable(${JSON.stringify([...new Set(Object.values(heldBy).flat().filter(h => !h.cloth).map(h => h.name))])});\n` : ''}`;
+  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}${beasts ? "import '/styles/stick-man/kit/fx/creature.js';\n" : ''}${EM && staged.some(r => !r.skipped && ['run', 'charge'].includes(r.verb)) ? "import '/styles/stick-man/kit/fx/speedlines.js';\n" : ''}${WORN ? "import '/styles/stick-man/kit/cast/rolewear.js';\n" : ''}${Object.values(heldBy).flat().some(h => h.cloth) ? "import '/styles/stick-man/kit/fx/heldcloth.js';\n" : ''}${Object.values(heldBy).flat().some(h => !h.cloth) ? `import { holdable } from '/styles/stick-man/kit/cast/hold.js';\nawait holdable(${JSON.stringify([...new Set(Object.values(heldBy).flat().filter(h => !h.cloth).map(h => h.name))])});\n` : ''}`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
   const extras = A => { if (HL) return withCrowd(A, reactors(A)); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
     for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: sp(id, others[k % others.length]), at: [x, y], yaw, expr: 'neutral' };
@@ -594,7 +600,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const ambience = { amb: OUT.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(kitOf(A.state) ?? PW[A.state].time) ? 'street_day' : 'tension', dayish(kitOf(A.state) ?? PW[A.state].time) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
   // the acts' data for tests and the layers (not part of the output: a plan with no layer writes what it wrote before)
   const data = OUT.map(outData);
-  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(ST ? { staging: staged } : {}), ...(AL ? { acting: acted, cues: cueRows, talk: talkFaults(plan.lines, words, data.flatMap(d => d.beats), fps) } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: data, enumerable: false });
+  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(ST ? { staging: staged } : {}), ...(EM ? { emanata: emRows } : {}), ...(AL ? { acting: acted, cues: cueRows, talk: talkFaults(plan.lines, words, data.flatMap(d => d.beats), fps) } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: data, enumerable: false });
 }
 // cast layer (pantry): the role of each person (the lead's from the line, the others in turn), then the first look of the role
 // (else of everyman, then neighbour) whose every pair the fits table holds usable: the adult face, each garment, each clip the
