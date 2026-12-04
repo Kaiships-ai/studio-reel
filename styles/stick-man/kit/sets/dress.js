@@ -90,6 +90,10 @@ export function P(g) {
   };
 }
 
+let STRAW = null;
+const strawMat = () => STRAW ||= toon([1, 1, 1], { rough: 1, map: canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#e2b85a'; g.fillRect(0, 0, w, h); g.lineWidth = 1.5;
+  for (let i = 0; i < 900; i++) { const x = (i * 97) % w, y = (i * 61) % h; g.strokeStyle = i % 3 ? 'rgba(160,110,40,0.45)' : 'rgba(255,236,170,0.6)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 10 + (i % 7), y + ((i % 5) - 2)); g.stroke(); } }) });
 // ---------------------------------------------------------------- the pieces (origin bottom centre, front to -y)
 export const PIECES = {
   bench(p, { c = 'wood', len = 1.8 } = {}) { const h = len / 2;
@@ -288,7 +292,7 @@ export const PIECES = {
   hubcap(p) { p.cyl([0, 0, 0.015], 0.16, 0.03, 'steel', { seg: 14 }); p.cyl([0, 0, 0.03], 0.05, 0.02, 'greyD', { seg: 10 }); },
   patch(p, { w = 1.4, d = 0.9 } = {}) { p.box([-w / 2, -d / 2, 0.003], [w / 2, d / 2, 0.008], [0.16, 0.18, 0.28], { ink: false }); for (let i = 0; i < 3; i++) p.box([-w / 2 + i * 0.4, -0.02, 0.008], [-w / 2 + i * 0.4 + 0.5, 0.02, 0.01], 'black', { ink: false }); },
   net(p) { p.box([-0.8, -0.02, 0], [0.8, 0.02, 1.2], [0.4, 0.5, 0.45], { ink: false }); for (const x of [-0.8, 0.8]) p.cyl([x, 0, 0.7], 0.04, 1.4, 'woodD'); },
-  bale(p, { x = 0, z = 0 } = {}) { p.box([x - 0.45, -0.24, z], [x + 0.45, 0.24, z + 0.45], [0.89, 0.72, 0.35]);
+  bale(p, { x = 0, z = 0 } = {}) { const b = p.box([x - 0.45, -0.24, z], [x + 0.45, 0.24, z + 0.45], [0.89, 0.72, 0.35]); b.material = strawMat();
     for (const s of [-0.22, 0.22]) p.box([x + s - 0.01, -0.245, z], [x + s + 0.01, 0.245, z + 0.455], [0.45, 0.3, 0.16], { ink: false }); },
   bales(p) { PIECES.bale(p, { x: -0.47 }); PIECES.bale(p, { x: 0.47 }); PIECES.bale(p, { x: 0.05, z: 0.45 }); },
   'water-bucket'(p) { p.cyl([0, 0, 0.16], 0.13, 0.32, 'wood', { r2: 0.17 }); for (const z of [0.06, 0.26]) p.cyl([0, 0, z], 0.152 + 0.012 * (z > 0.1), 0.03, 'greyD');
