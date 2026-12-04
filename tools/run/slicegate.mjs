@@ -35,7 +35,7 @@ function render() {
   const out = path.resolve(arg('out', path.join(film, 'review/slicegate')));
   const dest = `${PRO.host}:${PRO.repo}/films/${slug}/`;
   ssh(`mkdir -p films/${slug}/vo`, 60);
-  sh('rsync', ['-a', ...BUILT.map(f => path.join(film, f)), dest]);
+  sh('rsync', ['-a', ...BUILT.map(f => path.join(film, f)).filter(f => fs.existsSync(f)), dest]);
   sh('rsync', ['-a', ...VO.map(f => path.join(film, f)), `${dest}vo/`], 600);
   const job = `films/${slug}/jobs/${id}`;
   ssh(`git fetch -q origin ${sha} && node tools/run/projob.mjs add --id ${id} --kind gpu --sha ${sha} --film ${slug} --timeout ${PRO.timeout_min} --by slicegate -- node styles/stick-man/tools/render/shot.mjs --film films/${slug} --frames ${frames} --mp4 {out}/slice.mp4 --w ${SLICE.w} --h ${SLICE.h}`, 120);
