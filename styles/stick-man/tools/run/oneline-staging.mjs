@@ -1,0 +1,196 @@
+import { project } from '../gates/lib/pictures.mjs';
+import { pathAt } from '#kit/fx/creature-path.js';
+
+export const VERBS = {
+  wave: 'swing a cloth or an arm toward a side or at someone',
+  point: 'point at someone or a side',
+  charge: 'rush head down at the target',
+  run: 'run to the target or a side',
+  walk: 'walk to the target or a side, or past it',
+  climb: 'climb up and away (a fence, a wall)',
+  throw: 'throw something at the target',
+  fall: 'fall down',
+  flinch: 'flinch, jump back',
+  freeze: 'go still and quiet (a laugh stops, a crowd falls silent)',
+  laugh: 'laugh, clap',
+};
+export const ACTORS = { lead: 'the main character', other: 'the person beside the lead', crowd: 'the people round the place' };
+export const SIDES = ['left', 'right'];
+export const ANIMALS = {
+  bull: { about: 'a bull', len: 2.3, h: 1.5, speed: { walk: 1.4, run: 4.5, charge: 6.5 } },
+  cow: { about: 'a cow', len: 2.2, h: 1.4, speed: { walk: 1.2, run: 3.5, charge: 4.5 } },
+  horse: { about: 'a horse', len: 2.4, h: 1.7, speed: { walk: 1.6, run: 6, charge: 7 } },
+  dog: { about: 'a dog', len: 0.9, h: 0.6, speed: { walk: 1.3, run: 4.5, charge: 5.5 } },
+};
+const HUMAN = {
+  wave: { clip: 'Gest_Wave_Loop', turn: 35, lead: 8 },
+  point: { clip: 'Gest_Point_Once', turn: 30, lead: 8 },
+  charge: { clip: 'Move_Run_Fwd_Loop', go: 2.5, lead: 4 },
+  run: { clip: 'Move_Run_Fwd_Loop', go: 2.5, lead: 4 },
+  walk: { clip: 'Move_Walk_Fwd_Loop', go: 1.5, lead: 4 },
+  climb: { clip: 'Act_Jump_Once', lead: 6, expr: 'panic' },
+  throw: { clip: 'Gest_Point_Once', turn: 30, lead: 10 },
+  fall: { clip: 'React_Defeated_Once', lead: 4, expr: 'pain' },
+  flinch: { clip: 'React_Startle_Once', lead: 4, expr: 'shock' },
+  freeze: { clip: 'Idle_Stand_Loop', lead: 0, expr: 'shock', snap: true },
+  laugh: { clip: 'Gest_Clap_Loop', lead: 6, expr: 'laugh' },
+};
+export const ANIMAL_GO = { charge: 'charge', run: 'run', walk: 'walk', wave: null, point: null, climb: null, throw: null, fall: null, flinch: null, freeze: null, laugh: null };
+export const STAGE_MAX = 5, HERO_NEAR = 1.8;
+export const PACE_F = { Move_Walk_Fwd_Loop: 1.4 / 30, Move_Run_Fwd_Loop: 3.5 / 30 };
+export const SIDE_X = 1.15, SIDE_Y = 0.6, HOME = [2.2, 1.6], SHORT = 0.9, CLOSE = 0.4, PAST = 1.0, MIN_MOVE_F = 10;
+export const STAGE_LENS = [28, 24], STAGE_LEAD_F = 24, STAGE_D = [3.2, 4.4];
+export const IN = { u: [0.02, 0.98], v: [0.04, 0.96], share: 0.6, cover: 0.55 };
+
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
+const r2 = v => +v.toFixed(2);
+const who = (x, animals) => ACTORS[x] || animals.includes(x);
+
+export function stageFaults(plan) {
+  const E = [], animals = Object.keys(ANIMALS);
+  for (const l of plan?.lines || []) {
+    if (l.stage == null) continue;
+    const at = `${l.id}: stage`;
+    if (!Array.isArray(l.stage)) { E.push(`${at} must be a list`); continue; }
+    if (l.stage.length > STAGE_MAX) E.push(`${at} has ${l.stage.length} actions; at most ${STAGE_MAX}`);
+    const ws = String(l.text || '').split(/\s+/).map(norm);
+    l.stage.forEach((s, i) => {
+      const k = `${at}[${i}]`;
+      if (!who(s?.who, animals)) E.push(`${k}: who "${s?.who}" is not one of ${[...Object.keys(ACTORS), ...animals].join(', ')}`);
+      if (!VERBS[s?.verb]) E.push(`${k}: verb "${s?.verb}" is not one of ${Object.keys(VERBS).join(', ')}`);
+      if (s?.target != null && !(who(s.target, animals) || SIDES.includes(s.target) || s.target === 'hero')) E.push(`${k}: target "${s.target}" is not an actor, an animal, hero, left or right`);
+      if (s?.target != null && s.target === s.who) E.push(`${k}: who and target are the same`);
+      if (!ws.includes(norm(s?.word))) E.push(`${k}: word "${s?.word}" is not in the line`);
+      if (animals.includes(s?.who) && VERBS[s?.verb] && !ANIMAL_GO[s.verb]) E.push(`${k}: an animal can ${Object.keys(ANIMAL_GO).filter(v => ANIMAL_GO[v]).join(', ')}, not ${s.verb}`);
+    });
+  }
+  return E;
+}
+
+export function stagePrompt(plan) {
+  const lines = plan.lines.map(l => ({ id: l.id, text: l.text, ...(l.see ? { see: l.see } : {}), ...(l.hero ? { hero: l.hero } : {}), others: l.others ?? 0 }));
+  return [`CATALOG: ${JSON.stringify({ verbs: VERBS, actors: ACTORS, animals: Object.fromEntries(Object.entries(ANIMALS).map(([k, v]) => [k, v.about])), targets: 'an actor, an animal, hero (the line\'s object), left, right' })}`, '',
+    'Stage each line of this short film: what happens on screen while the line is said. For each line list 0-5 actions, in the order they happen { who, verb, target, word }:',
+    '- who: an actor or an animal from the catalog (other only when the line has others >= 1); target: who or what the action goes to, or a side, or leave it out.',
+    '- word: the exact word of the line the action lands on (the verb\'s word: "charges", "left").',
+    '- Only what the words say happens; an animal the story is about is cast as itself (the bull that charges is who: "bull").',
+    '- A line that only talks gets []. An animal can only walk, run or charge.', '',
+    `LINES: ${JSON.stringify(lines)}`, '',
+    'Reply with JSON only: { "L01": [ { "who": "lead", "verb": "wave", "target": "left", "word": "left" } ], "L02": [] }'].join('\n');
+}
+
+export function applyStage(plan, reply) {
+  for (const l of plan.lines) l.stage = Array.isArray(reply?.[l.id]) ? reply[l.id] : [];
+  return plan;
+}
+
+export function actionFrames(l, words, a, fps = 30) {
+  const ws = words.filter(w => w.line === l.id);
+  let from = -1;
+  return (l.stage || []).map(s => {
+    const k = ws.findIndex((w, i) => i > from && norm(w.word) === norm(s.word)), j = k < 0 ? ws.findIndex(w => norm(w.word) === norm(s.word)) : k;
+    if (j >= 0) from = j;
+    return j >= 0 ? Math.round(ws[j].t0 * fps) : a + 10;
+  });
+}
+
+export function spotOf(t, { at, other, hero, beasts }) {
+  if (t === 'lead') return at;
+  if (t === 'other') return other;
+  if (t === 'hero') return hero && Math.hypot(hero[0] - at[0], hero[1] - at[1]) > HERO_NEAR ? spotOf(hero[0] < at[0] ? 'left' : 'right', { at }) : hero;
+  if (t === 'left' || t === 'right') return [r2(at[0] + (t === 'left' ? -SIDE_X : SIDE_X)), r2(at[1] + SIDE_Y)];
+  if (ANIMALS[t]) return beasts[t]?.pos ?? [r2(at[0] + HOME[0]), r2(at[1] + HOME[1])];
+  return null;
+}
+
+export function blockLine(l, frames, [a, b], ctx) {
+  const { at, other, hero, beasts, crowd = false, fps = 30 } = ctx, rows = [], keys = {}, points = [at], near = [];
+  let lead = at.slice(), moved = null;
+  const put = (id, k) => (keys[id] ||= []).push(k);
+  (l.stage || []).forEach((s, i) => {
+    const f = Math.max(a + 2, Math.min(b - 6, frames[i])), row = { line: l.id, who: s.who, verb: s.verb, ...(s.target ? { target: s.target } : {}), word: s.word, f };
+    let tgt = s.target ? spotOf(s.target, { at: s.target === 'lead' ? lead : at, other, hero, beasts }) : null;
+    if (ANIMALS[s.who]) {
+      const A = ANIMALS[s.who], go = ANIMAL_GO[s.verb], me = beasts[s.who] ||= { pos: [r2(at[0] + HOME[0]), r2(at[1] + HOME[1])], keys: [], charge: [] };
+      const from = me.pos, to0 = tgt || spotOf('right', { at, other, hero, beasts }), d = Math.hypot(to0[0] - from[0], to0[1] - from[1]);
+      const stop = go === 'walk' && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? [r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(to0[1] - (to0[1] - from[1]) * stop / d)] : from;
+      const n = Math.max(MIN_MOVE_F, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / A.speed[go] * fps)), f0 = Math.max(a, f - 4), f1 = Math.min(b + 30, f0 + n);
+      if (!me.keys.length || me.keys.at(-1).f < f0 - 1) me.keys.push({ f: f0 - 1, p: from, stop: true });
+      me.keys.push({ f: f0, p: from }, { f: f1, p: to, stop: true });
+      if (go === 'charge') me.charge.push([f0, f1]);
+      me.pos = to; points.push(from, to); if (tgt) near.push(tgt);
+      rows.push({ ...row, id: `creature_${s.who}`, span: [f0, f1] });
+      return;
+    }
+    const H = HUMAN[s.verb], id = s.who === 'lead' ? 'you' : s.who === 'other' ? 'p1' : 'crowd', me = s.who === 'lead' ? lead : s.who === 'other' ? other : null;
+    if (id !== 'crowd' && !me) { rows.push({ ...row, skipped: `no ${s.who} in this place` }); return; }
+    if (id === 'crowd' && !crowd) { rows.push({ ...row, skipped: 'no crowd in this place' }); return; }
+    const f0 = Math.max(a, f - H.lead), k = { f: f0, clip: H.clip, body: 'adult', takeover: 6, ...(H.expr ? { expr: H.expr } : {}), ...(H.snap ? { ease: 'snap' } : {}) };
+    if (me) {
+      k.pos = me.slice();
+      const side = !s.target || SIDES.includes(s.target);
+      if (H.go && !tgt) tgt = spotOf(me[0] > at[0] ? 'left' : 'right', { at, other, hero, beasts });
+      if (H.go && tgt) { const d = Math.hypot(tgt[0] - me[0], tgt[1] - me[1]), g = Math.min(H.go, Math.max(0, d - (side ? 0 : SHORT))); if (g > 0.3) k.to = [r2(me[0] + (tgt[0] - me[0]) * g / d), r2(me[1] + (tgt[1] - me[1]) * g / d)]; }
+      if (k.to && s.who === 'lead') lead = moved = k.to;
+      if (!k.to) k.yaw = H.turn && tgt ? Math.round(Math.max(-H.turn, Math.min(H.turn, Math.atan2(tgt[0] - me[0], Math.max(0.3, tgt[1] - me[1] + 1.2)) * 180 / Math.PI))) : 0;
+      if (k.to) points.push(k.to);
+      points.push(me);
+    }
+    if (tgt) (k.to ? points : near).push(tgt);
+    put(id, k);
+    rows.push({ ...row, id, span: [f0, Math.min(b, f0 + 30)] });
+  });
+  return { rows, keys, points, near, ...(moved ? { leadTo: moved } : {}) };
+}
+
+const tanH = lens => 18 / lens * 9 / 16;
+export function stageCam(must, y0, near = []) {
+  const all = stageFit([...must, ...near], y0);
+  return all.fits ? all.cam : stageFit(must, y0).cam;
+}
+function stageFit(points, y0) {
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const half = (Math.max(...xs) - Math.min(...xs)) / 2 + 0.6, lens = half > 1.4 ? STAGE_LENS[1] : STAGE_LENS[0], t = tanH(lens) * 0.85;
+  const need = Math.max(...points.map(p => (Math.abs(p[0] - cx) + 0.5) / t - (p[1] - y0)));
+  return { fits: need <= STAGE_D[1], cam: { pos: [r2(cx), r2(y0 - Math.max(STAGE_D[0], Math.min(STAGE_D[1], need))), 1.3], aim: [r2(cx), r2(cy), 1.1], lens } };
+}
+
+const posAt = (ks, f) => {
+  const s = [...ks].sort((p, q) => p.f - q.f);
+  let k = null, n = null;
+  for (const q of s) { if (q.f <= f) k = q; else { n ??= q; } }
+  if (!k) return s[0]?.pos ?? null;
+  if (k.to) { const d = Math.hypot(k.to[0] - k.pos[0], k.to[1] - k.pos[1]), n0 = PACE_F[k.clip] ? d / PACE_F[k.clip] : Math.max(1, (n?.f ?? k.f + 60) - k.f), u = Math.max(0, Math.min(1, (f - k.f) / n0)); return [k.pos[0] + (k.to[0] - k.pos[0]) * u, k.pos[1] + (k.to[1] - k.pos[1]) * u]; }
+  return k.pos;
+};
+
+export function stageGate(data, rows, px = [9, 16]) {
+  const out = [], warnings = [];
+  for (const r of rows) {
+    if (r.skipped) { warnings.push(`${r.line} ${r.who} ${r.verb}: ${r.skipped}`); out.push(r); continue; }
+    const D = data.find(d => r.f >= d.frames[0] && r.f <= d.frames[1]);
+    if (!D) continue;
+    const cams = new Map((D.direct || []).map(e => [e.at.f, e.cam])), ids = r.id === 'crowd' ? Object.keys(D.anim || {}).filter(i => /^x\d+[wk]\d+$/.test(i)) : [r.id];
+    const pts = f => ids.map(id => {
+      if (id.startsWith('creature_')) { const m = D.make?.[id]; const p = m && pathAt(m.keys, f); return p && { p, h: ANIMALS[m.species].h, w: ANIMALS[m.species].len }; }
+      const p = D.anim?.[id] && posAt(D.anim[id], f); return p && { p, h: 1.7, w: 0.6 };
+    }).filter(Boolean);
+    let seen = 0, n = 0, cover = 0, onWord = false;
+    for (let f = r.span[0]; f <= r.span[1]; f += 2) {
+      const c = cams.get(f); if (!c) continue;
+      const cam = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, P = pts(f);
+      n++;
+      const ins = P.map(({ p, h, w }) => { const q = project(cam, px, [p[0], p[1], h / 2]); const a = project(cam, px, [p[0] - w / 2, p[1], 0]), b = project(cam, px, [p[0] + w / 2, p[1], h]);
+        if (a && b) cover = Math.max(cover, Math.abs(b[0] - a[0]) * Math.abs(b[1] - a[1]));
+        return q && q[0] >= IN.u[0] && q[0] <= IN.u[1] && q[1] >= IN.v[0] && q[1] <= IN.v[1]; });
+      const any = ins.some(Boolean); if (any) seen++;
+      if (Math.abs(f - r.f) <= 1 || (r.f - r.span[0]) % 2 && Math.abs(f - r.f) <= 2) onWord ||= any;
+    }
+    const row = { ...r, in_frame: n ? r2(seen / n) : 0, on_word: onWord, cover: r2(cover) };
+    out.push(row);
+    if (!onWord || row.in_frame < IN.share) warnings.push(`${r.line} ${r.who} ${r.verb} on "${r.word}" (f${r.f}): out of frame (${Math.round(row.in_frame * 100)} % of its frames in view${onWord ? '' : ', not on its word'})`);
+    if (row.cover > IN.cover) warnings.push(`${r.line} ${r.who} ${r.verb}: covers ${Math.round(row.cover * 100)} % of the frame`);
+  }
+  return { rows: out, warnings };
+}
+

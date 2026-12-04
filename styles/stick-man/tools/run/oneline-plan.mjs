@@ -24,6 +24,7 @@ import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 import { lineCues, whipCues } from './oneline-sfx.mjs';
+import { actionFrames, blockLine, stageCam, stageFaults, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS } from './oneline-staging.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -70,8 +71,8 @@ export function catalog({ worlds = false, hero = false, roles = false } = {}) {
 }
 
 /** the one prompt: the format, the catalog, the line, the JSON shape. No process docs. */
-export function prompt(line, F, { worlds = false, hero = false, one = false, roles = false } = {}) {
-  if (hero) return heroPrompt(line, F, { one, roles });
+export function prompt(line, F, { worlds = false, hero = false, one = false, roles = false, stage = false } = {}) {
+  if (hero) return heroPrompt(line, F, { one, roles, stage });
   const shape = { title: 'short', mood: MOODS.join('|'), lead: SPECS[0], lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
     ...(worlds ? { world: WORLD_NAMES.join('|'), people: 0 } : { time: 'day|night' }), action: Object.keys(CLIPS)[0], expr: EXPRS[0], size: SIZES[1], see: 'what the picture shows, one sentence', must_show: [{ kind: 'figure' }] }] };
   return [`Write a vertical stick-figure reel for this idea: "${line}"`, '',
@@ -89,12 +90,13 @@ export function prompt(line, F, { worlds = false, hero = false, one = false, rol
 
 // round 3 (hero layer): each line shows the thing its words name, big (a catalog prop at real size, a close insert on it), the
 // lead's face acting it (approved expressions only), and the people the line implies beside the lead
-function heroPrompt(line, F, { one = false, roles = false } = {}) {
+function heroPrompt(line, F, { one = false, roles = false, stage = false } = {}) {
   const shape = { title: 'short', mood: MOODS.join('|'), ...(roles ? { cast: { lead: 'everyman', roles: ['doctor', 'police'], crowd: `${Object.keys(CROWDS).join('|')}|none` } } : { lead: SPECS[0] }), ...(one ? { world: WORLD_NAMES.join('|') } : { places: [PLACE_SHAPE] }), lines: [{ id: 'L01', beat: F.beats[0].id, text: 'the spoken line', style: `${F.voice.style_prefix}, <tone>`,
-    ...(one ? { spot: WORLD_NAMES.join('|') } : { world: PLACE_SHAPE.id }), hero: 'laptop', insert: true, expr: 'shock', ...(roles ? { with: [], crowd: false } : { others: 0 }), action: Object.keys(HERO_CLIPS)[0] }] };
+    ...(one ? { spot: WORLD_NAMES.join('|') } : { world: PLACE_SHAPE.id }), hero: 'laptop', insert: true, expr: 'shock', ...(roles ? { with: [], crowd: false } : { others: 0 }), action: Object.keys(HERO_CLIPS)[0], ...(stage ? { stage: [{ who: 'lead', verb: 'wave', target: 'left', word: 'left' }] } : {}) }] };
   // the catalog and the rules first, the format and the line last: drafts share the prompt's head, so it is read from the cache
   const cat = catalog({ hero: true, roles });
   if (!one) delete cat.worlds;
+  if (stage) Object.assign(cat, { verbs: VERBS, actors: ACTORS, animals: Object.fromEntries(Object.entries(ANIMALS).map(([k, v]) => [k, v.about])) });
   if (one) { cat.worlds = Object.fromEntries(WORLD_NAMES.map(k => [k, WORLDS[k].about])); cat.spots = Object.fromEntries(WORLD_NAMES.map(k => [k, OW.SPOTS[k] + (WORLDS[k].dark ? '' : ' (no dark/light)')])); }
   return [`KIT CATALOG (use only these names): ${JSON.stringify(cat)}`, '',
     one ? 'The whole reel happens in ONE world (one city, one light): world (top level) is its light and sky, from worlds. Each line happens at a spot of that world, from spots: the lines of one beat share a spot, the next beat moves on. At least 3 spots, at most 3 lines at one, never come back to a spot you left.'
@@ -103,6 +105,7 @@ function heroPrompt(line, F, { one = false, roles = false } = {}) {
     roles ? 'cast: lead = the role of the viewer\'s character (from roles); roles = 2-4 OTHER roles from roles the story meets (in memories, a twist, a dream, the people the line talks about); crowd = the crowd kind a busy place fills with, or none. Per line: with = 0-2 of cast.roles standing beside the lead in that line (the people the line names or implies; [] when alone); crowd = true when the place should be full of people (a busy street, a hospital, a party). Every role in cast.roles stands in at least one line\'s with, and a crowd other than none fills at least one line: even a story about being alone shows the people it is about (a memory, a flashback, a dream, the life before); crowd none only when no line can show people. Pick roles a viewer names from the silhouette alone (a uniform or a hat: police, nurse, chef, pilot, doctor, student) over plain clothes when the story allows; with a crowd, set crowd: true on every line among people (2 lines or more). expr: the face that fits the line. style: at most 4 words after the prefix.'
       : 'expr: the face that fits the line. others: 0-2 people beside the lead when the line implies people (0 when alone). style: at most 4 words after the prefix.',
     `A line saying the lights go out adds "must_show":[{"kind":"dark","word":"<word>"}], a light coming on [{"kind":"light","word":"<word>"}], only in a ${one ? 'spot' : 'world'} that allows it; other lines leave must_show out.`,
+    ...(stage ? ['stage: what happens on screen while the line is said, 0-5 actions in the order they happen { who, verb, target, word }: who an actor or an animal, verb from verbs, target an actor, an animal, hero, left or right (or left out), word the exact word of the line it lands on. An animal the story is about is cast as itself; it can only walk, run or charge. A line that only talks gets [].'] : []),
     'Word counts: stay inside length.words. Reply with JSON only, no prose, in the shape below.', '',
     `FORMAT (${F.format}): ${JSON.stringify({ what: F.what, length: F.length, music: F.music, hook: F.hook, ending: F.ending, beats: F.beats, rules: F.rules || [] })}`, '',
     `SHAPE: ${JSON.stringify(shape)}`, '', `Write a vertical stick-figure reel for this idea: "${line}"`].join('\n');
@@ -131,6 +134,7 @@ export function validate(plan, F, { worlds = false, hero = false, one = false, r
   if (plan.cast) E.push(...castFaults(plan)); else if (!SPECS.includes(plan.lead)) E.push(`lead "${plan.lead}" is not one of ${SPECS.join(', ')}`);
   const [lo, hi] = F.length.lines, words = L.reduce((n, l) => n + String(l.text || '').split(/\s+/).filter(Boolean).length, 0);
   if (L.length < lo || L.length > hi) E.push(`${L.length} lines; the format wants ${lo}-${hi}`);
+  E.push(...stageFaults(plan));
   if (words < F.length.words[0] * 0.8 || words > F.length.words[1] * 1.2) E.push(`${words} words; the format wants ${F.length.words.join('-')}`);
   let night = false;
   L.forEach((l, i) => {
@@ -223,7 +227,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
   const T = new Set(layers), framing = T.has('frame') ? LOOK.FRAMING : FRAMING, HL = T.has('hero'), WL = T.has('world') || HL, BL = HL && T.has('beat');
   const FG = WL && T.has('place') && T.has('camera'), CLT = WL && T.has('clutter');   // place layer (world r2): an object at the lens in every shot (rick's foreground layer)
-  const MOVE = FG ? PLACE_MOVE : LOOK.MOVE, AL = HL && T.has('acting');
+  const MOVE = FG ? PLACE_MOVE : LOOK.MOVE, AL = HL && T.has('acting'), ST = HL && T.has('stage'), staged = [], stageKeys = {};
   const CL = T.has('cast') || T.has('roles'), PL = WL && T.has('pantry'), RL = HL && T.has('roles') && !!plan.cast;   // roles (P1 A1): the script's cast block names the people
   const CR = HL && T.has('crowd'), DR = BL && T.has('dress'), crewOf = A => plan.places?.find(p => p.id === A.state)?.crew;
   let CAST = null; const sp = (id, f) => CAST?.[id] ? CAST[id].name : f;
@@ -250,25 +254,27 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const placed = [];   // [kind, x, y, yaw, line]: each promised prop, beside the lead, alternate sides
   let prevW = null;
   for (const l of plan.lines) {
-    if (WL && l.world !== prevW) { pos.x = 0; prevW = l.world; ws[l.world] ??= {}; }
+    if (WL && l.world !== prevW) { pos.x = 0; pos.y = -0.6; prevW = l.world; ws[l.world] ??= {}; }
     const wo = WL ? ws[l.world] : null, Wd = WL ? PW[l.world] : null;
     const action = BL ? actOf(l) : l.action;   // beat layer: a lead that stands acts instead (points at the hero, reacts, claps)
     const [a, b] = LF[l.id], at = [pos.x, pos.y], move = MOVES[action];
     const key = { f: a, clip: action, body: 'adult', pos: [r2(pos.x), pos.y], yaw: BL && action === 'Gest_Point_Once' ? -30 : 0, expr: l.expr };
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
+    const hero = HL ? placeHero(l, at, wo, heroes) : null;
+    const blk = ST && l.stage?.length ? blockLine(l, actionFrames(l, words, a, fps), [a, b], { at, other: !RL && worldOthers[l.world] ? [REACT_AT[0][0], r2(-0.6 + REACT_AT[0][1])] : null, hero: hero && hero.at.slice(0, 2), beasts: (wo.beasts ||= {}), crowd: CR && !!crewOf({ state: l.world }), fps }) : null;
+    if (blk) { staged.push(...blk.rows.map(r => ({ ...r, world: l.world }))); for (const [id, ks] of Object.entries(blk.keys)) ((stageKeys[l.world] ||= {})[id] ||= []).push(...ks); if (blk.keys.you) anim.push(...blk.keys.you); if (blk.leadTo) [pos.x, pos.y] = blk.leadTo; }
     const act = AL ? lineActing(l, words, 'you', fps) : null;
     if (act?.row.skipped) acted.push(act.row);
     else if (AL) {
       const { row, beats, clipStart } = act;
       key.takeover = TAKEOVER; acted.push(row); actBeats.push(...beats);
       const cue = lineCues(l, words, fps, cueRows); cueRows.push(...cue.rows); actBeats.push(...cue.beats); fxMake[l.id] = cue.make;
-      if (move || row.clip === action) row.clip = null;
+      if (move || row.clip === action || blk?.keys.you) row.clip = null;
       else if (clipStart - a < 12) key.clip = row.clip;
       else anim.push({ f: Math.min(clipStart, b - 12), clip: row.clip, body: 'adult', pos: [r2(pos.x), pos.y], ...(key.yaw ? { yaw: key.yaw } : {}), takeover: TAKEOVER });
     }
     const subj = move ? [(at[0] + pos.x) / 2, pos.y] : at, shows = l.must_show || [];
-    const hero = HL ? placeHero(l, at, wo, heroes) : null;
     let w = null, p = null;
     for (const m of shows) {
       const f = Math.max(wordFrame(words, l.id, m.word, a, fps), a + 9);   // a change lands inside its own shot, never on the cut
@@ -289,7 +295,9 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const darkLine = shows.some(m => m.kind === 'dark'), lsz = l.size ?? 'MS';
     if (HL && !move && !shows.some(m => m.kind === 'dark' || m.kind === 'light')) {   // the hero grammar: establish (a world's first line) -> the lead MCU -> insert on the hero
       const first = !wo.seen; wo.seen = true;
-      for (const s of heroShots({ ...l, action }, a, b, at, hero, first, worldOthers[l.world] || 0, MOVE, BL ? SH : null)) {
+      let views = heroShots({ ...l, action }, a, b, at, hero, first, worldOthers[l.world] || 0, MOVE, BL ? SH : null);
+      if (blk && blk.points.some(p => p !== at)) views = stageViews(views, blk, a, b, at, SH);
+      for (const s of views) {
         if (s.insert && BL) dropF[l.id] = s.a + 12;   // the hero falls into its insert as the glide lands (the drop takes 7 frames)
         if (s.insert) promises.push({ line: l.id, kind: 'prop', name: hero.name, at: hero.at, h: hero.h, frames: [s.a, b] });
         direct.push({ at: { f: s.a }, b: s.b, still: 0, intent: s.intent, why: `${l.id} · ${s.intent} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 80)}`, cut: 'cut', cam: s.cam });
@@ -412,12 +420,19 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
       lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
-      anim: swapped({ you: an, ...extras(A).anim }), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...[whips.get(A.frames[0])].filter(Boolean)], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])) }, direct: cams(A) };
+      anim: swapped(withStage(A, { you: an, ...extras(A).anim }, extras(A).cast)), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...[whips.get(A.frames[0])].filter(Boolean)], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])), ...beastsOf(A) }, direct: cams(A) };
   };
+  const withStage = (A, anims, cast) => { const K = stageKeys[A.state]; if (!K) return anims;
+    const out = { ...anims };
+    if (K.p1 && out.p1) out.p1 = [...out.p1, ...K.p1.map(k => ({ ...k, pos: cast.p1.at, ...(k.to ? {} : { yaw: k.yaw || cast.p1.yaw }) }))].sort((p, q) => p.f - q.f);
+    if (K.crowd) for (const id of Object.keys(out).filter(i => /^x\d+[wk]\d+$/.test(i))) out[id] = [...out[id], ...K.crowd.map(k => ({ ...k, pos: cast[id].at, yaw: cast[id].yaw }))].sort((p, q) => p.f - q.f);
+    return out; };
+  const beastsOf = A => Object.fromEntries(Object.entries(ws[A.state]?.beasts || {}).map(([sp, m]) => [`creature_${sp}`, { kind: 'creature', species: sp, keys: m.keys, charge: m.charge, from: A.frames[0], to: A.frames[1] }]));
   const talkOf = A => plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => talkBeats(l, words, Object.keys(extras(A).cast)));
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
-  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}`;
+  const beasts = Object.values(ws).some(w => Object.keys(w.beasts || {}).length);
+  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}${beasts ? "import '/styles/stick-man/kit/fx/creature.js';\n" : ''}`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
   const extras = A => { if (HL) return withCrowd(A, reactors(A)); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
     for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: sp(id, others[k % others.length]), at: [x, y], yaw, expr: 'neutral' };
@@ -545,7 +560,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const ambience = { amb: OUT.map(A => [[tOf(A.frames[0]), tOf(A.frames[1] + 1)], dayish(kitOf(A.state) ?? PW[A.state].time) ? 'street_day' : 'tension', dayish(kitOf(A.state) ?? PW[A.state].time) ? -8 : -10, WL ? `the ${A.state}` : `the empty street, ${A.state}`]), dips: [] };
   // the acts' data for tests and the layers (not part of the output: a plan with no layer writes what it wrote before)
   const data = OUT.map(outData);
-  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(AL ? { acting: acted, cues: cueRows, talk: talkFaults(plan.lines, words, data.flatMap(d => d.beats), fps) } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: data, enumerable: false });
+  return Object.defineProperty({ files, storyboard, ambience, promises, end, ...(ST ? { staging: staged } : {}), ...(AL ? { acting: acted, cues: cueRows, talk: talkFaults(plan.lines, words, data.flatMap(d => d.beats), fps) } : {}), acts: OUT.map(A => ({ state: A.state, frames: A.frames, lines: A.lines, ...(A.runs ? { spots: A.runs.map(R => R.state), xs: A.xs } : {}) })) }, 'data', { value: data, enumerable: false });
 }
 // cast layer (pantry): the role of each person (the lead's from the line, the others in turn), then the first look of the role
 // (else of everyman, then neighbour) whose every pair the fits table holds usable: the adult face, each garment, each clip the
@@ -738,6 +753,12 @@ function searchInsert(hero, at, move) {
     }
   }
   return best && best.c;
+}
+function stageViews(views, blk, a, b, at, SH) {
+  const f0 = Math.min(...blk.rows.filter(r => r.span).map(r => r.span[0])), fa = f0 - STAGE_LEAD_F - a < 20 ? a : f0 - STAGE_LEAD_F;
+  const keep = views.filter(s => s.a < fa).map(s => ({ ...s, b: Math.min(s.b, fa) })).filter(s => !s.insert);
+  if (SH) SH.prev = 'stage';
+  return [...keep, { a: fa, b, cam: stageCam(blk.points, at[1], blk.near), intent: 'stage' }];
 }
 /** the views of one still line: [{ a, b, cam, intent, insert? }] (rick: ~1.5-2 s a view; the flight glides between them) */
 function heroShots(l, a, b, at, hero, first, others, move, SH = null) {
