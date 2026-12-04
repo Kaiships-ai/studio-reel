@@ -223,7 +223,7 @@ export function wordFrame(words, id, word, a, fps = 30) {
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the
  *  recipe's layers to use (light, frame, camera from looks/ricksclips.js, set from kit/templates/h2.js, ...); none = the plain street */
 const EST_F = 54, HOOK_F = [36];   // establish: a place's opening wide, 1.8 s (rick's square wide f450-505); hook: the hero close for 1.2 s, then the line's own views (3 views in 5 s)
-export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null, captions = null } = {}) {   // join (world r2): how places meet, cut|d6|d12 (null: as before); dof: the lens blur on every shot, off|light|rick (null: as before)
+export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null, captions = null } = {}) {
   if (join && JOINS[join] == null) throw new Error(`--join: ${Object.keys(JOINS).join(', ')}`);
   if (dof && !DOFS[dof]) throw new Error(`--dof: ${Object.keys(DOFS).join(', ')}`);   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)

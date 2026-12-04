@@ -1,10 +1,4 @@
 // Coverage camera (cover layer): one continuous flight per act whose keys follow the staged action, and the checks on it.
-// The rules come from the hand slice's camera log (dream-studio b1/DECISIONS-c.md, C1-C11); each value lives here once.
-//   coverFlight(D, rows, { base, hook })  the act's `direct` list: the base flight's poses between actions, a coverage key on
-//                                         every staged action (COVER by verb), joined by one Catmull-Rom flight (flyCam)
-//   cameraFaults(data, rows)              per act: a jump inside a flight, an actor or target out of frame on its word, the
-//                                         camera inside a figure or at a head, screen left/right flipped on a side action
-//   cutRate(mp4, fps)                     hard cuts a minute on the render's pixels against RICK_CUTS_PER_MIN
 import { flyCam } from '#kit/camera/flight.js';
 import { pathAt } from '#kit/fx/creature-path.js';
 import { project } from '../gates/lib/pictures.mjs';
@@ -33,7 +27,6 @@ const tanH = lens => 18 / lens * 9 / 16;
 const crowdIds = D => Object.keys(D.anim || {}).filter(i => /^x\d+[wk]\d+$/.test(i));
 const watchers = D => { const w = crowdIds(D).filter(i => /^x\d+w\d+$/.test(i)); return w.length ? w : crowdIds(D); };
 
-/** where an actor of the act stands at frame f: a creature from its path, a person from its keys */
 export function actorAt(D, id, f) {
   if (id.startsWith('creature_')) { const m = D.make?.[id]; return m ? pathAt(m.keys, f) : null; }
   return D.anim?.[id] ? posAt(D.anim[id], f) : null;
@@ -49,7 +42,6 @@ export function fit(points, { z, lens, aimZ, back }, dx = 0) {
 
 const kindOf = r => (r.hold && r.verb === 'wave' ? 'prop' : COVER[r.verb] ? r.verb : 'act');
 
-/** the target's spot at f: a side of the actor, the row's own end point, or the actor it names */
 function targetAt(D, r, me, f) {
   if (SIDES.includes(r.target)) return me && [me[0] + (r.target === 'left' ? -SIDE_X : SIDE_X), me[1]];
   const named = r.target === 'lead' ? actorAt(D, 'you', f) : r.target === 'other' ? actorAt(D, 'p1', f) : ANIMALS[r.target] ? actorAt(D, `creature_${r.target}`, f) : null;
@@ -135,7 +127,6 @@ export function coverKeep(direct) {
 const view = c => { const d = [c.aim[0] - c.pos[0], c.aim[1] - c.pos[1], c.aim[2] - c.pos[2]], L = Math.hypot(...d) || 1; return d.map(v => v / L); };
 const inFrame = (c, P) => { const q = project({ pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, [9, 16], P); return !!q && q[0] >= IN.u[0] && q[0] <= IN.u[1] && q[1] >= IN.v[0] && q[1] <= IN.v[1]; };
 
-/** the camera faults of the built acts: { faults: [{ act, f, kind, what }], rows } */
 export function cameraFaults(data, rows) {
   const faults = [];
   for (const D of data) {
@@ -167,7 +158,6 @@ export function cameraFaults(data, rows) {
   return { faults };
 }
 
-/** when line 1's first sentence ends on the real take: { end_s, max_s, ok } */
 export function hookEnd(words, id, max) {
   const w1 = words.filter(w => w.line === id), e = w1.find(w => /[.!?]["”']?$/.test(w.word)) || w1.at(-1);
   return { end_s: e ? +e.t1.toFixed(2) : null, max_s: max ?? null, ok: !e || max == null || e.t1 <= max };
