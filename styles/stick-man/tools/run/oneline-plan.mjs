@@ -24,7 +24,7 @@ import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 import { lineCues, whipCues } from './oneline-sfx.mjs';
-import { actionFrames, blockLine, stageCam, stageFaults, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR } from './oneline-staging.mjs';
+import { actionFrames, blockLine, stageCam, stageFaults, inShot, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR } from './oneline-staging.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -363,6 +363,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       k.push([q.pos[0], q.pos[1], 0.7]); if (q.to) { const d = Math.hypot(q.to[0] - q.pos[0], q.to[1] - q.pos[1]); for (let u = 0.8; u < d; u += 0.8) k.push([q.pos[0] + (q.to[0] - q.pos[0]) * u / d, q.pos[1] + (q.to[1] - q.pos[1]) * u / d, 0.7]); } }
     for (const q of heroes.filter(q => A.lines.includes(q[5]))) { const [w, d] = propDims(q[0]); k.push([q[1], q[2], 0.4 + Math.max(w, d) / 2]); }
     for (const d of direct.filter(inA)) { k.push([d.cam.pos[0], d.cam.pos[1], 0.8]); if (d.track) k.push([d.track.pos[0], d.track.pos[1], 0.8]); }
+    for (const d of direct.filter(e => inA(e) && e.intent === 'stage')) { const [p, q] = [d.cam.pos, d.cam.aim], L = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let u = SIGHT.step; u < L; u += SIGHT.step) k.push([p[0] + (q[0] - p[0]) * u / L, p[1] + (q[1] - p[1]) * u / L, SIGHT.r]); }
     if (FG) for (const q of fgOf(A)) { const [w, d] = propDims(q[0]); k.push([q[1], q[2], 0.3 + Math.max(w, d) / 2]); }
     return k.map(v => v.map(r2)); };
   // place layer (world r2): each shot of the act gets an object at the lens, a third of the way to what it looks at (0.9-1.6 m), its
@@ -376,6 +377,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const busy = [...keyed, ...heroes.filter(q => A.lines.includes(q[5])).map(q => ({ p: [q[1], q[2]], f0: A.frames[0], f1: A.frames[1] }))];
     ds.forEach((d, k) => {
       if (d.intent === 'establish') return;   // a high wide: an object at its lens would fill it (a tree's crown at 3 m)
+      if (d.intent === 'stage') return;
       const ins = /insert|macro/.test(d.intent || '');   // an insert: the object stands half way to the hero
       const win = [d.at.f, ds[k + 1]?.at.f ?? A.frames[1] + 1];
       // the camera's pose at share h of the shot (PLACE_MOVE: the push and the orbit, LOOK.flight): placed for the middle, kept clear at the start,
@@ -755,11 +757,33 @@ function searchInsert(hero, at, move) {
   }
   return best && best.c;
 }
+export const SIGHT = { step: 0.7, r: 0.9 }, STAGE_TAIL_F = 12, STAGE_MIN_F = 30, STAGE_SLIVER_F = 15;
 function stageViews(views, blk, a, b, at, SH) {
-  const f0 = Math.min(...blk.rows.filter(r => r.span).map(r => r.span[0])), fa = f0 - STAGE_LEAD_F - a < 20 ? a : f0 - STAGE_LEAD_F;
-  const keep = views.filter(s => s.a < fa).map(s => ({ ...s, b: Math.min(s.b, fa) })).filter(s => !s.insert);
+  const viewAt = f => views.find(s => s.a <= f && f < s.b) || views.at(-1);
+  const wins = [];
+  for (const r of blk.rows.filter(r => r.span && r.pts?.length)) {
+    const v = viewAt(r.f);
+    if (v && !v.insert && inShot(v.cam, r.pts)) continue;
+    const w = [Math.max(a, r.f - STAGE_LEAD_F), Math.min(b, r.span[1] + STAGE_TAIL_F)], last = wins.at(-1);
+    if (last && w[0] - last[1] < STAGE_MIN_F) last[1] = Math.max(last[1], w[1]); else wins.push(w);
+  }
+  if (!wins.length) return views;
+  for (const w of wins) { if (w[0] - a < STAGE_MIN_F) w[0] = a; if (b - w[1] < STAGE_MIN_F) w[1] = b; }
+  const cam = stageCam(blk.points, at[1], blk.near), out = [];
+  let t = a;
+  for (const [x, y] of wins) {
+    for (const s of views) if (s.b > t && s.a < x && !s.insert) out.push({ ...s, a: Math.max(s.a, t), b: Math.min(s.b, x) });
+    out.push({ a: x, b: y, cam, intent: 'stage' }); t = y;
+  }
+  for (const s of views) if (s.b > t) out.push({ ...s, a: Math.max(s.a, t) });
   if (SH) SH.prev = 'stage';
-  return [...keep, { a: fa, b, cam: stageCam(blk.points, at[1], blk.near), intent: 'stage' }];
+  const seq = [];
+  for (const s of out.filter(s => s.b - s.a > 0)) {
+    const p = seq.at(-1);
+    if (p) p.b = s.a;
+    if (p && s.b - s.a < STAGE_SLIVER_F) p.b = s.b; else seq.push({ ...s });
+  }
+  return seq;
 }
 /** the views of one still line: [{ a, b, cam, intent, insert? }] (rick: ~1.5-2 s a view; the flight glides between them) */
 function heroShots(l, a, b, at, hero, first, others, move, SH = null) {

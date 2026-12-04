@@ -129,3 +129,31 @@ test('the bull is the kit\'s toon bull, built headless at the size the staging g
   assert.ok(Math.abs(size.z - ANIMALS.bull.len) < 0.25, `length ${size.z.toFixed(2)} m against ${ANIMALS.bull.len}`);
   assert.ok(Math.abs(size.y - ANIMALS.bull.h) < 0.25, `height ${size.y.toFixed(2)} m against ${ANIMALS.bull.h}`);
 });
+
+test('staging keeps the planned coverage: a line whose action stays in its shot keeps its views; one that leaves gets a stage view only around that action, the planned shots before and after it', () => {
+  const S = bulls(), l = S.lines[4], words = wordsOf(S);
+  const plain = buildFilm(structuredClone(S), words, 'b', 30, LAYERS);
+  l.stage = [{ who: 'lead', verb: 'flinch', word: wordOf(l, 1) }];
+  const flinch = buildFilm(structuredClone(S), words, 'b', 30, LAYERS);
+  const camsOf = (B, [x, y]) => B.data.flatMap(d => d.direct).filter(e => e.at.f >= x && e.at.f <= y).map(e => JSON.stringify(e.cam));
+  const [a, b] = [Math.round(words.find(w => w.line === l.id).t0 * 30), Math.round(words.filter(w => w.line === l.id).at(-1).t1 * 30)];
+  assert.deepEqual(camsOf(flinch, [a, b]), camsOf(plain, [a, b]), 'a flinch the shot already holds: the same cameras');
+  l.stage = [{ who: 'bull', verb: 'charge', target: 'right', word: wordOf(l, 1) }];
+  const charge = buildFilm(structuredClone(S), words, 'b', 30, LAYERS), [fc] = actionFrames(l, words, a);
+  const aims = (B, r) => B.data.flatMap(d => d.direct).filter(e => e.at.f >= r[0] && e.at.f <= r[1]).map(e => JSON.stringify([e.cam.aim, e.cam.lens]));
+  assert.deepEqual(aims(charge, [b - 10, b]), aims(plain, [b - 10, b]), 'after the charge the planned shot comes back');
+  assert.notDeepEqual(aims(charge, [fc, fc + 10]), aims(plain, [fc, fc + 10]), 'around the charge the stage view frames it');
+  assert.deepEqual(stageGate(charge.data, charge.staging).warnings, []);
+  assert.ok(fc > a);
+});
+
+test('a stage view is kept clear: the fill keeps out of its sight line and it gets no foreground object at the lens', async () => {
+  const { SIGHT } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  const S = bulls(), l = S.lines[4], words = wordsOf(S);
+  l.stage = [{ who: 'bull', verb: 'charge', target: 'right', word: wordOf(l, 1) }];
+  const B = buildFilm(structuredClone(S), words, 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l.id));
+  const sight = (A.setOpts.dense?.keep || []).filter(k => k[2] === SIGHT.r);
+  assert.ok(sight.length >= 3, 'points along the stage camera\'s line to its aim');
+  const plain = buildFilm(structuredClone(bulls()), words, 'b', 30, LAYERS);
+  assert.ok((plain.data.find(d => d.lines.includes(l.id)).setOpts.dense?.keep || []).filter(k => k[2] === SIGHT.r).length < sight.length);
+});

@@ -27,7 +27,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `claude -p` staging call before the build (a failed call leaves the film unstaged, logged as `staging_error`). The build keys
   each action on its word's frame: a person plays the verb's clip turned to the target, an animal (`kit/fx/creature.js`, a stand-in
   quadruped) walks, runs or charges a path that stays inside the act, head down on a charge. A line whose action reaches past the
-  lead gets a `stage` view that frames the actors and targets together. `stageGate` warns (never stops) when an action is out
+  lead keeps its planned views while the action stays in them (`inShot`); only around an action that leaves its shot does a
+  `stage` view frame the actors and targets together (`STAGE_LEAD_F` before its word to `STAGE_TAIL_F` after it), then the planned
+  views come back. A stage view gets no foreground object at the lens, and the fill keeps out of its sight line (`SIGHT`). `stageGate` warns (never stops) when an action is out
   of the shot camera's view on its word or for most of its frames, or covers the frame; rows in `oneline.json` `staging`.
   Casting: the bull's body is the kit's toon bull (`kit/cast/animals.js` `toonBull`: hump, curved horns, nose ring, a walk and
   a gallop leg cycle, head down and a snort on a charge, stretch on the run); other animals stand in until they have a body. The

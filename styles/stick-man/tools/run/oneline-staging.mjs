@@ -123,7 +123,7 @@ export function blockLine(l, frames, [a, b], ctx) {
       me.keys.push({ f: f0, p: from }, { f: f1, p: to, stop: true });
       if (go === 'charge') me.charge.push([f0, f1]);
       me.pos = to; points.push(from, to); if (tgt) near.push(tgt);
-      rows.push({ ...row, id: `creature_${s.who}`, span: [f0, f1] });
+      rows.push({ ...row, id: `creature_${s.who}`, span: [f0, f1], pts: [from, to] });
       return;
     }
     const H = HUMAN[s.verb], id = s.who === 'lead' ? 'you' : s.who === 'other' ? 'p1' : 'crowd', me = s.who === 'lead' ? lead : s.who === 'other' ? other : null;
@@ -142,7 +142,7 @@ export function blockLine(l, frames, [a, b], ctx) {
     }
     if (tgt) (k.to ? points : near).push(tgt);
     put(id, k);
-    rows.push({ ...row, id, span: [f0, Math.min(b, f0 + 30)] });
+    rows.push({ ...row, id, span: [f0, Math.min(b, f0 + 30)], pts: [me, k.to, tgt].filter(Boolean) });
   });
   return { rows, keys, points, near, ...(moved ? { leadTo: moved } : {}) };
 }
@@ -167,6 +167,11 @@ const posAt = (ks, f) => {
   if (k.to) { const d = Math.hypot(k.to[0] - k.pos[0], k.to[1] - k.pos[1]), n0 = PACE_F[k.clip] ? d / PACE_F[k.clip] : Math.max(1, (n?.f ?? k.f + 60) - k.f), u = Math.max(0, Math.min(1, (f - k.f) / n0)); return [k.pos[0] + (k.to[0] - k.pos[0]) * u, k.pos[1] + (k.to[1] - k.pos[1]) * u]; }
   return k.pos;
 };
+
+export function inShot(c, pts, px = [9, 16]) {
+  const cam = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI };
+  return pts.every(p => [0.1, 1.6].every(z => { const q = project(cam, px, [p[0], p[1], z]); return q && q[0] >= IN.u[0] && q[0] <= IN.u[1] && q[1] >= IN.v[0] && q[1] <= IN.v[1]; }));
+}
 
 export function stageGate(data, rows, px = [9, 16]) {
   const out = [], warnings = [];
