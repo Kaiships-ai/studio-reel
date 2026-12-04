@@ -165,9 +165,10 @@ export function hookEnd(words, id, max) {
 
 /** hard cuts a minute on a render: { cuts, minutes, perMin, max, ok } (the cut gate's own scene score; max = RICK_CUTS_PER_MIN's
  *  upper bound over the film's minutes, rounded up so a film under a minute may hold one cut) */
-export function cutRate(mp4) {
+export function cutRate(mp4, places = []) {
   const S = sceneScores(mp4).filter(s => s.score >= CUT_SCORE), cuts = [];
   for (const s of S) if (!cuts.length || s.t - cuts.at(-1).t >= CUT_MERGE_S) cuts.push(s);
-  const minutes = duration(mp4) / 60, max = Math.ceil(RICK_CUTS_PER_MIN[1] * minutes);
-  return { cuts: cuts.map(c => +c.t.toFixed(2)), minutes: +minutes.toFixed(2), perMin: +(cuts.length / minutes).toFixed(2), max, ok: cuts.length <= max };
+  const minutes = duration(mp4) / 60, max = Math.ceil(RICK_CUTS_PER_MIN[1] * minutes), t = cuts.map(c => +c.t.toFixed(2));
+  const unplanned = t.filter(x => !places.some(p => Math.abs(p - x) <= CUT_MERGE_S));
+  return { cuts: t, minutes: +minutes.toFixed(2), perMin: +(t.length / minutes).toFixed(2), max, rick: t.length <= max, unplanned, ok: !unplanned.length };
 }

@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildFilm, readFormat } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
-import { coverKeys, coverFlight, cameraFaults, fit, paced, hookEnd, COVER, FLY, FRONT, FIT } from '../../styles/stick-man/tools/run/oneline-camera.mjs';
+import { coverKeys, coverFlight, cameraFaults, fit, paced, hookEnd, cutRate, COVER, FLY, FRONT, FIT } from '../../styles/stick-man/tools/run/oneline-camera.mjs';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
+import { run } from '../../kit/env.mjs';
+import os from 'node:os';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PLACE = { name: 'village bullring', words: ['bullring'], time: 'day', dark: true, practicals: [[-2, 4, 2.5]], lightAt: [3.6, 3, 1], srcR: 0.6, about: 'a village bullring' };
@@ -79,4 +81,19 @@ test('hookEnd: line 1\'s first sentence on the real take, against the format\'s 
   const F = readFormat('ricksclips').format, w = (t1, word) => ({ line: 'L01', word, t0: t1 - 0.2, t1 });
   assert.deepEqual(hookEnd([w(1, 'He'), w(4.5, 'tablecloth.'), w(7, 'Then')], 'L01', F.hook_seconds_max), { end_s: 4.5, max_s: F.hook_seconds_max, ok: true });
   assert.equal(hookEnd([w(1, 'He'), w(6, 'tablecloth.')], 'L01', F.hook_seconds_max).ok, false);
+});
+
+test('cutRate: a hard cut at a place change is planned, one inside a place fails; over rick\'s bound a minute is flagged', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cutrate-')), mp4 = path.join(dir, 'c.mp4');
+  const seg = c => ['-f', 'lavfi', '-i', `color=c=${c}:s=96x160:d=2:r=30`];
+  const r = run('ffmpeg', ['-v', 'error', '-y', ...seg('red'), ...seg('blue'), ...seg('green'), '-filter_complex', 'concat=n=3:v=1', '-pix_fmt', 'yuv420p', mp4], { capture: true });
+  assert.equal(r.status, 0, r.stderr);
+  const all = cutRate(mp4, [2]);
+  assert.deepEqual([all.cuts.length, all.unplanned.length, all.ok], [2, 1, false]);
+  assert.equal(all.rick, all.cuts.length <= all.max);
+  const planned = cutRate(mp4, [2, 4]);
+  assert.ok(planned.ok && !planned.unplanned.length);
+  assert.equal(planned.max, 1);
+  assert.equal(planned.rick, false);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
