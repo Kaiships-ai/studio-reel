@@ -79,3 +79,36 @@ test('control: oneline --take with no .mp3 stops before the film', async () => {
   assert.equal(r.exit, 2); assert.deepEqual(r.stages, []);
   assert.match(r.stderr, /--take <take\.mp3>: an existing \.mp3/);
 });
+
+test('approvedTake reads the take an approval names, in the fixture\'s words', async () => {
+  const { approvedTake } = await import('../../styles/stick-man/tools/run/voicetake.mjs');
+  const ap = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.approved.json'), 'utf8'));
+  assert.equal(approvedTake(ap), 'r2fix-b.mp3');
+  assert.equal(approvedTake({ voice: { take: 'takes/x.mp3' } }), 'x.mp3');
+  assert.equal(approvedTake({ script: 'a.json', sha256: 'f' }), null);
+});
+
+for (const [what, named, edit, err] of [
+  ['the approval names another take', 'other.mp3 (Roger, eleven_v4)', T => T, /the script's approval names the take other\.mp3/],
+  ['the take is of another script', null, T => { T.lines[2].text = T.lines[2].text.replace('red', 'blue'); return T; }, /--take: L03 reads/],
+]) test(`control: oneline --take stops at the script stage, before any vo/ file, when ${what}`, async () => {
+  const { voiceRun } = await import('./oneline-voice-run.mjs');
+  const { mp3 } = take(edit), dir = path.dirname(mp3);
+  fs.copyFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json'), path.join(dir, 'bulls-r2.json'));
+  if (named) fs.writeFileSync(path.join(dir, 'script-approved.json'), JSON.stringify({ script: 'bulls-r2.json', take: named }));
+  const r = voiceRun({ args: ['--script', path.join(dir, 'bulls-r2.json'), '--auto', '--recipe', 'none', '--take', mp3] });
+  assert.equal(r.exit, 2, r.stderr); assert.deepEqual(r.stages, ['film', 'script']);
+  assert.match(r.log.failed.error, err);
+  assert.deepEqual(Object.keys(r.vo).filter(f => f !== 'vo/script.json'), []);
+});
+
+test('oneline --take with the approved take: its approval is checked and logged', async () => {
+  const { voiceRun } = await import('./oneline-voice-run.mjs');
+  const { mp3 } = take(), dir = path.dirname(mp3);
+  fs.copyFileSync(path.join(ROOT, 'test/fixtures/voice-director/bulls-r2.json'), path.join(dir, 'bulls-r2.json'));
+  fs.writeFileSync(path.join(dir, 'script-approved.json'), JSON.stringify({ script: 'bulls-r2.json', take: 'r2fix-b.mp3 (Roger, eleven_v4), 66.64 s' }));
+  const r = voiceRun({ args: ['--script', path.join(dir, 'bulls-r2.json'), '--auto', '--recipe', 'none', '--take', mp3] });
+  assert.ok(r.stages.includes('voice'), r.stderr);
+  assert.match(r.log.take_approval, /^named by /);
+  assert.equal(voiceRun({ args: ['--take', mp3] }).log.take_approval, 'no approval names a take: not checked');
+});

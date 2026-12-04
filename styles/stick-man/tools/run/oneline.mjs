@@ -50,7 +50,7 @@ import { loadFilm } from './shotlist.mjs';
 import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } from './oneline-storyreel.mjs';
 import crypto from 'node:crypto';
 import { loadScript, approvalOf } from './scriptdirector-check.mjs';
-import { reuseTake } from './voicetake.mjs';
+import { reuseTake, takeRows, approvedTake } from './voicetake.mjs';
 import { resolveLook } from './recipe.mjs';
 import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
 
@@ -112,9 +112,17 @@ function stopOnPlacement(P, what) {
   throw new Error(`${by} world and hero layers place each line in a world beside its hero; ${what} has ${faults.length} fault(s) for them:\n  ${faults.join('\n  ')}\nname world, hero, insert and others per line, or ${flag ? `drop ${flag}` : 'run --recipe none'} for the bare build`);
 }
 const plan = stage('script', () => {
+  const P = writePlan();
+  if (A.take) {
+    takeRows(path.resolve(A.take), P.lines);
+    const ap = A.script && approvalOf(path.resolve(A.script)), named = ap && fs.existsSync(ap) ? approvedTake(JSON.parse(fs.readFileSync(ap, 'utf8'))) : null;
+    if (named && named !== path.basename(A.take)) throw new Error(`--take ${path.basename(A.take)}: the script's approval names the take ${named}`);
+    LOG.take_approval = named ? `named by ${path.relative(ROOT, ap)}` : 'no approval names a take: not checked';
+  }
+  return P;
+});
+function writePlan() {
   if (A.script) { const r = loadScript(path.resolve(A.script), { auto: !!A.auto }); if (r.error) throw new Error(r.error);
-    const ap = approvalOf(path.resolve(A.script)), named = A.take && fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, 'utf8')).voice?.take : null;
-    if (named && path.basename(named) !== path.basename(A.take)) throw new Error(`--take ${path.basename(A.take)}: the script's approval names the take ${path.basename(named)}`);
     stopOnPlacement(r.plan, 'the script'); return r.plan; }
   if (A.plan) { const P = JSON.parse(fs.readFileSync(path.resolve(A.plan), 'utf8')); stopOnPlacement(P, 'the plan'); return P; }
   const P = prompt(LINE, F, WO); fs.writeFileSync(path.join(FILM, 'review', 'oneline-prompt.txt'), P);
@@ -127,7 +135,7 @@ const plan = stage('script', () => {
     if (faults.length) throw new Error(`the plan still has faults after one repair:\n  ${faults.join('\n  ')}`);
   }
   return plan;
-});
+}
 LOG.plan = plan; save();
 if (A.stop === 'script') { LOG.stopped = 'script (asked)'; save(); console.log(`[oneline] stopped after the script, as asked: ${rel}/oneline.json`); process.exit(0); }
 if ((WO.worlds || WO.hero) && !WO.one) {
