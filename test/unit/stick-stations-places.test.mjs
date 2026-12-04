@@ -220,9 +220,11 @@ function placesRun({ places = ['ring-gate', 'ring-fence', 'plaza-de-toros'], mak
   const bin = path.join(dir, 'claude');
   fs.writeFileSync(bin, `#!/usr/bin/env node
 const fs = require('fs'), path = require('path'), brief = process.argv.at(-1);
-fs.appendFileSync(${JSON.stringify(calls)}, brief.split(' ')[1] + '\\n');
+fs.appendFileSync(${JSON.stringify(calls)}, brief.match(/Write only \\.\\/(\\S+)\\.js /)[1] + '\\n');
+fs.appendFileSync(${JSON.stringify(calls)} + '.argv', JSON.stringify({ argv: process.argv.slice(2, -1), cwd: process.cwd() }) + '\\n');
 if (${JSON.stringify(maker)} === 'exit1') { console.error('rate limited'); process.exit(1); }
-const P = JSON.parse(brief.match(/Place: (\\{.*?\\})\\. Its/)[1]), file = path.resolve(${JSON.stringify(ROOT)}, brief.match(/Write only (\\S+)\\./)[1]);
+if (${JSON.stringify(maker)} === 'nofile') { console.log('{}'); process.exit(0); }
+const P = JSON.parse(brief.match(/Place: (\\{.*?\\})\\. Its/)[1]), file = path.resolve(brief.match(/Write only (\\S+) in your folder/)[1]);
 fs.writeFileSync(file, ${JSON.stringify(SET)}.replace(${JSON.stringify(JSON.stringify(PLACE))}, JSON.stringify({ ...${JSON.stringify(PLACE)}, words: [P.what.split(',')[0].split(' of ').at(-1).replace(/ in .*/, '')], era: P.era })));
 console.log(JSON.stringify({ total_cost_usd: 1.5, usage: { input_tokens: 10, output_tokens: 5 } }));
 `, { mode: 0o755 });
@@ -239,7 +241,8 @@ console.log(JSON.stringify({ total_cost_usd: 1.5, usage: { input_tokens: 10, out
   const rendered = [];
   const go = () => runPlaces({ FILM, slug: 'bulls', plan: S, LOG: {}, save: () => {}, claude: maker === 'missing' ? path.join(dir, 'no-such-claude') : bin, fetcher, setsDir: sets,
     rows: () => [...kitRows(), ...made], dailies: s => rendered.push(s), station });
-  return { go, S, sets, rendered, asked: () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : []) };
+  return { go, S, sets, rendered, FILM, asked: () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : []),
+    argv: () => (fs.existsSync(calls + '.argv') ? fs.readFileSync(calls + '.argv', 'utf8').trim().split('\n').map(l => JSON.parse(l)) : []) };
 }
 
 test('the place step builds a missing set, accepts it, reuses it for the next place that names it, and builds apart the one it does not', async () => {
@@ -270,4 +273,35 @@ test('a set file a stopped run left is reused only when it is made for this plac
     const [x] = await R.go();
     assert.equal(R.asked().length, 1, JSON.stringify(place)); assert.equal(x.reused, undefined);
   }
+});
+
+test('the set maker is locked: no shell, no web, no machine settings, its own folder, one file, once a place', async () => {
+  const R = placesRun(), rows = await R.go(), runs = R.argv();
+  assert.equal(runs.length, 2);
+  for (const [k, { argv, cwd }] of runs.entries()) {
+    const slug = rows[[0, 2][k]].set, flag = f => argv[argv.indexOf(f) + 1];
+    assert.ok(!argv.includes('bypassPermissions') && !argv.includes('--dangerously-skip-permissions'), argv.join(' '));
+    assert.equal(flag('--permission-mode'), 'dontAsk');
+    assert.equal(flag('--tools'), 'Read,Glob,Grep,Edit,Write');
+    assert.equal(flag('--allowedTools'), `Read(/${ROOT}/**),Edit(./${slug}.js),Write(./${slug}.js)`);
+    assert.ok(flag('--allowedTools').split(',').every(t => /\(.+\)$/.test(t)), 'every allow names a path: a bare Read, Glob or Grep reads the whole disk');
+    assert.equal(flag('--setting-sources'), '');
+    assert.equal(flag('--disallowedTools'), `Read(/${ROOT}/**/.env*)`, 'no .env under the repo is readable');
+    assert.ok(argv.includes('--strict-mcp-config') && argv.includes('--disable-slash-commands'));
+    assert.equal(fs.realpathSync(cwd), fs.realpathSync(path.join(R.FILM, 'stations', 'maker', slug)), 'its cwd is its own folder in the film, never the repo');
+    assert.ok(fs.existsSync(path.join(R.sets, `${slug}.js`)), 'the place step copied the one file into the kit');
+  }
+});
+
+test('control: a maker that writes no file in its folder stops the place', async () => {
+  const R = placesRun({ maker: 'nofile' });
+  await assert.rejects(R.go(), /place ring-gate: the set maker wrote no .*stations\/maker\/.*\.js/);
+});
+
+test('the maker runs at most once a place in a run: the same place listed twice is made once, then found', async () => {
+  const R = placesRun({ places: ['ring-gate'] });
+  R.S.places.push({ ...R.S.places[0] });
+  const rows = await R.go();
+  assert.deepEqual(rows.map(r => r.how), ['made', 'have']);
+  assert.equal(R.asked().length, 1);
 });

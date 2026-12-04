@@ -24,6 +24,12 @@ export function placesBible(plan) {
 /** the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel */
 export const placesBoard = (plan, slug) => ({ film: slug, shots: plan.lines.map(l => ({ id: l.id, kind: 'shot', size: l.size || 'WS', set: plan.places.find(p => p.id === l.world).what, props: [], panels: [`refs/${l.world}_m.jpg`] })) });
 
+/** the set maker's argv: no shell, no web, no settings or hooks of this machine; it reads only the repo, none of its .env files, and may write only
+ *  its one file, `jailed`, inside its own folder (its cwd), which the place step then copies into the kit */
+export const makerArgs = (jailed, brief) => ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json',
+  '--tools', 'Read,Glob,Grep,Edit,Write', '--permission-mode', 'dontAsk', '--allowedTools', `Read(/${ROOT}/**),Edit(./${path.basename(jailed)}),Write(./${path.basename(jailed)})`,
+  '--disallowedTools', `Read(/${ROOT}/**/.env*)`, '--add-dir', ROOT, '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', brief];
+
 function makerFault(m, bin, cap) {
   if (m.error?.code === 'ENOENT') return `the set maker "${bin}" is not installed or not on PATH (spawn ${bin} ENOENT)`;
   if (m.error?.code === 'ETIMEDOUT' || m.signal) return `the set was not made within its ${cap} min cap`;
@@ -73,12 +79,15 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     const time = plan.lines.filter(l => l.world === p.id).every(l => l.time === 'night') ? 'night' : 'day';
     const leftOnContract = fs.existsSync(file) && !PL.setFaults(file).length ? PL.readPlace(file) : null;
     const kept = !!leftOnContract && PL.placeFits(p, { id: rel(file), phrases: leftOnContract.words, time: leftOnContract.time, era: 'era' in leftOnContract ? PL.placeEra(leftOnContract.era) : null }).ok;
-    const brief = `/make-prop places/${s} ${p.what}. A SET for a script's place, not a prop: follow the skill's section "A set for a place". Write only ${rel(file)}. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${rel(path.join(FILM, 'order.json'))}; the reference photo of the real place is ${rel(ref)}. Done when node ${ST}/places.mjs check ${s} says PASS and node styles/stick-man/tools/run/setdailies.mjs ${s} --out ${rel(D)} renders stills that read as the place. Cap ${cap} min. Never loosen a limit.`;
-    const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, ['-p', '--model', 'opus', '--effort', 'medium', '--output-format', 'json', '--permission-mode', 'bypassPermissions', brief], { cwd: ROOT, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
+    const jail = path.join(FILM, 'stations', 'maker', s), jailed = path.join(jail, `${s}.js`);
+    const brief = `Make a SET for a script's place, not a prop: read ${path.join(ROOT, '.claude/skills/make-prop/SKILL.md')} (its section "A set for a place") and the kit code it names under ${ROOT}. Write only ./${s}.js in your folder (it becomes ${rel(file)}); you have no shell, so the place step checks it with ${ST}/places.mjs setFaults, renders it and runs station 5 after you. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${path.join(FILM, 'order.json')}; the reference photo of the real place is ${ref}. Cap ${cap} min. Never loosen a limit.`;
+    if (!kept) { fs.rmSync(jail, { recursive: true, force: true }); fs.mkdirSync(jail, { recursive: true }); }
+    const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, makerArgs(jailed, brief), { cwd: jail, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
     if (kept) r.reused = rel(file);
     try { const J = JSON.parse(m.stdout), u = J.usage || {}; r.usd = +(J.total_cost_usd || 0).toFixed(4); r.tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); } catch { /* killed: no usage */ }
     r.make_s = +((Date.now() - t) / 1000).toFixed(1); save();
     const mf = makerFault(m, claude, cap); if (mf) stop(mf);
+    if (!kept) { if (!fs.existsSync(jailed)) stop(`the set maker wrote no ${rel(jailed)}`); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.copyFileSync(jailed, file); }
     const F = PL.setFaults(file); if (F.length) stop(`${rel(file)} breaks the set contract: ${F.join('; ')}`);
     await render(s, D);
     const sp = run('spec.mjs', [rel(FILM), '--only', line.id], 120000);

@@ -1,0 +1,18 @@
+{
+ "comments": "9a415efba9f2accb",
+ "by": "pstack:comment-sicko",
+ "session": "comment-sicko-9a415efba9f2accb-b0-maker",
+ "findings": [],
+ "keep": [
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "the set maker's argv: no shell, no web, no settings or hooks of this machine; it reads only the repo, none of its .env files, and may write only",
+   "why": "States the sandbox that the opaque Claude Code CLI flags form; checked against `claude --help`. --tools lists no Bash or WebFetch. --setting-sources '' loads no user, project or local settings and so none of their hooks. Under dontAsk, the only read allow is Read(//<ROOT>/**), and Read rules also govern Glob and Grep. Read(//<ROOT>/**/.env*) denies every .env file. The read and deny claims rest on the real haiku run the builder reported (repo .env and films/.env.local denied, ~/.ssh and a file outside denied, Grep did not see the .env files); this review did not repeat it."
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-places.mjs",
+   "text": "its one file, `jailed`, inside its own folder (its cwd), which the place step then copies into the kit",
+   "why": "In Claude Code permission rules, Edit(./x) and Write(./x) are relative to the working directory. With dontAsk, that makes the jail folder (spawned as cwd) the only place the maker can write; the haiku run confirmed it writes only ./x.js. This is a vendor rule the argv does not show."
+  }
+ ]
+}
