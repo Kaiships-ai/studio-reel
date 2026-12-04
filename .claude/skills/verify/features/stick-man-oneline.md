@@ -41,6 +41,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   (`hands: 2`: between both, else the right; `kit/cast/hold.js` makes any pantry prop a hand prop, a flat one gripped by its top
   edge); a prop over `HOLD_MAX` stays on the floor and the gate warns. A hero held in a place is held from the act's first key
   and off the floor for every line there; a charge at it goes through it (`HELD_AT`).
+  Cloth: a hero whose catalog entry has `cloth` (the bulls tablecloth, capote, muleta) held in two hands hangs from both hands as
+  a verlet cloth with folds (`kit/fx/heldcloth.js` `heldCloth`, `CLOTH`), and the line cuts to an insert on it around the word
+  (`INSERT_F`, `INSERT_CAM`), unless an animal in that line comes at the holder.
   Layer off, the build is main's byte for byte.
 - Lip sync (the `acting` layer, `talkBeats`): each voiced line gets a `talk` beat per speaker. The narrator's words are the lead's;
   a character's part (`parts[].who`) goes to the act's person of that name, else its first other person, else the lead (the

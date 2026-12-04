@@ -177,22 +177,40 @@ test('key poses per verb: anticipation before the word against the move, the ove
 });
 
 test('a hold: the hero leaves the floor and rides between both hands, keyed until the act ends; too big a prop for one hand is not held and warns', () => {
-  const S = bulls(), l = S.lines[4], w = wordOf(l, 1), kind = 'pantry_bulls_muleta';
-  l.hero = 'bulls/muleta';
+  const S = bulls(), l = S.lines[4], w = wordOf(l, 1), kind = 'pantry_misc_cardboard_boxes';
+  l.hero = 'misc/cardboard-boxes';
   l.stage = [{ who: 'lead', verb: 'wave', target: 'left', word: w, with: 'hero', hands: 2 }];
   assert.deepEqual(stageFaults(S), []);
   const B = buildFilm(structuredClone(S), wordsOf(S), 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l.id));
-  assert.equal(B.staging.find(r => r.line === l.id).hold, 'bulls/muleta');
+  assert.equal(B.staging.find(r => r.line === l.id).hold, 'misc/cardboard-boxes');
   assert.ok(A.anim.you.some(k => k.props?.B === kind));
-  assert.ok(!(A.setOpts.heroes || []).some(h => h[0] === 'bulls/muleta'), 'off the floor');
-  assert.match(B.files['reel.js'] + (B.files['reel2.js'] || ''), /await holdable\(\["bulls\/muleta"\]\)/);
+  assert.ok(!(A.setOpts.heroes || []).some(h => h[0] === 'misc/cardboard-boxes'), 'off the floor');
+  assert.match(B.files['reel.js'] + (B.files['reel2.js'] || ''), /await holdable\(\["misc\/cardboard-boxes"\]\)/);
   assert.deepEqual(stageGate(B.data, B.staging).warnings.filter(x => /held/.test(x)), []);
   const T = structuredClone(S); T.lines[4].stage[0].hands = 1;
   const C = buildFilm(T, wordsOf(T), 'b', 30, LAYERS);
   assert.ok(!C.data.flatMap(d => d.anim.you || []).some(k => k.props));
-  assert.ok(C.data.find(d => d.lines.includes(l.id)).setOpts.heroes.some(h => h[0] === 'bulls/muleta'), 'not held: it stays where it was');
-  assert.match(stageGate(C.data, C.staging).warnings.join('\n'), /not held, bulls\/muleta is 0.92 m, over 0.7 m for one hand/);
+  assert.ok(C.data.find(d => d.lines.includes(l.id)).setOpts.heroes.some(h => h[0] === 'misc/cardboard-boxes'), 'not held: it stays where it was');
+  assert.match(stageGate(C.data, C.staging).warnings.join('\n'), /not held, misc\/cardboard-boxes is 0.8 m, over 0.7 m for one hand/);
   for (const bad of [{ with: 'cup' }, { with: 'hero', hands: 3 }]) { const U = structuredClone(S); Object.assign(U.lines[4].stage[0], bad); assert.ok(stageFaults(U).length, JSON.stringify(bad)); }
+});
+
+test('a cloth hero held in two hands hangs from both hands as a simulated cloth, and the line cuts to an insert on it around its word', () => {
+  const S = bulls(), l = S.lines[4], w = wordOf(l, 8);
+  l.hero = 'bulls/muleta';
+  l.stage = [{ who: 'lead', verb: 'wave', target: 'left', word: w, with: 'hero', hands: 2 }];
+  const words = wordsOf(S), B = buildFilm(structuredClone(S), words, 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l.id)), [f] = actionFrames(l, words, 0);
+  assert.ok(A.anim.you.some(k => k.props?.L === 'clothmk_you_l' && k.props?.R === 'clothmk_you_r'));
+  assert.deepEqual(A.make.cloth_you, { kind: 'heldCloth', who: 'you', prop: 'bulls/muleta', from: A.frames[0], to: A.frames[1] });
+  assert.match(B.files['reel.js'] + (B.files['reel2.js'] || ''), /kit\/fx\/heldcloth\.js/);
+  const ins = A.direct.filter(e => e.at.f >= f + 2 && e.at.f <= f + 30).map(e => e.cam);
+  assert.ok(ins.length && ins.every(c => c.lens === 30 && c.pos[2] < 1), 'the insert holds through the swing');
+  const T = structuredClone(S); T.lines[4].stage[0].hands = 1; T.lines[4].hero = 'bulls/muleta';
+  const C = buildFilm(T, wordsOf(T), 'b', 30, LAYERS);
+  assert.ok(!Object.keys(C.data.find(d => d.lines.includes(l.id)).make).some(k => k.startsWith('cloth_')), 'one hand: no cloth, no insert');
+  const U = structuredClone(S); U.lines[4].stage.push({ who: 'bull', verb: 'charge', target: 'lead', word: wordOf(l, 10) });
+  const D = buildFilm(U, wordsOf(U), 'b', 30, LAYERS), E = D.data.find(d => d.lines.includes(l.id));
+  assert.ok(E.make.cloth_you && !E.direct.some(e => e.at.f >= f + 2 && e.at.f <= f + 30 && e.cam.lens === 30 && e.cam.pos[2] < 1), 'an animal charging the holder: no insert, it would fill the lens');
 });
 
 test('a held prop is gripped at its middle, a flat one (a cloth, a banner) by its top edge so it hangs below the hands', async () => {

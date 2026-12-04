@@ -2,6 +2,7 @@ import { project } from '../gates/lib/pictures.mjs';
 import { pathAt } from '#kit/fx/creature-path.js';
 import { poseKeys, POSE_SETS } from './oneline-poses.mjs';
 import { heldKind } from '#kit/cast/hold.js';
+import { markKind } from '#kit/fx/heldcloth-marks.js';
 
 export const VERBS = {
   wave: 'swing a cloth or an arm toward a side or at someone',
@@ -115,7 +116,7 @@ export function spotOf(t, { at, other, hero, beasts }) {
 }
 
 export function blockLine(l, frames, [a, b], ctx) {
-  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
+  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false, heroCloth = false } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
   let lead = at.slice(), moved = null;
   const put = (id, k) => (keys[id] ||= []).push(k);
   (l.stage || []).forEach((s, i) => {
@@ -141,6 +142,7 @@ export function blockLine(l, frames, [a, b], ctx) {
     if (s.with === 'hero' && heroName && me) {
       const two = s.hands === 2, big = Math.max(...(heroSize || [0]));
       if (big > HOLD_MAX[two ? 2 : 1]) row.hold_skipped = `${heroName} is ${big} m, over ${HOLD_MAX[two ? 2 : 1]} m for ${two ? 'two hands' : 'one hand'}`;
+      else if (two && heroCloth) { props = { L: markKind(id, 'l'), R: markKind(id, 'r') }; row.hold = heroName; held.push({ name: heroName, who: id, props, cloth: true, f, pos: me.slice(), side: (tgt && me ? Math.sign(tgt[0] - me[0]) : s.target === 'left' ? -1 : 1) || 1 }); }
       else { props = { [two ? 'B' : 'R']: heldKind(heroName) }; row.hold = heroName; held.push({ name: heroName, who: id, props }); }
     }
     const f0 = Math.max(a, f - H.lead), k = { f: f0, clip: H.clip, body: 'adult', takeover: 6, ...(H.expr ? { expr: H.expr } : {}), ...(H.snap ? { ease: 'snap' } : {}) };
@@ -156,7 +158,7 @@ export function blockLine(l, frames, [a, b], ctx) {
     }
     if (tgt) (k.to ? points : near).push(tgt);
     const sideOf = tgt && me ? Math.sign(tgt[0] - me[0]) || 1 : s.target === 'left' ? -1 : 1;
-    const ks = me && !k.to && POSE_SETS[s.verb] ? poseKeys(s.verb, f, { pos: me, yaw: k.yaw ?? 0, side: sideOf, two: props?.B != null, props, expr: H.expr, a, b }) : null;
+    const ks = me && !k.to && POSE_SETS[s.verb] ? poseKeys(s.verb, f, { pos: me, yaw: k.yaw ?? 0, side: sideOf, two: !!props && s.hands === 2, props, expr: H.expr, a, b }) : null;
     if (ks) { for (const q of ks) put(id, q); rows.push({ ...row, id, span: [ks[0].f, ks.at(-1).f] }); return; }
     if (props) k.props = props;
     put(id, k);

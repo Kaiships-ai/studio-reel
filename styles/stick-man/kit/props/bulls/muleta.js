@@ -74,6 +74,7 @@ function ferrule() {
   });
 }
 
+export const muletaCloth = { w: 0.9, h: 0.6, sag: 0.04, folds: 0.02, materials: () => [painted('bulls:muleta', serge, { rough: 0.9, side: THREE.DoubleSide, relief: 0.6 })] };
 export function muleta(g) {
   const front = painted('bulls:muleta', serge, { rough: 0.9, side: THREE.DoubleSide, relief: 0.6 });
   const wood = flat('bulls:muleta-wood', WOOD), metal = flat('bulls:muleta-ferrule', FERRULE);
