@@ -24,7 +24,7 @@ import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 import { lineCues, whipCues } from './oneline-sfx.mjs';
-import { actionFrames, blockLine, stageCam, stageFaults, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS } from './oneline-staging.mjs';
+import { actionFrames, blockLine, stageCam, stageFaults, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR } from './oneline-staging.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -419,9 +419,10 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,
       show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
-      lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...extras(A).cast },
+      lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...worn(extras(A).cast) },
       anim: swapped(withStage(A, { you: an, ...extras(A).anim }, extras(A).cast)), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...[whips.get(A.frames[0])].filter(Boolean)], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])), ...beastsOf(A) }, direct: cams(A) };
   };
+  const worn = cast => WORN && cast.p1 ? { ...cast, p1: { ...cast.p1, spec: WORN } } : cast;
   const withStage = (A, anims, cast) => { const K = stageKeys[A.state]; if (!K) return anims;
     const out = { ...anims };
     if (K.p1 && out.p1) out.p1 = [...out.p1, ...K.p1.map(k => ({ ...k, pos: cast.p1.at, ...(k.to ? {} : { yaw: k.yaw || cast.p1.yaw }) }))].sort((p, q) => p.f - q.f);
@@ -431,8 +432,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const talkOf = A => plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => talkBeats(l, words, Object.keys(extras(A).cast)));
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
-  const beasts = Object.values(ws).some(w => Object.keys(w.beasts || {}).length);
-  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}${beasts ? "import '/styles/stick-man/kit/fx/creature.js';\n" : ''}`;
+  const beasts = Object.values(ws).some(w => Object.keys(w.beasts || {}).length), WORN = ST && !RL && WEAR[plan.wear] ? WEAR[plan.wear].spec : null;
+  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}${beasts ? "import '/styles/stick-man/kit/fx/creature.js';\n" : ''}${WORN ? "import '/styles/stick-man/kit/cast/rolewear.js';\n" : ''}`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
   const extras = A => { if (HL) return withCrowd(A, reactors(A)); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
     for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: sp(id, others[k % others.length]), at: [x, y], yaw, expr: 'neutral' };

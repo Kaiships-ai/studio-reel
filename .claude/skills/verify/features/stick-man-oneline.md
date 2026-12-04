@@ -29,6 +29,10 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   quadruped) walks, runs or charges a path that stays inside the act, head down on a charge. A line whose action reaches past the
   lead gets a `stage` view that frames the actors and targets together. `stageGate` warns (never stops) when an action is out
   of the shot camera's view on its word or for most of its frames, or covers the frame; rows in `oneline.json` `staging`.
+  Casting: the bull's body is the kit's toon bull (`kit/cast/animals.js` `toonBull`: hump, curved horns, nose ring, a walk and
+  a gallop leg cycle, head down and a snort on a charge, stretch on the run); other animals stand in until they have a body. The
+  staging call also names the other person's `wear` (`WEAR`: farmer, police, scientist, or none); the stage layer dresses `p1` in
+  that role's spec (`kit/cast/rolewear.js` `FARMER`: straw hat, denim bib, red kerchief).
   Layer off, the build is main's byte for byte.
 - Lip sync (the `acting` layer, `talkBeats`): each voiced line gets a `talk` beat per speaker. The narrator's words are the lead's;
   a character's part (`parts[].who`) goes to the act's person of that name, else its first other person, else the lead (the

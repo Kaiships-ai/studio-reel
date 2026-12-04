@@ -3,8 +3,9 @@ import { MAKE } from '#engine/verbs_fx.js';
 import { toon } from '#engine/look.js';
 import { solid } from '#engine/cast.js';
 import { pathAt, headingAt, speedAt, travelled } from './creature-path.js';
+import { toonBull } from '#kit/cast/animals.js';
 
-export const BODIES = {};
+export const BODIES = { bull: toonBull };
 
 const SIZE = { bull: [2.3, 1.5, [0.32, 0.25, 0.22]], cow: [2.2, 1.4, [0.85, 0.82, 0.76]], horse: [2.4, 1.7, [0.48, 0.32, 0.2]], dog: [0.9, 0.6, [0.7, 0.55, 0.36]] };
 
@@ -46,6 +47,8 @@ MAKE.creature = (stage, o, ctx) => {
     for (const [a, b] of o.charge || []) down = Math.max(down, Math.min(1, Math.max(0, (f - a + 8) / 8)) * Math.min(1, Math.max(0, (b + 10 - f) / 10)));
     R.neck.rotation.x = 0.08 + 0.45 * down;
     if (R.tail) R.tail.rotation.x = 0.2 + 0.6 * run;
-    R.update?.(f, { run, mov, ph, down });
+    let snort = 0;
+    for (const [a] of o.charge || []) { const d = f - a + 10; if (d >= 0 && d < 14) snort = Math.sin(Math.PI * d / 14); }
+    R.update?.(f, { run, mov, ph, down, snort });
   } };
 };
