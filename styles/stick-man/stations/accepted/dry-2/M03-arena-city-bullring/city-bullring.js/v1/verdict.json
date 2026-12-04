@@ -1,0 +1,192 @@
+{
+ "v": 2,
+ "id": "accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1",
+ "state": "PASS",
+ "film": "dry-2",
+ "sheet": "M03-arena-city-bullring",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/spec.json",
+  "sha256": "4344ae798fca8fa3e5a6266dd949c2908d939149ccd6b40b5878b9302c150081"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/asset/city-bullring.js",
+  "sha256": "e36463a0369d4d336855d54ff495d22784bf870f12a7318127e2f4c5455e4ab3",
+  "set": "city-bullring"
+ },
+ "source": {
+  "file": "styles/stick-man/kit/sets/places/city-bullring.js",
+  "sha256": "e36463a0369d4d336855d54ff495d22784bf870f12a7318127e2f4c5455e4ab3"
+ },
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/frame.jpg",
+  "sha256": "0939c956a79c4c2fc5a8526c4eb769e9c60afa6c59bb87a57fd9ef5b04a5dae9"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/dailies/close.jpg",
+   "sha256": "0939c956a79c4c2fc5a8526c4eb769e9c60afa6c59bb87a57fd9ef5b04a5dae9"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/dailies/still-1.jpg",
+   "sha256": "0939c956a79c4c2fc5a8526c4eb769e9c60afa6c59bb87a57fd9ef5b04a5dae9"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/dailies/still-2.jpg",
+   "sha256": "1bd9be93d08dbf2fa73bfc81974cb0141a6e715b6706e94671d05ca4e45c6e62"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/dailies/still-3.jpg",
+   "sha256": "4ae16ea8fef5c9d3e0fd613045a1736f16fc87fcc3a79c7a42fc00bf82837f31"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/dailies/strip.jpg",
+   "sha256": "3b68edcd8bef4ac529a3c66716edd6a75dd8f5ccdbc0724a74b713c3f0b22d9f"
+  }
+ ],
+ "doctor": null,
+ "requests": {
+  "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/requests.json",
+  "sha256": "d9739a59f1bea5f846a2541225d5bc5dae9086da1785126ebe1f281cdf5cc9ea"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/refs/plaza-de-toros_m.jpg",
+   "sha256": "12eefa3639984ad4d17d86fe0b480be75576de2d90626b5546263b1a8cb036f0"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/refs/plaza-de-toros_m.jpg",
+   "sha256": "12eefa3639984ad4d17d86fe0b480be75576de2d90626b5546263b1a8cb036f0"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/refs/plaza-de-toros_m.jpg",
+   "sha256": "12eefa3639984ad4d17d86fe0b480be75576de2d90626b5546263b1a8cb036f0"
+  }
+ ],
+ "gltf": null,
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "e36463a0369d4d336855d54ff495d22784bf870f12a7318127e2f4c5455e4ab3",
+    "source": "styles/stick-man/kit/sets/places/city-bullring.js",
+    "author": null,
+    "props": [],
+    "from": "measured: 1 requests while the set was built alone (setdailies.mjs probeSet), and its text (places.mjs setFaults)"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "N/A",
+   "value": null,
+   "want": "a set need has no real height; its scale is judged in the style frame"
+  },
+  {
+   "name": "budget",
+   "state": "N/A",
+   "value": null,
+   "want": "a set has no load budget"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "films/dry-2/stations/dailies/set-city-bullring/still-1.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:4ee06e56-a948-4e3a-8131-13b839908485",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a circular bullring: sand floor, red wooden barrier wall (burladero/fence), tiered stands with spectators, arched upper gallery. R shows only a bull and matador on sand, but the film holds the arena itself. A viewer would call X a bullring arena.",
+    "colour": "X is dominated by warm sandy orange/tan floor and stands with red barrier walls and ochre arches. R shows tan/beige sand as the main ground colour. Same warm sand family.",
+    "pattern": "Main features of a bullring: sand ring floor, red barrier fence, and tiered seating with crowd. All are present in X, with painted ring lines on the sand and an arched gallery above.",
+    "size": "In W the stick figure (about 1.75 m) stands in the ring beside the barrier, which is roughly figure-height or a bit taller, and the stands and gallery tower far above. The arena reads as full-scale, stadium-sized, as a real bullring.",
+    "era": "The arena has classic arched brick architecture, sand, wooden barriers and spectators in everyday clothes and hats. Nothing anachronistic; bullrings are timeless and fit modern."
+   },
+   "refSha256": "12eefa3639984ad4d17d86fe0b480be75576de2d90626b5546263b1a8cb036f0",
+   "frameSha256": "0939c956a79c4c2fc5a8526c4eb769e9c60afa6c59bb87a57fd9ef5b04a5dae9",
+   "wideSha256": "3b68edcd8bef4ac529a3c66716edd6a75dd8f5ccdbc0724a74b713c3f0b22d9f"
+  },
+  {
+   "judge": "sonnet:126e5a88-f2f2-4cd2-ad4a-c5d92a96de05",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a circular bullring: sand arena floor, red wooden barrera fence with a ledge, tiered stands with many spectators, arched upper gallery, and a central aisle stairway. A viewer would call this a bullring arena. R shows only a sand ring with a bull and matador, which is consistent with the same kind of place.",
+    "colour": "R is dominated by pale tan/beige sand. X's arena floor is warmer golden-orange sand, with an ochre/orange stand and red barrera. These are in the same sand/tan-yellow family, so the main colour matches.",
+    "pattern": "The main features of a bullring in R are the sandy ring floor and the surrounding arena. X has the sand floor with painted ring lines, the red barrera fence, and the tiered stands, so the main features are present in a simplified form.",
+    "size": "In W the stick figure (1.75 m) stands in the arena. The barrera is roughly chest height and slightly higher than the figure's waist, the stands rise well above, and the arena floor extends far around. This is consistent with a real, large bullring, and the sand ring in R is similarly large relative to the bull and matador.",
+    "era": "The arena has arches, stands, a red wooden barrera and spectators in ordinary hats. There are no anachronistic items, and a traditional bullring fits modern times."
+   },
+   "refSha256": "12eefa3639984ad4d17d86fe0b480be75576de2d90626b5546263b1a8cb036f0",
+   "frameSha256": "0939c956a79c4c2fc5a8526c4eb769e9c60afa6c59bb87a57fd9ef5b04a5dae9",
+   "wideSha256": "3b68edcd8bef4ac529a3c66716edd6a75dd8f5ccdbc0724a74b713c3f0b22d9f"
+  },
+  {
+   "judge": "sonnet:6c0968c4-62ee-4480-bed4-588e58637d1e",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a circular bullring: sand arena floor, red wooden barrier wall (burladero/fence), tiered stands with many small spectators, arched arcade at top, central stairway. Same kind of place as the sandy bullring in R.",
+    "colour": "R shows a sandy beige/tan arena floor. X has a warm golden-orange sand floor with red barrier and ochre/orange stands. Sand tan/orange family matches, with red barrier consistent with the red cape/bullring theme.",
+    "pattern": "Main features of a bullring: sand ring floor, surrounding barrier wall, tiered spectator stands. All are present in X, along with a ring line painted on the sand and arched upper gallery.",
+    "size": "In W the stick figure (1.75 m) stands in the ring with the barrier wall coming up to roughly its chest/shoulder height, and the stands rise far above, a full arena scale. The ring appears large and bullring-sized, consistent with a real big-city bullring.",
+    "era": "Brick arcade, wooden barrier and sand ring with spectators in casual hats and clothes; nothing anachronistic. Fits modern."
+   },
+   "refSha256": "12eefa3639984ad4d17d86fe0b480be75576de2d90626b5546263b1a8cb036f0",
+   "frameSha256": "0939c956a79c4c2fc5a8526c4eb769e9c60afa6c59bb87a57fd9ef5b04a5dae9",
+   "wideSha256": "3b68edcd8bef4ac529a3c66716edd6a75dd8f5ccdbc0724a74b713c3f0b22d9f"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-04T10:50:28.241Z"
+}

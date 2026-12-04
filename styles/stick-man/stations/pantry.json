@@ -157,6 +157,16 @@
    "sha256": "8fcdb142cdf936d608c0e8b86f87c9b6584c9c2a8b326c722e6736a115d98179",
    "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/asset/muleta.built.json",
    "import": "pending"
+  },
+  {
+   "id": "accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1",
+   "name": "the arena of a big city bullring",
+   "cat": "set",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/verdict.json",
+   "sha256": "7f9319bbd37627b435ec21597ef88981014825ccf14abcd302b527bb3cee0988",
+   "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/asset/city-bullring.js",
+   "import": "pending"
   }
  ]
 }
