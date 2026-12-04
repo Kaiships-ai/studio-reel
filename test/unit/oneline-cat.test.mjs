@@ -129,3 +129,11 @@ test('a home with no cat also puts its small hero on its own furniture, so the d
   assert.ok(kitchen(B).setOpts.heroes.some(h => h[0] === 'kitchen-home/table'));
   assert.deepEqual(dressFaults(B.data, S), []);
 });
+
+test('a plan placed by world with no day or night builds its story reel: oneline builds the story reel and the film with the same layers', () => {
+  const S = cats(); for (const l of S.lines) delete l.time; const words = wordsOf(S);
+  assert.throws(() => buildFilm(structuredClone(S), words, 'cats'), /reading 'lines'/, 'control: the bare street build acts by day and night');
+  assert.ok(buildFilm(structuredClone(S), words, 'cats', 30, LAYERS, { captions: 'word' }).files['reel.js']);
+  const calls = [...fs.readFileSync(path.join(ROOT, 'styles/stick-man/tools/run/oneline.mjs'), 'utf8').matchAll(/buildFilm\(([^)]*)\)/g)].map(m => m[1]);
+  assert.equal(calls.length, 1); assert.match(calls[0], /^plan, words, slug, 30, TPL, /);
+});

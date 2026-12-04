@@ -211,10 +211,12 @@ function kokoro(lines) {
 
 // ---- story reel (station 3): the shot list cut to the real voice, checked before anything is built or rendered
 let words, SB;
+const film = () => buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null, captions: F.caption_mode || null });
 const storyReel = name => stage(name, () => {
   words = JSON.parse(fs.readFileSync(path.join(FILM, 'vo/words.json'), 'utf8'));
-  SB = { ...buildFilm(plan, words, slug).storyboard, ...shotList(plan, words, F) };
-  for (const [f, t] of Object.entries(buildFilm(plan, words, slug).files)) fs.writeFileSync(path.join(FILM, f), t);   // the panels' page reads them
+  const S = film();
+  SB = { ...S.storyboard, ...shotList(plan, words, F) };
+  for (const [f, t] of Object.entries(S.files)) fs.writeFileSync(path.join(FILM, f), t);
   fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify(SB, null, 1) + '\n');
   fs.mkdirSync(path.join(FILM, 'review', 'panels'), { recursive: true });
   node([path.join(ROOT, 'styles/stick-man/tools/render/shot.mjs'), '--film', rel, '--frames', SB.shots.map(s => s.panel_f).join(','), '--out', path.join(FILM, 'review/panels/p_%d.jpg'), '--w', '270', '--h', '480'], 300000);
@@ -264,7 +266,7 @@ if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.place
   if (LOG.crew.skipped) console.warn(`[oneline] crew: no crowd or dress at ${LOG.crew.skipped.join(', ')}: ${LOG.crew.why}`); }); }
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
-  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null, captions: F.caption_mode || null });
+  const B = film();
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
   fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify({ ...B.storyboard, scenes: SB.scenes, shots: SB.shots }, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
