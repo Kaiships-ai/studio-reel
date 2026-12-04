@@ -179,9 +179,7 @@ export function placeFits(place, row) {
 }
 // a part a place names, by the words a set's about uses for what it shows ("the fence of a bullring": its barrier, its boards)
 export const PART_WORDS = { fence: ['barrier', 'board'], stand: ['tier', 'seat'], middle: ['arena', 'sand'], floor: ['sand'] };
-/** the part of a place a description names ("the sand floor of a village bullring" -> sand floor), or null for the whole place */
 export function partOf(what) { const [h, of] = parse(what); return of?.by === 'of' && of.det ? h.words : null; }
-/** whether a built set shows a part: the part its own about names, or a word of the part (or its PART_WORDS) in its about */
 export function showsPart(row, part) {
   if (row.kind !== 'built' || !row.place?.about) return true;
   const own = partOf(row.place.about), words = new Set(String(row.place.about).toLowerCase().split(/[^a-z]+/).filter(Boolean).map(singular));
@@ -190,7 +188,7 @@ export function showsPart(row, part) {
 }
 /** one place against the pantry's sets -> the set it stands in, or { kind: 'build' } with why. A set made for one part of a
  *  place (a bullring's gate facade) stands in for another part only when it shows it; else the set of the same kind of place
- *  (its head noun, era and hour) that shows that part stands in, its size qualifier aside (the hand slice's D1: the arena for the sand) */
+ *  (its head noun, era and hour) that shows that part stands in, its size qualifier aside */
 export function resolvePlace(place, rows) {
   const R = resolveNamed(place, rows), part = partOf(place.what);
   if (R.kind !== 'built' || !part) return R;

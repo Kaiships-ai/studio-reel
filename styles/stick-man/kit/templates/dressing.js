@@ -31,15 +31,14 @@ export const DENSE = {
 // from the boundary to the piece's centre (< 0: just behind it); `over` stands above every head, so only the action keeps it off
 export const PLACE_DRESS = [
   { words: ['bullring', 'bull ring', 'plaza de toros'], against: [
-    { n: 'piece:bales', dx: -2.7, inset: 0.45, yaw: 2 },     // straw bales at the frame's left edge, away from the action line
-    { n: 'piece:water-bucket', dx: 3.3, inset: 0.4, yaw: 0 },      // the water bucket where the crowd pan ends
-    { n: 'piece:flag', dx: -0.6, inset: -0.15, yaw: 0, over: true },   // the place tag behind the lead, the cloth above the heads
+    { n: 'piece:bales', dx: -2.7, inset: 0.45, yaw: 2 },
+    { n: 'piece:water-bucket', dx: 3.3, inset: 0.4, yaw: 0 },
+    { n: 'piece:flag', dx: -0.6, inset: -0.15, yaw: 0, over: true },
   ] },
 ];
 const has = (text, w) => new RegExp(`\\b${w}\\b`, 'i').test(text);
 /** the PLACE_DRESS row of a place: its set's words or its description name one of the row's words */
 export const placeDressOf = (words = [], what = '') => PLACE_DRESS.find(r => r.words.some(w => [...words, what].some(t => has(String(t), w)))) || null;
-/** every dressing id that belongs to a place: its kit world's scatter and its PLACE_DRESS pieces */
 export function belongsTo({ world = null, words = [], what = '' } = {}) {
   const D = DENSE[world], R = placeDressOf(words, what);
   return new Set([...(D ? [...D.fore, ...D.mid, ...D.back] : []), ...(R ? R.against.map(a => a.n) : [])]);

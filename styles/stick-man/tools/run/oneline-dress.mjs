@@ -7,7 +7,6 @@ import { heroOf, STAND } from './oneline-plan.mjs';
 
 export const COVER = { share: 0.25 };
 
-/** every dressing id in a built film's acts against its place -> ['<act>: <id> does not belong to <place>'] */
 export function dressFaults(data, plan) {
   const named = new Set(plan.lines.filter(l => l.hero).map(l => heroOf(l.hero))), out = [];
   for (const A of data) {
@@ -23,7 +22,6 @@ export function dressFaults(data, plan) {
 const area = b => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
 const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
 const far = (c, p) => Math.hypot(p[0] - c[0], p[1] - c[1]);
-/** the render's dbg rows -> a fault per dressing piece that hides over COVER.share of a face in front of it, first frame of each run */
 export function coverFaults(rows) {
   const out = [], seen = new Set();
   for (const r of rows) {

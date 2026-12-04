@@ -60,7 +60,6 @@ export function crewFaults(p, crew, rows, acts = []) {
   return E;
 }
 
-/** the dressing a place may be given: its set's (stations/places.mjs resolvePlace) when the place has one, else its era's */
 export const placeRows = (p, era, cards) => { const rows = dressRows(era, cards); if (!p.set) return rows;
   const ok = belongsTo({ world: p.set.world, words: p.set.place?.words, what: p.what }); return rows.filter(r => ok.has(r.id)); };
 

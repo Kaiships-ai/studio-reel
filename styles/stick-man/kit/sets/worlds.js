@@ -199,7 +199,7 @@ export async function build(stage, o = {}) {
   // beat layer (round 4): every shot layered fore, mid and back with the world's own dressing, a seeded scatter that keeps
   // clear of where the lead stands, the heroes, the cameras and the practicals the pictures gate reads
   async function dense(world, { keep = [], seed = 7, fill = false, list: own = null, xs = [-7.5, 14], backY = null, against = [], from = -0.6 } = {}) {   // fill: the bands 0.6 as far apart, so no shot shows a bare floor
-    if (against.length) boundary(against, from, keep);
+    if (against.length) firstSolidBehindLead(against, from, keep);
     const D = own ? { backY: backY ?? DENSE[world]?.backY ?? 4.5, ...own } : DENSE[world]; if (!D) return;
     const q = rng(seed), pick = a => a[Math.floor(q() * a.length)];
     await loadP([...new Set([...D.fore, ...D.mid, ...D.back].filter(n => n.includes('/')))]);
@@ -210,8 +210,7 @@ export async function build(stage, o = {}) {
       if (list.length) for (let x = xs[0] + q(); x < xs[1]; x += step * (fill ? 0.6 : 1) * (0.8 + 0.5 * q())) { const y = y0 + (y1 - y0) * q(), n = pick(list);
         if (clear(x, y, band === 'fore' ? 0.5 : 0.7, tall)) one(n, x, y, band === 'fore' ? q() * 360 : (q() - 0.5) * 50); }
   }
-  // the set's own boundary (a ring's barrier, a wall) is the first solid a level ray from the lead's line meets
-  function boundary(items, from, keep) {
+  function firstSolidBehindLead(items, from, keep) {
     const solids = []; K.root.traverse(m => { if (m.isMesh && m.visible) solids.push(m); }); K.root.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(), dir = B(0, 1, 0).normalize();
     const wallAt = x => { ray.set(B(x, from, 0.5), dir); ray.far = 20; const h = ray.intersectObjects(solids, false).find(q => q.distance > 1); return h ? -h.point.z : null; };
