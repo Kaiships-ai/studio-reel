@@ -54,6 +54,7 @@ import { reuseTake, takeRows, approvedTake, envKey } from './voicetake.mjs';
 import { resolveLook } from './recipe.mjs';
 import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
 import { stagePrompt, applyStage, stageFaults, stageGate } from './oneline-staging.mjs';
+import { dressFaults, coverFaults } from './oneline-dress.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -269,6 +270,8 @@ const B = stage('build', () => {
 });
 if (B.staging) { const G = stageGate(B.data, B.staging); LOG.staging = G.rows; LOG.staging_warnings = G.warnings; save();
   if (G.warnings.length) console.warn(`[oneline] staging check, a warning (the render goes on):\n  ${G.warnings.join('\n  ')}`); }
+LOG.dress = dressFaults(B.data, plan); save();
+if (LOG.dress.length) { LOG.stopped = 'dressing'; save(); console.error(`[oneline] stopped before render: dressing that does not belong to its place${LOG.dress.map(f => `\n  ${f}`).join('')}`); process.exit(1); }
 if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crowd', () => {
   const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;
@@ -310,6 +313,8 @@ if (WO.roles) {   // roles layer (P1 A1 r1): the rows and the render read only t
   stage('rows', () => node(ROWS));
   stage('render', () => node(RENDER, W > 270 ? 1800000 : 540000));
 }
+LOG.dress_cover = coverFaults(fs.readFileSync(path.join(FILM, 'review/shot-rows.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))); save();
+if (LOG.dress_cover.length) console.error(`[oneline] dressing covers a face:${LOG.dress_cover.map(f => `\n  ${f}`).join('')}`);
 const SHEET = path.join(FILM, 'renders', 'contact.jpg');
 stage('sheet', () => {
   const mids = plan.lines.map(l => { const p = B.promises.find(x => x.line === l.id && x.f != null) || B.promises.find(x => x.line === l.id); return p.f != null ? Math.min(p.f + 14, p.frames[1] - 1) : Math.round((p.frames[0] + p.frames[1]) / 2); });
@@ -331,4 +336,4 @@ save();
 console.log(`[oneline] ${rel}: ${LOG.total_s} s wall, AI ${LOG.ai.calls.length} call(s) ${LOG.ai.tokens} tokens $${LOG.ai.cost_usd}; words-have-pictures ${LOG.check.state || 'ERROR'}`);
 for (const f of LOG.check.faults || []) console.log(`  MISSING ${f.line} ${f.kind} ${f.what}: ${f.value} (wants ${f.want})`);
 console.log(`  ${LOG.outputs.mp4}\n  ${LOG.outputs.sheet}`);
-process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok ? 0 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok ? 1 : 2);
+process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok && !LOG.dress_cover.length ? 0 : LOG.dress_cover.length ? 1 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok ? 1 : 2);

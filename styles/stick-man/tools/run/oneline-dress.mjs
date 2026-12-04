@@ -40,7 +40,7 @@ export function coverFaults(rows) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const film = path.resolve(process.argv[2] || ''), i = process.argv.indexOf('--rows');
-  if (!fs.existsSync(path.join(film, 'oneline.json'))) { console.error('usage: oneline-dress.mjs <film dir> [--rows <shot-rows.jsonl>]'); process.exit(2); }
+  if (!['oneline.json', 'data.json'].every(f => fs.existsSync(path.join(film, f)))) { console.error('usage: oneline-dress.mjs <film dir with oneline.json and data.json> [--rows <shot-rows.jsonl>]'); process.exit(2); }
   const L = JSON.parse(fs.readFileSync(path.join(film, 'oneline.json'), 'utf8')), data = JSON.parse(fs.readFileSync(path.join(film, 'data.json'), 'utf8'));
   const F = [...dressFaults(data, L.plan)];
   if (i > 0) F.push(...coverFaults(fs.readFileSync(path.resolve(process.argv[i + 1]), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))));

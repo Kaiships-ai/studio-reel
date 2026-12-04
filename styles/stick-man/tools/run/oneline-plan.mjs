@@ -477,7 +477,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     return { cast, anim: an }; };
   const ownDress = A => { const built = PW[A.state]?.built; return built ? placeDressOf(built.place?.words, plan.places?.find(p => p.id === A.state)?.what) : null; };
   const placeDress = A => { const [x0, x1] = leadSpan(A), built = PW[A.state]?.built, mid = (x0 + x1) / 2, R = ownDress(A), crew = crewOf(A);
-    return { list: crew?.dress.length ? dressList(crew) : { fore: [], mid: [], back: [] }, xs: [r2(x0 - 5), r2(x1 + 5)], ...(built ? { backY: BUILT_BACK_Y } : {}),
+    return { ...(crew?.dress.length ? { list: dressList(crew) } : {}), xs: [r2(x0 - 5), r2(x1 + 5)], ...(built ? { backY: BUILT_BACK_Y } : {}),
       ...(R ? { against: R.against.map(a => ({ ...a, x: r2(mid + a.dx) })), from: r2(Math.min(...anim.filter(q => q.f >= A.frames[0] && q.f <= A.frames[1]).map(q => q.pos[1]), -0.6)) } : {}) }; };
   // hero layer: the people the line implies stand just behind the lead's right shoulder, faces to the camera, and react to each line
   const reactors = A => { if (RL) return rolePeople(A); const cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead), y0 = -0.6, named = RL ? actRoles(plan, A) : null;

@@ -16,7 +16,7 @@ const wordsOf = S => S.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => (
 const LAYERS = readRecipe('ricksclips').recipe.layers;
 const build = (S, layers = LAYERS) => { const B = buildFilm(structuredClone(S), wordsOf(S), 'b', 30, layers); return { B, R: crowdReport(S, B.data, lineFrames(S, wordsOf(S)).lines) }; };
 
-test('ricksclips: every bullring line shows the place\'s extras and every place is dressed from its own crew list', () => {
+test('ricksclips: every bullring line shows the place\'s extras and every place is dressed with the bullring\'s own pieces', () => {
   assert.ok(LAYERS.includes('crowd') && LAYERS.includes('dress'));
   const S = bulls(), { B, R } = build(S);
   assert.deepEqual(R.warnings, []);
@@ -25,8 +25,8 @@ test('ricksclips: every bullring line shows the place\'s extras and every place 
     const crew = S.places.find(p => p.id === A.name).crew, ex = Object.keys(A.cast).filter(isExtra);
     const want = crew.jobs.reduce((n, j) => ({ ...n, [j.does]: (n[j.does] || 0) + j.n }), {});
     assert.equal(ex.length, Math.round(DENSITY * Math.min(JOB_MAX.watch, want.watch || 0)) + Math.round(DENSITY * Math.min(JOB_MAX.work, want.work || 0)), A.name);
-    const L = A.setOpts.dense.list;
-    assert.deepEqual([...new Set([...L.fore, ...L.mid, ...L.back])].sort(), [...crew.dress].sort(), A.name);
+    assert.equal(A.setOpts.dense.list, undefined, A.name);
+    assert.deepEqual(A.setOpts.dense.against.map(a => a.n).sort(), ['piece:bales', 'piece:flag', 'piece:water-bucket'], A.name);
     assert.match(B.files['reel.js'] + (B.files['reel2.js'] || ''), new RegExp(`person\\(\\{"name":"PANTRY_${ex[0].toUpperCase()}"`));
   }
 });
@@ -37,9 +37,9 @@ test('control: the crowd layer off leaves the bullring lines with no extras in f
   assert.ok(R.warnings.every(f => /no extra is ever in frame/.test(f)));
 });
 
-test('control: the dress layer off falls back to the world class\'s fixed list, and the check fails each place', () => {
-  const S = bulls(), { R } = build(S, LAYERS.filter(l => l !== 'dress'));
-  assert.deepEqual(R.warnings, S.places.map(p => `${p.id}: the dressing is not the place's own list (the world class's fixed list)`));
+test('control: the dress layer off leaves the bullring without its own pieces', () => {
+  const S = bulls(), { B } = build(S, LAYERS.filter(l => l !== 'dress'));
+  assert.ok(B.data.every(A => !A.setOpts.dense?.against));
 });
 
 test('control: extras standing where no camera looks are measured as unseen', () => {
