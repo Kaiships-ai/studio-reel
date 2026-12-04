@@ -8,7 +8,7 @@ import { ANIMALS, IN, SIDES, SIDE_X, posAt } from './oneline-staging.mjs';
 export const RICK_CUTS_PER_MIN = [0.92, 1.07];
 export const COVER = {
   walk: { z: 1.0, lens: 26, aimZ: 1.0, back: 3.4, lead: 10 },
-  charge: { z: 0.32, lens: 24, aimZ: 0.8, back: 2.4, side: 0.35, settle: 0.15, lead: 6 },
+  charge: { z: 0.32, lens: 24, aimZ: 0.8, back: 2.4, head: 1.0, settle: 0.15, lead: 6 },
   run: { z: 0.9, lens: 24, aimZ: 0.8, back: 2.6, side: 0.8, lead: 6 },
   prop: { z: 1.2, lens: 28, aimZ: 0.8, back: 2.8, reach: 0.9, lead: 8 },
   act: { z: 1.3, lens: 28, aimZ: 1.0, back: 3.4, lead: 8 },
@@ -72,7 +72,7 @@ export function coverKeys(D, r) {
   if (!me0 || !me1) return [];
   const lead = actorAt(D, 'you', r.f), tg = targetAt(D, r, me0, r.f);
   if (k === 'charge') {
-    const t = tg || lead, s = Math.sign(me1[0] - t[0]) || 1, dx = K.side * s;
+    const t = tg || lead, dx = -(Math.sign(me0[0] - t[0]) || 1) * K.head;
     const a = fit([t, me0], K, dx), b = fit([t, me1], { ...K, back: K.back + K.settle }, dx);
     return [{ f: f0, ...a }, { f: f1, ...b }];
   }

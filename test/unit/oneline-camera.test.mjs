@@ -32,11 +32,12 @@ test('fit: every point inside the frame, the camera on the front side, never fur
   assert.ok(w.aim[1] - w.pos[1] <= FIT.back + 1e-9 && w.lens < COVER.act.lens);
 });
 
-test('a charge is covered low on the pass side; a held-prop swing goes close, then pulls back and up', () => {
+test('a charge is covered low and head-on, from beyond its target; a held-prop swing goes close, then pulls back and up', () => {
   const D = { frames: [0, 100], anim: { you: [{ f: 0, pos: [0, -0.6] }] }, make: { creature_bull: { species: 'bull', keys: [{ f: 10, p: [2, 1], stop: true }, { f: 30, p: [-0.6, -0.5], stop: true }] } } };
   const k = coverKeys(D, { line: 'L01', id: 'creature_bull', who: 'bull', verb: 'charge', target: 'lead', f: 14, span: [10, 30], pts: [[2, 1], [-0.6, -0.5]] });
   assert.ok(k.length === 2 && k.every(q => q.pos[2] === COVER.charge.z), 'low');
-  assert.ok(k[1].pos[0] < k[1].aim[0], 'on the side the bull passes');
+  assert.ok(k.every(q => q.pos[0] < q.aim[0]), 'beyond the target, the bull coming at the camera');
+  assert.ok(k[0].pos[0] < -0.6 + 1e-9 || k[0].pos[0] < k[0].aim[0] - COVER.charge.head + 1e-6);
   const p = coverKeys(D, { line: 'L01', id: 'you', who: 'lead', verb: 'wave', target: 'left', hold: 'tablecloth', f: 40, span: [30, 50] });
   assert.equal(p[1].f - p[0].f, COVER.pull.after);
   assert.ok(Math.abs(p[1].pos[2] - p[0].pos[2] - COVER.pull.up) < 1e-6 && p[1].pos[1] < p[0].pos[1]);
