@@ -40,7 +40,6 @@ test('the bulls script\'s bible says bullring, its era is modern, and the order 
   assert.deepEqual(sets.flatMap(l => l.shots).sort(), S.lines.map(l => l.id));
 });
 
-// a cats script: its kitchen and its study share the word home
 const CATS = {
   title: 'Why Cats Knock Things Off Tables',
   places: [
@@ -61,7 +60,6 @@ test('the place step orders one set line a place: the home kitchen and the home 
   const { sets } = await catsOrder(true);
   assert.deepEqual(sets.map(l => l.shots).sort(), [['L01', 'L02'], ['L03'], ['L04', 'L05']]);
   assert.ok(sets.find(l => l.shots.includes('L01')).names.every(n => /kitchen/.test(n)), 'the kitchen line names no study');
-  // control: without setsApart one line holds the kitchen and the study
   const merged = (await catsOrder(false)).sets.find(l => l.shots.includes('L01'));
   assert.deepEqual(merged.shots, ['L01', 'L02', 'L04', 'L05']);
 });
@@ -73,11 +71,9 @@ test('a set judged on a photo of a real place takes its colour from the place\'s
   assert.deepEqual(S.acceptance.object.colour, { from: 'palette', colours: CATS.places[0].palette }, 'the kitchen\'s colours only');
   const P = objectPrompt(S, { close: true });
   assert.match(P, /#d8c3a5 #8a5a44 #f2e9dc #5b7b8c/); assert.match(P, /R's colours are not the order/); assert.doesNotMatch(P, /same colour family as/);
-  // control: the same line on a storyboard of film frames (no refKind) is judged against R, as every prop sheet is
   const frames = { ...SB, shots: SB.shots.map(({ refKind, ...s }) => s) }, F = specOf(kitchen, { filmDir: dir, bible: B, storyboard: frames, era: O.era });
   assert.deepEqual(F.acceptance.object.colour, { from: 'reference' });
   assert.match(objectPrompt(F, { close: true }), /same colour family as the .* in R/);
-  // a photo with no palette to judge against is not a sheet
   assert.match(validateSpec({ ...S, acceptance: { ...S.acceptance, object: { ...S.acceptance.object, colour: { from: 'palette', colours: [] } } } }, dir).join(), /no palette/);
 });
 
