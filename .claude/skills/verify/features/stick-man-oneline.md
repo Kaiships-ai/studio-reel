@@ -50,8 +50,16 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   A hold is decided only for a holder the place has, and starts in the act of its line; a `with` name matches a catalog
   slug or a whole word of one (`namedProp`); a held prop has no floor copy in the acts it is held (one object, one owner).
   A place where the script stages a crowd action gets watchers in its crew (`crewFaults`); the stage gate warns when under
-  `IN.crowd` of the crowd is in frame on its word. Proof for a staging change: `node tools/run/slicegate.mjs render --film
-  films/<f> --sha <sha>` (the 10 s slice on the Pro, stills against the hand-made golden master for a blind reviewer).
+  `IN.crowd` of the crowd is in frame on its word. Columns (`restSpot`, `clearX`, `LANE`): an animal that stops stands in its own
+  column, its body `LANE.side` clear of every person on x (a charge at a person or the hero passes it; a walk with no target
+  after the first goes off, `OFF`), a person who walks ends clear of the others (wider with a held cloth, `LANE.cloth`), so from
+  the front nobody stands in front of or behind anyone; a move ends before the same mover's next action (up to run speed).
+  Proof for a staging change: `node tools/run/slicegate.mjs regress --sha <head>` (the fixed bulls plan,
+  `test/fixtures/regress/bulls/`, built and rendered on the Pro as a projob at that sha, frames 609-926; blind stills at every
+  staged verb's word frame, at least `SLICE.min`, against both golden masters `b1/b.mp4` and `b1/c.mp4`), then a fresh
+  visual-only reviewer per master and `slicegate.mjs verdict`: its line goes in the PR body, and `tools/run/slicecheck.mjs`
+  (the checks job) fails a PR that changes the pipeline (`PIPELINE`) without it, or whose projob id names a commit not on the
+  branch or one after which the pipeline changed.
   Layer off, the build is main's byte for byte.
 - Lip sync (the `acting` layer, `talkBeats`): each voiced line gets a `talk` beat per speaker. The narrator's words are the lead's;
   a character's part (`parts[].who`) goes to the act's person of that name, else its first other person, else the lead (the
@@ -68,7 +76,11 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   after the other and marks the other person; the lead who waves the hero an animal runs at grins (`e_proud`) on the swing, smirks
   after a pass and loses the act's fear marks and faces; the bull's pupils turn to its target (`gaze` on the creature,
   `kit/cast/animals.js` `look`). Only s2 faces (`e_shock`, `e_scream`, `e_proud`, `e_smug`, `e_confused`, and `happy` for the face back). A puff that would cover
-  a face in the shot camera is left out (`coverFaults`). `emanataFaults` stops oneline before the render (`stopped: 'emanata'`):
+  a face in the shot camera is left out (`coverFaults`). The "!" of a scare leads the run by `SCARE_LEAD_F` (with the paw), and a
+  mark's own face never cuts it (`markFace`). After the camera, a head mark whose owner's head is out of frame or behind a body
+  for all but `SIGHT.markSeen` of the frames play.js draws it (`markSpan`: its hold, cut `MARK_CLEAR` before the next face)
+  moves up to `MARK_SHIFT_F` later, else is left out (`seenMarks`; the row says `moved_to` or `dropped`).
+  `emanataFaults` stops oneline before the render (`stopped: 'emanata'`): a mark seen under `SIGHT.markSeen` frames,
   an effect whose line has no staged verb its rule names, a puff in front of a face, a fear mark or face on that lead; rows in
   `oneline.json` `emanata`. Layer off, the staged film is as before.
 - The cat (`stage` layer; `oneline-staging.mjs` `ANIMALS.cat`, `PERCH`, `perchOf`; `kit/cast/animals.js` `toonCat`;
@@ -282,12 +294,18 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   stops the run before render on a piece that does not belong; `coverFaults` fails the run when a piece hides over
   `COVER.share` of a face in front of it. A place naming one part of a place (`the fence of a bullring`) stands in a set that
   shows that part (`stations/places.mjs` `showsPart`, `PART_WORDS`): the gate facade keeps the bull gate, the arena takes the sand
-  and the fence. Re-run the slice: `node tools/run/slicegate.mjs render --film films/<f> --sha <sha> --golden ~/.claude/orchestrate/dream-studio/b1/c.mp4`.
+  and the fence. Re-run the slice: `node tools/run/slicegate.mjs regress --sha <sha>`.
 - Cover layer (ricksclips recipe, `tools/run/oneline-camera.mjs`): one Catmull-Rom flight per act whose keys follow the staged
   action (`COVER` by verb: a low lens on a charge, a track on a walk, close on a held-prop swing then back 1.2 m and up 0.5 m, a
   dolly on a run, a crane over the hats and a pan across the crowd on its reaction), the base flight between actions, places
-  meeting on a plain cut (no whip); the film opens on line 1's strongest action. `cameraFaults` stops the run before render on a
-  jump inside an act, an actor or target out of frame on its word, the camera in a figure or at a head, or screen left/right
-  flipped; after render `cutRate` measures hard cuts a minute against `RICK_CUTS_PER_MIN`, and `hookEnd` line 1's first sentence
+  meeting on a plain cut (no whip); the film opens on line 1's strongest action, refit on the act's first frame. Each key is
+  trucked sideways (`CLEAR.dx`, `clearFit`, `clearKey`) until its action's people and any marked head are in frame, off the
+  sides (`CLEAR.edge`), and no lead, other or animal is hidden behind another body (`tools/run/oneline-sight.mjs`: people,
+  animals and held cloths as boxes; a person read from `BODY.read` up); keys are filled every `FLY.step` so the curve does not
+  swing round a held pose, then `CLEAR.rounds` repairs add a cleared key where `sightFaults` still finds someone hidden.
+  `cameraFaults` stops the run before render on a jump inside an act, an actor or target out of frame on its word, the camera
+  in a figure or at a head, screen left/right flipped, a lead, other or animal over `SIGHT.max` covered by a body that is not
+  running past (`SIGHT.pass`) for `SIGHT.hold` frames (`covered`), or a first frame without the whole lead (`hook`); after render `cutRate` measures hard cuts a minute against `RICK_CUTS_PER_MIN`, and `hookEnd` line 1's first sentence
   against the format's `hook_seconds_max`. The format's `caption_mode: word` shows one word at a time. Proof:
-  `test/unit/oneline-camera.test.mjs`, `tools/run/slicegate.mjs render` (the 10 s bulls slice against `b1/c.mp4`).
+  `test/unit/oneline-camera.test.mjs`, `test/unit/oneline-sight.test.mjs`, `tools/run/slicegate.mjs regress` (the bulls slice
+  against `b1/b.mp4` and `b1/c.mp4`).

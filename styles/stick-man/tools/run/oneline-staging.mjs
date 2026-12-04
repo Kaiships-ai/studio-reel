@@ -52,8 +52,9 @@ export const WEAR = { farmer: { spec: 'FARMER', about: 'straw hat, denim bib, re
 export const HELD_AT = [0.7, 0.1];
 export const STAGE_MAX = 5, HERO_NEAR = 1.8, HOLD_MAX = { 1: 0.7, 2: 1.6 };
 export const PACE_F = { Move_Walk_Fwd_Loop: 1.4 / 30, Move_Run_Fwd_Loop: 3.5 / 30 };
+export const OFF = [1.5, 1.0];
 export const SIDE_X = 1.15, SIDE_Y = 0.6, HOME = [2.2, 1.6], SHORT = 0.9, CLOSE = 0.4, PAST = 1.0, MIN_MOVE_F = 10;
-export const LANE = { front: 0.8, clear: 0.35 };
+export const LANE = { front: 0.8, clear: 0.35, side: 0.35, body: 0.55, beast: 0.8, cloth: 1.0 };
 export const STAGE_LENS = [28, 24], STAGE_LEAD_F = 24, STAGE_D = [3.2, 4.4];
 export const IN = { u: [0.02, 0.98], v: [0.04, 0.96], share: 0.6, cover: 0.55, crowd: 0.7 };
 
@@ -169,6 +170,21 @@ function perchLine(s, f, row, { me, A, perch, a, b, fps, rows, points }) {
   rows.push({ ...row, id, span: [f + SWIPE_KEYS[0][0], land], pts: [me.pos, perch.hero], knock: K, land, landAt: to });
 }
 
+/** the nearest x to `to` at least `need` from every person's x (on along the way from `from` when it goes past), so from the front
+ *  the mover neither stands in front of anyone nor behind them */
+export function clearX(to, from, people, need, past = false) {
+  const mid = people.reduce((s, p) => s + p[0], 0) / (people.length || 1), way = Math.sign(to[0] - from[0]) || Math.sign(to[0] - mid) || 1;
+  const push = s => { let x = to[0]; for (const p of [...people].sort((p, q) => s * (p[0] - q[0]))) if (Math.abs(x - p[0]) < need) x = p[0] + s * need; return x; };
+  const on = push(way), back = push(-way);
+  return [r2(past || Math.abs(on - to[0]) <= Math.abs(back - to[0]) ? on : back), to[1]];
+}
+
+/** where an animal that stops at `to` stands: its own column, its body (across its way) LANE.side clear of every person's */
+export function restSpot(to, from, people, A, past = false) {
+  const d = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1, ux = Math.abs(to[0] - from[0]) / d, uy = Math.abs(to[1] - from[1]) / d;
+  return clearX(to, from, people, ux * A.len / 2 + uy * LANE.beast / 2 + LANE.body / 2 + LANE.side, past);
+}
+
 export function blockLine(l, frames, [a, b], ctx) {
   const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false, heroCloth = false, propOf = () => null, heroStand = null, heroZ = 0 } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
   const perch = heroStand && hero && !heroHeld && (l.stage || []).some(q => ANIMALS[q.who]?.perch) ? perchOf(hero, heroZ, heroStand, at) : null;
@@ -182,15 +198,18 @@ export function blockLine(l, frames, [a, b], ctx) {
     if (ANIMALS[s.who] && perch) { perchLine(s, f, row, { me: perched(beasts[s.who] ||= { pos: perch.enter, keys: [], charge: [], lifts: [{ f: -1e6, z: perch.z }] }), A: ANIMALS[s.who], perch, a, b, fps, rows, points }); return; }
     if (ANIMALS[s.who]) {
       const A = ANIMALS[s.who], go = ANIMAL_GO[s.verb], me = beasts[s.who] ||= { pos: [r2(at[0] + HOME[0]), r2(at[1] + HOME[1])], keys: [], charge: [] };
-      const lane = go === 'run' || go === 'charge' ? Math.min(...[at, other].filter(Boolean).map(p => p[1])) - LANE.front : Infinity, t0 = tgt || spotOf('right', { at, other, hero, beasts });
+      const crowdX = [lead, other].filter(Boolean).reduce((s, p, _, P) => s + p[0] / P.length, 0), off = go === 'walk' && !tgt && me.keys.length;
+      const lane = go === 'run' || go === 'charge' ? Math.min(...[at, other].filter(Boolean).map(p => p[1])) - LANE.front : Infinity;
+      const t0 = tgt || (off ? [r2(me.pos[0] + (Math.sign(me.pos[0] - crowdX) || 1) * OFF[0]), r2(me.pos[1] + OFF[1])] : spotOf('right', { at, other, hero, beasts }));
       const from = me.pos, to0 = t0, d = Math.hypot(to0[0] - from[0], to0[1] - from[1]);
-      const stop = (go === 'walk' || through) && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? [r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(Math.min(lane, to0[1] - (to0[1] - from[1]) * stop / d))] : from;
-      const n = Math.max(MIN_MOVE_F, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / A.speed[go] * fps)), f0 = Math.max(a, f - 4), f1 = Math.min(b + 30, f0 + n);
+      const stop = (go === 'walk' || through) && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? restSpot([r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(Math.min(lane, to0[1] - (to0[1] - from[1]) * stop / d))], from, [lead, other].filter(Boolean), A, stop < 0 || (go === 'charge' && !SIDES.includes(s.target))) : from;
+      const next = (l.stage || []).findIndex((q, j) => j > i && q.who === s.who), f0 = Math.max(a, f - 4), len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const room = next < 0 ? Infinity : Math.max(0, frames[next] - 4 - 2 - f0), n = Math.max(MIN_MOVE_F, Math.min(Math.round(len / A.speed[go] * fps), Math.max(room, Math.ceil(len / A.speed.run * fps)))), f1 = Math.min(b + 30, f0 + n);
       if (!me.keys.length || me.keys.at(-1).f < f0 - 1) me.keys.push({ f: f0 - 1, p: from, stop: true });
       me.keys.push({ f: f0, p: from }, { f: f1, p: to, stop: true });
       if (go === 'charge') me.charge.push([f0, f1]);
       me.pos = to; points.push(from, to); if (tgt) near.push(tgt);
-      rows.push({ ...row, id: `creature_${s.who}`, span: [f0, f1], pts: [from, to] });
+      rows.push({ ...row, id: `creature_${s.who}`, span: [f0, f1], pts: [from, to], ...(tgt ? { goal: tgt } : {}) });
       return;
     }
     const H = HUMAN[s.verb], id = s.who === 'lead' ? 'you' : s.who === 'other' ? 'p1' : 'crowd', me = s.who === 'lead' ? lead : s.who === 'other' ? other : null;
@@ -211,6 +230,7 @@ export function blockLine(l, frames, [a, b], ctx) {
       const side = !s.target || SIDES.includes(s.target);
       if (H.go && !tgt) tgt = spotOf(me[0] > at[0] ? 'left' : 'right', { at, other, hero, beasts });
       if (H.go && tgt) { const d = Math.hypot(tgt[0] - me[0], tgt[1] - me[1]), g = Math.min(H.go, Math.max(0, d - (side ? 0 : SHORT))); if (g > 0.3) k.to = [r2(me[0] + (tgt[0] - me[0]) * g / d), r2(me[1] + (tgt[1] - me[1]) * g / d)]; }
+      if (k.to) k.to = clearX(k.to, me, [lead, other].filter(p => p && p !== me), (s.who === 'lead' && heroHeld && heroCloth ? LANE.cloth : LANE.body) / 2 + LANE.body / 2 + LANE.side);
       if (k.to && s.who === 'lead') lead = moved = k.to;
       if (!k.to) k.yaw = H.turn && tgt ? Math.round(Math.max(-H.turn, Math.min(H.turn, Math.atan2(tgt[0] - me[0], Math.max(0.3, tgt[1] - me[1] + 1.2)) * 180 / Math.PI))) : 0;
       if (k.to) points.push(k.to);

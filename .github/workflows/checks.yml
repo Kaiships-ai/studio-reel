@@ -53,6 +53,12 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: node tools/run/reviewtier.mjs --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 'Slice gate: a PR that changes the stick-man pipeline carries the bulls slice verdict (tools/run/slicegate.mjs regress) rendered at a commit of this branch'
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/run/slicecheck.mjs --base "origin/${{ github.base_ref }}" --pr ${{ github.event.pull_request.number }} | tee -a "$GITHUB_STEP_SUMMARY"
 
   heavy:
     name: heavy (${{ matrix.leg }}/4)
