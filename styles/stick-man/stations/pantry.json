@@ -137,6 +137,26 @@
    "sha256": "231da3336d6b37d1862971f988e91e4dfc304264d8cd00961813d5b3fdceef94",
    "file": "styles/stick-man/stations/accepted/why-bulls-don-t-actually-hate/M02-village/village-bullring.js/v2/asset/village-bullring.js",
    "import": "pending"
+  },
+  {
+   "id": "accepted/bulls-props-air6/M04-capote/capote.built.json/v1",
+   "name": "pink and gold capote",
+   "cat": "prop",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/verdict.json",
+   "sha256": "01164e549d3288c7dce4976f49aed4ec4e540bcea7866165aa9c077bcb82dfae",
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M04-capote/capote.built.json/v1/asset/capote.built.json",
+   "import": "pending"
+  },
+  {
+   "id": "accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1",
+   "name": "red muleta",
+   "cat": "prop",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/verdict.json",
+   "sha256": "8fcdb142cdf936d608c0e8b86f87c9b6584c9c2a8b326c722e6736a115d98179",
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/asset/muleta.built.json",
+   "import": "pending"
   }
  ]
 }
