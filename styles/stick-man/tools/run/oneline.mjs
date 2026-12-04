@@ -55,6 +55,7 @@ import { resolveLook } from './recipe.mjs';
 import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
 import { stagePrompt, applyStage, stageFaults, stageGate } from './oneline-staging.mjs';
 import { dressFaults, coverFaults, placedFaults } from './oneline-dress.mjs';
+import { cameraFaults, cutRate, hookEnd } from './oneline-camera.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -262,7 +263,7 @@ if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.place
   if (LOG.crew.skipped) console.warn(`[oneline] crew: no crowd or dress at ${LOG.crew.skipped.join(', ')}: ${LOG.crew.why}`); }); }
 // ---- build: set, casting, blocking, cameras, timing from the plan and the word times
 const B = stage('build', () => {
-  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null });
+  const B = buildFilm(plan, words, slug, 30, TPL, { pantry: A.pantry || null, one: WO.one, link: A.link || null, join: A.join || null, dof: A.dof || null, captions: F.caption_mode || null });
   for (const [f, t] of Object.entries(B.files)) fs.writeFileSync(path.join(FILM, f), t);
   fs.writeFileSync(path.join(FILM, 'storyboard.json'), JSON.stringify({ ...B.storyboard, scenes: SB.scenes, shots: SB.shots }, null, 1) + '\n');
   fs.writeFileSync(path.join(FILM, 'audio/ambience.json'), JSON.stringify(B.ambience) + '\n');
@@ -272,6 +273,10 @@ if (B.staging) { const G = stageGate(B.data, B.staging); LOG.staging = G.rows; L
   if (G.warnings.length) console.warn(`[oneline] staging check, a warning (the render goes on):\n  ${G.warnings.join('\n  ')}`); }
 LOG.dress = dressFaults(B.data, plan); save();
 if (LOG.dress.length) { LOG.stopped = 'dressing'; save(); console.error(`[oneline] stopped before render: dressing that does not belong to its place${LOG.dress.map(f => `\n  ${f}`).join('')}`); process.exit(1); }
+if (B.staging && TPL.includes('cover')) { const C = cameraFaults(B.data, B.staging); LOG.camera = { faults: C.faults }; save();
+  if (C.faults.length) { LOG.stopped = 'camera'; save(); console.error(`[oneline] stopped before render: the camera check failed${C.faults.slice(0, 12).map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); } }
+LOG.hook = hookEnd(words, plan.lines[0].id, F.hook_seconds_max); save();
+if (!LOG.hook.ok) console.warn(`[oneline] hook: line 1's first sentence ends at ${LOG.hook.end_s} s, after ${LOG.hook.max_s} s`);
 if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crowd', () => {
   const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;
@@ -322,6 +327,8 @@ stage('sheet', () => {
   LOG.sheet_frames = mids;
 });
 
+if (TPL.includes('cover')) { LOG.camera = { ...LOG.camera, cuts: cutRate(MP4) }; save();
+  if (!LOG.camera.cuts.ok) console.error(`[oneline] ${LOG.camera.cuts.cuts.length} hard cuts in ${LOG.camera.cuts.minutes} min, over rick's ${LOG.camera.cuts.max}`); }
 // ---- the check: every promised picture on screen
 const t = Date.now(), R = await evaluate(GATE, [rel, '--mp4', MP4]);
 LOG.stages.check = +((Date.now() - t) / 1000).toFixed(1);
@@ -336,4 +343,5 @@ save();
 console.log(`[oneline] ${rel}: ${LOG.total_s} s wall, AI ${LOG.ai.calls.length} call(s) ${LOG.ai.tokens} tokens $${LOG.ai.cost_usd}; words-have-pictures ${LOG.check.state || 'ERROR'}`);
 for (const f of LOG.check.faults || []) console.log(`  MISSING ${f.line} ${f.kind} ${f.what}: ${f.value} (wants ${f.want})`);
 console.log(`  ${LOG.outputs.mp4}\n  ${LOG.outputs.sheet}`);
-process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok && !LOG.dress_cover.length ? 0 : LOG.dress_cover.length ? 1 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok ? 1 : 2);
+const cameraOk = LOG.camera?.cuts?.ok !== false && LOG.hook?.ok !== false;
+process.exit(LOG.check.state === 'PASS' && LOG.storyreel.final.ok && !LOG.dress_cover.length && cameraOk ? 0 : LOG.dress_cover.length || !cameraOk ? 1 : LOG.check.state === 'FAIL' || !LOG.storyreel.final.ok ? 1 : 2);

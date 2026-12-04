@@ -181,7 +181,7 @@ function stageFit(points, y0) {
   return { fits: need <= STAGE_D[1], cam: { pos: [r2(cx), r2(y0 - Math.max(STAGE_D[0], Math.min(STAGE_D[1], need))), 1.3], aim: [r2(cx), r2(cy), 1.1], lens } };
 }
 
-const posAt = (ks, f) => {
+export const posAt = (ks, f) => {
   const s = [...ks].sort((p, q) => p.f - q.f);
   let k = null, n = null;
   for (const q of s) { if (q.f <= f) k = q; else { n ??= q; } }

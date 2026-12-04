@@ -4,7 +4,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { run } from '../../kit/env.mjs';
 
 export const SLICE = { frames: '609-926', w: 720, h: 1280, times: [0.6, 2.0, 3.3, 4.4, 5.0, 5.8, 6.5, 7.1, 8.1, 9.6], still_w: 360 };
-export const GOLDEN = path.join(os.homedir(), '.claude/orchestrate/dream-studio/b1/b.mp4');
+export const GOLDEN = path.join(os.homedir(), '.claude/orchestrate/dream-studio/b1/c.mp4');
 export const PRO = { host: 'pro', repo: 'studio-reel-pro', poll_s: 15, timeout_min: 20 };
 const BUILT = ['reel.js', 'reel2.js', 'storyboard.json', 'oneline.json'], VO = ['vo/words.json', 'vo/script.json', 'vo/vo.wav'];
 export const REVIEWER = (dir, line) => `You are a visual-only reviewer. Look only at ${dir}/blind/X1.jpg, X2.jpg (clip X) and Y1.jpg, Y2.jpg (clip Y) in that folder; open nothing else: the same moments, left to right, row 1 then row 2. The narration: "${line}". Which clip shows the action the line says happens on screen better? Reply VERDICT: X better, Y better or equal; one line per narrated action (what X shows, what Y shows); the biggest thing the weaker one lacks.`;
