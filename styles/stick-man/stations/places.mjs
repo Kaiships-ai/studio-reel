@@ -178,6 +178,8 @@ export function placeFits(place, row) {
   return { ok: false, why: near.length ? `${row.id}: ${near[0]}` : null };
 }
 // a part a place names, by the words a set's about uses for what it shows ("the fence of a bullring": its barrier, its boards)
+export const SIZE = new Set(['big', 'small', 'little', 'large', 'tiny', 'huge', 'village', 'town', 'city']);
+const unsized = t => String(t).split(/\s+/).filter(w => !SIZE.has(w.toLowerCase())).join(' ');
 export const PART_WORDS = { fence: ['barrier', 'board'], stand: ['tier', 'seat'], middle: ['arena', 'sand'], floor: ['sand'] };
 export function partOf(what) { const [h, of] = parse(what); return of?.by === 'of' && of.det ? h.words : null; }
 export function showsPart(row, part) {
@@ -194,9 +196,9 @@ export function resolvePlace(place, rows) {
   if (R.kind !== 'built' || !part) return R;
   const named = rows.find(r => r.kind === 'built' && r.slug === R.slug);
   if (showsPart(named, part)) return R;
-  const head = heads(place.what).at(-1)?.at(-1), era = placeEra(place.era), hour = hourOf(place.what);
-  const kin = rows.find(r => r.kind === 'built' && r !== named && (r.era === 'any' || r.era === era) && !(hour && r.time && hour !== r.time)
-    && r.phrases.some(ph => groups(ph).flat().includes(head)) && showsPart(r, part));
+  const head = heads(place.what).at(-1)?.at(-1);
+  const bare = { ...place, what: unsized(place.what) };
+  const kin = rows.find(r => r.kind === 'built' && r !== named && placeFits(bare, { ...r, phrases: r.phrases.map(unsized) }).ok && showsPart(r, part));
   if (!kin) return R;
   return { kind: 'built', slug: kin.slug, module: setModule(kin.slug), place: kin.place, via: kin.id, why: `shows the ${part.join(' ')} of a ${head}; ${R.slug} shows only its ${partOf(named.place.about)?.join(' ') || 'own part'}` };
 }

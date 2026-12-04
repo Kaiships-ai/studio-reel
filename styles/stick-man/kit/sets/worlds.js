@@ -211,7 +211,7 @@ export async function build(stage, o = {}) {
         if (clear(x, y, band === 'fore' ? 0.5 : 0.7, tall)) one(n, x, y, band === 'fore' ? q() * 360 : (q() - 0.5) * 50); }
   }
   function firstSolidBehindLead(items, from, keep) {
-    const solids = []; K.root.traverse(m => { if (m.isMesh && m.visible) solids.push(m); }); K.root.updateMatrixWorld(true);
+    const solids = []; K.root.traverseVisible(m => { if (m.isMesh) solids.push(m); }); K.root.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(), dir = B(0, 1, 0).normalize();
     const wallAt = x => { ray.set(B(x, from, 0.5), dir); ray.far = 20; const h = ray.intersectObjects(solids, false).find(q => q.distance > 1); return h ? -h.point.z : null; };
     items.forEach((it, i) => {
@@ -222,6 +222,7 @@ export async function build(stage, o = {}) {
         if (!keep.every(([kx, ky, kr]) => Math.hypot(x - kx, y - ky) > (it.over ? 0.15 : rad) + kr)) continue;
         g.position.copy(B(x, y, 0)); g.rotation.y = (it.yaw || 0) * Math.PI / 180; K.add(g, K.root); K.props[`dress:${it.n.slice(6)}#${i}`] = g; return;
       }
+      console.warn(`worlds: ${it.n} found no place against the set's boundary`);
     });
   }
   const out = o.dark ? -100 : o.blackoutF ?? 1e9, on = o.lightF ?? 1e9, ramp = (f, at, n) => Math.min(1, Math.max(0, (f - at) / n));

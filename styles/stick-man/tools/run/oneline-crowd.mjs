@@ -60,7 +60,7 @@ export function crewFaults(p, crew, rows, acts = []) {
   return E;
 }
 
-export const placeRows = (p, era, cards) => { const rows = dressRows(era, cards); if (!p.set) return rows;
+export const placeRows = (p, era, cards) => { if (!p.set) return []; const rows = dressRows(era, cards);
   const ok = belongsTo({ world: p.set.world, words: p.set.place?.words, what: p.what }); return rows.filter(r => ok.has(r.id)); };
 
 export const CREW_MODEL = 'sonnet';

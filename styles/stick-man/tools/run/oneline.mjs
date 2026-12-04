@@ -54,7 +54,7 @@ import { reuseTake, takeRows, approvedTake, envKey } from './voicetake.mjs';
 import { resolveLook } from './recipe.mjs';
 import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
 import { stagePrompt, applyStage, stageFaults, stageGate } from './oneline-staging.mjs';
-import { dressFaults, coverFaults } from './oneline-dress.mjs';
+import { dressFaults, coverFaults, placedFaults } from './oneline-dress.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
@@ -313,7 +313,7 @@ if (WO.roles) {   // roles layer (P1 A1 r1): the rows and the render read only t
   stage('rows', () => node(ROWS));
   stage('render', () => node(RENDER, W > 270 ? 1800000 : 540000));
 }
-LOG.dress_cover = coverFaults(fs.readFileSync(path.join(FILM, 'review/shot-rows.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))); save();
+{ const rows = fs.readFileSync(path.join(FILM, 'review/shot-rows.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); LOG.dress_cover = [...coverFaults(rows), ...placedFaults(rows, B.data)]; save(); }
 if (LOG.dress_cover.length) console.error(`[oneline] dressing covers a face:${LOG.dress_cover.map(f => `\n  ${f}`).join('')}`);
 const SHEET = path.join(FILM, 'renders', 'contact.jpg');
 stage('sheet', () => {

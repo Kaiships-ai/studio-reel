@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { belongsTo, placeDressOf, DENSE } from '../../styles/stick-man/kit/templates/dressing.js';
-import { dressFaults, coverFaults, COVER } from '../../styles/stick-man/tools/run/oneline-dress.mjs';
+import { dressFaults, coverFaults, placedFaults, COVER } from '../../styles/stick-man/tools/run/oneline-dress.mjs';
 import { placeRows } from '../../styles/stick-man/tools/run/oneline-crowd.mjs';
 import { resolvePlace, placeRows as setRows, showsPart, partOf } from '../../styles/stick-man/stations/places.mjs';
 
@@ -40,7 +40,6 @@ test('the crew picks dressing only from what belongs to its place\'s set: none f
   assert.deepEqual(ring, []);
   const home = placeRows({ what: 'a cosy living room', set: { kind: 'kit', world: 'home' } }, 'modern'), H = belongsTo({ world: 'home' });
   assert.ok(home.length > 0 && home.every(r => H.has(r.id)));
-  assert.ok(placeRows({ what: 'a cosy living room' }, 'modern').some(r => !H.has(r.id)));
 });
 
 test('a part of a place stands in a set that shows that part: the bull gate in the gate facade, the sand and the fence in the arena', () => {
@@ -58,4 +57,26 @@ test('a part of a place stands in a set that shows that part: the bull gate in t
 test('control: with no set of the same kind that shows the part, the named set stays (never a set of another kind)', () => {
   const rows = setRows().filter(r => r.slug !== 'city-bullring');
   assert.equal(resolvePlace({ id: 'x', what: 'the sand floor of a village bullring', era: 'today' }, rows).slug, 'village-bullring');
+});
+
+test('control: a part place keeps its other qualifiers: the steps of a river bank never stand in a bank hall that has steps', () => {
+  const hall = { id: 'h', kind: 'built', slug: 'bank-hall', phrases: ['bank', 'bank hall'], era: 'modern', time: 'day', place: { about: 'the hall of a city bank: marble steps, counters' } };
+  const gate = { id: 'g', kind: 'built', slug: 'bank-gate', phrases: ['river bank'], era: 'modern', time: 'day', place: { about: 'the gate of a river bank: a wooden gate' } };
+  assert.equal(resolvePlace({ id: 'x', what: 'the steps of a river bank', era: 'today' }, [gate, hall]).slug, 'bank-gate');
+});
+
+test('the foreground layer\'s own objects belong to their kit world; a street lamp in a bullring does not', () => {
+  const fg = (world, place) => ({ name: 'a1', setOpts: { world, ...(place ? { place } : {}), heroes: [['street/street-lamp', 1, 2, 0, 0, { during: [0, 9] }]] } });
+  assert.deepEqual(dressFaults([fg('city')], { lines: [], places: [] }), []);
+  assert.deepEqual(dressFaults([fg('a1', ARENA)], { lines: [], places: [] }), ['a1: street/street-lamp does not belong to city bullring arena']);
+});
+
+test('placedFaults: a bullring piece the boundary ray never placed fails; a placed one passes', () => {
+  const data = [act({ against: [{ n: 'piece:bales' }, { n: 'piece:flag' }] })];
+  const rows = [{ act: 'ring-sand', track: { 'dress:bales#0': { shown: false } } }];
+  assert.deepEqual(placedFaults(rows, data), ['ring-sand: dress:flag#1 found no place against the set\'s boundary']);
+});
+
+test('a place with no set yet is given no dressing rows', () => {
+  assert.deepEqual(placeRows({ what: 'a cosy living room' }, 'modern'), []);
 });
