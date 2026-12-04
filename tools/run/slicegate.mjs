@@ -16,6 +16,7 @@ export const GOLDEN = { b: path.join(B1, 'b.mp4'), c: path.join(B1, 'c.mp4') };
 export const PRO = { host: 'pro', repo: 'studio-reel-pro', poll_s: 15, timeout_min: 20 };
 export const FIXTURE = 'test/fixtures/regress/bulls';
 export const LINE = /^Slice gate: projob (regress-([0-9a-f]{12})-\d{4}) · vs b: (machine better|golden better|equal) · vs c: (machine better|golden better|equal)$/m;
+export const narration = (plan, rows, frames = SLICE.frames) => { const [a, b] = frames.split('-').map(Number), ids = new Set(rows.filter(r => r.f >= a && r.f <= b).map(r => r.line)); return (plan.lines || []).filter(l => ids.has(l.id)).map(l => l.text).join(' '); };
 const BUILT = ['reel.js', 'reel2.js', 'storyboard.json', 'oneline.json'], VO = ['vo/words.json', 'vo/script.json', 'vo/vo.wav'];
 
 export const REVIEWER = (dir, line, moments) => `You are a visual-only reviewer. Look only at the files ${dir}/blind/X*.jpg (clip X) and ${dir}/blind/Y*.jpg (clip Y); open nothing else. Both show the same moments, left to right, row by row:\n${moments.map((m, i) => `  ${i + 1}. ${m.what}`).join('\n')}\nThe narration: "${line}". Which clip shows each of these actions on screen better? Reply VERDICT: X better, Y better or equal; one line per moment (what X shows, what Y shows); the biggest thing the weaker one lacks.`;
@@ -101,7 +102,8 @@ function regress() {
   const ms = moments(JSON.parse(fs.readFileSync(path.join(out, 'staging.json'), 'utf8')));
   for (const [g, mp4] of Object.entries(GOLDEN)) stills(path.join(out, 'slice.mp4'), mp4, path.join(out, g), ms);
   fs.writeFileSync(path.join(out, 'verdict.json'), JSON.stringify({ id, sha, moments: ms, b: null, c: null }, null, 1) + '\n');
-  for (const g of Object.keys(GOLDEN)) console.log(`\n[slicegate] reviewer prompt vs ${g}.mp4 (a fresh visual-only reviewer):\n${REVIEWER(path.join(out, g), '<the slice\'s narration>', ms)}`);
+  const said = narration(JSON.parse(fs.readFileSync(path.join(ROOT, FIXTURE, 'plan.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(out, 'staging.json'), 'utf8')));
+  for (const g of Object.keys(GOLDEN)) console.log(`\n[slicegate] reviewer prompt vs ${g}.mp4 (a fresh visual-only reviewer):\n${REVIEWER(path.join(out, g), said, ms)}`);
   console.log(`\nthen: node tools/run/slicegate.mjs verdict --out ${out} --b "<X better|Y better|equal>" --c "<...>"`);
 }
 
@@ -133,9 +135,9 @@ function render() {
   waitJob(job);
   fs.mkdirSync(out, { recursive: true });
   sh('rsync', ['-a', `${PRO.host}:${PRO.repo}/${job}/out/slice.mp4`, path.join(out, 'slice.mp4')], 600);
-  const ms = moments(JSON.parse(fs.readFileSync(path.join(film, 'oneline.json'), 'utf8')).staging || [], frames);
+  const L = JSON.parse(fs.readFileSync(path.join(film, 'oneline.json'), 'utf8')), ms = moments(L.staging || [], frames);
   stills(path.join(out, 'slice.mp4'), arg('golden', GOLDEN.c), out, ms);
-  console.log(`${out}/slice.mp4\n${REVIEWER(out, '<the slice\'s narration>', ms)}`);
+  console.log(`${out}/slice.mp4\n${REVIEWER(out, narration(L.plan || {}, L.staging || [], frames), ms)}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -144,6 +146,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   else if (cmd === 'regress') regress();
   else if (cmd === 'slice') await slice();
   else if (cmd === 'verdict') verdict();
-  else if (cmd === 'stills') { const out = path.resolve(arg('out')), ms = moments(JSON.parse(fs.readFileSync(path.resolve(arg('staged')), 'utf8')).staging || []); stills(path.resolve(arg('mp4')), path.resolve(arg('golden', GOLDEN.c)), out, ms); console.log(REVIEWER(out, '<the slice\'s narration>', ms)); }
+  else if (cmd === 'stills') { const out = path.resolve(arg('out')), L = JSON.parse(fs.readFileSync(path.resolve(arg('staged')), 'utf8')), ms = moments(L.staging || []); stills(path.resolve(arg('mp4')), path.resolve(arg('golden', GOLDEN.c)), out, ms); console.log(REVIEWER(out, narration(L.plan || {}, L.staging || []), ms)); }
   else { console.error('usage: slicegate.mjs regress --sha <sha> [--out dir] | verdict --out <dir> --b <X better|Y better|equal> --c <...> | render --film films/<f> --sha <sha> [--frames 609-926] [--out dir] [--golden c.mp4] | stills --mp4 <m.mp4> --staged <oneline.json> [--golden c.mp4] --out <dir>'); process.exit(2); }
 }

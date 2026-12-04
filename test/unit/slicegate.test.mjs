@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { moments, verdictLine, SLICE, LINE } from '../../tools/run/slicegate.mjs';
+import { moments, narration, verdictLine, SLICE, LINE } from '../../tools/run/slicegate.mjs';
 import { slicecheck, touches } from '../../tools/run/slicecheck.mjs';
 import { buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
@@ -20,6 +20,7 @@ test('the blind gate shows every staged verb of the slice at its word frame, at 
   assert.ok(staged.some(r => !fixed.some(f => Math.abs(f - r.f) <= SLICE.merge_f)), 'control: the fixed times miss a staged verb');
   const few = moments([{ line: 'L1', who: 'bull', verb: 'charge', word: 'x', f: a + 30 }]);
   assert.equal(few.length, SLICE.min, 'one verb: filled up to SLICE.min');
+  assert.match(narration(read('plan.json'), B.staging), /^The bull walks right past .* The laughing stops\.$/, 'the reviewer hears the lines staged in the slice');
 });
 
 test('the verdict line: X and Y turned into machine and golden through each key', () => {
