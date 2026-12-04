@@ -1,0 +1,347 @@
+{
+ "title": "Why Cats Knock Things Off Tables",
+ "mood": "eerie",
+ "lead": "BRAM",
+ "places": [
+  {
+   "id": "kitchen",
+   "what": "a small home kitchen, wooden table and tiled counter",
+   "era": "present day, early morning",
+   "palette": [
+    "#e8d9b5",
+    "#8a5a3c",
+    "#4f7a6b",
+    "#f2f0e6"
+   ],
+   "set": {
+    "kind": "built",
+    "slug": "home-kitchen",
+    "module": "/styles/stick-man/kit/sets/places/home-kitchen.js",
+    "place": {
+     "name": "home kitchen",
+     "words": [
+      "home kitchen",
+      "kitchen"
+     ],
+     "time": "day",
+     "era": "present day, early morning",
+     "dark": true,
+     "practicals": [
+      [
+       3.3,
+       1.62,
+       1.95
+      ],
+      [
+       7.45,
+       3.05,
+       2.12
+      ]
+     ],
+     "lightAt": [
+      -0.9,
+      3.05,
+      2.12
+     ],
+     "srcR": 0.2,
+     "about": "a small home kitchen on an early present-day morning: cream plaster walls, sage cabinets under a tiled counter with a metro-tile splash, a sink under a garden pane, a steel stove, a cream fridge covered in notes and magnets, a curtained doorway, and a wooden table with two chairs under sage pendant lamps"
+    },
+    "via": "accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1",
+    "why": "names \"home kitchen\""
+   },
+   "crew": {
+    "jobs": [],
+    "dress": [],
+    "why": "Quiet early-morning kitchen with no staff or audience; its list is empty so no dressing is placed."
+   }
+  },
+  {
+   "id": "study",
+   "what": "a dim home study, wooden desk and shelves of books",
+   "era": "present day, late at night",
+   "palette": [
+    "#1f2a3a",
+    "#6b4a2f",
+    "#c9a45c",
+    "#3b4a5e"
+   ],
+   "set": {
+    "kind": "built",
+    "slug": "home-study",
+    "module": "/styles/stick-man/kit/sets/places/home-study.js",
+    "place": {
+     "name": "home study",
+     "words": [
+      "home study",
+      "study"
+     ],
+     "time": "day",
+     "era": "present day, late at night",
+     "dark": true,
+     "practicals": [
+      [
+       2.88,
+       2.4,
+       1.12
+      ],
+      [
+       12.7,
+       3.8,
+       1.55
+      ]
+     ],
+     "lightAt": [
+      1.38,
+      4.04,
+      2
+     ],
+     "srcR": 0.2,
+     "about": "a dim home study late at night: slate-blue plaster over dark wood panelling, floor-to-ceiling bookcases of leather spines behind brass lattice, a slate marble fireplace under a gilt-framed moonlit painting, a mahogany pedestal desk with brass bail handles, a leather inset, an open book and a glowing gold banker's lamp, a tufted desk chair, a night pane between navy curtains, a leather armchair under a floor lamp, a library ladder and a globe on a navy and gold rug"
+    },
+    "via": "accepted/cats-held/M03-home-study/home-study.js/v1",
+    "why": "names \"home study\""
+   },
+   "crew": {
+    "jobs": [],
+    "dress": [],
+    "why": "A solitary late-night study; the list is empty so nothing extra stands about."
+   }
+  },
+  {
+   "id": "living-room",
+   "what": "a quiet living room, sofa, rug and curtained window",
+   "era": "present day, late evening",
+   "palette": [
+    "#2b2433",
+    "#7a4e4e",
+    "#d4a15a",
+    "#51607a"
+   ],
+   "set": {
+    "kind": "kit",
+    "world": "home",
+    "via": "world/home",
+    "why": "names \"living room\""
+   },
+   "crew": {
+    "jobs": [],
+    "dress": [
+     "care-home/armchair",
+     "care-home/lamp-round-floor",
+     "kitchen-home/tv",
+     "office/houseplant",
+     "misc/books",
+     "office/bookcase-open",
+     "kitchen-home/wicker-basket-2"
+    ],
+    "why": "A quiet home living room at night: seating, lamp, TV, plant and books, with no crowd or staff."
+   }
+  }
+ ],
+ "lines": [
+  {
+   "id": "L01",
+   "beat": "hook",
+   "text": "Bram's cat looked him in the eye, then shoved a full mug off the table.",
+   "style": "calm, friendly storyteller, dry amusement",
+   "world": "kitchen",
+   "hero": "mug",
+   "insert": true,
+   "expr": "shock",
+   "others": 0,
+   "action": "React_Startle_Once",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "day",
+   "stage": [
+    {
+     "who": "cat",
+     "verb": "swipe",
+     "target": "hero",
+     "word": "shoved"
+    }
+   ]
+  },
+  {
+   "id": "L02",
+   "beat": "story",
+   "text": "'She does it on purpose,' Bram told his sister. 'She watches me first.'",
+   "style": "calm, friendly storyteller, certain",
+   "world": "kitchen",
+   "hero": "mug",
+   "insert": true,
+   "expr": "suspicious",
+   "others": 1,
+   "action": "Gest_Talk_Loop",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "day",
+   "stage": []
+  },
+  {
+   "id": "L03",
+   "beat": "story",
+   "text": "His sister laughed. 'Cats are just clumsy, Bram. Stop being paranoid.'",
+   "style": "calm, friendly storyteller, teasing",
+   "world": "kitchen",
+   "hero": "table",
+   "insert": false,
+   "expr": "skeptic",
+   "others": 1,
+   "action": "Idle_Stand_Loop",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "day",
+   "stage": [
+    {
+     "who": "other",
+     "verb": "laugh",
+     "word": "laughed"
+    }
+   ]
+  },
+  {
+   "id": "L04",
+   "beat": "escalation",
+   "text": "That night he set a book at the desk's edge. The cat arrived without a sound.",
+   "style": "calm, friendly storyteller, hushed",
+   "world": "study",
+   "hero": "desk",
+   "insert": true,
+   "expr": "nervous",
+   "others": 0,
+   "action": "Move_Walk_Fwd_Loop",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "night",
+   "stage": [
+    {
+     "who": "cat",
+     "verb": "walk",
+     "word": "arrived"
+    }
+   ]
+  },
+  {
+   "id": "L05",
+   "beat": "escalation",
+   "text": "She tapped it once. Twice. Then she looked straight at him, and pushed.",
+   "style": "calm, friendly storyteller, tense",
+   "world": "study",
+   "hero": "book",
+   "insert": true,
+   "expr": "shock",
+   "others": 0,
+   "action": "React_Surprise_Once",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "night",
+   "stage": [
+    {
+     "who": "cat",
+     "verb": "swipe",
+     "target": "hero",
+     "word": "pushed"
+    }
+   ]
+  },
+  {
+   "id": "L06",
+   "beat": "escalation",
+   "text": "His sister stopped laughing. 'Okay,' she whispered. 'That's creepy.'",
+   "style": "calm, friendly storyteller, uneasy",
+   "world": "study",
+   "hero": "desk",
+   "insert": false,
+   "expr": "worried",
+   "others": 1,
+   "action": "Idle_LookAround_Loop",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "night",
+   "stage": [
+    {
+     "who": "other",
+     "verb": "freeze",
+     "word": "stopped"
+    }
+   ]
+  },
+  {
+   "id": "L07",
+   "beat": "reveal",
+   "text": "You see, a cat is a hunter, and hunters test things. A paw tap asks one question: is it alive?",
+   "style": "calm, friendly storyteller, quietly eerie",
+   "world": "living-room",
+   "hero": "ball",
+   "insert": true,
+   "expr": "deadpan",
+   "others": 0,
+   "action": "Gest_Talk_Loop",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "night",
+   "stage": []
+  },
+  {
+   "id": "L08",
+   "beat": "reveal",
+   "text": "It's like knocking on a door. She taps, and waits for the world to answer.",
+   "style": "calm, friendly storyteller, slow",
+   "world": "living-room",
+   "hero": "door",
+   "insert": true,
+   "expr": "calm",
+   "others": 0,
+   "action": "Gest_Point_Once",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "night",
+   "stage": []
+  },
+  {
+   "id": "L09",
+   "beat": "reveal",
+   "text": "And every time something crashes, you come running. She isn't clumsy, Bram. She's training you.",
+   "style": "calm, friendly storyteller, chilling",
+   "world": "living-room",
+   "hero": "mug",
+   "insert": true,
+   "expr": "worried",
+   "others": 0,
+   "action": "React_Startle_Once",
+   "must_show": [
+    {
+     "kind": "figure"
+    }
+   ],
+   "time": "night",
+   "stage": []
+  }
+ ],
+ "wear": "none"
+}

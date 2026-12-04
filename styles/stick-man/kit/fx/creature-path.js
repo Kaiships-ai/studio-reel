@@ -29,3 +29,13 @@ export function travelled(keys, f) {
   for (let g = (keys[0]?.f ?? f) + 1; g <= f; g++) { const p = pathAt(keys, g - 1), q = pathAt(keys, g); d += Math.hypot(q[0] - p[0], q[1] - p[1]); }
   return d;
 }
+
+export const JUMP_ARC = 0.3;
+export function liftAt(keys, f) {
+  if (!Array.isArray(keys)) return keys || 0;
+  let i = 0; while (i < keys.length - 1 && keys[i + 1].f <= f) i++;
+  const a = keys[i], b = keys[i + 1];
+  if (!b || a.z === b.z || f <= a.f) return a.z;
+  const u = (f - a.f) / (b.f - a.f);
+  return a.z + (b.z - a.z) * u * u * (3 - 2 * u) + 4 * JUMP_ARC * u * (1 - u);
+}

@@ -17,11 +17,13 @@ export const RULES = {
   freeze_self: { verbs: ['freeze'], from: 'E2', what: 'a person who freezes gapes and sweats' },
   master: { verbs: ['wave'], from: 'E4 F6', what: 'the lead who leads the animal with the hero grins on the swing word, and shows no fear in that act' },
   master_smug: { verbs: ['charge', 'run'], from: 'E4', what: 'the lead smirks once the animal has gone past' },
-  gaze: { verbs: ['walk', 'run', 'charge'], from: 'E6', what: 'the animal\'s pupils on its target' },
+  gaze: { verbs: ['walk', 'run', 'charge', 'swipe'], from: 'E6, cat D10 D13', what: 'the animal\'s pupils on its target; a knocker looks the lead in the eye, follows the falling object, then looks back at him' },
+  crash: { verbs: ['swipe'], from: 'cat D14', what: 'a puff where the knocked object lands' },
 };
 
 export const DUST = { kind: 'smoke', count: 7, color: [0.80, 0.62, 0.40], life: 1.1, rise: 0.25, spread: 1.3 };
-export const DUST_SIZE = { dust_paw: 0.18, dust_launch: 0.3, dust_pass: 0.28, dust_skid: 0.35 };
+export const DUST_SIZE = { dust_paw: 0.18, dust_launch: 0.3, dust_pass: 0.28, dust_skid: 0.35, crash: 0.18 };
+export const KNOCK_GAZE = { look_f: 47, back_f: 12 };
 export const SPEED_LINES = { from: 3, full: 5 };
 export const PAW_LEAD_F = 10, PASS_EDGE_F = 4, PASS_NEAR = 1.6, SCARE_NEAR = 2.2, SCREAM_NEAR = 1.4, DUST_GAP_F = 8;
 export const FACE_LEAD_F = 4, SWEAT_AFTER_F = 10, CROWD_STAGGER_F = 2, SMUG_AFTER_F = 12, RELIEF_GAP_F = 20, RELIEF_AFTER_F = 14;
@@ -33,6 +35,7 @@ export const HEAD_Z = 1.55, EYE_Z = 1.0, HUMAN_BACK = 0.3;
 export const COVER_STEP_F = 2;
 
 const MOVES = new Set(['charge', 'run']);
+const scares = (D, r) => !!ANIMALS[D.make?.[r.id]?.species]?.scares;
 const CROWD = /^(x\d+[wk]\d+|c\d+)$/;
 const r2 = v => +v.toFixed(2);
 const people = D => Object.keys(D.anim || {}).filter(id => id === 'you' || /^p\d+$/.test(id));
@@ -90,7 +93,7 @@ export function actEmanata(D, rows) {
       for (const id of people(D).filter(id => id !== r.id)) {
         const c = closest(P, D, id); if (!c) continue;
         if (c.d < PASS_NEAR && c.f > P.f0 + PASS_EDGE_F && c.f < P.f1 - PASS_EDGE_F && !passed) { dust('dust_pass', r, c.f, c.at); passed = true; }
-        if (!r.id.startsWith('creature_')) continue;
+        if (!r.id.startsWith('creature_') || !scares(D, r)) continue;
         if (id === master) { if (c.d < SCARE_NEAR) face('master_smug', r, id, c.f + SMUG_AFTER_F, 'e_smug'); continue; }
         if (c.d >= SCARE_NEAR) continue;
         scared[id] ||= faceAt(D, id, P.f0 - 1);
@@ -100,7 +103,9 @@ export function actEmanata(D, rows) {
         if (!next || next.span[0] - P.f1 > RELIEF_GAP_F) face('relief', r, id, Math.max(P.f1, fp + RELIEF_AFTER_F), FEAR_FACES.has(scared[id]) ? 'happy' : scared[id]);
       }
       if (Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.3) dust('dust_skid', r, P.f1, end);
-    } else if (r.verb === 'walk' && r.id?.startsWith('creature_')) {
+    } else if (r.verb === 'swipe' && r.knock) {
+      dust('crash', r, r.land, r.landAt);
+    } else if (r.verb === 'walk' && r.id?.startsWith('creature_') && scares(D, r)) {
       const P = pathOf(D, r); if (!P) continue;
       for (const id of people(D).filter(id => id !== master)) { const c = closest(P, D, id);
         if (c && c.d < SCARE_NEAR && c.f > P.f0 + PASS_EDGE_F) { face('passed_by', r, id, c.f - FACE_LEAD_F, 'e_confused'); mark('passed_by', r, id, c.f, 'question'); } }
@@ -115,7 +120,12 @@ export function actEmanata(D, rows) {
   }
   if (master) (D.beats || []).forEach((b, i) => { if (b.who === master && ((b.mark && FEAR_MARKS.has(b.mark[0])) || (b.expr && FEAR_FACES.has(b.expr)))) out.drop.add(i); });
   const heldBy = new Set(live.filter(q => q.hold).map(q => q.id));
-  for (const r of animalMoves.filter(q => D.make?.[q.id]?.keys?.length)) {
+  for (const r of animalMoves.filter(q => q.knock)) {
+    const eyes = f => { const p = where(D, 'you', f); return p && [r2(p[0]), r2(p[1]), HEAD_Z]; }, f0 = Math.max(D.frames[0], r.f - KNOCK_GAZE.look_f);
+    (out.gaze[r.id] ||= []).push(...[{ f: f0, at: eyes(f0) }, { f: r.f + 1, knock: r.knock }, { f: r.land + KNOCK_GAZE.back_f, at: eyes(r.land + KNOCK_GAZE.back_f) }].filter(k => k.at || k.knock));
+    row('gaze', r, { who: r.id, f: f0 });
+  }
+  for (const r of animalMoves.filter(q => D.make?.[q.id]?.keys?.length && !q.knock && q.verb !== 'sit')) {
     const tgt = r.target === 'lead' ? 'you' : r.target === 'other' ? 'p1' : null, end = pathAt(D.make[r.id].keys, r.span[1]);
     const held = r.target === 'hero' && heldBy.has('you') && where(D, 'you', r.span[0]);
     const p = held ? [held[0] - HELD_AT[0], held[1] + HELD_AT[1]] : tgt && where(D, tgt, r.span[0]);
@@ -129,7 +139,7 @@ export function addEmanata(D, rows, px = [9, 16]) {
   if (E.master && anim[E.master]) anim[E.master] = anim[E.master].map(k => k.expr && FEAR_FACES.has(k.expr) ? { ...k, expr: 'happy' } : k);
   const cover = coverFaults({ ...D, make: { ...D.make, ...E.make }, beats: [...beats, ...E.beats] }, px), hidden = new Set(cover.map(c => c.who));
   for (const [id, m] of Object.entries(E.make)) if (!hidden.has(id)) make[id] = m;
-  for (const [id, keys] of Object.entries(E.gaze)) if (make[id]) make[id] = { ...make[id], gaze: keys };
+  for (const [id, keys] of Object.entries(E.gaze)) if (make[id]) make[id] = { ...make[id], gaze: [...keys].sort((p, q) => p.f - q.f) };
   const rowsOut = E.rows.map(r => hidden.has(r.who) ? { ...r, dropped: 'covers a face' } : r);
   return { data: { ...D, anim, beats: [...beats, ...E.beats.filter(b => !hidden.has(b.who))], make }, rows: rowsOut, dropped: [...E.drop].map(i => D.beats[i]) };
 }

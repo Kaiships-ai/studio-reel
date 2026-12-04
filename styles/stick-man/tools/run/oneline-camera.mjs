@@ -12,15 +12,16 @@ export const COVER = {
   run: { z: 0.9, lens: 24, aimZ: 0.8, back: 2.6, side: 0.8, lead: 6 },
   prop: { z: 1.2, lens: 28, aimZ: 0.8, back: 2.8, reach: 0.9, lead: 8 },
   act: { z: 1.3, lens: 28, aimZ: 1.0, back: 3.4, lead: 8 },
+  knock: { d: 1.6, z: 1.0, aimZ: 0.8, lens: 32, dx: -0.03, lead: 13, hold: 4, after: 18 },
   pull: { back: 1.2, up: 0.5, after: 18, lens: -2 },
   crowd: { craneLens: 30, lens: 32, hatTop: 1.95, clear: 1.45, eye: 2.1, face: 1.55, back: 2.9, inset: 1.3, over: 0.2, past: 0.3, aimIn: 1.1, aimBack: 1.7, aimZ: 1.6, perFace: 13, lead: 18, down: 8, passed: 0.9, craneBack: 2.4 },
 };
-export const STRENGTH = { charge: 5, run: 4, prop: 3, wave: 2, walk: 2, throw: 2, fall: 2, climb: 2, flinch: 1, point: 1, freeze: 1, laugh: 1 };
+export const STRENGTH = { knock: 2, sit: 0.5, charge: 5, run: 4, prop: 3, wave: 2, walk: 2, throw: 2, fall: 2, climb: 2, flinch: 1, point: 1, freeze: 1, laugh: 1 };
 export const FLY = { vmax: 0.4, gap: 8, step: 12, margin: 0.5 };
 export const FRONT = { min: 0.8 };
 export const FIT = { back: 4.0, lens: 20 };
 export const KEEP = { every: 6, r: 0.8, sight: 0.5, sightR: 0.45, near: 2.5 };
-export const GATE = { jump: 0.6, turn: 30, body: 0.45, head: 1.6, headR: 1.0, top: 1.95, lr: 0.5 };
+export const GATE = { halfW: 0.25, jump: 0.6, turn: 30, body: 0.45, head: 1.6, headR: 1.0, top: 1.95, lr: 0.5 };
 
 const r3 = v => +v.toFixed(3);
 const tanH = lens => 18 / lens * 9 / 16;
@@ -40,7 +41,7 @@ export function fit(points, { z, lens, aimZ, back }, dx = 0) {
   return { pos: [r3(cx + dx), r3(cy - Math.min(needAt(L), Math.max(back, FIT.back))), z], aim: [r3(cx), r3(cy), aimZ], lens: L };
 }
 
-const kindOf = r => (r.hold && r.verb === 'wave' ? 'prop' : COVER[r.verb] ? r.verb : 'act');
+const kindOf = r => (r.knock ? 'knock' : r.hold && r.verb === 'wave' ? 'prop' : COVER[r.verb] ? r.verb : r.verb === 'sit' ? 'sit' : 'act');
 
 function targetAt(D, r, me, f) {
   if (SIDES.includes(r.target)) return me && [me[0] + (r.target === 'left' ? -SIDE_X : SIDE_X), me[1]];
@@ -67,7 +68,7 @@ export function coverKeys(D, r) {
       { f: f2 + C.lead, ...crane },
     ];
   }
-  const k = kindOf(r), K = COVER[k], f0 = Math.max(r.span[0], r.f - K.lead), f1 = Math.max(r.f, r.span[1]);
+  const k = kindOf(r), K = COVER[k] || COVER.act, f0 = Math.max(r.span[0], r.f - K.lead), f1 = Math.max(r.f, r.span[1]);
   const me0 = actorAt(D, r.id, f0), me1 = actorAt(D, r.id, f1);
   if (!me0 || !me1) return [];
   const lead = actorAt(D, 'you', r.f), tg = targetAt(D, r, me0, r.f);
@@ -75,6 +76,11 @@ export function coverKeys(D, r) {
     const t = tg || lead, dx = -(Math.sign(me0[0] - t[0]) || 1) * K.head;
     const a = fit([t, me0], K, dx), b = fit([t, me1], { ...K, back: K.back + K.settle }, dx);
     return [{ f: f0, ...a }, { f: f1, ...b }];
+  }
+  if (k === 'knock') {
+    const H = r.knock.at, aim = [r3((me0[0] + H[0]) / 2), r3(H[1] - 0.05), K.aimZ], ins = { pos: [r3(aim[0] + K.dx), r3(aim[1] - K.d), K.z], aim, lens: K.lens };
+    const out = fit([me0, r.landAt, ...(lead ? [lead] : [])], COVER.act);
+    return [{ f: r.f - K.lead, ...ins }, { f: r.land - K.hold, ...ins }, { f: r.land + K.after, ...out }];
   }
   if (k === 'prop') {
     const side = r.target === 'left' ? -1 : r.target === 'right' ? 1 : 0, p = [me0[0] + side * K.reach, me0[1]], c = fit([me0, p], K);
@@ -169,8 +175,13 @@ export function cameraFaults(data, rows) {
         const by = [...people, ...watchers(D)].filter(id => id !== r.id).find(id => { const p = actorAt(D, id, f) || D.cast?.[id]?.at; return p && between(q.pos, m, p) < LANE.clear; });
         if (by) { add(f, 'lane', `${r.line} ${r.who} ${r.verb}: ${by} stands between the lens and the ${r.who}`); break; }
       }
+      if (r.knock) for (let f = r.f; f <= r.land - COVER.knock.hold; f++) {
+        const q = at.get(f), L = actorAt(D, 'you', f); if (!q || !L) continue;
+        const C = [-1, 1].flatMap(sx => [0, GATE.top].map(z => inFrame(q, [L[0] + sx * GATE.halfW, L[1], z])));
+        if (C.some(Boolean) && !C.every(Boolean)) { add(f, 'cropped', `${r.line} ${r.who} ${r.verb} on "${r.word}": the lead is cut by the frame edge in the knock's shot`); break; }
+      }
       const tg = r.id === 'crowd' ? null : targetAt(D, r, me[0], r.f);
-      if (tg && !SIDES.includes(r.target) && !inFrame(c, [tg[0], tg[1], 0.8])) add(r.f, 'target', `${r.line} ${r.who} ${r.verb} on "${r.word}": the target (${r.target}) is out of frame`);
+      if (tg && !r.auto && !SIDES.includes(r.target) && !inFrame(c, [tg[0], tg[1], 0.8])) add(r.f, 'target', `${r.line} ${r.who} ${r.verb} on "${r.word}": the target (${r.target}) is out of frame`);
     }
   }
   return { faults };

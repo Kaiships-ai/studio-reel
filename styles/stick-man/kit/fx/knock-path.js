@@ -1,4 +1,4 @@
-export const KNOCK = { g: 9.8, v: 1.3, spin: 9, hop: 0.05, hopS: 0.22, roll: 0.25, rollS: 0.5 };
+export const KNOCK = { g: 9.8, v: 1.0, spin: 9, hop: 0.05, hopS: 0.22, roll: 0.25, rollS: 0.5 };
 
 export function knockAt(K, f, fps = 30) {
   const [x0, y0, z0] = K.at, [dx, dy] = K.dir, v = K.v ?? KNOCK.v, t = (f - K.f) / fps;

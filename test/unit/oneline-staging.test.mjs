@@ -25,7 +25,7 @@ test('stage faults: a verb, an actor, a word not in the line, an animal that wav
   const { S, l } = staged();
   assert.deepEqual(stageFaults(S), []);
   for (const [bad, re] of [[{ who: 'bull', verb: 'dance', word: l.stage[0].word }, /verb "dance"/], [{ who: 'dragon', verb: 'run', word: l.stage[0].word }, /who "dragon"/],
-    [{ who: 'lead', verb: 'run', word: 'zebra' }, /word "zebra"/], [{ who: 'bull', verb: 'wave', word: l.stage[0].word }, /an animal can/], [{ who: 'lead', verb: 'run', target: 'lead', word: l.stage[0].word }, /the same/]]) {
+    [{ who: 'lead', verb: 'run', word: 'zebra' }, /word "zebra"/], [{ who: 'bull', verb: 'wave', word: l.stage[0].word }, /a bull can walk, run, charge, not wave/], [{ who: 'lead', verb: 'swipe', word: l.stage[0].word }, /only an animal can swipe/], [{ who: 'bull', verb: 'swipe', word: l.stage[0].word }, /a bull can/], [{ who: 'lead', verb: 'run', target: 'lead', word: l.stage[0].word }, /the same/]]) {
     const T = structuredClone(S); T.lines[4].stage = [bad];
     assert.match(stageFaults(T).join('\n'), re);
   }

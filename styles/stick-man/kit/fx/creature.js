@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MAKE } from '#engine/verbs_fx.js';
 import { toon } from '#engine/look.js';
 import { solid } from '#engine/cast.js';
-import { pathAt, headingAt, speedAt, travelled } from './creature-path.js';
+import { pathAt, headingAt, speedAt, travelled, liftAt } from './creature-path.js';
 import { toonBull, toonCat, SWIPE_KEYS } from '#kit/cast/animals.js';
 import { knockAt } from './knock-path.js';
 
@@ -50,7 +50,7 @@ MAKE.creature = (stage, o, ctx) => {
     if (!g.visible) return;
     const p = pathAt(o.keys, f), sp = speedAt(o.keys, f, ctx.fps || 30);
     const fk = (o.face || []).filter(q => q.f <= f).at(-1);
-    g.position.set(p[0], o.lift || 0, -p[1]); g.rotation.set(0, fk && sp < 0.15 ? faceAt(o.face, f, headingAt(o.keys, fk.f)) : headingAt(o.keys, f), 0);
+    g.position.set(p[0], liftAt(o.lift, f), -p[1]); g.rotation.set(0, fk && sp < 0.15 ? faceAt(o.face, f, headingAt(o.keys, fk.f)) : headingAt(o.keys, f), 0);
     const run = Math.min(1, sp / 4), mov = Math.min(1, sp / 0.5), ph = travelled(o.keys, f) / R.stride * 2 * Math.PI, amp = mov * (0.35 + 0.3 * run);
     const offs = run > 0.5 ? [0, 0.35, Math.PI, Math.PI + 0.35] : [0, Math.PI, Math.PI * 1.5, Math.PI * 0.5];
     R.legs.forEach((l, i) => { l.L.rotation.x = amp * Math.sin(ph + offs[i]); l.K.rotation.x = (l.front ? -1 : 1) * Math.max(0, (l.front ? -1 : 1) * Math.cos(ph + offs[i])) * amp * 1.3; });

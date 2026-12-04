@@ -3,7 +3,7 @@
 //   node styles/stick-man/tools/run/oneline-dress.mjs <film dir> [--rows <shot-rows.jsonl>]   exit 1 on a fault
 import fs from 'node:fs'; import path from 'node:path';
 import { belongsTo } from '#kit/templates/dressing.js';
-import { heroOf, STAND, FG_WORLD, FG_PROPS, SILL_WORLD, INSERT_WORLD } from './oneline-plan.mjs';
+import { heroOf, isStand, standOf, FG_WORLD, FG_PROPS, SILL_WORLD, INSERT_WORLD } from './oneline-plan.mjs';
 
 export const COVER = { share: 0.25 };
 
@@ -12,9 +12,10 @@ export function dressFaults(data, plan) {
   for (const A of data) {
     const o = A.setOpts || {}, p = plan.places?.find(q => q.id === A.name), D = o.dense || {};
     const world = o.place ? null : o.world, ok = belongsTo({ world, words: o.place?.words, what: p?.what });
+    if (standOf(p?.what) !== standOf('')) ok.add(standOf(p?.what));
     if (world) for (const id of [...(FG_WORLD[world] || []), ...(FG_PROPS[world] || []), SILL_WORLD[world], INSERT_WORLD[world]]) if (id) ok.add(id);
     const ids = [...['fore', 'mid', 'back'].flatMap(b => D.list?.[b] || []), ...(D.against || []).map(a => a.n),
-      ...(o.heroes || []).filter(h => !named.has(h[0]) || h[0] === STAND).map(h => h[0])];
+      ...(o.heroes || []).filter(h => !named.has(h[0]) || isStand(h[0])).map(h => h[0])];
     for (const id of new Set(ids)) if (!ok.has(id)) out.push(`${A.name}: ${id} does not belong to ${o.place?.name || o.world || A.name}`);
   }
   return out;

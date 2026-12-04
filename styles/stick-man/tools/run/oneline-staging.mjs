@@ -1,8 +1,10 @@
 import { project } from '../gates/lib/pictures.mjs';
-import { pathAt } from '#kit/fx/creature-path.js';
+import { pathAt, liftAt } from '#kit/fx/creature-path.js';
 import { poseKeys, POSE_SETS } from './oneline-poses.mjs';
 import { heldKind } from '#kit/cast/hold.js';
 import { markKind } from '#kit/fx/heldcloth-marks.js';
+import { KNOCK } from '#kit/fx/knock-path.js';
+import { SWIPE_KEYS } from '#kit/cast/animals.js';
 
 export const VERBS = {
   wave: 'swing a cloth or an arm toward a side or at someone',
@@ -16,15 +18,22 @@ export const VERBS = {
   flinch: 'flinch, jump back',
   freeze: 'go still and quiet (a laugh stops, a crowd falls silent)',
   laugh: 'laugh, clap',
+  sit: 'sit down and stay put (a cat)',
+  swipe: 'swipe a paw at the target and push it off its table (a cat knocks the line\'s object off)',
 };
 export const ACTORS = { lead: 'the main character', other: 'the person beside the lead', crowd: 'the people round the place' };
 export const SIDES = ['left', 'right'];
+const HERD = ['walk', 'run', 'charge'];
 export const ANIMALS = {
-  bull: { about: 'a bull', len: 2.25, h: 1.45, speed: { walk: 1.4, run: 4.5, charge: 6.5 } },
-  cow: { about: 'a cow', len: 2.2, h: 1.4, speed: { walk: 1.2, run: 3.5, charge: 4.5 } },
-  horse: { about: 'a horse', len: 2.4, h: 1.7, speed: { walk: 1.6, run: 6, charge: 7 } },
-  dog: { about: 'a dog', len: 0.9, h: 0.6, speed: { walk: 1.3, run: 4.5, charge: 5.5 } },
+  bull: { about: 'a bull', len: 2.25, h: 1.45, speed: { walk: 1.4, run: 4.5, charge: 6.5 }, can: HERD, scares: true },
+  cow: { about: 'a cow', len: 2.2, h: 1.4, speed: { walk: 1.2, run: 3.5, charge: 4.5 }, can: HERD, scares: true },
+  horse: { about: 'a horse', len: 2.4, h: 1.7, speed: { walk: 1.6, run: 6, charge: 7 }, can: HERD, scares: true },
+  dog: { about: 'a dog', len: 0.9, h: 0.6, speed: { walk: 1.3, run: 4.5, charge: 5.5 }, can: HERD, scares: true },
+  cat: { about: 'a cat', len: 0.62, h: 0.6, speed: { walk: 0.8, run: 3.5 }, can: ['walk', 'run', 'sit', 'swipe'], perch: true },
 };
+export const ANIMAL_ONLY = ['sit', 'swipe'];
+export const PERCH = { back: 0.34, enter: 1.05, dir: [0.6, -0.8], arrive_f: 36, sit_after_f: 3, jump_f: 9 };
+export const KNOCK_REACT = { verbs: ['flinch', 'freeze', 'fall'], before_f: 6 };
 const HUMAN = {
   wave: { clip: 'Gest_Wave_Loop', turn: 35, lead: 8 },
   point: { clip: 'Gest_Point_Once', turn: 30, lead: 8 },
@@ -38,7 +47,7 @@ const HUMAN = {
   freeze: { clip: 'Idle_Stand_Loop', lead: 0, expr: 'shock', snap: true },
   laugh: { clip: 'Gest_Clap_Loop', lead: 6, expr: 'laugh' },
 };
-export const ANIMAL_GO = { charge: 'charge', run: 'run', walk: 'walk', wave: null, point: null, climb: null, throw: null, fall: null, flinch: null, freeze: null, laugh: null };
+export const ANIMAL_GO = { charge: 'charge', run: 'run', walk: 'walk', sit: 'sit', swipe: 'swipe', wave: null, point: null, climb: null, throw: null, fall: null, flinch: null, freeze: null, laugh: null };
 export const WEAR = { farmer: { spec: 'FARMER', about: 'straw hat, denim bib, red kerchief' }, police: { spec: 'OFFICER', about: 'police cap and tie' }, scientist: { spec: 'WARREN', about: 'grey hair, glasses, tie' } };
 export const HELD_AT = [0.7, 0.1];
 export const STAGE_MAX = 5, HERO_NEAR = 1.8, HOLD_MAX = { 1: 0.7, 2: 1.6 };
@@ -67,7 +76,8 @@ export function stageFaults(plan) {
       if (s?.target != null && !(who(s.target, animals) || SIDES.includes(s.target) || s.target === 'hero')) E.push(`${k}: target "${s.target}" is not an actor, an animal, hero, left or right`);
       if (s?.target != null && s.target === s.who) E.push(`${k}: who and target are the same`);
       if (!ws.includes(norm(s?.word))) E.push(`${k}: word "${s?.word}" is not in the line`);
-      if (animals.includes(s?.who) && VERBS[s?.verb] && !ANIMAL_GO[s.verb]) E.push(`${k}: an animal can ${Object.keys(ANIMAL_GO).filter(v => ANIMAL_GO[v]).join(', ')}, not ${s.verb}`);
+      if (animals.includes(s?.who) && VERBS[s?.verb] && !ANIMALS[s.who].can.includes(s.verb)) E.push(`${k}: a ${s.who} can ${ANIMALS[s.who].can.join(', ')}, not ${s.verb}`);
+      if (ACTORS[s?.who] && ANIMAL_ONLY.includes(s?.verb)) E.push(`${k}: only an animal can ${s.verb}`);
       if (s?.with != null && (typeof s.with !== 'string' || !s.with.trim() || !['lead', 'other'].includes(s.who))) E.push(`${k}: with "${s.with}": only the lead or the other holds, the line's hero or a named object`);
       if (s?.with != null && s.hands != null && s.hands !== 1 && s.hands !== 2) E.push(`${k}: hands ${s.hands} is not 1 or 2`);
       if (s?.with === 'hero' && !l.hero) E.push(`${k}: with hero, but the line names no hero`);
@@ -79,12 +89,13 @@ export function stageFaults(plan) {
 
 export function stagePrompt(plan) {
   const lines = plan.lines.map(l => ({ id: l.id, text: l.text, ...(l.see ? { see: l.see } : {}), ...(l.hero ? { hero: l.hero } : {}), others: l.others ?? 0 }));
-  return [`CATALOG: ${JSON.stringify({ verbs: VERBS, actors: ACTORS, animals: Object.fromEntries(Object.entries(ANIMALS).map(([k, v]) => [k, v.about])), targets: 'an actor, an animal, hero (the line\'s object), left, right', wear: Object.fromEntries(Object.entries(WEAR).map(([k, v]) => [k, v.about])) })}`, '',
+  return [`CATALOG: ${JSON.stringify({ verbs: VERBS, actors: ACTORS, animals: Object.fromEntries(Object.entries(ANIMALS).map(([k, v]) => [k, `${v.about}: ${v.can.join(', ')}`])), targets: 'an actor, an animal, hero (the line\'s object), left, right', wear: Object.fromEntries(Object.entries(WEAR).map(([k, v]) => [k, v.about])) })}`, '',
     'Stage each line of this short film: what happens on screen while the line is said. For each line list 0-5 actions, in the order they happen { who, verb, target, word }:',
     '- who: an actor or an animal from the catalog (other only when the line has others >= 1); target: who or what the action goes to, or a side, or leave it out.',
     '- word: the exact word of the line the action lands on (the verb\'s word: "charges", "left").',
     '- Only what the words say happens; an animal the story is about is cast as itself (the bull that charges is who: "bull").',
-    '- A line that only talks gets []. An animal can only walk, run or charge.',
+    '- A line that only talks gets []. An animal does only what its catalog line lists; sit and swipe are for animals only.',
+    '- A cat that knocks or pushes the line\'s object off a table: { who: "cat", verb: "swipe", target: "hero" } on the pushing word.',
     '- A person holding something they hold in the line (the farmer\'s red cape) adds "with": the object\'s name ("capote"), or "hero" for the line\'s object, and "hands": 2 for a cloth, a box or anything big, else 1.',
     '- wear: what the other person is, from wear, when the story names it (an old farmer: farmer), else none.', '',
     `LINES: ${JSON.stringify(lines)}`, '',
@@ -116,14 +127,59 @@ export function spotOf(t, { at, other, hero, beasts }) {
   return null;
 }
 
+const unit = v => { const L = Math.hypot(...v) || 1; return v.map(x => x / L); };
+export function perchOf(hero, z, stand, lead) {
+  const sx = Math.sign(lead[0] - hero[0]) || 1, dir = unit([sx * PERCH.dir[0], PERCH.dir[1]]);
+  const box = [[stand.at[0] - stand.w / 2, stand.at[0] + stand.w / 2], [stand.at[1] - stand.d / 2, stand.at[1] + stand.d / 2]];
+  const edge = Math.min(...[0, 1].map(k => dir[k] > 0 ? (box[k][1] - hero[k]) / dir[k] : dir[k] < 0 ? (box[k][0] - hero[k]) / dir[k] : Infinity));
+  const spot = [r2(hero[0] - dir[0] * PERCH.back), r2(hero[1] - dir[1] * PERCH.back)];
+  return { z: stand.h, spot, enter: [r2(Math.max(box[0][0] + 0.2, Math.min(box[0][1] - 0.2, spot[0] - sx * PERCH.enter))), spot[1]], dir: dir.map(r2), edge: r2(Math.max(0.02, edge)), hero: [hero[0], hero[1], stand.h], yaw: r2(Math.atan2(dir[0], -dir[1])), side: sx };
+}
+export const landAfter = (edge, z, fps = 30) => Math.round((edge / KNOCK.v + Math.sqrt(2 * z / KNOCK.g)) * fps);
+function knockReact(l, frames, perch, fps) {
+  const k = (l.stage || []).findIndex(q => ANIMALS[q.who]?.perch && q.verb === 'swipe');
+  if (!perch || k < 0) return frames;
+  const land = frames[k] + landAfter(perch.edge, perch.z, fps);
+  return frames.map((f, i) => ACTORS[l.stage[i].who] && KNOCK_REACT.verbs.includes(l.stage[i].verb) && f >= frames[k] - KNOCK_REACT.before_f ? Math.max(f, land) : f);
+}
+const perched = me => Object.assign(me, { lifts: me.lifts || [{ f: -1e6, z: 0 }], sit: me.sit || [], swipe: me.swipe || [], face: me.face || [], knocks: me.knocks || [] });
+function perchLine(s, f, row, { me, A, perch, a, b, fps, rows, points }) {
+  const id = `creature_${s.who}`, at = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05;
+  const settle = t => { me.face.push({ f: t + 1, yaw: perch.yaw }); me.sit.push([t + PERCH.sit_after_f, 1e6]); };
+  const stand = t => { const o = me.sit.at(-1); if (o && o[1] > t) o[1] = Math.max(o[0], t); };
+  const need = to => Math.max(MIN_MOVE_F, Math.round(Math.hypot(to[0] - me.pos[0], to[1] - me.pos[1]) / A.speed.walk * fps));
+  const walk = (to, f0, auto, by = Infinity) => {
+    const n = Math.max(MIN_MOVE_F, Math.min(need(to), by - f0)), f1 = f0 + n;
+    stand(f0);
+    if (!me.keys.length || me.keys.at(-1).f < f0 - 1) me.keys.push({ f: f0 - 1, p: me.pos, stop: true });
+    me.keys.push({ f: f0, p: me.pos }, { f: f1, p: to, stop: true });
+    if (me.lifts.at(-1).z !== perch.z) me.lifts.push({ f: f1 - PERCH.jump_f, z: me.lifts.at(-1).z }, { f: f1, z: perch.z });
+    points.push(me.pos, to);
+    rows.push({ ...row, ...(auto ? { verb: 'walk', target: 'hero', auto: true, f: f0 } : {}), id, span: [f0, f1], pts: [me.pos, to] });
+    me.pos = to; settle(f1);
+    return f1;
+  };
+  if (s.verb === 'walk' || s.verb === 'run') { if (!at(me.pos, perch.spot)) walk(perch.spot, Math.max(a, f - 4)); return; }
+  if (!at(me.pos, perch.spot)) walk(perch.spot, Math.max(a, f - PERCH.arrive_f - need(perch.spot)), s.verb === 'swipe', f - PERCH.arrive_f);
+  if (s.verb === 'sit') { if (!me.sit.length || me.sit.at(-1)[1] < f) me.sit.push([f, 1e6]); rows.push({ ...row, id, span: [f, Math.min(b, f + 30)], pts: [me.pos] }); return; }
+  const K = { f, at: perch.hero, dir: perch.dir, edge: perch.edge, v: KNOCK.v }, land = f + landAfter(perch.edge, perch.z, fps);
+  const to = [r2(perch.hero[0] + perch.dir[0] * (perch.edge + KNOCK.v * Math.sqrt(2 * perch.z / KNOCK.g) + KNOCK.roll)), r2(perch.hero[1] + perch.dir[1] * (perch.edge + KNOCK.v * Math.sqrt(2 * perch.z / KNOCK.g) + KNOCK.roll))];
+  me.swipe.push({ f, side: perch.side }); me.knocks.push(K);
+  points.push(perch.hero, to);
+  rows.push({ ...row, id, span: [f + SWIPE_KEYS[0][0], land], pts: [me.pos, perch.hero], knock: K, land, landAt: to });
+}
+
 export function blockLine(l, frames, [a, b], ctx) {
-  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false, heroCloth = false, propOf = () => null } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
+  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false, heroCloth = false, propOf = () => null, heroStand = null, heroZ = 0 } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
+  const perch = heroStand && hero && !heroHeld && (l.stage || []).some(q => ANIMALS[q.who]?.perch) ? perchOf(hero, heroZ, heroStand, at) : null;
+  frames = knockReact(l, frames, perch, fps);
   let lead = at.slice(), moved = null;
   const put = (id, k) => (keys[id] ||= []).push(k);
   (l.stage || []).forEach((s, i) => {
     const f = Math.max(a + 2, Math.min(b - 6, frames[i])), row = { line: l.id, who: s.who, verb: s.verb, ...(s.target ? { target: s.target } : {}), word: s.word, f };
     const through = s.target === 'hero' && heroHeld;
     let tgt = through ? [r2(lead[0] - HELD_AT[0]), r2(lead[1] + HELD_AT[1])] : s.target ? spotOf(s.target, { at: s.target === 'lead' ? lead : at, other, hero, beasts }) : null;
+    if (ANIMALS[s.who] && perch) { perchLine(s, f, row, { me: perched(beasts[s.who] ||= { pos: perch.enter, keys: [], charge: [], lifts: [{ f: -1e6, z: perch.z }] }), A: ANIMALS[s.who], perch, a, b, fps, rows, points }); return; }
     if (ANIMALS[s.who]) {
       const A = ANIMALS[s.who], go = ANIMAL_GO[s.verb], me = beasts[s.who] ||= { pos: [r2(at[0] + HOME[0]), r2(at[1] + HOME[1])], keys: [], charge: [] };
       const lane = go === 'run' || go === 'charge' ? Math.min(...[at, other].filter(Boolean).map(p => p[1])) - LANE.front : Infinity, t0 = tgt || spotOf('right', { at, other, hero, beasts });
@@ -206,7 +262,7 @@ export function stageGate(data, rows, px = [9, 16]) {
     if (!D) continue;
     const cams = new Map((D.direct || []).map(e => [e.at.f, e.cam])), ids = r.id === 'crowd' ? Object.keys(D.anim || {}).filter(i => /^x\d+[wk]\d+$/.test(i)) : [r.id];
     const pts = f => ids.map(id => {
-      if (id.startsWith('creature_')) { const m = D.make?.[id]; const p = m && pathAt(m.keys, f); return p && { p, h: ANIMALS[m.species].h, w: ANIMALS[m.species].len }; }
+      if (id.startsWith('creature_')) { const m = D.make?.[id]; const p = m && pathAt(m.keys, f); return p && { p, h: ANIMALS[m.species].h, w: ANIMALS[m.species].len, z: liftAt(m.lift, f) }; }
       const p = D.anim?.[id] && posAt(D.anim[id], f); return p && { p, h: 1.7, w: 0.6 };
     }).filter(Boolean);
     let seen = 0, n = 0, cover = 0, onWord = false, crowdSeen = null;
@@ -214,7 +270,7 @@ export function stageGate(data, rows, px = [9, 16]) {
       const c = cams.get(f); if (!c) continue;
       const cam = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, P = pts(f);
       n++;
-      const ins = P.map(({ p, h, w }) => { const q = project(cam, px, [p[0], p[1], h / 2]); const a = project(cam, px, [p[0] - w / 2, p[1], 0]), b = project(cam, px, [p[0] + w / 2, p[1], h]);
+      const ins = P.map(({ p, h, w, z = 0 }) => { const q = project(cam, px, [p[0], p[1], z + h / 2]); const a = project(cam, px, [p[0] - w / 2, p[1], z]), b = project(cam, px, [p[0] + w / 2, p[1], z + h]);
         if (a && b) cover = Math.max(cover, Math.abs(b[0] - a[0]) * Math.abs(b[1] - a[1]));
         return q && q[0] >= IN.u[0] && q[0] <= IN.u[1] && q[1] >= IN.v[0] && q[1] <= IN.v[1]; });
       const any = ins.some(Boolean); if (any) seen++;

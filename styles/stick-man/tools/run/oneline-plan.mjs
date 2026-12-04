@@ -20,7 +20,7 @@ import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
 import { expand } from '#kit/cast/wardrobe.js';
 import * as OW from '#kit/templates/oneworld.js';
 import { flyCam } from '#kit/camera/flight.js';
-import { coverFlight, coverKeep } from './oneline-camera.mjs';
+import { coverFlight, coverKeep, COVER } from './oneline-camera.mjs';
 import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs';
 import { placeDressOf } from '#kit/templates/dressing.js';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
@@ -256,6 +256,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     if (n && n !== HERO_SIGN && Math.max(...propDims(n)) <= HOLD_MAX[s.hands === 2 ? 2 : 1]) holdFrom.set(n, Math.min(holdFrom.get(n) ?? Infinity, actStart(k))); }));
   const heldAt = (name, l) => holdFrom.has(name) && plan.lines.indexOf(l) >= holdFrom.get(name);
   const held = new Map();
+  const knocked = new Map();
   const heroes = [];   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
   const ws = {};   // world layer: per world { blackoutF, lightF, win }; the lead starts each world at x 0
   const { lines: LF, end } = lineFrames(plan, words, fps);
@@ -271,8 +272,9 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     const key = { f: a, clip: action, body: 'adult', pos: [r2(pos.x), pos.y], yaw: BL && action === 'Gest_Point_Once' ? -30 : 0, expr: l.expr };
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
-    const hero = HL ? placeHero(l, at, wo, heroes) : null;
-    const blk = ST && l.stage?.length ? blockLine(l, actionFrames(l, words, a, fps), [a, b], { at, other: !RL && worldOthers[l.world] ? [REACT_AT[0][0], r2(-0.6 + REACT_AT[0][1])] : null, hero: hero && hero.at.slice(0, 2), beasts: (wo.beasts ||= {}), crowd: CR && !!crewOf({ state: l.world }), fps, heroName: hero?.name ?? null, heroSize: hero ? [hero.w, hero.d, hero.h] : null, heroHeld: !!hero && heldAt(hero.name, l), heroCloth: !!(hero && resolveProp(hero.name).entry.cloth), propOf: w => { const n = namedProp(w); return n && n !== HERO_SIGN ? { name: n, size: propDims(n), cloth: !!resolveProp(n).entry.cloth } : null; } }) : null;
+    const hero = HL ? placeHero(l, at, wo, heroes, plan.places?.find(p => p.id === l.world)?.what) : null;
+    const blk = ST && l.stage?.length ? blockLine(l, actionFrames(l, words, a, fps), [a, b], { at, other: !RL && worldOthers[l.world] ? [REACT_AT[0][0], r2(-0.6 + REACT_AT[0][1])] : null, hero: hero && hero.at.slice(0, 2), beasts: (wo.beasts ||= {}), crowd: CR && !!crewOf({ state: l.world }), fps, heroName: hero?.name ?? null, heroSize: hero ? [hero.w, hero.d, hero.h] : null, heroHeld: !!hero && heldAt(hero.name, l), heroCloth: !!(hero && resolveProp(hero.name).entry.cloth), heroStand: hero?.stand ?? null, heroZ: hero?.at[2] ?? 0, propOf: w => { const n = namedProp(w); return n && n !== HERO_SIGN ? { name: n, size: propDims(n), cloth: !!resolveProp(n).entry.cloth } : null; } }) : null;
+    for (const r of blk?.rows || []) if (r.knock) { knocked.set(l.id, r.knock); if (wo.stood?.[hero.name]) wo.stood[hero.name] = { ...hero, at: [...r.landAt, 0], stand: null }; }
     if (blk) { staged.push(...blk.rows.map(r => ({ ...r, world: l.world }))); for (const [id, ks] of Object.entries(blk.keys)) ((stageKeys[l.world] ||= {})[id] ||= []).push(...ks); if (blk.keys.you) anim.push(...blk.keys.you); if (blk.leadTo) [pos.x, pos.y] = blk.leadTo; for (const h of blk.held || []) (heldBy[h.who] ||= []).push({ ...h, line: l.id }); }
     if (hero && heldAt(hero.name, l)) held.set(l.id, hero.name);
     const act = AL ? lineActing(l, words, 'you', fps) : null;
@@ -333,6 +335,11 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     direct.push({ at: { f: a }, b, still, ...(track ? { track, trackN: Math.round(move / PACE[l.action] * fps) } : {}), intent: BL ? SH.prev : (T.size ? size : lsz).toLowerCase(),   // no layer: the line's own size, as before (the camera may still frame a walk at FS)
       why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
   }
+  for (const r of staged.filter(q => q.knock)) {
+    const w = [r.f - COVER.knock.lead, r.land], fig = promises.find(p => p.line === r.line && p.kind === 'figure'), name = heroes.find(q => q[1] === r.knock.at[0] && q[2] === r.knock.at[1] && q[3] === r.knock.at[2])?.[0];
+    if (fig) (fig.skip ||= []).push(w);
+    if (name) promises.push({ line: r.line, kind: 'prop', name, at: r.knock.at, h: propDims(name)[2], frames: [w[0], r.f] });
+  }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
   for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); if (RL && l.crowd === true && plan.cast.crowd !== 'none') acts.at(-1).crowd = true; }
@@ -361,9 +368,10 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   // pantry layer: the world's rows of a film we made (kit/templates/pantry.js rows), only those whose file is here (film folders are git-ignored)
   const backdrop = A => { const rows = pantry ? filmRows(pantry, A.state).filter(r => fs.existsSync(path.join(ROOT, r.file))).map(({ piece, at, rot, tint }) => ({ piece, at, rot, tint })) : [];
     return rows.length ? { rows, tint: [1, 1, 1] } : null; };
-  const heroOpt = q => BL && dropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
+  const knockOf = q => [...knocked.values()].find(K => K.at[0] === q[1] && K.at[1] === q[2] && K.at[2] === q[3]);
+  const heroOpt = q => knockOf(q) ? [...q.slice(0, 5), { knock: knockOf(q) }] : BL && dropF[q[5]] != null && !isStand(q[0]) ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
   const heldNow = A => new Set(Object.keys(heldBy).map(w => holdOf(A, w)?.name).filter(Boolean));
-  const heroesOf = A => [...heroes.filter(q => A.lines.includes(q[5]) && !heldNow(A).has(q[0]) && !(held.has(q[5]) && (q[0] === held.get(q[5]) || q[0] === STAND))).map(heroOpt), ...(FG ? fgOf(A).map(q => [...q.slice(0, 5), { during: q[5] }]) : [])];
+  const heroesOf = A => [...heroes.filter(q => A.lines.includes(q[5]) && !heldNow(A).has(q[0]) && !(held.has(q[5]) && (q[0] === held.get(q[5]) || isStand(q[0])))).map(heroOpt), ...(FG ? fgOf(A).map(q => [...q.slice(0, 5), { during: q[5] }]) : [])];
   const setOpts = A => WL ? { world: kitOf(A.state) ?? A.state, ...(PW[A.state]?.built ? { place: { ...PW[A.state].built.place, id: PW[A.state].built.slug, module: PW[A.state].built.module } } : {}), ...(heroesOf(A).length ? { heroes: heroesOf(A) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}), ...(DR && (crewOf(A)?.dress.length || ownDress(A)) ? placeDress(A) : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(WL && T.has('clutter') ? { clutter: true } : {}), ...(WL && T.has('tex') ? { tex: true } : {}), ...(WL && T.has('unify') ? { unify: true } : {}), ...(hero1Of(A) ? { hero1: hero1Of(A) } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // beat layer: where the dressing never goes in an act: [x, y, r] round the lead's spots, the people beside the lead, each hero and
@@ -464,7 +472,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     if (K.crowd) for (const id of Object.keys(out).filter(i => /^x\d+[wk]\d+$/.test(i))) out[id] = [...out[id], ...K.crowd.map(k => ({ ...k, pos: cast[id].at, yaw: cast[id].yaw }))].sort((p, q) => p.f - q.f);
     return holding(A, out); };
   const clothsOf = A => { const cast = { you: true, ...extras(A).cast }; return Object.fromEntries(Object.keys(heldBy).map(w => holdOf(A, w)).filter(h => h?.cloth && cast[h.who]).map(h => [`cloth_${h.who}`, { kind: 'heldCloth', who: h.who, prop: h.name, from: A.frames[0], to: A.frames[1] }])); };
-  const beastsOf = A => Object.fromEntries(Object.entries(ws[A.state]?.beasts || {}).map(([sp, m]) => [`creature_${sp}`, { kind: 'creature', species: sp, keys: m.keys, charge: m.charge, from: A.frames[0], to: A.frames[1] }]));
+  const beastsOf = A => Object.fromEntries(Object.entries(ws[A.state]?.beasts || {}).map(([sp, m]) => [`creature_${sp}`, { kind: 'creature', species: sp, keys: m.keys, charge: m.charge, from: A.frames[0], to: A.frames[1], ...(m.lifts ? { lift: m.lifts, sit: m.sit.map(([a, b]) => [a, Math.min(b, A.frames[1] + 30)]), swipe: m.swipe, face: m.face } : {}) }]));
   const talkOf = A => plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => talkBeats(l, words, Object.keys(extras(A).cast)));
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
@@ -676,6 +684,10 @@ export const HERO_EXPRS = ['neutral', 'calm', 'happy', 'grin', 'laugh', 'excited
   'angry', 'furious', 'confused', 'smug', 'sly', 'stern', 'bored', 'deadpan', 'suspicious', 'skeptic', 'dizzy', 'pain', 'disgust'];
 export const HERO_SIGN = 'supermarket/standing-chalkboard';   // a noun the catalog lacks: a text-free sign, never nothing
 export const STAND = 'misc/crate';   // a small hero stands on a crate (0.6 m), never on the floor
+export const STANDS = [{ words: ['table', 'kitchen', 'dining', 'cafe'], n: 'kitchen-home/table' }, { words: ['desk', 'study', 'office'], n: 'office/desk' }, { words: ['living room', 'sofa', 'bedroom', 'lounge'], n: 'care-home/night-stand' }];
+export const ON_STAND = { side: 0.15, front: 0.19, next: 0.3 };
+export const standOf = what => STANDS.find(s => s.words.some(w => new RegExp(`\\b${w}\\b`, 'i').test(what || '')))?.n ?? STAND;
+export const isStand = n => n === STAND || STANDS.some(s => s.n === n);
 /** hero layer: every line shows the lead (the model lists only dark and light, to keep the reply short) */
 export function heroNorm(plan) { for (const l of plan?.lines || []) { if (!l.must_show?.some(m => m?.kind === 'figure')) l.must_show = [{ kind: 'figure' }, ...(Array.isArray(l.must_show) ? l.must_show : [])]; if (plan.cast && Array.isArray(l.with)) l.others = Math.min(2, l.with.length); } return plan; }
 export const PLACE_SHAPE = { id: 'harbour', what: 'a fishing harbour, stone quay and moored boats', era: '<when, in words>', palette: ['#2f5d7a', '#d9c6a0', '#b5452f'] };
@@ -738,8 +750,24 @@ export function heroOf(name) {
 export function propDims(name) { if (String(name).startsWith('piece:')) return PIECE_DIMS[name.slice(6)].slice(); const r = resolveProp(name); return r.source === 'glb' ? r.entry.hi.map((h, i) => +(h - r.entry.lo[i]).toFixed(3)) : r.entry.size.slice(0, 3); }
 /** place a line's hero to the lead's left (0.9 m clear: the glide to its insert passes >= 1.5 m from the lead's head), front edge level
  *  with the lead, each next one further left (wo.left): { name, at, h, w, d } */
-function placeHero(l, at, wo, heroes) {
-  const name = heroOf(l.hero), [w, d, h] = propDims(name), small = h < 0.45, sw = Math.max(w, small ? 0.6 : 0), sd = Math.max(d, small ? 0.6 : 0);
+function placeHero(l, at, wo, heroes, what) {
+  const name = heroOf(l.hero), [w, d, h] = propDims(name), small = h < 0.45, st = standOf(what);
+  if (wo.stand && name === wo.stand.name) return { ...wo.stand };
+  if (wo.stood?.[name]) return { ...wo.stood[name] };
+  if (small && st !== STAND) {
+    if (wo.stand?.name !== st) {
+      const [tw, td, th] = propDims(st), right = Math.min(wo.left ?? Infinity, at[0] - 0.9), tx = r2(right - tw / 2), ty = r2(at[1] - 0.25 + td / 2);
+      heroes.push([st, tx, ty, 0, 0, l.id]);
+      wo.stand = { name: st, at: [tx, ty, 0], w: tw, d: td, h: th }; wo.left = tx - tw / 2 - 0.3;
+    }
+    const S = wo.stand, k = Object.keys(wo.stood || {}).length;
+    const hero = { name, at: [r2(S.at[0] + S.w / 2 - ON_STAND.side - k * ON_STAND.next), r2(S.at[1] - S.d / 2 + ON_STAND.front), S.h], h, w, d, stand: S };
+    heroes.push([name, ...hero.at, 0, l.id]);
+    (wo.stood ||= {})[name] = hero;
+    return hero;
+  }
+  if (name === st) { const right = Math.min(wo.left ?? Infinity, at[0] - 0.9), at3 = [r2(right - w / 2), r2(at[1] - 0.25 + d / 2), 0]; heroes.push([name, ...at3, 0, l.id]); wo.left = at3[0] - w / 2 - 0.3; wo.stand = { name, at: at3, w, d, h }; return { ...wo.stand }; }
+  const sw = Math.max(w, small ? 0.6 : 0), sd = Math.max(d, small ? 0.6 : 0);
   const right = Math.min(wo.left ?? Infinity, at[0] - 0.9), x = r2(right - sw / 2), y = r2(at[1] - 0.25 + sd / 2), z = small ? 0.6 : 0;
   wo.left = x - sw / 2 - 0.3;
   if (small) heroes.push([STAND, x, y, 0, 0, l.id]);
