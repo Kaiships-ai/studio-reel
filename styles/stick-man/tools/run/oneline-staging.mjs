@@ -45,7 +45,7 @@ export const STAGE_MAX = 5, HERO_NEAR = 1.8, HOLD_MAX = { 1: 0.7, 2: 1.6 };
 export const PACE_F = { Move_Walk_Fwd_Loop: 1.4 / 30, Move_Run_Fwd_Loop: 3.5 / 30 };
 export const SIDE_X = 1.15, SIDE_Y = 0.6, HOME = [2.2, 1.6], SHORT = 0.9, CLOSE = 0.4, PAST = 1.0, MIN_MOVE_F = 10;
 export const STAGE_LENS = [28, 24], STAGE_LEAD_F = 24, STAGE_D = [3.2, 4.4];
-export const IN = { u: [0.02, 0.98], v: [0.04, 0.96], share: 0.6, cover: 0.55 };
+export const IN = { u: [0.02, 0.98], v: [0.04, 0.96], share: 0.6, cover: 0.55, crowd: 0.7 };
 
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
 const r2 = v => +v.toFixed(2);
@@ -207,7 +207,7 @@ export function stageGate(data, rows, px = [9, 16]) {
       if (id.startsWith('creature_')) { const m = D.make?.[id]; const p = m && pathAt(m.keys, f); return p && { p, h: ANIMALS[m.species].h, w: ANIMALS[m.species].len }; }
       const p = D.anim?.[id] && posAt(D.anim[id], f); return p && { p, h: 1.7, w: 0.6 };
     }).filter(Boolean);
-    let seen = 0, n = 0, cover = 0, onWord = false;
+    let seen = 0, n = 0, cover = 0, onWord = false, crowdSeen = null;
     for (let f = r.span[0]; f <= r.span[1]; f += 2) {
       const c = cams.get(f); if (!c) continue;
       const cam = { pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, P = pts(f);
@@ -216,11 +216,12 @@ export function stageGate(data, rows, px = [9, 16]) {
         if (a && b) cover = Math.max(cover, Math.abs(b[0] - a[0]) * Math.abs(b[1] - a[1]));
         return q && q[0] >= IN.u[0] && q[0] <= IN.u[1] && q[1] >= IN.v[0] && q[1] <= IN.v[1]; });
       const any = ins.some(Boolean); if (any) seen++;
-      if (Math.abs(f - r.f) <= 1 || (r.f - r.span[0]) % 2 && Math.abs(f - r.f) <= 2) onWord ||= any;
+      if (Math.abs(f - r.f) <= 1 || (r.f - r.span[0]) % 2 && Math.abs(f - r.f) <= 2) { onWord ||= any; if (r.id === 'crowd' && ins.length) crowdSeen = Math.max(crowdSeen ?? 0, ins.filter(Boolean).length / ins.length); }
     }
-    const row = { ...r, in_frame: n ? r2(seen / n) : 0, on_word: onWord, cover: r2(cover) };
+    const row = { ...r, in_frame: n ? r2(seen / n) : 0, on_word: onWord, cover: r2(cover), ...(crowdSeen != null ? { crowd_seen: r2(crowdSeen) } : {}) };
     out.push(row);
     if (!onWord || row.in_frame < IN.share) warnings.push(`${r.line} ${r.who} ${r.verb} on "${r.word}" (f${r.f}): out of frame (${Math.round(row.in_frame * 100)} % of its frames in view${onWord ? '' : ', not on its word'})`);
+    if (row.crowd_seen != null && row.crowd_seen < IN.crowd) warnings.push(`${r.line} crowd ${r.verb} on "${r.word}": ${Math.round(row.crowd_seen * 100)} % of the crowd in frame, under ${Math.round(IN.crowd * 100)} %`);
     if (row.cover > IN.cover) warnings.push(`${r.line} ${r.who} ${r.verb}: covers ${Math.round(row.cover * 100)} % of the frame`);
   }
   return { rows: out, warnings };

@@ -47,6 +47,11 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `with` may name another object of the line (the farmer's red cape: `capote`); a person keeps what they hold through every act
   they are in, from its first key. A staged crowd action the planned view misses gets a view that frames the crowd with the lead
   (`CROWD_HOLD_F`).
+  A hold is decided only for a holder the place has, and starts in the act of its line; a `with` name matches a catalog
+  slug or a whole word of one (`namedProp`); a held prop has no floor copy in the acts it is held (one object, one owner).
+  A place where the script stages a crowd action gets watchers in its crew (`crewFaults`); the stage gate warns when under
+  `IN.crowd` of the crowd is in frame on its word. Proof for a staging change: `node tools/run/slicegate.mjs render --film
+  films/<f> --sha <sha>` (the 10 s slice on the Pro, stills against the hand-made golden master for a blind reviewer).
   Layer off, the build is main's byte for byte.
 - Lip sync (the `acting` layer, `talkBeats`): each voiced line gets a `talk` beat per speaker. The narrator's words are the lead's;
   a character's part (`parts[].who`) goes to the act's person of that name, else its first other person, else the lead (the

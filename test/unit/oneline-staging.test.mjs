@@ -166,8 +166,9 @@ test('key poses per verb: anticipation before the word against the move, the ove
     const ks = poseKeys(verb, 100, { pos: [0, -0.6], side: -1, two });
     assert.ok(ks.length >= 2 && ks.every((k, i) => i === 0 || k.f > ks[i - 1].f), verb);
     assert.ok(ks[0].f <= 100, `${verb}: the first key is on or before the word`);
-    if (two) assert.ok(ks.every(k => k.armL?.ikw !== 0), `${verb}: a two-hand hold keeps its hands`);
-    else assert.deepEqual([ks.at(-1).armL?.ikw, ks.at(-1).armR?.ikw], [0, 0], `${verb}: the arms are let go after the set`);
+    assert.deepEqual([ks.at(-1).armL?.ikw, ks.at(-1).armR?.ikw], [0, 0], `${verb}: hands holding nothing are let go after the set`);
+    const held = poseKeys(verb, 100, { pos: [0, -0.6], side: -1, two, props: { B: 'x' } });
+    if (two) assert.ok(held.every(k => k.armL?.ikw !== 0), `${verb}: a two-hand hold keeps its hands`);
   }
   const w = poseKeys('wave', 100, { pos: [0, -0.6], side: -1, two: true });
   assert.ok(w[0].f < 100 && w[0].armL.ik[0] > 0, 'the wind-up goes the other way first');
@@ -246,4 +247,39 @@ test('a person can hold a named object of the line, not only its hero: the other
   const T = structuredClone(S); T.lines[4].stage[0].with = 'zzqx';
   const C = buildFilm(T, wordsOf(T), 'b', 30, LAYERS);
   assert.match(stageGate(C.data, C.staging).warnings.join('\n'), /not held, no object "zzqx"/);
+});
+
+test('a hold is real only when it can happen: an absent holder leaves the hero on the floor; a hold starts in the act of its line, not before; a held cloth\'s insert promises the held prop; a `with` name matches whole words only', async () => {
+  const { namedProp } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
+  assert.ok(!/hatch/.test(namedProp('hat')), 'hat is not serving-hatch');
+  assert.ok(!/cart/.test(namedProp('car')), 'car is not coffee-cart');
+  assert.equal(namedProp('capote'), 'bulls/capote');
+  const S = bulls(), i = S.lines.findIndex(l => l.hero === 'bulls/tablecloth' || /tablecloth/.test(l.hero || ''));
+  const k = Math.max(i, 4), l = S.lines[k];
+  l.stage = [{ who: 'lead', verb: 'wave', target: 'right', word: wordOf(l, 4), with: 'capote', hands: 2 }];
+  const B = buildFilm(structuredClone(S), wordsOf(S), 'b', 30, LAYERS);
+  const first = B.data.findIndex(d => d.lines.includes(l.id));
+  for (const [n, A] of B.data.entries()) {
+    const you = [...(A.anim.you || [])].sort((p, q) => p.f - q.f)[0];
+    if (n < first) assert.ok(!you?.props?.L?.startsWith('clothmk_you'), `act ${n} before the naming line holds nothing`);
+    if (n < first) assert.ok(!A.make.cloth_you, `act ${n} makes no cloth`);
+  }
+  assert.equal(B.data[first].make.cloth_you.prop, 'bulls/capote');
+  const ins = (B.promises || []).find(p => p.line === l.id && p.kind === 'prop' && p.name === 'bulls/capote');
+  if ((B.promises || []).some(p => p.line === l.id && p.kind === 'prop')) assert.ok(ins, 'the insert promises the held cape');
+});
+
+test('one object, one owner: a held prop has no floor copy in the acts it is held; the crowd gate measures the share of the crowd in frame on its word', () => {
+  const S = bulls(), l = S.lines[4];
+  l.stage = [{ who: 'lead', verb: 'wave', target: 'right', word: wordOf(l, 4), with: 'capote', hands: 2 }];
+  S.lines.forEach(x => { if (x.world === l.world && x.id !== l.id) x.hero = 'bulls/capote'; });
+  const capes = T => { const B = buildFilm(structuredClone(T), wordsOf(T), 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l.id)); return (JSON.stringify(A.setOpts?.heroes ?? []).match(/bulls\/capote/g) || []).length; };
+  const loose = structuredClone(S); loose.lines[4].stage = [{ who: 'lead', verb: 'wave', target: 'right', word: wordOf(l, 4) }];
+  assert.ok(capes(loose) > 0, 'control: with nobody holding it the cape stands on the floor');
+  assert.equal(capes(S), 0, 'held: no cape on the floor');
+  const D = [{ frames: [0, 100], direct: Array.from({ length: 101 }, (_, f) => ({ at: { f }, cam: { pos: [0, -4, 1.2], aim: [0, 0, 1], lens: 28 } })),
+    anim: { x1w1: [{ f: 0, pos: [0, 1] }], x1w2: [{ f: 0, pos: [0.5, 1] }], x1w3: [{ f: 0, pos: [30, 1] }] } }];
+  const G = stageGate(D, [{ line: 'L1', who: 'crowd', id: 'crowd', verb: 'freeze', word: 'stops', f: 50, span: [40, 60] }]);
+  assert.equal(G.rows[0].crowd_seen, 0.67);
+  assert.match(G.warnings.join('\n'), /67 % of the crowd in frame, under 70 %/);
 });

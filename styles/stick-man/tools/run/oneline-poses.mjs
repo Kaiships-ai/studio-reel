@@ -43,6 +43,6 @@ export function poseKeys(verb, f, { pos, yaw = 0, side = 1, two = false, props, 
   const ks = set(side < 0 ? -1 : 1, two).map(([df, P], i) => ({ f: at(df), pos: pos.slice(), yaw, ...P, ...(i === 0 && expr ? { expr } : {}), ...(props ? { props } : {}) }))
     .filter((k, i, all) => i === 0 || k.f > all[i - 1].f);
   const end = at(set(1, two).at(-1)[0] + RELEASE_F);
-  if (!two && end > ks.at(-1).f) ks.push({ f: end, pos: pos.slice(), yaw, armL: { ikw: 0 }, armR: { ikw: 0 }, spine: { twist: 0, bend: 0 } });
+  if ((!two || !props) && end > ks.at(-1).f) ks.push({ f: end, pos: pos.slice(), yaw, armL: { ikw: 0 }, armR: { ikw: 0 }, spine: { twist: 0, bend: 0 } });
   return ks;
 }

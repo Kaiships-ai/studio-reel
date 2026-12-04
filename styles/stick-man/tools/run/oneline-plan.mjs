@@ -24,7 +24,7 @@ import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 import { lineCues, whipCues } from './oneline-sfx.mjs';
-import { actionFrames, blockLine, stageCam, stageFaults, inShot, HOLD_MAX, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR } from './oneline-staging.mjs';
+import { actionFrames, blockLine, stageCam, stageFaults, inShot, HOLD_MAX, HELD_AT, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR } from './oneline-staging.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -246,8 +246,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   if (T.has('jobs') && plan.cast?.crowd && plan.cast.crowd !== 'none') plan.cast = { ...plan.cast, crowd: 'uniforms' };   // jobs layer (P1q r3, rank 6): every crowd member in a uniform that reads
   const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
   for (const l of plan.lines) worldOthers[l.world] = Math.max(worldOthers[l.world] || 0, Math.min(2, l.others || 0));
-  const holdWorld = new Set(ST && HL ? plan.lines.flatMap(l => (l.stage || []).filter(s => s.with && ['lead', 'other'].includes(s.who)).map(s => {
-    const n = s.with === 'hero' ? (l.hero ? heroOf(l.hero) : null) : heroOf(s.with);
+  const holdWorld = new Set(ST && HL ? plan.lines.flatMap(l => (l.stage || []).filter(s => s.with && (s.who === 'lead' || (s.who === 'other' && worldOthers[l.world]))).map(s => {
+    const n = s.with === 'hero' ? (l.hero ? heroOf(l.hero) : null) : namedProp(s.with);
     return n && n !== HERO_SIGN && Math.max(...propDims(n)) <= HOLD_MAX[s.hands === 2 ? 2 : 1] ? n : null; }).filter(Boolean)) : []), heldBy = {};
   const held = new Map();
   const heroes = [];   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
@@ -266,8 +266,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
     const hero = HL ? placeHero(l, at, wo, heroes) : null;
-    const blk = ST && l.stage?.length ? blockLine(l, actionFrames(l, words, a, fps), [a, b], { at, other: !RL && worldOthers[l.world] ? [REACT_AT[0][0], r2(-0.6 + REACT_AT[0][1])] : null, hero: hero && hero.at.slice(0, 2), beasts: (wo.beasts ||= {}), crowd: CR && !!crewOf({ state: l.world }), fps, heroName: hero?.name ?? null, heroSize: hero ? [hero.w, hero.d, hero.h] : null, heroHeld: !!hero && holdWorld.has(hero.name), heroCloth: !!(hero && resolveProp(hero.name).entry.cloth), propOf: w => { const n = heroOf(w); return n && n !== HERO_SIGN ? { name: n, size: propDims(n), cloth: !!resolveProp(n).entry.cloth } : null; } }) : null;
-    if (blk) { staged.push(...blk.rows.map(r => ({ ...r, world: l.world }))); for (const [id, ks] of Object.entries(blk.keys)) ((stageKeys[l.world] ||= {})[id] ||= []).push(...ks); if (blk.keys.you) anim.push(...blk.keys.you); if (blk.leadTo) [pos.x, pos.y] = blk.leadTo; for (const h of blk.held || []) heldBy[h.who] ||= h; }
+    const blk = ST && l.stage?.length ? blockLine(l, actionFrames(l, words, a, fps), [a, b], { at, other: !RL && worldOthers[l.world] ? [REACT_AT[0][0], r2(-0.6 + REACT_AT[0][1])] : null, hero: hero && hero.at.slice(0, 2), beasts: (wo.beasts ||= {}), crowd: CR && !!crewOf({ state: l.world }), fps, heroName: hero?.name ?? null, heroSize: hero ? [hero.w, hero.d, hero.h] : null, heroHeld: !!hero && holdWorld.has(hero.name), heroCloth: !!(hero && resolveProp(hero.name).entry.cloth), propOf: w => { const n = namedProp(w); return n && n !== HERO_SIGN ? { name: n, size: propDims(n), cloth: !!resolveProp(n).entry.cloth } : null; } }) : null;
+    if (blk) { staged.push(...blk.rows.map(r => ({ ...r, world: l.world }))); for (const [id, ks] of Object.entries(blk.keys)) ((stageKeys[l.world] ||= {})[id] ||= []).push(...ks); if (blk.keys.you) anim.push(...blk.keys.you); if (blk.leadTo) [pos.x, pos.y] = blk.leadTo; for (const h of blk.held || []) (heldBy[h.who] ||= []).push({ ...h, line: l.id }); }
     if (hero && holdWorld.has(hero.name)) held.set(l.id, hero.name);
     const act = AL ? lineActing(l, words, 'you', fps) : null;
     if (act?.row.skipped) acted.push(act.row);
@@ -304,7 +304,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       if (blk && (blk.points.some(p => p !== at) || blk.held?.some(h => h.cloth))) views = stageViews(views, blk, a, b, at, SH);
       for (const s of views) {
         if (s.insert && BL) dropF[l.id] = s.a + 12;   // the hero falls into its insert as the glide lands (the drop takes 7 frames)
-        if (s.insert) promises.push({ line: l.id, kind: 'prop', name: hero.name, at: hero.at, h: hero.h, frames: [s.a, b] });
+        if (s.insert) promises.push({ line: l.id, kind: 'prop', ...(s.held ? { name: s.held, at: s.heldAt } : { name: hero.name, at: hero.at, h: hero.h }), frames: [s.a, b] });
         direct.push({ at: { f: s.a }, b: s.b, still: 0, intent: s.intent, why: `${l.id} · ${s.intent} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 80)}`, cut: 'cut', cam: s.cam });
       }
       continue;
@@ -355,7 +355,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const backdrop = A => { const rows = pantry ? filmRows(pantry, A.state).filter(r => fs.existsSync(path.join(ROOT, r.file))).map(({ piece, at, rot, tint }) => ({ piece, at, rot, tint })) : [];
     return rows.length ? { rows, tint: [1, 1, 1] } : null; };
   const heroOpt = q => BL && dropF[q[5]] != null && q[0] !== STAND ? [...q.slice(0, 5), { drop: dropF[q[5]] }] : q.slice(0, 5);
-  const heroesOf = A => [...heroes.filter(q => A.lines.includes(q[5]) && !(held.has(q[5]) && (q[0] === held.get(q[5]) || q[0] === STAND))).map(heroOpt), ...(FG ? fgOf(A).map(q => [...q.slice(0, 5), { during: q[5] }]) : [])];
+  const heldNow = A => new Set(Object.keys(heldBy).map(w => holdOf(A, w)?.name).filter(Boolean));
+  const heroesOf = A => [...heroes.filter(q => A.lines.includes(q[5]) && !heldNow(A).has(q[0]) && !(held.has(q[5]) && (q[0] === held.get(q[5]) || q[0] === STAND))).map(heroOpt), ...(FG ? fgOf(A).map(q => [...q.slice(0, 5), { during: q[5] }]) : [])];
   const setOpts = A => WL ? { world: kitOf(A.state) ?? A.state, ...(PW[A.state]?.built ? { place: { ...PW[A.state].built.place, id: PW[A.state].built.slug, module: PW[A.state].built.module } } : {}), ...(heroesOf(A).length ? { heroes: heroesOf(A) } : {}), ...(BL ? { dense: { keep: keepOut(A), seed: 7 + acts.indexOf(A), ...(T.has('fill') ? { fill: true } : {}), ...(DR && crewOf(A)?.dress.length ? placeDress(A) : {}) } } : {}), ...(WL && T.has('surface') ? { surface: true } : {}), ...(WL && T.has('mood') ? { mood: true } : {}), ...(WL && T.has('clutter') ? { clutter: true } : {}), ...(WL && T.has('tex') ? { tex: true } : {}), ...(WL && T.has('unify') ? { unify: true } : {}), ...(hero1Of(A) ? { hero1: hero1Of(A) } : {}), ...(ws[A.state].blackoutF != null ? { blackoutF: ws[A.state].blackoutF } : {}), ...(ws[A.state].lightF != null ? { lightF: ws[A.state].lightF, win: ws[A.state].win } : {}), ...(own(A).length ? { props: own(A) } : {}) } : ({ state: A.state, ...(A.state === 'night' && blackoutF != null ? { blackoutF } : {}), ...(A.state === 'night' && lightF != null ? { lightF, win } : {}),
     ...(own(A).length || dressing.length ? { props: [...own(A), ...dressing] } : {}) });
   // beat layer: where the dressing never goes in an act: [x, y, r] round the lead's spots, the people beside the lead, each hero and
@@ -441,19 +442,20 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       anim: swapped(withStage(A, { you: an, ...extras(A).anim }, extras(A).cast)), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...[whips.get(A.frames[0])].filter(Boolean)], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])), ...beastsOf(A), ...clothsOf(A) }, direct: cams(A) };
   };
   const worn = cast => WORN && cast.p1 ? { ...cast, p1: { ...cast.p1, spec: WORN } } : cast;
-  const holding = out => { for (const [who, h] of Object.entries(heldBy)) if (out[who]?.length) { const ks = [...out[who]].sort((p, q) => p.f - q.f); ks[0] = { ...ks[0], props: h.props }; out[who] = ks; } return out; };
-  const withStage = (A, anims, cast) => { const K = stageKeys[A.state]; if (!K) return holding({ ...anims });
+  const actAt = id => acts.findIndex(B => B.lines.includes(id)), holdOf = (A, who) => (heldBy[who] || []).filter(h => actAt(h.line) <= acts.indexOf(A)).at(-1);
+  const holding = (A, out) => { for (const who of Object.keys(heldBy)) { const h = holdOf(A, who); if (h && out[who]?.length) { const ks = [...out[who]].sort((p, q) => p.f - q.f); ks[0] = { ...ks[0], props: h.props }; out[who] = ks; } } return out; };
+  const withStage = (A, anims, cast) => { const K = stageKeys[A.state]; if (!K) return holding(A, { ...anims });
     const out = { ...anims };
     if (K.p1 && out.p1) out.p1 = [...out.p1, ...K.p1.map(k => ({ ...k, pos: cast.p1.at, ...(k.to ? {} : { yaw: k.yaw || cast.p1.yaw }) }))].sort((p, q) => p.f - q.f);
     if (K.crowd) for (const id of Object.keys(out).filter(i => /^x\d+[wk]\d+$/.test(i))) out[id] = [...out[id], ...K.crowd.map(k => ({ ...k, pos: cast[id].at, yaw: cast[id].yaw }))].sort((p, q) => p.f - q.f);
-    return holding(out); };
-  const clothsOf = A => { const cast = { you: true, ...extras(A).cast }; return Object.fromEntries(Object.values(heldBy).filter(h => h.cloth && cast[h.who]).map(h => [`cloth_${h.who}`, { kind: 'heldCloth', who: h.who, prop: h.name, from: A.frames[0], to: A.frames[1] }])); };
+    return holding(A, out); };
+  const clothsOf = A => { const cast = { you: true, ...extras(A).cast }; return Object.fromEntries(Object.keys(heldBy).map(w => holdOf(A, w)).filter(h => h?.cloth && cast[h.who]).map(h => [`cloth_${h.who}`, { kind: 'heldCloth', who: h.who, prop: h.name, from: A.frames[0], to: A.frames[1] }])); };
   const beastsOf = A => Object.fromEntries(Object.entries(ws[A.state]?.beasts || {}).map(([sp, m]) => [`creature_${sp}`, { kind: 'creature', species: sp, keys: m.keys, charge: m.charge, from: A.frames[0], to: A.frames[1] }]));
   const talkOf = A => plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => talkBeats(l, words, Object.keys(extras(A).cast)));
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
   const beasts = Object.values(ws).some(w => Object.keys(w.beasts || {}).length), WORN = ST && !RL && typeof plan.wear === 'string' && Object.hasOwn(WEAR, plan.wear) ? WEAR[plan.wear].spec : null;
-  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}${beasts ? "import '/styles/stick-man/kit/fx/creature.js';\n" : ''}${WORN ? "import '/styles/stick-man/kit/cast/rolewear.js';\n" : ''}${Object.values(heldBy).some(h => h.cloth) ? "import '/styles/stick-man/kit/fx/heldcloth.js';\n" : ''}${Object.values(heldBy).some(h => !h.cloth) ? `import { holdable } from '/styles/stick-man/kit/cast/hold.js';\nawait holdable(${JSON.stringify([...new Set(Object.values(heldBy).filter(h => !h.cloth).map(h => h.name))])});\n` : ''}`;
+  const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}${beasts ? "import '/styles/stick-man/kit/fx/creature.js';\n" : ''}${WORN ? "import '/styles/stick-man/kit/cast/rolewear.js';\n" : ''}${Object.values(heldBy).flat().some(h => h.cloth) ? "import '/styles/stick-man/kit/fx/heldcloth.js';\n" : ''}${Object.values(heldBy).flat().some(h => !h.cloth) ? `import { holdable } from '/styles/stick-man/kit/cast/hold.js';\nawait holdable(${JSON.stringify([...new Set(Object.values(heldBy).flat().filter(h => !h.cloth).map(h => h.name))])});\n` : ''}`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
   const extras = A => { if (HL) return withCrowd(A, reactors(A)); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);
     for (let k = 0; k < n; k++) { const [x, y, yaw] = EXTRAS[k], id = `p${k + 1}`; cast[id] = { spec: sp(id, others[k % others.length]), at: [x, y], yaw, expr: 'neutral' };
@@ -703,6 +705,11 @@ export function castFaults(plan) {
   return E;
 }
 /** the catalog prop a line's hero names: the name itself, else one whose slug holds the word (or the word the slug), else the sign */
+export function namedProp(name) {
+  const w = String(name || '').toLowerCase().trim().split('/').pop().replace(/[^a-z0-9-]+/g, '-'), all = propNames(), slug = k => k.split('/')[1];
+  if (!w) return HERO_SIGN;
+  return all.find(k => k === name || slug(k) === w) || all.find(k => slug(k).split('-').includes(w)) || HERO_SIGN;
+}
 export function heroOf(name) {
   const n = String(name || '').toLowerCase().trim(), all = propNames();
   if (all.includes(n)) return n;
@@ -800,7 +807,7 @@ function stageViews(views, blk, a, b, at, SH) {
   const towards = new Set(blk.rows.filter(r => ANIMALS[r.who] && r.target).map(r => ({ lead: 'you', other: 'p1' })[r.target])), c = (blk.held || []).find(h => h.cloth && !towards.has(h.who));
   if (c) {
     const i0 = Math.max(a, c.f - INSERT_F.pre), i1 = Math.min(b, c.f + INSERT_F.post), [x, y] = c.pos, sd = c.side;
-    const ins = { a: i0, b: i1, cam: { pos: [r2(x + 0.25 * sd), r2(y - INSERT_CAM.d), INSERT_CAM.z], aim: [r2(x + 0.5 * sd), y, INSERT_CAM.aimZ], lens: INSERT_CAM.lens }, intent: 'insert', insert: true, held: c.name };
+    const ins = { a: i0, b: i1, cam: { pos: [r2(x + 0.25 * sd), r2(y - INSERT_CAM.d), INSERT_CAM.z], aim: [r2(x + 0.5 * sd), y, INSERT_CAM.aimZ], lens: INSERT_CAM.lens }, intent: 'insert', insert: true, held: c.name, heldAt: [x, y, HELD_AT[1]] };
     if (i1 - i0 >= INSERT_F.min) { const keep = out.flatMap(s => [{ ...s, b: Math.min(s.b, i0) }, { ...s, a: Math.max(s.a, i1) }]).filter(s => s.b - s.a > 0); out.length = 0; out.push(...keep, ins); out.sort((p, q) => p.a - q.a); }
   }
   const seq = [];
