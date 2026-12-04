@@ -246,7 +246,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   if (T.has('jobs') && plan.cast?.crowd && plan.cast.crowd !== 'none') plan.cast = { ...plan.cast, crowd: 'uniforms' };   // jobs layer (P1q r3, rank 6): every crowd member in a uniform that reads
   const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
   for (const l of plan.lines) worldOthers[l.world] = Math.max(worldOthers[l.world] || 0, Math.min(2, l.others || 0));
-  const heroes = [], held = new Map();   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
+  const held = new Map();
+  const heroes = [];   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
   const ws = {};   // world layer: per world { blackoutF, lightF, win }; the lead starts each world at x 0
   const { lines: LF, end } = lineFrames(plan, words, fps);
   const pos = { x: 0, y: -0.6 }, anim = [], direct = [], promises = [], acted = [], actBeats = [], cueRows = [], fxMake = {};
