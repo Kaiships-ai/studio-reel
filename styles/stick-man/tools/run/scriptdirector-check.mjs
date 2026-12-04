@@ -72,21 +72,34 @@ export function check(S, F, WO = pictureLayers(F)) {
   return E;
 }
 
+/** when the n-th spoken word ends: a transcript row gives only its start, so each word gets an even share of the time to the next
+ *  row's start (null when the word is in the last row, which has no next start) */
+function hookEnd(timed, n) {
+  for (let i = 0, k = n; i < timed.length; i++) {
+    const w = words(timed[i].vo);
+    if (k <= w) return i + 1 < timed.length ? +(timed[i].t + k / w * (timed[i + 1].t - timed[i].t)).toFixed(2) : null;
+    k -= w;
+  }
+  return null;
+}
 /** a reference style file's real scripts ("### TOP n: <title> (<views>, <m:ss>, <url>)" + a table: start time | ... | a column
  *  named VO | ...) as scripts of one line a sentence, and the limits measured from them. Rerun `measure <style>` after a swap. */
 export function refScripts(md) {
   return String(md).split(/^### TOP /m).slice(1).map(p => {
     const rows = p.split('\n').filter(l => l.startsWith('|')), head = rows[0]?.split('|') || [], col = head.findIndex(c => /\bVO\b/.test(c));
     const dur = p.split('\n')[0].match(/,\s*(\d+):(\d\d)\s*,/);
-    const vo = rows.filter(l => /^\|\s*\**\s*\d+:\d+/.test(l)).map(l => l.split('|')[col] || '').join(' ').replace(/\*\*/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
-    return { name: p.split('\n')[0].trim(), seconds: dur ? +dur[1] * 60 + +dur[2] : null,
-      lines: sentences(vo).map((t, i) => ({ id: `L${String(i + 1).padStart(2, '0')}`, beat: i ? 'x' : 'hook', see: 'reference: voice-over only', text: t })) };
+    const timed = rows.filter(l => /^\|\s*\**\s*\d+:\d+/.test(l)).map(l => { const c = l.split('|'), [m, s] = c[1].replace(/\*/g, '').trim().split(':');
+      return { t: +m * 60 + +s, vo: (c[col] || '').replace(/\*\*/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim() }; });
+    const vo = timed.map(r => r.vo).join(' ').replace(/\s+/g, ' ').trim();
+    const lines = sentences(vo).map((t, i) => ({ id: `L${String(i + 1).padStart(2, '0')}`, beat: i ? 'x' : 'hook', see: 'reference: voice-over only', text: t }));
+    return { name: p.split('\n')[0].trim(), seconds: dur ? +dur[1] * 60 + +dur[2] : null, hook_s: lines.length ? hookEnd(timed, words(lines[0].text)) : null, lines };
   }).filter(r => r.lines.length);
 }
 export function measure(md) {
   const R = refScripts(md), tot = r => r.lines.reduce((n, l) => n + words(l.text), 0), lo = a => Math.min(...a), hi = a => Math.max(...a);
   const W = R.map(tot), S = R.map(r => hi(r.lines.map(l => words(l.text)))), H = R.map(r => words(r.lines[0].text)), T = R.map(r => r.seconds).filter(x => x != null);
-  return { scripts: R.length, words: [lo(W), hi(W)], seconds: T.length ? [lo(T), hi(T)] : null, sentence_words_max: hi(S), hook_words_max: hi(H),
+  const HS = R.map(r => r.hook_s).filter(x => x != null);
+  return { scripts: R.length, words: [lo(W), hi(W)], seconds: T.length ? [lo(T), hi(T)] : null, sentence_words_max: hi(S), hook_words_max: hi(H), hook_seconds_max: HS.length ? hi(HS) : null,
     last_words_max: hi(R.map(r => words(r.lines.at(-1).text))), callback_in_all: R.every(r => callback(r.lines.map(l => l.text))),
     pivot_in_all: R.every(r => /\byou see\b/i.test(r.lines.map(l => l.text).join(' '))) };
 }
@@ -95,7 +108,7 @@ export function remeasure(ROOT, style) {
   const ref = path.join(ROOT, '.claude/skills/script-director/references', `${style}.md`), fmt = path.join(ROOT, 'styles/stick-man/formats', `${style}.json`);
   const M = measure(fs.readFileSync(ref, 'utf8')), F = JSON.parse(fs.readFileSync(fmt, 'utf8'));
   F.length.words = M.words; if (M.seconds) F.length.seconds = M.seconds;
-  F.sentence_words_max = M.sentence_words_max; F.hook_words_max = M.hook_words_max; if (M.pivot_in_all) F.pivot = 'You see'; else delete F.pivot;
+  F.sentence_words_max = M.sentence_words_max; F.hook_words_max = M.hook_words_max; if (M.hook_seconds_max != null) F.hook_seconds_max = M.hook_seconds_max; if (M.pivot_in_all) F.pivot = 'You see'; else delete F.pivot;
   F.last_words_max = M.last_words_max; F.callback = M.callback_in_all;
   F.measured = `written by scriptdirector-check.mjs measure ${style} from ${M.scripts} scripts in references/${style}.md; never by hand`;
   fs.writeFileSync(fmt, JSON.stringify(F, null, 1) + '\n');
@@ -110,6 +123,8 @@ export function warnings(S, F) {
     const sec = n / rate;
     if (sec < t.seconds[0] || sec > t.seconds[1]) W.push(`target: ${n} words, about ${sec.toFixed(1)} s at ${rate} words/s (an estimate); the default is ${t.seconds.join('-')} s on the real take (${t.words.join('-')} words): grow or cut by story beats, not by the explanation`);
   }
+  const hook = words(sentences(S?.lines?.[0]?.text)[0]);
+  if (rate && F.hook_seconds_max && hook / rate > F.hook_seconds_max) W.push(`hook: ${hook} words, about ${(hook / rate).toFixed(1)} s at ${rate} words/s (an estimate); the take must end line 1 by ${F.hook_seconds_max} s`);
   W.push(...directionWarnings(S));
   return W;
 }

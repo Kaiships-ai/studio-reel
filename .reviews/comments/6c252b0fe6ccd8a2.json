@@ -1,0 +1,28 @@
+{
+ "comments": "6c252b0fe6ccd8a2",
+ "by": "pstack:comment-sicko",
+ "session": "comment-sicko-6c252b0fe6ccd8a2-b0-band",
+ "findings": [],
+ "keep": [
+  {
+   "file": "styles/stick-man/tools/run/oneline-storyreel.mjs",
+   "text": "S1 voice length   the real voice (first word to last) inside the format's secondsBand (oneline-plan.mjs)",
+   "why": "Row of the module header that defines the fault ids S1-S6 storyCheck emits; points at where the band comes from."
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline-storyreel.mjs",
+   "text": "S2 hook           line 1's last word ends by the format's measured hook_seconds_max, else HOOK_S (prepro.mjs) seconds",
+   "why": "Row of the same fault-id header; names the limit source for S2."
+  },
+  {
+   "file": "styles/stick-man/tools/run/scriptdirector-check.mjs",
+   "text": "when the n-th spoken word ends: a transcript row gives only its start, so each word gets an even share of the time to the next",
+   "why": "Why the end is interpolated: reference transcript rows carry only a start time, which the code alone does not say."
+  },
+  {
+   "file": "styles/stick-man/tools/run/scriptdirector-check.mjs",
+   "text": "row's start (null when the word is in the last row, which has no next start)",
+   "why": "Return contract: null when no end can be derived, which measure relies on when it filters hook_s."
+  }
+ ]
+}

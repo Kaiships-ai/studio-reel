@@ -46,6 +46,8 @@ export const PROPS = { chair: 'an empty chair', bench: 'a street bench' };
 export const SPECS = ['BRAM', 'JUNE', 'MABEL', 'OTIS', 'WARREN', 'WREN'];
 export const MOODS = ['eerie', 'sad', 'upbeat'];
 
+export const secondsBand = F => [F.length.seconds[0], Math.max(F.length.seconds[1], F.length.approved_take?.voice_s ?? 0)];
+
 /** the format file, checked: { format } | { error } */
 export function readFormat(name) {
   const f = path.join(STYLE, 'formats', `${name}.json`);

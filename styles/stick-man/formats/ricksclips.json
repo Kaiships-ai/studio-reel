@@ -13,7 +13,12 @@
   "words": [
    122,
    236
-  ]
+  ],
+  "approved_take": {
+   "voice_s": 66.56,
+   "take": "r2fix-b.mp3",
+   "why": "the voice of the take Kai approved for bulls-r2 (first word to last); the band reaches it when it runs past the longest reference"
+  }
  },
  "sentence_words_max": 30,
  "voice": {
@@ -166,5 +171,6 @@
    190
   ],
   "why": "Kai 02/12: about one minute, measured in seconds on the real take (voiceqa.mjs); words are only the estimate at voice.rate_wps; a warning, never a fault"
- }
+ },
+ "hook_seconds_max": 5.07
 }
