@@ -44,6 +44,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   Cloth: a hero whose catalog entry has `cloth` (the bulls tablecloth, capote, muleta) held in two hands hangs from both hands as
   a verlet cloth with folds (`kit/fx/heldcloth.js` `heldCloth`, `CLOTH`), and the line cuts to an insert on it around the word
   (`INSERT_F`, `INSERT_CAM`), unless an animal in that line comes at the holder.
+  `with` may name another object of the line (the farmer's red cape: `capote`); a person keeps what they hold through every act
+  they are in, from its first key. A staged crowd action the planned view misses gets a view that frames the crowd with the lead
+  (`CROWD_HOLD_F`).
   Layer off, the build is main's byte for byte.
 - Lip sync (the `acting` layer, `talkBeats`): each voiced line gets a `talk` beat per speaker. The narrator's words are the lead's;
   a character's part (`parts[].who`) goes to the act's person of that name, else its first other person, else the lead (the

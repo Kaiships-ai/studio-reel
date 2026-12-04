@@ -192,7 +192,7 @@ test('a hold: the hero leaves the floor and rides between both hands, keyed unti
   assert.ok(!C.data.flatMap(d => d.anim.you || []).some(k => k.props));
   assert.ok(C.data.find(d => d.lines.includes(l.id)).setOpts.heroes.some(h => h[0] === 'misc/cardboard-boxes'), 'not held: it stays where it was');
   assert.match(stageGate(C.data, C.staging).warnings.join('\n'), /not held, misc\/cardboard-boxes is 0.8 m, over 0.7 m for one hand/);
-  for (const bad of [{ with: 'cup' }, { with: 'hero', hands: 3 }]) { const U = structuredClone(S); Object.assign(U.lines[4].stage[0], bad); assert.ok(stageFaults(U).length, JSON.stringify(bad)); }
+  for (const bad of [{ with: 7 }, { with: 'hero', hands: 3 }]) { const U = structuredClone(S); Object.assign(U.lines[4].stage[0], bad); assert.ok(stageFaults(U).length, JSON.stringify(bad)); }
 });
 
 test('a cloth hero held in two hands hangs from both hands as a simulated cloth, and the line cuts to an insert on it around its word', () => {
@@ -233,4 +233,17 @@ test('a hero held anywhere in a place is in the holder\'s hands from the act\'s 
   assert.ok(!(A.setOpts.heroes || []).some(h => h[0] === 'misc/cardboard-boxes'), 'not on the floor in either line');
   const bull = A.make.creature_bull.keys, lead = you[0].pos, end = bull.at(-1).p;
   assert.ok(end[0] < lead[0] - 0.7, `the charge carries past the held prop: ends at ${end} from a lead at ${lead}`);
+});
+
+test('a person can hold a named object of the line, not only its hero: the other holds the red cape as a cloth from the act\'s start; a name the catalog lacks is not held and warns', () => {
+  const S = bulls(), l = S.lines[4];
+  l.stage = [{ who: 'other', verb: 'wave', target: 'right', word: wordOf(l, 6), with: 'capote', hands: 2 }];
+  const B = buildFilm(structuredClone(S), wordsOf(S), 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l.id));
+  assert.equal(B.staging.find(r => r.line === l.id).hold, 'bulls/capote');
+  const p1 = [...A.anim.p1].sort((p, q) => p.f - q.f);
+  assert.deepEqual(p1[0].props, { L: 'clothmk_p1_l', R: 'clothmk_p1_r' });
+  assert.equal(A.make.cloth_p1.prop, 'bulls/capote');
+  const T = structuredClone(S); T.lines[4].stage[0].with = 'zzqx';
+  const C = buildFilm(T, wordsOf(T), 'b', 30, LAYERS);
+  assert.match(stageGate(C.data, C.staging).warnings.join('\n'), /not held, no object "zzqx"/);
 });

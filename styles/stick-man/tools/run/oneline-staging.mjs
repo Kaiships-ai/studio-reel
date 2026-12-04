@@ -67,9 +67,9 @@ export function stageFaults(plan) {
       if (s?.target != null && s.target === s.who) E.push(`${k}: who and target are the same`);
       if (!ws.includes(norm(s?.word))) E.push(`${k}: word "${s?.word}" is not in the line`);
       if (animals.includes(s?.who) && VERBS[s?.verb] && !ANIMAL_GO[s.verb]) E.push(`${k}: an animal can ${Object.keys(ANIMAL_GO).filter(v => ANIMAL_GO[v]).join(', ')}, not ${s.verb}`);
-      if (s?.with != null && (s.with !== 'hero' || !['lead', 'other'].includes(s.who))) E.push(`${k}: with "${s.with}": only the lead or the other holds, and only the line's hero`);
+      if (s?.with != null && (typeof s.with !== 'string' || !s.with.trim() || !['lead', 'other'].includes(s.who))) E.push(`${k}: with "${s.with}": only the lead or the other holds, the line's hero or a named object`);
       if (s?.with != null && s.hands != null && s.hands !== 1 && s.hands !== 2) E.push(`${k}: hands ${s.hands} is not 1 or 2`);
-      if (s?.with != null && !l.hero) E.push(`${k}: with hero, but the line names no hero`);
+      if (s?.with === 'hero' && !l.hero) E.push(`${k}: with hero, but the line names no hero`);
     });
   }
   if (plan?.wear != null && !(plan.wear === 'none' || (typeof plan.wear === 'string' && Object.hasOwn(WEAR, plan.wear)))) E.push(`wear "${plan.wear}" is not one of ${Object.keys(WEAR).join(', ')}, none`);
@@ -84,7 +84,7 @@ export function stagePrompt(plan) {
     '- word: the exact word of the line the action lands on (the verb\'s word: "charges", "left").',
     '- Only what the words say happens; an animal the story is about is cast as itself (the bull that charges is who: "bull").',
     '- A line that only talks gets []. An animal can only walk, run or charge.',
-    '- An action done with the line\'s object in hand adds "with": "hero" and "hands": 2 for a cloth, a box or anything big, else 1.',
+    '- A person holding something they hold in the line (the farmer\'s red cape) adds "with": the object\'s name ("capote"), or "hero" for the line\'s object, and "hands": 2 for a cloth, a box or anything big, else 1.',
     '- wear: what the other person is, from wear, when the story names it (an old farmer: farmer), else none.', '',
     `LINES: ${JSON.stringify(lines)}`, '',
     'Reply with JSON only: { "wear": "none", "L01": [ { "who": "lead", "verb": "wave", "target": "left", "word": "left" } ], "L02": [] }'].join('\n');
@@ -116,7 +116,7 @@ export function spotOf(t, { at, other, hero, beasts }) {
 }
 
 export function blockLine(l, frames, [a, b], ctx) {
-  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false, heroCloth = false } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
+  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false, heroCloth = false, propOf = () => null } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
   let lead = at.slice(), moved = null;
   const put = (id, k) => (keys[id] ||= []).push(k);
   (l.stage || []).forEach((s, i) => {
@@ -139,10 +139,12 @@ export function blockLine(l, frames, [a, b], ctx) {
     if (id !== 'crowd' && !me) { rows.push({ ...row, skipped: `no ${s.who} in this place` }); return; }
     if (id === 'crowd' && !crowd) { rows.push({ ...row, skipped: 'no crowd in this place' }); return; }
     let props = null;
-    if (s.with === 'hero' && heroName && me) {
-      const two = s.hands === 2, big = Math.max(...(heroSize || [0]));
+    const P = s.with === 'hero' ? (heroName ? { name: heroName, size: heroSize, cloth: heroCloth } : null) : s.with ? propOf(s.with) : null;
+    if (s.with && me && !P) row.hold_skipped = `no object "${s.with}" in the catalog`;
+    if (P && me) {
+      const two = s.hands === 2, big = Math.max(...(P.size || [0])), heroName = P.name;
       if (big > HOLD_MAX[two ? 2 : 1]) row.hold_skipped = `${heroName} is ${big} m, over ${HOLD_MAX[two ? 2 : 1]} m for ${two ? 'two hands' : 'one hand'}`;
-      else if (two && heroCloth) { props = { L: markKind(id, 'l'), R: markKind(id, 'r') }; row.hold = heroName; held.push({ name: heroName, who: id, props, cloth: true, f, pos: me.slice(), side: (tgt && me ? Math.sign(tgt[0] - me[0]) : s.target === 'left' ? -1 : 1) || 1 }); }
+      else if (two && P.cloth) { props = { L: markKind(id, 'l'), R: markKind(id, 'r') }; row.hold = heroName; held.push({ name: heroName, who: id, props, cloth: true, f, pos: me.slice(), side: (tgt && me ? Math.sign(tgt[0] - me[0]) : s.target === 'left' ? -1 : 1) || 1 }); }
       else { props = { [two ? 'B' : 'R']: heldKind(heroName) }; row.hold = heroName; held.push({ name: heroName, who: id, props }); }
     }
     const f0 = Math.max(a, f - H.lead), k = { f: f0, clip: H.clip, body: 'adult', takeover: 6, ...(H.expr ? { expr: H.expr } : {}), ...(H.snap ? { ease: 'snap' } : {}) };
