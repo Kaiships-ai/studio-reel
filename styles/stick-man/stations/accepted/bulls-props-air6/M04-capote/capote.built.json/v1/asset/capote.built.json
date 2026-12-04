@@ -1,0 +1,12 @@
+{
+ "built": "bulls/capote",
+ "from": "kit/props/built.js BUILT, measured by lib/propmeasure.mjs readBuilt",
+ "tris": 3576,
+ "size": [
+  1.2193,
+  1.11,
+  0.1809
+ ],
+ "geometry": "e5e0f42b9667dfb619ebb1085934de2f7c95221c7317f1f6cf9eb59e11d12d57",
+ "outsideMaps": 0
+}

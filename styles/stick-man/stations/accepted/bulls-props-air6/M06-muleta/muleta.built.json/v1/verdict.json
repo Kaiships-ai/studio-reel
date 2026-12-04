@@ -1,0 +1,201 @@
+{
+ "v": 2,
+ "id": "accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1",
+ "state": "PASS",
+ "film": "bulls-props-air6",
+ "sheet": "M06-muleta",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/spec.json",
+  "sha256": "2e2f16d9a4a17ff4cfabb592c998a3947cc6f1f129e051539adcaad8b037c4cc"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/asset/muleta.built.json",
+  "sha256": "54540b10789bec00e852db2d1a029002316a32fb058881dd789b3b5eb1b6cc50",
+  "built": "bulls/muleta"
+ },
+ "source": null,
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/frame.jpg",
+  "sha256": "f7ab0fdd2eac2e603a7c1acf533aeaa7a5836450d5523ae0b4b605608995179e"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/dailies/close.jpg",
+   "sha256": "c11028a77422ee45be273541c4b6fab5237d620977a5b39f954d4ff44dfda49a"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/dailies/still-0.jpg",
+   "sha256": "c1f7fa45cec7c68c2a823ad351b8aee6eb8855abf89d2bff805666641cdf7b4b"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/dailies/still-119.jpg",
+   "sha256": "c218c5b7bf0fe84682de0a1c81180db22e6f6f560af510e423e35de71202bede"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/dailies/still-60.jpg",
+   "sha256": "f7ab0fdd2eac2e603a7c1acf533aeaa7a5836450d5523ae0b4b605608995179e"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/dailies/strip.jpg",
+   "sha256": "782a189fa1825979800025a2170422b1fac2bfc92f1b18ae8c595e6f13f0b432"
+  }
+ ],
+ "doctor": {
+  "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/dailies/doctor.json",
+  "sha256": "90f09e6f214afc645771fb2e94df06989008e208ff1deac6441cd794f38e9406"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/bulls-props-air6/M06-muleta/muleta.built.json/v1/refs/red-muleta_m.jpg",
+   "sha256": "0f994c211cd78f18ed0ed83c1b016643653a0c59b43c9a3f3b0c0bca4e255c45"
+  }
+ ],
+ "gltf": {
+  "size": [
+   0.918,
+   0.7502,
+   0.142
+  ],
+  "height": 0.7502,
+  "tris": 4636,
+  "bytes": null,
+  "missing": [],
+  "external": [],
+  "built": "bulls/muleta",
+  "geometry": "1ee6f283329784f5983e3c537feceb62875a9564b13a13899d64216e3e128313"
+ },
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "54540b10789bec00e852db2d1a029002316a32fb058881dd789b3b5eb1b6cc50",
+    "source": "kit/props/built.js",
+    "author": null,
+    "from": "code-built: every map a kit canvas"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "PASS",
+   "value": 75,
+   "want": [
+    40,
+    112.5
+   ]
+  },
+  {
+   "name": "triangles",
+   "state": "PASS",
+   "value": 4636,
+   "want": "<= 6000"
+  },
+  {
+   "name": "file",
+   "state": "N/A",
+   "value": null,
+   "want": "a code-built prop: the kit loads it from code, no file"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "films/bulls-props-air6/stations/dailies/M06-muleta/still-60.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills, assetdoctor PASS",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:de6ba619-04a8-4d02-a80c-7d066c15cddf",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a red cloth with vertical pleats/folds draped from a horizontal wooden stick with a small tip, hanging like a curtain. This matches the red muleta in R, a red cloth draped over a stick held by the matador.",
+    "colour": "The cloth in X is a saturated red/red-orange. The muleta in R is red. Same colour family.",
+    "pattern": "The main features in R are a plain red cloth folded over a stick. X has a plain red cloth with folds and a visible stick along the top edge. Both main features are present.",
+    "size": "In W the cloth comes up to roughly the knee or shin of the 1.75 m stick figures, about 50-60 cm tall and similar in width. This fits a muleta of about 90 x 50 cm.",
+    "era": "X is a plain red cloth on a wooden stick with no anachronistic elements. It fits a modern bullfighting muleta."
+   },
+   "refSha256": "0f994c211cd78f18ed0ed83c1b016643653a0c59b43c9a3f3b0c0bca4e255c45",
+   "frameSha256": "c11028a77422ee45be273541c4b6fab5237d620977a5b39f954d4ff44dfda49a",
+   "wideSha256": "782a189fa1825979800025a2170422b1fac2bfc92f1b18ae8c595e6f13f0b432"
+  },
+  {
+   "judge": "sonnet:f0b9be61-82f9-4aa7-bb0f-b26f2c25bb2f",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a red draped cloth with vertical folds hanging from a thin horizontal stick with a small tan tip at the left end. This matches the muleta, the red cloth on a stick, seen in R held by the matador.",
+    "colour": "X is a saturated red/orange-red cloth. In R the muleta is a bright red cloth. Same red family.",
+    "pattern": "The main features in R are a plain red cloth draped from a stick or bar across the top. X has the red cloth with folds hanging from a stick across the top edge. Both features are present.",
+    "size": "In W the red cloth comes up to roughly the knee or shin of the 1.75 m stick figures, with a width of about 40-60 cm. This fits a muleta of about 50-90 cm and matches the size in R.",
+    "era": "X is a simple red cloth on a stick with no anachronistic elements. A muleta is a timeless bullfighting item and fits modern."
+   },
+   "refSha256": "0f994c211cd78f18ed0ed83c1b016643653a0c59b43c9a3f3b0c0bca4e255c45",
+   "frameSha256": "c11028a77422ee45be273541c4b6fab5237d620977a5b39f954d4ff44dfda49a",
+   "wideSha256": "782a189fa1825979800025a2170422b1fac2bfc92f1b18ae8c595e6f13f0b432"
+  },
+  {
+   "judge": "sonnet:f36e6cfc-91dd-4653-9722-7db0982b159e",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a red cloth with vertical pleats/folds hanging from a thin horizontal stick with a small tan tip at the left end. This matches the red muleta on its stick held by the torero in R (red cloth draped over a stick).",
+    "colour": "The cloth in X is a saturated red/red-orange, the same red family as the muleta in R.",
+    "pattern": "The main features in R are a plain red cloth draped from a stick. X has a plain red cloth with folds and a stick along the top edge. No decoration is expected and none is missing.",
+    "size": "In W the red cloth stands roughly knee-to-thigh high next to the 1.75 m figures, about 40-60 cm tall and perhaps 60-80 cm wide. This fits a muleta of about 90 x 50 cm.",
+    "era": "A plain red cloth on a stick with no anachronistic elements. Muletas look the same in modern times."
+   },
+   "refSha256": "0f994c211cd78f18ed0ed83c1b016643653a0c59b43c9a3f3b0c0bca4e255c45",
+   "frameSha256": "c11028a77422ee45be273541c4b6fab5237d620977a5b39f954d4ff44dfda49a",
+   "wideSha256": "782a189fa1825979800025a2170422b1fac2bfc92f1b18ae8c595e6f13f0b432"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-03T18:17:54.908Z"
+}
