@@ -65,7 +65,7 @@ export function stageFaults(plan) {
       if (animals.includes(s?.who) && VERBS[s?.verb] && !ANIMAL_GO[s.verb]) E.push(`${k}: an animal can ${Object.keys(ANIMAL_GO).filter(v => ANIMAL_GO[v]).join(', ')}, not ${s.verb}`);
     });
   }
-  if (plan?.wear != null && !(plan.wear === 'none' || WEAR[plan.wear])) E.push(`wear "${plan.wear}" is not one of ${Object.keys(WEAR).join(', ')}, none`);
+  if (plan?.wear != null && !(plan.wear === 'none' || (typeof plan.wear === 'string' && Object.hasOwn(WEAR, plan.wear)))) E.push(`wear "${plan.wear}" is not one of ${Object.keys(WEAR).join(', ')}, none`);
   return E;
 }
 

@@ -432,7 +432,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const talkOf = A => plan.lines.filter(l => A.lines.includes(l.id)).flatMap(l => talkBeats(l, words, Object.keys(extras(A).cast)));
   // roles layer: each person's keys with its stand-in clips (castOf's swap), once the cast is picked
   const swapped = anims => Object.fromEntries(Object.entries(anims).map(([id, keys]) => { const sw = CAST?.[id]?.swap; return [id, sw ? keys.map(k => sw[k.clip] ? { ...k, clip: sw[k.clip] } : k) : keys]; }));
-  const beasts = Object.values(ws).some(w => Object.keys(w.beasts || {}).length), WORN = ST && !RL && WEAR[plan.wear] ? WEAR[plan.wear].spec : null;
+  const beasts = Object.values(ws).some(w => Object.keys(w.beasts || {}).length), WORN = ST && !RL && typeof plan.wear === 'string' && Object.hasOwn(WEAR, plan.wear) ? WEAR[plan.wear].spec : null;
   const head = `// ${slug}: made by tools/run/oneline.mjs from one line; the plan is oneline.json. Regenerate, do not hand-edit.\n${AL ? "import '/styles/stick-man/engine/facestyles/s2expr.js';\n" : ''}${beasts ? "import '/styles/stick-man/kit/fx/creature.js';\n" : ''}${WORN ? "import '/styles/stick-man/kit/cast/rolewear.js';\n" : ''}`;
   // extras: other people in the world (the plan's people), behind and beside the lead, idling or talking in pairs
   const extras = A => { if (HL) return withCrowd(A, reactors(A)); const n = Math.min(A.people || 0, EXTRAS.length), cast = {}, anim = {}, others = SPECS.filter(x => x !== plan.lead);

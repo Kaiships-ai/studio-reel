@@ -116,6 +116,7 @@ test('wardrobe by role: the staging call\'s wear dresses the person beside the l
   assert.match(farmer.files['reel.js'], /kit\/cast\/rolewear\.js/);
   assert.doesNotMatch(plain.files['reel.js'], /rolewear/);
   assert.match(stageFaults({ ...S, wear: 'astronaut' }).join('\n'), /wear "astronaut"/);
+  for (const w of ['constructor', ['farmer']]) assert.match(stageFaults({ ...S, wear: w }).join('\n'), /wear/);
   const off = buildFilm({ ...structuredClone(S), wear: 'farmer' }, words, 'b', 30, LAYERS.filter(x => x !== 'stage'));
   assert.ok(p1(off).every(s => s !== 'FARMER'), 'the stage layer off: no wear');
 });
