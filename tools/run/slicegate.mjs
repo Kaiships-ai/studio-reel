@@ -117,7 +117,7 @@ function verdict() {
   const keys = Object.fromEntries(Object.keys(GOLDEN).map(g => [g, JSON.parse(fs.readFileSync(path.join(out, g, 'key.json'), 'utf8'))]));
   const line = verdictLine(V.id, { b: arg('b'), c: arg('c') }, keys);
   fs.writeFileSync(path.join(out, 'verdict.json'), JSON.stringify({ ...V, b: arg('b'), c: arg('c'), line }, null, 1) + '\n');
-  console.log(line);
+  console.log(`${line}\nput it in the PR body, then re-run the PR's checks job (an edited body starts no run): gh run rerun <run id> --failed`);
 }
 
 function render() {
