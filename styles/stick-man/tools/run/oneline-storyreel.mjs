@@ -2,8 +2,8 @@
 // becomes a shot list (storyboard.json `scenes`, `shots`), one panel per shot is drawn from the film's data on the real page
 // (a still at panel_f; the film's files are data written in no time, nothing is rendered as motion yet), animatic.mjs cuts it into a story reel timed to the voice
 // (review/animatic_v001.mp4), and this check holds both before anything is built or rendered:
-//   S1 voice length   the real voice (first word to last) inside the format's length.seconds
-//   S2 hook           line 1's last word ends by HOOK_S (prepro.mjs) seconds
+//   S1 voice length   the real voice (first word to last) inside the format's secondsBand (oneline-plan.mjs)
+//   S2 hook           line 1's last word ends by the format's measured hook_seconds_max, else HOOK_S (prepro.mjs) seconds
 //   S3 shot length    every shot stays on screen >= MIN_SHOT_F (prepro.mjs) frames
 //   S4 promise room   every promised change (must_show with a word) lands >= ROOM_F frames inside its shot, both ends
 //   S5 twist hold     the last word is held >= TWIST_HOLD_F frames before the end
@@ -11,7 +11,7 @@
 //                     at least as long as the voice
 // Pure apart from `reelProbe` (ffprobe on the animatic). Limits written before the first measure (02/12).
 import { HOOK_S, MIN_SHOT_F } from '../gates/prepro.mjs';
-import { FRAMING, lineFrames, wordFrame } from './oneline-plan.mjs';
+import { FRAMING, lineFrames, wordFrame, secondsBand } from './oneline-plan.mjs';
 import { run } from '../../../../kit/env.mjs';
 
 export const ROOM_F = 9, TWIST_HOLD_F = 12, REEL_TOL_F = 1;
@@ -60,10 +60,10 @@ export function reelProbe(mp4) {
 export function storyCheck({ plan, words, F, shots, last, reel, fps = 30 }) {
   const faults = [], add = (id, where, msg) => faults.push({ id, where, msg });
   const spoken = words.filter(w => w.t1 > w.t0), voice_s = spoken.length ? spoken.at(-1).t1 - spoken[0].t0 : 0;
-  const [lo, hi] = F.length.seconds;
+  const [lo, hi] = secondsBand(F), hookMax = F.hook_seconds_max ?? HOOK_S;
   if (!(voice_s >= lo && voice_s <= hi)) add('S1', 'voice', `the voice runs ${voice_s.toFixed(1)} s; the format wants ${lo}-${hi} s`);
   const l1 = spoken.filter(w => w.line === plan.lines[0].id), hook_s = l1.length ? l1.at(-1).t1 : Infinity;
-  if (!(hook_s <= HOOK_S)) add('S2', plan.lines[0].id, `line 1 ends at ${hook_s.toFixed(2)} s; the hook must land by ${HOOK_S} s`);
+  if (!(hook_s <= hookMax)) add('S2', plan.lines[0].id, `line 1 ends at ${hook_s.toFixed(2)} s; the hook must land by ${hookMax} s`);
   for (const s of shots) if (!(s.n >= MIN_SHOT_F)) add('S3', s.id, `${s.n} frames on screen; at least ${MIN_SHOT_F}`);
   const { lines: LF } = lineFrames(plan, words, fps);
   for (const l of plan.lines) for (const m of l.must_show || []) {

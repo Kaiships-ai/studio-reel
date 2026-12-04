@@ -2,7 +2,8 @@
 // that stops a film before build. Each check has a control that must FAIL.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFormat } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
+import fs from 'node:fs'; import path from 'node:path';
+import { readFormat, secondsBand } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { shotList, storyCheck, reelVsFinal, ROOM_F, TWIST_HOLD_F } from '../../styles/stick-man/tools/run/oneline-storyreel.mjs';
 import { HOOK_S } from '../../styles/stick-man/tools/gates/prepro.mjs';
 import { SIZES, ANGLES, MOVES } from '../../styles/stick-man/tools/run/shotlist.mjs';
@@ -84,4 +85,29 @@ test('the story reel runs the frames the render plays (0..end inclusive), and a 
   assert.equal(reelVsFinal(971, 971).ok, true);
   assert.equal(reelVsFinal(884, 971).ok, false, 'the 02/12 review: a reel 87 f short of its render');
   assert.equal(reelVsFinal(undefined, 971).ok, false, 'no reel measured is never a match');
+});
+
+const FX = path.resolve(import.meta.dirname, '../fixtures/voice-director');
+const RC = readFormat('ricksclips').format, BULLS = JSON.parse(fs.readFileSync(path.join(FX, 'bulls-r2.json'), 'utf8'));
+const takeWords = edit => JSON.parse(fs.readFileSync(path.join(FX, 'r2fix-b-timeline.json'), 'utf8')).lines
+  .flatMap(l => l.words.map((w, i) => ({ line: l.id, i, word: w.w, t0: w.t0 + edit, t1: w.t1 + edit, est: false })));
+const s1s2 = w => { const { shots, last } = (() => { const { shots, last } = shotList(BULLS, w, RC); shots.forEach((s, i) => { s.a = s.f0; s.b = shots[i + 1]?.f0 ?? last; s.n = s.b - s.a; }); return { shots, last }; })();
+  return storyCheck({ plan: BULLS, words: w, F: RC, shots, last, reel: { frames: last, audio_s: 99 } }).faults.filter(f => ['S1', 'S2'].includes(f.id)); };
+
+test('ricksclips: one band, rick\'s measured story size at the voice\'s measured pace; the hook by rick\'s longest measured hook', () => {
+  assert.deepEqual(RC.length.words, [122, 236]);
+  assert.equal(RC.voice.rate_wps, 2.88);
+  assert.deepEqual(secondsBand(RC), [42.4, 81.9]);
+  assert.equal(RC.length.seconds, undefined, 'no second copy of the band in seconds');
+  assert.equal(RC.hook_seconds_max, 5.07);
+  assert.deepEqual(secondsBand(F), F.length.seconds, 'a format with no measured pace keeps its own seconds');
+});
+
+test('ricksclips: Kai\'s approved take (66.56 s, line 1 ends 4.48 s) passes S1 and S2; controls past the band and the hook fail', () => {
+  assert.deepEqual(s1s2(takeWords(0)), []);
+  const late = takeWords(0).map(w => w.line === 'L01' ? w : { ...w, t0: w.t0 + 16, t1: w.t1 + 16 });
+  assert.deepEqual(s1s2(late).map(f => f.id), ['S1']);
+  const slowHook = takeWords(0.6);
+  assert.deepEqual(s1s2(slowHook).map(f => f.id), ['S2']);
+  assert.match(s1s2(slowHook)[0].msg, /line 1 ends at 5\.08 s; the hook must land by 5\.07 s/);
 });

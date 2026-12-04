@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readFormat, buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
+import { readFormat, buildFilm, secondsBand } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { check, warnings, styleCheck, refScripts, measure, callback, checkTakes, loadScript, approve, taken } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -22,7 +22,9 @@ test('the 10 real reference scripts are the bar: each passes the style check', (
 
 test('the format\'s limits are what measure makes of the reference (rerun `scriptdirector-check.mjs measure ricksclips` after a swap)', () => {
   const M = measure(REF);
-  assert.deepEqual([F.length.words, F.length.seconds, F.sentence_words_max, F.hook_words_max, F.pivot, F.last_words_max, F.callback], [M.words, M.seconds, M.sentence_words_max, M.hook_words_max, M.pivot_in_all ? 'You see' : undefined, M.last_words_max, M.callback_in_all]);
+  assert.deepEqual([F.length.words, F.sentence_words_max, F.hook_words_max, F.hook_seconds_max, F.pivot, F.last_words_max, F.callback], [M.words, M.sentence_words_max, M.hook_words_max, M.hook_seconds_max, M.pivot_in_all ? 'You see' : undefined, M.last_words_max, M.callback_in_all]);
+  assert.deepEqual(M.seconds, [39, 65]);
+  assert.equal(M.hook_seconds_max, 5.07, 'TOP 1 and TOP 4 end their first sentence about 5.07 s in');
 });
 
 test('the bulls script passes every check and oneline\'s own validator', () => {
@@ -146,5 +148,5 @@ test('about one minute is the default: an estimate outside the target seconds wa
   assert.deepEqual(check(S, F), [], 'a warning is not a fault');
   const T = bulls(); T.lines.splice(1, 2);
   assert.match(target(T).join('\n'), /about 5\d\.\d s/);
-  assert.ok(F.target.seconds[0] >= F.length.seconds[0], 'the target starts inside the measured range (Kai\'s 66 s ceiling is 1 s over the longest real one)');
+  assert.ok(F.target.seconds[0] >= secondsBand(F)[0] && F.target.seconds[1] <= secondsBand(F)[1], 'the target sits inside the band');
 });

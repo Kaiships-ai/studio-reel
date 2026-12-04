@@ -6,7 +6,7 @@ Formats: `what-if`, `listicle`, `explanation`, `myth-vs-fact`, `pov`. Adding a f
 | Field | What |
 |---|---|
 | `what` | the format in one sentence |
-| `length` | `seconds`, `lines`, `words` as `[min, max]` |
+| `length` | `seconds`, `lines`, `words` as `[min, max]`; with a measured `voice.rate_wps` the voice's band in seconds is `words` at that pace (`secondsBand` in `oneline-plan.mjs`) and `seconds` is left out |
 | `voice` | `who`, `speaker` (the TTS voice), `style_prefix`; optional, for `oneline.mjs --voice-format`: `provider`, `model`, `voice_id`, `voice_name`, `settings`, `output_format`, `endpoint`, `rate_wps` (measured words/s), `fallback`, `direction` (`words` a delivery tag may use, `character_lines`, `mood_drop`, `asr_min_pct`: voice-director) |
 | `music` | `moods` the script may pick (`eerie`, `sad`, `upbeat`), `default`, `rule` |
 | `hook`, `caption`, `camera`, `ending` | one rule each, in words |
@@ -14,7 +14,7 @@ Formats: `what-if`, `listicle`, `explanation`, `myth-vs-fact`, `pov`. Adding a f
 | `rules` | anything else the script must keep; a rule that held in only some of the sampled reels starts `(optional)` |
 | `source` | the beat research it was written from (not sent to the model) |
 | `gaps` | ids of the format's rules the tool cannot do yet, kept outside the repo in the dream studio's FORMATS.md (not sent to the model) |
-| `sentence_words_max`, `hook_words_max`, `measured` | a script-director style's limits, measured from its reference scripts (optional) |
+| `sentence_words_max`, `hook_words_max`, `hook_seconds_max`, `measured` | a script-director style's limits, measured from its reference scripts (`hook_seconds_max`: when the longest first sentence ends, from the transcript times; the story reel's S2 bar) (optional) |
 | `target` | the default length: `seconds` on the real take, `words` the estimate at `voice.rate_wps` (a warning, optional) |
 | `todo` | what is still missing (optional) |
 
