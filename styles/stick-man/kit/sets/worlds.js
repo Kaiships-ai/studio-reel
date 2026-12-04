@@ -13,6 +13,7 @@ import { propKit, resolveProp } from '/styles/stick-man/kit/props/catalog.js';
 import { farStage } from '/styles/stick-man/kit/sets/street.js';
 import { WORLDS, RIM } from '/styles/stick-man/kit/templates/worlds.js';
 import { DENSE } from '/styles/stick-man/kit/templates/dressing.js';
+import { knockAt } from '/styles/stick-man/kit/fx/knock-path.js';
 import { skins, toonSky } from '/styles/stick-man/kit/sets/surfaces.js';
 
 export const SUN_DIR = [0.3, 0.8, -0.5], SUN_CENTER = [3, 2, 0.5], SUN_HALF = 18, PLACES = {}, MARKS = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-40, -30], [60, 30]]], COLLIDE = [];
@@ -186,6 +187,7 @@ export async function build(stage, o = {}) {
   }
   for (const [kind, x, y, yaw = 0, po] of o.props || []) piece(kind, [x, y, 0], yaw, po || {});   // promised props in their own colours (the street's are red)
   const spans = [];   // place layer (world r2): an object at the lens shown only through its own shot ([a, b) frames; cuts hide the change)
+  const knocks = [];
   const drops = [], heroTicks = [];   // beat layer: a hero that drops into its insert (hidden before, falls 1.3 m in 7 frames, squashes, settles)
   if (o.heroes?.length) {   // hero layer: the props the lines name, catalog items at real size (a small one on a crate)
     await loadP([...new Set(o.heroes.map(h => h[0]).filter(n => !n.startsWith('piece:')))]);
@@ -194,7 +196,7 @@ export async function build(stage, o = {}) {
         const { heroProp } = await import('/styles/stick-man/kit/sets/clutter.js'), h = heroProp(K, n, [x, y, z], yaw, o.hero1);
         heroTicks.push(h.tick); g = h.group || put(n, [x, y, z], yaw, { shadow: z === 0 }); }
       else if (n.startsWith('piece:')) g = piece(n.slice(6), [x, y, z], yaw, n === 'piece:tree' ? { s: 1.6 } : {});   // a tall tree: its crown over the frame's top   // clutter layer: a world's own piece at the lens (a pine in the forest)
-      else g = put(n, [x, y, z], yaw, { shadow: z === 0 }); if (g && ev?.drop != null) drops.push({ g, f: ev.drop, y0: g.position.y, s: g.scale.clone() }); if (g && ev?.during) spans.push({ g, a: ev.during[0], b: ev.during[1] }); }
+      else g = put(n, [x, y, z], yaw, { shadow: z === 0 }); if (g && ev?.drop != null) drops.push({ g, f: ev.drop, y0: g.position.y, s: g.scale.clone() }); if (g && ev?.during) spans.push({ g, a: ev.during[0], b: ev.during[1] }); if (g && ev?.knock) knocks.push({ g, K: ev.knock }); }
   }
   // beat layer (round 4): every shot layered fore, mid and back with the world's own dressing, a seeded scatter that keeps
   // clear of where the lead stands, the heroes, the cameras and the practicals the pictures gate reads
@@ -235,6 +237,8 @@ export async function build(stage, o = {}) {
   K.anim('world', K.group([0, 0, 0]), f => {
     for (const { g, a, b } of spans) g.visible = f >= a && f < b;
     for (const t of heroTicks) t(f);
+    for (const { g, K } of knocks) { const k = knockAt(K, f), ax = new THREE.Vector3(K.dir[1], 0, K.dir[0]).normalize();
+      g.position.copy(B(...k.p)); g.quaternion.setFromAxisAngle(ax, -k.tilt); }
     for (const { g, f: f0, y0, s } of drops) { const t = f - f0; g.visible = t >= 0; if (t < 0) continue;
       const fall = Math.min(1, t / 7), sq = t >= 7 && t < 15 ? Math.sin((t - 7) / 8 * Math.PI) * (1 - (t - 7) / 8) : 0;
       g.position.y = y0 + 1.3 * (1 - fall * fall); g.scale.set(s.x * (1 + 0.14 * sq), s.y * (1 - 0.22 * sq), s.z * (1 + 0.14 * sq)); }

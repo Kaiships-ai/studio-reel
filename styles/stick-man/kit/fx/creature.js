@@ -3,9 +3,10 @@ import { MAKE } from '#engine/verbs_fx.js';
 import { toon } from '#engine/look.js';
 import { solid } from '#engine/cast.js';
 import { pathAt, headingAt, speedAt, travelled } from './creature-path.js';
-import { toonBull } from '#kit/cast/animals.js';
+import { toonBull, toonCat, SWIPE_KEYS } from '#kit/cast/animals.js';
+import { knockAt } from './knock-path.js';
 
-export const BODIES = { bull: toonBull };
+export const BODIES = { bull: toonBull, cat: toonCat };
 
 const SIZE = { bull: [2.3, 1.5, [0.32, 0.25, 0.22]], cow: [2.2, 1.4, [0.85, 0.82, 0.76]], horse: [2.4, 1.7, [0.48, 0.32, 0.2]], dog: [0.9, 0.6, [0.7, 0.55, 0.36]] };
 
@@ -30,7 +31,15 @@ export function standIn(species) {
   return { root: g, body, neck, legs, tail, stride: len * 0.55 };
 }
 
-export const gazeAt = (keys, f) => { let at = null; for (const k of keys || []) if (k.f <= f) at = k.at; return at; };
+export const gazeAt = (keys, f) => { let k = null; for (const q of keys || []) if (q.f <= f) k = q; return k?.knock ? (p => [p[0], p[1], p[2] + 0.05])(knockAt(k.knock, f).p) : k?.at ?? null; };
+export const SIT_F = 8, FACE_F = 10;
+export const sitAt = (spans, f) => Math.max(0, ...(spans || []).map(([a, b]) => Math.min(1, Math.max(0, (f - a) / SIT_F), Math.max(0, (b - f) / SIT_F))));
+export function faceAt(keys, f, yaw) {
+  let k = null; for (const q of keys || []) if (q.f <= f) k = q;
+  if (!k) return yaw;
+  const u = Math.min(1, (f - k.f) / FACE_F), d = Math.atan2(Math.sin(k.yaw - yaw), Math.cos(k.yaw - yaw));
+  return yaw + d * u * u * (3 - 2 * u);
+}
 
 MAKE.creature = (stage, o, ctx) => {
   const R = (BODIES[o.species] || standIn)(o.species), g = R.root;
@@ -40,7 +49,8 @@ MAKE.creature = (stage, o, ctx) => {
     g.visible = f >= (o.from ?? -1e9) && f <= (o.to ?? 1e9);
     if (!g.visible) return;
     const p = pathAt(o.keys, f), sp = speedAt(o.keys, f, ctx.fps || 30);
-    g.position.set(p[0], 0, -p[1]); g.rotation.set(0, headingAt(o.keys, f), 0);
+    const fk = (o.face || []).filter(q => q.f <= f).at(-1);
+    g.position.set(p[0], o.lift || 0, -p[1]); g.rotation.set(0, fk && sp < 0.15 ? faceAt(o.face, f, headingAt(o.keys, fk.f)) : headingAt(o.keys, f), 0);
     const run = Math.min(1, sp / 4), mov = Math.min(1, sp / 0.5), ph = travelled(o.keys, f) / R.stride * 2 * Math.PI, amp = mov * (0.35 + 0.3 * run);
     const offs = run > 0.5 ? [0, 0.35, Math.PI, Math.PI + 0.35] : [0, Math.PI, Math.PI * 1.5, Math.PI * 0.5];
     R.legs.forEach((l, i) => { l.L.rotation.x = amp * Math.sin(ph + offs[i]); l.K.rotation.x = (l.front ? -1 : 1) * Math.max(0, (l.front ? -1 : 1) * Math.cos(ph + offs[i])) * amp * 1.3; });
@@ -51,7 +61,8 @@ MAKE.creature = (stage, o, ctx) => {
     if (R.tail) R.tail.rotation.x = 0.2 + 0.6 * run;
     let snort = 0;
     for (const [a] of o.charge || []) { const d = f - a + 10; if (d >= 0 && d < 14) snort = Math.sin(Math.PI * d / 14); }
-    R.update?.(f, { run, mov, ph, down, snort });
+    const sw = (o.swipe || []).filter(q => f >= q.f + SWIPE_KEYS[0][0]).at(-1);
+    R.update?.(f, { run, mov, ph, down, snort, sit: sitAt(o.sit, f), swipe: sw ? f - sw.f : null, side: sw?.side ?? 1 });
     const at = gazeAt(o.gaze, f);
     if (at && R.look) R.look(new THREE.Vector3(at[0], at[2], -at[1]));
   } };
