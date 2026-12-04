@@ -111,6 +111,7 @@ export function coverFlight(D, rows, { base, hook = null }) {
   for (let f = F0; f <= F1; f += FLY.step) if (f >= from && !busy.some(([a, b]) => f >= a && f <= b) && cam.get(f)) keys.push({ f, ...cam.get(f) });
   if (!busy.some(([a, b]) => F1 >= a && F1 <= b) && cam.get(F1)) keys.push({ f: F1, ...cam.get(F1) });
   const P = paced(keys, F1);
+  if (!P.length) return base;
   return flyCam(P, F0, F1, { intent: 'cover', why: 'coverage flight: the camera follows the staged action' });
 }
 

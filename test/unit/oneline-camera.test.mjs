@@ -97,3 +97,8 @@ test('cutRate: a hard cut at a place change is planned, one inside a place fails
   assert.equal(planned.rick, false);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('an act with no staged action and no base pose keeps its base list', () => {
+  const D = { frames: [0, 30], anim: {}, make: {} };
+  assert.deepEqual(coverFlight(D, [], { base: [] }), []);
+});

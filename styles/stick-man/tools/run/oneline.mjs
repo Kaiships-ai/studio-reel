@@ -273,11 +273,11 @@ if (B.staging) { const G = stageGate(B.data, B.staging); LOG.staging = G.rows; L
   if (G.warnings.length) console.warn(`[oneline] staging check, a warning (the render goes on):\n  ${G.warnings.join('\n  ')}`); }
 LOG.dress = dressFaults(B.data, plan); save();
 if (LOG.dress.length) { LOG.stopped = 'dressing'; save(); console.error(`[oneline] stopped before render: dressing that does not belong to its place${LOG.dress.map(f => `\n  ${f}`).join('')}`); process.exit(1); }
-const COVERED = TPL.includes('cover') && TPL.includes('stage') && !WO.one;
+const COVERED = ['cover', 'stage', 'camera', 'hero'].every(l => TPL.includes(l)) && !WO.one;
 if (B.staging && COVERED) { const C = cameraFaults(B.data, B.staging); LOG.camera = { faults: C.faults }; save();
   if (C.faults.length) { LOG.stopped = 'camera'; save(); console.error(`[oneline] stopped before render: the camera check failed${C.faults.slice(0, 12).map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); } }
 if (COVERED) { LOG.hook = hookEnd(words, plan.lines[0].id, F.hook_seconds_max); save(); }
-if (LOG.hook && !LOG.hook.ok) console.warn(`[oneline] hook: line 1's first sentence ends at ${LOG.hook.end_s} s, after ${LOG.hook.max_s} s`);
+if (LOG.hook && !LOG.hook.ok) console.error(`[oneline] the hook check fails (exit 1 after the render): line 1's first sentence ends at ${LOG.hook.end_s} s, after ${LOG.hook.max_s} s`);
 if (B.talk?.length) { LOG.stopped = 'lip sync'; save(); console.error(`[oneline] stopped before render: the lip sync check failed${B.talk.map(f => `\n  ${JSON.stringify(f)}`).join('')}`); process.exit(1); }
 if ((TPL.includes('crowd') || TPL.includes('dress')) && Array.isArray(plan.places)) stage('crowd', () => {
   const R = crowdReport(plan, B.data, lineFrames(plan, words).lines); LOG.crowd = R;
