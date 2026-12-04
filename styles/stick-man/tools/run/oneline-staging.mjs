@@ -17,7 +17,7 @@ export const VERBS = {
 export const ACTORS = { lead: 'the main character', other: 'the person beside the lead', crowd: 'the people round the place' };
 export const SIDES = ['left', 'right'];
 export const ANIMALS = {
-  bull: { about: 'a bull', len: 2.3, h: 1.5, speed: { walk: 1.4, run: 4.5, charge: 6.5 } },
+  bull: { about: 'a bull', len: 2.25, h: 1.45, speed: { walk: 1.4, run: 4.5, charge: 6.5 } },
   cow: { about: 'a cow', len: 2.2, h: 1.4, speed: { walk: 1.2, run: 3.5, charge: 4.5 } },
   horse: { about: 'a horse', len: 2.4, h: 1.7, speed: { walk: 1.6, run: 6, charge: 7 } },
   dog: { about: 'a dog', len: 0.9, h: 0.6, speed: { walk: 1.3, run: 4.5, charge: 5.5 } },
@@ -36,6 +36,7 @@ const HUMAN = {
   laugh: { clip: 'Gest_Clap_Loop', lead: 6, expr: 'laugh' },
 };
 export const ANIMAL_GO = { charge: 'charge', run: 'run', walk: 'walk', wave: null, point: null, climb: null, throw: null, fall: null, flinch: null, freeze: null, laugh: null };
+export const WEAR = { farmer: { spec: 'FARMER', about: 'straw hat, denim bib, red kerchief' }, police: { spec: 'OFFICER', about: 'police cap and tie' }, scientist: { spec: 'WARREN', about: 'grey hair, glasses, tie' } };
 export const STAGE_MAX = 5, HERO_NEAR = 1.8;
 export const PACE_F = { Move_Walk_Fwd_Loop: 1.4 / 30, Move_Run_Fwd_Loop: 3.5 / 30 };
 export const SIDE_X = 1.15, SIDE_Y = 0.6, HOME = [2.2, 1.6], SHORT = 0.9, CLOSE = 0.4, PAST = 1.0, MIN_MOVE_F = 10;
@@ -64,23 +65,26 @@ export function stageFaults(plan) {
       if (animals.includes(s?.who) && VERBS[s?.verb] && !ANIMAL_GO[s.verb]) E.push(`${k}: an animal can ${Object.keys(ANIMAL_GO).filter(v => ANIMAL_GO[v]).join(', ')}, not ${s.verb}`);
     });
   }
+  if (plan?.wear != null && !(plan.wear === 'none' || (typeof plan.wear === 'string' && Object.hasOwn(WEAR, plan.wear)))) E.push(`wear "${plan.wear}" is not one of ${Object.keys(WEAR).join(', ')}, none`);
   return E;
 }
 
 export function stagePrompt(plan) {
   const lines = plan.lines.map(l => ({ id: l.id, text: l.text, ...(l.see ? { see: l.see } : {}), ...(l.hero ? { hero: l.hero } : {}), others: l.others ?? 0 }));
-  return [`CATALOG: ${JSON.stringify({ verbs: VERBS, actors: ACTORS, animals: Object.fromEntries(Object.entries(ANIMALS).map(([k, v]) => [k, v.about])), targets: 'an actor, an animal, hero (the line\'s object), left, right' })}`, '',
+  return [`CATALOG: ${JSON.stringify({ verbs: VERBS, actors: ACTORS, animals: Object.fromEntries(Object.entries(ANIMALS).map(([k, v]) => [k, v.about])), targets: 'an actor, an animal, hero (the line\'s object), left, right', wear: Object.fromEntries(Object.entries(WEAR).map(([k, v]) => [k, v.about])) })}`, '',
     'Stage each line of this short film: what happens on screen while the line is said. For each line list 0-5 actions, in the order they happen { who, verb, target, word }:',
     '- who: an actor or an animal from the catalog (other only when the line has others >= 1); target: who or what the action goes to, or a side, or leave it out.',
     '- word: the exact word of the line the action lands on (the verb\'s word: "charges", "left").',
     '- Only what the words say happens; an animal the story is about is cast as itself (the bull that charges is who: "bull").',
-    '- A line that only talks gets []. An animal can only walk, run or charge.', '',
+    '- A line that only talks gets []. An animal can only walk, run or charge.',
+    '- wear: what the other person is, from wear, when the story names it (an old farmer: farmer), else none.', '',
     `LINES: ${JSON.stringify(lines)}`, '',
-    'Reply with JSON only: { "L01": [ { "who": "lead", "verb": "wave", "target": "left", "word": "left" } ], "L02": [] }'].join('\n');
+    'Reply with JSON only: { "wear": "none", "L01": [ { "who": "lead", "verb": "wave", "target": "left", "word": "left" } ], "L02": [] }'].join('\n');
 }
 
 export function applyStage(plan, reply) {
   for (const l of plan.lines) l.stage = Array.isArray(reply?.[l.id]) ? reply[l.id] : [];
+  plan.wear = reply?.wear ?? 'none';
   return plan;
 }
 

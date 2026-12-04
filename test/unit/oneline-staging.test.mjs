@@ -106,3 +106,26 @@ test('a hero placed far from the lead is aimed at on the lead\'s side toward it,
   assert.ok(Math.abs(end[0] - lead[0]) < 1.8, JSON.stringify({ end, lead }));
   assert.deepEqual(stageGate(B.data, B.staging).warnings, []);
 });
+
+test('wardrobe by role: the staging call\'s wear dresses the person beside the lead (farmer: straw hat), none leaves the cast as it was, an unknown one is a fault', () => {
+  const { S } = staged(), words = wordsOf(S);
+  const farmer = buildFilm({ ...structuredClone(S), wear: 'farmer' }, words, 'b', 30, LAYERS), plain = buildFilm({ ...structuredClone(S), wear: 'none' }, words, 'b', 30, LAYERS);
+  const p1 = B => B.data.filter(d => d.cast.p1).map(d => d.cast.p1.spec);
+  assert.ok(p1(farmer).length && p1(farmer).every(s => s === 'FARMER'));
+  assert.ok(p1(plain).every(s => s !== 'FARMER'));
+  assert.match(farmer.files['reel.js'], /kit\/cast\/rolewear\.js/);
+  assert.doesNotMatch(plain.files['reel.js'], /rolewear/);
+  assert.match(stageFaults({ ...S, wear: 'astronaut' }).join('\n'), /wear "astronaut"/);
+  for (const w of ['constructor', ['farmer']]) assert.match(stageFaults({ ...S, wear: w }).join('\n'), /wear/);
+  const off = buildFilm({ ...structuredClone(S), wear: 'farmer' }, words, 'b', 30, LAYERS.filter(x => x !== 'stage'));
+  assert.ok(p1(off).every(s => s !== 'FARMER'), 'the stage layer off: no wear');
+});
+
+test('the bull is the kit\'s toon bull, built headless at the size the staging gate assumes, with legs, a neck and a tail to animate', async () => {
+  const THREE = await import('three'), { toonBull } = await import('../../styles/stick-man/kit/cast/animals.js');
+  const R = toonBull(), box = new THREE.Box3().setFromObject(R.root), size = box.getSize(new THREE.Vector3());
+  assert.equal(R.legs.length, 4);
+  assert.ok(R.neck && R.tail && R.update);
+  assert.ok(Math.abs(size.z - ANIMALS.bull.len) < 0.25, `length ${size.z.toFixed(2)} m against ${ANIMALS.bull.len}`);
+  assert.ok(Math.abs(size.y - ANIMALS.bull.h) < 0.25, `height ${size.y.toFixed(2)} m against ${ANIMALS.bull.h}`);
+});
