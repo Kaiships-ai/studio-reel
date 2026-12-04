@@ -32,7 +32,7 @@ export const ANIMALS = {
   cat: { about: 'a cat', len: 0.62, h: 0.6, speed: { walk: 0.8, run: 3.5 }, can: ['walk', 'run', 'sit', 'swipe'], perch: true },
 };
 export const ANIMAL_ONLY = ['sit', 'swipe'];
-export const PERCH = { back: 0.34, enter: 1.05, dir: [0.6, -0.8], arrive_f: 36, sit_after_f: 3, jump_f: 9 };
+export const PERCH = { back: 0.34, enter: 1.05, dir: [0.6, -0.8], arrive_f: 36, sit_after_f: 3, jump_f: 9, lead_yaw: 20 };
 export const KNOCK_REACT = { verbs: ['flinch', 'freeze', 'fall'], before_f: 6 };
 const HUMAN = {
   wave: { clip: 'Gest_Wave_Loop', turn: 35, lead: 8 },
@@ -278,7 +278,7 @@ export function stageGate(data, rows, px = [9, 16]) {
     }
     const row = { ...r, in_frame: n ? r2(seen / n) : 0, on_word: onWord, cover: r2(cover), ...(crowdSeen != null ? { crowd_seen: r2(crowdSeen) } : {}) };
     out.push(row);
-    if (!onWord || row.in_frame < IN.share) warnings.push(`${r.line} ${r.who} ${r.verb} on "${r.word}" (f${r.f}): out of frame (${Math.round(row.in_frame * 100)} % of its frames in view${onWord ? '' : ', not on its word'})`);
+    if (!r.auto && (!onWord || row.in_frame < IN.share)) warnings.push(`${r.line} ${r.who} ${r.verb} on "${r.word}" (f${r.f}): out of frame (${Math.round(row.in_frame * 100)} % of its frames in view${onWord ? '' : ', not on its word'})`);
     if (row.crowd_seen != null && row.crowd_seen < IN.crowd) warnings.push(`${r.line} crowd ${r.verb} on "${r.word}": ${Math.round(row.crowd_seen * 100)} % of the crowd in frame, under ${Math.round(IN.crowd * 100)} %`);
     if (row.cover > IN.cover) warnings.push(`${r.line} ${r.who} ${r.verb}: covers ${Math.round(row.cover * 100)} % of the frame`);
   }

@@ -112,3 +112,12 @@ test('a knock\'s view promises the knocked object instead of the lead: the figur
   assert.deepEqual(fig.skip, [[sw.f - COVER.knock.lead, sw.land]]);
   assert.ok(B.storyboard.lines.find(l => l.id === 'L01').must_show.some(m => m.kind === 'prop' && m.name === 'office/mug' && m.frames[1] === sw.f));
 });
+
+test('a cat that knocked the hero stays seated on its table for the rest of the act, and the lead turns toward it', () => {
+  const { B } = build(), K = kitchen(B), sw = B.staging.find(r => r.line === 'L01' && r.knock);
+  const later = B.staging.filter(r => r.who === 'cat' && r.verb === 'sit' && r.auto && r.world === 'kitchen');
+  assert.ok(later.some(r => r.line === 'L02') && later.every(r => r.pts[0] === sw.pts[0]));
+  assert.ok(!B.storyboard.lines.filter(l => K.lines.includes(l.id)).some(l => l.must_show.some(m => m.kind === 'prop' && m.name === 'office/mug' && m.frames[0] > sw.f)), 'the mug on the floor is no promise after its knock');
+  assert.ok(K.make.creature_cat.sit.at(-1)[1] >= K.frames[1] - 1, 'seated to the act\'s end');
+  assert.equal(K.anim.you.find(k => k.f === K.frames[0]).yaw, -PERCH.lead_yaw, 'the cat is on his left: he turns left');
+});

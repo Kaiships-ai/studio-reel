@@ -27,7 +27,7 @@ import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mj
 import { lineActing, TAKEOVER, talkBeats, talkFaults } from './oneline-acting.mjs';
 import { lineCues, whipCues } from './oneline-sfx.mjs';
 import { addEmanata } from './oneline-emanata.mjs';
-import { actionFrames, blockLine, stageCam, stageFaults, inShot, HOLD_MAX, HELD_AT, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR } from './oneline-staging.mjs';
+import { actionFrames, blockLine, stageCam, stageFaults, inShot, HOLD_MAX, HELD_AT, STAGE_LEAD_F, VERBS, ACTORS, ANIMALS, WEAR, PERCH } from './oneline-staging.mjs';
 
 const STYLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ROOT = path.resolve(STYLE, '../..');
@@ -274,6 +274,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     anim.push(key);
     const hero = HL ? placeHero(l, at, wo, heroes, plan.places?.find(p => p.id === l.world)?.what) : null;
     const blk = ST && l.stage?.length ? blockLine(l, actionFrames(l, words, a, fps), [a, b], { at, other: !RL && worldOthers[l.world] ? [REACT_AT[0][0], r2(-0.6 + REACT_AT[0][1])] : null, hero: hero && hero.at.slice(0, 2), beasts: (wo.beasts ||= {}), crowd: CR && !!crewOf({ state: l.world }), fps, heroName: hero?.name ?? null, heroSize: hero ? [hero.w, hero.d, hero.h] : null, heroHeld: !!hero && heldAt(hero.name, l), heroCloth: !!(hero && resolveProp(hero.name).entry.cloth), heroStand: hero?.stand ?? null, heroZ: hero?.at[2] ?? 0, propOf: w => { const n = namedProp(w); return n && n !== HERO_SIGN ? { name: n, size: propDims(n), cloth: !!resolveProp(n).entry.cloth } : null; } }) : null;
+    for (const r of blk?.rows || []) if (r.knock && !key.to && !key.yaw) key.yaw = (Math.sign(r.pts[0][0] - at[0]) || 1) * PERCH.lead_yaw;
     for (const r of blk?.rows || []) if (r.knock) { knocked.set(l.id, r.knock); if (wo.stood?.[hero.name]) wo.stood[hero.name] = { ...hero, at: [...r.landAt, 0], stand: null }; }
     if (blk) { staged.push(...blk.rows.map(r => ({ ...r, world: l.world }))); for (const [id, ks] of Object.entries(blk.keys)) ((stageKeys[l.world] ||= {})[id] ||= []).push(...ks); if (blk.keys.you) anim.push(...blk.keys.you); if (blk.leadTo) [pos.x, pos.y] = blk.leadTo; for (const h of blk.held || []) (heldBy[h.who] ||= []).push({ ...h, line: l.id }); }
     if (hero && heldAt(hero.name, l)) held.set(l.id, hero.name);
@@ -336,9 +337,16 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
       why: `${l.id} · ${String(l.see || l.text).replace(/'/g, '’').slice(0, 90)}`, cut: 'cut', cam });
   }
   for (const r of staged.filter(q => q.knock)) {
+    const k = plan.lines.findIndex(l => l.id === r.line);
+    for (const l of plan.lines.slice(k + 1)) { if (l.world !== r.world) break; staged.push({ line: l.id, who: r.who, verb: 'sit', f: LF[l.id][0], auto: true, id: r.id, span: LF[l.id], pts: [r.pts[0]], world: l.world }); }
+  }
+  for (const r of staged.filter(q => q.knock)) {
     const w = [r.f - COVER.knock.lead, r.land], fig = promises.find(p => p.line === r.line && p.kind === 'figure'), name = heroes.find(q => q[1] === r.knock.at[0] && q[2] === r.knock.at[1] && q[3] === r.knock.at[2])?.[0];
     if (fig) (fig.skip ||= []).push(w);
-    if (name) promises.push({ line: r.line, kind: 'prop', name, at: r.knock.at, h: propDims(name)[2], frames: [w[0], r.f] });
+    if (!name) continue;
+    const after = new Set(plan.lines.slice(plan.lines.findIndex(l => l.id === r.line)).filter(l => l.world === r.world).map(l => l.id));
+    for (let i = promises.length; i--;) { const q = promises[i]; if (q.kind === 'prop' && q.name === name && after.has(q.line) && q.frames?.[0] > r.f) promises.splice(i, 1); }
+    promises.push({ line: r.line, kind: 'prop', name, at: r.knock.at, h: propDims(name)[2], frames: [w[0], r.f] });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
   const acts = [];
