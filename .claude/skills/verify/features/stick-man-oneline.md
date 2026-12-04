@@ -14,6 +14,9 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `.claude/skills/voice-director`); `--voice-format` reads the tagged script with the format's voice (`voicetake.mjs`,
   ElevenLabs; any failure, the direction.json write included, falls back to Gemini / Kokoro) and `voiceqa.mjs` measures
   the take (seconds, words heard, mood drops, a warning line's pitch against both neighbours).
+- Reused take: `--take <take.mp3>` (its `<take>-timeline.json` beside it; `voicetake.mjs` `reuseTake`) is the film's voice
+  with no provider call and no `.env`: the take's lines must be the script's word for word, and the take the script's approval
+  names; `mix.py` clips each word span to the decoded wav (a provider's last word may end past it).
 - The `acting` layer (`tools/run/oneline-acting.mjs`, `ACTING`): each line acts one feeling at its stressed word (the first `emphasis`
   word, else the middle one): the feeling comes from the line's `delivery`, else its `expr`; it gives a face, a face-on motion-lib clip
   and a head mark as beats (marks hold `MIN_HOLD` frames, `engine/expressions.js`), and sets `headMarks: 'bold'`. A line with no aligned

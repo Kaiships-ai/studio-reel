@@ -1,0 +1,53 @@
+{
+  "comments": "732cd1ba9c80b943",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-732cd1ba9c80b943-b0-take",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/tools/run/mix.py",
+      "text": "a provider's last word may end past the decoded wav",
+      "why": "Vendor fact, proven on this branch: the provider's alignment put the approved take's last word end at 66.64 s while the decoded wav is 66.56 s, so the ducking copy's reshape failed. The min() alone does not say why a word time could exceed the audio."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline.mjs",
+      "text": "--take <take.mp3>: a take made before (its <take>-timeline.json beside it, voicetake.mjs reuseTake) is the film's voice, no",
+      "why": "CLI contract for the --take flag, in the header block that documents every other flag the same way."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline.mjs",
+      "text": "provider called, no key needed; its lines must be the script's word for word, and when the script's approval names a take",
+      "why": "CLI contract for --take: no provider, no key, word-for-word match required."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline.mjs",
+      "text": "(voicetake.mjs approvedTake) it must be that one.",
+      "why": "CLI contract for --take: the approval's named take wins; points at approvedTake, which owns which fields are read."
+    },
+    {
+      "file": "styles/stick-man/tools/run/voicetake.mjs",
+      "text": "a take made before (an approved voice-director take): <take>.mp3 and its <take>-timeline.json ({ lines: [{ id,",
+      "why": "Doc comment on the exported takeRows: input file pair and timeline JSON shape, which no type expresses."
+    },
+    {
+      "file": "styles/stick-man/tools/run/voicetake.mjs",
+      "text": "text, words: [{ w, t0, t1 }] }] }) checked against the script's lines: { T, rows } (the vo/words.json rows). Throws when the",
+      "why": "Doc comment on takeRows: return shape { T, rows } and when it throws."
+    },
+    {
+      "file": "styles/stick-man/tools/run/voicetake.mjs",
+      "text": "take's lines are not the script's, word for word: a take of another script is no take. Writes nothing.",
+      "why": "Doc comment on takeRows: throws on another script's take and writes nothing, the split the caller relies on to check in the script stage."
+    },
+    {
+      "file": "styles/stick-man/tools/run/voicetake.mjs",
+      "text": "the checked take becomes the film's vo/ files, the same ones voiceTake writes. No provider is called.",
+      "why": "Doc comment on the exported reuseTake: outputs match voiceTake's vo/ files, no provider call."
+    },
+    {
+      "file": "styles/stick-man/tools/run/voicetake.mjs",
+      "text": "the take file an approval names (script-approved.json `take` or `voice.take`, e.g. \"r2fix-b.mp3 (Roger, eleven_v4)\"), or null",
+      "why": "Doc comment on the exported approvedTake: both fields it reads, and an example showing the field is free text with the file name inside it, which is why the regex exists."
+    }
+  ]
+}
