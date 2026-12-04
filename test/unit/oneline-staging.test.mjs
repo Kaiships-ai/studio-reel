@@ -283,3 +283,14 @@ test('one object, one owner: a held prop has no floor copy in the acts it is hel
   assert.equal(G.rows[0].crowd_seen, 0.67);
   assert.match(G.warnings.join('\n'), /67 % of the crowd in frame, under 70 %/);
 });
+
+test('a hero stays on the floor in the acts before anyone holds it', () => {
+  const S = bulls(), k = S.lines.findIndex((l, i) => i > 0 && l.world !== S.lines[0].world), l = S.lines[k];
+  S.lines[0].hero = 'bulls/capote';
+  l.stage = [{ who: 'lead', verb: 'wave', target: 'right', word: wordOf(l, 1), with: 'capote', hands: 2 }];
+  const B = buildFilm(structuredClone(S), wordsOf(S), 'b', 30, LAYERS), A0 = B.data.find(d => d.lines.includes(S.lines[0].id));
+  assert.match(JSON.stringify(A0.setOpts?.heroes ?? []), /bulls\/capote/, 'the first act still shows the cape on the floor');
+  const control = structuredClone(S); control.lines[0].stage = [{ who: 'lead', verb: 'wave', target: 'right', word: wordOf(control.lines[0], 1), with: 'capote', hands: 2 }];
+  const C = buildFilm(control, wordsOf(control), 'b', 30, LAYERS);
+  assert.doesNotMatch(JSON.stringify(C.data.find(d => d.lines.includes(S.lines[0].id)).setOpts?.heroes ?? []), /bulls\/capote/, 'control: held in that act, no floor copy');
+});

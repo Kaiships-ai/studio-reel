@@ -246,9 +246,11 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   if (T.has('jobs') && plan.cast?.crowd && plan.cast.crowd !== 'none') plan.cast = { ...plan.cast, crowd: 'uniforms' };   // jobs layer (P1q r3, rank 6): every crowd member in a uniform that reads
   const worldOthers = {};   // hero layer: the people a world holds (its lines' most), so every close shot there frames them too
   for (const l of plan.lines) worldOthers[l.world] = Math.max(worldOthers[l.world] || 0, Math.min(2, l.others || 0));
-  const holdWorld = new Set(ST && HL ? plan.lines.flatMap(l => (l.stage || []).filter(s => s.with && (s.who === 'lead' || (s.who === 'other' && worldOthers[l.world]))).map(s => {
+  const actStart = k => { let j = k; while (j > 0 && plan.lines[j - 1][WL ? 'world' : 'time'] === plan.lines[k][WL ? 'world' : 'time']) j--; return j; }, holdFrom = new Map(), heldBy = {};
+  if (ST && HL) plan.lines.forEach((l, k) => (l.stage || []).filter(s => s.with && (s.who === 'lead' || (s.who === 'other' && worldOthers[l.world]))).forEach(s => {
     const n = s.with === 'hero' ? (l.hero ? heroOf(l.hero) : null) : namedProp(s.with);
-    return n && n !== HERO_SIGN && Math.max(...propDims(n)) <= HOLD_MAX[s.hands === 2 ? 2 : 1] ? n : null; }).filter(Boolean)) : []), heldBy = {};
+    if (n && n !== HERO_SIGN && Math.max(...propDims(n)) <= HOLD_MAX[s.hands === 2 ? 2 : 1]) holdFrom.set(n, Math.min(holdFrom.get(n) ?? Infinity, actStart(k))); }));
+  const heldAt = (name, l) => holdFrom.has(name) && plan.lines.indexOf(l) >= holdFrom.get(name);
   const held = new Map();
   const heroes = [];   // hero layer: [name, x, y, z, yaw, line] the props the lines name (a small one on a crate), placed in their world
   const ws = {};   // world layer: per world { blackoutF, lightF, win }; the lead starts each world at x 0
@@ -266,9 +268,9 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     if (move) { key.to = [r2(pos.x + move), pos.y]; delete key.yaw; pos.x += move; }
     anim.push(key);
     const hero = HL ? placeHero(l, at, wo, heroes) : null;
-    const blk = ST && l.stage?.length ? blockLine(l, actionFrames(l, words, a, fps), [a, b], { at, other: !RL && worldOthers[l.world] ? [REACT_AT[0][0], r2(-0.6 + REACT_AT[0][1])] : null, hero: hero && hero.at.slice(0, 2), beasts: (wo.beasts ||= {}), crowd: CR && !!crewOf({ state: l.world }), fps, heroName: hero?.name ?? null, heroSize: hero ? [hero.w, hero.d, hero.h] : null, heroHeld: !!hero && holdWorld.has(hero.name), heroCloth: !!(hero && resolveProp(hero.name).entry.cloth), propOf: w => { const n = namedProp(w); return n && n !== HERO_SIGN ? { name: n, size: propDims(n), cloth: !!resolveProp(n).entry.cloth } : null; } }) : null;
+    const blk = ST && l.stage?.length ? blockLine(l, actionFrames(l, words, a, fps), [a, b], { at, other: !RL && worldOthers[l.world] ? [REACT_AT[0][0], r2(-0.6 + REACT_AT[0][1])] : null, hero: hero && hero.at.slice(0, 2), beasts: (wo.beasts ||= {}), crowd: CR && !!crewOf({ state: l.world }), fps, heroName: hero?.name ?? null, heroSize: hero ? [hero.w, hero.d, hero.h] : null, heroHeld: !!hero && heldAt(hero.name, l), heroCloth: !!(hero && resolveProp(hero.name).entry.cloth), propOf: w => { const n = namedProp(w); return n && n !== HERO_SIGN ? { name: n, size: propDims(n), cloth: !!resolveProp(n).entry.cloth } : null; } }) : null;
     if (blk) { staged.push(...blk.rows.map(r => ({ ...r, world: l.world }))); for (const [id, ks] of Object.entries(blk.keys)) ((stageKeys[l.world] ||= {})[id] ||= []).push(...ks); if (blk.keys.you) anim.push(...blk.keys.you); if (blk.leadTo) [pos.x, pos.y] = blk.leadTo; for (const h of blk.held || []) (heldBy[h.who] ||= []).push({ ...h, line: l.id }); }
-    if (hero && holdWorld.has(hero.name)) held.set(l.id, hero.name);
+    if (hero && heldAt(hero.name, l)) held.set(l.id, hero.name);
     const act = AL ? lineActing(l, words, 'you', fps) : null;
     if (act?.row.skipped) acted.push(act.row);
     else if (AL) {

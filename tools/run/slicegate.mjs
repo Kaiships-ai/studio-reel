@@ -7,7 +7,7 @@ export const SLICE = { frames: '609-926', w: 720, h: 1280, times: [0.6, 2.0, 3.3
 export const GOLDEN = path.join(os.homedir(), '.claude/orchestrate/dream-studio/b1/b.mp4');
 export const PRO = { host: 'pro', repo: 'studio-reel-pro', poll_s: 15, timeout_min: 20 };
 const BUILT = ['reel.js', 'reel2.js', 'storyboard.json', 'oneline.json'], VO = ['vo/words.json', 'vo/script.json', 'vo/vo.wav'];
-export const REVIEWER = (dir, line) => `You are a visual-only reviewer. Look only at ${dir}/X1.jpg, X2.jpg (clip X) and Y1.jpg, Y2.jpg (clip Y): the same moments, left to right, row 1 then row 2. The narration: "${line}". Which clip shows the action the line says happens on screen better? Reply VERDICT: X better, Y better or equal; one line per narrated action (what X shows, what Y shows); the biggest thing the weaker one lacks.`;
+export const REVIEWER = (dir, line) => `You are a visual-only reviewer. Look only at ${dir}/blind/X1.jpg, X2.jpg (clip X) and Y1.jpg, Y2.jpg (clip Y) in that folder; open nothing else: the same moments, left to right, row 1 then row 2. The narration: "${line}". Which clip shows the action the line says happens on screen better? Reply VERDICT: X better, Y better or equal; one line per narrated action (what X shows, what Y shows); the biggest thing the weaker one lacks.`;
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const sh = (cmd, args, t = 300) => { const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: t * 1000 }); if (r.status !== 0) throw new Error(`${cmd} ${args.slice(0, 2).join(' ')}: ${(r.stderr || r.error?.message || '').slice(0, 400)}`); return r.stdout; };
@@ -15,21 +15,24 @@ const ssh = (cmd, t) => sh('ssh', [PRO.host, `export PATH=/opt/homebrew/bin:/usr
 const ff = args => { const r = run('ffmpeg', ['-v', 'error', '-y', ...args], { capture: true }); if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr.slice(0, 300)}`); };
 
 export function stills(mp4, golden, out) {
-  fs.mkdirSync(out, { recursive: true });
+  if (!fs.existsSync(golden)) throw new Error(`no golden master at ${golden} (--golden <b.mp4>)`);
+  const blind = path.join(out, 'blind'); fs.rmSync(blind, { recursive: true, force: true }); fs.mkdirSync(blind, { recursive: true });
   const machineIsX = Math.random() < 0.5, [X, Y] = machineIsX ? [mp4, golden] : [golden, mp4];
   for (const [tag, src] of [['X', X], ['Y', Y]]) {
-    const one = SLICE.times.map((t, i) => { const f = path.join(out, `${tag}_${i}.jpg`); ff(['-ss', String(t), '-i', src, '-frames:v', '1', '-vf', `scale=${SLICE.still_w}:-1`, f]); return f; });
+    const one = SLICE.times.map((t, i) => { const f = path.join(blind, `${tag}_${i}.jpg`); ff(['-ss', String(t), '-i', src, '-frames:v', '1', '-vf', `scale=${SLICE.still_w}:-1`, f]); return f; });
     const half = Math.ceil(one.length / 2);
-    for (const [k, part] of [[1, one.slice(0, half)], [2, one.slice(half)]]) ff([...part.flatMap(f => ['-i', f]), '-filter_complex', `hstack=inputs=${part.length}`, path.join(out, `${tag}${k}.jpg`)]);
+    for (const [k, part] of [[1, one.slice(0, half)], [2, one.slice(half)]]) ff([...part.flatMap(f => ['-i', f]), '-filter_complex', `hstack=inputs=${part.length}`, path.join(blind, `${tag}${k}.jpg`)]);
     one.forEach(f => fs.rmSync(f));
   }
   fs.writeFileSync(path.join(out, 'key.json'), JSON.stringify({ X: machineIsX ? 'machine' : 'golden', Y: machineIsX ? 'golden' : 'machine', machine: mp4, golden }) + '\n');
 }
 
 function render() {
-  const film = arg('film'), sha = arg('sha'), frames = arg('frames', SLICE.frames), slug = path.basename(film), id = arg('id', `slice-${slug}-${Date.now() % 1e6}`);
-  const out = path.resolve(arg('out', path.join(film, 'review/slicegate')));
+  const film = arg('film'), sha = arg('sha'), frames = arg('frames', SLICE.frames);
   if (!film || !/^[0-9a-f]{40}$/.test(sha || '')) { console.error('render needs --film films/<f> and --sha <40-hex pushed sha>'); process.exit(2); }
+  const slug = path.basename(film), id = arg('id', `slice-${slug}-${Date.now() % 1e6}`);
+  if (![slug, id].every(x => /^[\w.-]+$/.test(x)) || !/^\d+-\d+$/.test(frames)) { console.error('film name and job id are letters, digits, . _ -; --frames is a-b'); process.exit(2); }
+  const out = path.resolve(arg('out', path.join(film, 'review/slicegate')));
   const dest = `${PRO.host}:${PRO.repo}/films/${slug}/`;
   ssh(`mkdir -p films/${slug}/vo`, 60);
   sh('rsync', ['-a', ...BUILT.map(f => path.join(film, f)), dest]);
