@@ -57,14 +57,7 @@
       "n": 1
      }
     ],
-    "dress": [
-     "street/crowd-pen",
-     "street/ad-board",
-     "street/street-lamp",
-     "outdoor/haystack",
-     "street/bench",
-     "misc/crate"
-    ],
+    "dress": [],
     "why": "Ring hands mind the red gate while locals wait behind pens, with a poster board and hay nearby."
    }
   },
@@ -96,13 +89,7 @@
       "n": 1
      }
     ],
-    "dress": [
-     "outdoor/haystack",
-     "misc/crate",
-     "street/crowd-pen",
-     "misc/backpack",
-     "supermarket/cooler-box"
-    ],
+    "dress": [],
     "why": "Villagers perch on the rail with bags and cold drinks, with hay and crates along the boards."
    }
   },
@@ -129,11 +116,7 @@
       "n": 6
      }
     ],
-    "dress": [
-     "outdoor/haystack",
-     "misc/crate",
-     "street/crowd-pen"
-    ],
+    "dress": [],
     "why": "The sand stays mostly clear, with only a few sturdy things at the edges while hands work and locals look on."
    }
   },
@@ -165,12 +148,7 @@
       "n": 1
      }
     ],
-    "dress": [
-     "arena/speaker",
-     "street/barrier-fixed",
-     "street/crowd-pen",
-     "street/ad-board"
-    ],
+    "dress": [],
     "why": "A big ring has a large audience, sand crew and police, with sound and barriers kept to the edges."
    }
   },
@@ -202,14 +180,7 @@
       "n": 3
      }
     ],
-    "dress": [
-     "street/bench",
-     "street/bench-2",
-     "supermarket/cooler-box",
-     "supermarket/shopping-basket",
-     "misc/backpack",
-     "arena/speaker"
-    ],
+    "dress": [],
     "why": "Locals fill wooden benches with picnic things and bags, and a speaker carries announcements."
    }
   }

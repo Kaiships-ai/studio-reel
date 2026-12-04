@@ -1,0 +1,93 @@
+{
+  "comments": "be0f699c6752a77a",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-r2c-dressing",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/kit/sets/worlds.js",
+      "text": "fill: the bands 0.6 as far apart, so no shot shows a bare floor",
+      "why": "Why the fill option exists: tighter band spacing so no shot shows a bare floor; the 0.6 factor alone does not say what it is for."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "What stands about a place (node and the browser read it; no imports): a kit world's own scatter by band (DENSE), and the",
+      "why": "Module purpose and the cross-file rule that undressed places fail oneline-dress; no symbol states it."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "pieces a kind of place keeps against its own boards (PLACE_DRESS). Nothing else dresses a place: dressing that belongs to",
+      "why": "Continues the module purpose: DENSE vs PLACE_DRESS split and the closed-set rule."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "none of them fails tools/run/oneline-dress.mjs.",
+      "why": "Names the gate that enforces the closed-set rule."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "beat layer: each world's dressing by band (catalog names, or piece:<kind> from dress.js); fore: low things (<= 0.65 m) on the",
+      "why": "Data contract of DENSE: band meanings and id forms that no type expresses."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "camera side, mid: behind the lead's line, back: up to backY (in front of the world's back wall or skyline)",
+      "why": "Band geometry (camera side, behind lead line, backY limit) that the lists do not show."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "a kind of place (any of its words in the set's PLACE.words or the place's what) -> the pieces that stand against its own",
+      "why": "Contract of PLACE_DRESS rows: how a place matches and what the matching words are."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "boundary, found in the built set at render time (kit/sets/worlds.js dense `against`): dx from the act's lead centre, inset",
+      "why": "Says the boundary is found in the built set at render time and what dx means."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "from the boundary to the piece's centre (< 0: just behind it); `over` stands above every head, so only the action keeps it off",
+      "why": "Sign and meaning of inset and over; numbers alone do not show it."
+    },
+    {
+      "file": "styles/stick-man/kit/templates/dressing.js",
+      "text": "the PLACE_DRESS row of a place: its set's words or its description name one of the row's words",
+      "why": "Matching rule of placeDressOf (set words or description) that its body does not make plain."
+    },
+    {
+      "file": "styles/stick-man/stations/places.mjs",
+      "text": "a part a place names, by the words a set's about uses for what it shows (\"the fence of a bullring\": its barrier, its boards)",
+      "why": "PART_WORDS maps a part name to the words a set about uses; the example shows the domain mapping the data cannot."
+    },
+    {
+      "file": "styles/stick-man/stations/places.mjs",
+      "text": "one place against the pantry's sets -> the set it stands in, or { kind: 'build' } with why. A set made for one part of a",
+      "why": "Contract of resolvePlace: result is a set or { kind: build } with why."
+    },
+    {
+      "file": "styles/stick-man/stations/places.mjs",
+      "text": "place (a bullring's gate facade) stands in for another part only when it shows it; else the set of the same kind of place",
+      "why": "Policy: a part-specific set stands in only for the part it shows."
+    },
+    {
+      "file": "styles/stick-man/stations/places.mjs",
+      "text": "(its head noun, era and hour) that shows that part stands in, its size qualifier aside",
+      "why": "Rest of the policy: same-kind set that shows the part, size qualifier ignored."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-dress.mjs",
+      "text": "The dressing gates of a one-line film: what stands about each place belongs to it (kit/templates/dressing.js), and no",
+      "why": "Module purpose: the two gates this file runs."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-dress.mjs",
+      "text": "dressing stands in front of a face in the shot camera.",
+      "why": "Second gate of the module purpose."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-dress.mjs",
+      "text": "node styles/stick-man/tools/run/oneline-dress.mjs <film dir> [--rows <shot-rows.jsonl>]   exit 1 on a fault",
+      "why": "CLI usage and exit code."
+    }
+  ]
+}

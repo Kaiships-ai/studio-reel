@@ -250,3 +250,12 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   made or accepted stops the run (`failed.stage: places`). `--stop places` ends after it. oneline.json `places` rows: how,
   set, why, usd, tokens, s, machine, ref, verdict, kept. Proof: `test/unit/stick-stations-places.test.mjs` (bulls bible says bullring, the
   gold set with its near places and true matches, the set contract and its outside loads, the place step with a fake maker), the made set's still and its verdict.
+- Dressing (`kit/templates/dressing.js`, `tools/run/oneline-dress.mjs`): a place is dressed only by what belongs to it, its
+  kit world's `DENSE` scatter or its kind of place's `PLACE_DRESS` pieces (a bullring: straw bales, a water bucket, a flag),
+  never a free pick from the era's cards; the crew's dress list is filtered to them (`placeRows`). A `PLACE_DRESS` piece stands
+  against the built set's own boundary, found at render time by a level ray from the lead's line (`kit/sets/worlds.js`
+  `firstSolidBehindLead`), clear of the act's keep-outs, and is tracked as `dress:<piece>#<i>` in the dbg rows. `dressFaults`
+  stops the run before render on a piece that does not belong; `coverFaults` fails the run when a piece hides over
+  `COVER.share` of a face in front of it. A place naming one part of a place (`the fence of a bullring`) stands in a set that
+  shows that part (`stations/places.mjs` `showsPart`, `PART_WORDS`): the gate facade keeps the bull gate, the arena takes the sand
+  and the fence. Re-run the slice: `node tools/run/slicegate.mjs render --film films/<f> --sha <sha> --golden ~/.claude/orchestrate/dream-studio/b1/c.mp4`.

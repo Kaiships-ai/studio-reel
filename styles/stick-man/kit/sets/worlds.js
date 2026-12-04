@@ -12,35 +12,11 @@ import { pieceGroup, signTex } from '/styles/stick-man/kit/sets/dress.js';
 import { propKit, resolveProp } from '/styles/stick-man/kit/props/catalog.js';
 import { farStage } from '/styles/stick-man/kit/sets/street.js';
 import { WORLDS, RIM } from '/styles/stick-man/kit/templates/worlds.js';
+import { DENSE } from '/styles/stick-man/kit/templates/dressing.js';
 import { skins, toonSky } from '/styles/stick-man/kit/sets/surfaces.js';
 
 export const SUN_DIR = [0.3, 0.8, -0.5], SUN_CENTER = [3, 2, 0.5], SUN_HALF = 18, PLACES = {}, MARKS = {}, CAMERA_SIDE = [0, -1], CAMERA_ROOM = [[[-40, -30], [60, 30]]], COLLIDE = [];
 
-// beat layer: each world's dressing by band (catalog names, or piece:<kind> from dress.js); fore: low things (<= 0.65 m) on the
-// camera side, mid: behind the lead's line, back: up to backY (in front of the world's back wall or skyline)
-const DENSE = {
-  home: { backY: 4.0, fore: ['misc/books', 'misc/cardboard-box', 'kitchen-home/wicker-basket-2', 'office/houseplant', 'misc/backpack', 'misc/present'],
-    mid: ['care-home/lamp-round-floor', 'kitchen-home/chair', 'care-home/armchair', 'office/houseplant', 'care-home/rockingchair', 'misc/cardboard-boxes', 'kitchen-home/tv', 'care-home/night-stand'],
-    back: ['office/bookcase-open', 'kitchen-home/kitchen-fridge', 'care-home/lamp-round-floor', 'office/coat-rack-standing'] },
-  office: { backY: 5.4, fore: ['misc/cardboard-box', 'office/houseplant', 'misc/briefcase', 'misc/backpack', 'office/printer', 'misc/books'],
-    mid: ['office/office-chair', 'office/coat-rack-standing', 'office/whiteboard', 'hospital/wet-floor-sign', 'office/houseplant', 'misc/hand-truck', 'office/desk-chair'],
-    back: ['office/bookcase-open', 'supermarket/steel-frame-shelves', 'office/cubicle', 'lab/bio-cabinet'] },
-  nature: { backY: 7.0, fore: ['piece:rock', 'piece:flowerbed', 'piece:bush', 'street/flowers'],
-    mid: ['piece:bush', 'piece:rock', 'street/bench-2', 'piece:tree', 'misc/backpack', 'piece:pine'],
-    back: ['piece:tree', 'piece:pine', 'piece:bush', 'piece:rock'] },
-  city: { backY: 6.6, fore: ['street/traffic-cone', 'piece:cone', 'misc/cardboard-box', 'supermarket/fruit-crate'],
-    mid: ['street/trashcan-large', 'street/barrier-single', 'street/fire-hydrant', 'street/ad-board', 'piece:bollard', 'street/construction-barrier'],
-    back: ['street/dumpster', 'piece:kiosk', 'street/market-stand', 'street/cart', 'piece:crates'] },
-  hall: { backY: 6.2, fore: ['misc/briefcase', 'misc/suit-case', 'misc/present', 'misc/books'],
-    mid: ['office/houseplant', 'street/bench', 'supermarket/glass-cabinet', 'misc/safe', 'care-home/lamp-round-floor', 'care-home/lounge-chair'],
-    back: ['supermarket/counter-straight', 'office/bookcase-open', 'supermarket/glass-cabinet'] },
-  ruins: { backY: 7.5, fore: ['piece:rock', 'piece:tyres', 'street/traffic-cone', 'misc/crate', 'misc/cardboard-box'],
-    mid: ['street/barrier-single', 'street/construction-barrier', 'piece:barrel', 'misc/cardboard-boxes', 'street/trashcan-large', 'piece:tyres', 'piece:pallet'],
-    back: ['street/dumpster', 'street/scaffolding', 'piece:crates', 'piece:barrel'] },
-  rooftop: { backY: 5.5, fore: ['misc/crate', 'piece:pot', 'misc/cardboard-box', 'lab/propane-tank'],
-    mid: ['kitchen-home/chair', 'piece:acunit', 'office/houseplant', 'street/trashcan-large', 'care-home/lounge-chair', 'piece:pot'],
-    back: ['piece:acunit', 'misc/crate', 'piece:crates', 'office/houseplant'] },
-};
 const winGrid = (seed, warm = 0.5, base = '#2a2238') => tex(256, 512, (g, w, h) => { const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
   for (let y = 12; y < h - 20; y += 34) for (let x = 12; x < w - 20; x += 30) { const v = r(); g.fillStyle = v < warm ? (r() < 0.7 ? '#ffc979' : '#ff9d6a') : v < warm + 0.12 ? '#7fe0ff' : '#151020'; g.fillRect(x, y, 18, 22); } });
 const cityView = (day, seed = 3) => tex(512, 512, (g, w, h) => { const r = rng(seed), q = g.createLinearGradient(0, 0, 0, h);
@@ -222,7 +198,8 @@ export async function build(stage, o = {}) {
   }
   // beat layer (round 4): every shot layered fore, mid and back with the world's own dressing, a seeded scatter that keeps
   // clear of where the lead stands, the heroes, the cameras and the practicals the pictures gate reads
-  async function dense(world, { keep = [], seed = 7, fill = false, list: own = null, xs = [-7.5, 14], backY = null } = {}) {   // fill: the bands 0.6 as far apart, so no shot shows a bare floor
+  async function dense(world, { keep = [], seed = 7, fill = false, list: own = null, xs = [-7.5, 14], backY = null, against = [], from = -0.6 } = {}) {   // fill: the bands 0.6 as far apart, so no shot shows a bare floor
+    if (against.length) firstSolidBehindLead(against, from, keep);
     const D = own ? { backY: backY ?? DENSE[world]?.backY ?? 4.5, ...own } : DENSE[world]; if (!D) return;
     const q = rng(seed), pick = a => a[Math.floor(q() * a.length)];
     await loadP([...new Set([...D.fore, ...D.mid, ...D.back].filter(n => n.includes('/')))]);
@@ -232,6 +209,21 @@ export async function build(stage, o = {}) {
     for (const [band, list, y0, y1, step, tall] of [['fore', D.fore, -2.5, -1.5, 0.8, false], ['mid', D.mid, 1.2, 2.5, 0.9, true], ['back', D.back, 2.6, D.backY, 1.1, true]])
       if (list.length) for (let x = xs[0] + q(); x < xs[1]; x += step * (fill ? 0.6 : 1) * (0.8 + 0.5 * q())) { const y = y0 + (y1 - y0) * q(), n = pick(list);
         if (clear(x, y, band === 'fore' ? 0.5 : 0.7, tall)) one(n, x, y, band === 'fore' ? q() * 360 : (q() - 0.5) * 50); }
+  }
+  function firstSolidBehindLead(items, from, keep) {
+    const solids = []; K.root.traverseVisible(m => { if (m.isMesh) solids.push(m); }); K.root.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster(), dir = B(0, 1, 0).normalize();
+    const wallAt = x => { ray.set(B(x, from, 0.5), dir); ray.far = 20; const h = ray.intersectObjects(solids, false).find(q => q.distance > 1); return h ? -h.point.z : null; };
+    items.forEach((it, i) => {
+      const g = pieceGroup(it.n.slice(6)), size = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()), rad = Math.max(size.x, size.z) / 2;
+      for (let k = 0; k < 12; k++) {
+        const x = it.x + Math.sign(it.dx || 1) * 0.4 * k, w = wallAt(x); if (w == null) continue;
+        const y = w - it.inset;
+        if (!keep.every(([kx, ky, kr]) => Math.hypot(x - kx, y - ky) > (it.over ? 0.15 : rad) + kr)) continue;
+        g.position.copy(B(x, y, 0)); g.rotation.y = (it.yaw || 0) * Math.PI / 180; K.add(g, K.root); K.props[`dress:${it.n.slice(6)}#${i}`] = g; return;
+      }
+      console.warn(`worlds: ${it.n} found no place against the set's boundary`);
+    });
   }
   const out = o.dark ? -100 : o.blackoutF ?? 1e9, on = o.lightF ?? 1e9, ramp = (f, at, n) => Math.min(1, Math.max(0, (f - at) / n));
   let src = null;
