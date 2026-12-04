@@ -111,6 +111,8 @@ export function directionWarnings(S) {
   return W;
 }
 
+export const spokenWords = text => String(text).replace(/<[^>]+>/g, ' ').replace(/"/g, ' ').split(/\s+/).filter(Boolean);
+
 /** ElevenLabs /with-timestamps alignment -> vo/words.json rows ({ line, i, word, t0, t1, est }), the same words align.py
  *  writes (the line's text without <tags> and quotes, split on spaces). Throws when the take's words are not the script's. */
 export function wordsFromAlignment(alignment, lines) {
@@ -129,7 +131,7 @@ export function wordsFromAlignment(alignment, lines) {
   const heard = toks.filter(t => key(t.w)), out = [];
   let j = 0;
   for (const l of lines) {
-    String(l.text).replace(/<[^>]+>/g, ' ').replace(/"/g, ' ').split(/\s+/).filter(Boolean).forEach((w, i) => {
+    spokenWords(l.text).forEach((w, i) => {
       if (!key(w)) return;
       const t = heard[j++];
       if (!t || key(t.w) !== key(w)) throw new Error(`alignment: ${l.id} word ${i} "${w}" was read as "${t?.w ?? '(nothing)'}"`);
@@ -145,7 +147,7 @@ export function narrationSpans(lines, rows) {
   return lines.flatMap(l => {
     let k = 0; const spans = [];
     for (const p of partsOf(l)) {
-      const n = p.text.replace(/<[^>]+>/g, ' ').replace(/"/g, ' ').split(/\s+/).filter(Boolean).length;
+      const n = spokenWords(p.text).length;
       const ws = rows.filter(r => r.line === l.id && r.i >= k && r.i < k + n); k += n;
       if (!p.who && ws.length) spans.push({ t0: ws[0].t0, t1: ws.at(-1).t1 });
     }

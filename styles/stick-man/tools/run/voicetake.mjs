@@ -7,11 +7,11 @@
 // the provider's own character times), vo/take.json (the request without the key, the bill, the seconds).
 // Exit 1 on any provider error, with the reason: oneline.mjs then falls back to its Gemini / Kokoro voice and logs it.
 // The key is ELEVENLABS_API_KEY from the library root's .env (or the environment); it is never printed or written.
-import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
 import { readFormat } from './oneline-plan.mjs';
-import { taggedScript, forModel, wordsFromAlignment } from './voicedirect.mjs';
+import { taggedScript, forModel, wordsFromAlignment, spokenWords } from './voicedirect.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -61,6 +61,31 @@ export async function voiceTake(film, F, { key = elevenKey(), fetch, wav = toWav
   const ends = T.alignment.character_end_times_seconds;
   const rec = { provider: V.provider, model: V.model, voice: V.voice_name, voice_id: V.voice_id, settings: V.settings, output_format: V.output_format,
     chars_sent: text.length, billed: T.billed, seconds: +ends.at(-1).toFixed(2), words: words.length, wall_s: +((Date.now() - t) / 1000).toFixed(1) };
+  fs.writeFileSync(path.join(vo, 'take.json'), JSON.stringify(rec, null, 1) + '\n');
+  return rec;
+}
+
+/** a take made before (an approved voice-director take): <take>.mp3 and its <take>-timeline.json ({ lines: [{ id,
+ *  text, words: [{ w, t0, t1 }] }] }) become the film's vo/ files, the same ones voiceTake writes. No provider is called. Throws
+ *  when the take's lines are not the script's, word for word, before any file is written: a take of another script is no take. */
+export function reuseTake(film, mp3, lines, { wav = toWav } = {}) {
+  const tl = mp3.replace(/\.mp3$/i, '') + '-timeline.json';
+  if (!/\.mp3$/i.test(mp3) || !fs.existsSync(mp3)) throw new Error(`--take: no take ${mp3} (an .mp3)`);
+  if (!fs.existsSync(tl)) throw new Error(`--take: no word times ${tl} beside the take`);
+  const T = JSON.parse(fs.readFileSync(tl, 'utf8')), byId = new Map((T.lines || []).map(l => [l.id, l])), rows = [];
+  if ((T.lines || []).length !== lines.length) throw new Error(`--take: the take has ${(T.lines || []).length} lines, the script ${lines.length}`);
+  for (const l of lines) {
+    const t = byId.get(l.id), want = spokenWords(l.text);
+    if (!t || t.text !== l.text) throw new Error(`--take: ${l.id} reads "${t?.text ?? '(no line)'}", the script says "${l.text}"`);
+    const strip = w => String(w).replace(/"/g, '');
+    if ((t.words || []).length !== want.length || t.words.some((w, i) => strip(w.w) !== want[i])) throw new Error(`--take: ${l.id} word times do not match its words`);
+    t.words.forEach((w, i) => { if (/[a-z0-9]/i.test(want[i])) rows.push({ line: l.id, i, word: want[i], t0: +(+w.t0).toFixed(3), t1: +(+w.t1).toFixed(3), est: false }); });
+  }
+  const vo = path.join(film, 'vo'), sha = crypto.createHash('sha256').update(fs.readFileSync(mp3)).digest('hex');
+  if (path.resolve(mp3) !== path.resolve(vo, 'take.mp3')) fs.copyFileSync(mp3, path.join(vo, 'take.mp3'));
+  wav(path.join(vo, 'take.mp3'), path.join(vo, 'vo.wav'));
+  fs.writeFileSync(path.join(vo, 'words.json'), JSON.stringify(rows, null, 0));
+  const rec = { reused: path.basename(mp3), sha256: sha, take: T.take || null, seconds: T.audio_sec ?? +rows.at(-1).t1.toFixed(2), words: rows.length };
   fs.writeFileSync(path.join(vo, 'take.json'), JSON.stringify(rec, null, 1) + '\n');
   return rec;
 }
