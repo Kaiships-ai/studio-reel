@@ -1,0 +1,74 @@
+{
+ "id": "M03-arena-city-bullring",
+ "name": "the arena of a big city bullring",
+ "cat": "set",
+ "status": "missing",
+ "why": "nothing in the pantry is called a 'arena big city bullring'",
+ "shots": [
+  "L09",
+  "L10",
+  "L11"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/plaza-de-toros_m.jpg",
+  "refs/plaza-de-toros_m.jpg",
+  "refs/plaza-de-toros_m.jpg"
+ ],
+ "size": {
+  "applies": false,
+  "why": "a set need has no real height; its scale is judged in the style frame"
+ },
+ "style": {
+  "look": [],
+  "palette": [
+   {
+    "where": "plaza-de-toros (L09 L10 L11)",
+    "colours": [
+     "#d9a95b",
+     "#8c2a22",
+     "#e8dcc4",
+     "#5a4632"
+    ]
+   }
+  ],
+  "rules": ""
+ },
+ "detail": [],
+ "budget": null,
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "L09: undefined",
+    "L10: undefined",
+    "L11: undefined"
+   ],
+   "frame": "720x1280, the shot's camera, the real figure beside the asset"
+  },
+  "object": {
+   "refs": [
+    "refs/plaza-de-toros_m.jpg",
+    "refs/plaza-de-toros_m.jpg",
+    "refs/plaza-de-toros_m.jpg"
+   ],
+   "judges": 3,
+   "colourBox": null,
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  },
+  "look": {
+   "anchors": "an item Kai passed and one he rated worse (accept.mjs --look-anchors)",
+   "rule": "not beaten by the passed anchor and beats the worse one, over both orders"
+  },
+  "height": null,
+  "fits": null,
+  "catalog": [],
+  "measures": []
+ }
+}

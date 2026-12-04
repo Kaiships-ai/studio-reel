@@ -1,0 +1,18 @@
+{
+  "comments": "392a49cc1891ce55",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-392a49cc1891ce55-city-bullring",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/kit/sets/places/city-bullring.js",
+      "text": "the canvas top of profile segment s (v = 0 is the canvas bottom)",
+      "why": "three.js rule we cannot reshape: Texture.flipY defaults to true (node_modules/three/src/textures/Texture.js:62), so v = 0 is the canvas bottom; this is why rowY counts from TH downward, which the arithmetic alone does not say."
+    },
+    {
+      "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/asset/city-bullring.js",
+      "text": "the canvas top of profile segment s (v = 0 is the canvas bottom)",
+      "why": "Byte-identical accepted copy of the kit set line (same three.js flipY = true rule)."
+    }
+  ]
+}

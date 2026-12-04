@@ -1,0 +1,8 @@
+{
+ "origin": "http://127.0.0.1:61797",
+ "module": "/styles/stick-man/kit/sets/places/city-bullring.js",
+ "sha256": "e36463a0369d4d336855d54ff495d22784bf870f12a7318127e2f4c5455e4ab3",
+ "requests": [
+  "http://127.0.0.1:61797/styles/stick-man/kit/sets/places/city-bullring.js"
+ ]
+}
