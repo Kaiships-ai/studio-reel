@@ -1,0 +1,28 @@
+{
+  "comments": "61891cfeb4b7864b",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-61891cfeb4b7864b-b0-voice",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/tools/run/oneline.mjs",
+      "text": "Voice: the format's own voice first when the format names a `voice.provider` (voicetake.mjs, voiceqa.mjs), then the Gemini",
+      "why": "CLI usage header: the voice fallback order a user of oneline.mjs gets and the format field that turns the first step on. This is the tool's user-facing contract."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline.mjs",
+      "text": "TTS (voice.py), then the offline Kokoro voice (core/tts/tts.py); each step down is logged with its reason",
+      "why": "CLI usage header, continued: the rest of the fallback order, and that each step down is recorded in oneline.json."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline.mjs",
+      "text": "(voice_format_error, voice_error). --voice kokoro goes straight to Kokoro.",
+      "why": "CLI usage header: names the oneline.json keys that record each fallback and documents the --voice kokoro flag. Both are public contract."
+    },
+    {
+      "file": "styles/stick-man/tools/run/voicetake.mjs",
+      "text": "a key from <root>/.env, else the environment; null when neither has it",
+      "why": "JSDoc on the exported envKey: the lookup order (.env wins over the process environment, the reverse of the usual dotenv convention) and the null result are its API contract, used by oneline.mjs."
+    }
+  ]
+}

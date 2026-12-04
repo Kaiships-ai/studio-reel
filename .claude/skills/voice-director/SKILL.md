@@ -18,7 +18,7 @@ script-director script.json ──► voice-director: delivery · emphasis · pa
         │                                   │
         │                   scriptdirector-check.mjs check   (contract: faults · Kai's lessons: WARN)
         ▼                                   ▼
-   Kai approves (script-approved.json) ──► oneline.mjs --script s.json --voice-format
+   Kai approves (script-approved.json) ──► oneline.mjs --script s.json
                                               ├─ voicetake.mjs: the format voice reads the tagged text once
                                               └─ voiceqa.mjs: seconds · words heard · mood drops · warning pitch (WARN)
 ```
@@ -109,13 +109,14 @@ Length is measured in **seconds on the real take**: `target.seconds` 60-66. `tar
 
 ```bash
 node styles/stick-man/tools/run/scriptdirector-check.mjs check films/<x>/script.json   # faults exit 1; WARN lines print
-node styles/stick-man/tools/run/oneline.mjs "<topic>" --format ricksclips --script films/<x>/script.json --voice-format
+node styles/stick-man/tools/run/oneline.mjs "<topic>" --format ricksclips --script films/<x>/script.json
 node styles/stick-man/tools/run/voiceqa.mjs films/<slug> --format ricksclips            # again, after a re-take
 ```
 
-`--voice-format` is off by default: without it oneline's voice stage writes exactly what it did before (Gemini, then
-Kokoro; a real run against faked voices in `test/unit/voicedirector.test.mjs`).
-With it: `voicetake.mjs` sends the tagged text once (one call, whole script, no splicing, no speed-up), writes
+The format's voice is oneline's default whenever the format names a `voice.provider` (ricksclips: Roger on ElevenLabs),
+then Gemini, then Kokoro, each step down logged with its reason (a real run against faked voices in
+`test/unit/voicedirector.test.mjs`); `--voice kokoro` goes straight to Kokoro, `--take` reuses an approved take.
+The format voice: `voicetake.mjs` sends the tagged text once (one call, whole script, no splicing, no speed-up), writes
 `vo/take.mp3`, `vo/vo.wav`, `vo/words.json` (the rows align.py writes, from the provider's character times),
 `vo/take.json` (settings and the bill, no key). Any failure (provider, key, the direction.json write) → oneline logs `voice_format_error` and falls back
 to Gemini / Kokoro. Then `voiceqa.mjs` writes `vo/voice-qa.json` and a section of `vo/voice-qa.md`: the take's seconds

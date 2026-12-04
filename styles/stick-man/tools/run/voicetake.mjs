@@ -15,15 +15,16 @@ import { taggedScript, forModel, wordsFromAlignment, spokenWords } from './voice
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
-/** ELEVENLABS_API_KEY from <root>/.env, else the environment; null when neither has it */
-export function elevenKey(root = ROOT, env = process.env) {
+/** a key from <root>/.env, else the environment; null when neither has it */
+export function envKey(name, root = ROOT, env = process.env) {
   const f = path.join(root, '.env');
   if (fs.existsSync(f)) for (const l of fs.readFileSync(f, 'utf8').split('\n')) {
-    const m = l.match(/^\s*ELEVENLABS_API_KEY\s*=\s*(.*)$/);
+    const m = l.match(new RegExp(`^\\s*${name}\\s*=\\s*(.*)$`));
     if (m && m[1].trim()) return m[1].trim().replace(/^["']|["']$/g, '');
   }
-  return env.ELEVENLABS_API_KEY || null;
+  return env[name] || null;
 }
+export const elevenKey = (root = ROOT, env = process.env) => envKey('ELEVENLABS_API_KEY', root, env);
 
 /** one ElevenLabs take: { audio: Buffer, alignment, billed } or throws an Error whose message never holds the key */
 export async function elevenTake({ text, voice, key, fetch = globalThis.fetch, timeoutMs = 300000 }) {

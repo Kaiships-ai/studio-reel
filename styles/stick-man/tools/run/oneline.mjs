@@ -8,7 +8,9 @@
 // --format: the format file (formats/<name>.json; default ricksclips). --size 720x1280: the render size (9:16, at most
 // 720x1280; default the format's `size`, else 270x480). Every generated file's hash goes in
 // oneline.json `generated`, so tools/review/scoreboard.mjs can count hand edits made after the run.
-// --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
+// Voice: the format's own voice first when the format names a `voice.provider` (voicetake.mjs, voiceqa.mjs), then the Gemini
+// TTS (voice.py), then the offline Kokoro voice (core/tts/tts.py); each step down is logged with its reason
+// (voice_format_error, voice_error). --voice kokoro goes straight to Kokoro.
 // --recipe none: the bare street build instead of the format's recipe (recipes/<format>.json, recipe.mjs), which runs when no
 // look flag is given. --template h2: the light, frame, camera, set and world layers; --layers a,b picks layers for an A|B.
 // Each look flag that overrides the recipe lands in oneline.json `recipe.overridden`.
@@ -17,9 +19,6 @@
 // --link portal|city|mixed (with --world one): how the camera gets from spot to spot without showing the world's edge
 // (kit/templates/oneworld.js LINKS): dark doorways, an avenue through a city of blocks, or both; left out, the hop over the city.
 // --pantry <dir>: with the pantry layer, a film's asset folder (from the repo root) whose pieces stand in the worlds (kit/templates/pantry.js).
-// --voice-format: the format's own voice (formats/<name>.json `voice`, e.g. Roger on ElevenLabs eleven_v4 for ricksclips) reads
-// the voice-directed script with its tags (voicetake.mjs), then voiceqa.mjs measures the take (warnings only). Any provider
-// error falls back to the Gemini / Kokoro voice, logged as voice_format_error. Off by default: without it nothing here changes.
 // --take <take.mp3>: a take made before (its <take>-timeline.json beside it, voicetake.mjs reuseTake) is the film's voice, no
 // provider called, no key needed; its lines must be the script's word for word, and when the script's approval names a take
 // (voicetake.mjs approvedTake) it must be that one.
@@ -51,7 +50,7 @@ import { loadFilm } from './shotlist.mjs';
 import { shotList, storyCheck, reelProbe, reelVsFinal, report as storyReport } from './oneline-storyreel.mjs';
 import crypto from 'node:crypto';
 import { loadScript, approvalOf } from './scriptdirector-check.mjs';
-import { reuseTake, takeRows, approvedTake } from './voicetake.mjs';
+import { reuseTake, takeRows, approvedTake, envKey } from './voicetake.mjs';
 import { resolveLook } from './recipe.mjs';
 import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
 
@@ -163,18 +162,16 @@ const takeVoice = name => stage(name, () => {
   S.lines = plan.lines.map(l => ({ id: l.id, who: 'nar', beat: l.beat, style: l.style || `${F.voice.style_prefix}`, text: l.text }));
   fs.writeFileSync(path.join(FILM, 'vo/script.json'), JSON.stringify(S, null, 1) + '\n');
   if (A.take) { const T = reuseTake(FILM, path.resolve(A.take), plan.lines); LOG.voice_engine = `take:${T.reused}`; LOG.voice = `take length ${T.seconds} s (reused ${T.sha256.slice(0, 12)})`; return; }
-  if (A['voice-format'] && formatVoice()) return;
-  LOG.voice_engine = 'gemini';
-  if (A.voice !== 'kokoro') try { py([path.join(HERE, 'voice.py'), FILM, '--take', S.cast.nar], 100000); } catch (e) { LOG.voice_error = e.message.slice(0, 300); LOG.voice_engine = 'kokoro'; }
-  else LOG.voice_engine = 'kokoro';
+  if (A.voice !== 'kokoro' && F.voice.provider && formatVoiceTook()) return;
+  LOG.voice_engine = A.voice === 'kokoro' ? 'kokoro' : 'gemini';
+  if (LOG.voice_engine === 'gemini' && !envKey('GOOGLE_API_KEY', ROOT)) { LOG.voice_error = 'no GOOGLE_API_KEY in .env or the environment'; LOG.voice_engine = 'kokoro'; }
+  else if (LOG.voice_engine === 'gemini') try { py([path.join(HERE, 'voice.py'), FILM, '--take', S.cast.nar], 100000); } catch (e) { LOG.voice_error = e.message.slice(0, 300); LOG.voice_engine = 'kokoro'; }
   if (LOG.voice_engine === 'kokoro') kokoro(S.lines);
   const al = run('python', [path.join(HERE, 'align.py'), FILM], { capture: true, timeout: 300000 });
   if (!fs.existsSync(path.join(FILM, 'vo/words.json'))) must(al, 'align.py');
   LOG.voice = (al.stdout || '').split('\n').find(l => l.startsWith('take length')) || null;
 });
-// --voice-format: the format's voice reads the tagged script; true when the take and its word times are written
-// (any throw before the take is written, the direction.json write included, falls back like a provider error)
-function formatVoice() {
+function formatVoiceTook() {
   let r;
   try {
     const keep = ['id', 'class', 'text', 'delivery', 'emphasis', 'pause_before', 'who', 'parts'];
@@ -195,7 +192,9 @@ function formatVoice() {
 }
 // the offline voice when the Gemini TTS cannot be reached (core/tts/tts.py, Kokoro, full environment): one wav a line, 0.3 s apart
 function kokoro(lines) {
-  console.log('[oneline] voice: Gemini TTS failed or skipped, Kokoro offline voice');
+  console.log(`[oneline] voice: Kokoro offline voice${LOG.voice_error ? ` (Gemini: ${LOG.voice_error})` : ''}`);
+  const MODEL = ['core/tts/kokoro-v1.0.onnx', 'core/tts/voices-v1.0.bin'].filter(f => !fs.existsSync(path.join(ROOT, f)));
+  if (MODEL.length) throw new Error(`the Kokoro offline voice has no model: ${MODEL.join(', ')} missing; fetch it from the library root with pixi run fetch voice (about 350 MB), or give the voices before it a key (${[LOG.voice_format_error && `the format voice: ${LOG.voice_format_error}`, LOG.voice_error && `Gemini: ${LOG.voice_error}`].filter(Boolean).join('; ') || 'none tried'})`);
   const dir = path.join(FILM, 'vo', 'kokoro'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'lines.json'), JSON.stringify(lines.map(l => ({ id: l.id, text: l.text, voice: F.voice.kokoro || 'am_michael', speed: 1.05 }))));
   const FULL = path.join(ROOT, '.pixi', 'envs', 'full', process.platform === 'win32' ? 'python.exe' : 'bin/python');   // kokoro-onnx lives only there

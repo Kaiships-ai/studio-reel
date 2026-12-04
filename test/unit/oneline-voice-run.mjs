@@ -41,7 +41,7 @@ console.error('fake python: stop at ' + name); process.exit(9);
 export const KIT_PLACES = [['street', 'a neon city street at night'], ['flat', 'a living room in a flat'], ['bank', 'a bank hall'], ['woods', 'a forest meadow']]
   .map(([id, what]) => ({ id, what, era: 'today', palette: ['#334455', '#ddccbb'] }));
 
-function sandbox({ source, breakDirection, dotenv = true }) {
+function sandbox({ source, breakDirection, dotenv = true, kokoroModel = true }) {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'oneline-voice-'));
   for (const d of ['styles/stick-man/tools', 'styles/stick-man/formats']) fs.cpSync(path.join(ROOT, d), path.join(box, d), { recursive: true });
   fs.mkdirSync(path.join(box, 'kit')); fs.copyFileSync(path.join(ROOT, 'kit/env.mjs'), path.join(box, 'kit/env.mjs'));
@@ -57,6 +57,8 @@ function sandbox({ source, breakDirection, dotenv = true }) {
     fs.writeFileSync(nf, fs.readFileSync(nf, 'utf8') + `\nfs.mkdirSync(path.join(film, 'vo', 'direction.json'));\n`);
   }
   if (dotenv) fs.writeFileSync(path.join(box, '.env'), 'GOOGLE_API_KEY=fake\n');
+  fs.mkdirSync(path.join(box, 'core/tts'), { recursive: true });
+  if (kokoroModel) for (const f of ['kokoro-v1.0.onnx', 'voices-v1.0.bin']) fs.writeFileSync(path.join(box, 'core/tts', f), 'model');
   for (const env of ['default', 'full']) {
     const bin = path.join(box, '.pixi/envs', env, 'bin'); fs.mkdirSync(bin, { recursive: true });
     for (const t of ['python', 'ffmpeg', 'ffprobe']) { fs.writeFileSync(path.join(bin, t), SHIM); fs.chmodSync(path.join(bin, t), 0o755); }
@@ -72,8 +74,8 @@ function sandbox({ source, breakDirection, dotenv = true }) {
 }
 
 /** the run, and what its voice stage left: every file under vo/ and oneline.json without its clock */
-export function voiceRun({ source = fs.readFileSync(path.join(ROOT, RUN, 'oneline.mjs'), 'utf8'), args = [], gemini = 'ok', breakDirection = false, dotenv = true, formatArgs = ['--format', 'ricksclips'] } = {}) {
-  const box = sandbox({ source, breakDirection, dotenv });
+export function voiceRun({ source = fs.readFileSync(path.join(ROOT, RUN, 'oneline.mjs'), 'utf8'), args = [], gemini = 'ok', breakDirection = false, dotenv = true, kokoroModel = true, formatArgs = ['--format', 'ricksclips'] } = {}) {
+  const box = sandbox({ source, breakDirection, dotenv, kokoroModel });
   try {
     const env = { ...process.env, FAKE_GEMINI: gemini, ELEVENLABS_API_KEY: '' };
     for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k];
