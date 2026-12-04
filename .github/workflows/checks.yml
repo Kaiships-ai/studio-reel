@@ -53,7 +53,6 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: node tools/run/reviewtier.mjs --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"
-      # the body as it is now (gh), so a re-run after the verdict is added to the body reads it
       - name: 'Slice gate: a PR that changes the stick-man pipeline carries the bulls slice verdict (tools/run/slicegate.mjs regress) rendered at a commit of this branch'
         if: github.event_name == 'pull_request'
         shell: bash

@@ -50,7 +50,6 @@ export function hidden(cam, B, ids = []) {
   return Math.max(0, ...ids.map(id => { const v = coverOf(cam, B, id); return v.at && v.at[0] >= CLEAR.edge && v.at[0] <= 1 - CLEAR.edge && v.inside ? v.share : 1; }), ...B.filter(b => PRINCIPAL.test(b.id) && !ids.includes(b.id)).map(b => coverOf(cam, B, b.id).share ?? 0));
 }
 
-/** the first of `cams(o)` over CLEAR.dx whose worst body is at most SIGHT.max hidden, else the least hidden */
 function clearest(D, f, ids, cams) {
   const B = bodiesAt(D, f), seen = ids.filter(id => B.some(b => b.id === id));
   let best = null;
@@ -58,10 +57,8 @@ function clearest(D, f, ids, cams) {
   return best.c;
 }
 
-/** a base key trucked sideways so no lead, other or animal in its frame is hidden behind another body */
 export const clearKey = (D, key) => clearest(D, key.f, [], o => ({ ...key, pos: [r3(key.pos[0] + o), ...key.pos.slice(1)], aim: [r3(key.aim[0] + o), ...key.aim.slice(1)] }));
 
-/** fit (above) moved sideways so every one of `ids` is in frame and no body in it is hidden behind another */
 export const clearFit = (D, f, ids, points, K, dx = 0) => clearest(D, f, ids, o => fit(points, K, dx + o));
 
 const marked = (D, f0, f1) => [...new Set((D.beats || []).filter(b => b.mark && typeof b.f === 'number' && b.f >= f0 - CLEAR.mark && b.f <= f1 + CLEAR.mark && /^(you|p\d+)$/.test(b.who)).map(b => b.who))];
@@ -124,8 +121,6 @@ export function coverKeys(D, r) {
   return [{ f: f0, ...clearFit(D, f0, ids, with0, K) }, { f: f1, ...clearFit(D, f1, ids, with1, K) }];
 }
 
-/** keys with one in between every FLY.step frames where two are further apart (a straight line between them, trucked clear of
- *  any body hiding another), so the curve through them never swings round a held pose into a covered view */
 export function filled(D, keys) {
   const K = [...keys].sort((p, q) => p.f - q.f), out = [];
   K.forEach((k, i) => {
@@ -150,9 +145,6 @@ export function paced(keys, F1) {
   return out;
 }
 
-/** the act's flight: the base flight's poses every FLY.step frames outside the actions, a coverage key on each action; hook: the
- *  act opens on the strongest action of its first line (its key refit on the act's first frame); then, CLEAR.rounds times, a
- *  key trucked clear in the middle of each stretch where sightFaults finds a body hidden */
 export function coverFlight(D, rows, { base, hook = null }) {
   const [F0, F1] = D.frames, mine = rows.filter(r => r.f >= F0 && r.f <= F1 && !r.skipped);
   const all = mine.map(r => ({ r, ks: coverKeys(D, r).filter(k => k.f >= F0 && k.f <= F1) })).filter(a => a.ks.length);

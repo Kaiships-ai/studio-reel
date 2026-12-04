@@ -1,5 +1,3 @@
-// What the lens sees of each body of an act: people, animals and held cloths as boxes on the screen, how much of one a
-// nearer one covers, and the gate on it (no lead, other or animal hidden behind another body for SIGHT.hold frames).
 import { project } from '../gates/lib/pictures.mjs';
 import { pathAt, headingAt, speedAt } from '#kit/fx/creature-path.js';
 import { resolveProp } from '#kit/props/catalog.js';

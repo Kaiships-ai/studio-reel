@@ -41,7 +41,6 @@ const sh = (cmd, args, t = 300) => { const r = spawnSync(cmd, args, { encoding: 
 const ssh = (cmd, t) => sh('ssh', [PRO.host, `export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd ~/${PRO.repo} && ${cmd}`], t);
 const ff = args => { const r = run('ffmpeg', ['-v', 'error', '-y', ...args], { capture: true }); if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr.slice(0, 300)}`); };
 
-/** blind stills of the machine slice and one golden master at the moments; key.json names which is which */
 export function stills(mp4, golden, out, ms) {
   if (!fs.existsSync(golden)) throw new Error(`no golden master at ${golden}`);
   const blind = path.join(out, 'blind'); fs.rmSync(blind, { recursive: true, force: true }); fs.mkdirSync(blind, { recursive: true });
@@ -57,7 +56,6 @@ export function stills(mp4, golden, out, ms) {
   fs.writeFileSync(path.join(out, 'key.json'), JSON.stringify({ X: machineIsX ? 'machine' : 'golden', Y: machineIsX ? 'golden' : 'machine', machine: mp4, golden, moments: ms }) + '\n');
 }
 
-/** on the Pro, inside the job's slot: the fixture plan built at this sha (no model, no voice: its words and a silent track) */
 async function slice() {
   const film = arg('film'), out = arg('out');
   const { buildFilm } = await import('../../styles/stick-man/tools/run/oneline-plan.mjs');
@@ -107,7 +105,6 @@ function regress() {
   console.log(`\nthen: node tools/run/slicegate.mjs verdict --out ${out} --b "<X better|Y better|equal>" --c "<...>"`);
 }
 
-/** the reviewer's X/Y answers turned into machine/golden through key.json; prints the PR body line */
 export function verdictLine(id, answers, keys) {
   const say = (a, k) => { const m = /^(X better|Y better|equal)$/.exec(a || ''); if (!m) throw new Error(`a verdict is "X better", "Y better" or "equal", not "${a}"`); return a === 'equal' ? 'equal' : `${keys[k][a[0]]} better`; };
   return `Slice gate: projob ${id} · vs b: ${say(answers.b, 'b')} · vs c: ${say(answers.c, 'c')}`;

@@ -1,0 +1,153 @@
+{
+  "comments": "8956eadd1815fae0",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-fix3",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "how hidden the worst body of a camera is at frame f: each of `ids` with its middle out of frame or within CLEAR.edge of a side counts 1, else the share a nearer body covers; any",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "other lead, other or animal counts only while in frame",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-emanata.mjs",
+      "text": "the frames [from, to) play.js draws a head mark beat: its hold from its frame, cut MARK_CLEAR frames before the first face of",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-emanata.mjs",
+      "text": "its owner after (its frame - markFace) (a face on a line's word, not a frame, is not counted)",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-emanata.mjs",
+      "text": "after the camera: a person's head mark drawn where its head is out of frame or behind a body for all but SIGHT.markSeen frames",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-emanata.mjs",
+      "text": "moves up to MARK_SHIFT_F frames later to where it is seen, else it is left out; { data, moved: [{ who, f, to }], dropped: [{ who, f }] }",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-sight.mjs",
+      "text": "every body of act D at frame f: { id, p: [x, y], w (across), d (along its heading), h, z0, yaw }",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-sight.mjs",
+      "text": "the screen box [u0, v0, u1, v1] of a body (or of its head: part 'head'), clipped to the frame; null when behind the lens or off frame",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-sight.mjs",
+      "text": "how much of body `id` (a person from BODY.read up, the part a viewer reads; its head with part 'head') the most-covering nearer body hides: { share 0-1, by, inside (its middle in",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-sight.mjs",
+      "text": "frame), at (its middle on the screen) } (share null: no part in frame)",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-sight.mjs",
+      "text": "the gate: a lead, other or animal in frame and more than SIGHT.max covered by one nearer body for SIGHT.hold frames or more; an",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-sight.mjs",
+      "text": "animal running past at SIGHT.pass m/s or more is a pass in front (the c golden master's C6), not a body in the way",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-sight.mjs",
+      "text": "frames of [f, f + n) in which `who`'s head is in frame and at most SIGHT.max covered",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-staging.mjs",
+      "text": "the nearest x to `to` at least `need` from every person's x (on along the way from `from` when it goes past), so from the front",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-staging.mjs",
+      "text": "the mover neither stands in front of anyone nor behind them",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-staging.mjs",
+      "text": "where an animal that stops at `to` stands: its own column, its body (across its way) LANE.side clear of every person's",
+      "why": "Contract of an exported function: return shape, units or acceptance rule that the signature does not show."
+    },
+    {
+      "file": "tools/run/slicecheck.mjs",
+      "text": "A PR that changes what the bulls slice shows carries the slice gate's verdict in its body (tools/run/slicegate.mjs regress,",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicecheck.mjs",
+      "text": "then verdict): `Slice gate: projob regress-<sha12>-<hhmm> · vs b: … · vs c: …`, rendered on the Pro from a commit of this",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicecheck.mjs",
+      "text": "branch after which no pipeline file changed. CI cannot reach the Pro: the id names the commit it rendered, and that is checked.",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicecheck.mjs",
+      "text": "node tools/run/slicecheck.mjs [--base <ref> (origin/main)] [--body <PR body text> | --pr <n> (the body as it is now, gh) | $PR_BODY]",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicecheck.mjs",
+      "text": "null when the body is fine for these changed files, else why not; git(args) runs git and returns its stdout; only this",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicecheck.mjs",
+      "text": "branch's own commits after the rendered one count (not the base's, nor a merge of it)",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicegate.mjs",
+      "text": "The bulls slice gate: frames 609-926 of the bulls film rendered on the Pro, then blind X/Y stills against a golden master at",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicegate.mjs",
+      "text": "every staged verb's word frame (key.json says which is the machine; the reviewer never sees it).",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicegate.mjs",
+      "text": "render  --film films/<f> --sha <sha>: a film built on this machine, rendered on the Pro",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicegate.mjs",
+      "text": "regress --sha <sha>: the fixed bulls plan built and rendered on the Pro at <sha>, stills against b.mp4 and c.mp4; then",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicegate.mjs",
+      "text": "verdict --out <dir> --b <X better|Y better|equal> --c <...>: the reviewer's answers, the PR body's line",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicegate.mjs",
+      "text": "the moments the reviewer sees: every staged verb's word frame inside the slice (two within SLICE.merge_f frames are one),",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    },
+    {
+      "file": "tools/run/slicegate.mjs",
+      "text": "filled from SLICE.fill up to SLICE.min; [{ t (s from the slice's start), f, what }]",
+      "why": "CLI or exported-function contract of the gate: usage, inputs and output shape the code does not state."
+    }
+  ]
+}
