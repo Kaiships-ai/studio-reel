@@ -1,9 +1,5 @@
 export const PLACE = {"name":"home study","words":["home study","study"],"time":"day","era":"present day, late at night","dark":true,"practicals":[[2.88,2.4,1.12],[12.7,3.8,1.55]],"lightAt":[1.38,4.04,2.0],"srcR":0.2,"about":"a dim home study late at night: slate-blue plaster over dark wood panelling, floor-to-ceiling bookcases of leather spines behind brass lattice, a slate marble fireplace under a gilt-framed moonlit painting, a mahogany pedestal desk with brass bail handles, a leather inset, an open book and a glowing gold banker's lamp, a tufted desk chair, a night pane between navy curtains, a leather armchair under a floor lamp, a library ladder and a globe on a navy and gold rug"};
-// A dim home study by night (the reference: a wood-panelled library, books behind brass lattice, a dark marble fireplace with
-// a framed picture over it, a mahogany pedestal desk with brass bails and a leather chair). The lead walks the rug in front of
-// the desk (x 0 to 8 at y -0.6). Back wall (y 4.2): bookcases on the left, the fireplace, a brass sconce (unlit: where a light
-// promise turns one on), the long bookcase run behind the desk, the night pane between curtains, then the reading corner.
-// The banker's lamp on the desk and the floor lamp by the armchair are the practicals. Every map is painted on a kit canvas.
+
 import { planks, brushwork, velvet } from '/styles/stick-man/kit/props/craft/textures.js';
 
 const H = 3.1, WY = 4.2, CF = WY - 0.36;
@@ -21,8 +17,6 @@ export async function make(c) {
   const vary = (a, k = 0.06) => { const l = 1 - k + 2 * k * r(); return a.map(v => v * l); };
   const solid = (tone, rough = 0.6, o = {}) => K.mat(tone, rough, { ...o, key: `hs:${tone.map(v => v.toFixed(3))}:${rough}:${o.metal ?? 0}` });
 
-  // ---------------------------------------------------------------- painted maps
-  // a shelf of leather spines: each book a rounded spine with gold bands and a label, a dark gap above the row
   const spinesTex = () => tex(512, 256, (g, w, h) => {
     const back = g.createLinearGradient(0, 0, 0, h); back.addColorStop(0, 'rgb(46,32,30)'); back.addColorStop(1, 'rgb(66,46,38)'); g.fillStyle = back; g.fillRect(0, 0, w, h);
     for (let x = 2; x < w;) {
@@ -39,7 +33,7 @@ export async function make(c) {
     brushwork(g, w, h, r, { blobs: 8, strokes: 30, a: 0.05 });
   });
   const SP = Array.from({ length: 6 }, spinesTex);
-  // a raised wood panel; carved: a lozenge cut in its field (the reference's geometric cabinet carving)
+
   const panelTex = (base, carved, w0 = 256, h0 = 384, m = 28) => tex(w0, h0, (g, w, h) => {
     g.fillStyle = rgb(base, 0.9); g.fillRect(0, 0, w, h);
     const gr = g.createLinearGradient(m, m, w - m, h - m); gr.addColorStop(0, rgb(base, 1.15)); gr.addColorStop(1, rgb(base, 0.88)); g.fillStyle = gr; g.fillRect(m, m, w - 2 * m, h - 2 * m);
@@ -52,7 +46,7 @@ export async function make(c) {
     g.strokeStyle = INKC(0.7); g.lineWidth = 3; g.strokeRect(m, m, w - 2 * m, h - 2 * m); g.strokeRect(2, 2, w - 4, h - 4);
     brushwork(g, w, h, r, { blobs: 8, strokes: 30, a: 0.05 });
   });
-  // brass lattice over the books: diagonals, a rosette where they cross, a frame (clear between the bars)
+
   const latticeTex = tex(256, 256, (g, w, h) => {
     g.clearRect(0, 0, w, h); const s = 64;
     for (const [col, lw] of [[INKC(0.6), 6], [rgb(GOLD), 3.5]]) { g.strokeStyle = col; g.lineWidth = lw;
@@ -72,7 +66,7 @@ export async function make(c) {
     const glow = g.createRadialGradient(w / 2, h, 10, w / 2, h, h * 0.8); glow.addColorStop(0, 'rgba(255,150,70,0.55)'); glow.addColorStop(1, 'rgba(255,120,50,0)'); g.fillStyle = glow; g.fillRect(0, 0, w, h);
     brushwork(g, w, h, r, { blobs: 6, strokes: 20, a: 0.06 });
   });
-  // the painting over the mantel: a moonlit lake between hills
+
   const paintTex = tex(384, 256, (g, w, h) => {
     const sky = g.createLinearGradient(0, 0, 0, h * 0.6); sky.addColorStop(0, rgb(NAVY, 1.1)); sky.addColorStop(1, rgb(SLATE, 1.5)); g.fillStyle = sky; g.fillRect(0, 0, w, h);
     const moon = g.createRadialGradient(w * 0.7, h * 0.24, 4, w * 0.7, h * 0.24, 60); moon.addColorStop(0, rgba(GOLD, 0.9, 1.2)); moon.addColorStop(0.25, rgba(GOLD, 0.35)); moon.addColorStop(1, rgba(GOLD, 0)); g.fillStyle = moon; g.fillRect(0, 0, w, h);
@@ -83,7 +77,7 @@ export async function make(c) {
     for (let i = 0; i < 10; i++) { g.fillStyle = rgb(NAVY, 0.9 + 0.2 * r()); g.beginPath(); g.ellipse(w * 0.05 + w * 0.3 * r(), h * (0.5 + 0.08 * r()), 14 + 10 * r(), 26 + 14 * r(), 0, 0, 7); g.fill(); }
     brushwork(g, w, h, r, { blobs: 12, strokes: 60, a: 0.07 });
   });
-  // the night past the pane: a navy sky, the moon, stars, rooftops with a few warm panes
+
   const nightTex = tex(512, 384, (g, w, h) => {
     const sky = g.createLinearGradient(0, 0, 0, h * 0.8); sky.addColorStop(0, rgb(NAVY, 0.95)); sky.addColorStop(1, rgb(SLATE, 1.35)); g.fillStyle = sky; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(240,226,190,${0.3 + 0.5 * r()})`; g.fillRect(w * r(), h * 0.55 * r(), 2, 2); }
@@ -106,7 +100,7 @@ export async function make(c) {
     g.strokeStyle = 'rgb(196,178,140)'; g.lineWidth = 2.5; for (let y = 4; y < h; y += 8) for (const [a, b] of [[2, x0], [x1, w - 2]]) { g.beginPath(); g.moveTo(a, y); g.lineTo(b, y + 1.5); g.stroke(); }
     g.strokeStyle = INKC(0.55); g.lineWidth = 3; g.strokeRect(x0, 2, x1 - x0, h - 4);
   });
-  // tooled leather: a desk inset or a buttoned chair
+
   const leatherTex = (base, tufted, w0 = 256, h0 = 256) => tex(w0, h0, (g, w, h) => {
     g.fillStyle = rgb(base); g.fillRect(0, 0, w, h);
     for (let i = 0; i < 40; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,240,220,0.06)' : 'rgba(20,14,16,0.1)'; g.beginPath(); g.ellipse(w * r(), h * r(), 10 + 30 * r(), 6 + 20 * r(), r() * 3, 0, 7); g.fill(); }
@@ -140,7 +134,6 @@ export async function make(c) {
     g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + 22, h / 2 - 20); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 - 4, h / 2 - 38); g.stroke();
   });
 
-  // ---------------------------------------------------------------- materials
   const wallM = mat(SURF.plaster(SLATE.map(v => v * 1.3), 5), 0.92, { repeat: [6, 1] }), ceilM = solid([0.34, 0.3, 0.28], 0.95);
   const FP = planks({ base: [0.36, 0.24, 0.15], n: 4, seed: 53 }), floorM = withN(mat(FP.map, 0.7, { repeat: [30, 8] }), FP, [30, 8]);
   const TP = planks({ base: [0.46, 0.26, 0.16], n: 4, seed: 17 }), topM = withN(mat(TP.map, 0.5, { repeat: [3, 1] }), TP, [3, 1]);
@@ -152,7 +145,6 @@ export async function make(c) {
   const deskLeather = leatherTex(NAVY.map(v => v * 1.6), false, 512, 256), chairM = mat(leatherTex(SLATE, true), 0.45), armM = mat(leatherTex(WOOD.map(v => v * 1.05), true), 0.45);
   const bookM = LEATHER.map(t => solid(t, 0.6));
 
-  // ---------------------------------------------------------------- the room: plank floor, slate plaster over wood panelling, the back wall cut for the pane
   K.box([-7.3, -12, -0.2], [13.3, 4.5, 0], floorM, { r: 0, cast: false });
   K.box([-7.3, -12, H], [13.3, 4.5, H + 0.15], ceilM, { r: 0, cast: false });
   K.box([-7.3, -12, 0], [-7.0, WY, H], wallM, { r: 0 }); K.box([13.0, -12, 0], [13.3, WY, H], wallM, { r: 0 });
@@ -165,7 +157,6 @@ export async function make(c) {
   for (const [a, b] of [[-7.0, -6.95], [12.95, 13.0]]) K.box([a, -12, 0.86], [b, WY, 0.92], woodDark, { r: 0.006 });
   K.box([-7.0, WY - 0.3, H - 0.14], [13.0, WY, H], woodM, { r: 0.01 }); K.box([-7.0, WY - 0.32, H - 0.17], [13.0, WY - 0.3, H - 0.15], brass, { r: 0 });
 
-  // ---------------------------------------------------------------- bookcases: panelled cupboards below, shelves of spines above, brass lattice on every other bay
   const cases = (x0, x1, carved, grille) => {
     const n = Math.max(1, Math.round((x1 - x0) / 0.9)), bw = (x1 - x0) / n, UZ0 = 0.92, UZ1 = H - 0.26;
     K.box([x0, CF - 0.04, 0.08], [x1, WY, 0.84], woodM, { r: 0.008 }); K.box([x0 + 0.02, CF, 0], [x1 - 0.02, WY, 0.08], woodDark, { r: 0 });
@@ -189,7 +180,6 @@ export async function make(c) {
   cases(-7.0, -1.7, false, true);
   cases(1.65, 9.25, true, true);
 
-  // ---------------------------------------------------------------- the fireplace: a chimney breast, a slate marble surround, a mantel, a cold grate with embers
   K.box([-1.7, 3.75, 0], [-0.8, WY, H], wallM, { r: 0 }); K.box([0.2, 3.75, 0], [1.1, WY, H], wallM, { r: 0 }); K.box([-0.8, 3.75, 0.82], [0.2, WY, H], wallM, { r: 0 });
   for (const [a, b] of [[-1.7, -1.15], [0.55, 1.1]]) K.box([a, 3.73, 0], [b, 3.75, 0.88], wainM, { r: 0 });
   K.card([-0.3, 4.15, 0.41], 1.0, 0.82, fireTex, { rough: 0.9 });
@@ -204,7 +194,7 @@ export async function make(c) {
   for (let k = 0; k < 7; k++) K.sphere([-0.55 + 0.5 * r(), 3.88 + 0.12 * r(), 0.23 + 0.03 * r()], 0.03 + 0.02 * r(), c.glowMat([1.0, 0.5 - 0.15 * r(), 0.18], 1.1), { seg: 8 });
   c.light([-0.3, 3.7, 0.35], [1.0, 0.5, 0.22], 1.2, 2.6);
   K.cyl([-0.3, 3.38, 0.07], 0.018, 1.95, brass, { axis: 'x', seg: 12 }); for (const x of [-1.27, 0.67]) { K.box([x - 0.02, 3.38, 0.035], [x + 0.02, 3.62, 0.08], brass, { r: 0.006 }); K.sphere([x, 3.38, 0.09], 0.03, brass, { seg: 12 }); }
-  // the painting in a gilt frame, a mantel clock, two candlesticks, a few books
+
   K.card([-0.3, 3.735, 1.95], 1.18, 0.78, paintTex, { rough: 0.7 });
   for (const [lo, hi] of [[[-0.96, 3.68, 1.5], [0.36, 3.75, 1.56]], [[-0.96, 3.68, 2.34], [0.36, 3.75, 2.4]], [[-0.96, 3.68, 1.56], [-0.89, 3.75, 2.34]], [[0.29, 3.68, 1.56], [0.36, 3.75, 2.34]]]) K.box(lo, hi, brass, { r: 0.012 });
   K.lathe([-0.3, 3.64, 1.19], [[0, 0], [0.13, 0], [0.13, 0.025], [0.1, 0.035], [0.1, 0.2], [0.07, 0.27], [0.02, 0.3], [0, 0.3]], woodM, { seg: 28 });
@@ -212,7 +202,6 @@ export async function make(c) {
   for (const x of [-1.1, 0.5]) { K.lathe([x, 3.64, 1.19], [[0, 0], [0.06, 0], [0.06, 0.015], [0.02, 0.04], [0.015, 0.2], [0.035, 0.22], [0.03, 0.235], [0, 0.235]], brass, { seg: 18 }); K.cyl([x, 3.64, 1.48], 0.016, 0.12, cream, { seg: 10 }); }
   for (let q = 0, zz = 1.19; q < 3; q++) { const t = 0.035 + 0.01 * q; K.box([0.08 - 0.01 * q, 3.56, zz], [0.3 + 0.01 * q, 3.74, zz + t], bookM[(q * 3 + 1) % bookM.length], { r: 0.005 }); zz += t; }
 
-  // ---------------------------------------------------------------- the brass sconce by the breast (unlit: the light promise turns it on)
   { const [x, y, z] = c.place.lightAt;
     K.box([x - 0.05, WY - 0.03, z - 0.18], [x + 0.05, WY, z + 0.02], brass, { r: 0.008 });
     K.cyl([x, (y + WY) / 2, z - 0.1], 0.012, WY - y, brass, { axis: 'y', seg: 10 });
@@ -220,7 +209,6 @@ export async function make(c) {
     K.sphere([x, y, z - 0.02], 0.045, cream, { seg: 14 });
     K.lathe([x, y, z - 0.06], [[0.11, 0], [0.105, 0.02], [0.07, 0.17], [0.065, 0.18]], solid(GOLD.map(v => v * 0.95), 0.8, { }), { seg: 24 }); }
 
-  // ---------------------------------------------------------------- curtains either side of the pane, a brass rod
   { const V = velvet({ base: SLATE.map(v => v * 1.2), folds: 6, seed: 37, fringe: false });
     const cm = withN(mat(V.map, 0.85, { side: THREE.DoubleSide }), V);
     for (const cx of [PX0 - 0.12, PX1 + 0.12]) { const cg = new THREE.PlaneGeometry(0.62, 2.7, 40, 1), p = cg.attributes.position;
@@ -228,7 +216,6 @@ export async function make(c) {
       cg.computeVertexNormals(); const m = new THREE.Mesh(cg, cm); m.position.copy(c.B(cx, WY - 0.2, 1.42)); K.add(m); }
     K.cyl([10.5, WY - 0.2, 2.8], 0.018, 2.6, brass, { axis: 'x', seg: 10 }); for (const x of [9.2, 11.8]) K.sphere([x, WY - 0.2, 2.8], 0.035, brass, { seg: 12 }); }
 
-  // ---------------------------------------------------------------- the rug and the pedestal desk: brass bails, a leather inset, a lamp, a book, a writing box
   K.card([3.6, 1.0, 0.005], 5.4, 3.8, rugTex, { rotX: -90, rough: 0.95 });
   const DX0 = 2.55, DX1 = 4.65, DY0 = 1.75, DY1 = 2.65, TZ = 0.74, TT = TZ + 0.04;
   const bail = (x, y, z, s = 1) => { K.box([x - 0.055 * s, y + 0.004, z - 0.012], [x + 0.055 * s, y + 0.01, z + 0.014], brass, { r: 0.003 }); const t = K.torus([x, y - 0.004, z + 0.008], 0.045 * s, 0.006, brass, { arc: Math.PI, rx: 0, seg: 14 }); t.rotation.z = Math.PI; };
@@ -241,14 +228,14 @@ export async function make(c) {
   K.box([3.22, DY1 - 0.06, 0.12], [3.98, DY1 - 0.03, TZ - 0.14], woodDark, { r: 0 });
   K.box([DX0, DY0 - 0.04, TZ], [DX1, DY1 + 0.04, TT], topM, { r: 0.012 });
   K.card([3.6, 2.2, TT + 0.0015], 1.72, 0.66, deskLeather, { rotX: -90, rough: 0.65 });
-  // the banker's lamp: a brass foot and stem, a glowing gold shade over the bulb (the first practical)
+
   { const [x, y, z] = c.place.practicals[0];
     K.lathe([x, y, TT], [[0, 0], [0.1, 0], [0.1, 0.015], [0.06, 0.03], [0.025, 0.055], [0, 0.055]], brass, { seg: 24 });
     K.cyl([x, y + 0.02, (TT + 0.055 + z + 0.13) / 2], 0.012, z + 0.13 - TT - 0.055, brass, { seg: 10 });
     K.lathe([x, y, z - 0.06], [[0.17, 0], [0.165, 0.02], [0.12, 0.12], [0.05, 0.17], [0, 0.18]], c.glowMat([0.95, 0.72, 0.36], 1.05), { seg: 28 });
     K.torus([x, y, z - 0.06], 0.17, 0.008, brass, { seg: 32 });
     c.practical('bulb', [x, y, z], [1.0, 0.8, 0.5]); }
-  // the open book on the leather, papers, an inkwell and pen, a writing box, a stack of books
+
   K.box([3.3, 1.92, TT], [3.82, 2.24, TT + 0.01], bookM[1], { r: 0.004 });
   for (const [a, b, rz] of [[3.32, 3.56, 0.04], [3.56, 3.8, -0.04]]) { const pg = K.box([a, 1.94, TT + 0.01], [b, 2.22, TT + 0.03], mat(pageTex, 0.8), { r: 0.006 }); pg.rotation.z = rz; }
   for (const [x, y, rot] of [[3.02, 2.0, 14], [3.1, 2.05, -8]]) K.card([x, y, TT + 0.003 + (rot > 0 ? 0 : 0.001)], 0.21, 0.29, pageTex, { rotX: -90, rotZ: rot, rough: 0.85 });
@@ -258,14 +245,12 @@ export async function make(c) {
   K.box([3.9, 2.344, TT + 0.07], [3.96, 2.35, TT + 0.12], brass, { r: 0.002 }); for (const x of [3.74, 4.12]) K.box([x - 0.012, 2.344, TT + 0.02], [x + 0.012, 2.35, TT + 0.14], brass, { r: 0.002 });
   for (let q = 0, zz = TT; q < 3; q++) { const t = 0.04 + 0.015 * r(); K.box([4.27 + 0.01 * q, 2.24 - 0.01 * q, zz], [4.55 - 0.01 * q, 2.56 - 0.01 * q, zz + t], bookM[(q * 2 + 3) % bookM.length], { r: 0.006 }); zz += t; }
 
-  // ---------------------------------------------------------------- the tufted desk chair behind the desk
   { const x = 3.6, y = 3.08;
     K.cyl([x, y, 0.22], 0.03, 0.36, iron, { seg: 10 }); for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; K.box([x + 0.28 * Math.cos(a) - 0.02, y + 0.28 * Math.sin(a) - 0.02, 0.04], [x + 0.28 * Math.cos(a) + 0.02, y + 0.28 * Math.sin(a) + 0.02, 0.08], iron, { r: 0.008 }); }
     K.box([x - 0.29, y - 0.26, 0.4], [x + 0.29, y + 0.2, 0.52], chairM, { r: 0.05 });
     K.box([x - 0.31, y + 0.14, 0.46], [x + 0.31, y + 0.3, 1.16], chairM, { r: 0.07 });
     for (const s of [-1, 1]) { K.box([x + s * 0.31 - 0.06, y - 0.24, 0.5], [x + s * 0.31 + 0.06, y + 0.22, 0.66], chairM, { r: 0.05 }); } }
 
-  // ---------------------------------------------------------------- the reading corner: a buttoned leather armchair, a side table, the floor lamp (the second practical)
   { const x0 = 11.78, x1 = 12.78, y0 = 2.75, y1 = 3.55;
     K.box([x0 + 0.12, y0, 0.1], [x1 - 0.12, y1, 0.45], armM, { r: 0.06 });
     K.box([x0 + 0.16, y0 - 0.03, 0.45], [x1 - 0.16, y1 - 0.2, 0.57], armM, { r: 0.06 });
@@ -277,7 +262,6 @@ export async function make(c) {
     K.box([11.24, 2.6, 0.58], [11.46, 2.76, 0.62], bookM[2], { r: 0.005 });
     const [lx, ly, lz] = c.place.practicals[1]; c.practical('lamp', [lx, ly, lz], [1.0, 0.76, 0.44]); }
 
-  // ---------------------------------------------------------------- the left: a library ladder on the bookcase, a globe on its stand, books on the floor
   { const lean = -Math.atan2(0.6, 2.7), L = Math.hypot(0.6, 2.7);
     for (const x of [-3.85, -3.4]) { const rail = K.box([x - 0.025, 3.5 - 0.03, 1.35 - L / 2], [x + 0.025, 3.5 + 0.03, 1.35 + L / 2], woodM, { r: 0.008 }); rail.rotation.x = lean; }
     for (let z = 0.3; z < 2.6; z += 0.32) K.cyl([-3.625, 3.2 + 0.6 * z / 2.7, z], 0.016, 0.45, brass, { axis: 'x', seg: 10 });
@@ -288,7 +272,6 @@ export async function make(c) {
     const gm = mat(globeTex, 0.5); const gl = K.sphere([x, y, 0.93], 0.3, gm, { seg: 32 }); gl.rotation.z = 0.4; gl.rotation.y = 0.8; }
   for (let q = 0, zz = 0; q < 4; q++) { const t = 0.05 + 0.02 * r(), dx = (r() - 0.5) * 0.05; K.box([-2.55 + dx, 3.35, zz], [-2.15 + dx, 3.65, zz + t], bookM[(q * 3 + 2) % bookM.length], { r: 0.006 }); zz += t; }
 
-  // ---------------------------------------------------------------- moonlight through the pane, a soft warm fill on the lead's line, the night sky past the pane
   K.area([10.5, 3.9, 1.75], [10.5, 0.4, 0.6], 1.6, 1.6, [0.62, 0.7, 0.92], 3.5);
   K.point([3.6, -2.4, 2.6], [0.96, 0.84, 0.7], 3, 12);
   K.point([-3.6, 0.6, 2.6], [0.78, 0.8, 0.95], 1.5, 9);

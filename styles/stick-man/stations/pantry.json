@@ -174,7 +174,7 @@
    "cat": "set",
    "era": "modern",
    "accepted": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/verdict.json",
-   "sha256": "d96aaef2049217ec327ea3b9878178e30e674249bdd2e45471f3e2e1b0726c08",
+   "sha256": "914a916a83335cc39bcacf25b24719c13d0ba041571ab471caa6a0c661035e12",
    "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/asset/home-kitchen.js",
    "import": "pending"
   },
@@ -184,7 +184,7 @@
    "cat": "set",
    "era": "modern",
    "accepted": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/verdict.json",
-   "sha256": "f77df85f9e0ad6910f683999baacb364d2bbe1eec10529e184c95bc167fc126b",
+   "sha256": "9e17fbaa34de437a5914dd6775f858fa55f46c038074100bcad608c89cd21bd6",
    "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/asset/home-study.js",
    "import": "pending"
   }

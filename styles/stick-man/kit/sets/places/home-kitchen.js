@@ -1,9 +1,5 @@
 export const PLACE = {"name":"home kitchen","words":["home kitchen","kitchen"],"time":"day","era":"present day, early morning","dark":true,"practicals":[[3.3,1.62,1.95],[7.45,3.05,2.12]],"lightAt":[-0.9,3.05,2.12],"srcR":0.2,"about":"a small home kitchen on an early present-day morning: cream plaster walls, sage cabinets under a tiled counter with a metro-tile splash, a sink under a garden pane, a steel stove, a cream fridge covered in notes and magnets, a curtained doorway, and a wooden table with two chairs under sage pendant lamps"};
-// A small home kitchen by morning (the reference: a lived-in family kitchen, white fridge with magnets, a curtained door, dark
-// wood floor). The lead walks the floor in front of the wooden table (x 0 to 8 at y -0.6); the counter run fills the back wall
-// (y 4): open shelves, the sink under the garden pane, a toaster, the stove under its hood, the fridge, then a shelf, a clock
-// and a plant. The table stands behind the lead's line, a pendant over it and one over the counter (the practicals); a third,
-// unlit, over the left counter is where a light promise turns one on. Every map is painted on a kit canvas.
+
 import { planks, brushwork } from '/styles/stick-man/kit/props/craft/textures.js';
 
 const H = 2.65, WY = 4.0, CY = 3.34;
@@ -19,7 +15,6 @@ export async function make(c) {
   const withN = (m, P, rep) => { if (rep) { P.normal.wrapS = P.normal.wrapT = THREE.RepeatWrapping; P.normal.repeat.set(...rep); } m.normalMap = P.normal; return m; };
   const vary = (a, k = 0.06) => { const l = 1 - k + 2 * k * r(); return a.map(v => v * l); };
 
-  // ---------------------------------------------------------------- painted maps
   const doorTex = (base, m = 30, w0 = 256, h0 = 384) => tex(w0, h0, (g, w, h) => {
     g.fillStyle = rgb(base, 0.94); g.fillRect(0, 0, w, h);
     const gr = g.createLinearGradient(m, m, w - m, h - m); gr.addColorStop(0, rgb(base, 1.12)); gr.addColorStop(1, rgb(base, 0.9)); g.fillStyle = gr; g.fillRect(m, m, w - 2 * m, h - 2 * m);
@@ -49,12 +44,12 @@ export async function make(c) {
   const viewTex = tex(512, 384, (g, w, h) => {
     const sky = g.createLinearGradient(0, 0, 0, h * 0.75); sky.addColorStop(0, '#9cc0dc'); sky.addColorStop(0.55, '#d9e2df'); sky.addColorStop(1, '#f6e2bd'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
     const sun = g.createRadialGradient(w * 0.22, h * 0.3, 4, w * 0.22, h * 0.3, 140); sun.addColorStop(0, 'rgba(255,246,214,0.95)'); sun.addColorStop(0.3, 'rgba(255,232,184,0.5)'); sun.addColorStop(1, 'rgba(255,232,184,0)'); g.fillStyle = sun; g.fillRect(0, 0, w, h);
-    // the neighbour's house across the garden: a warm wall, a red roof, two panes catching the sun
+
     g.fillStyle = 'rgb(214,186,150)'; g.fillRect(w * 0.55, h * 0.42, w * 0.4, h * 0.34);
     g.fillStyle = 'rgb(160,86,66)'; g.beginPath(); g.moveTo(w * 0.52, h * 0.44); g.lineTo(w * 0.75, h * 0.24); g.lineTo(w * 0.98, h * 0.44); g.fill();
     g.fillStyle = 'rgb(236,226,196)'; for (const x of [0.62, 0.8]) g.fillRect(w * x, h * 0.5, w * 0.08, h * 0.1);
     g.strokeStyle = INKC(0.4); g.lineWidth = 2; g.strokeRect(w * 0.55, h * 0.42, w * 0.4, h * 0.34);
-    // a tree on the left, a hedge, the garden fence
+
     for (let i = 0; i < 26; i++) { g.fillStyle = r() < 0.5 ? 'rgb(111,154,90)' : 'rgb(93,138,79)'; g.beginPath(); g.arc(w * (0.04 + 0.3 * r()), h * (0.22 + 0.4 * r()), 26 + 30 * r(), 0, 7); g.fill(); }
     g.fillStyle = 'rgb(116,86,62)'; g.fillRect(w * 0.17, h * 0.55, 14, h * 0.25);
     for (let i = 0; i < 30; i++) { g.fillStyle = r() < 0.5 ? 'rgb(124,166,96)' : 'rgb(98,140,80)'; g.beginPath(); g.arc(w * r(), h * 0.74, 20 + 18 * r(), 0, 7); g.fill(); }
@@ -106,7 +101,6 @@ export async function make(c) {
     g.strokeStyle = INKC(0.6); g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
   });
 
-  // ---------------------------------------------------------------- materials
   const wallM = mat(SURF.plaster(CREAM, 7), 0.92, { repeat: [6, 1] }), ceilM = K.mat([0.88, 0.83, 0.72], 0.95);
   const FP = planks({ base: [0.5, 0.31, 0.2], n: 4, seed: 41 }), floorM = withN(mat(FP.map, 0.7, { repeat: [32, 7] }), FP, [32, 7]);
   const TP = planks({ base: [0.62, 0.42, 0.27], n: 4, seed: 12 }), tableTop = withN(mat(TP.map, 0.6, { repeat: [2, 1] }), TP, [2, 1]);
@@ -117,7 +111,6 @@ export async function make(c) {
   const ceramic = K.mat([0.94, 0.9, 0.8], 0.35), sageCeramic = K.mat(SAGE.map(v => v * 1.1), 0.35);
   const doorSage = doorTex(SAGE), drawerSage = doorTex(SAGE, 14, 384, 96), doorCream = doorTex([0.93, 0.9, 0.82]);
 
-  // ---------------------------------------------------------------- the room: plank floor, cream walls, the back wall cut for the garden pane
   K.box([-7.3, -12, -0.2], [13.3, 4.3, 0], floorM, { r: 0, cast: false });
   K.box([-7.3, -12, H], [13.3, 4.3, H + 0.15], ceilM, { r: 0, cast: false });
   K.box([-7.3, -12, 0], [-7.0, WY, H], wallM, { r: 0 }); K.box([13.0, -12, 0], [13.3, WY, H], wallM, { r: 0 });
@@ -128,17 +121,15 @@ export async function make(c) {
   for (const [a, b] of [[-7.0, -6.42], [-4.98, -4.3], [9.95, 13.0]]) K.box([a, WY - 0.025, 0], [b, WY, 0.11], trimM, { r: 0.004 });
   K.box([-7.0, WY - 0.03, H - 0.08], [13.0, WY, H], trimM, { r: 0.004 });
 
-  // ---------------------------------------------------------------- the curtained doorway on the left (a pale curtain with a red edge, hung in folds)
   K.box([-6.42, 3.9, 0], [-6.3, 4.02, 2.12], trimM); K.box([-5.1, 3.9, 0], [-4.98, 4.02, 2.12], trimM); K.box([-6.42, 3.9, 2.12], [-4.98, 4.02, 2.22], trimM);
   { const cg = new THREE.PlaneGeometry(1.22, 2.06, 72, 1), p = cg.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, 0.045 * Math.sin((x + 0.61) / 1.22 * Math.PI * 12)); }
     cg.computeVertexNormals();
     const cm = new THREE.Mesh(cg, mat(curtainTex, 0.9, { side: THREE.DoubleSide })); cm.position.copy(c.B(-5.7, 3.86, 1.05)); K.add(cm); }
   K.cyl([-5.7, 3.84, 2.09], 0.015, 1.42, brass, { axis: 'x', seg: 10 });
-  // a cream bin with a red rim by the doorway
+
   K.box([-4.93, 3.5, 0], [-4.55, 3.86, 0.6], K.mat([0.9, 0.88, 0.82], 0.5), { r: 0.03 }); K.box([-4.95, 3.48, 0.58], [-4.53, 3.88, 0.63], K.mat([0.72, 0.26, 0.22], 0.5), { r: 0.015 });
 
-  // ---------------------------------------------------------------- the counter: sage base cabinets, a tiled top with a wooden edge, the splash behind
   const baseRun = (a, b) => {
     K.box([a, CY + 0.02, 0.1], [b, WY, 0.88], sageBody, { r: 0.01 });
     K.box([a + 0.02, CY + 0.08, 0], [b - 0.02, WY, 0.1], plinthM, { r: 0 });
@@ -154,7 +145,6 @@ export async function make(c) {
     K.box([a, WY - 0.02, z0], [b, WY, z1], mat(splashTex([(b - a) / 0.6, (z1 - z0) / 0.3]), 0.35), { r: 0 });
   for (const [a, b] of [[-4.3, PX0], [PX1, 8.95]]) K.box([a, WY - 0.03, 1.46], [b, WY, 1.5], K.mat(SAGE.map(v => v * 1.05), 0.35), { r: 0.004 });
 
-  // ---------------------------------------------------------------- wall cabinets (cream), open shelves on the left, the hood over the stove
   const wallRun = (a, b) => {
     K.box([a, 3.66, 1.5], [b, WY, 2.3], creamBody, { r: 0.01 });
     const n = Math.max(1, Math.round((b - a) / 0.5)), dw = (b - a) / n;
@@ -169,7 +159,6 @@ export async function make(c) {
   for (let i = 0; i < 3; i++) K.lathe([-3.9, 3.87, 1.875 + i * 0.05], [[0, 0], [0.07, 0], [0.12, 0.05], [0.115, 0.055], [0.065, 0.008], [0, 0.008]], i === 1 ? sageCeramic : ceramic, { seg: 24 });
   K.lathe([-3.25, 3.87, 1.875], [[0, 0], [0.06, 0], [0.07, 0.1], [0.055, 0.19], [0.065, 0.22], [0, 0.22]], K.mat([0.72, 0.42, 0.3], 0.5), { seg: 20 });
 
-  // ---------------------------------------------------------------- the sink under the pane, a tap, a dish rack, herbs on the sill
   K.box([1.72, 3.45, 0.925], [2.88, 3.93, 0.945], steel, { r: 0.01 }); K.box([1.79, 3.5, 0.93], [2.81, 3.88, 0.948], steelDark, { r: 0.006 });
   K.cyl([2.3, 3.66, 1.07], 0.016, 0.25, steel, { seg: 12 }); K.cyl([2.3, 3.58, 1.19], 0.013, 0.16, steel, { axis: 'y', seg: 12 }); K.cyl([2.3, 3.51, 1.16], 0.012, 0.06, steel, { seg: 12 });
   K.box([2.96, 3.6, 0.925], [3.3, 3.9, 0.95], K.mat([0.86, 0.84, 0.8], 0.5), { r: 0.006 });
@@ -177,7 +166,6 @@ export async function make(c) {
   for (const x of [1.6, 3.0]) { K.lathe([x, 3.81, 1.13], [[0, 0], [0.04, 0], [0.05, 0.11], [0.055, 0.12], [0, 0.12]], K.mat([0.76, 0.42, 0.28], 0.7), { seg: 16 });
     for (let k = 0; k < 6; k++) K.sphere([x + (r() - 0.5) * 0.1, 3.81 + (r() - 0.5) * 0.05, 1.28 + 0.06 * r()], 0.04 + 0.02 * r(), K.mat(vary([0.4, 0.6, 0.32], 0.12), 0.8), { seg: 10 }); }
 
-  // ---------------------------------------------------------------- counter things: a chopping board with bread, a utensil crock, a red toaster, bottles, paper towels
   K.box([-0.45, 3.55, 0.925], [0.05, 3.85, 0.948], K.mat([0.78, 0.6, 0.4], 0.6), { r: 0.008 }); K.sphere([-0.2, 3.7, 0.99], 0.1, K.mat([0.82, 0.58, 0.3], 0.7), { sx: 1.6, sy: 0.9, sz: 0.65, seg: 16 });
   K.lathe([-1.6, 3.82, 0.925], [[0, 0], [0.07, 0], [0.075, 0.18], [0.08, 0.19], [0, 0.19]], sageCeramic, { seg: 20 });
   for (const [dx, dy, h] of [[-0.02, 0, 0.34], [0.025, 0.02, 0.3], [0, -0.025, 0.37]]) { K.cyl([-1.6 + dx, 3.82 + dy, 0.925 + h / 2], 0.008, h, woodM, { seg: 6 }); K.sphere([-1.6 + dx, 3.82 + dy, 0.925 + h], 0.025, woodM, { sz: 1.4, seg: 10 }); }
@@ -187,7 +175,6 @@ export async function make(c) {
   for (const [x, cc, h] of [[7.85, [0.52, 0.62, 0.3], 0.28], [7.97, [0.72, 0.5, 0.22], 0.24]]) { K.cyl([x, 3.82, 0.925 + h / 2], 0.035, h, K.mat(cc, 0.35)); K.cyl([x, 3.82, 0.925 + h + 0.03], 0.014, 0.06, K.mat(cc, 0.35)); }
   K.cyl([8.55, 3.85, 0.925 + 0.14], 0.065, 0.26, K.mat([0.95, 0.93, 0.88], 0.8), { axis: 'x' }); for (const x of [8.4, 8.7]) K.box([x - 0.01, 3.83, 0.925], [x + 0.01, 3.9, 1.12], woodM, { r: 0.003 });
 
-  // ---------------------------------------------------------------- the stove: steel body, a plum-grey hob with four rings, an oven door, a kettle and a pan on it
   K.box([5.2, 3.36, 0], [6.06, WY, 0.9], steel, { r: 0.01 });
   K.box([5.2, 3.36, 0.9], [6.06, WY, 0.93], hobM, { r: 0.006 });
   K.box([5.2, 3.88, 0.93], [6.06, WY, 1.08], steel, { r: 0.008 });
@@ -197,7 +184,6 @@ export async function make(c) {
   K.cyl([5.63, 3.315, 0.8], 0.013, 0.66, steel, { axis: 'x', seg: 10 }); for (const x of [5.33, 5.93]) K.box([x - 0.01, 3.315, 0.79], [x + 0.01, 3.355, 0.81], steel, { r: 0.003 });
   c.put('kitchen-home/kettle', [5.42, 3.52, 0.95], 20); c.put('kitchen-home/sauce-pan', [5.84, 3.76, 0.95], 0);
 
-  // ---------------------------------------------------------------- the fridge: cream, a freezer door on top, notes and magnets, cereal boxes on top
   K.box([9.05, 3.32, 0], [9.9, 3.98, 1.78], K.mat([0.93, 0.91, 0.85], 0.42), { r: 0.05 });
   K.box([9.07, 3.31, 1.2], [9.88, 3.33, 1.215], K.mat([0.62, 0.6, 0.56], 0.5), { r: 0 });
   K.card([9.47, 3.312, 1.49], 0.76, 0.5, fridgeTex(170, 2), { rough: 0.45 }); K.card([9.47, 3.312, 0.62], 0.76, 1.1, fridgeTex(368, 6), { rough: 0.45 });
@@ -206,7 +192,6 @@ export async function make(c) {
   for (const [x0, x1, h, cc] of [[9.1, 9.32, 0.3, [0.3, 0.42, 0.62]], [9.36, 9.56, 0.26, [0.86, 0.62, 0.22]], [9.6, 9.84, 0.22, [0.7, 0.26, 0.2]]]) {
     K.box([x0, 3.5, 1.78], [x1, 3.7, 1.78 + h], K.mat(cc, 0.75), { r: 0.006 }); K.card([(x0 + x1) / 2, 3.497, 1.78 + h * 0.55], (x1 - x0) * 0.7, h * 0.4, calTex, { rough: 0.8 }); }
 
-  // ---------------------------------------------------------------- the right wall: a shelf with a radio and a plant, a calendar, a picture, a clock, a tall plant
   K.box([10.4, 3.78, 1.35], [12.2, WY, 1.385], woodM, { r: 0.006 }); for (const x of [10.55, 12.05]) K.box([x - 0.015, 3.82, 1.23], [x + 0.015, WY, 1.35], ironM, { r: 0.004 });
   c.put('kitchen-home/radio', [10.85, 3.89, 1.385], 0);
   K.lathe([11.75, 3.89, 1.385], [[0, 0], [0.07, 0], [0.09, 0.15], [0.095, 0.16], [0, 0.16]], sageCeramic, { seg: 18 });
@@ -216,7 +201,6 @@ export async function make(c) {
   c.piece('clock', [12.35, WY - 0.18, 2.05], 0);
   c.put('office/houseplant', [12.4, 3.5, 0], 0, { scale: 1.3 });
 
-  // ---------------------------------------------------------------- the wooden table on a striped rug, two chairs, breakfast on it
   K.card([3.3, 1.62, 0.004], 2.5, 1.7, rugTex, { rotX: -90, rough: 0.95 });
   K.box([2.55, 1.2, 0.72], [4.05, 2.04, 0.77], tableTop, { r: 0.012 });
   K.box([2.63, 1.28, 0.62], [3.97, 1.96, 0.72], woodDark, { r: 0.008 });
@@ -233,7 +217,6 @@ export async function make(c) {
   K.lathe([3.3, 1.9, 0.77], [[0, 0], [0.035, 0], [0.045, 0.06], [0.02, 0.13], [0.025, 0.15], [0, 0.15]], K.mat([0.42, 0.62, 0.56], 0.3), { seg: 16 });
   for (let k = 0; k < 3; k++) { const dx = (k - 1) * 0.04; K.cyl([3.3 + dx / 2, 1.9, 0.98], 0.004, 0.16, K.mat([0.36, 0.52, 0.28], 0.8), { seg: 5 }); K.sphere([3.3 + dx, 1.9, 1.07], 0.03, K.mat([0.96, 0.82, 0.3], 0.7), { seg: 10 }); }
 
-  // ---------------------------------------------------------------- pendants: sage shades on cords; the practicals glow, the light promise's shade waits unlit
   const shadeM = K.mat(SAGE, 0.5, { side: THREE.DoubleSide }), cordM = K.mat([0.3, 0.24, 0.24], 0.6);
   const pendant = ([x, y, z], on) => {
     K.cyl([x, y, (z + 0.2 + H) / 2], 0.006, H - (z + 0.2), cordM, { seg: 6 });
@@ -244,7 +227,6 @@ export async function make(c) {
   for (const p of c.place.practicals) pendant(p, true);
   pendant(c.place.lightAt, false);
 
-  // ---------------------------------------------------------------- morning light through the pane and the sky past it
   K.area([2.3, 3.8, 1.7], [2.3, 0.4, 0.7], 2.0, 1.05, [1.0, 0.9, 0.74], 6);
   K.point([2.3, 3.2, 1.9], [1.0, 0.88, 0.7], 2.5, 7);
   K.skyDome({ zenith: '#8fb3d6', mid: '#cfdde6', horizon: '#f6e4c4', clouds: 6, seed: 23, r: 300 });

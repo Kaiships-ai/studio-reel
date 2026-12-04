@@ -122,6 +122,8 @@ brief gives the place `{ id, what, era, palette, time }`, its order line and a r
   from `c.r`, every map a kit canvas: imports only `three` and `/styles/stick-man/kit/` modules, the page only through `c`, no loader,
   dynamic import, network call, URL, `data:` string or file name (`outsideFaults`; a set's licence is `own` only then). Hero pieces of the place (a
   barrier, a gate, the stands) come from the craft library.
+- **No comments** in the set file: names and calls say what each block builds, and `tools/lint/comments.mjs` fails a
+  comment line that no comment-sicko report keeps.
 - **Done when**: `node styles/stick-man/stations/places.mjs check <id>` says PASS and
   `node styles/stick-man/tools/run/setdailies.mjs <id> --out <dir>` renders stills that read as the place beside the
   reference photo. The place step then runs the spec sheet and station 5 (`accept.mjs --set <id>`) itself.

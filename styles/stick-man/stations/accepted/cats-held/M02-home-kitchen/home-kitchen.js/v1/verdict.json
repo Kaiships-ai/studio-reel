@@ -10,12 +10,12 @@
  },
  "asset": {
   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/asset/home-kitchen.js",
-  "sha256": "ed76e76b8ee21b83a0666a56027209677e2492928bb37f04372ae8f6cb9413d3",
+  "sha256": "07be5a5728f2630037e1699288a97f711fb47672977f4363efdc3e93edb3a59c",
   "set": "home-kitchen"
  },
  "source": {
   "file": "styles/stick-man/kit/sets/places/home-kitchen.js",
-  "sha256": "ed76e76b8ee21b83a0666a56027209677e2492928bb37f04372ae8f6cb9413d3"
+  "sha256": "07be5a5728f2630037e1699288a97f711fb47672977f4363efdc3e93edb3a59c"
  },
  "styleFrame": {
   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/frame.jpg",
@@ -46,7 +46,7 @@
  "doctor": null,
  "requests": {
   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/requests.json",
-  "sha256": "d5822f129d136bcb19c39340450c2d075e429a9e2f7de83d58b0d7929d4e94af"
+  "sha256": "18801b13bb0f7cfae5573927d662a6d0dd4622eb17f3a0702d737b3c0645587a"
  },
  "refs": [
   {
@@ -69,7 +69,7 @@
    "state": "PASS",
    "value": {
     "licence": "own",
-    "sha256": "ed76e76b8ee21b83a0666a56027209677e2492928bb37f04372ae8f6cb9413d3",
+    "sha256": "07be5a5728f2630037e1699288a97f711fb47672977f4363efdc3e93edb3a59c",
     "source": "styles/stick-man/kit/sets/places/home-kitchen.js",
     "author": null,
     "props": [
@@ -153,7 +153,7 @@
  ],
  "reads": [
   {
-   "judge": "sonnet:816985d8-e6fc-4dd6-bd10-6c46850d3a69",
+   "judge": "sonnet:4adfcc43-c846-409c-b9be-bf1e938ba836",
    "answers": {
     "object": "yes",
     "colour": "yes",
@@ -162,18 +162,18 @@
     "era": "yes"
    },
    "evidence": {
-    "object": "X shows a room with a long counter of green lower cabinets, cream upper cabinets, open shelves with jars, a hanging lamp, a window, a curtained doorway and a small white bin, all on a wood plank floor. R is a kitchen with cabinets, shelves of jars, a curtained doorway, a trash bin and a wood floor. It is clearly a home kitchen.",
-    "colour": "The big surfaces in X are a reddish-brown wood floor, cream/beige walls and upper cabinets, green lower cabinets with a white tile backsplash, and an orange-brown trim. These match the palette: #e8d9b5 cream, #8a5a3c brown, #4f7a6b green, #f2f0e6 off-white. The ochre/orange sky or ceiling is a background effect.",
-    "pattern": "The main features in R are cabinets and counters, open shelves with jars and spices, a curtained doorway on the left and a white trash bin. X has all of these: cabinets and counter, shelves with colourful jars, a curtained doorway with a white bin beside it. The stove and fridge are not visible in X, but the other main features are there.",
-    "size": "In W the stick figure, about 1.75 m, stands in a room with a counter that comes up to its mid-torso and upper cabinets above head height. The counter run is long, and the floor is large and open. This is roughly a real kitchen scale, though the open floor makes it feel more spacious than the cramped kitchen in R. It is not clearly off.",
-    "era": "X has plain cabinets, a tile backsplash, a pendant lamp and a window, with no old or futuristic items. This fits modern."
+    "object": "X shows a kitchen interior: a long run of green base cabinets with a countertop, white upper cabinets, a shelf with jars, a window, a curtained doorway, a small white bin and a wooden floor. R is a small home kitchen with cabinets, shelves of jars, a curtained doorway and a white bin. Same kind of thing.",
+    "colour": "Walls are cream/beige, the floor is warm brown wood, the base cabinets are green and the upper cabinets are off-white. These match the palette's #e8d9b5 cream, #8a5a3c brown, #4f7a6b green and #f2f0e6 off-white.",
+    "pattern": "The main features from R are present: cabinetry with a counter, wall shelves with spice jars, a curtained doorway and a white trash bin. The stove, fridge and cluttered look are missing, but the 2-3 defining features are there.",
+    "size": "In W the stick figure is 1.75 m tall and the room looks like a real kitchen scale: the counter reaches about the figure's waist, and the upper cabinets and doorway have plausible heights. The room is wide and open, a bit larger than the cramped kitchen in R but within the range of a home kitchen.",
+    "era": "The cabinets, tiled backsplash, pendant lamp, window and wooden floor show nothing anachronistic. They fit a modern home."
    },
    "refSha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940",
    "frameSha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b",
    "wideSha256": "54d7430c7fde21e4ca8b1a3ef92b5c327f8475ea729cb3a6aa76991a7866c8a4"
   },
   {
-   "judge": "sonnet:03702af0-70dc-44b1-8c02-b568553fdbea",
+   "judge": "sonnet:19b4d957-a6f6-43dd-9c0f-0208057c8dd4",
    "answers": {
     "object": "yes",
     "colour": "yes",
@@ -182,18 +182,18 @@
     "era": "yes"
    },
    "evidence": {
-    "object": "X shows a kitchen room: a long run of green lower cabinets with a countertop, cream upper cabinets, a window, open shelves with jars, a pendant lamp, a curtained doorway, a small white bin and a wood plank floor. This is the same kind of space as the home kitchen in R, which has cabinets, shelves with jars, a curtained doorway and a white bin.",
-    "colour": "The floor is warm brown wood (matches #8a5a3c). The lower cabinets are green (matches #4f7a6b). The upper cabinets and wall are cream and beige (matches #e8d9b5 and #f2f0e6). The sky or ceiling is a strong ochre, but it is a minor surface and lies near the warm beige and brown families.",
-    "pattern": "The main features from R are present: cabinets and a countertop along a wall, open wall shelves holding jars and spice containers, a curtained doorway at the left, a white trash bin next to it, and a wood floor. R's fridge and stove are not clearly visible in X, but the other defining features are there.",
-    "size": "In W the stick figure (about 1.75 m) is roughly as tall as the counter and upper cabinets are at a plausible height above it. The counter looks about chest-to-waist height and the doorway is taller than the figure. The room is wide, with a long counter run, which reads as a real kitchen, perhaps somewhat larger than the small kitchen in R, but it is still within a plausible range.",
-    "era": "The cabinets, tile backsplash, pendant lamp and wood floor show nothing anachronistic. Nothing in the scene is out of place for a modern home."
+    "object": "X shows a kitchen interior: a long run of green lower cabinets with a countertop, cream upper cabinets, wall shelves with jars, a window, a hanging lamp, a curtained doorway, a small white bin and a wooden floor. It reads clearly as a home kitchen like R.",
+    "colour": "Walls and upper cabinets are cream/beige (#e8d9b5, #f2f0e6 family), the floor is warm reddish-brown wood (#8a5a3c family), and the lower cabinets are green (#4f7a6b family). These match the palette.",
+    "pattern": "R's main features are the cabinets and counter, shelves with spice jars, the curtained doorway, a white bin and a wooden floor. X has cabinets and counter, shelves with colored jars, the curtained doorway with the white bin beside it, and a wooden floor. The fridge and stove are absent, but the key features are present in simplified form.",
+    "size": "In W the stick figure (about 1.75 m) is dwarfed by the room. The counter reaches roughly the figure's waist and the upper cabinets sit well above its head. The room is spacious, with a large open floor in front of the counter. Proportions of counters and doors are realistic, but the open floor makes it noticeably larger than the cramped kitchen in R, though still plausible for a home kitchen.",
+    "era": "Nothing anachronistic: standard cabinets, counter, shelves, pendant lamp and window. It fits a modern home kitchen."
    },
    "refSha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940",
    "frameSha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b",
    "wideSha256": "54d7430c7fde21e4ca8b1a3ef92b5c327f8475ea729cb3a6aa76991a7866c8a4"
   },
   {
-   "judge": "sonnet:b8ecb268-01a0-4620-8345-372675db77be",
+   "judge": "sonnet:3a51bc1b-3e2e-4ac4-b40a-79c00d385d02",
    "answers": {
     "object": "yes",
     "colour": "yes",
@@ -202,11 +202,11 @@
     "era": "yes"
    },
    "evidence": {
-    "object": "X shows a kitchen interior: a long run of green base cabinets with an orange countertop, white upper cabinets, a white tile backsplash, open shelves with jars, a window, a hanging lamp, a curtained doorway, a white trash bin and a wooden plank floor. R is a home kitchen with cabinets, a stove, a fridge, shelves with spice jars, a curtained doorway and a white trash bin. Both are the same kind of thing.",
-    "colour": "The big surfaces in X are cream/beige walls and upper cabinets, a warm brown-orange wood floor, green base cabinets, and white/cream tile. These match the palette: #e8d9b5 cream, #8a5a3c brown, #4f7a6b green, #f2f0e6 off-white.",
-    "pattern": "R's main features are cabinets and counter, open shelves with jars/spices, a curtained doorway on the left, a white trash bin by the counter, and a wood floor. X has cabinets and counter, an open shelf with jars, a curtained doorway on the left, a white bin beside the counter, and a wood plank floor. The stove and fridge are not visible in X, but these are not the defining features given the cabinets, shelves, curtain and bin that are present. The order lists no further detail.",
-    "size": "In W the stick figure (about 1.75 m) stands in front of a counter that reaches roughly its hip, with upper cabinets above its head and a ceiling well above. This is a normal counter height and room scale. The room is quite wide and open with a large empty floor, so it is somewhat larger than the tight kitchen in R, but it is still plausible as a real home kitchen and not clearly off.",
-    "era": "X shows plain cabinets, a tile backsplash, a pendant lamp and a window, with nothing old-fashioned or futuristic. R's kitchen is a modern one with a gas range and fridge. Nothing in X is out of its time."
+    "object": "X shows a kitchen interior: a long run of green lower cabinets with a countertop, cream upper cabinets, an open wall shelf with jars, a window, a pendant lamp, a trash bin and a curtained doorway on the left, all on a wood floor. R is a home kitchen with cabinets, shelves with spice jars, a curtained doorway, a white trash bin, a stove and a fridge. It is the same kind of thing.",
+    "colour": "The floor is warm brown wood (matches #8a5a3c), the upper cabinets and walls are cream/beige (#e8d9b5, #f2f0e6), and the lower cabinets are green (#4f7a6b). The ceiling is a strong amber/ochre, but it is lighting on the ceiling and not a main surface. The main colours fit the palette.",
+    "pattern": "R's main features are a counter with cabinets, wall shelves with jars, a curtained doorway, a trash bin, and kitchen appliances (stove and fridge). X has the cabinets, counter, shelves with jars, the curtained doorway and the trash bin in matching positions. The stove and fridge are not visible, but the defining kitchen layout is present.",
+    "size": "In W, the stick figure (about 1.75 m) stands against counters that reach roughly its waist, which is realistic counter height of about 0.9 m. The upper cabinets sit at a plausible height and the room feels like a normal kitchen. The floor is very large and open, so the room looks somewhat bigger than a small kitchen, but the proportions of the furniture are right.",
+    "era": "The shaker-style cabinets, tile backsplash, pendant lamp, window and wood floor are timeless and modern. Nothing anachronistic is visible."
    },
    "refSha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940",
    "frameSha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b",
@@ -214,5 +214,5 @@
   }
  ],
  "advisory": null,
- "at": "2026-12-04T12:40:32.381Z"
+ "at": "2026-12-04T12:57:19.003Z"
 }
