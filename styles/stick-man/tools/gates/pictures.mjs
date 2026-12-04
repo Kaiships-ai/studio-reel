@@ -67,7 +67,7 @@ export function measure(p, rowAt, pix) {
     return d ? litShare(pix[f], W, H, masks(f), d) : null;
   };
   const ok = xs => xs.filter(x => x != null);
-  if (p.kind === 'figure') { const v = views(rowAt, a, b).filter(([f0, f1]) => f1 - f0 + 1 >= VIEW_F && !insideKnock(p, f0, f1)).map(([f0, f1]) => median(ok(Array.from({ length: f1 - f0 + 1 }, (_, i) => rowAt[f0 + i] ? boxShare(figureBox(rowAt[f0 + i], p.who || LEAD)) : null))));
+  if (p.kind === 'figure') { const all = views(rowAt, a, b).filter(([f0, f1]) => f1 - f0 + 1 >= VIEW_F), out = all.filter(([f0, f1]) => !insideKnock(p, f0, f1)); const v = (out.length ? out : all).map(([f0, f1]) => median(ok(Array.from({ length: f1 - f0 + 1 }, (_, i) => rowAt[f0 + i] ? boxShare(figureBox(rowAt[f0 + i], p.who || LEAD)) : null))));
     return v.length ? Math.min(...v) : null; }
   if (p.kind === 'prop') { const v = ok(spread(a, b - 1, SAMPLES).map(f => rowAt[f] ? (p.at ? propSize(rowAt[f], p.at, p.h || 0.9) : 0) : null)); return v.length ? Math.max(...v) : null; }
   const w = p.f ?? a;

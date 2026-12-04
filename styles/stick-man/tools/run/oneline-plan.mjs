@@ -345,7 +345,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
     if (fig) (fig.skip ||= []).push(w);
     if (!name) continue;
     const after = new Set(plan.lines.slice(plan.lines.findIndex(l => l.id === r.line)).filter(l => l.world === r.world).map(l => l.id));
-    for (let i = promises.length; i--;) { const q = promises[i]; if (q.kind === 'prop' && q.name === name && after.has(q.line) && q.frames?.[0] > r.f) promises.splice(i, 1); }
+    for (let i = promises.length; i--;) { const q = promises[i]; if (q.kind === 'prop' && q.name === name && after.has(q.line) && q.frames?.[0] > r.f && [r.knock.at, r.landAt].some(p => p && q.at?.[0] === p[0] && q.at?.[1] === p[1])) promises.splice(i, 1); }
     promises.push({ line: r.line, kind: 'prop', name, at: r.knock.at, h: propDims(name)[2], frames: [w[0], r.f] });
   }
   // acts: a run of day lines, then a run of night lines (validate keeps day first)
@@ -760,7 +760,7 @@ export function propDims(name) { if (String(name).startsWith('piece:')) return P
  *  with the lead, each next one further left (wo.left): { name, at, h, w, d } */
 function placeHero(l, at, wo, heroes, what) {
   const name = heroOf(l.hero), [w, d, h] = propDims(name), small = h < 0.45, st = standOf(what);
-  if (wo.stand && name === wo.stand.name) return { ...wo.stand };
+  if (wo.stand?.name === name) return { ...wo.stand };
   if (wo.stood?.[name]) return { ...wo.stood[name] };
   if (small && st !== STAND) {
     if (wo.stand?.name !== st) {
@@ -774,7 +774,7 @@ function placeHero(l, at, wo, heroes, what) {
     (wo.stood ||= {})[name] = hero;
     return hero;
   }
-  if (name === st) { const right = Math.min(wo.left ?? Infinity, at[0] - 0.9), at3 = [r2(right - w / 2), r2(at[1] - 0.25 + d / 2), 0]; heroes.push([name, ...at3, 0, l.id]); wo.left = at3[0] - w / 2 - 0.3; wo.stand = { name, at: at3, w, d, h }; return { ...wo.stand }; }
+  if (st !== STAND && name === st) { const right = Math.min(wo.left ?? Infinity, at[0] - 0.9), at3 = [r2(right - w / 2), r2(at[1] - 0.25 + d / 2), 0]; heroes.push([name, ...at3, 0, l.id]); wo.left = at3[0] - w / 2 - 0.3; wo.stand = { name, at: at3, w, d, h }; return { ...wo.stand }; }
   const sw = Math.max(w, small ? 0.6 : 0), sd = Math.max(d, small ? 0.6 : 0);
   const right = Math.min(wo.left ?? Infinity, at[0] - 0.9), x = r2(right - sw / 2), y = r2(at[1] - 0.25 + sd / 2), z = small ? 0.6 : 0;
   wo.left = x - sw / 2 - 0.3;

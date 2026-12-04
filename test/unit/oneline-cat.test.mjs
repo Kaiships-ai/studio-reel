@@ -108,6 +108,7 @@ test('a knock\'s view promises the knocked object instead of the lead: the figur
   assert.equal(measure(p, rowAt, {}), 0, 'the lead out of the second view fails');
   assert.ok(measure({ ...p, skip: [[30, 59]] }, rowAt, {}) > 0.06, 'the knock view is skipped');
   assert.equal(measure({ ...p, skip: [[50, 59]] }, rowAt, {}), 0, 'a skip that covers too little of the view does not hide it');
+  assert.equal(measure({ ...p, skip: [[0, 59]] }, rowAt, {}), 0, 'a skip over every view measures them all');
   const { B } = build(), fig = B.storyboard.lines.find(l => l.id === 'L01').must_show.find(m => m.kind === 'figure'), sw = B.staging.find(r => r.line === 'L01' && r.knock);
   assert.deepEqual(fig.skip, [[sw.f - COVER.knock.lead, sw.land]]);
   assert.ok(B.storyboard.lines.find(l => l.id === 'L01').must_show.some(m => m.kind === 'prop' && m.name === 'office/mug' && m.frames[1] === sw.f));
@@ -120,4 +121,11 @@ test('a cat that knocked the hero stays seated on its table for the rest of the 
   assert.ok(!B.storyboard.lines.filter(l => K.lines.includes(l.id)).some(l => l.must_show.some(m => m.kind === 'prop' && m.name === 'office/mug' && m.frames[0] > sw.f)), 'the mug on the floor is no promise after its knock');
   assert.ok(K.make.creature_cat.sit.at(-1)[1] >= K.frames[1] - 1, 'seated to the act\'s end');
   assert.equal(K.anim.you.find(k => k.f === K.frames[0]).yaw, -PERCH.lead_yaw, 'the cat is on his left: he turns left');
+});
+
+test('a home with no cat also puts its small hero on its own furniture, so the dressing gate passes (a crate in a home fails it)', () => {
+  const S = cats(); for (const l of S.lines) l.stage = (l.stage || []).filter(q => q.who !== 'cat');
+  const { B } = build(S);
+  assert.ok(kitchen(B).setOpts.heroes.some(h => h[0] === 'kitchen-home/table'));
+  assert.deepEqual(dressFaults(B.data, S), []);
 });
