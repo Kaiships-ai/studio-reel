@@ -71,6 +71,19 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   a face in the shot camera is left out (`coverFaults`). `emanataFaults` stops oneline before the render (`stopped: 'emanata'`):
   an effect whose line has no staged verb its rule names, a puff in front of a face, a fear mark or face on that lead; rows in
   `oneline.json` `emanata`. Layer off, the staged film is as before.
+- The cat (`stage` layer; `oneline-staging.mjs` `ANIMALS.cat`, `PERCH`, `perchOf`; `kit/cast/animals.js` `toonCat`;
+  `kit/fx/knock-path.js` `knockAt`): a script that names a cat gets `{ who: 'cat', verb: 'swipe', target: 'hero' }` from the
+  staging call (each animal's `can` list is in the catalog; `sit` and `swipe` are for animals only, `stageFaults`). A small hero
+  stands on the place's own furniture (`STANDS`, `standOf`: a kitchen's table, a study's desk, a living room's night stand; a crate
+  only where the place names none, which the dressing gate refuses in a home), one per place, the same hero named again is the same
+  one. A cat that swipes it perches on that stand: it walks in from the line start (`PERCH.enter` m along the top, jumping up
+  when it was on the floor), sits, turns 3/4 to the lens, and its paw lands on the swipe word (`SWIPE_KEYS`); the hero slides off
+  the edge toward the lens on the lead's side, falls with gravity, lands on its side (`KNOCK`). The pupils look the lead in the
+  eye before, follow the falling object, then go back to him (`KNOCK_GAZE`); a puff lands with it (`crash`); a person's flinch,
+  freeze or fall in that line waits for the crash (`KNOCK_REACT`). The camera pushes in on the cat and the hero
+  (`COVER.knock`) and pulls back after the landing; `cameraFaults` fails a hold that cuts the lead at the frame edge (`cropped`),
+  and the pictures gate checks the knocked hero, not the lead, in that one view (`skip` on the figure promise). A cat scares
+  nobody (`scares` only on the big animals). Proof: `test/unit/oneline-cat.test.mjs`.
 - The `crowd` and `dress` layers (`tools/run/oneline-crowd.mjs`): each script place gets a `crew` { jobs: role, watch|work, n; dress:
   identity-card ids of its era that stand on the floor } in the `crew` stage, kept from the script when `crewFaults` passes, else one
   Sonnet call (`pickCrew`, one repair), cached in `films/.crew/` by the sha256 of model and prompt so a re-run pays nothing. A failed
