@@ -1,0 +1,83 @@
+{
+ "id": "M03-home-study",
+ "name": "a dim home study",
+ "cat": "set",
+ "status": "missing",
+ "why": "nothing in the pantry is called a 'dim home study'",
+ "shots": [
+  "L04",
+  "L05",
+  "L06"
+ ],
+ "hero": false,
+ "era": "modern",
+ "standIn": null,
+ "refs": [
+  "refs/study_m.jpg",
+  "refs/study_m.jpg",
+  "refs/study_m.jpg"
+ ],
+ "size": {
+  "applies": false,
+  "why": "a set need has no real height; its scale is judged in the style frame"
+ },
+ "style": {
+  "look": [],
+  "palette": [
+   {
+    "where": "study (L04 L05 L06)",
+    "colours": [
+     "#1f2a3a",
+     "#6b4a2f",
+     "#c9a45c",
+     "#3b4a5e"
+    ]
+   }
+  ],
+  "rules": ""
+ },
+ "detail": [],
+ "budget": null,
+ "licence": [
+  "CC0 1.0",
+  "own"
+ ],
+ "acceptance": {
+  "styleFrame": {
+   "with": "an adult s2 figure, for scale",
+   "light": [
+    "L04: undefined",
+    "L05: undefined",
+    "L06: undefined"
+   ],
+   "frame": "720x1280, the shot's camera, the real figure beside the asset"
+  },
+  "object": {
+   "refs": [
+    "refs/study_m.jpg",
+    "refs/study_m.jpg",
+    "refs/study_m.jpg"
+   ],
+   "judges": 3,
+   "colourBox": null,
+   "colour": {
+    "from": "palette",
+    "colours": [
+     "#1f2a3a",
+     "#6b4a2f",
+     "#c9a45c",
+     "#3b4a5e"
+    ]
+   },
+   "rule": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  },
+  "look": {
+   "anchors": "an item Kai passed and one he rated worse (accept.mjs --look-anchors)",
+   "rule": "not beaten by the passed anchor and beats the worse one, over both orders"
+  },
+  "height": null,
+  "fits": null,
+  "catalog": [],
+  "measures": []
+ }
+}

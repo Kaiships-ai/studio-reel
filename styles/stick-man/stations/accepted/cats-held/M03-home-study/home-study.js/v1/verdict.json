@@ -1,0 +1,192 @@
+{
+ "v": 2,
+ "id": "accepted/cats-held/M03-home-study/home-study.js/v1",
+ "state": "PASS",
+ "film": "cats-held",
+ "sheet": "M03-home-study",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/spec.json",
+  "sha256": "efb7d319bc0c3e48387aee5f1113b12c719cff51defae199a05000358c34cc85"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/asset/home-study.js",
+  "sha256": "4bc70917a2058132c2a364249c98cdcad2863b3d9945ee96dd3856008157a9b2",
+  "set": "home-study"
+ },
+ "source": {
+  "file": "styles/stick-man/kit/sets/places/home-study.js",
+  "sha256": "4bc70917a2058132c2a364249c98cdcad2863b3d9945ee96dd3856008157a9b2"
+ },
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/frame.jpg",
+  "sha256": "ac03fcebba996b0d634b13e8136f3fa95d6b17cfb622ecee406c05b0fedbb4cf"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/dailies/close.jpg",
+   "sha256": "ac03fcebba996b0d634b13e8136f3fa95d6b17cfb622ecee406c05b0fedbb4cf"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/dailies/still-1.jpg",
+   "sha256": "ac03fcebba996b0d634b13e8136f3fa95d6b17cfb622ecee406c05b0fedbb4cf"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/dailies/still-2.jpg",
+   "sha256": "22585af0d6ddbb56608f1d1f8b53c05bdd1de8b54685e918c994205423c63167"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/dailies/still-3.jpg",
+   "sha256": "f8b2f3823c82c29e5d2870d9a8d6227d212446c67675a076b5d2fbc6817ed8dc"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/dailies/strip.jpg",
+   "sha256": "fdccb697031bdbf76e755351ff28939efd1ce69960ee1dd1847cdacb97a994e6"
+  }
+ ],
+ "doctor": null,
+ "requests": {
+  "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/requests.json",
+  "sha256": "c90577e9d15b04b7e8123f0ba26c6cd5171d78a12aed9b19f86acc5fe27650d3"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/refs/study_m.jpg",
+   "sha256": "ff03b31f1018e3545bc2ecfc4c0dc084358a0075b69ff649deb5e6023a435266"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/refs/study_m.jpg",
+   "sha256": "ff03b31f1018e3545bc2ecfc4c0dc084358a0075b69ff649deb5e6023a435266"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/refs/study_m.jpg",
+   "sha256": "ff03b31f1018e3545bc2ecfc4c0dc084358a0075b69ff649deb5e6023a435266"
+  }
+ ],
+ "gltf": null,
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "4bc70917a2058132c2a364249c98cdcad2863b3d9945ee96dd3856008157a9b2",
+    "source": "styles/stick-man/kit/sets/places/home-study.js",
+    "author": null,
+    "props": [],
+    "from": "measured: 1 requests while the set was built alone (setdailies.mjs probeSet), and its text (places.mjs setFaults)"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "N/A",
+   "value": null,
+   "want": "a set need has no real height; its scale is judged in the style frame"
+  },
+  {
+   "name": "budget",
+   "state": "N/A",
+   "value": null,
+   "want": "a set has no load budget"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "films/cats-held/stations/dailies/set-home-study/still-1.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:f13c31b2-d5a4-4550-8fb1-08910f1ba7a2",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a room with wall-to-wall wooden bookshelves with lattice doors, a rolling ladder, a stone fireplace with a glowing fire, a framed painting, a globe, a rug and a wooden floor. It reads clearly as a home study/library, the same kind of room as R.",
+    "colour": "The floor is warm brown wood and the shelves are brown and orange-gold wood, matching #6b4a2f and #c9a45c. The fireplace wall is blue-grey, near #3b4a5e, and the ceiling and dark areas are very dark brown to navy, near #1f2a3a. The rug is blue and gold. All the big surfaces fall within the palette families.",
+    "pattern": "R's main features are tall bookshelves full of books behind lattice or mesh, a stone fireplace with a framed picture above it, and a dark wooden desk and panelling. X has bookshelves full of books with lattice doors, a stone fireplace with a framed picture above it, and wood panelling and cabinets. It has no desk, but the main features are present in simplified form.",
+    "size": "In W the figure is about 1.75 m tall. The bookshelves are a little taller than the figure, the mantel is about waist to chest height, and the room is wide. The fireplace and shelves are proportionate to the figure, so it is room-sized, like a real study and R.",
+    "era": "The room has wooden bookshelves, a ladder, a fireplace, a globe, a wall lamp and a rug. Nothing in it is anachronistic. It has a classic look, but R is also a traditional study and the contents fit a modern home study."
+   },
+   "refSha256": "ff03b31f1018e3545bc2ecfc4c0dc084358a0075b69ff649deb5e6023a435266",
+   "frameSha256": "ac03fcebba996b0d634b13e8136f3fa95d6b17cfb622ecee406c05b0fedbb4cf",
+   "wideSha256": "fdccb697031bdbf76e755351ff28939efd1ce69960ee1dd1847cdacb97a994e6"
+  },
+  {
+   "judge": "sonnet:ff51cbca-5233-4848-acfd-be710f453e41",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a room interior with wall-to-wall wooden bookshelves with lattice doors filled with books, a stone fireplace with a glowing fire and painting above, a rolling ladder, a globe, a rug and wood floor. This is a home library/study like R.",
+    "colour": "The big surfaces are warm brown wood floor and shelving (close to #6b4a2f), gold/orange trim and rug accents (close to #c9a45c), blue-grey wallpaper and fireplace (close to #3b4a5e), and a very dark brown ceiling and dim lighting (near #1f2a3a family as dark tone). All main colours fall within the palette families.",
+    "pattern": "R's main features are tall bookshelves full of leather books behind lattice/grille doors, a fireplace with a framed picture above, and a large wooden desk. X has the lattice-fronted bookshelves full of books, fireplace with framed painting above, and a ladder. The desk is absent, but the bookshelves and fireplace, the key features, are present.",
+    "size": "In W the stick figure is about 1.75 m, and the room's shelves rise well above it (about 2 to 2.5 m high), the fireplace reaches roughly the figure's chest/waist, and the room is spacious. This matches a real study's proportions, similar to R.",
+    "era": "The room has traditional bookshelves, a classic fireplace, a globe and a ladder. Nothing futuristic or anachronistic; a traditional study fits a modern-era home study, as R itself is a classic library in a modern photo."
+   },
+   "refSha256": "ff03b31f1018e3545bc2ecfc4c0dc084358a0075b69ff649deb5e6023a435266",
+   "frameSha256": "ac03fcebba996b0d634b13e8136f3fa95d6b17cfb622ecee406c05b0fedbb4cf",
+   "wideSha256": "fdccb697031bdbf76e755351ff28939efd1ce69960ee1dd1847cdacb97a994e6"
+  },
+  {
+   "judge": "sonnet:61615ccb-469f-4ca3-a13b-652449097be4",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a room interior with wall-to-wall wooden bookshelves with lattice doors, a rolling ladder, a stone fireplace with a glowing fire, a framed painting, a globe, and a wood plank floor. R is a private library/study with bookcases, a fireplace, a framed picture and a desk. A viewer would call X a home study/library.",
+    "colour": "Palette is dark navy, brown, gold/tan and slate blue. X has brown wood floor and shelving, gold/orange trim, blue-grey wallpaper and fireplace, dark brown ceiling, and a blue rug. These fall in the palette families of brown, gold, and slate blue. The scene is dim and warm.",
+    "pattern": "The main features in R are walls of books in bookcases, a fireplace with a framed picture above it, and wood paneling and furniture. X has bookshelves full of colourful books with lattice doors, a fireplace with a painting above it, and wooden cabinets. A desk is not visible, but the main features are present.",
+    "size": "In W the stick figure (about 1.75 m) stands in front of the shelves. The shelving reaches roughly 1.5 to 2 times the figure's height and the fireplace mantel is about chest height. The room is wide with a ladder reaching the upper shelves. This matches a real study's proportions and the large room in R.",
+    "era": "Books, ladder, fireplace, globe, wall lamp and rug look traditional, and nothing is anachronistic. A traditional study like this fits a modern-era home study with no out-of-time items."
+   },
+   "refSha256": "ff03b31f1018e3545bc2ecfc4c0dc084358a0075b69ff649deb5e6023a435266",
+   "frameSha256": "ac03fcebba996b0d634b13e8136f3fa95d6b17cfb622ecee406c05b0fedbb4cf",
+   "wideSha256": "fdccb697031bdbf76e755351ff28939efd1ce69960ee1dd1847cdacb97a994e6"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-04T12:48:37.872Z"
+}

@@ -1,0 +1,8 @@
+{
+ "origin": "http://127.0.0.1:54839",
+ "module": "/styles/stick-man/kit/sets/places/home-study.js",
+ "sha256": "4bc70917a2058132c2a364249c98cdcad2863b3d9945ee96dd3856008157a9b2",
+ "requests": [
+  "http://127.0.0.1:54839/styles/stick-man/kit/sets/places/home-study.js"
+ ]
+}
