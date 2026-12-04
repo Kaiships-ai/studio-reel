@@ -45,7 +45,7 @@ const faceAt = (D, id, f) => {
   return e;
 };
 function pathOf(D, r) {
-  if (r.id?.startsWith('creature_')) { const m = D.make?.[r.id]; return m && { keys: m.keys, f0: r.span[0], f1: r.span[1], back: (ANIMALS[m.species]?.len ?? 2) / 2 }; }
+  if (r.id?.startsWith('creature_')) { const m = D.make?.[r.id]; return m?.keys?.length ? { keys: m.keys, f0: r.span[0], f1: r.span[1], back: (ANIMALS[m.species]?.len ?? 2) / 2 } : null; }
   const k = (D.anim?.[r.id] || []).find(q => q.to && q.f >= r.span[0] - 1 && q.f <= r.span[1]);
   if (!k) return null;
   const n = Math.max(2, Math.round(Math.hypot(k.to[0] - k.pos[0], k.to[1] - k.pos[1]) / (PACE_F[k.clip] || PACE_F.Move_Run_Fwd_Loop)));

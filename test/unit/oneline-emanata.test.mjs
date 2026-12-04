@@ -89,6 +89,8 @@ test('the room goes still: the crowd gapes one face after the other, the other p
   assert.deepEqual(E.rows.filter(r => r.rule === 'freeze_other').map(r => r.expr ?? r.mark), ['e_shock', 'exclaim', 'sweat']);
   assert.deepEqual(E.rows.filter(r => r.rule === 'startle').map(r => [r.who, r.expr ?? r.mark]), [['you', 'e_shock'], ['you', 'exclaim'], ['you', 'sweat']]);
   assert.equal(E.master, null);
+  const bare = { ...D, make: { creature_bull: { kind: 'creature', species: 'bull' } } };
+  assert.doesNotThrow(() => actEmanata(bare, [{ line: 'L1', who: 'bull', id: 'creature_bull', verb: 'charge', f: 40, span: [40, 60] }]), 'a creature with no path gets no effect, never a crash');
 });
 
 test('without the emanata layer the staged film is as before, and a film with no staged move imports no speed lines', () => {
