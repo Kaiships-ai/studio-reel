@@ -3,7 +3,7 @@ import { flyCam } from '#kit/camera/flight.js';
 import { pathAt } from '#kit/fx/creature-path.js';
 import { project } from '../gates/lib/pictures.mjs';
 import { sceneScores, CUT_SCORE, CUT_MERGE_S, duration } from '../gates/cutgate.mjs';
-import { ANIMALS, IN, SIDES, SIDE_X, posAt } from './oneline-staging.mjs';
+import { ANIMALS, IN, LANE, SIDES, SIDE_X, posAt } from './oneline-staging.mjs';
 
 export const RICK_CUTS_PER_MIN = [0.92, 1.07];
 export const COVER = {
@@ -137,6 +137,9 @@ export function coverKeep(direct) {
 const view = c => { const d = [c.aim[0] - c.pos[0], c.aim[1] - c.pos[1], c.aim[2] - c.pos[2]], L = Math.hypot(...d) || 1; return d.map(v => v / L); };
 const inFrame = (c, P) => { const q = project({ pos: c.pos, target: c.aim, fov: 2 * Math.atan(18 / c.lens) * 180 / Math.PI }, [9, 16], P); return !!q && q[0] >= IN.u[0] && q[0] <= IN.u[1] && q[1] >= IN.v[0] && q[1] <= IN.v[1]; };
 
+const between = (c, m, p) => { const d = [m[0] - c[0], m[1] - c[1]], L2 = d[0] ** 2 + d[1] ** 2 || 1, u = ((p[0] - c[0]) * d[0] + (p[1] - c[1]) * d[1]) / L2;
+  return u <= 0 || u >= 1 ? Infinity : Math.hypot(c[0] + d[0] * u - p[0], c[1] + d[1] * u - p[1]); };
+
 export function cameraFaults(data, rows) {
   const faults = [];
   for (const D of data) {
@@ -161,6 +164,11 @@ export function cameraFaults(data, rows) {
       if (r.id === 'crowd') { const C = COVER.crowd, w = [r.f - C.down, Math.min(D.frames[1], r.f - C.down + C.perFace * ids.length)];
         const missed = ids.filter(id => { for (let f = w[0]; f <= w[1]; f++) { const q = at.get(f), p = q && actorAt(D, id, f); if (p && inFrame(q, [p[0], p[1], C.face])) return false; } return true; });
         if (missed.length) add(r.f, 'crowd', `${r.line} crowd ${r.verb}: ${missed.join(', ')} never in frame round "${r.word}"`); }
+      if ((r.verb === 'run' || r.verb === 'charge') && r.id.startsWith('creature_')) for (let f = Math.round((r.span[0] + r.span[1]) / 2); f <= r.span[1]; f++) {
+        const q = at.get(f), m = actorAt(D, r.id, f); if (!q || !m) continue;
+        const by = [...people, ...watchers(D)].filter(id => id !== r.id).find(id => { const p = actorAt(D, id, f) || D.cast?.[id]?.at; return p && between(q.pos, m, p) < LANE.clear; });
+        if (by) { add(f, 'lane', `${r.line} ${r.who} ${r.verb}: ${by} stands between the lens and the ${r.who}`); break; }
+      }
       const tg = r.id === 'crowd' ? null : targetAt(D, r, me[0], r.f);
       if (tg && !SIDES.includes(r.target) && !inFrame(c, [tg[0], tg[1], 0.8])) add(r.f, 'target', `${r.line} ${r.who} ${r.verb} on "${r.word}": the target (${r.target}) is out of frame`);
     }

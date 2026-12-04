@@ -44,6 +44,7 @@ export const HELD_AT = [0.7, 0.1];
 export const STAGE_MAX = 5, HERO_NEAR = 1.8, HOLD_MAX = { 1: 0.7, 2: 1.6 };
 export const PACE_F = { Move_Walk_Fwd_Loop: 1.4 / 30, Move_Run_Fwd_Loop: 3.5 / 30 };
 export const SIDE_X = 1.15, SIDE_Y = 0.6, HOME = [2.2, 1.6], SHORT = 0.9, CLOSE = 0.4, PAST = 1.0, MIN_MOVE_F = 10;
+export const LANE = { front: 0.8, clear: 0.35 };
 export const STAGE_LENS = [28, 24], STAGE_LEAD_F = 24, STAGE_D = [3.2, 4.4];
 export const IN = { u: [0.02, 0.98], v: [0.04, 0.96], share: 0.6, cover: 0.55, crowd: 0.7 };
 
@@ -125,8 +126,9 @@ export function blockLine(l, frames, [a, b], ctx) {
     let tgt = through ? [r2(lead[0] - HELD_AT[0]), r2(lead[1] + HELD_AT[1])] : s.target ? spotOf(s.target, { at: s.target === 'lead' ? lead : at, other, hero, beasts }) : null;
     if (ANIMALS[s.who]) {
       const A = ANIMALS[s.who], go = ANIMAL_GO[s.verb], me = beasts[s.who] ||= { pos: [r2(at[0] + HOME[0]), r2(at[1] + HOME[1])], keys: [], charge: [] };
-      const from = me.pos, to0 = tgt || spotOf('right', { at, other, hero, beasts }), d = Math.hypot(to0[0] - from[0], to0[1] - from[1]);
-      const stop = (go === 'walk' || through) && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? [r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(to0[1] - (to0[1] - from[1]) * stop / d)] : from;
+      const lane = go === 'run' || go === 'charge' ? Math.min(...[at, other].filter(Boolean).map(p => p[1])) - LANE.front : Infinity, t0 = tgt || spotOf('right', { at, other, hero, beasts });
+      const from = me.pos, to0 = t0, d = Math.hypot(to0[0] - from[0], to0[1] - from[1]);
+      const stop = (go === 'walk' || through) && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? [r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(Math.min(lane, to0[1] - (to0[1] - from[1]) * stop / d))] : from;
       const n = Math.max(MIN_MOVE_F, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / A.speed[go] * fps)), f0 = Math.max(a, f - 4), f1 = Math.min(b + 30, f0 + n);
       if (!me.keys.length || me.keys.at(-1).f < f0 - 1) me.keys.push({ f: f0 - 1, p: from, stop: true });
       me.keys.push({ f: f0, p: from }, { f: f1, p: to, stop: true });

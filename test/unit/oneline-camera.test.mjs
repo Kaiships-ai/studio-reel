@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buildFilm, readFormat } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { coverKeys, coverFlight, cameraFaults, fit, paced, hookEnd, cutRate, COVER, FLY, FRONT, FIT } from '../../styles/stick-man/tools/run/oneline-camera.mjs';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
+import { LANE } from '../../styles/stick-man/tools/run/oneline-staging.mjs';
 import { run, env } from '../../kit/env.mjs';
 import os from 'node:os';
 
@@ -115,4 +116,17 @@ test('overlapping actions: the stronger one (a run over a held-prop swing) holds
   assert.ok(at(R[0].f).pos[2] === COVER.run.z);
   const lead = [0, -0.6], bull = [2, 1], c = at(R[0].f).pos, u = (lead[1] - c[1]) / (bull[1] - c[1]);
   assert.ok(Math.abs(c[0] + (bull[0] - c[0]) * u - lead[0]) > 0.5, 'the lead is not between the camera and the running bull');
+});
+
+test('LANE: a run or a charge ends in front of the people, and nobody stands between the lens and the mover; an onlooker put on the sight line fails', () => {
+  const S = charged(); S.lines[5].stage = [{ who: 'bull', verb: 'run', target: 'left', word: wordOf(S.lines[5], 1) }];
+  const B = built(S), rows = B.staging.filter(r => r.id === 'creature_bull' && (r.verb === 'run' || r.verb === 'charge'));
+  assert.ok(rows.length >= 2);
+  for (const r of rows) { const D = B.data.find(d => r.f >= d.frames[0] && r.f <= d.frames[1]), people = ['you', 'p1'].map(id => D.anim[id]?.[0]?.pos).filter(Boolean);
+    assert.ok(people.every(p => r.pts[1][1] <= p[1] - LANE.front + 1e-9), `${r.line} ${r.verb} ends in the lane`); }
+  assert.deepEqual(cameraFaults(B.data, B.staging).faults.filter(f => f.kind === 'lane'), []);
+  const r = rows.at(-1), i = B.data.findIndex(d => r.f >= d.frames[0] && r.f <= d.frames[1]), X = structuredClone(B.data), D = X[i], f = r.span[1];
+  const c = D.direct.find(e => e.at.f === f).cam.pos, m = r.pts[1];
+  D.anim.p1 = [{ f: 0, pos: [(c[0] + m[0]) / 2, (c[1] + m[1]) / 2] }];
+  assert.ok(cameraFaults(X, B.staging).faults.some(q => q.kind === 'lane'));
 });
