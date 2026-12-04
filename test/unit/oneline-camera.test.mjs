@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buildFilm, readFormat } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { coverKeys, coverFlight, cameraFaults, fit, paced, hookEnd, cutRate, COVER, FLY, FRONT, FIT } from '../../styles/stick-man/tools/run/oneline-camera.mjs';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
-import { run } from '../../kit/env.mjs';
+import { run, env } from '../../kit/env.mjs';
 import os from 'node:os';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -13,6 +13,7 @@ const PLACE = { name: 'village bullring', words: ['bullring'], time: 'day', dark
 const bulls = () => { const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/s3-world/bulls-r2-places.json'), 'utf8'));
   for (const p of S.places) p.set = { kind: 'built', slug: 'bullring', module: '/styles/stick-man/kit/sets/places/bullring.js', place: PLACE }; return S; };
 const wordsOf = S => S.lines.flatMap((l, k) => l.text.split(' ').map((w, i) => ({ line: l.id, i, word: w, t0: k * 5 + i * 0.25, t1: k * 5 + i * 0.25 + 0.2 })));
+const T = env().tools, noFfmpeg = !(T?.ffmpeg && T?.ffprobe) && 'needs ffmpeg (pixi run studio install)';
 const LAYERS = readRecipe('ricksclips').recipe.layers;
 const wordOf = (l, n) => l.text.split(' ')[n].replace(/[^A-Za-z']/g, '');
 const charged = () => { const S = bulls(), l = S.lines[4]; l.stage = [{ who: 'bull', verb: 'charge', target: 'lead', word: wordOf(l, 1) }]; S.lines[0].stage = [{ who: 'lead', verb: 'wave', target: 'left', word: wordOf(S.lines[0], 1) }]; return S; };
@@ -83,7 +84,7 @@ test('hookEnd: line 1\'s first sentence on the real take, against the format\'s 
   assert.equal(hookEnd([w(1, 'He'), w(6, 'tablecloth.')], 'L01', F.hook_seconds_max).ok, false);
 });
 
-test('cutRate: a hard cut at a place change is planned, one inside a place fails; over rick\'s bound a minute is flagged', () => {
+test('cutRate: a hard cut at a place change is planned, one inside a place fails; over rick\'s bound a minute is flagged', { skip: noFfmpeg }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cutrate-')), mp4 = path.join(dir, 'c.mp4');
   const seg = c => ['-f', 'lavfi', '-i', `color=c=${c}:s=96x160:d=2:r=30`];
   const r = run('ffmpeg', ['-v', 'error', '-y', ...seg('red'), ...seg('blue'), ...seg('green'), '-filter_complex', 'concat=n=3:v=1', '-pix_fmt', 'yuv420p', mp4], { capture: true });
@@ -101,4 +102,14 @@ test('cutRate: a hard cut at a place change is planned, one inside a place fails
 test('an act with no staged action and no base pose keeps its base list', () => {
   const D = { frames: [0, 30], anim: {}, make: {} };
   assert.deepEqual(coverFlight(D, [], { base: [] }), []);
+});
+
+test('overlapping actions: the stronger one (a run over a held-prop swing) holds the camera through its window', () => {
+  const D = { frames: [0, 120], anim: { you: [{ f: 0, pos: [0, -0.6] }] }, make: { creature_bull: { species: 'bull', keys: [{ f: 40, p: [2, 1], stop: true }, { f: 70, p: [-2, 1], stop: true }] } } };
+  const swing = { line: 'L01', id: 'you', who: 'lead', verb: 'wave', target: 'left', hold: 'tablecloth', f: 44, span: [34, 68] };
+  const run = { line: 'L01', id: 'creature_bull', who: 'bull', verb: 'run', target: 'left', f: 50, span: [46, 70], pts: [[2, 1], [-2, 1]] };
+  const base = Array.from({ length: 121 }, (_, f) => ({ at: { f }, cam: { pos: [0, -4, 1.4], aim: [0, 0, 1.1], lens: 28 } }));
+  const R = coverKeys(D, run), out = coverFlight(D, [swing, run], { base }), at = f => out.find(e => e.at.f === f).cam;
+  for (const k of R) assert.ok(Math.hypot(...at(k.f).pos.map((v, i) => v - k.pos[i])) < 1e-6, `the run's key at f${k.f} is flown`);
+  assert.ok(at(R[0].f).pos[2] === COVER.run.z);
 });

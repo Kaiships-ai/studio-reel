@@ -9,7 +9,7 @@ export const RICK_CUTS_PER_MIN = [0.92, 1.07];
 export const COVER = {
   walk: { z: 1.0, lens: 26, aimZ: 1.0, back: 3.4, lead: 10 },
   charge: { z: 0.32, lens: 24, aimZ: 0.8, back: 2.4, side: 0.35, settle: 0.15, lead: 6 },
-  run: { z: 1.6, lens: 26, aimZ: 0.9, back: 3.2, lead: 6 },
+  run: { z: 0.9, lens: 24, aimZ: 0.8, back: 2.6, lead: 6 },
   prop: { z: 1.2, lens: 28, aimZ: 0.8, back: 2.8, reach: 0.9, lead: 8 },
   act: { z: 1.3, lens: 28, aimZ: 1.0, back: 3.4, lead: 8 },
   pull: { back: 1.2, up: 0.5, after: 18, lens: -2 },
@@ -101,7 +101,12 @@ export function paced(keys, F1) {
  *  act opens on the strongest action of its first line (its first key moved to the act's first frame) */
 export function coverFlight(D, rows, { base, hook = null }) {
   const [F0, F1] = D.frames, mine = rows.filter(r => r.f >= F0 && r.f <= F1 && !r.skipped);
-  const acts = mine.map(r => ({ r, ks: coverKeys(D, r).filter(k => k.f >= F0 && k.f <= F1) })).filter(a => a.ks.length);
+  const all = mine.map(r => ({ r, ks: coverKeys(D, r).filter(k => k.f >= F0 && k.f <= F1) })).filter(a => a.ks.length);
+  const power = a => STRENGTH[kindOf(a.r)] ?? 1, span = a => [a.ks[0].f - FLY.gap, a.ks.at(-1).f + FLY.gap], acts = [];
+  for (const a of [...all].sort((p, q) => power(q) - power(p))) {
+    const kept = a.ks.filter(k => !acts.some(o => { const [x, y] = span(o); return k.f >= x && k.f <= y; }));
+    if (kept.length) acts.push({ r: a.r, ks: kept });
+  }
   let keys = acts.flatMap(a => a.ks), from = F0;
   if (hook) {
     const first = acts.filter(a => a.r.line === hook).sort((p, q) => (STRENGTH[kindOf(q.r)] ?? 1) - (STRENGTH[kindOf(p.r)] ?? 1))[0];
