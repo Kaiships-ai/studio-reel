@@ -236,6 +236,11 @@ test('a kept set row counts only through its kept request log: a record without 
   rebind(L => ({ ...L, requests: [...L.requests, 'http://203.0.113.9/sand'] }));
   rebind(L => ({ ...L, requests: [...L.requests, L.requests[0].replace(/\/styles.*/, '/styles/stick-man/assets/props/street/bench-b.glb')] }));
   mutate(path.join(dir, 'verdict.json'), K => ({ ...K, checks: K.checks.map(c => c.name === 'licence' ? { ...c, value: { ...c.value, props: [] } } : c) }), () => assert.equal(passed({ ...v2, sha256: sha256(path.join(dir, 'verdict.json')) }), null, 'a licence row that does not list the bench'));
+  mutate(log, L => ({ ...L, requests: [...L.requests, L.requests[0].replace(/\/styles.*/, '/styles/stick-man/assets/props/kitchen-home/wicker-basket-2.glb')] }), () => {
+    const props = [...V.checks.find(c => c.name === 'licence').value.props, { name: 'kitchen-home/wicker-basket-2', licence: 'CC0', author: null }];
+    const K = { ...V, requests: { ...V.requests, sha256: sha256(log) }, checks: V.checks.map(c => c.name === 'licence' ? { ...c, value: { ...c.value, props } } : c) };
+    mutate(path.join(dir, 'verdict.json'), () => K, () => assert.equal(passed({ ...v2, sha256: sha256(path.join(dir, 'verdict.json')) })?.id, v2.id, 'a kept set with a Poly Haven prop ("CC0") still counts'));
+  });
   assert.equal(passed({ ...v2, sha256: sha256(path.join(dir, 'verdict.json')) })?.id, v2.id, 'restored');
 });
 
