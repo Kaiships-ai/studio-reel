@@ -288,6 +288,14 @@ export const PIECES = {
   hubcap(p) { p.cyl([0, 0, 0.015], 0.16, 0.03, 'steel', { seg: 14 }); p.cyl([0, 0, 0.03], 0.05, 0.02, 'greyD', { seg: 10 }); },
   patch(p, { w = 1.4, d = 0.9 } = {}) { p.box([-w / 2, -d / 2, 0.003], [w / 2, d / 2, 0.008], [0.16, 0.18, 0.28], { ink: false }); for (let i = 0; i < 3; i++) p.box([-w / 2 + i * 0.4, -0.02, 0.008], [-w / 2 + i * 0.4 + 0.5, 0.02, 0.01], 'black', { ink: false }); },
   net(p) { p.box([-0.8, -0.02, 0], [0.8, 0.02, 1.2], [0.4, 0.5, 0.45], { ink: false }); for (const x of [-0.8, 0.8]) p.cyl([x, 0, 0.7], 0.04, 1.4, 'woodD'); },
+  bale(p, { x = 0, z = 0 } = {}) { p.box([x - 0.45, -0.24, z], [x + 0.45, 0.24, z + 0.45], [0.89, 0.72, 0.35]);
+    for (const s of [-0.22, 0.22]) p.box([x + s - 0.01, -0.245, z], [x + s + 0.01, 0.245, z + 0.455], [0.45, 0.3, 0.16], { ink: false }); },
+  bales(p) { PIECES.bale(p, { x: -0.47 }); PIECES.bale(p, { x: 0.47 }); PIECES.bale(p, { x: 0.05, z: 0.45 }); },
+  'water-bucket'(p) { p.cyl([0, 0, 0.16], 0.13, 0.32, 'wood', { r2: 0.17 }); for (const z of [0.06, 0.26]) p.cyl([0, 0, z], 0.152 + 0.012 * (z > 0.1), 0.03, 'greyD');
+    p.cyl([0, 0, 0.3], 0.155, 0.01, [0.35, 0.6, 0.85], { ink: false }); },
+  flag(p) { p.cyl([0, 0, 1.6], 0.03, 3.2, 'white', { r2: 0.025, seg: 8 });
+    for (let i = 0; i < 8; i++) { const x = 0.04 + i * 0.15, y = 0.08 * (x / 1.2) * Math.sin(x * 4.5);
+      for (const [z0, z1, c] of [[2.35, 2.55, 'red'], [2.55, 2.95, 'yellow'], [2.95, 3.15, 'red']]) p.box([x, y - 0.006, z0], [x + 0.15, y + 0.006, z1], c, { ink: false }); } },
 };
 
 // a kit piece as a bare group (no scene, no registry): props and effects reuse the pieces (kit/fx/physfx.js `fall`)

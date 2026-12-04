@@ -5,6 +5,7 @@
 //   with no model login runs the film from that file: oneline.mjs keeps a crew that holds)
 import { ROLE_NAMES, ROLE_ABOUT, ROLES } from '#kit/templates/pantry.js';
 import { propNames } from '#kit/props/catalog.js';
+import { belongsTo } from '#kit/templates/dressing.js';
 import { project } from '../gates/lib/pictures.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -59,11 +60,15 @@ export function crewFaults(p, crew, rows, acts = []) {
   return E;
 }
 
+/** the dressing a place may be given: its set's (stations/places.mjs resolvePlace) when the place has one, else its era's */
+export const placeRows = (p, era, cards) => { const rows = dressRows(era, cards); if (!p.set) return rows;
+  const ok = belongsTo({ world: p.set.world, words: p.set.place?.words, what: p.what }); return rows.filter(r => ok.has(r.id)); };
+
 export const CREW_MODEL = 'sonnet';
 /** never throws: a place with no crew that holds gets no crowd and no dress, and is named in `skipped` */
 export function pickCrew(plan, ask, eras, { cards = loadCards(), cache = null } = {}) {
   const actsOf = p => (plan.lines || []).filter(l => l.world === p.id).flatMap(l => (l.stage || []).filter(s => s?.who === 'crowd').map(s => `${s.verb}s on "${s.word}"`));
-  const rowsOf = p => dressRows(eras[p.id], cards), need = plan.places.filter(p => crewFaults(p, p.crew, rowsOf(p), actsOf(p)).length);
+  const rowsOf = p => placeRows(p, eras[p.id], cards), need = plan.places.filter(p => crewFaults(p, p.crew, rowsOf(p), actsOf(p)).length);
   if (!need.length) return { asked: 0 };
   const P = crewPrompt(need, rowsOf, actsOf), crewIn = (got, p) => got.get(p.id) && { jobs: got.get(p.id).jobs, dress: got.get(p.id).dress };
   const read = reply => {
