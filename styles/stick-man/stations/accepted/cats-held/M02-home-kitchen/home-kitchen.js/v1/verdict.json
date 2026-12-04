@@ -1,0 +1,218 @@
+{
+ "v": 2,
+ "id": "accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1",
+ "state": "PASS",
+ "film": "cats-held",
+ "sheet": "M02-home-kitchen",
+ "specCopy": {
+  "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/spec.json",
+  "sha256": "41077f63bc23ab1320199beed5356527b25c94c35d6b055e1ac43f05113d7407"
+ },
+ "asset": {
+  "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/asset/home-kitchen.js",
+  "sha256": "07be5a5728f2630037e1699288a97f711fb47672977f4363efdc3e93edb3a59c",
+  "set": "home-kitchen"
+ },
+ "source": {
+  "file": "styles/stick-man/kit/sets/places/home-kitchen.js",
+  "sha256": "07be5a5728f2630037e1699288a97f711fb47672977f4363efdc3e93edb3a59c"
+ },
+ "styleFrame": {
+  "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/frame.jpg",
+  "sha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b"
+ },
+ "dailies": [
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/dailies/close.jpg",
+   "sha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/dailies/still-1.jpg",
+   "sha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/dailies/still-2.jpg",
+   "sha256": "fb17ed38f0ad186131b9b353990cf3809fa4538baccaaa8acad80967dab6b92c"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/dailies/still-3.jpg",
+   "sha256": "926a41a491b46f80dca57d53d47474aa9c2aaec1b92af61781581bea00890c18"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/dailies/strip.jpg",
+   "sha256": "54d7430c7fde21e4ca8b1a3ef92b5c327f8475ea729cb3a6aa76991a7866c8a4"
+  }
+ ],
+ "doctor": null,
+ "requests": {
+  "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/requests.json",
+  "sha256": "18801b13bb0f7cfae5573927d662a6d0dd4622eb17f3a0702d737b3c0645587a"
+ },
+ "refs": [
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/refs/kitchen_m.jpg",
+   "sha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/refs/kitchen_m.jpg",
+   "sha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940"
+  },
+  {
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/refs/kitchen_m.jpg",
+   "sha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940"
+  }
+ ],
+ "gltf": null,
+ "checks": [
+  {
+   "name": "licence",
+   "state": "PASS",
+   "value": {
+    "licence": "own",
+    "sha256": "07be5a5728f2630037e1699288a97f711fb47672977f4363efdc3e93edb3a59c",
+    "source": "styles/stick-man/kit/sets/places/home-kitchen.js",
+    "author": null,
+    "props": [
+     {
+      "name": "kitchen-home/kettle",
+      "licence": "CC0 1.0",
+      "author": "MilkAndBanana"
+     },
+     {
+      "name": "kitchen-home/sauce-pan",
+      "licence": "CC0 1.0",
+      "author": "MilkAndBanana"
+     },
+     {
+      "name": "kitchen-home/chair",
+      "licence": "CC0 1.0",
+      "author": "Quaternius"
+     },
+     {
+      "name": "kitchen-home/radio",
+      "licence": "CC0 1.0",
+      "author": "Quaternius"
+     },
+     {
+      "name": "office/houseplant",
+      "licence": "CC0 1.0",
+      "author": "Quaternius"
+     }
+    ],
+    "from": "measured: 6 requests while the set was built alone (setdailies.mjs probeSet), and its text (places.mjs setFaults)"
+   },
+   "want": [
+    "CC0 1.0",
+    "own"
+   ]
+  },
+  {
+   "name": "height",
+   "state": "N/A",
+   "value": null,
+   "want": "a set need has no real height; its scale is judged in the style frame"
+  },
+  {
+   "name": "budget",
+   "state": "N/A",
+   "value": null,
+   "want": "a set has no load budget"
+  },
+  {
+   "name": "styleFrame",
+   "state": "PASS",
+   "value": {
+    "file": "films/cats-held/stations/dailies/set-home-kitchen/still-1.jpg",
+    "w": 720,
+    "h": 1280
+   },
+   "want": "a PNG or JPEG picture"
+  },
+  {
+   "name": "dailies",
+   "state": "PASS",
+   "value": "5 stills",
+   "want": "stills of the asset in a shot"
+  },
+  {
+   "name": "object",
+   "state": "PASS",
+   "value": {
+    "reads": 3,
+    "questions": {
+     "object": "PASS",
+     "colour": "PASS",
+     "pattern": "PASS",
+     "size": "PASS",
+     "era": "PASS"
+    },
+    "advisory": []
+   },
+   "want": "each question by majority of distinct judges; on colour, size, era a \"no\" majority fails and no majority either way is unmeasured; object and pattern are recorded, advisory"
+  }
+ ],
+ "reads": [
+  {
+   "judge": "sonnet:4adfcc43-c846-409c-b9be-bf1e938ba836",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a kitchen interior: a long run of green base cabinets with a countertop, white upper cabinets, a shelf with jars, a window, a curtained doorway, a small white bin and a wooden floor. R is a small home kitchen with cabinets, shelves of jars, a curtained doorway and a white bin. Same kind of thing.",
+    "colour": "Walls are cream/beige, the floor is warm brown wood, the base cabinets are green and the upper cabinets are off-white. These match the palette's #e8d9b5 cream, #8a5a3c brown, #4f7a6b green and #f2f0e6 off-white.",
+    "pattern": "The main features from R are present: cabinetry with a counter, wall shelves with spice jars, a curtained doorway and a white trash bin. The stove, fridge and cluttered look are missing, but the 2-3 defining features are there.",
+    "size": "In W the stick figure is 1.75 m tall and the room looks like a real kitchen scale: the counter reaches about the figure's waist, and the upper cabinets and doorway have plausible heights. The room is wide and open, a bit larger than the cramped kitchen in R but within the range of a home kitchen.",
+    "era": "The cabinets, tiled backsplash, pendant lamp, window and wooden floor show nothing anachronistic. They fit a modern home."
+   },
+   "refSha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940",
+   "frameSha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b",
+   "wideSha256": "54d7430c7fde21e4ca8b1a3ef92b5c327f8475ea729cb3a6aa76991a7866c8a4"
+  },
+  {
+   "judge": "sonnet:19b4d957-a6f6-43dd-9c0f-0208057c8dd4",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a kitchen interior: a long run of green lower cabinets with a countertop, cream upper cabinets, wall shelves with jars, a window, a hanging lamp, a curtained doorway, a small white bin and a wooden floor. It reads clearly as a home kitchen like R.",
+    "colour": "Walls and upper cabinets are cream/beige (#e8d9b5, #f2f0e6 family), the floor is warm reddish-brown wood (#8a5a3c family), and the lower cabinets are green (#4f7a6b family). These match the palette.",
+    "pattern": "R's main features are the cabinets and counter, shelves with spice jars, the curtained doorway, a white bin and a wooden floor. X has cabinets and counter, shelves with colored jars, the curtained doorway with the white bin beside it, and a wooden floor. The fridge and stove are absent, but the key features are present in simplified form.",
+    "size": "In W the stick figure (about 1.75 m) is dwarfed by the room. The counter reaches roughly the figure's waist and the upper cabinets sit well above its head. The room is spacious, with a large open floor in front of the counter. Proportions of counters and doors are realistic, but the open floor makes it noticeably larger than the cramped kitchen in R, though still plausible for a home kitchen.",
+    "era": "Nothing anachronistic: standard cabinets, counter, shelves, pendant lamp and window. It fits a modern home kitchen."
+   },
+   "refSha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940",
+   "frameSha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b",
+   "wideSha256": "54d7430c7fde21e4ca8b1a3ef92b5c327f8475ea729cb3a6aa76991a7866c8a4"
+  },
+  {
+   "judge": "sonnet:3a51bc1b-3e2e-4ac4-b40a-79c00d385d02",
+   "answers": {
+    "object": "yes",
+    "colour": "yes",
+    "pattern": "yes",
+    "size": "yes",
+    "era": "yes"
+   },
+   "evidence": {
+    "object": "X shows a kitchen interior: a long run of green lower cabinets with a countertop, cream upper cabinets, an open wall shelf with jars, a window, a pendant lamp, a trash bin and a curtained doorway on the left, all on a wood floor. R is a home kitchen with cabinets, shelves with spice jars, a curtained doorway, a white trash bin, a stove and a fridge. It is the same kind of thing.",
+    "colour": "The floor is warm brown wood (matches #8a5a3c), the upper cabinets and walls are cream/beige (#e8d9b5, #f2f0e6), and the lower cabinets are green (#4f7a6b). The ceiling is a strong amber/ochre, but it is lighting on the ceiling and not a main surface. The main colours fit the palette.",
+    "pattern": "R's main features are a counter with cabinets, wall shelves with jars, a curtained doorway, a trash bin, and kitchen appliances (stove and fridge). X has the cabinets, counter, shelves with jars, the curtained doorway and the trash bin in matching positions. The stove and fridge are not visible, but the defining kitchen layout is present.",
+    "size": "In W, the stick figure (about 1.75 m) stands against counters that reach roughly its waist, which is realistic counter height of about 0.9 m. The upper cabinets sit at a plausible height and the room feels like a normal kitchen. The floor is very large and open, so the room looks somewhat bigger than a small kitchen, but the proportions of the furniture are right.",
+    "era": "The shaker-style cabinets, tile backsplash, pendant lamp, window and wood floor are timeless and modern. Nothing anachronistic is visible."
+   },
+   "refSha256": "1e69ce1905751dc5421d58fc5c5cbd0a984a9dd9b0db5b18208788ceebd1d940",
+   "frameSha256": "d06591b50db12b03d176a1cecadc8a8811171eac408db6eb70aa2acc124a156b",
+   "wideSha256": "54d7430c7fde21e4ca8b1a3ef92b5c327f8475ea729cb3a6aa76991a7866c8a4"
+  }
+ ],
+ "advisory": null,
+ "at": "2026-12-04T12:57:19.003Z"
+}

@@ -96,7 +96,7 @@ export function specOf(line, { filmDir, bible, storyboard, era }) {
   const refs = shots.flatMap(s => ['m', 'a', 'z'].map(k => (s.panels || []).find(p => p.endsWith(`_${k}.jpg`))).filter(Boolean)).map(p => {
     const inFilm = path.join(filmDir, 'refs', path.basename(p)); return path.relative(filmDir, fs.existsSync(inFilm) ? inFilm : path.resolve(filmDir, p)); });
   const pal = bible.palette.filter(p => p.shots.some(id => line.shots.includes(id)));
-  const S = sized(line), size = S ? sizeOf(line.name) : null;
+  const S = sized(line), size = S ? sizeOf(line.name) : null, photo = shots.length > 0 && shots.every(s => s.refKind === 'photo');
   const who = shots.flatMap(s => s.cast || []).map(c => c.split('(')[0].trim())[0] || 'an adult s2 figure, for scale';
   const look = (bible.place.match(/[^.]*\b(drawn|painting|ink)\b[^.]*\./gi) || []).map(s => s.trim());
   return {
@@ -114,7 +114,9 @@ export function specOf(line, { filmDir, bible, storyboard, era }) {
       // RIGHT OBJECT (blocks): a yes/no checklist after the evidence, never a 1-10 closeness to rick's painted frame, which
       // marked our 3D toon down for its style and flipped round its bar (PR #265). colourBox: [x, y, w, h] on refs[0]
       // where the asset's main colour shows, written by whoever reads the reference; without it the colour is the judges' only
-      object: { refs, judges: OBJECT_JUDGES, colourBox: null,
+      // colour: with a photo of any real place of the kind as the reference (the place step), the order's colours are the
+      // place's palette, so the judges answer colour against it; otherwise against the reference
+      object: { refs, judges: OBJECT_JUDGES, colourBox: null, colour: photo ? { from: 'palette', colours: [...new Set(pal.flatMap(p => p.colours))] } : { from: 'reference' },
         rule: `each question by majority of distinct judges; on ${BLOCKING.join(', ')} a "no" majority fails and no majority either way is unmeasured; ${QUESTIONS.filter(q => !BLOCKING.includes(q)).join(' and ')} are recorded, advisory` },
       // FITS THE LOOK (advisory until it agrees with Kai on a labelled set): pairwise against our own anchors, both orders.
       // Which questions block and how many look judges is code (judge.mjs BLOCKING, LOOK_JUDGES), never the sheet
@@ -139,6 +141,7 @@ export function validateSpec(s, filmDir) {
   if (!s.licence?.length || s.licence.some(l => !LICENCES.includes(l))) bad.push(`licence must be within ${LICENCES.join(', ')}`);
   if (!(s.acceptance?.object?.judges > 0) || !s.acceptance.object.refs?.length) bad.push('no right-object check against the reference');
   if (SIZED.has(s.cat) && !(s.budget?.tris > 0)) bad.push('no load budget');
+  if (s.acceptance?.object?.colour?.from === 'palette' && !s.acceptance.object.colour.colours?.length) bad.push('a photo reference and no palette to judge the colour against');
   return bad;
 }
 

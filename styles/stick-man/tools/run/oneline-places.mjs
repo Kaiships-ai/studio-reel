@@ -22,7 +22,7 @@ export function placesBible(plan) {
   return `# ${plan.title || 'oneline'}: world bible (the script's places)\n\n## One era\n${[...new Set(plan.places.map(p => p.era))].join('; ')}\n\n## One place\n${plan.places.map(p => `${p.id}: ${p.what}`).join('\n')}\n\n## One palette\n| Where | What | Colours | Reads |\n|---|---|---|---|\n${rows}\n`;
 }
 /** the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel */
-export const placesBoard = (plan, slug) => ({ film: slug, shots: plan.lines.map(l => ({ id: l.id, kind: 'shot', size: l.size || 'WS', set: plan.places.find(p => p.id === l.world).what, props: [], panels: [`refs/${l.world}_m.jpg`] })) });
+export const placesBoard = (plan, slug) => ({ film: slug, shots: plan.lines.map(l => ({ id: l.id, kind: 'shot', size: l.size || 'WS', set: plan.places.find(p => p.id === l.world).what, props: [], panels: [`refs/${l.world}_m.jpg`], refKind: 'photo' })) });
 
 /** the set maker's argv: no shell, no web, no settings or hooks of this machine; it reads only the repo, none of its .env files, and may write only
  *  its one file, `jailed`, inside its own folder (its cwd), which the place step then copies into the kit */
@@ -52,7 +52,7 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
   const bible = path.join(FILM, 'bible', 'WORLD.md'), board = path.join(FILM, 'stations', 'places-board.json');
   fs.writeFileSync(bible, placesBible(plan));
   fs.writeFileSync(board, JSON.stringify(placesBoard(plan, slug), null, 1) + '\n');
-  const O = await breakdown(FILM, { storyboard: board, bible, pantry: [] });
+  const O = await breakdown(FILM, { storyboard: board, bible, pantry: [], setsApart: true });
   const lineOf = p => O.missing.find(l => l.cat === 'set' && l.shots.some(s => plan.lines.find(x => x.id === s)?.world === p.id));
   const writeOrder = () => fs.writeFileSync(path.join(FILM, 'order.json'), JSON.stringify(O, null, 1));
   writeOrder();
@@ -80,7 +80,7 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
     const leftOnContract = fs.existsSync(file) && !PL.setFaults(file).length ? PL.readPlace(file) : null;
     const kept = !!leftOnContract && PL.placeFits(p, { id: rel(file), phrases: leftOnContract.words, time: leftOnContract.time, era: 'era' in leftOnContract ? PL.placeEra(leftOnContract.era) : null }).ok;
     const jail = path.join(FILM, 'stations', 'maker', s), jailed = path.join(jail, `${s}.js`);
-    const brief = `Make a SET for a script's place, not a prop: read ${path.join(ROOT, '.claude/skills/make-prop/SKILL.md')} (its section "A set for a place") and the kit code it names under ${ROOT}. Write only ./${s}.js in your folder (it becomes ${rel(file)}); you have no shell, so the place step checks it with ${ST}/places.mjs setFaults, renders it and runs station 5 after you. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${path.join(FILM, 'order.json')}; the reference photo of the real place is ${ref}. Cap ${cap} min. Never loosen a limit.`;
+    const brief = `Make a SET for a script's place, not a prop: read ${path.join(ROOT, '.claude/skills/make-prop/SKILL.md')} (its section "A set for a place") and the kit code it names under ${ROOT}. Write only ./${s}.js in your folder (it becomes ${rel(file)}); you have no shell, so the place step checks it with ${ST}/places.mjs setFaults, renders it and runs station 5 after you. Place: ${JSON.stringify({ id: p.id, what: p.what, era: p.era, palette: p.palette, time })}. Its order line is ${line.id} in ${path.join(FILM, 'order.json')}; the reference photo of the real place is ${ref}. Cap ${cap} min. Never loosen a limit. Write no comments in it: the repo's comment lint fails a set file that narrates its code.`;
     if (!kept) { fs.rmSync(jail, { recursive: true, force: true }); fs.mkdirSync(jail, { recursive: true }); }
     const m = kept ? { status: 0, stdout: '{}' } : spawnSync(claude, makerArgs(jailed, brief), { cwd: jail, encoding: 'utf8', timeout: cap * 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
     if (kept) r.reused = rel(file);

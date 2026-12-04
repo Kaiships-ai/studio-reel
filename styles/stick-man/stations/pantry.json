@@ -167,6 +167,26 @@
    "sha256": "7f9319bbd37627b435ec21597ef88981014825ccf14abcd302b527bb3cee0988",
    "file": "styles/stick-man/stations/accepted/dry-2/M03-arena-city-bullring/city-bullring.js/v1/asset/city-bullring.js",
    "import": "pending"
+  },
+  {
+   "id": "accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1",
+   "name": "a small home kitchen",
+   "cat": "set",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/verdict.json",
+   "sha256": "914a916a83335cc39bcacf25b24719c13d0ba041571ab471caa6a0c661035e12",
+   "file": "styles/stick-man/stations/accepted/cats-held/M02-home-kitchen/home-kitchen.js/v1/asset/home-kitchen.js",
+   "import": "pending"
+  },
+  {
+   "id": "accepted/cats-held/M03-home-study/home-study.js/v1",
+   "name": "a dim home study",
+   "cat": "set",
+   "era": "modern",
+   "accepted": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/verdict.json",
+   "sha256": "9e17fbaa34de437a5914dd6775f858fa55f46c038074100bcad608c89cd21bd6",
+   "file": "styles/stick-man/stations/accepted/cats-held/M03-home-study/home-study.js/v1/asset/home-study.js",
+   "import": "pending"
   }
  ]
 }

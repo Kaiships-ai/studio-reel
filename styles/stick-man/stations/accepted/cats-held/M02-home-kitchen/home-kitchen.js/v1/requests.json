@@ -1,0 +1,13 @@
+{
+ "origin": "http://127.0.0.1:55759",
+ "module": "/styles/stick-man/kit/sets/places/home-kitchen.js",
+ "sha256": "07be5a5728f2630037e1699288a97f711fb47672977f4363efdc3e93edb3a59c",
+ "requests": [
+  "http://127.0.0.1:55759/styles/stick-man/kit/sets/places/home-kitchen.js",
+  "http://127.0.0.1:55759/styles/stick-man/assets/props/kitchen-home/kettle.glb",
+  "http://127.0.0.1:55759/styles/stick-man/assets/props/kitchen-home/sauce-pan.glb",
+  "http://127.0.0.1:55759/styles/stick-man/assets/props/kitchen-home/chair.glb",
+  "http://127.0.0.1:55759/styles/stick-man/assets/props/kitchen-home/radio.glb",
+  "http://127.0.0.1:55759/styles/stick-man/assets/props/office/houseplant.glb"
+ ]
+}
