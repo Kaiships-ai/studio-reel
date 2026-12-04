@@ -112,4 +112,6 @@ test('overlapping actions: the stronger one (a run over a held-prop swing) holds
   const R = coverKeys(D, run), out = coverFlight(D, [swing, run], { base }), at = f => out.find(e => e.at.f === f).cam;
   for (const k of R) assert.ok(Math.hypot(...at(k.f).pos.map((v, i) => v - k.pos[i])) < 1e-6, `the run's key at f${k.f} is flown`);
   assert.ok(at(R[0].f).pos[2] === COVER.run.z);
+  const lead = [0, -0.6], bull = [2, 1], c = at(R[0].f).pos, u = (lead[1] - c[1]) / (bull[1] - c[1]);
+  assert.ok(Math.abs(c[0] + (bull[0] - c[0]) * u - lead[0]) > 0.5, 'the lead is not between the camera and the running bull');
 });

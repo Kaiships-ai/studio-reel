@@ -9,7 +9,7 @@ export const RICK_CUTS_PER_MIN = [0.92, 1.07];
 export const COVER = {
   walk: { z: 1.0, lens: 26, aimZ: 1.0, back: 3.4, lead: 10 },
   charge: { z: 0.32, lens: 24, aimZ: 0.8, back: 2.4, side: 0.35, settle: 0.15, lead: 6 },
-  run: { z: 0.9, lens: 24, aimZ: 0.8, back: 2.6, lead: 6 },
+  run: { z: 0.9, lens: 24, aimZ: 0.8, back: 2.6, side: 0.8, lead: 6 },
   prop: { z: 1.2, lens: 28, aimZ: 0.8, back: 2.8, reach: 0.9, lead: 8 },
   act: { z: 1.3, lens: 28, aimZ: 1.0, back: 3.4, lead: 8 },
   pull: { back: 1.2, up: 0.5, after: 18, lens: -2 },
@@ -80,6 +80,10 @@ export function coverKeys(D, r) {
     const side = r.target === 'left' ? -1 : r.target === 'right' ? 1 : 0, p = [me0[0] + side * K.reach, me0[1]], c = fit([me0, p], K);
     const view = [c.aim[0] - c.pos[0], c.aim[1] - c.pos[1]], L = Math.hypot(...view) || 1, P = COVER.pull;
     return [{ f: r.f, ...c }, { f: r.f + P.after, pos: [r3(c.pos[0] - view[0] / L * P.back), r3(c.pos[1] - view[1] / L * P.back), r3(c.pos[2] + P.up)], aim: c.aim, lens: c.lens + P.lens }];
+  }
+  if (k === 'run' && r.id !== 'you') {
+    const dx = (Math.sign(me0[0] - (lead?.[0] ?? 0)) || 1) * K.side;
+    return [{ f: f0, ...fit([me0, ...(tg ? [tg] : [])], K, dx) }, { f: f1, ...fit([me1, ...(tg ? [tg] : [])], K, dx) }];
   }
   const with0 = [me0, ...(tg ? [tg] : []), ...(lead && r.id !== 'you' ? [lead] : [])], with1 = [me1, ...(tg ? [tg] : []), ...(lead && r.id !== 'you' ? [lead] : [])];
   return [{ f: f0, ...fit(with0, K) }, { f: f1, ...fit(with1, K) }];
