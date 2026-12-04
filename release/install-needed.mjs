@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 
 export const TIERS = ['pro'];
-const HARNESS = /^(test\/(clean-install|tmv-smoke)\.mjs|\.github\/workflows\/install\.yml)$/;
+const HARNESS = /^(test\/clean-install\.mjs|\.github\/workflows\/install\.yml)$/;
 const DOC = /(\.md|(^|\/)LICENSE)$/;
 const unsure = e => ({ run: true, why: `${e.message}: test to be safe` });
 
@@ -25,12 +25,6 @@ export function zipEntries(buf) {
   }
   return out;
 }
-
-// The fps of the episode a Linux CI leg draws (no GPU, software WebGL): the smoke at 4, the full sample at 8, except
-// hand-draw at 4: its watercolor fill costs ~11 s a frame a worker, so 8 fps (~664 frames) ran past the 80 min timeout.
-// Every gate holds at 4 fps: G3a/G3b/G7 cut times land on a 0.25 s grid (limits 3.0 s, 4.5 s, 1.5 s), the G4/G4b
-// points move under 0.25 s inside cards of 3.4 s or more, and G1, G2, G5, G6, G8, G9 read the container, audio and beats.
-export const ciFps = ({ platform, full, style }) => platform !== 'linux' ? undefined : full && style !== 'handdraw' ? 8 : 4;
 
 export function tierNeeded(changed, before, after) {
   const list = fs => fs.slice(0, 8).join(', ') + (fs.length > 8 ? `, … (${fs.length})` : '');

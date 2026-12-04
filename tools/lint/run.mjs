@@ -10,8 +10,7 @@ import { ensureDeps } from './deps.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
 ensureDeps();
-// kit/check-reel/src are classic scripts that share globals across files, so a name "unused" in one file is used in another.
-const args = ['-c', join(here, '.oxlintrc.json'), '--ignore-pattern', 'kit/check-reel/src/**', '--deny-warnings',
+const args = ['-c', join(here, '.oxlintrc.json'), '--deny-warnings',
   'core', 'kit', 'release', 'test', 'tmv/episode', 'styles/stick-man'];
 const steps = [[join(here, 'node_modules/.bin/oxlint'), args], [process.execPath, [join(here, 'comments.mjs')]],
   [process.execPath, [join(here, 'slopscore.mjs'), '--ratchet']]];

@@ -82,6 +82,17 @@ export function repoLinks(files, blob, patterns) {
   return out;
 }
 
+const SECRET_KEYS = [/AIza[0-9A-Za-z_-]{35}/, /sk-ant-[0-9A-Za-z_-]{20,}/, /sk-(proj-)?[0-9A-Za-z]{32,}/, /sk_[0-9a-f]{48}/];
+export function secrets(files, blob) {
+  const out = [];
+  for (const f of files) {
+    if (/(^|\/)\.env$/.test(f)) out.push(`${f}: a .env file holds keys and never ships`);
+    const t = blob(f).toString('latin1');
+    for (const re of SECRET_KEYS) if (re.test(t)) out.push(`${f}: holds an API key (${re.source})`);
+  }
+  return out;
+}
+
 export function check(tier, files, blob, m) {
   const errors = [], warns = [], set = new Set(files);
   const skills = [...new Set(files.map(f => /^\.claude\/skills\/([^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
@@ -112,7 +123,7 @@ export function check(tier, files, blob, m) {
       }
     }
   }
-  errors.push(...missingFonts(files, blob), ...repoLinks(files, blob, m.identity));
+  errors.push(...missingFonts(files, blob), ...repoLinks(files, blob, m.identity), ...secrets(files, blob));
   return { errors, warns: [...new Set(warns)] };
 }
 

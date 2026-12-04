@@ -3,7 +3,7 @@
 //   pixi run studio doctor       read-only check, a few seconds: ✓/✗ per item, one fix line per ✗
 //   pixi run studio linux-deps   Linux only: the system libraries the headless browser needs (asks for your password)
 // `pixi run` itself installs node, python and ffmpeg from pixi.lock before this file runs.
-import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { env, run, ROOT, lockHash, installMarker } from './env.mjs';
@@ -77,55 +77,10 @@ async function install() {
   if (!r) return bad('browser', 'WebGL is not available', browserFix());
   ok('browser', `GPU: ${gpuName(r)}`);
 
-  if (!force && existsSync(installMarker()) && readFileSync(installMarker(), 'utf8').trim() === lockHash()) { ok('test render', 'passed before with these versions'); return done(); }
-  rmSync(installMarker(), { force: true });   // an old marker would make the test render itself refuse as "tool versions changed"
-  // The TMV kit has no check reel. The sample episode ships rendered (episodes/sample/sample.mp4), so the buyer sees it at
-  // once; the test render draws its first 2 seconds (about 20 s) to prove the browser, ffmpeg and the Python audio tools
-  // work, instead of the whole 44 s (4-5 minutes, the slowest part of the first install in P16's buyer run)
-  if (!existsSync(join(ROOT, 'kit', 'check-reel')) && existsSync(join(ROOT, 'episodes', 'sample', 'episode.json'))) {
-    const soft = /swiftshader|llvmpipe|software/i.test(r);
-    console.log('  … test render (the first 2 s of the sample episode: it checks the tools, about 20 seconds)');
-    const tmp = join(ROOT, 'episodes', 'sample', 'out', '_test'), mp4 = join(tmp, 'test.mp4');
-    rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
-    if (run('node', ['core/render/video.mjs', join(ROOT, 'episodes', 'sample'), '--size', '720x1280', '--fps', '10', '--seconds', '2', '--workers', '1', '--out', mp4]).status !== 0)
-      return bad('test render', 'the drawing step failed (message above)', 'pixi run studio doctor');
-    const pr = JSON.parse(run('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', mp4], { capture: true }).stdout || '{}');
-    const v = (pr.streams || []).find(s => s.codec_type === 'video');
-    if (!(v && v.width === 720 && v.height === 1280 && +v.nb_read_frames === 20))
-      return bad('test render', `unexpected result (${v ? `${v.width}x${v.height}, ${v.nb_read_frames} frames` : 'no video'})`, 'pixi run studio doctor');
-    if (run('python', ['-c', 'import numpy, scipy, soundfile, soxr, PIL']).status !== 0)
-      return bad('audio tools', 'the Python audio packages do not load (message above)', 'pixi install   then   pixi run studio install');
-    rmSync(tmp, { recursive: true, force: true });
-    ok('test render', `720x1280, 20 frames${soft ? '  (no GPU found: this machine renders slowly, a 40 s episode takes about an hour)' : ''}`);
-    if (!existsSync(join(ROOT, 'episodes', 'sample', 'sample.mp4'))) {   // only if the buyer deleted the shipped one
-      console.log('  … the sample episode is missing: rendering it again (2-5 minutes with a GPU)');
-      if (run('node', ['episode/make.mjs', 'episodes/sample', 'render', 'check', ...(soft ? ['--fps', '8'] : [])]).status !== 0) return bad('sample episode', 'it did not render (message above)', 'pixi run studio doctor');
-    }
-    ok('sample episode', 'episodes/sample/sample.mp4');
-    writeFileSync(installMarker(), lockHash());
-    return done();
-  }
-  const tmp = join(ROOT, 'films', '_studio-check');
-  rmSync(tmp, { recursive: true, force: true }); mkdirSync(join(ROOT, 'films'), { recursive: true });
-  cpSync(join(ROOT, 'kit', 'check-reel'), tmp, { recursive: true });
-  console.log('  … test render (5 s at 4 frames a second: it checks the tools, not the motion)');
-  const video = join(tmp, 'out', 'video.mp4'), mp4 = join(tmp, 'check.mp4');
-  mkdirSync(join(tmp, 'out'), { recursive: true });
-  if (run('node', ['core/render/video.mjs', tmp, '--size', '1080x1920', '--fps', '4', '--workers', String(Math.min(2, env().workers)), '--out', video]).status !== 0)
-    return bad('test render', 'the drawing step failed (message above)', 'pixi run studio doctor');
-  const { mux } = await import('../core/render/mux.mjs');
-  let m; try { m = mux({ video, audio: join(tmp, 'assets', 'reel-audio.wav'), out: mp4, fps: 30, grain: 0, color: 'bt709' }); }
-  catch (e) { return bad('test render', e.message, 'pixi run studio doctor'); }
-  const pr = JSON.parse(run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', mp4], { capture: true }).stdout || '{}');
-  const v = (pr.streams || []).find(s => s.codec_type === 'video'), a = (pr.streams || []).find(s => s.codec_type === 'audio');
-  if (!(v && v.width === 1080 && v.height === 1920 && a && Math.abs(+pr.format.duration - 5.1) < 0.2 && Math.abs(m.I + 14) <= 1))
-    return bad('test render', `unexpected result (${v ? v.width + 'x' + v.height : 'no video'}, ${a ? 'audio' : 'no audio'}, ${pr.format?.duration} s, ${m.I} LUFS)`, 'pixi run studio doctor');
-  ok('test render', `1080x1920, ${(+pr.format.duration).toFixed(1)} s, sound ${m.I} LUFS`);
-  rmSync(tmp, { recursive: true, force: true });
   writeFileSync(installMarker(), lockHash());
   return done();
 }
-const NEXT = () => existsSync(join(ROOT, 'kit', 'check-reel')) ? '/make-reel <your topic>' : 'open episodes/sample/sample.mp4';
+const NEXT = () => '/make-reel-stick-man <your topic>';
 function done() { console.log(`\nReady. Next: ${NEXT()}`); return true; }
 
 async function doctor() {
@@ -140,7 +95,7 @@ async function doctor() {
     catch (e) { good = bad('browser', `it does not start (${String(e.message).split('\n')[0].slice(0, 120)})`, browserFix()); }
   }
   const marker = existsSync(installMarker()) ? readFileSync(installMarker(), 'utf8').trim() : '';
-  if (marker === lockHash()) ok('setup finished', 'test render passed with these versions');
+  if (marker === lockHash()) ok('setup finished', 'with these versions');
   else good = bad('setup finished', marker ? 'the tool versions changed (normal after an update)' : 'setup has not finished yet', 'pixi run studio install');
   console.log(good ? `\nAll good. Next: ${NEXT()}` : '\nFix the ✗ lines above, then run this check again.');
   return good;

@@ -30,8 +30,5 @@
     "../../kit/**/*.js",
     "../../kit/**/*.mjs",
     "../../release/**/*.mjs"
-  ],
-  "exclude": [
-    "../../kit/check-reel/**"
   ]
 }

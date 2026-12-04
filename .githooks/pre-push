@@ -3,8 +3,7 @@
 // and the golden look check of the heavy legs (test/look-check.mjs) when the push touches a path it reads.
 // Install once per clone: git config core.hooksPath .githooks      Skip once: git push --no-verify
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { noGitEnv, preflightEnv } from '../tools/run/git-env.mjs';
 
 const CI = {
@@ -15,18 +14,6 @@ const CI = {
   lint: 'node tools/lint/run.mjs',
 };
 const BASE = 'origin/main';
-
-// tmv/episode/make.mjs imports the buyer zip's layout (tmv/kit), so in this repo the script rules run from script.mjs directly.
-async function scriptRules(dir) {
-  const { shapeErrors, checkScript } = await import(join(root, 'tmv/episode/script.mjs'));
-  const read = f => JSON.parse(readFileSync(f, 'utf8')), series = join(dir, '..', 'series.json');
-  const e = { ...(existsSync(series) ? { cast: read(series).cast } : {}), ...read(join(dir, 'episode.json')) };
-  const shape = shapeErrors(e);
-  if (shape.length) return { ok: false, out: shape.join('\n') };
-  const lead = (e.cast || []).find(m => m.role !== 'rival' && m.place !== 'corner' && m.kind !== 'bot');
-  const found = checkScript(e, { lead: lead ? [lead.id, lead.name].filter(Boolean) : [] });
-  return { ok: !found.length, out: found.map(f => `${f.rule}${f.beat ? ` beat ${f.beat}` : ''}: ${f.got}  (fix: ${f.fix})`).join('\n') };
-}
 
 const root = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout.trim();
 process.chdir(root);
@@ -52,15 +39,13 @@ const steps = [
   ['typecheck', CI.typecheck],
   ['lint', CI.lint],
   ...(changed ? [['feature-map coverage', CI.coverage, changed.join('\n')]] : []),
-  ...(changed || []).filter(f => /^tmv\/episodes\/.+\/episode\.json$/.test(f)).map(f =>
-    [`script rules ${dirname(f)}`, null, null, () => scriptRules(dirname(f))]),
 ];
-if (!changed) console.log(`pre-push: ${BASE} not found locally, skipping the coverage and script checks (CI runs them)`);
+if (!changed) console.log(`pre-push: ${BASE} not found locally, skipping the coverage check (CI runs it)`);
 
 const t0 = Date.now();
-for (const [name, cmd, input, fn] of steps) {
-  const t = Date.now(), r = fn ? await fn() : exec(cmd, input, name === 'preflight' ? preflightEnv() : noGitEnv());   // only preflight sees the push's git -c config
+for (const [name, cmd, input] of steps) {
+  const t = Date.now(), r = exec(cmd, input, name === 'preflight' ? preflightEnv() : noGitEnv());   // only preflight sees the push's git -c config
   console.log(`${r.ok ? '✓' : '✗'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
-  if (!r.ok) { console.error(`\n${cmd ?? name}\n${r.out}\npre-push: blocked. Fix it, or push anyway with: git push --no-verify`); process.exit(1); }
+  if (!r.ok) { console.error(`\n${cmd}\n${r.out}\npre-push: blocked. Fix it, or push anyway with: git push --no-verify`); process.exit(1); }
 }
 console.log(`pre-push: all green in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
