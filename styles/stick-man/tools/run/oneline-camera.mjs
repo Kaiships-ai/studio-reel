@@ -81,7 +81,7 @@ export function coverKeys(D, r) {
     const view = [c.aim[0] - c.pos[0], c.aim[1] - c.pos[1]], L = Math.hypot(...view) || 1, P = COVER.pull;
     return [{ f: r.f, ...c }, { f: r.f + P.after, pos: [r3(c.pos[0] - view[0] / L * P.back), r3(c.pos[1] - view[1] / L * P.back), r3(c.pos[2] + P.up)], aim: c.aim, lens: c.lens + P.lens }];
   }
-  if (k === 'run' && r.id !== 'you') {
+  if (k === 'run' && r.id.startsWith('creature_')) {
     const dx = (Math.sign(me0[0] - (lead?.[0] ?? 0)) || 1) * K.side;
     return [{ f: f0, ...fit([me0, ...(tg ? [tg] : [])], K, dx) }, { f: f1, ...fit([me1, ...(tg ? [tg] : [])], K, dx) }];
   }
