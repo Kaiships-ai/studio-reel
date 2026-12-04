@@ -138,13 +138,15 @@ export function resolve(need, pantry, era, filmSrc, { film = null, cards = null,
 // sets; each other cat alone) share a thing when they share an anchor word: a core word that names two or more of the
 // class's lines. Of a line's anchors the first in the name wins ('castle wall' is a castle, 'brazier bowl' a brazier),
 // a place word last ('wall torch' is a torch). Wardrobe, cast, FX and look lines never merge (a topknot cap is not a
-// plumed cap). The merged line keeps every name, shot and detail, and the worst status.
+// plumed cap). The merged line keeps every name, shot and detail, and the worst status. setsApart: each set line stays
+// its own (the place step: the script's places are distinct places by id, and 'a small home kitchen' and 'a dim home
+// study' share the word home, not the room)
 const CLASS = { prop: 'object', handprop: 'object', light: 'object', set: 'set', fx: 'fx' };
 const PLACE_WORD = new Set(['wall', 'side', 'ground', 'floor', 'top', 'end', 'room', 'body', 'foreground']);
 const ANCHOR_ALIAS = { crenellation: 'castle', battlement: 'castle', flame: 'fire' };
 const RANK = { missing: 0, blocked: 1, unproven: 2 }, CAT_RANK = { handprop: 0, prop: 1, light: 2 };
-export function mergeLines(lines) {
-  const cls = l => CLASS[l.cat] || `${l.cat}:${l.key}`, wordsOf = l => core(l.key).map(w => ANCHOR_ALIAS[w] || w);
+export function mergeLines(lines, { setsApart = false } = {}) {
+  const cls = l => (setsApart && l.cat === 'set' ? null : CLASS[l.cat]) || `${l.cat}:${l.key}`, wordsOf = l => core(l.key).map(w => ANCHOR_ALIAS[w] || w);
   const uses = new Map();
   for (const l of lines) for (const w of new Set(wordsOf(l))) { const k = `${cls(l)}:${w}`; uses.set(k, (uses.get(k) || 0) + 1); }
   const groups = new Map();
@@ -163,7 +165,7 @@ export function mergeLines(lines) {
   });
 }
 
-export async function breakdown(filmDir, { storyboard, bible, pantry, cards } = {}) {
+export async function breakdown(filmDir, { storyboard, bible, pantry, cards, setsApart = false } = {}) {
   const sbf = storyboard || path.join(filmDir, 'storyboard.json');
   let SB; try { SB = readJson(sbf); } catch (e) { throw new Error(`the storyboard ${path.relative(ROOT, sbf)} cannot be read: ${e.message.split('\n')[0]}`); }
   if (!SB || typeof SB !== 'object') throw new Error(`the storyboard ${path.relative(ROOT, sbf)} is not an object`);
@@ -181,7 +183,7 @@ export async function breakdown(filmDir, { storyboard, bible, pantry, cards } = 
     L.shots.push(s.id); L.detail = [...new Set([...L.detail, ...n.detail])]; L.hero ||= n.hero; if (n.who) L.who = n.who; lines.set(k, L);
   }
   const head = l => core(l.key).pop();
-  const missing = mergeLines([...lines.values()]).sort((a, b) => b.shots.length - a.shots.length || a.key.localeCompare(b.key)).map((l, i) => ({
+  const missing = mergeLines([...lines.values()], { setsApart }).sort((a, b) => b.shots.length - a.shots.length || a.key.localeCompare(b.key)).map((l, i) => ({
     id: `M${String(i + 1).padStart(2, '0')}-${slug(l.key)}`, ...l,
     standIn: head(l) && new RegExp(`\\b${head(l)}\\b`, 'i').test(codeOf(filmSrc)) ? 'the film builds its own (not in the pantry)' : null }));
   const counts = { shots: shots.length, needs: shots.reduce((t, s) => t + s.needs.length, 0) };

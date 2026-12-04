@@ -21,8 +21,9 @@ export function placesBible(plan) {
   const rows = plan.places.map(p => `| ${p.id} (${at(p)}) | ${p.what} | ${p.palette.join(' ')} | the script's palette |`).join('\n');
   return `# ${plan.title || 'oneline'}: world bible (the script's places)\n\n## One era\n${[...new Set(plan.places.map(p => p.era))].join('; ')}\n\n## One place\n${plan.places.map(p => `${p.id}: ${p.what}`).join('\n')}\n\n## One palette\n| Where | What | Colours | Reads |\n|---|---|---|---|\n${rows}\n`;
 }
-/** the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel */
-export const placesBoard = (plan, slug) => ({ film: slug, shots: plan.lines.map(l => ({ id: l.id, kind: 'shot', size: l.size || 'WS', set: plan.places.find(p => p.id === l.world).what, props: [], panels: [`refs/${l.world}_m.jpg`] })) });
+/** the order sheet's storyboard: one shot a line, its set the line's place, the place's reference photo its panel. The panel
+ *  is a photo of any real place of that kind (refKind 'photo'), so its colours are not the order: the place's palette is */
+export const placesBoard = (plan, slug) => ({ film: slug, shots: plan.lines.map(l => ({ id: l.id, kind: 'shot', size: l.size || 'WS', set: plan.places.find(p => p.id === l.world).what, props: [], panels: [`refs/${l.world}_m.jpg`], refKind: 'photo' })) });
 
 /** the set maker's argv: no shell, no web, no settings or hooks of this machine; it reads only the repo, none of its .env files, and may write only
  *  its one file, `jailed`, inside its own folder (its cwd), which the place step then copies into the kit */
@@ -52,7 +53,7 @@ export async function runPlaces({ FILM, slug, plan, LOG, save, refs = null, cap 
   const bible = path.join(FILM, 'bible', 'WORLD.md'), board = path.join(FILM, 'stations', 'places-board.json');
   fs.writeFileSync(bible, placesBible(plan));
   fs.writeFileSync(board, JSON.stringify(placesBoard(plan, slug), null, 1) + '\n');
-  const O = await breakdown(FILM, { storyboard: board, bible, pantry: [] });
+  const O = await breakdown(FILM, { storyboard: board, bible, pantry: [], setsApart: true });
   const lineOf = p => O.missing.find(l => l.cat === 'set' && l.shots.some(s => plan.lines.find(x => x.id === s)?.world === p.id));
   const writeOrder = () => fs.writeFileSync(path.join(FILM, 'order.json'), JSON.stringify(O, null, 1));
   writeOrder();

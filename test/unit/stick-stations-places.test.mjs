@@ -11,6 +11,8 @@ import { sha256 } from '../../styles/stick-man/stations/lib.mjs';
 import { readBible, eraOf, breakdown } from '../../styles/stick-man/stations/breakdown.mjs';
 import { LOOKS } from '../../styles/stick-man/looks/ricksclips.js';
 import { loadScript } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
+import { specOf, validateSpec } from '../../styles/stick-man/stations/spec.mjs';
+import { objectPrompt } from '../../styles/stick-man/stations/judge.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FX = path.join(ROOT, 'test/fixtures/s3-world');
@@ -36,6 +38,47 @@ test('the bulls script\'s bible says bullring, its era is modern, and the order 
   const O = await breakdown(dir, { storyboard: board, bible, pantry: [] }), sets = O.missing.filter(l => l.cat === 'set');
   assert.ok(sets.length >= 1 && sets.every(l => /bullring/.test(l.name) && l.status === 'missing'), JSON.stringify(sets.map(l => [l.name, l.status])));
   assert.deepEqual(sets.flatMap(l => l.shots).sort(), S.lines.map(l => l.id));
+});
+
+// the held-out cats script (b2, 04/12): its kitchen and its study share the word home
+const CATS = {
+  title: 'Why Cats Knock Things Off Tables',
+  places: [
+    { id: 'kitchen', what: 'a small home kitchen, wooden table and tiled floor', era: 'present day, early morning', palette: ['#d8c3a5', '#8a5a44', '#f2e9dc', '#5b7b8c'] },
+    { id: 'vet-clinic', what: 'a bright vet clinic, steel counter and plastic chairs', era: 'present day, midday', palette: ['#e8f1f2', '#7aa6b8', '#2f5d7a', '#c9d6d9'] },
+    { id: 'study', what: 'a dim home study, wooden desk and bookshelf', era: 'present day, late night', palette: ['#2b2118', '#6b4a2f', '#c8963e', '#1a1a2e'] }],
+  lines: [['L01', 'kitchen'], ['L02', 'kitchen'], ['L03', 'vet-clinic'], ['L04', 'study'], ['L05', 'study']].map(([id, world]) => ({ id, world })),
+};
+async function catsOrder(setsApart) {
+  const dir = tmp(), bible = path.join(dir, 'WORLD.md'), board = path.join(dir, 'board.json'), SB = placesBoard(CATS, 'cats');
+  fs.writeFileSync(bible, placesBible(CATS)); fs.writeFileSync(board, JSON.stringify(SB));
+  fs.mkdirSync(path.join(dir, 'refs')); for (const p of CATS.places) fs.writeFileSync(path.join(dir, 'refs', `${p.id}_m.jpg`), 'jpg');
+  const O = await breakdown(dir, { storyboard: board, bible, pantry: [], setsApart });
+  return { dir, SB, O, B: readBible(bible), sets: O.missing.filter(l => l.cat === 'set') };
+}
+
+test('the place step orders one set line a place: the home kitchen and the home study are two sets, each with its own shots', async () => {
+  const { sets } = await catsOrder(true);
+  assert.deepEqual(sets.map(l => l.shots).sort(), [['L01', 'L02'], ['L03'], ['L04', 'L05']]);
+  assert.ok(sets.find(l => l.shots.includes('L01')).names.every(n => /kitchen/.test(n)), 'the kitchen line names no study');
+  // control: merged by their shared word (main before this change), one line holds the kitchen and the study
+  const merged = (await catsOrder(false)).sets.find(l => l.shots.includes('L01'));
+  assert.deepEqual(merged.shots, ['L01', 'L02', 'L04', 'L05']);
+});
+
+test('a set judged on a photo of a real place takes its colour from the place\'s palette, never the photo; a film frame keeps the reference', async () => {
+  const { dir, SB, O, B, sets } = await catsOrder(true), kitchen = sets.find(l => l.shots.includes('L01'));
+  const S = specOf(kitchen, { filmDir: dir, bible: B, storyboard: SB, era: O.era });
+  assert.deepEqual(validateSpec(S, dir), []);
+  assert.deepEqual(S.acceptance.object.colour, { from: 'palette', colours: CATS.places[0].palette }, 'the kitchen\'s colours only');
+  const P = objectPrompt(S, { close: true });
+  assert.match(P, /#d8c3a5 #8a5a44 #f2e9dc #5b7b8c/); assert.match(P, /R's colours are not the order/); assert.doesNotMatch(P, /same colour family as/);
+  // control: the same line on a storyboard of film frames (no refKind) is judged against R, as every prop sheet is
+  const frames = { ...SB, shots: SB.shots.map(({ refKind, ...s }) => s) }, F = specOf(kitchen, { filmDir: dir, bible: B, storyboard: frames, era: O.era });
+  assert.deepEqual(F.acceptance.object.colour, { from: 'reference' });
+  assert.match(objectPrompt(F, { close: true }), /same colour family as the .* in R/);
+  // a photo with no palette to judge against is not a sheet
+  assert.match(validateSpec({ ...S, acceptance: { ...S.acceptance, object: { ...S.acceptance.object, colour: { from: 'palette', colours: [] } } } }, dir).join(), /no palette/);
 });
 
 test('gold set: a place stands in a kit world only when it names it, at its hour and era; every place one word away from a world builds', () => {
@@ -212,8 +255,10 @@ test('no era is written into the plan code: the era of a film is its script\'s',
 });
 
 // runPlaces with the set maker, the network, the pantry, the render and the stations replaced: no paid call, no render
-function placesRun({ places = ['ring-gate', 'ring-fence', 'plaza-de-toros'], maker = 'ok', accept = true, left = null } = {}) {
-  const S = BULLS(), dir = tmp(), FILM = path.join(dir, 'film'), sets = path.join(dir, 'sets'), calls = path.join(dir, 'calls.txt'), made = [];
+function placesRun({ places = ['ring-gate', 'ring-fence', 'plaza-de-toros'], maker = 'ok', accept = true, left = null, plan = null } = {}) {
+  const S = plan ? structuredClone(plan) : BULLS(), dir = tmp();
+  if (plan) places = S.places.map(p => p.id);
+  const FILM = path.join(dir, 'film'), sets = path.join(dir, 'sets'), calls = path.join(dir, 'calls.txt'), made = [];
   S.places = S.places.filter(p => places.includes(p.id)); S.lines = S.lines.filter(l => places.includes(l.world));
   fs.mkdirSync(sets, { recursive: true });
   if (left) fs.writeFileSync(path.join(sets, `${left.slug}.js`), SET.replace(JSON.stringify(PLACE), JSON.stringify({ ...PLACE, ...left.place })));
@@ -254,6 +299,13 @@ test('the place step builds a missing set, accepts it, reuses it for the next pl
   assert.deepEqual(R.rendered, [rows[0].set, rows[2].set]);
   assert.equal(rows[0].usd, 1.5);
   for (const p of R.S.places) assert.equal(p.set.kind, 'built', p.id);
+});
+
+test('the place step makes the cats kitchen and study apart: each its own order line, set and sheet', async () => {
+  const R = placesRun({ plan: CATS }), rows = await R.go();
+  assert.deepEqual(rows.map(r => [r.place, r.how, r.set]), [['kitchen', 'made', 'home-kitchen'], ['vet-clinic', 'made', 'vet-clinic'], ['study', 'made', 'home-study']]);
+  const O = JSON.parse(fs.readFileSync(path.join(R.FILM, 'order.json'), 'utf8'));
+  assert.deepEqual(O.missing.filter(l => l.cat === 'set').map(l => l.shots).sort(), [['L01', 'L02'], ['L03'], ['L04', 'L05']], 'one set line a place (control: catsOrder(false) merges the kitchen and the study)');
 });
 
 test('the place step stops with the reason: the maker fails, is not installed, or station 5 says no; nothing is made', async () => {
