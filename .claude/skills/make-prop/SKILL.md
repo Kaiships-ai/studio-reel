@@ -125,6 +125,9 @@ brief gives the place `{ id, what, era, palette, time }`, its order line and a r
 - **Done when**: `node styles/stick-man/stations/places.mjs check <id>` says PASS and
   `node styles/stick-man/tools/run/setdailies.mjs <id> --out <dir>` renders stills that read as the place beside the
   reference photo. The place step then runs the spec sheet and station 5 (`accept.mjs --set <id>`) itself.
+- **Called by the place step**: the maker runs locked (`makerArgs` in `oneline-places.mjs`): no shell, no web, its own folder
+  as its cwd, and it may write only `./<id>.js` there. The step copies that file to `kit/sets/places/<id>.js`, then runs
+  the check, the render and station 5 above for it.
 
 ## Never
 
