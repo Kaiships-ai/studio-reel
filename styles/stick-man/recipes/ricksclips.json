@@ -3,6 +3,6 @@
  "look": "ricksclips",
  "version": 1,
  "status": "candidate",
- "layers": ["light", "frame", "camera", "set", "world", "hero", "beat", "surface", "mood", "fill", "acting", "crowd", "dress", "stage"],
+ "layers": ["light", "frame", "camera", "set", "world", "hero", "beat", "surface", "mood", "fill", "acting", "crowd", "dress", "stage", "cover"],
  "world": "per-beat"
 }

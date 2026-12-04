@@ -259,3 +259,11 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   `COVER.share` of a face in front of it. A place naming one part of a place (`the fence of a bullring`) stands in a set that
   shows that part (`stations/places.mjs` `showsPart`, `PART_WORDS`): the gate facade keeps the bull gate, the arena takes the sand
   and the fence. Re-run the slice: `node tools/run/slicegate.mjs render --film films/<f> --sha <sha> --golden ~/.claude/orchestrate/dream-studio/b1/c.mp4`.
+- Cover layer (ricksclips recipe, `tools/run/oneline-camera.mjs`): one Catmull-Rom flight per act whose keys follow the staged
+  action (`COVER` by verb: a low lens on a charge, a track on a walk, close on a held-prop swing then back 1.2 m and up 0.5 m, a
+  dolly on a run, a crane over the hats and a pan across the crowd on its reaction), the base flight between actions, places
+  meeting on a plain cut (no whip); the film opens on line 1's strongest action. `cameraFaults` stops the run before render on a
+  jump inside an act, an actor or target out of frame on its word, the camera in a figure or at a head, or screen left/right
+  flipped; after render `cutRate` measures hard cuts a minute against `RICK_CUTS_PER_MIN`, and `hookEnd` line 1's first sentence
+  against the format's `hook_seconds_max`. The format's `caption_mode: word` shows one word at a time. Proof:
+  `test/unit/oneline-camera.test.mjs`, `tools/run/slicegate.mjs render` (the 10 s bulls slice against `b1/c.mp4`).

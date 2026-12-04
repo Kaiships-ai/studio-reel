@@ -116,7 +116,7 @@
   "rule": "eerie under the reveal; never upbeat on a dark punchline"
  },
  "hook": "Line 1's first sentence is the absurd action or claim, no intro (measured: at most hook_words_max words).",
- "caption": "One spoken phrase at a time, burnt in from the voice; no extra on-screen text.",
+ "caption": "One spoken word at a time, burnt in from the voice; no extra on-screen text.",
  "camera": "Eye level. The hook shows the absurd action itself; the trial goes close on the sensory objects; the reveal holds the result.",
  "ending": "Cut on the payoff or the dark twist: no call to action, no outro.",
  "beats": [
@@ -176,5 +176,6 @@
   ],
   "why": "Kai 02/12: about one minute, measured in seconds on the real take (voiceqa.mjs); words are only the estimate at voice.rate_wps; a warning, never a fault"
  },
- "hook_seconds_max": 5.07
+ "hook_seconds_max": 5.07,
+ "caption_mode": "word"
 }

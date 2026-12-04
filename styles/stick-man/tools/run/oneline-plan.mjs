@@ -20,6 +20,7 @@ import { personKey, pair, refused, shapeOf } from '#kit/cast/compat.js';
 import { expand } from '#kit/cast/wardrobe.js';
 import * as OW from '#kit/templates/oneworld.js';
 import { flyCam } from '#kit/camera/flight.js';
+import { coverFlight, coverKeep } from './oneline-camera.mjs';
 import { crowdSpots, crowdKeys, crowdCast, dressList } from './oneline-crowd.mjs';
 import { placeDressOf } from '#kit/templates/dressing.js';
 import { project, figureBox, boxShare, propSize } from '../gates/lib/pictures.mjs';
@@ -222,7 +223,7 @@ export function wordFrame(words, id, word, a, fps = 30) {
 /** plan + words -> { files: { 'reel.js': text, 'reel2.js'?: text }, storyboard, ambience, promises, data (each act as written) }. layers: the
  *  recipe's layers to use (light, frame, camera from looks/ricksclips.js, set from kit/templates/h2.js, ...); none = the plain street */
 const EST_F = 54, HOOK_F = [36];   // establish: a place's opening wide, 1.8 s (rick's square wide f450-505); hook: the hero close for 1.2 s, then the line's own views (3 views in 5 s)
-export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null } = {}) {   // join (world r2): how places meet, cut|d6|d12 (null: as before); dof: the lens blur on every shot, off|light|rick (null: as before)
+export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = null, one = false, link = null, join = null, dof = null, captions = null } = {}) {
   if (join && JOINS[join] == null) throw new Error(`--join: ${Object.keys(JOINS).join(', ')}`);
   if (dof && !DOFS[dof]) throw new Error(`--dof: ${Object.keys(DOFS).join(', ')}`);   // link: how one world's spots join (--link portal|city|mixed, kit/templates/oneworld.js LINKS); null: the hop over the city
   if (link && !OW.LINKS.includes(link)) throw new Error(`--link: ${OW.LINKS.join(', ')}`);   // pantry: a film's asset folder for the pantry layer (oneline.mjs --pantry)
@@ -334,7 +335,8 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const acts = [];
   for (const l of plan.lines) { const s = WL ? l.world : l.time; if (acts.at(-1)?.state !== s) acts.push({ state: s, lines: [], people: 0 }); acts.at(-1).lines.push(l.id); acts.at(-1).people = Math.max(acts.at(-1).people, HL ? Math.min(2, l.others || 0) : WL ? l.people || 0 : 0); if (RL && l.crowd === true && plan.cast.crowd !== 'none') acts.at(-1).crowd = true; }
   acts.forEach((A, i) => { A.frames = [LF[A.lines[0]][0], i + 1 < acts.length ? LF[acts[i + 1].lines[0]][0] - 1 : end]; });
-  const whips = AL && BL && !join ? whipCues(acts.slice(1).map(A => A.frames[0]), cueRows, fps) : new Map();
+  const CV = ST && T.has('cover') && T.has('camera') && !ONE;
+  const whips = AL && BL && !join && !CV ? whipCues(acts.slice(1).map(A => A.frames[0]), cueRows, fps) : new Map();
   // establish and hook layers (P1q r3): views put into the act's shot list (so the place layer's object at the lens, the dressing's
   // keep-out and the flight all see them): every place opens on a wide (EST_F frames, high, the whole set behind the lead) unless
   // its first view is already one (8 m or more from what it looks at); the hook opens the reel on a close of its hero
@@ -439,11 +441,14 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const actData = (A, i) => {
     const inA = x => x.f >= A.frames[0] && x.f <= A.frames[1], an = anim.filter(inA), first = an[0];
     return { title: `${slug} ${A.state}`, name: A.state, fps, glasses: false, style: 'kaiships', directDrift: 0.07, frames: A.frames,
-      show: [i ? (join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
+      show: [i ? (CV ? { from: A.frames[0], dissolve: 0 } : join ? { from: A.frames[0], dissolve: JOINS[join] } : BL ? { from: A.frames[0], whip: 8, dir: i % 2 ? -1 : 1, snap: true } : { from: A.frames[0], dissolve: WL ? 10 : 0 }) : { from: 0 }], set: WL ? `world-${A.state}` : `street-${A.state}`, setModule: WL ? '/styles/stick-man/kit/sets/worlds.js' : '/styles/stick-man/kit/sets/street.js', setOpts: setOpts(A),
       ...(PL && backdrop(A) ? { backdrop: backdrop(A) } : {}),
       lines: A.lines, cast: { you: { spec: sp('you', plan.lead), at: first.pos, yaw: 0, expr: 'neutral', focus: 'camera', lead: true }, ...worn(extras(A).cast) },
-      anim: swapped(withStage(A, { you: an, ...extras(A).anim }, extras(A).cast)), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...[whips.get(A.frames[0])].filter(Boolean)], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])), ...beastsOf(A), ...clothsOf(A) }, direct: cams(A) };
+      anim: swapped(withStage(A, { you: an, ...extras(A).anim }, extras(A).cast)), beats: [...actBeats.filter(q => A.lines.includes(q.line)), ...(AL ? talkOf(A) : []), ...[whips.get(A.frames[0])].filter(Boolean)], overlays: [], ...(AL ? { headMarks: 'bold', talkMix: 'viseme' } : {}), make: { world: { kind: 'ao_anim', prop: 'world' }, ...Object.assign({}, ...A.lines.map(x => fxMake[x])), ...beastsOf(A), ...clothsOf(A) }, direct: cams(A), ...(captions && !i ? { captions: { mode: captions } } : {}) };
   };
+  const coverData = (A, i) => { const D = actData(A, i); if (!CV) return D;
+    const direct = coverFlight(D, staged, { base: D.direct, hook: i ? null : plan.lines[0].id }), keep = coverKeep(direct);
+    return { ...D, direct, ...(D.setOpts?.dense ? { setOpts: { ...D.setOpts, dense: { ...D.setOpts.dense, keep: [...D.setOpts.dense.keep, ...keep] } } } : {}) }; };
   const worn = cast => WORN && cast.p1 ? { ...cast, p1: { ...cast.p1, spec: WORN } } : cast;
   const actAt = id => acts.findIndex(B => B.lines.includes(id)), holdOf = (A, who) => (heldBy[who] || []).filter(h => actAt(h.line) <= acts.indexOf(A)).at(-1);
   const holding = (A, out) => { for (const who of Object.keys(heldBy)) { const h = holdOf(A, who); if (h && out[who]?.length) { const ks = [...out[who]].sort((p, q) => p.f - q.f); ks[0] = { ...ks[0], props: h.props }; out[who] = ks; } } return out; };
@@ -525,7 +530,7 @@ export function buildFilm(plan, words, slug, fps = 30, layers = [], { pantry = n
   const look = A => PW[A.state]?.built ? `...${JSON.stringify(LOOK.LOOKS[PW[A.state].time])}` : `...LOOKS.${kitOf(A.state)}`, LOOKS_FROM = WL ? '/styles/stick-man/kit/templates/worlds.js' : T.has('light') ? '/styles/stick-man/looks/ricksclips.js' : '/styles/stick-man/kit/sets/street.js';
   // one world: the spot runs above (each built in its own frame) laid side by side along x, grouped into at most two acts, each
   // one flight through its spots with a flyCam hop (out of the spot, over the city, into the next) at every spot change
-  let OUT = acts, outData = actData;
+  let OUT = acts, outData = coverData;
   if (ONE) {
     const X = (link && link !== 'portal' ? OW.layoutCity : OW.layout)(acts.map(A => A.state)), xOf = id => X[acts.findIndex(A => A.lines.includes(id))], sh = (p, x) => p && [r2(p[0] + x), ...p.slice(1)];
     for (const q of promises) { const x = xOf(q.line); if (q.at) q.at = sh(q.at, x); if (q.src) q.src = q.src.map(s => sh(s, x)); }

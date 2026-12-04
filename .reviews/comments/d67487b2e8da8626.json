@@ -1,0 +1,53 @@
+{
+  "comments": "d67487b2e8da8626",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-r2a-camera",
+  "findings": [],
+  "keep": [
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "Coverage camera (cover layer): one continuous flight per act whose keys follow the staged action, and the checks on it.",
+      "why": "Module purpose: the cover layer is one continuous flight per act keyed to staged actions, plus its checks; no single symbol states that pairing."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "a camera in front (the -y side) that holds every point: centred on them, back far enough for the widest one",
+      "why": "Contract of exported fit (used by tests): the scene's front is the -y side, a convention the arithmetic does not name."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "the coverage keys of one staged action ({ f, pos, aim, lens }), [] when its actor is not in this act",
+      "why": "Return shape of exported coverKeys and its empty case when the actor is absent from the act; untyped."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "keys in frame order, no two closer than FLY.gap, none reached faster than FLY.vmax (a later key waits, or is dropped)",
+      "why": "Contract of exported paced: keys are delayed to respect FLY.gap and FLY.vmax and silently dropped past the act's last frame, which callers must expect."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "the act's flight: the base flight's poses every FLY.step frames outside the actions, a coverage key on each action; hook: the",
+      "why": "Contract of exported coverFlight: how base poses and coverage keys are merged."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "act opens on the strongest action of its first line (its first key moved to the act's first frame)",
+      "why": "Meaning of the hook option (a line id whose strongest action opens the act), which the parameter name does not carry."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "[x, y, r] spots the set dressing keeps clear of: the flight's path and the near part of its sight line",
+      "why": "Return shape of exported coverKeep (untyped [x, y, r] tuples) and what the spots are for: set dressing keeps clear of them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "hard cuts a minute on a render: { cuts, minutes, perMin, max, ok } (the cut gate's own scene score; max = RICK_CUTS_PER_MIN's",
+      "why": "Return shape of exported cutRate and that it reuses the cut gate's scene score rather than its own."
+    },
+    {
+      "file": "styles/stick-man/tools/run/oneline-camera.mjs",
+      "text": "upper bound over the film's minutes, rounded up so a film under a minute may hold one cut)",
+      "why": "Why max uses Math.ceil: a film under a minute may still hold one cut."
+    }
+  ]
+}
