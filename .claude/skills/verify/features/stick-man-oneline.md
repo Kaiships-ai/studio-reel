@@ -67,7 +67,7 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   past someone gives a "?" and a puzzled face; a flinch, climb or fall gives "!" and sweat; a crowd freeze gapes the crowd one face
   after the other and marks the other person; the lead who waves the hero an animal runs at grins (`e_proud`) on the swing, smirks
   after a pass and loses the act's fear marks and faces; the bull's pupils turn to its target (`gaze` on the creature,
-  `kit/cast/animals.js` `look`). Only s2 faces (`e_shock`, `e_scream`, `e_proud`, `e_smug`, `e_confused`). A puff that would cover
+  `kit/cast/animals.js` `look`). Only s2 faces (`e_shock`, `e_scream`, `e_proud`, `e_smug`, `e_confused`, and `happy` for the face back). A puff that would cover
   a face in the shot camera is left out (`coverFaults`). `emanataFaults` stops oneline before the render (`stopped: 'emanata'`):
   an effect whose line has no staged verb its rule names, a puff in front of a face, a fear mark or face on that lead; rows in
   `oneline.json` `emanata`. Layer off, the staged film is as before.

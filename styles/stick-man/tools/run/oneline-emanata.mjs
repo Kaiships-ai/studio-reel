@@ -65,10 +65,11 @@ export function actEmanata(D, rows) {
   const master = live.some(r => r.who === 'lead' && r.verb === 'wave') && animalMoves.some(r => MOVES.has(r.verb) && (!r.target || ['hero', 'left', 'right', 'lead'].includes(r.target))) ? 'you' : null;
   out.master = master;
   const row = (rule, r, extra) => out.rows.push({ rule, line: r.line, verb: r.verb, source: r.who, ...extra });
-  const face = (rule, r, who, f, expr) => { out.beats.push({ f, who, expr, exprSpeed: 'fast' }); row(rule, r, { who, f, expr }); };
-  const mark = (rule, r, who, f, kind) => { out.beats.push({ f, who, mark: [kind, MARK_HOLD[kind]], markFace: MARK_FACE[kind] }); row(rule, r, { who, f, mark: kind }); };
+  const inAct = f => Math.max(D.frames[0], Math.min(D.frames[1], f));
+  const face = (rule, r, who, f0, expr) => { const f = inAct(f0); out.beats.push({ f, who, expr, exprSpeed: 'fast' }); row(rule, r, { who, f, expr }); };
+  const mark = (rule, r, who, f0, kind) => { const f = inAct(f0); out.beats.push({ f, who, mark: [kind, MARK_HOLD[kind]], markFace: MARK_FACE[kind] }); row(rule, r, { who, f, mark: kind }); };
   const puffs = [];
-  const dust = (rule, r, f, at) => {
+  const dust = (rule, r, f0, at) => { const f = inAct(f0);
     if (puffs.some(q => Math.abs(q.f - f) < DUST_GAP_F && Math.hypot(q.at[0] - at[0], q.at[1] - at[1]) < 0.6)) return;
     const id = `dust_${r.line}_${puffs.length + 1}`;
     puffs.push({ f, at });
@@ -114,7 +115,7 @@ export function actEmanata(D, rows) {
   }
   if (master) (D.beats || []).forEach((b, i) => { if (b.who === master && ((b.mark && FEAR_MARKS.has(b.mark[0])) || (b.expr && FEAR_FACES.has(b.expr)))) out.drop.add(i); });
   const heldBy = new Set(live.filter(q => q.hold).map(q => q.id));
-  for (const r of animalMoves) {
+  for (const r of animalMoves.filter(q => D.make?.[q.id]?.keys?.length)) {
     const tgt = r.target === 'lead' ? 'you' : r.target === 'other' ? 'p1' : null, end = pathAt(D.make[r.id].keys, r.span[1]);
     const held = r.target === 'hero' && heldBy.has('you') && where(D, 'you', r.span[0]);
     const p = held ? [held[0] - HELD_AT[0], held[1] + HELD_AT[1]] : tgt && where(D, tgt, r.span[0]);
@@ -125,7 +126,7 @@ export function actEmanata(D, rows) {
 }
 export function addEmanata(D, rows, px = [9, 16]) {
   const E = actEmanata(D, rows), beats = (D.beats || []).filter((_, i) => !E.drop.has(i)), make = { ...D.make }, anim = { ...D.anim };
-  if (E.master) anim[E.master] = anim[E.master].map(k => k.expr && FEAR_FACES.has(k.expr) ? { ...k, expr: 'happy' } : k);
+  if (E.master && anim[E.master]) anim[E.master] = anim[E.master].map(k => k.expr && FEAR_FACES.has(k.expr) ? { ...k, expr: 'happy' } : k);
   const cover = coverFaults({ ...D, make: { ...D.make, ...E.make }, beats: [...beats, ...E.beats] }, px), hidden = new Set(cover.map(c => c.who));
   for (const [id, m] of Object.entries(E.make)) if (!hidden.has(id)) make[id] = m;
   for (const [id, keys] of Object.entries(E.gaze)) if (make[id]) make[id] = { ...make[id], gaze: keys };
@@ -159,11 +160,11 @@ export function emanataFaults(data, rows, staged) {
   const faults = [];
   for (const r of rows.filter(q => !q.dropped)) {
     if (!RULES[r.rule]) { faults.push({ ...r, fault: `no rule ${r.rule}` }); continue; }
-    if (!RULES[r.rule].verbs.includes(r.verb) || !staged.some(s => s.line === r.line && s.verb === r.verb && !s.skipped)) faults.push({ ...r, fault: `${r.rule} on ${r.line} with no staged ${RULES[r.rule].verbs.join('/')}` });
+    if (!RULES[r.rule].verbs.includes(r.verb) || !staged.some(s => s.line === r.line && s.verb === r.verb && s.who === r.source && !s.skipped)) faults.push({ ...r, fault: `${r.rule} on ${r.line} with no staged ${RULES[r.rule].verbs.join('/')}` });
   }
   for (const D of data) {
     for (const c of coverFaults(D)) faults.push(c);
-    if (!rows.some(r => r.rule === 'master' && r.f >= D.frames[0] && r.f <= D.frames[1])) continue;
+    if (!rows.some(r => r.rule === 'master' && D.lines?.includes(r.line))) continue;
     const fear = q => (q.mark && FEAR_MARKS.has(q.mark[0])) || (q.expr && FEAR_FACES.has(q.expr));
     for (const q of [...(D.beats || []).filter(b => b.who === 'you'), ...(D.anim?.you || [])]) if (fear(q))
       faults.push({ who: 'you', line: q.line, f: q.f, fault: `the lead leads the animal in ${D.name} but shows ${q.mark?.[0] ?? q.expr}` });

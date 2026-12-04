@@ -56,6 +56,14 @@ test('the gate: an effect on a line with no verb its rule names, a fear mark on 
   const A = B.data.findIndex(d => d.lines.includes('L05')), feared = structuredClone(B.data);
   feared[A].beats.push({ line: 'L05', on: 'charges', who: 'you', mark: ['sweat', 40], markFace: 10 });
   assert.match(JSON.stringify(emanataFaults(feared, rows, B.staging)), /the lead leads the animal .* but shows sweat/);
+  const other = rows.find(r => r.rule === 'dust_launch');
+  assert.match(JSON.stringify(emanataFaults(B.data, [...rows, { ...other, source: 'cow' }], B.staging)), /dust_launch on L05/, 'an effect from a mover the line does not stage fails');
+  const early = { fps: 30, frames: [100, 300], lines: ['L1'], direct: [], make: {}, cast: {}, anim: { you: [{ f: 100, pos: [0, -0.6] }] },
+    beats: [{ line: 'L1', on: 'x', who: 'you', mark: ['sweat', 40] }] };
+  const wave = [{ line: 'L1', who: 'lead', id: 'you', verb: 'wave', f: 102, span: [100, 130] }, { line: 'L1', who: 'bull', id: 'creature_bull', verb: 'run', target: 'left', f: 110, span: [110, 140] }];
+  const E = actEmanata(early, wave);
+  assert.ok(E.beats.every(b => b.f >= 100), 'a beat never lands before its act');
+  assert.match(JSON.stringify(emanataFaults([early], E.rows, wave)), /but shows sweat/, 'a wave in the act\'s first frames still makes the lead the one who leads');
   const D = { fps: 30, frames: [0, 60], direct: cams(61, 0.3), anim: { you: [{ f: 0, pos: [0, 0] }] }, cast: {},
     make: { puff: { ...DUST, at: [0, -4.2, 0.05], size: 0.35 } }, beats: [{ f: 10, who: 'puff', do: 'fire' }] };
   assert.equal(coverFaults(D)[0]?.face, 'you', 'a puff between the lens and the face covers it');
