@@ -13,7 +13,7 @@ import { proCheckout, proWorktrees } from './preflight.mjs';
 
 export const GROUPS = { gpu: { parallel: 2, timeout: 30 }, cpu: { parallel: 3, timeout: 60 }, light: { parallel: 2, timeout: 5 }, exclusive: { parallel: 1, timeout: 45 } };
 export const SLOTS = Object.entries(GROUPS).flatMap(([g, { parallel }]) => Array.from({ length: parallel }, (_, w) => `${g}-${w}`));
-const LINKS = ['films', 'node_modules', '.pixi', 'core/tts/kokoro-v1.0.onnx', 'core/tts/voices-v1.0.bin'], SELF = fileURLToPath(import.meta.url), GRACE_MS = 15000;
+const LINKS = ['films', 'node_modules', '.pixi', '.env', 'core/tts/kokoro-v1.0.onnx', 'core/tts/voices-v1.0.bin'], SELF = fileURLToPath(import.meta.url), GRACE_MS = 15000;
 const index = repo => join(repo, 'films/_jobs');
 export const jobDir = (repo, id) => join(index(repo), id);
 const load = (repo, id) => JSON.parse(readFileSync(join(jobDir(repo, id), 'job.json'), 'utf8'));
@@ -88,7 +88,7 @@ export function linkSlot(repo, slot) {
     if (!existsSync(join(repo, k))) { missing.push(k); continue; }
     mkdirSync(dirname(join(slot, k)), { recursive: true }); symlinkSync(join(repo, k), join(slot, k));
   }
-  return missing.filter(k => k.startsWith('core/tts/'));
+  return missing.filter(k => k === '.env' || k.startsWith('core/tts/'));
 }
 
 export function outcome(t) {
@@ -162,7 +162,8 @@ async function exec(repo, id) {
       if (!stopped) save(dir, { ...load(repo, id), go: true });
     }
     await resetSlot(slot, job.sha);
-    const noModel = linkSlot(repo, slot);
+    const missing = linkSlot(repo, slot), noModel = missing.filter(k => k !== '.env');
+    if (missing.includes('.env')) say('no .env in the checkout: the voice providers that need a key are skipped');
     if (noModel.length) say(`no Kokoro model in the checkout (${noModel.join(', ')}): the offline voice will fail`);
   } catch (e) {
     return finish(1, stopped ? `stopped during the slot reset: ${e.message}` : existsSync(slot) ? `slot ${slotName} reset failed, the job did not start: ${e.message}` : `slot ${slot} is missing (node tools/run/projob.mjs setup makes it)`);
