@@ -64,6 +64,9 @@ function collar() {
   });
 }
 
+export const capoteCloth = { w: 1.2, h: 0.95, sag: 0.05, folds: 0.03, materials: () => [
+  painted('bulls:capote-gold', () => silk('bulls:capote-gold-silk', GOLD, GOLD_DEEP, GOLD_LIT, 6211), { rough: 0.7, side: THREE.FrontSide, relief: 0.6 }),
+  painted('bulls:capote-pink', () => silk('bulls:capote-pink-silk', PINK, PINK_DEEP, PINK_LIT, 6217), { rough: 0.7, side: THREE.BackSide, relief: 0.6 })] };
 export function capote(g) {
   const gold = painted('bulls:capote-gold', () => silk('bulls:capote-gold-silk', GOLD, GOLD_DEEP, GOLD_LIT, 6211), { rough: 0.7, side: THREE.FrontSide, relief: 0.6 });
   const pink = painted('bulls:capote-pink', () => silk('bulls:capote-pink-silk', PINK, PINK_DEEP, PINK_LIT, 6217), { rough: 0.7, side: THREE.BackSide, relief: 0.6 });
