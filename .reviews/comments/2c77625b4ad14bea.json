@@ -1,0 +1,23 @@
+{
+ "comments": "2c77625b4ad14bea",
+ "by": "pstack:comment-sicko",
+ "session": "comment-sicko-2c77625b4ad14bea-b0-defaults",
+ "findings": [],
+ "keep": [
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "One line -> a draft stick-man reel (the format's size). The AI writes only the script and the shot list, in ONE model call (one",
+   "why": "The first line of the CLI's usage header, which is the tool's public contract. Updated to match the new default: [W, H] comes from F.size, else 270x480."
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "--format: the format file (formats/<name>.json; default ricksclips). --size 720x1280: the render size (9:16, at most",
+   "why": "Documents the CLI flags for callers. --format is now optional and defaults to ricksclips (A.format = 'ricksclips'). The 9:16, at most 720x1280 limit matches the check at line 267."
+  },
+  {
+   "file": "styles/stick-man/tools/run/oneline.mjs",
+   "text": "720x1280; default the format's `size`, else 270x480). Every generated file's hash goes in",
+   "why": "Documents the CLI default size. It matches F.size || [270, 480], and ricksclips.json now holds size [720, 1280]."
+  }
+ ]
+}

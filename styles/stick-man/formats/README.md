@@ -6,6 +6,7 @@ Formats: `what-if`, `listicle`, `explanation`, `myth-vs-fact`, `pov`. Adding a f
 | Field | What |
 |---|---|
 | `what` | the format in one sentence |
+| `size` | the render size `[w, h]` oneline uses when no `--size` is given (9:16, at most 720x1280; optional, else 270x480) |
 | `length` | `seconds`, `lines`, `words` as `[min, max]`; optional `approved_take` `{ voice_s, take, why }`: the voice's band in seconds (`secondsBand` in `oneline-plan.mjs`, the story reel's S1) runs from `seconds[0]` to the longer of `seconds[1]` and that take |
 | `voice` | `who`, `speaker` (the TTS voice), `style_prefix`; optional, for `oneline.mjs --voice-format`: `provider`, `model`, `voice_id`, `voice_name`, `settings`, `output_format`, `endpoint`, `rate_wps` (measured words/s), `fallback`, `direction` (`words` a delivery tag may use, `character_lines`, `mood_drop`, `asr_min_pct`: voice-director) |
 | `music` | `moods` the script may pick (`eerie`, `sad`, `upbeat`), `default`, `rule` |

@@ -20,6 +20,10 @@
    "why": "the voice of the take Kai approved for bulls-r2 (first word to last); the band reaches it when it runs past the longest reference"
   }
  },
+ "size": [
+  720,
+  1280
+ ],
  "sentence_words_max": 30,
  "voice": {
   "who": "nar",

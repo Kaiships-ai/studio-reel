@@ -1,11 +1,12 @@
-// One line -> a draft stick-man reel (270x480). The AI writes only the script and the shot list, in ONE model call (one
+// One line -> a draft stick-man reel (the format's size). The AI writes only the script and the shot list, in ONE model call (one
 // repair call at most); scripts do the rest: set, casting, blocking, cameras, timing, voice, music, mix, render, check.
 //   node styles/stick-man/tools/run/oneline.mjs "<line>" --format what-if [--out films/<slug>] [--plan <plan.json>] [--voice kokoro]
 // --script <script.json>: a script-director script instead of the model call (scriptdirector-check.mjs: the same validator, then
 // Kai's approval, script-approved.json beside it; --auto skips the approval, for the N-reel mode).
 // --plan: skip the model and build from a plan you have (a test, or a rerun of oneline.json's plan).
 // --stop script | storyreel: end after that stage (a plan to run elsewhere with --plan; a story reel to review).
-// --size 720x1280: the render size (9:16, at most 720x1280; default 270x480). Every generated file's hash goes in
+// --format: the format file (formats/<name>.json; default ricksclips). --size 720x1280: the render size (9:16, at most
+// 720x1280; default the format's `size`, else 270x480). Every generated file's hash goes in
 // oneline.json `generated`, so tools/review/scoreboard.mjs can count hand edits made after the run.
 // --voice kokoro: the offline voice (core/tts/tts.py) without trying the Gemini TTS first; it is also the fallback when that fails.
 // --recipe none: the bare street build instead of the format's recipe (recipes/<format>.json, recipe.mjs), which runs when no
@@ -57,8 +58,9 @@ import { sfxFaults, FLOOR_PER_MIN } from './oneline-sfx.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2), A = {}, pos = [];
 for (let i = 0; i < argv.length; i++) argv[i] === '--auto' || argv[i] === '--voice-format' ? (A[argv[i].slice(2)] = true) : argv[i].startsWith('--') ? (A[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
-const LINE = pos[0];
-if (!LINE || !A.format) { console.error('usage: oneline.mjs "<line>" --format <name> [--out films/<slug>] [--plan <plan.json>]'); process.exit(2); }
+const LINE = pos[0], DEFAULTS = [];
+if (!LINE) { console.error('usage: oneline.mjs "<line>" [--format <name>] [--out films/<slug>] [--plan <plan.json>]'); process.exit(2); }
+if (!A.format) { A.format = 'ricksclips'; DEFAULTS.push('format'); }
 const { format: F, error } = readFormat(A.format);
 const RC = resolveLook(A, A.format);
 if (RC.error) { console.error(RC.error); process.exit(2); }
@@ -72,13 +74,14 @@ if ('take' in A && !(A.take && /\.mp3$/i.test(A.take) && fs.existsSync(A.take)))
 if (A.stations != null && !['off', 'on', 'dry'].includes(A.stations)) { console.error('--stations off|on|dry (the asset stations before the build: oneline-stations.mjs)'); process.exit(2); }
 const STATIONS = A.stations === 'on' || A.stations === 'dry';
 if (WO.one && !(TPL.includes('camera') && (WO.worlds || WO.hero))) { console.error('--world one needs the camera layer and the world or hero layer'); process.exit(2); }   // world: a place per beat; hero: the named thing big, an insert on it, faces, people
-const [W, H] = (A.size || '270x480').split('x').map(Number);
 if (error) { console.error(error); process.exit(2); }
+if (!A.size) DEFAULTS.push('size');
+const [W, H] = A.size ? A.size.split('x').map(Number) : F.size || [270, 480];
 
 const base = (A.out ? path.basename(A.out) : LINE.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 6).join('-')) || 'oneline';
 let slug = base; for (let k = 2; fs.existsSync(path.join(ROOT, 'films', slug)); k++) slug = `${base}-${k}`;
 const FILM = path.join(ROOT, 'films', slug), rel = `films/${slug}`;
-const LOG = { line: LINE, format: A.format, film: rel, recipe: RC.recipe, template: TPL.length ? { name: RC.look, layers: TPL, ...(A.pantry ? { pantry: A.pantry } : {}), ...(WO.one ? { world: 'one' } : {}), ...(A.link ? { link: A.link } : {}), ...(A.join ? { join: A.join } : {}), ...(A.dof ? { dof: A.dof } : {}) } : null, size: [W, H], started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
+const LOG = { line: LINE, format: A.format, film: rel, recipe: RC.recipe, template: TPL.length ? { name: RC.look, layers: TPL, ...(A.pantry ? { pantry: A.pantry } : {}), ...(WO.one ? { world: 'one' } : {}), ...(A.link ? { link: A.link } : {}), ...(A.join ? { join: A.join } : {}), ...(A.dof ? { dof: A.dof } : {}) } : null, size: [W, H], ...(DEFAULTS.length ? { defaults: DEFAULTS } : {}), started: new Date().toISOString(), stages: {}, ai: { calls: [], tokens: 0, cost_usd: 0 } };
 const T0 = Date.now(), save = () => { LOG.total_s = +((Date.now() - T0) / 1000).toFixed(1); fs.writeFileSync(path.join(FILM, 'oneline.json'), JSON.stringify(LOG, null, 1) + '\n'); };
 function stage(name, fn) {
   const t = Date.now(); console.log(`[oneline] ${name} ...`);

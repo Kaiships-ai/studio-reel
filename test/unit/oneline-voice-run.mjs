@@ -72,12 +72,12 @@ function sandbox({ source, breakDirection, dotenv = true }) {
 }
 
 /** the run, and what its voice stage left: every file under vo/ and oneline.json without its clock */
-export function voiceRun({ source = fs.readFileSync(path.join(ROOT, RUN, 'oneline.mjs'), 'utf8'), args = [], gemini = 'ok', breakDirection = false, dotenv = true } = {}) {
+export function voiceRun({ source = fs.readFileSync(path.join(ROOT, RUN, 'oneline.mjs'), 'utf8'), args = [], gemini = 'ok', breakDirection = false, dotenv = true, formatArgs = ['--format', 'ricksclips'] } = {}) {
   const box = sandbox({ source, breakDirection, dotenv });
   try {
     const env = { ...process.env, FAKE_GEMINI: gemini, ELEVENLABS_API_KEY: '' };
     for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k];
-    const r = spawnSync(process.execPath, [path.join(box, RUN, 'oneline.mjs'), 'why bulls charge', '--format', 'ricksclips', '--out', 'films/bulls',
+    const r = spawnSync(process.execPath, [path.join(box, RUN, 'oneline.mjs'), 'why bulls charge', ...formatArgs, '--out', 'films/bulls',
       '--plan', path.join(box, 'scripts/bulls.json'), ...args], { cwd: box, encoding: 'utf8', timeout: 60000, env });
     const film = path.join(box, 'films/bulls'), vo = {};
     const walk = d => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else vo[path.relative(film, p)] = fs.readFileSync(p, 'utf8'); } };
