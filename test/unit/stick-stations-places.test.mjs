@@ -11,7 +11,7 @@ import { sha256 } from '../../styles/stick-man/stations/lib.mjs';
 import { readBible, eraOf, breakdown } from '../../styles/stick-man/stations/breakdown.mjs';
 import { LOOKS } from '../../styles/stick-man/looks/ricksclips.js';
 import { loadScript } from '../../styles/stick-man/tools/run/scriptdirector-check.mjs';
-import { specOf, validateSpec } from '../../styles/stick-man/stations/spec.mjs';
+import { specOf, validateSpec, licenceId } from '../../styles/stick-man/stations/spec.mjs';
 import { objectPrompt } from '../../styles/stick-man/stations/judge.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -213,6 +213,14 @@ test('station 5 gives a made set its own licence only from a request log of that
   assert.equal((await licence({ ...real, sha256: '0'.repeat(64) })).state, 'UNMEASURED', 'a log of another version');
   const out = await licence({ ...real, requests: [...real.requests, 'http://203.0.113.9/sand'] });
   assert.equal(out.state, 'FAIL'); assert.match(out.value.requests.join(), /203\.0\.113\.9/);
+  const haven = await licence({ ...real, requests: [...real.requests, `${O}/styles/stick-man/assets/props/kitchen-home/wicker-basket-2.glb`] });
+  assert.equal(haven.state, 'PASS', 'a Poly Haven prop, whose page states its CC0 1.0 as "CC0"');
+  assert.deepEqual(haven.value.props.map(p => [p.name, p.licence]), [['street/bench', 'CC0 1.0'], ['kitchen-home/wicker-basket-2', 'CC0']]);
+});
+
+test('a catalog licence reads as the sheet\'s: "CC0" is CC0 1.0, anything else stays itself', () => {
+  assert.equal(licenceId('CC0'), 'CC0 1.0');
+  for (const l of ['CC0 1.0', 'own', 'CC-BY 4.0', 'CC0 1.0 (other)', 'CC0-ish']) assert.equal(licenceId(l), l);
 });
 
 test('a kept set row counts only through its kept request log: a record without one (the old v1 shape) fails, the kept one passes, and a log of another sha, an uncovered request or a licence row without the bench each fail', () => {

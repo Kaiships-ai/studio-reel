@@ -82,6 +82,7 @@ export const BUDGET_FILE = path.join(KIT, 'tools/gates/props.limits.json');
 const L = readJson(BUDGET_FILE);
 export const BUDGET = Object.freeze({ tris: L.propTris, fileKB: L.fileBytes / 1024 });
 export const LICENCES = ['CC0 1.0', 'own'];
+export const licenceId = l => l === 'CC0' ? 'CC0 1.0' : l;
 export const SIZED = new Set(['prop', 'handprop']);
 const sized = l => SIZED.has(l.cat) && !(core(l.name).some(w => BACKDROP.has(w)) && !sizeOf(l.name));
 

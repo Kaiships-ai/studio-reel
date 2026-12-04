@@ -26,7 +26,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { createHash } fr
 import { ROOT, KIT, readJson, sha256, imageSize } from './lib.mjs';
 import { ADDED, STORE, acceptedId, countReads } from './pantry.mjs';
 export { STORE };
-import { validateSpec, SIZED } from './spec.mjs';
+import { validateSpec, SIZED, licenceId } from './spec.mjs';
 import { askObject, objectVerdict, colourCheck, askPair, lookVerdict, pairOutcome, sizeCheck } from './judge.mjs';
 import { setFile, setFaults, requestFaults } from './places.mjs';
 
@@ -134,7 +134,7 @@ export async function accept(specFile, o = {}) {
     : there ? licenceOf(asset, assetSha) : null;
   if (B?.G && B.outside) add('licence', 'UNMEASURED', { maps: B.outside, why: 'a map not drawn on a kit canvas' }, 'a code-built prop paints its own maps');
   else if (row?.requests) add('licence', 'FAIL', row, 'the set loads only three, its own kit modules and licensed catalog props');
-  else if (row?.props?.some(p => !spec.licence.includes(p.licence))) add('licence', 'FAIL', row, spec.licence);
+  else if (row?.props?.some(p => !spec.licence.includes(licenceId(p.licence)))) add('licence', 'FAIL', row, spec.licence);
   else if (row?.conflict) add('licence', 'FAIL', row, 'one licence per asset');
   else if (row?.licence && o.licence && o.licence !== row.licence) add('licence', 'FAIL', { flag: o.licence, row }, 'the flag agrees with the recorded row');
   else if (!row?.licence) add('licence', 'UNMEASURED', row?.unbound || (o.licence ? { flag: o.licence, why: 'a flag is not a record' } : null), 'a LICENSES.json row with the file\'s sha256');
