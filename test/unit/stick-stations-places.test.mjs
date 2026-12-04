@@ -40,7 +40,7 @@ test('the bulls script\'s bible says bullring, its era is modern, and the order 
   assert.deepEqual(sets.flatMap(l => l.shots).sort(), S.lines.map(l => l.id));
 });
 
-// the held-out cats script (b2, 04/12): its kitchen and its study share the word home
+// a cats script: its kitchen and its study share the word home
 const CATS = {
   title: 'Why Cats Knock Things Off Tables',
   places: [
@@ -61,7 +61,7 @@ test('the place step orders one set line a place: the home kitchen and the home 
   const { sets } = await catsOrder(true);
   assert.deepEqual(sets.map(l => l.shots).sort(), [['L01', 'L02'], ['L03'], ['L04', 'L05']]);
   assert.ok(sets.find(l => l.shots.includes('L01')).names.every(n => /kitchen/.test(n)), 'the kitchen line names no study');
-  // control: merged by their shared word (main before this change), one line holds the kitchen and the study
+  // control: without setsApart one line holds the kitchen and the study
   const merged = (await catsOrder(false)).sets.find(l => l.shots.includes('L01'));
   assert.deepEqual(merged.shots, ['L01', 'L02', 'L04', 'L05']);
 });
