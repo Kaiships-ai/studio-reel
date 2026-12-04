@@ -39,6 +39,7 @@ const HUMAN = {
 };
 export const ANIMAL_GO = { charge: 'charge', run: 'run', walk: 'walk', wave: null, point: null, climb: null, throw: null, fall: null, flinch: null, freeze: null, laugh: null };
 export const WEAR = { farmer: { spec: 'FARMER', about: 'straw hat, denim bib, red kerchief' }, police: { spec: 'OFFICER', about: 'police cap and tie' }, scientist: { spec: 'WARREN', about: 'grey hair, glasses, tie' } };
+export const HELD_AT = [0.7, 0.1];
 export const STAGE_MAX = 5, HERO_NEAR = 1.8, HOLD_MAX = { 1: 0.7, 2: 1.6 };
 export const PACE_F = { Move_Walk_Fwd_Loop: 1.4 / 30, Move_Run_Fwd_Loop: 3.5 / 30 };
 export const SIDE_X = 1.15, SIDE_Y = 0.6, HOME = [2.2, 1.6], SHORT = 0.9, CLOSE = 0.4, PAST = 1.0, MIN_MOVE_F = 10;
@@ -114,16 +115,17 @@ export function spotOf(t, { at, other, hero, beasts }) {
 }
 
 export function blockLine(l, frames, [a, b], ctx) {
-  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
+  const { at, other, hero, beasts, crowd = false, fps = 30, heroName = null, heroSize = null, heroHeld = false } = ctx, rows = [], keys = {}, points = [at], near = [], held = [];
   let lead = at.slice(), moved = null;
   const put = (id, k) => (keys[id] ||= []).push(k);
   (l.stage || []).forEach((s, i) => {
     const f = Math.max(a + 2, Math.min(b - 6, frames[i])), row = { line: l.id, who: s.who, verb: s.verb, ...(s.target ? { target: s.target } : {}), word: s.word, f };
-    let tgt = s.target ? spotOf(s.target, { at: s.target === 'lead' ? lead : at, other, hero, beasts }) : null;
+    const through = s.target === 'hero' && heroHeld;
+    let tgt = through ? [r2(lead[0] - HELD_AT[0]), r2(lead[1] + HELD_AT[1])] : s.target ? spotOf(s.target, { at: s.target === 'lead' ? lead : at, other, hero, beasts }) : null;
     if (ANIMALS[s.who]) {
       const A = ANIMALS[s.who], go = ANIMAL_GO[s.verb], me = beasts[s.who] ||= { pos: [r2(at[0] + HOME[0]), r2(at[1] + HOME[1])], keys: [], charge: [] };
       const from = me.pos, to0 = tgt || spotOf('right', { at, other, hero, beasts }), d = Math.hypot(to0[0] - from[0], to0[1] - from[1]);
-      const stop = go === 'walk' && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? [r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(to0[1] - (to0[1] - from[1]) * stop / d)] : from;
+      const stop = (go === 'walk' || through) && tgt && !SIDES.includes(s.target) ? -Math.min(PAST, d) : tgt && !SIDES.includes(s.target) ? Math.min((go === 'charge' ? CLOSE : SHORT) + A.len * (go === 'charge' ? 0.25 : 0.5), d * 0.8) : 0, to = d > 1e-3 ? [r2(to0[0] - (to0[0] - from[0]) * stop / d), r2(to0[1] - (to0[1] - from[1]) * stop / d)] : from;
       const n = Math.max(MIN_MOVE_F, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / A.speed[go] * fps)), f0 = Math.max(a, f - 4), f1 = Math.min(b + 30, f0 + n);
       if (!me.keys.length || me.keys.at(-1).f < f0 - 1) me.keys.push({ f: f0 - 1, p: from, stop: true });
       me.keys.push({ f: f0, p: from }, { f: f1, p: to, stop: true });
@@ -139,7 +141,7 @@ export function blockLine(l, frames, [a, b], ctx) {
     if (s.with === 'hero' && heroName && me) {
       const two = s.hands === 2, big = Math.max(...(heroSize || [0]));
       if (big > HOLD_MAX[two ? 2 : 1]) row.hold_skipped = `${heroName} is ${big} m, over ${HOLD_MAX[two ? 2 : 1]} m for ${two ? 'two hands' : 'one hand'}`;
-      else { props = { [two ? 'B' : 'R']: heldKind(heroName) }; row.hold = heroName; held.push({ name: heroName, who: id }); }
+      else { props = { [two ? 'B' : 'R']: heldKind(heroName) }; row.hold = heroName; held.push({ name: heroName, who: id, props }); }
     }
     const f0 = Math.max(a, f - H.lead), k = { f: f0, clip: H.clip, body: 'adult', takeover: 6, ...(H.expr ? { expr: H.expr } : {}), ...(H.snap ? { ease: 'snap' } : {}) };
     if (me) {

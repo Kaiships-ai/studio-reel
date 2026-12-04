@@ -157,6 +157,8 @@ test('a stage view is kept clear: the fill keeps out of its sight line and it ge
   assert.ok(sight.length >= 3, 'points along the stage camera\'s line to its aim');
   const plain = buildFilm(structuredClone(bulls()), words, 'b', 30, LAYERS);
   assert.ok((plain.data.find(d => d.lines.includes(l.id)).setOpts.dense?.keep || []).filter(k => k[2] === SIGHT.r).length < sight.length);
+});
+
 test('key poses per verb: anticipation before the word against the move, the overshoot past the settle, follow-through after; a one-hand set lets the arms go after it', async () => {
   const { poseKeys, POSE_SETS } = await import('../../styles/stick-man/tools/run/oneline-poses.mjs');
   const reach = k => Math.max(...['armL', 'armR'].map(a => Math.abs(k[a]?.ik?.[0] ?? 0)));
@@ -198,4 +200,19 @@ test('a held prop is gripped at its middle, a flat one (a cloth, a banner) by it
   const box = (x, y, z) => new THREE.Box3(new THREE.Vector3(-x / 2, 0, -z / 2), new THREE.Vector3(x / 2, y, z / 2));
   assert.deepEqual(gripOf(box(0.4, 0.4, 0.4)).toArray().map(v => +v.toFixed(3)), [0, 0.2, 0]);
   assert.deepEqual(gripOf(box(1.4, 1.47, 0.2)).toArray().map(v => +v.toFixed(3)), [0, +(1.47 - TOP_IN).toFixed(3), 0]);
+});
+
+test('a hero held anywhere in a place is in the holder\'s hands from the act\'s start, off the floor for every line there, and a charge at it goes through it', () => {
+  const S = bulls(), [l4, l5] = [S.lines[3], S.lines[4]];
+  assert.equal(l4.world, l5.world);
+  l4.hero = l5.hero = 'misc/cardboard-boxes';
+  l4.stage = [{ who: 'bull', verb: 'charge', target: 'hero', word: wordOf(l4, 1) }];
+  l5.stage = [{ who: 'lead', verb: 'wave', target: 'left', word: wordOf(l5, 1), with: 'hero', hands: 2 }];
+  const B = buildFilm(structuredClone(S), wordsOf(S), 'b', 30, LAYERS), A = B.data.find(d => d.lines.includes(l4.id));
+  assert.ok(A.lines.includes(l5.id));
+  const you = [...A.anim.you].sort((p, q) => p.f - q.f);
+  assert.equal(you[0].props?.B, 'pantry_misc_cardboard_boxes', 'held from the first key of the act');
+  assert.ok(!(A.setOpts.heroes || []).some(h => h[0] === 'misc/cardboard-boxes'), 'not on the floor in either line');
+  const bull = A.make.creature_bull.keys, lead = you[0].pos, end = bull.at(-1).p;
+  assert.ok(end[0] < lead[0] - 0.7, `the charge carries past the held prop: ends at ${end} from a lead at ${lead}`);
 });
