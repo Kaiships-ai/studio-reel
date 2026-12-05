@@ -61,3 +61,45 @@ test('end to end in a temp repo: a broken source fails its picked test, docs run
     } finally { console.log = saved.log; if (saved.ctx !== undefined) process.env.NODE_TEST_CONTEXT = saved.ctx; }
   } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
 });
+
+test('heavy end to end in a temp repo: guards keep the CI seconds, times sets them, a leg runs its pick, a new read fails stale', () => {
+  const hookEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('GIT_')));
+  for (const k of Object.keys(hookEnv)) delete process.env[k];
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'tier-heavy-')));
+  const CHILD_ENV = { ...process.env, CI: '', GITHUB_OUTPUT: '' };
+  delete CHILD_ENV.NODE_TEST_CONTEXT;
+  const put = (f, s) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), s); };
+  const git = (...a) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: dir, encoding: 'utf8' });
+  const tier = (input, ...a) => { try { return { code: 0, out: execFileSync(process.execPath, ['--input-type=module', '-e', `const { main } = await import(${JSON.stringify(join(ROOT, 'test/tier.mjs'))}); process.exitCode = await main(${JSON.stringify(a)}, ${JSON.stringify(dir)});`], { cwd: dir, encoding: 'utf8', env: CHILD_ENV, input }) }; } catch (e) { return { code: e.status, out: `${e.stdout}${e.stderr}` }; } };
+  const entry = () => JSON.parse(readFileSync(join(dir, 'test/heavy.json'), 'utf8'))['test/unit/h.test.mjs'];
+  try {
+    put('srca/a.mjs', 'export const x = 1;\n');
+    put('srcb/b.json', '{"y": 2}\n');
+    put('test/unit/h.test.mjs', "// tier: heavy\nimport test from 'node:test'; import assert from 'node:assert'; import { x } from '../../srca/a.mjs';\ntest('h', () => assert.equal(x, 1));\n");
+    put('test/heavy.json', JSON.stringify({ 'test/unit/h.test.mjs': { ci: 40, guards: ['srca/a.mjs'] } }));
+    git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'base');
+
+    let r = tier('', 'guards');
+    assert.equal(r.code, 0, r.out);
+    assert.equal(entry().ci, 40, 'guards rewrites what a file reads and keeps its CI seconds');
+    assert.ok(entry().guards.includes('srca/a.mjs') && entry().guards.includes('test/unit/h.test.mjs'), JSON.stringify(entry()));
+    r = tier('✓ 12.5 s test/unit/h.test.mjs\n', 'times');
+    assert.equal(r.code, 0, r.out);
+    assert.equal(entry().ci, 12.5);
+    assert.equal(tier('no leg lines\n', 'times').code, 1, 'a log with no heavy times is an error, not a silent no-op');
+    git('add', '.'); git('commit', '-qm', 'guards'); git('checkout', '-qb', 'pr');
+
+    put('srca/a.mjs', 'export const x = 2;\n'); git('commit', '-qam', 'break a');
+    r = tier('', 'heavy', '--shard', '1/1', '--base', 'main');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /heavy leg 1\/1: 1 of 1 picked heavy files[\s\S]*✗ [\d.]+ s test\/unit\/h\.test\.mjs/);
+
+    put('srca/a.mjs', "import { readFileSync } from 'node:fs'; export const x = JSON.parse(readFileSync('srcb/b.json', 'utf8')).y - 1;\n");
+    git('commit', '-qam', 'a reads srcb');
+    r = tier('', 'stale', '--base', 'main');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /✗ test\/unit\/h\.test\.mjs read outside its guards in test\/heavy\.json: srcb\/b\.json\./);
+    assert.ok(entry().guards.includes('srcb/b.json') && entry().ci === 12.5, JSON.stringify(entry()));
+    assert.equal(tier('').code, 0, 'no command prints the help');
+  } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
+});

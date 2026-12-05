@@ -65,7 +65,7 @@
    "styles/stick-man/tools/render/renders.mjs",
    "test/unit/assetdoctor-catalog.test.mjs"
   ],
-  "ci": 36.7
+  "ci": 40
  },
  "test/unit/look-check-run.test.mjs": {
   "secs": 25.2,
@@ -327,7 +327,7 @@
    "test/unit/wardrobe-measure.mjs",
    "tools/run/git-env.mjs"
   ],
-  "ci": 108.3
+  "ci": 110.2
  },
  "test/unit/mutantgate.test.mjs": {
   "secs": 30.1,
@@ -337,7 +337,7 @@
    "tools/run/mutantgate.mjs",
    "tools/run/mutants.mjs"
   ],
-  "ci": 7.7
+  "ci": 6.9
  },
  "test/unit/mutants.test.mjs": {
   "secs": 27.6,
@@ -346,7 +346,7 @@
    "tools/run/git-env.mjs",
    "tools/run/mutants.mjs"
   ],
-  "ci": 11
+  "ci": 9.3
  },
  "test/unit/projob-pueue.test.mjs": {
   "secs": 0.3,
@@ -355,17 +355,17 @@
    "test/unit/projob-pueue.test.mjs",
    "tools/run/git-env.mjs"
   ],
-  "ci": 0.1
+  "ci": 0.2
  },
  "test/unit/refbench.test.mjs": {
   "secs": 109.6,
   "guards": "always",
-  "ci": 0.3
+  "ci": 0.2
  },
  "test/unit/sound-fit.test.mjs": {
   "secs": 18.6,
   "guards": "always",
-  "ci": 0.1
+  "ci": 0.2
  },
  "test/unit/sound-lib.test.mjs": {
   "secs": 33.1,
@@ -605,7 +605,7 @@
    "styles/stick-man/tools/series/kitfaces/review/faces-approved.json",
    "test/unit/stick-acting-rig.test.mjs"
   ],
-  "ci": 81.5
+  "ci": 39.4
  },
  "test/unit/stick-bench-sliders.test.mjs": {
   "secs": 5.5,
@@ -837,7 +837,7 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-bench-sliders.test.mjs"
   ],
-  "ci": 9.3
+  "ci": 10.4
  },
  "test/unit/stick-bible-check.test.mjs": {
   "secs": 6.5,
@@ -1065,7 +1065,7 @@
    "styles/stick-man/tools/run/shotlist.mjs",
    "test/unit/stick-bible-check.test.mjs"
   ],
-  "ci": 16.9
+  "ci": 15
  },
  "test/unit/stick-bible.test.mjs": {
   "secs": 9,
@@ -1290,7 +1290,7 @@
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-bible.test.mjs"
   ],
-  "ci": 21
+  "ci": 20
  },
  "test/unit/stick-bodies-age.test.mjs": {
   "secs": 39.2,
@@ -1520,7 +1520,7 @@
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-bodies-age.test.mjs"
   ],
-  "ci": 40.5
+  "ci": 34.7
  },
  "test/unit/stick-bodies-reads.test.mjs": {
   "secs": 60.7,
@@ -1751,7 +1751,7 @@
    "test/unit/bodies-measure.mjs",
    "test/unit/stick-bodies-reads.test.mjs"
   ],
-  "ci": 33.1
+  "ci": 44
  },
  "test/unit/stick-catalog-order.test.mjs": {
   "secs": 12.7,
@@ -2001,7 +2001,7 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-catalog-order.test.mjs"
   ],
-  "ci": 23
+  "ci": 22.5
  },
  "test/unit/stick-cloth.test.mjs": {
   "secs": 30.9,
@@ -2232,7 +2232,7 @@
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-cloth.test.mjs"
   ],
-  "ci": 24.2
+  "ci": 22.3
  },
  "test/unit/stick-codescore.test.mjs": {
   "secs": 18.3,
@@ -2245,7 +2245,7 @@
    "styles/stick-man/kit",
    "test/golden/codescore.json"
   ],
-  "ci": 27.1
+  "ci": 15.3
  },
  "test/unit/stick-colourgate.test.mjs": {
   "secs": 13.7,
@@ -2499,7 +2499,7 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-curls-cache.test.mjs"
   ],
-  "ci": 10.3
+  "ci": 12.2
  },
  "test/unit/stick-drape-cache.test.mjs": {
   "secs": 14.8,
@@ -2732,7 +2732,7 @@
    "test/unit/stick-drape-cache.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 19.1
+  "ci": 25.3
  },
  "test/unit/stick-figure-apply.test.mjs": {
   "secs": 6.1,
@@ -2964,7 +2964,7 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-figure-apply.test.mjs"
   ],
-  "ci": 8.5
+  "ci": 11
  },
  "test/unit/stick-figure-faults.test.mjs": {
   "secs": 7.2,
@@ -3197,17 +3197,17 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-figure-faults.test.mjs"
   ],
-  "ci": 13.6
+  "ci": 8.6
  },
  "test/unit/stick-fits-films.test.mjs": {
   "secs": 49.3,
   "guards": "always",
-  "ci": 110.3
+  "ci": 55.6
  },
  "test/unit/stick-fits-tables.test.mjs": {
   "secs": 44.4,
   "guards": "always",
-  "ci": 99.4
+  "ci": 49.1
  },
  "test/unit/stick-fits.test.mjs": {
   "secs": 39,
@@ -3471,7 +3471,7 @@
    "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 87.3
+  "ci": 35.9
  },
  "test/unit/stick-floorgate.test.mjs": {
   "secs": 13.7,
@@ -3484,7 +3484,7 @@
    "styles/stick-man/tools/render/pageserver.mjs",
    "test/unit/stick-fx-nan.test.mjs"
   ],
-  "ci": 0.8
+  "ci": 0.7
  },
  "test/unit/stick-hair-body-restamp.test.mjs": {
   "secs": 18,
@@ -3720,7 +3720,7 @@
    "test/unit/stick-hair-body-restamp.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 22.1
+  "ci": 24.5
  },
  "test/unit/stick-hair-body-stamp.test.mjs": {
   "secs": 79.5,
@@ -3730,7 +3730,7 @@
    "styles/stick-man",
    "test/unit"
   ],
-  "ci": 117.4
+  "ci": 147
  },
  "test/unit/stick-hair-body.test.mjs": {
   "secs": 63.5,
@@ -3974,7 +3974,7 @@
    "test/unit/stick-hair-trip-side.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 95.6
+  "ci": 104.4
  },
  "test/unit/stick-hair-face.test.mjs": {
   "secs": 13.4,
@@ -4207,7 +4207,7 @@
    "test/fixtures/hair-face/bob-27-11.json",
    "test/unit/stick-hair-face.test.mjs"
   ],
-  "ci": 16.7
+  "ci": 23.2
  },
  "test/unit/stick-hair-seam.test.mjs": {
   "secs": 67.1,
@@ -4441,7 +4441,7 @@
    "test/unit/stick-hair-seam.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 60.3
+  "ci": 56
  },
  "test/unit/stick-hair-trip-afro.test.mjs": {
   "secs": 110.9,
@@ -4677,7 +4677,7 @@
    "test/unit/stick-hair-trip-afro.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 98.9
+  "ci": 124
  },
  "test/unit/stick-hair-trip-ponytail.test.mjs": {
   "secs": 128.7,
@@ -4913,7 +4913,7 @@
    "test/unit/stick-hair-trip-ponytail.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 249.2
+  "ci": 126
  },
  "test/unit/stick-hair-trip-side.test.mjs": {
   "secs": 126.8,
@@ -5149,7 +5149,7 @@
    "test/unit/stick-hair-trip-side.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 100.1
+  "ci": 123.1
  },
  "test/unit/stick-handprops.test.mjs": {
   "secs": 18.3,
@@ -5391,7 +5391,7 @@
    "test/unit/stick-handprops.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 15.2
+  "ci": 22.2
  },
  "test/unit/stick-kituse.test.mjs": {
   "secs": 31.9,
@@ -5589,7 +5589,7 @@
    "styles/stick-man/tools/review/refbench.mjs",
    "test/unit/stick-kituse.test.mjs"
   ],
-  "ci": 59.1
+  "ci": 49.5
  },
  "test/unit/stick-look-golden.test.mjs": {
   "secs": 27.6,
@@ -5848,7 +5848,7 @@
    "test/unit/stick-look-golden.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 80.3
+  "ci": 78
  },
  "test/unit/stick-look-roundtrip.test.mjs": {
   "secs": 28.1,
@@ -6107,7 +6107,7 @@
    "test/unit/stick-look-roundtrip.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 36
+  "ci": 41.1
  },
  "test/unit/stick-look-swap.test.mjs": {
   "secs": 40.6,
@@ -6339,7 +6339,7 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-look-swap.test.mjs"
   ],
-  "ci": 64.1
+  "ci": 128
  },
  "test/unit/stick-motionlib-bodies.test.mjs": {
   "secs": 98.8,
@@ -6557,7 +6557,7 @@
    "test/unit/stick-motionlib-bodies.test.mjs",
    "test/unit/stick-motionlib.test.mjs"
   ],
-  "ci": 164
+  "ci": 159.9
  },
  "test/unit/stick-motionlib-library.test.mjs": {
   "secs": 63.9,
@@ -6701,7 +6701,7 @@
    "test/unit/stick-motionlib-library.test.mjs",
    "test/unit/stick-motionlib.test.mjs"
   ],
-  "ci": 106.1
+  "ci": 114
  },
  "test/unit/stick-motionlib.test.mjs": {
   "secs": 80.6,
@@ -6846,7 +6846,7 @@
    "test/unit/parts.mjs",
    "test/unit/stick-motionlib.test.mjs"
   ],
-  "ci": 133.8
+  "ci": 190.6
  },
  "test/unit/stick-outfit-film.test.mjs": {
   "secs": 5,
@@ -7401,7 +7401,7 @@
    "test/unit/stick-outfit-trunk.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 35.3
+  "ci": 11.6
  },
  "test/unit/stick-parts-contract.test.mjs": {
   "secs": 48.7,
@@ -7632,7 +7632,7 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-parts-contract.test.mjs"
   ],
-  "ci": 103.2
+  "ci": 110.8
  },
  "test/unit/stick-props-catalog.test.mjs": {
   "secs": 8,
@@ -7689,7 +7689,7 @@
    "styles/stick-man/tools/run/import_props.py",
    "test/unit/stick-props-catalog.test.mjs"
   ],
-  "ci": 14.7
+  "ci": 15.6
  },
  "test/unit/stick-props-kit.test.mjs": {
   "secs": 38.9,
@@ -7859,7 +7859,7 @@
    "test/fixtures/hm-ep01/counter-v-old.jsonl.gz",
    "test/unit/stick-props-kit.test.mjs"
   ],
-  "ci": 116.1
+  "ci": 60.1
  },
  "test/unit/stick-propswap.test.mjs": {
   "secs": 6.3,
@@ -8016,7 +8016,7 @@
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-propswap.test.mjs"
   ],
-  "ci": 14.8
+  "ci": 16.9
  },
  "test/unit/stick-rebake.test.mjs": {
   "secs": 9.3,
@@ -8248,7 +8248,7 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-rebake.test.mjs"
   ],
-  "ci": 21.7
+  "ci": 11.9
  },
  "test/unit/stick-render-tiers.test.mjs": {
   "secs": 12.8,
@@ -8271,7 +8271,7 @@
    "styles/stick-man/tools/run/shotlist.mjs",
    "test/unit/stick-render-tiers.test.mjs"
   ],
-  "ci": 10.4
+  "ci": 9.5
  },
  "test/unit/stick-retakes.test.mjs": {
   "secs": 3.9,
@@ -8504,7 +8504,7 @@
    "styles/stick-man/tools/series/facesheet.mjs",
    "test/unit/stick-retakes.test.mjs"
   ],
-  "ci": 6.3
+  "ci": 6.4
  },
  "test/unit/stick-scalp-cover.test.mjs": {
   "secs": 17,
@@ -8523,7 +8523,7 @@
    "styles/stick-man/tools/gates/scalpgate.mjs",
    "test/unit/stick-scalp-cover.test.mjs"
   ],
-  "ci": 29.3
+  "ci": 40.4
  },
  "test/unit/stick-scarf-hoodie.test.mjs": {
   "secs": 4.1,
@@ -8756,7 +8756,7 @@
    "test/unit/stick-scarf-hoodie.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 6.2
+  "ci": 5.3
  },
  "test/unit/stick-shared-materials.test.mjs": {
   "secs": 45.5,
@@ -8988,7 +8988,7 @@
    "test/unit/look-fingerprint.mjs",
    "test/unit/stick-shared-materials.test.mjs"
   ],
-  "ci": 162.5
+  "ci": 99.1
  },
  "test/unit/stick-stations-order.test.mjs": {
   "secs": 23.8,
@@ -9172,7 +9172,7 @@
    "test/unit/stick-stations-order.test.mjs",
    "test/unit/stick-stations-shotfix.mjs"
   ],
-  "ci": 35.6
+  "ci": 36.4
  },
  "test/unit/stick-toon-hair.test.mjs": {
   "secs": 17.4,
@@ -9465,7 +9465,7 @@
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-toon-hair.test.mjs"
   ],
-  "ci": 26.6
+  "ci": 30.5
  },
  "test/unit/stick-touchpoints.test.mjs": {
   "secs": 7,
@@ -9665,7 +9665,7 @@
    "test/unit/stick-touchpoints.test.mjs",
    "tools/run/picturecheck.mjs"
   ],
-  "ci": 9.1
+  "ci": 7.4
  },
  "test/unit/stick-voidsky.test.mjs": {
   "secs": 0.7,
@@ -9673,7 +9673,7 @@
    "styles/stick-man/tools/render/pageserver.mjs",
    "test/unit/stick-voidsky.test.mjs"
   ],
-  "ci": 0.6
+  "ci": 0.8
  },
  "test/unit/stick-wardrobe-age.test.mjs": {
   "secs": 20,
@@ -9907,7 +9907,241 @@
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-wardrobe-age.test.mjs"
   ],
-  "ci": 38.1
+  "ci": 35.8
+ },
+ "test/unit/stick-wardrobe-moving.test.mjs": {
+  "secs": 36.1,
+  "guards": [
+   "kit/env.mjs",
+   "styles/stick-man/assets/costume/hoodie_grey.glb",
+   "styles/stick-man/engine/acting.js",
+   "styles/stick-man/engine/body.js",
+   "styles/stick-man/engine/cast.js",
+   "styles/stick-man/engine/dye.js",
+   "styles/stick-man/engine/faces.js",
+   "styles/stick-man/engine/figure.js",
+   "styles/stick-man/engine/figure/cache.js",
+   "styles/stick-man/engine/figure/derived.js",
+   "styles/stick-man/engine/figure/look.js",
+   "styles/stick-man/engine/figure/outfit.js",
+   "styles/stick-man/engine/figure/part.js",
+   "styles/stick-man/engine/figure/plan.js",
+   "styles/stick-man/engine/look.js",
+   "styles/stick-man/engine/mathx.js",
+   "styles/stick-man/engine/motion.js",
+   "styles/stick-man/engine/poses.js",
+   "styles/stick-man/engine/propobj.js",
+   "styles/stick-man/engine/rng.js",
+   "styles/stick-man/engine/verbs.js",
+   "styles/stick-man/engine/verbs_fx.js",
+   "styles/stick-man/kit/cast/castspecs.js",
+   "styles/stick-man/kit/cast/catalog.js",
+   "styles/stick-man/kit/cast/cloth.js",
+   "styles/stick-man/kit/cast/clothsafe.js",
+   "styles/stick-man/kit/cast/compat.js",
+   "styles/stick-man/kit/cast/costume.js",
+   "styles/stick-man/kit/cast/drape.js",
+   "styles/stick-man/kit/cast/extras.js",
+   "styles/stick-man/kit/cast/garments.js",
+   "styles/stick-man/kit/cast/hair.js",
+   "styles/stick-man/kit/cast/handprops.js",
+   "styles/stick-man/kit/cast/hats.js",
+   "styles/stick-man/kit/cast/hoodie.js",
+   "styles/stick-man/kit/cast/jobs.js",
+   "styles/stick-man/kit/cast/legacy.js",
+   "styles/stick-man/kit/cast/palette.js",
+   "styles/stick-man/kit/cast/parts/costume.js",
+   "styles/stick-man/kit/cast/parts/hair.js",
+   "styles/stick-man/kit/cast/parts/head.js",
+   "styles/stick-man/kit/cast/parts/outer.js",
+   "styles/stick-man/kit/cast/parts/wear.js",
+   "styles/stick-man/kit/cast/railspecs.js",
+   "styles/stick-man/kit/cast/scalpline.js",
+   "styles/stick-man/kit/cast/sheetcells.js",
+   "styles/stick-man/kit/cast/wardrobe.js",
+   "styles/stick-man/kit/cast/wear.js",
+   "styles/stick-man/kit/compat.json",
+   "styles/stick-man/kit/fx/burst.js",
+   "styles/stick-man/kit/fx/explain.js",
+   "styles/stick-man/kit/look-budgets.json",
+   "styles/stick-man/kit/look/highlights.js",
+   "styles/stick-man/kit/props/drawn.js",
+   "styles/stick-man/kit/props/dyepack.js",
+   "styles/stick-man/kit/sets/canvas.js",
+   "styles/stick-man/motion-lib/acts/Act_Type_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_Clap_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_NodYes_Once.js",
+   "styles/stick-man/motion-lib/acts/Gest_PhoneTalk_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_Point_Once.js",
+   "styles/stick-man/motion-lib/acts/Gest_ShakeNo_Once.js",
+   "styles/stick-man/motion-lib/acts/Gest_SitClap_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_SitTalk_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_Yawn_Once.js",
+   "styles/stick-man/motion-lib/acts/Idle_Stooped_Loop.js",
+   "styles/stick-man/motion-lib/acts/React_Cry_Loop.js",
+   "styles/stick-man/motion-lib/acts/React_Defeated_Once.js",
+   "styles/stick-man/motion-lib/acts/React_SitDisbelief_Once.js",
+   "styles/stick-man/motion-lib/acts/React_Surprise_Once.js",
+   "styles/stick-man/motion-lib/acts/React_Terrified_Once.js",
+   "styles/stick-man/motion-lib/acts/act.js",
+   "styles/stick-man/motion-lib/acts/floor.js",
+   "styles/stick-man/motion-lib/base.js",
+   "styles/stick-man/motion-lib/bodies.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Consume_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Drive_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_HandOver_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Jump_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Phone_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_PickUp_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_PistolShoot_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_PutDown_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_TorchReady_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Type_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Clap_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_LookBackCarry_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_LookBack_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_NodYes_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_PhoneCall_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_PhoneTalk_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_PointSeated_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Point_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_ShakeNo_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_SitClap_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_SitTalk_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Talk_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Wave_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Yawn_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_CarryBag_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_LookAround_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_Sit_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_Sleep_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_Stand_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_CarryBag_Walk_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_PushHeavy_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_Sprint_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_TurnLeft_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Cry_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Defeated_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_SitDisbelief_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Startle_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Surprise_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Terrified_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_GetUp_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_JumpWindow_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_LieDown_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_SitDown_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_StandUp_Once_v01.js",
+   "styles/stick-man/motion-lib/body/child/Child_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/child/Child_Idle_Fidget_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/child/Child_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/child/Child_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Act_Give_Once_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Idle_Sit_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Idle_Stooped_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Move_OldWalk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Trans_SitDown_Once_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Act_TorchReady_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Move_WalkFlashlight_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/teen/Teen_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Act_TorchReady_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Move_WalkFlashlight_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/toddler/Toddler_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/toddler/Toddler_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/index.js",
+   "styles/stick-man/motion-lib/props.js",
+   "styles/stick-man/motion-lib/ref/mixamo/annoyed_head_shake.js",
+   "styles/stick-man/motion-lib/ref/mixamo/breathing_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/carry_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/carry_walk.js",
+   "styles/stick-man/motion-lib/ref/mixamo/carry_walk_to_stop.js",
+   "styles/stick-man/motion-lib/ref/mixamo/clapping.js",
+   "styles/stick-man/motion-lib/ref/mixamo/crying.js",
+   "styles/stick-man/motion-lib/ref/mixamo/defeated.js",
+   "styles/stick-man/motion-lib/ref/mixamo/fast_run.js",
+   "styles/stick-man/motion-lib/ref/mixamo/head_nod_yes.js",
+   "styles/stick-man/motion-lib/ref/mixamo/idle_to_sprint.js",
+   "styles/stick-man/motion-lib/ref/mixamo/jump.js",
+   "styles/stick-man/motion-lib/ref/mixamo/jumping_superhero.js",
+   "styles/stick-man/motion-lib/ref/mixamo/kneeling_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/left_turn_90.js",
+   "styles/stick-man/motion-lib/ref/mixamo/look_around.js",
+   "styles/stick-man/motion-lib/ref/mixamo/look_over_shoulder.js",
+   "styles/stick-man/motion-lib/ref/mixamo/old_man_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/old_man_walk.js",
+   "styles/stick-man/motion-lib/ref/mixamo/picking_up.js",
+   "styles/stick-man/motion-lib/ref/mixamo/pointing_seated.js",
+   "styles/stick-man/motion-lib/ref/mixamo/pointing_stand.js",
+   "styles/stick-man/motion-lib/ref/mixamo/putting_down.js",
+   "styles/stick-man/motion-lib/ref/mixamo/reaching_out.js",
+   "styles/stick-man/motion-lib/ref/mixamo/reacting.js",
+   "styles/stick-man/motion-lib/ref/mixamo/run_to_stop.js",
+   "styles/stick-man/motion-lib/ref/mixamo/running.js",
+   "styles/stick-man/motion-lib/ref/mixamo/shooting_gun.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sit_down_elder.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sit_to_stand.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_clap.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_disbelief.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_idle_floor.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_side_look.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_talking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sleeping_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/stand_to_sit.js",
+   "styles/stick-man/motion-lib/ref/mixamo/start_walking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/stop_walking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/surprised.js",
+   "styles/stick-man/motion-lib/ref/mixamo/talking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/talking_on_a_cell_phone.js",
+   "styles/stick-man/motion-lib/ref/mixamo/talking_on_phone.js",
+   "styles/stick-man/motion-lib/ref/mixamo/terrified.js",
+   "styles/stick-man/motion-lib/ref/mixamo/typing.js",
+   "styles/stick-man/motion-lib/ref/mixamo/walking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/waving.js",
+   "styles/stick-man/motion-lib/ref/mixamo/yawn.js",
+   "styles/stick-man/motion-lib/ref/mocap.js",
+   "styles/stick-man/motion-lib/ref/perform.js",
+   "styles/stick-man/motion-lib/ref/reach/consume_mouth.js",
+   "styles/stick-man/motion-lib/ref/reach/cry_eye_l.js",
+   "styles/stick-man/motion-lib/ref/reach/cry_eye_r.js",
+   "styles/stick-man/motion-lib/ref/reach/handover_counter.js",
+   "styles/stick-man/motion-lib/ref/reach/jumpwindow_sill.js",
+   "styles/stick-man/motion-lib/ref/reach/phone_ear.js",
+   "styles/stick-man/motion-lib/ref/reach/phonecall_ear.js",
+   "styles/stick-man/motion-lib/ref/reach/phonetalk_ear.js",
+   "styles/stick-man/motion-lib/ref/reach/pistol_head.js",
+   "styles/stick-man/motion-lib/ref/reach/yawn_mouth.js",
+   "styles/stick-man/motion-lib/ref/ual/consume.js",
+   "styles/stick-man/motion-lib/ref/ual/driving_loop.js",
+   "styles/stick-man/motion-lib/ref/ual/idle_talkingphone_loop.js",
+   "styles/stick-man/motion-lib/ref/ual/idle_torch_loop.js",
+   "styles/stick-man/motion-lib/ref/ual/interact.js",
+   "styles/stick-man/motion-lib/ref/ual/laytoidle.js",
+   "styles/stick-man/motion-lib/ref/ual/push_loop.js",
+   "styles/stick-man/motion-lib/shared/extra/Gest_LookUp_Once_v01.js",
+   "styles/stick-man/motion-lib/shared/extra/Move_WalkFlashlight_Loop_v01.js",
+   "styles/stick-man/motion-lib/shared/interact/Act_DropInTrunk_Once_v01.js",
+   "styles/stick-man/motion-lib/shared/interact/Act_PushBagOutWindow_Once_v01.js",
+   "styles/stick-man/tools/gates/bodylife.mjs",
+   "styles/stick-man/tools/gates/cordjump.mjs",
+   "styles/stick-man/tools/gates/jointstep.mjs",
+   "styles/stick-man/tools/gates/motionlib.mjs",
+   "test/unit/parts.mjs",
+   "test/unit/stick-wardrobe-moving.test.mjs",
+   "test/unit/stick-wardrobe.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
+  ],
+  "ci": 168.9
  },
  "test/unit/stick-wardrobe-seated-coats.test.mjs": {
   "secs": 174.3,
@@ -10141,7 +10375,7 @@
    "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 83
+  "ci": 128.5
  },
  "test/unit/stick-wardrobe-seated-skirts.test.mjs": {
   "secs": 201.9,
@@ -10375,10 +10609,244 @@
    "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 96.2
+  "ci": 102
+ },
+ "test/unit/stick-wardrobe-walking.test.mjs": {
+  "secs": 17.7,
+  "guards": [
+   "kit/env.mjs",
+   "styles/stick-man/assets/costume/hoodie_grey.glb",
+   "styles/stick-man/engine/acting.js",
+   "styles/stick-man/engine/body.js",
+   "styles/stick-man/engine/cast.js",
+   "styles/stick-man/engine/dye.js",
+   "styles/stick-man/engine/faces.js",
+   "styles/stick-man/engine/figure.js",
+   "styles/stick-man/engine/figure/cache.js",
+   "styles/stick-man/engine/figure/derived.js",
+   "styles/stick-man/engine/figure/look.js",
+   "styles/stick-man/engine/figure/outfit.js",
+   "styles/stick-man/engine/figure/part.js",
+   "styles/stick-man/engine/figure/plan.js",
+   "styles/stick-man/engine/look.js",
+   "styles/stick-man/engine/mathx.js",
+   "styles/stick-man/engine/motion.js",
+   "styles/stick-man/engine/poses.js",
+   "styles/stick-man/engine/propobj.js",
+   "styles/stick-man/engine/rng.js",
+   "styles/stick-man/engine/verbs.js",
+   "styles/stick-man/engine/verbs_fx.js",
+   "styles/stick-man/kit/cast/castspecs.js",
+   "styles/stick-man/kit/cast/catalog.js",
+   "styles/stick-man/kit/cast/cloth.js",
+   "styles/stick-man/kit/cast/clothsafe.js",
+   "styles/stick-man/kit/cast/compat.js",
+   "styles/stick-man/kit/cast/costume.js",
+   "styles/stick-man/kit/cast/drape.js",
+   "styles/stick-man/kit/cast/extras.js",
+   "styles/stick-man/kit/cast/garments.js",
+   "styles/stick-man/kit/cast/hair.js",
+   "styles/stick-man/kit/cast/handprops.js",
+   "styles/stick-man/kit/cast/hats.js",
+   "styles/stick-man/kit/cast/hoodie.js",
+   "styles/stick-man/kit/cast/jobs.js",
+   "styles/stick-man/kit/cast/legacy.js",
+   "styles/stick-man/kit/cast/palette.js",
+   "styles/stick-man/kit/cast/parts/costume.js",
+   "styles/stick-man/kit/cast/parts/hair.js",
+   "styles/stick-man/kit/cast/parts/head.js",
+   "styles/stick-man/kit/cast/parts/outer.js",
+   "styles/stick-man/kit/cast/parts/wear.js",
+   "styles/stick-man/kit/cast/railspecs.js",
+   "styles/stick-man/kit/cast/scalpline.js",
+   "styles/stick-man/kit/cast/sheetcells.js",
+   "styles/stick-man/kit/cast/wardrobe.js",
+   "styles/stick-man/kit/cast/wear.js",
+   "styles/stick-man/kit/compat.json",
+   "styles/stick-man/kit/fx/burst.js",
+   "styles/stick-man/kit/fx/explain.js",
+   "styles/stick-man/kit/look-budgets.json",
+   "styles/stick-man/kit/look/highlights.js",
+   "styles/stick-man/kit/props/drawn.js",
+   "styles/stick-man/kit/props/dyepack.js",
+   "styles/stick-man/kit/sets/canvas.js",
+   "styles/stick-man/motion-lib/acts/Act_Type_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_Clap_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_NodYes_Once.js",
+   "styles/stick-man/motion-lib/acts/Gest_PhoneTalk_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_Point_Once.js",
+   "styles/stick-man/motion-lib/acts/Gest_ShakeNo_Once.js",
+   "styles/stick-man/motion-lib/acts/Gest_SitClap_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_SitTalk_Loop.js",
+   "styles/stick-man/motion-lib/acts/Gest_Yawn_Once.js",
+   "styles/stick-man/motion-lib/acts/Idle_Stooped_Loop.js",
+   "styles/stick-man/motion-lib/acts/React_Cry_Loop.js",
+   "styles/stick-man/motion-lib/acts/React_Defeated_Once.js",
+   "styles/stick-man/motion-lib/acts/React_SitDisbelief_Once.js",
+   "styles/stick-man/motion-lib/acts/React_Surprise_Once.js",
+   "styles/stick-man/motion-lib/acts/React_Terrified_Once.js",
+   "styles/stick-man/motion-lib/acts/act.js",
+   "styles/stick-man/motion-lib/acts/floor.js",
+   "styles/stick-man/motion-lib/base.js",
+   "styles/stick-man/motion-lib/bodies.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Consume_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Drive_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_HandOver_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Jump_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Phone_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_PickUp_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_PistolShoot_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_PutDown_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_TorchReady_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Act_Type_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Clap_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_LookBackCarry_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_LookBack_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_NodYes_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_PhoneCall_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_PhoneTalk_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_PointSeated_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Point_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_ShakeNo_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_SitClap_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_SitTalk_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Talk_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Wave_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Gest_Yawn_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_CarryBag_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_LookAround_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_Sit_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_Sleep_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Idle_Stand_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_CarryBag_Walk_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_PushHeavy_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_Sprint_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_TurnLeft_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Cry_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Defeated_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_SitDisbelief_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Startle_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Surprise_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_React_Terrified_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_GetUp_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_JumpWindow_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_LieDown_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_SitDown_Once_v01.js",
+   "styles/stick-man/motion-lib/body/adult/Adult_Trans_StandUp_Once_v01.js",
+   "styles/stick-man/motion-lib/body/child/Child_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/child/Child_Idle_Fidget_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/child/Child_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/child/Child_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Act_Give_Once_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Idle_Sit_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Idle_Stooped_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Move_OldWalk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/elder/Elder_Trans_SitDown_Once_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Act_TorchReady_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Move_WalkFlashlight_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/heavy/Heavy_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/teen/Teen_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Act_TorchReady_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Move_Run_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Move_WalkFlashlight_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/thin/Thin_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/toddler/Toddler_Idle_Breath_Loop_v01.js",
+   "styles/stick-man/motion-lib/body/toddler/Toddler_Move_Walk_Fwd_Loop_v01.js",
+   "styles/stick-man/motion-lib/index.js",
+   "styles/stick-man/motion-lib/props.js",
+   "styles/stick-man/motion-lib/ref/mixamo/annoyed_head_shake.js",
+   "styles/stick-man/motion-lib/ref/mixamo/breathing_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/carry_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/carry_walk.js",
+   "styles/stick-man/motion-lib/ref/mixamo/carry_walk_to_stop.js",
+   "styles/stick-man/motion-lib/ref/mixamo/clapping.js",
+   "styles/stick-man/motion-lib/ref/mixamo/crying.js",
+   "styles/stick-man/motion-lib/ref/mixamo/defeated.js",
+   "styles/stick-man/motion-lib/ref/mixamo/fast_run.js",
+   "styles/stick-man/motion-lib/ref/mixamo/head_nod_yes.js",
+   "styles/stick-man/motion-lib/ref/mixamo/idle_to_sprint.js",
+   "styles/stick-man/motion-lib/ref/mixamo/jump.js",
+   "styles/stick-man/motion-lib/ref/mixamo/jumping_superhero.js",
+   "styles/stick-man/motion-lib/ref/mixamo/kneeling_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/left_turn_90.js",
+   "styles/stick-man/motion-lib/ref/mixamo/look_around.js",
+   "styles/stick-man/motion-lib/ref/mixamo/look_over_shoulder.js",
+   "styles/stick-man/motion-lib/ref/mixamo/old_man_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/old_man_walk.js",
+   "styles/stick-man/motion-lib/ref/mixamo/picking_up.js",
+   "styles/stick-man/motion-lib/ref/mixamo/pointing_seated.js",
+   "styles/stick-man/motion-lib/ref/mixamo/pointing_stand.js",
+   "styles/stick-man/motion-lib/ref/mixamo/putting_down.js",
+   "styles/stick-man/motion-lib/ref/mixamo/reaching_out.js",
+   "styles/stick-man/motion-lib/ref/mixamo/reacting.js",
+   "styles/stick-man/motion-lib/ref/mixamo/run_to_stop.js",
+   "styles/stick-man/motion-lib/ref/mixamo/running.js",
+   "styles/stick-man/motion-lib/ref/mixamo/shooting_gun.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sit_down_elder.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sit_to_stand.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_clap.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_disbelief.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_idle_floor.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_side_look.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sitting_talking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sleeping_idle.js",
+   "styles/stick-man/motion-lib/ref/mixamo/stand_to_sit.js",
+   "styles/stick-man/motion-lib/ref/mixamo/start_walking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/stop_walking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/surprised.js",
+   "styles/stick-man/motion-lib/ref/mixamo/talking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/talking_on_a_cell_phone.js",
+   "styles/stick-man/motion-lib/ref/mixamo/talking_on_phone.js",
+   "styles/stick-man/motion-lib/ref/mixamo/terrified.js",
+   "styles/stick-man/motion-lib/ref/mixamo/typing.js",
+   "styles/stick-man/motion-lib/ref/mixamo/walking.js",
+   "styles/stick-man/motion-lib/ref/mixamo/waving.js",
+   "styles/stick-man/motion-lib/ref/mixamo/yawn.js",
+   "styles/stick-man/motion-lib/ref/mocap.js",
+   "styles/stick-man/motion-lib/ref/perform.js",
+   "styles/stick-man/motion-lib/ref/reach/consume_mouth.js",
+   "styles/stick-man/motion-lib/ref/reach/cry_eye_l.js",
+   "styles/stick-man/motion-lib/ref/reach/cry_eye_r.js",
+   "styles/stick-man/motion-lib/ref/reach/handover_counter.js",
+   "styles/stick-man/motion-lib/ref/reach/jumpwindow_sill.js",
+   "styles/stick-man/motion-lib/ref/reach/phone_ear.js",
+   "styles/stick-man/motion-lib/ref/reach/phonecall_ear.js",
+   "styles/stick-man/motion-lib/ref/reach/phonetalk_ear.js",
+   "styles/stick-man/motion-lib/ref/reach/pistol_head.js",
+   "styles/stick-man/motion-lib/ref/reach/yawn_mouth.js",
+   "styles/stick-man/motion-lib/ref/ual/consume.js",
+   "styles/stick-man/motion-lib/ref/ual/driving_loop.js",
+   "styles/stick-man/motion-lib/ref/ual/idle_talkingphone_loop.js",
+   "styles/stick-man/motion-lib/ref/ual/idle_torch_loop.js",
+   "styles/stick-man/motion-lib/ref/ual/interact.js",
+   "styles/stick-man/motion-lib/ref/ual/laytoidle.js",
+   "styles/stick-man/motion-lib/ref/ual/push_loop.js",
+   "styles/stick-man/motion-lib/shared/extra/Gest_LookUp_Once_v01.js",
+   "styles/stick-man/motion-lib/shared/extra/Move_WalkFlashlight_Loop_v01.js",
+   "styles/stick-man/motion-lib/shared/interact/Act_DropInTrunk_Once_v01.js",
+   "styles/stick-man/motion-lib/shared/interact/Act_PushBagOutWindow_Once_v01.js",
+   "styles/stick-man/tools/gates/bodylife.mjs",
+   "styles/stick-man/tools/gates/cordjump.mjs",
+   "styles/stick-man/tools/gates/jointstep.mjs",
+   "styles/stick-man/tools/gates/motionlib.mjs",
+   "test/unit/parts.mjs",
+   "test/unit/stick-wardrobe-walking.test.mjs",
+   "test/unit/stick-wardrobe.test.mjs",
+   "test/unit/wardrobe-measure.mjs"
+  ],
+  "ci": 84.4
  },
  "test/unit/stick-wardrobe.test.mjs": {
-  "secs": 288.7,
+  "secs": 29.8,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -10608,7 +11076,7 @@
    "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 137.6
+  "ci": 140.7
  },
  "test/unit/stick-whochecks.test.mjs": {
   "secs": 7.9,
@@ -10847,6 +11315,6 @@
    "test/fixtures/whochecks/hm-r2-1611.json",
    "test/unit/stick-whochecks.test.mjs"
   ],
-  "ci": 38.9
+  "ci": 11
  }
 }
