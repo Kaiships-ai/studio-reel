@@ -183,7 +183,7 @@ and `anim: { kid: [{ f: 0, clip: 'Move_Run_Fwd_Loop', body: 'child', to: [4, 0] 
   --query "clip=Act_PutDown_Once&phys=1" --frames 0-350 --report /tmp/putdown.txt --fast 1`; read (h) and (i): PASS.
 - A contact sheet: `node styles/stick-man/tools/gates/motionlib.mjs --sheet Act --out /tmp/sheets`.
 - Everything (mp4s on and off, reports, sheets; minutes, one render process): `--proof <dir>`.
-- Regression: `node --test test/unit/stick-motionlib.test.mjs test/unit/stick-body.test.mjs test/unit/stick-motion.test.mjs
+- Regression: `node --test test/unit/stick-motionlib.test.mjs test/unit/stick-motionlib-library.test.mjs test/unit/stick-motionlib-bodies.test.mjs test/unit/stick-body.test.mjs test/unit/stick-motion.test.mjs
   test/unit/stick-leg-reach.test.mjs`.
 
 ## Gotchas

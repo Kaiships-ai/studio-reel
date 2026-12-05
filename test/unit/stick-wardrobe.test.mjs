@@ -9,6 +9,7 @@
 //   cuffs on bare arms                     SLEEVES: a long-sleeved garment covers the arm line from the shoulder to the wrist
 //   a scarf like brass                     STRIPES: hard stripes of two colours, never blended
 //   faint trims                            READABLE: each uniform has pieces big enough, inked thick enough, off the cloth in value
+// Split in three so the legs run them side by side: the seated cloth is in stick-wardrobe-sit-{a,b}.test.mjs, every other check is here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -41,28 +42,6 @@ for (const body of BODIES) for (const n of body === 'adult' ? [...CLOTHED, 'swea
 //         leg, a fall down the shin and not a lip at the knee
 //   FALL  from where the cloth crosses the knee to the hem it runs within this of straight down, deg: cloth hanging over a knee
 //         is a knee's width in front of it for 15 cm down (~17 deg); the tray went out as far as it went down
-const DROP = 0.08, FALL = 25;
-for (const n of CLOTHED) test(`cloth: ${n} sitting down and seated: a lap, not a rag; nothing in the seat; over the knees it falls toward the shins`, async () => {
-  const bad = []; let S = null;
-  S = await play(look(n), 'adult', 'seated', { each: (f, S_, P) => { for (const d of S_.wardrobe.drapes) bad.push(...clothFaults(S_, d, P, f, 'sit')); } });
-  assert.deepEqual(summary(bad), []);
-  const d = S.wardrobe.drapes[0], m = q => q.clone().multiplyScalar(0.6), col = j => [...Array(d.rows).keys()].map(i => d.ST.drawn[i * d.cols + j]);
-  { const hip = m(S.rig.R.hip), kn = m(S.rig.R.knee); for (const j of d.guide.gap ? [4, d.cols - 5] : [d.cols >> 1]) for (const p of col(j).slice(2)) if (p.z > hip.z + 0.12 && p.z < kn.z - 0.03) assert.ok(p.y > hip.y - 0.02, `the lap sinks under the thighs (${(p.y - hip.y).toFixed(3)} m at column ${j})`); }
-  for (const sd of ['L', 'R']) { const kn = m(S.rig[sd].knee);
-    // the columns that cross over this knee (a point of theirs above it, within 3 cm of it front to back): the one nearest its top,
-    // and its two neighbours
-    const over = [...Array(d.cols).keys()].map(j => { let b = 1e9, k = -1; col(j).forEach((p, i) => { const l = p.distanceTo(kn); if (p.y > kn.y && Math.abs(p.z - kn.z) < 0.03 && l < b) { b = l; k = i; } }); return { j, b, k }; }).filter(o => o.k > 0 && o.b < 0.10).sort((a, b) => Math.abs(col(a.j)[a.k].x - kn.x) - Math.abs(col(b.j)[b.k].x - kn.x)).slice(0, 3);
-    assert.ok(over.length, `${sd}: no column crosses the knee (the garment stops on the lap)`);
-    for (const { j, k } of over) { const c = col(j), h = c[d.rows - 1], kp = c[k], drop = kn.y - h.y, fall = Math.atan2(Math.hypot(h.x - kp.x, h.z - kp.z), kp.y - h.y) * 57.3;
-      assert.ok(drop >= DROP, `${sd} column ${j}: the hem hangs ${(100 * drop).toFixed(1)} cm below the knee (${100 * DROP})`); assert.ok(fall <= FALL, `${sd} column ${j}: past the knee it goes ${fall.toFixed(0)} deg off straight down (${FALL})`); } }
-});
-// every clip of the library that a figure is seated in, whole (costume review 3, M2: only the sit down was played, and an arm drawn in to
-// point went 18 mm into the lap of a seat 13 cm higher): no limit of the sit down's is wider here
-// a seated clip marked unsafe (clothsafe.js) is played by the same limits and has to be dirty, in every garment: one that comes out clean loses its mark
-for (const n of CLOTHED) for (const clip of SIT_CLIPS.filter(c => c !== 'Trans_SitDown_Once')) test(`cloth: ${n}, ${clip}, whole: ${UNSAFE[clip] ? 'marked unsafe, and it is (not clean by the limits of the sit down)' : 'clean as the sit down is'}`, async () => {
-  const bad = []; await play(look(n), 'adult', { clip, whole: true }, { each: (f, S, P) => { for (const d of S.wardrobe.drapes) bad.push(...clothFaults(S, d, P, f, 'sit')); } });
-  if (UNSAFE[clip]) assert.ok(summary(bad).length, `${clip} is clean in ${n} now: take it out of UNSAFE`); else assert.deepEqual(summary(bad), []);
-});
 test('a seated clip is listed once, whatever bodies have it (the elder\'s Idle_Sit_Loop and Trans_SitDown_Once are the adult\'s names)', () => { assert.equal(new Set(SIT_CLIPS).size, SIT_CLIPS.length); });
 test('the seated clips are the ones that open or end on SIT, nine of them today, and the wardrobe calls exactly one unsafe', () => { assert.deepEqual([...SIT_CLIPS].sort(), ['Act_Drive_Loop', 'Act_Type_Loop', 'Gest_PointSeated_Loop', 'Gest_SitClap_Loop', 'Gest_SitTalk_Loop', 'Idle_Sit_Loop', 'React_SitDisbelief_Once', 'Trans_SitDown_Once', 'Trans_StandUp_Once']); assert.deepEqual(SIT_CLIPS.filter(c => UNSAFE[c]), ['React_SitDisbelief_Once']); });
 // M1 (costume review 3): under a skirt the torso is the skirt's own colour, so nothing of the sweater can show there (clothFaults measures that the torso is not past the cloth)

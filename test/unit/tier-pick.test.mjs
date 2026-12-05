@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parse } from 'acorn';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST_GUARDS, FAST_RUN_ALL, covers, drifted, guardsOf, pickFast, programGuards, tiers } from '../tier.mjs';
+import { FAST_GUARDS, FAST_RUN_ALL, GUARDS as HEAVY_GUARDS, covers, drifted, guardsOf, pickFast, programGuards, select, tiers } from '../tier.mjs';
 
 const GUARDS = JSON.parse(readFileSync(join(ROOT, FAST_GUARDS), 'utf8'));
-const { fast: FAST } = tiers(ROOT);
+const { fast: FAST, heavy: HEAVY } = tiers(ROOT);
+const HG = JSON.parse(readFileSync(join(ROOT, HEAVY_GUARDS), 'utf8'));
 
 test('test/fast.json has one entry for each fast file and no other', () => {
   assert.deepEqual(Object.keys(GUARDS).sort(), FAST, 'run `node test/tier.mjs fastguards <file>` for a new or moved fast file and commit test/fast.json');
@@ -34,6 +35,34 @@ test('every file a fast test statically imports is inside its traced guards (two
   for (const t of FAST.filter(t => GUARDS[t] && GUARDS[t].guards !== 'always'))
     for (const f of staticImportClosure(t)) if (!GUARDS[t].guards.some(x => covers(x, f))) misses.push(`${t} imports ${f}`);
   assert.deepEqual(misses, [], 'run `node test/tier.mjs fastguards` and commit test/fast.json');
+});
+
+test('every file a heavy test statically imports is inside its traced guards', () => {
+  const misses = [];
+  for (const t of HEAVY.filter(t => HG[t] && HG[t].guards !== 'always'))
+    for (const f of staticImportClosure(t)) if (!HG[t].guards.some(x => covers(x, f))) misses.push(`${t} imports ${f}`);
+  assert.deepEqual(misses, [], 'run `node test/tier.mjs guards <file>` and commit test/heavy.json');
+});
+
+// a file split since the run: the test that failed is in one of its parts, so every part must be picked
+const SPLIT = {
+  'test/unit/stick-fits.test.mjs': ['stick-fits', 'stick-fits-cli-a', 'stick-fits-cli-b', 'stick-fits-cli-c'],
+  'test/unit/stick-motionlib.test.mjs': ['stick-motionlib', 'stick-motionlib-library', 'stick-motionlib-bodies'],
+  'test/unit/stick-wardrobe.test.mjs': ['stick-wardrobe', 'stick-wardrobe-sit-a', 'stick-wardrobe-sit-b'],
+};
+// `failed`: a test or a time budget failed; `drift`: only the old folder guards' read check failed (kept as data, not asserted)
+test('replays: every heavy file that failed on a real red CI run is picked for that run\'s diff (a split file: every part)', () => {
+  const replays = JSON.parse(readFileSync(join(ROOT, 'test/fixtures/tier-pick-heavy-replays.json'), 'utf8'));
+  assert.ok(replays.length >= 15, 'at least fifteen red runs are replayed');
+  let byGuards = 0;
+  for (const { run, changed, failed } of replays) {
+    const picks = select({ heavy: HEAVY, guards: HG, changed }), picked = new Set(picks.map(p => p.file));
+    for (const f of failed.flatMap(f => SPLIT[f]?.map(x => `test/unit/${x}.test.mjs`) ?? [f]).filter(f => HEAVY.includes(f))) {
+      assert.ok(picked.has(f), `run ${run}: ${f} failed on CI but the picker skips it`);
+      if (!/(tier\.mjs|trace\.mjs|heavy\.json|checks\.yml|package(-lock)?\.json|pixi\.lock) changed/.test(picks.find(p => p.file === f).why)) byGuards++;
+    }
+  }
+  assert.ok(byGuards >= 8, `at least eight failed files are picked by their guards, not by a run-all path (${byGuards})`);
 });
 
 test('replays: every fast file that failed on a real red CI run is picked for that run\'s diff', () => {
@@ -100,8 +129,17 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.deepEqual(programGuards(`o ldd --version\t${JSON.stringify({ line: 'ldd --version', cwd: R, shell: true })}`, R, tracked, T), [], 'exec of plain words (a native module asking which libc)');
   assert.equal(programGuards(`o cat x | sh\t${JSON.stringify({ line: 'cat x | sh', cwd: R, shell: true })}`, R, tracked, T), 'always');
   assert.equal(programGuards('o ls -la', R, tracked, T), 'always', 'exec, fork and workers carry no argv');
-  assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`, o('sleep', ['1'])], R, tracked, { grain: 'file' }), ['kit', 'test/fixtures/a.png'], 'a copied folder guards itself; a file guards itself');
-  assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`], R, tracked), ['test/fixtures/a.png'], 'the heavy guards skip copies');
-  assert.equal(guardsOf([o('sleep', ['1'])], R, tracked), 'always', 'the heavy guards keep every program opaque');
-  assert.deepEqual(guardsOf([`r ${R}/kit/node_modules/x/package.json`, `r ${R}/kit/y.json`], R, tracked, { grain: 'file' }), ['kit/y.json'], 'a nested node_modules is its lockfile\'s');
+  assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`, o('sleep', ['1'])], R, tracked), ['kit', 'test/fixtures/a.png'], 'a copied folder guards itself; a file guards itself');
+  assert.deepEqual(g('tar', ['-czf', '/tmp/x/job.tgz', '-C', '/tmp/x/in', '.']), [], 'tar of a temp folder: its paths are read from -C');
+  assert.deepEqual(g('tar', ['-czf', '/tmp/x/job.tgz', '-C', R, 'kit']), ['kit'], 'tar of a repo folder guards it');
+  assert.deepEqual(g('tar', ['-czf', '/tmp/x/job.tgz', 'kit']), ['kit'], 'tar without -C reads from its cwd');
+  assert.equal(g('tar', ['-czf', '/tmp/x/a.tgz', '-T', '/tmp/x/list']), 'always', 'a list of paths in a file names more than the argv');
+  assert.equal(g('tar', ['-czf', '/tmp/x/a.tgz', '-C', '/tmp/a', 'x', '-C', R, 'y']), 'always', 'two -C folders');
+  assert.deepEqual(g('git', ['init', '-q', '/tmp/x/repo']), [], 'git init makes a repo, it reads none');
+  assert.deepEqual(g('git', ['ls-files', '--', '*.js', '*.mjs', 'kit']), ['*.js', '*.mjs', 'kit'], 'tracked files by an ending (anywhere) or under a path');
+  assert.equal(g('git', ['ls-files', '--', 'kit/*.js']), 'always', 'a glob with a folder is not an ending');
+  assert.equal(g('git', ['ls-files', '--with-tree=HEAD', '--', '*.js']), 'always', 'an option that reads history');
+  assert.equal(g('git', ['ls-files', '--', '.']), 'always');
+  assert.ok(covers('*.js', 'docs/a/b.js') && covers('*.js', 'x.js') && !covers('*.js', 'x.json') && !covers('*.js', 'docs/x.md'), '`*.js` is every path ending in .js, at any depth');
+  assert.deepEqual(guardsOf([`r ${R}/kit/node_modules/x/package.json`, `r ${R}/kit/y.json`], R, tracked), ['kit/y.json'], 'a nested node_modules is its lockfile\'s');
 });
