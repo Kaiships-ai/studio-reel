@@ -49,23 +49,25 @@ export function changedLines(root, base) {
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
 
 export function importers(root, testsDir) {
-  const dir = join(root, testsDir), seen = new Map();
-  const reach = file => {
-    if (seen.has(file)) return seen.get(file);
-    const set = new Set();
-    seen.set(file, set);
-    for (const [, spec] of readFileSync(join(root, file), 'utf8').matchAll(IMPORT)) {
-      const dep = relative(root, resolve(root, dirname(file), spec));
-      if (dep.startsWith('..') || !existsSync(join(root, dep))) continue;
-      set.add(dep);
-      for (const d of reach(dep)) set.add(d);
+  const dir = join(root, testsDir), deps = new Map();
+  const direct = file => {
+    if (!deps.has(file)) {
+      deps.set(file, [...readFileSync(join(root, file), 'utf8').matchAll(IMPORT)]
+        .map(([, spec]) => relative(root, resolve(root, dirname(file), spec)))
+        .filter(dep => !dep.startsWith('..') && existsSync(join(root, dep))));
     }
-    return set;
+    return deps.get(file);
   };
   const by = {};
-  for (const t of existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.test.mjs')) : []) {
-    const rel = `${testsDir}/${t}`;
-    for (const dep of reach(rel)) (by[dep] ??= []).push(rel);
+  for (const t of existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.test.mjs')).sort() : []) {
+    const rel = `${testsDir}/${t}`, seen = new Set(), stack = [...direct(rel)];
+    while (stack.length) {
+      const f = stack.pop();
+      if (seen.has(f)) continue;
+      seen.add(f);
+      stack.push(...direct(f));
+    }
+    for (const f of seen) (by[f] ??= []).push(rel);
   }
   return by;
 }

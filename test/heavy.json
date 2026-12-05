@@ -31,15 +31,12 @@
   ]
  },
  "test/unit/mutantgate.test.mjs": {
-  "secs": 11.3,
+  "secs": 8.6,
   "guards": "always"
  },
  "test/unit/mutants.test.mjs": {
-  "secs": 11.7,
-  "guards": [
-   "test/unit/mutants.test.mjs",
-   "tools/run"
-  ]
+  "secs": 11.6,
+  "guards": "always"
  },
  "test/unit/projob-pueue.test.mjs": {
   "secs": 0.2,

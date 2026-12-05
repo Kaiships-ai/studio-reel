@@ -8,7 +8,7 @@
 //                              [--root DIR] [--gates-dir REL] [--tests-dir REL]
 // The repository is never written: each worker mutates its own copy of the working tree in the temp folder, restores
 // the gate after every mutant, and removes the copy on exit, SIGINT or SIGTERM.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -157,18 +157,37 @@ function baseline(b) {
   return { state, skipped: skipped ? `${skipped}/${tests}` : undefined, secs: b.secs, cover: b.cover };
 }
 
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: noGitEnv(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
+const worktrees = new Map();
+const topOf = root => { try { return realpathSync(git(root, 'rev-parse', '--show-toplevel').trim()); } catch { return null; } };
+
 function makeCopy(root, log) {
   const dir = mkdtempSync(join(tmpdir(), 'mutants-copy-'));
   copies.add(dir);
-  cpSync(root, dir, { recursive: true, mode: constants.COPYFILE_FICLONE, filter: src => !SKIPPED.has(relative(root, src)) });
+  if (topOf(root) === realpathSync(root)) {
+    git(root, 'worktree', 'add', '--detach', '--force', dir, 'HEAD');
+    worktrees.set(dir, root);
+    const z = git(root, 'ls-files', '-z', '-m', '-o', '-d', '--exclude-standard').split('\0').filter(f => f && !SKIPPED.has(f.split('/')[0]));
+    for (const f of new Set(z)) {
+      if (existsSync(join(root, f))) { mkdirSync(dirname(join(dir, f)), { recursive: true }); cpSync(join(root, f), join(dir, f), { recursive: true }); }
+      else rmSync(join(dir, f), { force: true });
+    }
+  } else cpSync(root, dir, { recursive: true, mode: constants.COPYFILE_FICLONE, filter: src => !SKIPPED.has(relative(root, src)) });
   for (const l of LINKED) if (existsSync(join(root, l))) symlinkSync(realpathSync(join(root, l)), join(dir, l));
   log(`copy ${dir}`);
   return dir;
 }
 
+function removeCopy(dir) {
+  const root = worktrees.get(dir);
+  if (root) { try { git(root, 'worktree', 'remove', '--force', dir); } catch {} try { git(root, 'worktree', 'prune'); } catch {} worktrees.delete(dir); }
+  rmSync(dir, { recursive: true, force: true });
+  copies.delete(dir);
+}
+
 function cleanup() {
   for (const p of children) try { process.kill(-p.pid, 'SIGKILL'); } catch {}
-  for (const d of copies) try { rmSync(d, { recursive: true, force: true }); } catch {}
+  for (const d of [...copies]) try { removeCopy(d); } catch {}
   copies.clear();
 }
 
@@ -252,7 +271,7 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
         rec.secs = +((Date.now() - t) / 1000).toFixed(1);
         r.mutants.push(rec);
       }
-      onCover?.(gate, used.map(x => x.cover));
+      onCover?.(gate, r.tests.filter(x => x.baseline === 'pass' || x.baseline === 'fail').map(x => x.cover));
       for (const x of r.tests) delete x.cover;
       for (const o of OUTCOMES) r[o] = r.mutants.filter(m => m.outcome === o).length;
       r.state = !list ? 'unparsed' : !list.length ? 'no sites' : !tests.length ? 'no tests' : !used.length ? 'no passing tests' : 'ran';
@@ -261,7 +280,7 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
       reports.push(r);
       log(`${r.state === 'ran' ? '✓' : '·'} ${basename(gate)} ${r.state}: ${OUTCOMES.map(o => `${r[o]} ${o}`).join(', ')} (${r.secs} s)`);
     }
-    if (copy) { rmSync(copy, { recursive: true, force: true }); copies.delete(copy); }
+    if (copy) removeCopy(copy);
   };
   try { await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, gates.length)) }, worker)); }
   finally { rmSync(covDir, { recursive: true, force: true }); copies.delete(covDir); }

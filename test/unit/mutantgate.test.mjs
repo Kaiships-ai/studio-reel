@@ -228,3 +228,31 @@ test('importers follows relative imports through shared helpers, and skips missi
     assert.deepEqual(importers(root, 'test/unit'), { 'tools/run/a.mjs': ['test/unit/ab.test.mjs'], 'tools/run/util.mjs': ['test/unit/ab.test.mjs'], 'tools/run/b.mjs': ['test/unit/ab.test.mjs'] });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('importers is a full closure per test file: a cycle hides nothing', () => {
+  const root = two({}, { 'tools/run/a.mjs': "import './b.mjs';\nimport './c.mjs';\n", 'tools/run/b.mjs': "import './a.mjs';\n", 'tools/run/c.mjs': 'export const c = 1;\n',
+    'test/unit/t1.test.mjs': "import '../../tools/run/a.mjs';\n", 'test/unit/t2.test.mjs': "import '../../tools/run/b.mjs';\n" });
+  try {
+    const by = importers(root, 'test/unit');
+    for (const f of ['a', 'b', 'c']) assert.deepEqual(by[`tools/run/${f}.mjs`], ['test/unit/t1.test.mjs', 'test/unit/t2.test.mjs'], f);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the audit runs in a git worktree, so a test that reads git passes as it does in CI, and the worktree is removed', () => {
+  const root = two({}, { 'tools/run/g.mjs': "import { execFileSync } from 'node:child_process';\nexport const tracked = () => execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\\n').filter(Boolean);\nexport const big = v => v > 3;\n",
+    'test/unit/g.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { big, tracked } from '../../tools/run/g.mjs';\ntest('g', () => { assert.ok(tracked().includes('tools/run/g.mjs')); assert.equal(big(4), true); assert.equal(big(3), false); });\n" });
+  try {
+    const r = run(root);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: root, env: noGitEnv(), encoding: 'utf8' }).trim().split('\n').length, 1, 'the worktree is gone');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a line run only by a test file that also has a failing test still counts as run', () => {
+  const root = two({}, { 'tools/run/h.mjs': 'export function h(v) {\n  return v + 1;\n}\n',
+    'test/unit/h.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { h } from '../../tools/run/h.mjs';\ntest('runs', () => assert.equal(h(1), 2));\ntest('broken elsewhere', () => assert.fail('unrelated'));\n" });
+  try {
+    const r = run(root);
+    assert.doesNotMatch(r.stdout, /h\.mjs:2 {2}no test runs/, r.stdout);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
