@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Dev-only lint of core/, kit/, release/, test/, tmv/episode/ and styles/stick-man/ (oxlint, correctness rules plus
+// Dev-only lint of core/, kit/, release/, test/ and styles/stick-man/ (oxlint, correctness rules plus
 // no-unused-vars, config in this folder).
 // oxlint lives in this folder's own package.json, never the root one: buyers' `npm ci` must not download it.
 import { spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
 ensureDeps();
 const args = ['-c', join(here, '.oxlintrc.json'), '--deny-warnings',
-  'core', 'kit', 'release', 'test', 'tmv/episode', 'styles/stick-man'];
+  'core', 'kit', 'release', 'test', 'styles/stick-man'];
 const steps = [[join(here, 'node_modules/.bin/oxlint'), args], [process.execPath, [join(here, 'comments.mjs')]],
   [process.execPath, [join(here, 'slopscore.mjs'), '--ratchet']]];
 const failed = steps.map(([bin, a]) => spawnSync(bin, a, { cwd: root, stdio: 'inherit' }).status).filter(s => s !== 0);

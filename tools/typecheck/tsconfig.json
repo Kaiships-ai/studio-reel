@@ -19,8 +19,7 @@
     "skipLibCheck": true,
     "strict": false,
     "rootDirs": [
-      "../..",
-      "../../tmv"
+      "../.."
     ]
   },
   "include": [
