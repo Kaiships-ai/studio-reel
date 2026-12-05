@@ -5,9 +5,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { uncommitted } from '../tier.mjs';
+import { main, uncommitted } from '../tier.mjs';
 
-test('end to end in a temp repo: a broken source fails its picked test, docs run nothing, a new read rewrites the guards', () => {
+test('end to end in a temp repo: a broken source fails its picked test, docs run nothing, a new read rewrites the guards', async () => {
   const hookEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('GIT_')));
   for (const k of Object.keys(hookEnv)) delete process.env[k];
   const dir = mkdtempSync(join(tmpdir(), 'tier-pick-'));
@@ -47,9 +47,13 @@ test('end to end in a temp repo: a broken source fails its picked test, docs run
     r = tier('fast', '--base', 'main');
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /fast: 2 of 2 files .*test\/fast\.json changed/);
-    r = tier('fastguards');
-    assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /test\/fast\.json: 2 fast files/);
+    put('srcb/b.json', '{"y": 3}\n');
+    const saved = { ctx: process.env.NODE_TEST_CONTEXT, log: console.log }, said = [];
+    delete process.env.NODE_TEST_CONTEXT;
+    console.log = (...a) => said.push(a.join(' '));
+    try { r = { code: await main(['fastguards'], dir) }; } finally { console.log = saved.log; if (saved.ctx !== undefined) process.env.NODE_TEST_CONTEXT = saved.ctx; }
+    assert.equal(r.code, 1, said.join('\n'));
+    assert.match(said.join('\n'), /test\/fast\.json: 2 fast files; 2 failed \(an old entry is kept\): test\/unit\/a\.test\.mjs, test\/unit\/b\.test\.mjs/);
     assert.throws(() => execFileSync(process.execPath, ['--input-type=module', '-e', `const { main } = await import(${JSON.stringify(join(ROOT, 'test/tier.mjs'))}); await main(['fastguards', 'test/unit/zz.test.mjs'], ${JSON.stringify(dir)});`], { cwd: dir, stdio: 'pipe' }), /is not a fast test file/);
   } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
 });

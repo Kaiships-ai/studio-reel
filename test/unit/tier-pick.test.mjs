@@ -75,6 +75,9 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.deepEqual(g('sleep', ['5']), []);
   assert.deepEqual(g('git', ['init', '-q'], '/tmp/repo'), [], 'git in a temp repo');
   assert.equal(g('git', ['-C', R, 'status']), 'always', 'git -C the repo');
+  assert.deepEqual(g('git', ['-C', '/tmp/y', 'init']), [], 'git -C a temp repo, run from the repo');
+  assert.deepEqual(g('git', ['status', '--', 'kit']), ['kit'], 'a pathspec right after the subcommand');
+  assert.deepEqual(g('git', ['rev-parse', '--show-toplevel']), [], 'where the repo is, not what is in it');
   assert.deepEqual(g('git', ['show', `${'c'.repeat(40)}:kit/x.py`]), ['kit/x.py'], 'a file at a commit (the merge base) differs from the tree only when the diff has it');
   assert.equal(g('git', ['show', 'origin/main:kit/x.py']), 'always', 'a moving ref: main may have changed the file after the fork');
   assert.deepEqual(g('git', ['merge-base', 'origin/main', 'HEAD']), []);
