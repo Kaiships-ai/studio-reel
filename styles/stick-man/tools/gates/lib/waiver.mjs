@@ -41,3 +41,4 @@ export function waiverFor(decisions, id, dir) {
   for (const d of rows) { const bad = checkWaiver(d, dir); if (!bad) return { waiver: d, why: null }; why.push(`${d.id || id}: ${bad}`); }
   return { waiver: null, why: why.length ? `waiver not counted: ${why.join('; ')}` : null };
 }
+

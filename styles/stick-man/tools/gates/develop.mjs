@@ -124,3 +124,4 @@ export default gate;
 export const develop = DIR => runGate(gate, measure(DIR).rows);
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) process.exit(await cli(gate, process.argv.slice(2)));
+

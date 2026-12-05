@@ -132,3 +132,4 @@ export default gate;
 export const kituse = async (dir, g = '5') => runGate(gate, [{ f: 0, kit: await kitUse(dir, g) }]);
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) process.exit(await cli(gate, process.argv.slice(2)));
+
