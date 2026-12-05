@@ -144,7 +144,7 @@ export function uncovered(derived, committed) {
 
 const readGuards = root => existsSync(join(root, GUARDS)) ? JSON.parse(readFileSync(join(root, GUARDS), 'utf8')) : {};
 const arg = (argv, k) => { const i = argv.indexOf(k); return i < 0 ? null : argv[i + 1]; };
-const jobsFor = () => process.env.CI ? Math.max(1, availableParallelism() - 1) : 2;
+export const jobsFor = (env = process.env) => env.CI ? Math.max(1, availableParallelism() - 1) : Math.min(4, availableParallelism());
 const slowest = rs => [...rs].sort((a, b) => b.secs - a.secs).slice(0, 5).map(r => `${r.secs.toFixed(1)} ${r.file.replace(/^test\/unit\//, '')}`).join(' · ');
 const summary = text => process.env.GITHUB_STEP_SUMMARY && appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
 
