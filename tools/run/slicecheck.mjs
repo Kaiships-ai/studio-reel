@@ -4,9 +4,10 @@
 // branch after which no pipeline file changed. CI cannot reach the Pro: the id names the commit it rendered, and that is checked.
 //   node tools/run/slicecheck.mjs [--base <ref> (origin/main)] [--body <PR body text> | --pr <n> (the body as it is now, gh) | $PR_BODY]
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { LINE } from './slicegate.mjs';
+import { LINE, GOLDEN, RECEIPT, verdictLine } from './slicegate.mjs';
 import { noGitEnv } from './git-env.mjs';
 
 const glob = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\u0000').replace(/\*\*/g, '\u0001').replace(/\*/g, '[^/]*')
@@ -17,7 +18,31 @@ export const touches = files => files.filter(f => PIPELINE.some(r => r.test(f)))
 
 /** null when the body is fine for these changed files, else why not; git(args) runs git and returns its stdout; only this
  *  branch's own commits after the rendered one count (not the base's, nor a merge of it) */
-export function slicecheck(files, body, git, base = 'origin/main') {
+const sha256 = b => createHash('sha256').update(b).digest('hex');
+const isJpeg = b => b?.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+
+export function receiptFault(id, sha, line, blob) {
+  const at = `${RECEIPT}/${id}`, raw = blob(`${at}/receipt.json`);
+  if (!raw) return `${id}: no ${at}/receipt.json in this branch: a typed line has no render behind it (node tools/run/slicegate.mjs verdict writes the receipt and the blind stills; commit them)`;
+  let R; try { R = JSON.parse(raw.toString('utf8')); } catch { return `${id}: ${at}/receipt.json is not JSON`; }
+  if (R?.id !== id || R.sha !== sha) return `${id}: the receipt is for ${R?.id} at ${R?.sha}, not ${id} at ${sha}`;
+  const files = R.files && typeof R.files === 'object' ? R.files : {}, keys = {};
+  for (const g of Object.keys(GOLDEN)) {
+    for (const tag of ['X', 'Y']) if (!Object.keys(files).some(f => f.startsWith(`${g}/${tag}`) && f.endsWith('.jpg'))) return `${id}: the receipt has no ${g}/${tag}*.jpg still`;
+    if (!files[`${g}/key.json`]) return `${id}: the receipt has no ${g}/key.json`;
+  }
+  for (const [f, h] of Object.entries(files)) {
+    const b = /^[\w.-]+\/[\w.-]+$/.test(f) ? blob(`${at}/${f}`) : null;
+    if (!b) return `${id}: ${at}/${f} is not in this branch`;
+    if (sha256(b) !== h) return `${id}: ${at}/${f} does not match the sha256 its receipt names`;
+    if (f.endsWith('.jpg') && !isJpeg(b)) return `${id}: ${at}/${f} is not a JPEG`;
+    if (f.endsWith('/key.json')) { try { keys[f.split('/')[0]] = JSON.parse(b.toString('utf8')); } catch { return `${id}: ${at}/${f} is not JSON`; } }
+  }
+  let want; try { want = verdictLine(id, { b: R.b, c: R.c }, keys); } catch (e) { return `${id}: the receipt's answers: ${e.message}`; }
+  return want === line ? null : `${id}: the body's line is not the one its receipt's answers and keys give ("${want}")`;
+}
+
+export function slicecheck(files, body, git, base = 'origin/main', blob = () => null) {
   const hit = touches(files);
   if (!hit.length) return null;
   const m = LINE.exec(body || '');
@@ -29,7 +54,7 @@ export function slicecheck(files, body, git, base = 'origin/main') {
   try { git(['merge-base', '--is-ancestor', sha, 'HEAD']); } catch { return `${id}: ${sha12} is not a commit of this branch`; }
   const after = touches(git(['log', '--no-merges', '--format=', '--name-only', `${sha}..HEAD`, `^${base}`]).split('\n').filter(Boolean));
   if (after.length) return `${id}: rendered at ${sha12}, and the pipeline changed after it (${after.slice(0, 3).join(', ')}): run the slice gate again on the head`;
-  return null;
+  return receiptFault(id, sha, m[0], blob);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -37,7 +62,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const git = a => execFileSync('git', a, { encoding: 'utf8', env: noGitEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
   const files = git(['diff', '--name-only', `${o.base}...HEAD`]).split('\n').filter(Boolean);
   const body = o.body ?? (o.pr ? execFileSync('gh', ['pr', 'view', o.pr, '--json', 'body', '-q', '.body'], { encoding: 'utf8', timeout: 30000 }) : process.env.PR_BODY ?? '');
-  const why = slicecheck(files, body, git, o.base);
+  const blob = p => { try { return execFileSync('git', ['cat-file', 'blob', `HEAD:${p}`], { env: noGitEnv(), stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch { return null; } };
+  const why = slicecheck(files, body, git, o.base, blob);
   console.log(why ? `slice gate: FAIL: ${why}` : touches(files).length ? `slice gate: ${LINE.exec(body)[0]}` : 'slice gate: not needed (no pipeline file changed)');
   process.exit(why ? 1 : 0);
 }
