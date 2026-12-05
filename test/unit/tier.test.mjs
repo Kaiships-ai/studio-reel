@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST, GUARDS, HEAVY, SPEED, budget, traceable, FIX, notTraced, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
+import { FAST, GUARDS, jobsFor, HEAVY, SPEED, budget, traceable, FIX, notTraced, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
 
 const tracked = { files: new Set(['kit.manifest', 'kit/env.mjs', 'styles/stick-man/kit/compat.json', 'test/unit/a.test.mjs']), dirs: new Set(['.', 'kit', 'styles', 'styles/stick-man', 'styles/stick-man/kit', 'test', 'test/unit']) };
 const R = '/repo';
@@ -170,4 +170,10 @@ test('the opt-in pre-check names the files it could not trace fully: a failed ru
   const lines = { a: ['r /repo/kit/x.js'], b: [], c: ['r /repo/kit/x.js', 'o ffmpeg -i x'] };
   assert.equal(notTraced(results, lines), '2 file(s) not traced locally: b (exit 1), c (runs another program); CI still checks them');
   assert.equal(notTraced([results[0]], lines), '');
+});
+
+test('off CI the unit tiers run 4 jobs, capped at the machine cores; on CI one core is left free', () => {
+  assert.equal(jobsFor({}), Math.min(4, availableParallelism()));
+  assert.equal(jobsFor({ CI: '1' }), Math.max(1, availableParallelism() - 1));
+  if (availableParallelism() >= 4) assert.equal(jobsFor({}), 4);
 });
