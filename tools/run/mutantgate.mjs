@@ -54,9 +54,7 @@ export function importers(root, testsDir) {
     if (seen.has(file)) return seen.get(file);
     const set = new Set();
     seen.set(file, set);
-    let src;
-    try { src = readFileSync(join(root, file), 'utf8'); } catch { return set; }
-    for (const [, spec] of src.matchAll(IMPORT)) {
+    for (const [, spec] of readFileSync(join(root, file), 'utf8').matchAll(IMPORT)) {
       const dep = relative(root, resolve(root, dirname(file), spec));
       if (dep.startsWith('..') || !existsSync(join(root, dep))) continue;
       set.add(dep);

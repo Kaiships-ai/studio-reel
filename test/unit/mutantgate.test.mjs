@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
-import { changedLines, isCheck, norm, statementLines, verdict } from '../../tools/run/mutantgate.mjs';
+import { changedLines, importers, isCheck, norm, statementLines, verdict } from '../../tools/run/mutantgate.mjs';
 
 const TOOL = fileURLToPath(new URL('../../tools/run/mutantgate.mjs', import.meta.url));
 const OLD = 'export const big = v => v > 100;\n';
@@ -217,4 +217,14 @@ test('a timed-out mutant is not a kill, and a timed-out clean test is named', ()
   assert.deepEqual(verdict([{ gate: 'tools/run/f.mjs', state: 'ran', killed: 1, tests: pass, mutants: [m('killed', 2), m('timeout', 3)] }]).faults, []);
   const slow = verdict([{ gate: 'tools/run/f.mjs', state: 'no passing tests', killed: 0, tests: [{ file: 'test/unit/f.test.mjs', baseline: 'slow' }], mutants: [] }], { 'tools/run/f.mjs': [2] });
   assert.match(slow.faults.join('\n'), /f\.mjs:2 {2}no test runs this changed line \(its tests did not pass clean: test\/unit\/f\.test\.mjs timed out\)/);
+});
+
+test('importers follows relative imports through shared helpers, and skips missing or outside paths', () => {
+  const root = two({}, { 'tools/run/util.mjs': 'export const u = 1;\n',
+    'tools/run/a.mjs': "import { u } from './util.mjs';\nexport const a = u;\n",
+    'tools/run/b.mjs': "import { u } from './util.mjs';\nimport './gone.mjs';\nexport const b = u;\n",
+    'test/unit/ab.test.mjs': "import '../../tools/run/a.mjs';\nimport '../../tools/run/b.mjs';\nimport '../../../outside.mjs';\n" });
+  try {
+    assert.deepEqual(importers(root, 'test/unit'), { 'tools/run/a.mjs': ['test/unit/ab.test.mjs'], 'tools/run/util.mjs': ['test/unit/ab.test.mjs'], 'tools/run/b.mjs': ['test/unit/ab.test.mjs'] });
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
