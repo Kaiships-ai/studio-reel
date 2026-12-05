@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { parse, tokenizer } from 'acorn';
 import { full } from 'acorn-walk';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { audit, runs } from './mutants.mjs';
 
@@ -22,20 +22,54 @@ export const norm = text => {
 export function changedLines(root, base) {
   const diff = execFileSync('git', ['diff', '-U0', '--no-color', '--no-renames', '--diff-filter=AM', `${base}...HEAD`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
   const out = {};
-  let file = null, at = 0, old = new Set();
+  let file = null, hunk = null;
+  const close = () => {
+    if (!hunk) return;
+    const { removed, added } = hunk;
+    hunk = null;
+    if (norm(removed.join('\n')) === norm(added.map(a => a.text).join('\n'))) return;
+    const old = new Set(removed.map(norm));
+    for (const { at, text } of added) { const t = norm(text); if (t && !old.has(t)) (out[file] ??= new Set()).add(at); }
+  };
   for (const l of diff.split('\n')) {
     const f = l.match(/^\+\+\+ (?:b\/(.+)|\/dev\/null)$/);
-    if (f) { file = f[1] && isCheck(f[1]) ? f[1] : null; continue; }
+    if (f) { close(); file = f[1] && isCheck(f[1]) ? f[1] : null; continue; }
+    if (l.startsWith('diff --git')) { close(); continue; }
     if (!file || l.startsWith('--- ')) continue;
     const h = l.match(/^@@ -\S+ \+(\d+)(?:,\d+)? @@/);
-    if (h) { at = +h[1]; old = new Set(); continue; }
-    if (l.startsWith('-')) { old.add(norm(l.slice(1))); continue; }
-    if (!l.startsWith('+')) continue;
-    const t = norm(l.slice(1));
-    if (t && !old.has(t)) (out[file] ??= new Set()).add(at);
-    at++;
+    if (h) { close(); hunk = { at: +h[1], removed: [], added: [] }; continue; }
+    if (!hunk) continue;
+    if (l.startsWith('-')) hunk.removed.push(l.slice(1));
+    else if (l.startsWith('+')) hunk.added.push({ at: hunk.at++, text: l.slice(1) });
   }
+  close();
   return out;
+}
+
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+
+export function importers(root, testsDir) {
+  const dir = join(root, testsDir), seen = new Map();
+  const reach = file => {
+    if (seen.has(file)) return seen.get(file);
+    const set = new Set();
+    seen.set(file, set);
+    let src;
+    try { src = readFileSync(join(root, file), 'utf8'); } catch { return set; }
+    for (const [, spec] of src.matchAll(IMPORT)) {
+      const dep = relative(root, resolve(root, dirname(file), spec));
+      if (dep.startsWith('..') || !existsSync(join(root, dep))) continue;
+      set.add(dep);
+      for (const d of reach(dep)) set.add(d);
+    }
+    return set;
+  };
+  const by = {};
+  for (const t of existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.test.mjs')) : []) {
+    const rel = `${testsDir}/${t}`;
+    for (const dep of reach(rel)) (by[dep] ??= []).push(rel);
+  }
+  return by;
 }
 
 export function statementLines(src) {
@@ -79,7 +113,8 @@ export async function gate({ root = REPO, base, jobs = 4, out, log = () => {} })
   if (!files.length) return { files, reports: [], faults: [], warnings: [] };
   const unrun = {};
   const onCover = (f, covers) => { unrun[f] = unrunLines(readFileSync(join(root, f), 'utf8'), lines[f], covers); };
-  const reports = await audit({ root, files, keep: (f, m) => lines[f].has(m.line), onCover, testsDir: 'test/unit', jobs, out, log });
+  const reached = importers(root, 'test/unit');
+  const reports = await audit({ root, files, keep: (f, m) => lines[f].has(m.line), onCover, testsFor: f => reached[f] || [], testsDir: 'test/unit', jobs, out, log });
   return { files, reports, ...verdict(reports, unrun) };
 }
 

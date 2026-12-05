@@ -194,7 +194,7 @@ export const OUTCOMES = ['killed', 'survived', 'no-coverage', 'timeout', 'flaky'
  * (a test ran out of time: load or an endless loop, not proof the mutant is caught, so never scored) and flaky (a test
  * failed once and passed on the re-run: not scored either). A confirmed kill wins over flaky, flaky over timeout, timeout over survived.
  */
-export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, files = null, keep = () => true, onCover = null, jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
+export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, files = null, keep = () => true, onCover = null, testsFor = () => [], jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
   root = resolve(root);
   const all = walk(root);
   const gates = files ? [...files].sort() : readdirSync(join(root, gatesDir)).filter(f => f.endsWith('.mjs')).sort()
@@ -211,7 +211,7 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
     let copy = null;
     while (queue.length) {
       const gate = queue.shift(), t0 = Date.now(), list = sites[gate];
-      const tests = testsOf(root, testsDir, gate, all);
+      const tests = [...new Set([...testsOf(root, testsDir, gate, all), ...testsFor(gate)])].sort();
       const mine = (list || []).filter((_, i) => !chosen || chosen[gate].has(i));
       const r = { gate, sites: list?.length ?? 0, sampled: mine.length, na: OPS.filter(op => !list?.some(m => m.op === op)), tests: [], mutants: [], secs: 0 };
       if ((mine.length || files) && tests.length) {

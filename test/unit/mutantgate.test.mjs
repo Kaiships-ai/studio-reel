@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
-import { changedLines, isCheck, norm } from '../../tools/run/mutantgate.mjs';
+import { changedLines, isCheck, norm, statementLines, verdict } from '../../tools/run/mutantgate.mjs';
 
 const TOOL = fileURLToPath(new URL('../../tools/run/mutantgate.mjs', import.meta.url));
 const OLD = 'export const big = v => v > 100;\n';
@@ -172,4 +172,49 @@ test('norm drops comments and spaces, and falls back to text on a line that does
   assert.equal(norm('if (a)  b(); // c'), norm('if (a) b();'));
   assert.notEqual(norm('if (a) b();'), norm('if (a) c();'));
   assert.equal(norm('const s = `a  /* x */ b'), 'consts=`ab');
+});
+
+test('a helper reached only through the file its test imports is covered by that test', () => {
+  const root = two({}, { 'tools/run/util.mjs': 'export function big(v) { return v > 3; }\n',
+    'tools/run/main.mjs': "import { big } from './util.mjs';\nexport const check = v => big(v) ? 'bad' : 'ok';\n",
+    'test/unit/main.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { check } from '../../tools/run/main.mjs';\ntest('m', () => { assert.equal(check(4), 'bad'); assert.equal(check(3), 'ok'); });\n" });
+  try {
+    const r = run(root);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /util\.mjs ran: 1 killed/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a token-identical reformat split across lines is not a changed line', () => {
+  const OLDF = "export function check(v) {\n  if (v > 3) return 'bad';\n  return 'ok';\n}\n";
+  const root = two({ 'tools/run/f.mjs': OLDF }, { 'tools/run/f.mjs': OLDF.replace("if (v > 3) return 'bad';", "if (v > 3)\n    return 'bad';") });
+  const real = two({ 'tools/run/f.mjs': OLDF }, { 'tools/run/f.mjs': OLDF.replace("if (v > 3) return 'bad';", "if (v > 3)\n    return 'worse';") });
+  try {
+    assert.deepEqual(lines(root), {});
+    assert.deepEqual(lines(real), { 'tools/run/f.mjs': [2, 3] });
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(real, { recursive: true, force: true }); }
+});
+
+test('a line removed in one hunk does not cancel the same line added in another', () => {
+  const body = Array.from({ length: 12 }, (_, i) => `export const k${i} = ${i};`);
+  const OLDF = ['export const moved = 1;', ...body, 'export const end = 0;'].join('\n') + '\n';
+  const NEWF = [...body, 'export const end = 0;', 'export const moved = 1;'].join('\n') + '\n';
+  const root = two({ 'tools/run/f.mjs': OLDF }, { 'tools/run/f.mjs': NEWF });
+  try {
+    assert.deepEqual(lines(root), { 'tools/run/f.mjs': [14] });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('an arrow expression body on its own line is an executable line', () => {
+  assert.deepEqual([...statementLines('export const f = v =>\n  v > 1;\n').keys()].sort(), [1, 2]);
+});
+
+test('a timed-out mutant is not a kill, and a timed-out clean test is named', () => {
+  const m = (outcome, line) => ({ at: `tools/run/f.mjs:${line}`, op: 'compare', from: '>', to: '>=', tests: ['test/unit/f.test.mjs'], outcome });
+  const pass = [{ file: 'test/unit/f.test.mjs', baseline: 'pass' }];
+  const timedOut = verdict([{ gate: 'tools/run/f.mjs', state: 'ran', killed: 0, tests: pass, mutants: [m('timeout', 2)] }]);
+  assert.match(timedOut.faults.join('\n'), /tools\/run\/f\.mjs {2}its tests \(test\/unit\/f\.test\.mjs\) kill none of its 1 mutants \(1 timed out, not counted as a kill\)/);
+  assert.deepEqual(verdict([{ gate: 'tools/run/f.mjs', state: 'ran', killed: 1, tests: pass, mutants: [m('killed', 2), m('timeout', 3)] }]).faults, []);
+  const slow = verdict([{ gate: 'tools/run/f.mjs', state: 'no passing tests', killed: 0, tests: [{ file: 'test/unit/f.test.mjs', baseline: 'slow' }], mutants: [] }], { 'tools/run/f.mjs': [2] });
+  assert.match(slow.faults.join('\n'), /f\.mjs:2 {2}no test runs this changed line \(its tests did not pass clean: test\/unit\/f\.test\.mjs timed out\)/);
 });
