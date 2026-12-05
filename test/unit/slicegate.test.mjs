@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
 import { fileURLToPath } from 'node:url';
 import { moments, narration, verdictLine, writeReceipt, SLICE, LINE, RECEIPT } from '../../tools/run/slicegate.mjs';
-import { slicecheck, touches } from '../../tools/run/slicecheck.mjs';
+import { slicecheck, touches, stillKey } from '../../tools/run/slicecheck.mjs';
 import { buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
 
@@ -41,7 +41,7 @@ const fakeGit = ({ known = [SHA], mine = [SHA], after = [] } = {}) => a => {
   if (a[0] === 'log') return after.join('\n');
   throw new Error(a.join(' '));
 };
-const JPG = n => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`still ${n}`)]);
+const JPG = n => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`still ${n}`), Buffer.from([0xff, 0xd9])]);
 const receipt = (sha, answers = { b: 'X better', c: 'Y better' }, hhmm = '2310') => {
   const id = `regress-${sha.slice(0, 12)}-${hhmm}`, out = fs.mkdtempSync(path.join(os.tmpdir(), 'slice-out-')), at = fs.mkdtempSync(path.join(os.tmpdir(), 'slice-rc-'));
   for (const [g, key] of [['b', { X: 'golden', Y: 'machine' }], ['c', { X: 'golden', Y: 'machine' }]]) {
@@ -101,9 +101,38 @@ test('slicecheck: another commit\'s receipt copied and its id and sha edited fai
   const R = JSON.parse(copy[`${to}/receipt.json`]), keys = {};
   for (const g of ['b', 'c']) { const k = Buffer.from(JSON.stringify({ ...JSON.parse(copy[`${to}/${g}/key.json`]), id: `regress-${SHA.slice(0, 12)}-2310`, sha: SHA })); copy[`${to}/${g}/key.json`] = k; keys[`${g}/key.json`] = createHash('sha256').update(k).digest('hex'); }
   copy[`${to}/receipt.json`] = Buffer.from(JSON.stringify({ ...R, files: { ...R.files, ...keys } }));
-  const seen = new Map(Object.entries(JSON.parse(theirs[`${from}/receipt.json`]).files).map(([, h]) => [h, `regress-${OTHER.slice(0, 12)}-2310`]));
+  const seen = new Map(Object.entries(theirs).filter(([f]) => f.endsWith('.jpg')).map(([, b]) => [stillKey(b), `regress-${OTHER.slice(0, 12)}-2310`]));
   assert.equal(slicecheck(pipe, body, fakeGit(), 'origin/main', blobOf(copy)), null, 'with the keys rewritten too, only the base scan can tell');
   assert.match(slicecheck(pipe, body, fakeGit(), 'origin/main', blobOf(copy), seen), /these stills belong to regress-fedcba987654-2310/);
+  const R2 = JSON.parse(copy[`${to}/receipt.json`]), files = { ...R2.files };
+  for (const f of Object.keys(files).filter(f => f.endsWith('.jpg'))) { const b = Buffer.concat([copy[`${to}/${f}`], Buffer.from('x')]); copy[`${to}/${f}`] = b; files[f] = createHash('sha256').update(b).digest('hex'); }
+  copy[`${to}/receipt.json`] = Buffer.from(JSON.stringify({ ...R2, files }));
+  assert.match(slicecheck(pipe, body, fakeGit(), 'origin/main', blobOf(copy), seen), /these stills belong to/, 'control: a byte appended after each still\'s end marker is the same still');
+});
+
+test('slicecheck CLI: a receipt on main copied to a PR branch with its text edited fails on the base scan', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slicecli-')), git = a => execFileSync('git', a, { cwd: dir, encoding: 'utf8', env: noGitEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+  const put = (f, b) => { fs.mkdirSync(path.join(dir, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), b); };
+  const commit = m => { git(['add', '-A']); git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', m]); return git(['rev-parse', 'HEAD']).trim(); };
+  try {
+    git(['init', '-q', '-b', 'main']); put('README.md', 'a');
+    const old = commit('a');
+    for (const [f, b] of Object.entries(receipt(old))) put(f, b);
+    commit('receipt on main'); git(['checkout', '-qb', 'pr']);
+    const cam = 'styles/stick-man/tools/run/oneline-camera.mjs'; put(cam, '1');
+    const head = commit('pipe'), from = `${RECEIPT}/regress-${old.slice(0, 12)}-2310`, to = `${RECEIPT}/regress-${head.slice(0, 12)}-2310`;
+    fs.mkdirSync(path.join(dir, RECEIPT), { recursive: true }); fs.cpSync(path.join(dir, from), path.join(dir, to), { recursive: true });
+    const keys = {};
+    for (const g of ['b', 'c']) { const f = path.join(dir, to, g, 'key.json'), k = Buffer.from(JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), id: path.basename(to), sha: head })); fs.writeFileSync(f, k); keys[`${g}/key.json`] = createHash('sha256').update(k).digest('hex'); }
+    const R = JSON.parse(fs.readFileSync(path.join(dir, to, 'receipt.json'), 'utf8'));
+    fs.writeFileSync(path.join(dir, to, 'receipt.json'), JSON.stringify({ ...R, id: path.basename(to), sha: head, files: { ...R.files, ...keys } }));
+    commit('copied receipt');
+    const line = `Slice gate: projob regress-${head.slice(0, 12)}-2310 · vs b: golden better · vs c: machine better`;
+    let out = '', code = 0;
+    try { out = execFileSync('node', [path.join(ROOT, 'tools/run/slicecheck.mjs'), '--base', 'main', '--body', line], { cwd: dir, encoding: 'utf8', env: noGitEnv() }); } catch (e) { code = e.status; out = e.stdout; }
+    assert.equal(code, 1, out);
+    assert.match(out, new RegExp(`these stills belong to regress-${old.slice(0, 12)}-2310`));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('slicecheck on a real repository: the verdict holds over a later docs commit and a merge of the base, not over a later pipeline commit', () => {
