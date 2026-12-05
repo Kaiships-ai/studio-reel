@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
-import { changedLines, isCheck } from '../../tools/run/mutantgate.mjs';
+import { changedLines, isCheck, norm } from '../../tools/run/mutantgate.mjs';
 
 const TOOL = fileURLToPath(new URL('../../tools/run/mutantgate.mjs', import.meta.url));
 const OLD = 'export const big = v => v > 100;\n';
@@ -52,7 +52,7 @@ function two(baseFiles, headFiles, drop = []) {
   return root;
 }
 const lines = root => Object.fromEntries(Object.entries(changedLines(root, 'main~1')).map(([f, s]) => [f, [...s]]));
-const run = root => spawnSync(process.execPath, [TOOL, '--base', 'main~1', '--root', root, '--jobs', '1'], { encoding: 'utf8', env: noGitEnv(), timeout: 120000 });
+const run = (root, env = {}) => spawnSync(process.execPath, [TOOL, '--base', 'main~1', '--root', root, '--jobs', '1'], { encoding: 'utf8', env: { ...noGitEnv(), ...env }, timeout: 120000 });
 
 test('only check sources count, and only their changed lines', () => {
   assert.deepEqual(['tools/run/x.mjs', 'test/tier.mjs', 'test/unit/a.test.mjs', 'kit/a.mjs', 'release/fixtures/a.mjs', 'tools/lint/a.js'].filter(isCheck), ['tools/run/x.mjs', 'test/tier.mjs']);
@@ -63,11 +63,12 @@ test('only check sources count, and only their changed lines', () => {
 });
 
 test('a survivor on a changed line is a warning naming the control to add, not a failure', () => {
-  const root = repo(TEST(''));
+  const root = repo(TEST('')), summary = join(root, 'summary.md');
   try {
-    const r = run(root);
+    const r = run(root, { GITHUB_STEP_SUMMARY: summary });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /warning: mutants on changed lines/);
+    assert.match(readFileSync(summary, 'utf8'), /### Mutant gate warnings[\s\S]*toy\.mjs:4 {2}compare/);
     assert.match(r.stdout, /styles\/stick-man\/tools\/gates\/toy\.mjs:4 {2}compare: `>` -> `>=`/);
     assert.match(r.stdout, /add a control case that fails when `>` becomes `>=`/);
     assert.doesNotMatch(r.stdout, /toy\.mjs:1 /, 'an unchanged line is not mutated');
@@ -103,11 +104,12 @@ test('the same check with a control at the boundary passes with no warning', () 
 });
 
 test('a new check with no mutable site and no test fails on its unrun line', () => {
-  const root = two({}, { 'styles/stick-man/tools/gates/rows.mjs': 'export function check(rows){ return rows.map(r=>r.name).filter(Boolean).length; }\n' });
+  const root = two({}, { 'styles/stick-man/tools/gates/rows.mjs': 'export function check(rows){ return rows.map(r=>r.name).filter(Boolean).length; }\nexport function spare(rows){ return rows.length; }\n' });
   try {
     const r = run(root);
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stdout, /gates\/rows\.mjs:1 {2}no test runs this changed line \(no test file imports or spawns/);
+    assert.match(r.stdout, /gates\/rows\.mjs:2 {2}no test runs/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -136,4 +138,38 @@ test('a comment-only or whitespace-only edit is not a changed line; a real edit 
     assert.deepEqual(lines(root), {});
     assert.deepEqual(lines(real), { 'styles/stick-man/tools/gates/toy.mjs': [5] });
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(real, { recursive: true, force: true }); }
+});
+
+test('a check whose only test fails clean is unrun, and says why', () => {
+  const root = repo(TEST('\n  assert.equal(check(3).ok, false);'));
+  try {
+    const r = run(root);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /toy\.mjs:\d+ {2}no test runs this changed line \(its tests did not pass clean: test\/unit\/toy\.test\.mjs fail\)/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a changed check that does not parse fails', () => {
+  const root = two({}, { 'tools/run/bad.mjs': 'export const x = ;\n' });
+  try {
+    const r = run(root);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /tools\/run\/bad\.mjs {2}does not parse/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('no changed check passes at once; no --base is a usage error', () => {
+  const root = two({}, { 'kit/other.mjs': 'export const x = v => v > 1;\n' });
+  try {
+    const r = run(root);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /mutantgate: 0 changed check files/);
+    assert.equal(spawnSync(process.execPath, [TOOL], { encoding: 'utf8', timeout: 20000 }).status, 2);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('norm drops comments and spaces, and falls back to text on a line that does not tokenize', () => {
+  assert.equal(norm('if (a)  b(); // c'), norm('if (a) b();'));
+  assert.notEqual(norm('if (a) b();'), norm('if (a) c();'));
+  assert.equal(norm('const s = `a  /* x */ b'), 'consts=`ab');
 });

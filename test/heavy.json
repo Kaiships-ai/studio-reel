@@ -31,7 +31,7 @@
   ]
  },
  "test/unit/mutantgate.test.mjs": {
-  "secs": 12.5,
+  "secs": 7.8,
   "guards": "always"
  },
  "test/unit/projob-pueue.test.mjs": {

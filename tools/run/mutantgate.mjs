@@ -14,7 +14,7 @@ export const CHECK_DIRS = ['styles/stick-man/tools/gates/', 'styles/stick-man/st
 export const isCheck = f => f.endsWith('.mjs') && !f.endsWith('.test.mjs') && !f.includes('/fixtures/')
   && CHECK_DIRS.some(d => d.endsWith('/') ? f.startsWith(d) : f === d);
 
-const norm = text => {
+export const norm = text => {
   try { return [...tokenizer(text, { ecmaVersion: 'latest', allowHashBang: true })].map(t => `${t.type.label}:${t.value ?? ''}`).join(' '); }
   catch { return text.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, '').replace(/\s+/g, ''); }
 };
@@ -48,7 +48,8 @@ export function statementLines(src) {
 }
 
 export function unrunLines(src, lines, covers) {
-  const starts = statementLines(src);
+  let starts;
+  try { starts = statementLines(src); } catch { return []; }
   return [...lines].sort((a, b) => a - b).filter(l => (starts.get(l) || []).some(off => !covers.some(procs => runs(procs, off))));
 }
 
@@ -57,6 +58,7 @@ const control = m => `add a control case that fails when \`${m.from}\` becomes \
 export function verdict(reports, unrun = {}) {
   const faults = [], warnings = [];
   for (const r of reports) {
+    if (r.state === 'unparsed') { faults.push(`${r.gate}  does not parse, so no mutant or line of it can be checked`); continue; }
     const why = !r.tests.length ? `no test file imports or spawns ${r.gate}`
       : !r.tests.some(t => t.baseline === 'pass') ? `its tests did not pass clean: ${r.tests.map(t => `${t.file} ${t.baseline === 'slow' ? 'timed out' : t.baseline}`).join(', ')}`
       : 'no test runs it';
@@ -78,7 +80,6 @@ export async function gate({ root = REPO, base, jobs = 4, out, log = () => {} })
   const unrun = {};
   const onCover = (f, covers) => { unrun[f] = unrunLines(readFileSync(join(root, f), 'utf8'), lines[f], covers); };
   const reports = await audit({ root, files, keep: (f, m) => lines[f].has(m.line), onCover, testsDir: 'test/unit', jobs, out, log });
-  for (const r of reports) if (!(r.gate in unrun) && r.state !== 'unparsed') onCover(r.gate, []);
   return { files, reports, ...verdict(reports, unrun) };
 }
 
