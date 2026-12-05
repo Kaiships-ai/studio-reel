@@ -1,5 +1,5 @@
 // Kit use (◇4, ◇5): a film uses the kit features every stick-man film needs, or waives one on record. One row per
-// feature in KIT; a waiver is an approved DECISIONS.json entry { "waives": "<id>", "by": "kai", "at": "<date>", quote, file, sha256,
+// feature in KIT; a waiver is an approved DECISIONS.json entry { "waives": "<id>", "by": "kai", "at": "<date>",
 // "status": "approved", "decision": "<why>" }, so an old film opts out on record and never by silence.
 //   node styles/stick-man/tools/gates/kituse.mjs films/<slug> [--gate 4|5] [--json 1]   -> review/kituse.md, exit 1 when a feature is missing
 // On the gate contract (lib/gate.mjs): load checks the film into one row whose `kit` holds one entry per feature with

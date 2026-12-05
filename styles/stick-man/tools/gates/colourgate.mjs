@@ -12,7 +12,7 @@
 // Verdicts: PASS, FAIL (a finding not waived), DRAFT (no finding, but the script is not approved by Kai). Only PASS exits 0.
 // Needs T3 pixels (shot.mjs --tier review, 720x1280 full quality or larger): a T2 proof (480p, no lens blur, low shadows) or
 // anything under 720 wide is refused with exit 2 (tools/render/tiers.mjs pixelGateError). gate() itself measures any mp4.
-// A finding is waived by an approved DECISIONS.json entry { "waives": "colourgate.G9", "by": "kai", "at", "quote", "file", "sha256" } (lib/waiver.mjs).
+// A finding is waived by an approved DECISIONS.json entry { "waives": "colourgate.G9", "by": "kai", "at": "<date>" }.
 // G9 checks each scene's median luma against its `luma` [min, max]; a scene without `luma` is listed as unchecked. A
 // film-wide floor runs only when the script asks for one: `defaults.film: { luma, dark, darkShare }`.
 import fs from 'node:fs'; import path from 'node:path';
