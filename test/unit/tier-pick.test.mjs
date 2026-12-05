@@ -132,7 +132,7 @@ test('end to end in a temp repo: a broken source fails its picked test, docs run
     git('commit', '-qam', 'a reads srcb');
     r = tier('fast', '--base', 'main');
     assert.equal(r.code, 1, `a new read fails until the guards are committed: ${r.out}`);
-    assert.match(r.out, /✗ test\/unit\/a\.test\.mjs read outside its guards in test\/fast\.json/);
+    assert.match(r.out, /✗ test\/unit\/a\.test\.mjs read outside its guards in test\/fast\.json.*Its line: "test\/unit\/a\.test\.mjs": \{"guards":\["srca","srcb\/b\.json","test\/unit\/a\.test\.mjs"\]\}/);
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'test/fast.json'), 'utf8'))['test/unit/a.test.mjs'].guards, ['srca', 'srcb/b.json', 'test/unit/a.test.mjs']);
     git('commit', '-qam', 'guards');
     r = tier('fast', '--base', 'main');

@@ -268,7 +268,7 @@ async function fast(argv, root) {
   if (dir) {
     drift = drifted(results, Object.fromEntries(results.map(r => [r.file, readTrace(r.trace)])), guards, root, trackedSets(root));
     rmSync(dir, { recursive: true, force: true });
-    for (const d of drift) console.log(`✗ ${d.file} read outside its guards in ${FAST_GUARDS}, so a later change to that path would not pick it.`);
+    for (const d of drift) console.log(`✗ ${d.file} read outside its guards in ${FAST_GUARDS}, so a later change to that path would not pick it. Its line: ${JSON.stringify(d.file)}: ${JSON.stringify({ guards: d.guards })}`);
     if (drift.length) {
       writeJson(root, FAST_GUARDS, { ...guards, ...Object.fromEntries(drift.map(d => [d.file, { guards: d.guards }])) });
       console.log(`${FAST_GUARDS} is rewritten with what they read: commit it (git add ${FAST_GUARDS} && git commit) and push again. ${FAST_FIX}`);
