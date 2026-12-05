@@ -1,0 +1,53 @@
+{
+  "comments": "b7688ea0fe0d941c",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-agent-proof-verify-2",
+  "findings": [],
+  "keep": [
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "A model of the Mac Pro queue (tools/run/projob.mjs on pueue) and an explicit-state checker for it, deciding with the real",
+      "why": "Module purpose: what is modelled (Mac Pro queue on pueue) plus its checker; the exports do not say it."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "`blockers` from projob.mjs. What it checks and how to read a failure: .claude/skills/pro-queue-model/SKILL.md.",
+      "why": "Pointer to the one place that explains what is checked and how to read a failure trace."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "What `pueue status --json` says of a job. `pueue pause -g` stops the group's running tasks too: they show Paused.",
+      "why": "Second sentence is a pueue rule: `pueue pause -g` stops the group and its running tasks, which then report Paused (pueue pause handler; confirmed in the earlier pass)."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "pueue's task handler, one locked pass (pueue/src/daemon/task_handler.rs): finished tasks are marked done, then every",
+      "why": "pueue rule, confirmed earlier in pueue/src/daemon/task_handler.rs: one locked pass finishes tasks, then spawns."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "queued task whose group is running and has a free worker starts, in task-id order.",
+      "why": "pueue rule, confirmed earlier in daemon/process_handler/spawn.rs: running groups with a free slot, ascending task id."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "ExclusiveAlone: an exclusive job in `go` never shares the machine with another gpu, cpu or exclusive job in `go`.",
+      "why": "Defines the result property ExclusiveAlone that exported check() returns and the test asserts on."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "AllFinish: from every reachable state some order of steps still ends with every job done (no wait that never ends).",
+      "why": "Defines the result property AllFinish that exported check() returns and the test asserts on."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "Breadth-first, so a violation comes with its shortest path.",
+      "why": "Contract of the exported check() result: the trace is the shortest path."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "check() on every mix of 1..max jobs; the first failure, with its mix, or { ok, states }.",
+      "why": "Return shape of exported sweep: failing result carries `mix`, else { ok, states }."
+    }
+  ]
+}

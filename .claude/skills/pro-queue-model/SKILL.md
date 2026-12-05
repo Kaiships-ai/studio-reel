@@ -78,7 +78,7 @@ revert passed again.
 With pauses, ExclusiveAlone breaks: gpu job j1 and exclusive j2 both start; `pueue pause -g gpu`; j2 reads status
 (j1 shows Paused, not Running, so `blockers` skips it); `pueue start -g gpu`; j1 reads j2's `go` (not saved yet) and,
 lower id, goes; j2 goes too. Shorter form: a paused gpu job is invisible to an exclusive job, and resumes beside it.
-The test `known finding: …` keeps this visible; when projob counts `Paused` tasks (or refuses `pause -g` on gated
+The test `known finding, flip to expect a pass …` keeps this visible; when projob counts `Paused` tasks (or refuses `pause -g` on gated
 groups), that test fails and should be flipped to expect a pass.
 
 Also seen: without pauses the `go(t)` clause of `blockers` never changes a decision at bound 3, because pueue starts
