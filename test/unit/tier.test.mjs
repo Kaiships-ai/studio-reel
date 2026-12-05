@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST, GUARDS, HEAVY, SPEED, budget, cheapPicks, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
+import { FAST, GUARDS, HEAVY, SPEED, budget, traceable, FIX, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
 
 const tracked = { files: new Set(['kit.manifest', 'kit/env.mjs', 'styles/stick-man/kit/compat.json', 'test/unit/a.test.mjs']), dirs: new Set(['.', 'kit', 'styles', 'styles/stick-man', 'styles/stick-man/kit', 'test', 'test/unit']) };
 const R = '/repo';
@@ -156,9 +156,11 @@ test('a slash-only ignore (/films/) matches a root path whose folder does not ex
   } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
 });
 
-test('before a push only the picked heavy files under the time caps are traced, quickest first; a file with no entry or "always" is left to the heavy legs', () => {
-  const guards = { a: { secs: 3, guards: ['kit'] }, b: { secs: 69, guards: ['kit'] }, c: { secs: 20, guards: 'always' }, d: { secs: 18, guards: ['kit'] }, e: { secs: 19, guards: ['kit'] }, f: { secs: 16, guards: ['kit'] } };
-  const picks = ['a', 'b', 'c', 'd', 'e', 'f', 'new'].map(file => ({ file }));
-  assert.deepEqual(cheapPicks(picks, guards, { fileSecs: 20, totalSecs: 40 }), ['a', 'f', 'd']);
-  assert.deepEqual(cheapPicks(picks, guards, { fileSecs: 20, totalSecs: 200 }), ['a', 'f', 'd', 'e']);
+test('the opt-in pre-check traces every picked heavy file with an entry; "always" and new files are left to the heavy legs', () => {
+  const guards = { a: { secs: 3, guards: ['kit'] }, b: { secs: 69, guards: ['kit'] }, c: { secs: 20, guards: 'always' } };
+  assert.deepEqual(traceable(['a', 'b', 'c', 'new'].map(file => ({ file })), guards), ['a', 'b']);
+});
+
+test('a read outside the guards names the one-line fix and the opt-in pre-check', () => {
+  assert.match(FIX('test/unit/x.test.mjs'), /node test\/tier\.mjs guards test\/unit\/x\.test\.mjs` and commit test\/heavy\.json.*node test\/tier\.mjs stale --base origin\/main/);
 });

@@ -31,7 +31,7 @@ const min = ms => `${(ms / 60000).toFixed(1)} min`;
 export function checksOf({ checkRuns = [], statuses = [] }) {
   const out = new Map();
   for (const r of [...checkRuns].sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))))
-    out.set(r.name, { state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
+    out.set(r.name, { id: r.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
   for (const s of statuses) if (!out.has(s.context)) out.set(s.context, { state: s.state === 'success' ? 'pass' : s.state === 'pending' ? 'pending' : 'fail', url: s.target_url });
   return out;
 }
@@ -77,6 +77,15 @@ export function requiredFor(repo, base, call = gh) {
   const file = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8'));
   if (file[base]) return { required: file[base], from: '.github/required-checks.json' };
   return { required: [], from: `none (${base} requires nothing: every check that runs counts)` };
+}
+
+export function guardFixes(log) {
+  return [...new Set([...log.matchAll(/✗ (test\/unit\/\S+) read outside its guards in test\/heavy\.json: [^\n]*?(Fix: [^\n]*)/g)].map(m => `${m[1]}: ${m[2]}`))];
+}
+
+function logOf(repo, id) {
+  const r = spawnSync('gh', ['api', `repos/${repo}/actions/jobs/${id}/logs`], { encoding: 'utf8', timeout: CALL_MS, maxBuffer: 1 << 26 });
+  return r.status === 0 ? r.stdout : '';
 }
 
 export function snapshot(repo, n, call = gh) {
@@ -125,6 +134,10 @@ async function main() {
       }
       errors = 0; touch();
       const v = judge(snap, required.required, { now: Date.now(), since, graceMs });
+      if (v.stop === 'RED') {
+        const fixes = [...checksOf(snap)].filter(([name, c]) => c.state === 'fail' && /^heavy/.test(name) && c.id).flatMap(([, c]) => guardFixes(logOf(o.repo, c.id)));
+        if (fixes.length) v.why += `\n${fixes.join('\n')}`;
+      }
       if (v.stop) stop(v.stop, v.why, { sha, required_from: required.from });
       if (v.why !== said) console.error(`${new Date().toISOString().slice(11, 19)} ${v.why}`), said = v.why;
       if (Date.now() >= deadline) stop('TIMEOUT', `${o.timeout} min and still ${v.why}`, { sha, required_from: required.from });

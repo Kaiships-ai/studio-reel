@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXIT, judge } from '../../tools/run/ciwait.mjs';
+import { EXIT, guardFixes, judge } from '../../tools/run/ciwait.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REQ = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main;
@@ -142,4 +142,14 @@ test('control: install.yml as it was before #266 (paths filter) is caught for `c
   assert.match(unreportable(['nope'], { 'install.yml': old })[0], /no workflow has this job/);
   const wfs = Object.fromEntries(readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).map(f => [f, readFileSync(join(WF, f), 'utf8')]));
   for (const typo of ['nonsense', 'heavy (9/4)', 'heavy (1/5)', 'chec']) assert.deepEqual(unreportable([typo], wfs), [`${typo}: no workflow has this job`], `${typo} is no check any workflow reports`);
+});
+
+test('a heavy leg that failed on a read outside test/heavy.json gives the fix line from its log', () => {
+  const log = `2026-12-05T05:01:02Z ✓ 7.2 s test/unit/stick-touchpoints.test.mjs
+2026-12-05T05:01:09Z ✗ test/unit/stick-touchpoints.test.mjs read outside its guards in test/heavy.json: tools/run. Fix: \`node test/tier.mjs guards test/unit/stick-touchpoints.test.mjs\` and commit test/heavy.json. Before the next push of such a change: \`node test/tier.mjs stale --base origin/main\` (traces the change's heavy files and rewrites test/heavy.json).
+2026-12-05T05:01:09Z ✗ test/unit/other.test.mjs took 500.0 s, over the heavy tier's 480 s a file.`;
+  const [fix, ...rest] = guardFixes(log);
+  assert.deepEqual(rest, []);
+  assert.match(fix, /^test\/unit\/stick-touchpoints\.test\.mjs: Fix: `node test\/tier\.mjs guards test\/unit\/stick-touchpoints\.test\.mjs` and commit test\/heavy\.json\..*stale --base origin\/main/);
+  assert.deepEqual(guardFixes('✗ 1 heavy file(s) failed'), []);
 });

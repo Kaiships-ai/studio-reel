@@ -18,9 +18,9 @@ import { noGitEnv } from '../tools/run/git-env.mjs';
 export const FAST = { fileSecs: 15, wallSecs: 120 };
 export const SPEED = { refMs: 190, min: 1, max: 1.6 };
 export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4 };   // a leg's test wall stays well under the job's 10 min cap (Linux 28/11: 166-310 s)
-export const STALE = { fileSecs: 20, totalSecs: 40 };
 export const MARK = /^\/\/ tier: heavy$/m;
 export const GUARDS = 'test/heavy.json';
+export const FIX = file => `Fix: \`node test/tier.mjs guards ${file}\` and commit ${GUARDS}. Before the next push of such a change: \`node test/tier.mjs stale --base origin/main\` (traces the change's heavy files and rewrites ${GUARDS}).`;
 // A change to any of these runs every heavy file: the tier machinery itself, or what every test loads.
 export const RUN_ALL = ['test/tier.mjs', 'test/trace.mjs', GUARDS, '.github/workflows/checks.yml', 'package.json', 'package-lock.json', 'pixi.lock'];
 const UNKNOWN_SECS = 60;
@@ -197,7 +197,7 @@ async function heavy(argv, root) {
   report(results, failed);
   const stale = results.filter(r => !r.code).flatMap(r => {
     const add = uncovered(guardsOf(readTrace(r.trace), root, tracked), guards[r.file]?.guards);
-    return add.length ? [`${r.file} read outside its guards in ${GUARDS}: ${add.join(', ')}. Run \`node test/tier.mjs guards ${r.file}\` and commit ${GUARDS}.`] : [];
+    return add.length ? [`${r.file} read outside its guards in ${GUARDS}: ${add.join(', ')}. ${FIX(r.file)}`] : [];
   });
   rmSync(dir, { recursive: true, force: true });
   const over = budget(results, { fileSecs: HEAVY.fileSecs, wallSecs: HEAVY.legSecs }, (Date.now() - t) / 1000, 'heavy');
@@ -207,17 +207,13 @@ async function heavy(argv, root) {
   return failed.length || stale.length || over.length ? 1 : 0;
 }
 
-export function cheapPicks(picks, guards, { fileSecs, totalSecs } = STALE) {
-  let sum = 0;
-  return picks.map(p => p.file).filter(f => guards[f] && guards[f].guards !== 'always' && guards[f].secs <= fileSecs)
-    .sort((a, b) => guards[a].secs - guards[b].secs || a.localeCompare(b)).filter(f => (sum += guards[f].secs) <= totalSecs);
-}
+export const traceable = (picks, guards) => picks.map(p => p.file).filter(f => guards[f] && guards[f].guards !== 'always');
 
 async function stale(argv, root) {
   const base = arg(argv, '--base'), guards = readGuards(root);
   const changed = base && changedSince(base, root);
   if (!changed) { console.log(`no usable base "${base}": guards check skipped (the heavy legs run it)`); return 0; }
-  const files = cheapPicks(select({ heavy: tiers(root).heavy, guards, changed: changed.filter(c => !RUN_ALL.includes(c)) }), guards);
+  const files = traceable(select({ heavy: tiers(root).heavy, guards, changed: changed.filter(c => !RUN_ALL.includes(c)) }), guards);
   if (!files.length) return 0;
   const dir = mkdtempSync(join(tmpdir(), 'tier-')), tracked = trackedSets(root);
   const results = await runFiles(files, { jobs: 2, root, trace: dir, extraEnv: { PLAYWRIGHT_BROWSERS_PATH: join(dir, 'no-browser') } });

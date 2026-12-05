@@ -2,7 +2,7 @@
 // Dev-only pre-push hook: the checks job of .github/workflows/checks.yml (the fast unit tier, not the heavy legs), run here first,
 // and the golden look check of the heavy legs (test/look-check.mjs) when the push touches a path it reads.
 // Install once per clone: git config core.hooksPath .githooks      Skip once: git push --no-verify
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { noGitEnv, preflightEnv } from '../tools/run/git-env.mjs';
 
@@ -42,22 +42,10 @@ const steps = [
 ];
 if (!changed) console.log(`pre-push: ${BASE} not found locally, skipping the coverage check (CI runs it)`);
 
-const guards = changed && (() => {
-  const t = Date.now(), p = spawn(process.execPath, ['test/tier.mjs', 'stale', '--base', BASE], { env: noGitEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = '';
-  p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
-  return new Promise(done => p.on('close', code => done({ ok: code === 0, out, secs: (Date.now() - t) / 1000 })));
-})();
-
 const t0 = Date.now();
 for (const [name, cmd, input] of steps) {
   const t = Date.now(), r = exec(cmd, input, name === 'preflight' ? preflightEnv() : noGitEnv());
   console.log(`${r.ok ? '✓' : '✗'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
   if (!r.ok) { console.error(`\n${cmd}\n${r.out}\npre-push: blocked. Fix it, or push anyway with: git push --no-verify`); process.exit(1); }
-}
-if (guards) {
-  const r = await guards;
-  console.log(`${r.ok ? '✓' : '✗'} heavy guards (${r.secs.toFixed(1)}s, beside the steps above)`);
-  if (!r.ok) { console.error(`\nnode test/tier.mjs stale --base ${BASE}\n${r.out}\npre-push: blocked.`); process.exit(1); }
 }
 console.log(`pre-push: all green in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
