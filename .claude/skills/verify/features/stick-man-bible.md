@@ -12,7 +12,7 @@ finding. Dev only: `styles/stick-man/` is under `[dev]` in `kit.manifest`.
 - Rules: `hand-keyed-action` (a body action keyed by hand where the library has the clip for that body) and every
   `*-not-in-catalog` rule block; `clip-missing-for-body` is a gap; `trial-part` is info.
 - Library share: clip-driven actions over all body actions, and the same over actor-frames.
-- `films/<slug>/bible-exceptions.json`: `[{ rule, where, reason }]` silences a finding and counts it; no reason is refused.
+- `films/<slug>/bible-exceptions.json`: `[{ rule, where, reason }]` silences a finding and counts it; no reason, or a blank one, is refused.
 - `--no-bible-check '<reason>'` on `shot.mjs` renders anyway, warns and appends a line to `films/<slug>/bible-bypass.tsv`.
 - `bible/page.mjs` writes the bible page (the catalog and tokens as one HTML page) from the two JSON files.
 
@@ -29,7 +29,8 @@ for the data). Rendering a governed film (`shot.mjs --film films/<slug>/<part> .
 - Gate: `node styles/stick-man/tools/render/shot.mjs --film films/hm-ep01/parts/gun --frames 1150 --w 720 --h 1280 --out f_%d.jpg`
   exits 1 with `render refused: BLOCK 18 blocking` before a browser starts; the same command on `films/hm-bible-s5`
   writes the still.
-- Regression: `node --test test/unit/stick-bible*.test.mjs`.
+- Regression: `node --test test/unit/stick-bible*.test.mjs`; the check on fixture films, with the render refusal, is
+  `test/unit/stick-bible-check.test.mjs`.
 
 ## Gotchas
 

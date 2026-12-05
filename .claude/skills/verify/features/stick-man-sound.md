@@ -7,7 +7,7 @@
 ## Sub-features
 
 - `sound.names`: `sound_lib.NAMES` maps every cue name to one design built on library recordings. `stab`, `note`, `send`,
-  `ping`, `beep` and `blip` stay synthesised (`sound_lib.SYNTH`). An unknown name is guessed, action words (whoosh, grab,
+  `ping`, `beep`, `blip`, `poof`, `snore`, `scratch`, `sting` and `crowd` stay synthesised (`sound_lib.SYNTH`). An unknown name is guessed, action words (whoosh, grab,
   draw, cock, drop, step) before object words (bag, gun, car). Every guess prints a warning and shows in `levels.txt` line 3.
 - `sound.beds`: `audio/ambience.json` places recorded beds per place (`sound_lib.BEDS`); a kind the kit lacks is listed as
   missing, never synthesised.

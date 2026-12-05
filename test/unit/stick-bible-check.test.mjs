@@ -50,10 +50,12 @@ test('an exception silences that finding, the film passes and the exception is c
   assert.deepEqual(rep.excepted.map(f => [f.rule, f.what, f.reason]), [['hand-keyed-action', 'SIT_LOW', 'the sit clip has no low stool yet']]);
 });
 
-test('an exception without a reason is refused', () => {
-  const { status, stderr } = check(film('hm-ep92', [STAND], { exceptions: [{ rule: 'hand-keyed-action', where: 'a1' }] }));
-  assert.equal(status, 2);
-  assert.match(stderr, /no reason/);
+test('an exception without a reason, or with a blank one, is refused', () => {
+  for (const [slug, reason] of [['hm-ep92', undefined], ['hm-ep80', '  ']]) {
+    const { status, stderr } = check(film(slug, [STAND], { exceptions: [{ rule: 'hand-keyed-action', where: 'a1', reason }] }));
+    assert.equal(status, 2, `reason ${JSON.stringify(reason)}`);
+    assert.match(stderr, /no reason/);
+  }
 });
 
 test('a hand-keyed aim on a thin body is a gap, not a block: the pistol clip exists only for the adult body', () => {

@@ -2,8 +2,8 @@
 
 s2 is the kit's default face style (Kai 21/11: "s2 thành mặc định"; new face work goes into s2). `engine/play.js` `boot`
 calls `engine/facestyles/index.js` `useFaceStyle(reel.js faceStyle)` before any figure or the stage is built: left out or
-`'s2'` loads `engine/facestyles/s2.js` and calls its `use()`; `'kit'` loads nothing and the film renders exactly as before
-styles existed (every rule below is behind `faces.js` `FACE_STYLE.name`); any other name throws. s2 is the rubber face Kai
+`'s2'` loads `engine/facestyles/s2.js` and calls its `use()`; `'kit'` is retired and loads s2 with a `[kit]` warning
+(every rule below is behind `faces.js` `FACE_STYLE.name`); any other name throws. s2 is the rubber face Kai
 approved on Hot Money ep01 r5 reel 1 (21/11, "v6 ok, ưng 9.5/10").
 
 ## Sub-features
@@ -58,12 +58,12 @@ styles/stick-man/faces.html --view a --frames 12 --w 1560 --h 1300 --out faces.j
 
 ## Driving it
 
-- Unit: `node --test test/unit/stick-face-default.test.mjs` (left out = s2, `'kit'` = no style, an unknown name throws)
+- Unit: `node --test test/unit/stick-face-default.test.mjs` (left out = s2, `'kit'` = s2 with a warning, an unknown name throws)
   and `test/unit/stick-face-s2.test.mjs` (designs present and drawn, turned-away faces hidden, a shut
   blink draws lines, no one-frame pops and the eye shut share on Hot Money reel-1 rows).
-- Kit faces unchanged: a film without `faceStyle` rendered on a commit before the s2 default, and the same film with
-  `faceStyle: 'kit'` on the branch: `shot.mjs --film films/<slug> --frames all --dbg rows.jsonl --w 720 --h 1280`; the rows
-  match. An s2 film (`faceStyle: 's2'`) and the same film with the key left out give the same rows.
+- `'kit'` and s2 draw the same: a film with `faceStyle: 'kit'` and the same film with the key left out:
+  `shot.mjs --film films/<slug> --frames all --dbg rows.jsonl --w 720 --h 1280`; the rows match (in the buyer pack,
+  kit.manifest [stick_edit] empties `RETIRED`, so `'kit'` keeps the dot faces there). An s2 film (`faceStyle: 's2'`) and the same film with the key left out give the same rows.
 - The face-gate fixes on this film: `facebeat.mjs` takes each shot's end from the next storyboard shot (not the reel's
   segment `CUTS`); `faults.mjs` `editCuts` counts a one-shot-per-frame camera as one flight; `facesheet.mjs` passes
   `--query` and `--no-bible-check` on to `shot.mjs` and writes `review/face-sheet.json` only once the sheet image exists.
