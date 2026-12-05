@@ -269,7 +269,7 @@ export function pickFast({ fast, guards, changed }) {
 
 /** @returns {{ file: string, guards: string[] | 'always' }[]} picked files that read outside their committed guards */
 export function drifted(results, lines, guards, root, tracked) {
-  return results.filter(r => !r.code).flatMap(r => {
+  return results.filter(r => !r.code && !skipped(r.out)).flatMap(r => {
     const now = guardsOf(lines[r.file], root, tracked), old = guards[r.file]?.guards;
     if (!uncovered(now, old).length && old) return [];
     const opaque = now === 'always' ? lines[r.file].find(l => l[0] === 'o' && programGuards(l, root, tracked) === 'always') : undefined;
@@ -405,7 +405,7 @@ async function writeFastGuards(argv, root) {
   report(results, failed);
   const next = Object.fromEntries(Object.entries(readGuards(root, FAST_GUARDS)).filter(([f]) => every.includes(f)));
   const passedOrNew = results.filter(r => !r.code || !next[r.file]);
-  for (const r of passedOrNew) next[r.file] = { guards: guardsOf(readTrace(r.trace), root, tracked) };
+  for (const r of passedOrNew) next[r.file] = { guards: readsOf(r, root, tracked) };
   rmSync(dir, { recursive: true, force: true });
   writeJson(root, FAST_GUARDS, next);
   console.log(`${FAST_GUARDS}: ${Object.keys(next).length} fast files${failed.length ? `; ${failed.length} failed (an old entry is kept): ${failed.map(r => r.file).join(', ')}` : ''}`);

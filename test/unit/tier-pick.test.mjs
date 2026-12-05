@@ -80,11 +80,11 @@ test('the picker: a guarded path runs its files, docs nobody reads run none, the
   assert.ok(FAST_RUN_ALL.includes(FAST_GUARDS));
 });
 
-test('drift: a picked file that read outside its guards, or has none, is named with the merged guards; a failed run is not', () => {
+test('drift: a picked file that read outside its guards, or has none, is named with the merged guards; a failed run or a skip is not', () => {
   const R = '/repo', tracked = { files: new Set(['core/a/x.mjs', 'kit/y.mjs']), dirs: new Set(['.', 'core', 'core/a', 'kit']) };
-  const results = [{ file: 'a', code: 0 }, { file: 'b', code: 0 }, { file: 'c', code: 1 }, { file: 'd', code: 0 }, { file: 'e', code: 0 }];
-  const lines = { a: [`r ${R}/core/a/x.mjs`], b: [`r ${R}/core/a/x.mjs`, `r ${R}/kit/y.mjs`], c: [`r ${R}/kit/y.mjs`], d: [`r ${R}/kit/y.mjs`], e: [`r ${R}/kit/y.mjs`, 'o git status'] };
-  const guards = { a: { guards: ['core/a'] }, b: { guards: ['core/a'] }, c: { guards: ['core/a'] }, e: { guards: ['kit/y.mjs'] } };
+  const results = [...['a', 'b', 'd', 'e'].map(file => ({ file, code: 0, out: 'ℹ skipped 0\n' })), { file: 'c', code: 1, out: '' }, { file: 'f', code: 0, out: 'ℹ skipped 1\n' }];
+  const lines = { a: [`r ${R}/core/a/x.mjs`], b: [`r ${R}/core/a/x.mjs`, `r ${R}/kit/y.mjs`], c: [`r ${R}/kit/y.mjs`], d: [`r ${R}/kit/y.mjs`], e: [`r ${R}/kit/y.mjs`, 'o git status'], f: [`r ${R}/kit/y.mjs`] };
+  const guards = { a: { guards: ['core/a'] }, b: { guards: ['core/a'] }, c: { guards: ['core/a'] }, e: { guards: ['kit/y.mjs'] }, f: { guards: ['core/a'] } };
   assert.deepEqual(drifted(results, lines, guards, R, tracked), [{ file: 'b', guards: ['core/a', 'kit/y.mjs'] }, { file: 'd', guards: ['kit/y.mjs'] }, { file: 'e', guards: 'always', opaque: 'git status' }]);
 });
 
