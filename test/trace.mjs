@@ -1,7 +1,6 @@
 // Preload for a heavy test (`NODE_OPTIONS=--import=<this file>`, set by test/tier.mjs): appends every path the process
 // reads to $TIER_TRACE, so test/heavy.json holds what the test really read, computed import() and fs reads included.
-// Lines: `r <abs>` read, stat or probe; `l <abs>` directory listed; `c <abs>` the source of a copy or a symlink's target;
-// `o <command>` a channel this file cannot follow (a spawned program: a tab, then its cwd and argv as JSON).
+// Lines: `r <abs>` read, stat or probe; `l <abs>` directory listed; `o <command>` a channel this file cannot follow.
 // Node children inherit NODE_OPTIONS and append to the same file.
 import fs from 'node:fs';
 import cp from 'node:child_process';

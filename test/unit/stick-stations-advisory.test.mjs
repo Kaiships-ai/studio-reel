@@ -20,7 +20,7 @@ const NAMED = new RegExp(`stations/${MOD}(\\.mjs)?`);
 const LOADS = new RegExp(`(\\bimport\\s*\\(?[^;()]*?|\\bfrom\\s*|\\brequire\\s*\\(\\s*)['"\`][^'"\`]*stations/${MOD}(\\.mjs)?['"\`]|\\bnode\\s+[^\\s'"\`]*stations/${MOD}\\.mjs`);
 const allowed = (f) => f.startsWith('styles/stick-man/stations/') || /^test\/unit\/stick-stations-/.test(f)
   || f === '.claude/CLAUDE.md' || f.startsWith('.claude/skills/verify/features/') || f.startsWith('.reviews/comments/') || f === STATIONS_RUN || f === PLACES_RUN
-  || f === 'test/fast.json';   // the paths each fast test read (test/tier.mjs fastguards): data, it loads nothing
+  || /^test\/[^/]+\.json$/.test(f);
 const STATIONS_RUN = 'styles/stick-man/tools/run/oneline-stations.mjs', PLACES_RUN = 'styles/stick-man/tools/run/oneline-places.mjs';
 // the files ({ f: path, text }) that load stations 4-5 against the rule
 const callers = files => files.filter(({ f, text }) => !allowed(f) && (f.startsWith('test/') ? LOADS.test(text) : NAMED.test(text))).map(x => x.f);

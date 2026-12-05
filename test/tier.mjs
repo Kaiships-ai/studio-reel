@@ -25,7 +25,6 @@ export const GUARDS = 'test/heavy.json';
 export const FIX = file => `Fix: \`node test/tier.mjs guards ${file}\` and commit ${GUARDS}. Before the next push of such a change: \`node test/tier.mjs stale --base origin/main\` (traces the change's heavy files and rewrites ${GUARDS}).`;
 // A change to any of these runs every heavy file: the tier machinery itself, or what every test loads.
 export const RUN_ALL = ['test/tier.mjs', 'test/trace.mjs', GUARDS, '.github/workflows/checks.yml', 'package.json', 'package-lock.json', 'pixi.lock'];
-// A change to any of these runs every fast file: the heavy list, the fast guards, the env every test file gets, CI config.
 export const FAST_GUARDS = 'test/fast.json';
 export const FAST_RUN_ALL = [...RUN_ALL, FAST_GUARDS, 'tools/run/git-env.mjs', '.github'];
 export const FAST_FIX = `Fix: \`node test/tier.mjs fast --base origin/main\` rewrites ${FAST_GUARDS} with what the picked files read; commit it.`;
@@ -53,8 +52,8 @@ export function trackedSets(root = ROOT) {
 // The guard a traced line stands for: a file under test/ or at the root guards itself, any other file its folder, a
 // listed folder itself. Paths git does not track (outside the repo, temp output, ignored folders, node_modules and
 // .pixi, whose lockfiles are in RUN_ALL) guard nothing. A missing path guards the tracked folder it would be in.
-// fine (the fast tier): every file guards itself and a missing path guards itself, unless its top folder is ignored.
-export function guardOf(line, root, { files, dirs, ignored = () => false }, { fine = false } = {}) {
+export function guardOf(line, root, { files, dirs, ignored = () => false }, { grain = 'folder' } = {}) {
+  const fine = grain === 'file';
   const kind = line[0], abs = line.slice(2);
   if (kind === 'o') return 'always';
   const rel = relative(root, abs).split('\\').join('/');
@@ -69,22 +68,17 @@ export function guardOf(line, root, { files, dirs, ignored = () => false }, { fi
 
 export const covers = (g, path) => g === '.' || path === g || path.startsWith(`${g}/`);
 
-// What a spawned program (an `o` line) reads, read off its cwd and argv: the repo paths it names. A program that could
-// read more is 'always': a shell string, an interpreter, a repo script, git on the repo, or a program the list below does
-// not know run inside the repo. A stand-in program the test wrote into the temp folder reads what its argv names.
 const INTERPRETER = /^(python[\d.]*|node|nodejs|bash|sh|zsh|dash|fish|ruby|perl|php|osascript|deno|bun|npx|npm|pnpm|yarn|pixi|uv|env|xargs|make|find)$/;
 const ARGS_ONLY = /^(ffmpeg|ffprobe|sleep|ps|true|false|echo|uname|which)$/;
 const SCRIPT = /\.(py|sh|mjs|cjs|js|ts|rb|pl)$/;
 const TMPS = [...new Set([tmpdir(), realpathSync(tmpdir())])];
 const within = (p, dir) => { const r = relative(dir, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); };
 
-// git on the repo, by subcommand: the repo paths its answer depends on, or null when it could depend on any path or on
-// the history. A PR's diff is base...HEAD, so `<base>:<path>` equals the working tree's copy unless <path> changed.
 export function gitPaths(args) {
   const a = [...args];
   while (a.length && a[0].startsWith('-')) a.splice(0, ['-c', '-C'].includes(a[0]) ? 2 : 1);
   const [sub, ...rest] = a, dash = rest.indexOf('--'), after = dash < 0 ? [] : rest.slice(dash + 1).filter(p => !p.startsWith(':'));
-  const revPaths = rest.filter(t => /^[^-:][^:]*:[^:]+$/.test(t)).map(t => t.slice(t.indexOf(':') + 1));
+  const revPaths = rest.filter(t => /^[0-9a-f]{40}:[^:]+$/.test(t)).map(t => t.slice(41));
   if (sub === 'merge-base') return [];
   if (sub === 'rev-parse' && rest.every(t => ['--show-toplevel', '--absolute-git-dir', '--git-dir'].includes(t))) return [];
   if (['show', 'cat-file'].includes(sub)) return revPaths.length && rest.every(t => t.startsWith('-') || revPaths.some(p => t.endsWith(`:${p}`))) ? revPaths : null;
@@ -104,26 +98,26 @@ export function programGuards(line, root, tracked, tmps = TMPS) {
     ...[...a.matchAll(/(?:^|[=:,])(\/[^\s'",;=:]+)/g)].map(m => m[1]),
     ...(a.startsWith('-') || /[=:]/.test(a) || isAbsolute(a) || !/[./]/.test(a) ? [] : [resolve(cwd, a)]),
   ]).filter(own);
-  if (!fake && (INTERPRETER.test(name) || (isAbsolute(cmd) && own(cmd)))) return 'always';
-  if (!fake && name === 'git') {
-    const c = args.indexOf('-C'), dir = c >= 0 ? resolve(cwd, args[c + 1]) : cwd;
-    if (!within(dir, root)) return named.length ? 'always' : [];
-    const paths = resolve(dir) === resolve(root) ? gitPaths(args) : null;
-    return paths ? paths.map(p => guardOf(`l ${resolve(root, p)}`, root, tracked, { fine: true })).filter(Boolean) : 'always';
-  }
-  if (!fake && !ARGS_ONLY.test(name) && within(cwd, root)) return 'always';
-  if (named.some(p => SCRIPT.test(p))) return 'always';
-  return named.map(p => guardOf(`l ${p}`, root, tracked, { fine: true })).filter(Boolean);
+  const pathGuards = ps => ps.map(p => guardOf(`l ${p}`, root, tracked, { grain: 'file' })).filter(Boolean);
+  const runsAnyCode = !fake && (INTERPRETER.test(name) || (isAbsolute(cmd) && own(cmd)));
+  const unknownInRepo = !fake && name !== 'git' && !ARGS_ONLY.test(name) && within(cwd, root);
+  const handedAScript = named.some(p => SCRIPT.test(p));
+  if (runsAnyCode || unknownInRepo || handedAScript) return 'always';
+  if (fake || name !== 'git') return pathGuards(named);
+  const c = args.indexOf('-C'), dir = c >= 0 ? resolve(cwd, args[c + 1]) : cwd;
+  if (!within(dir, root)) return named.length ? 'always' : [];
+  const paths = resolve(dir) === resolve(root) ? gitPaths(args) : null;
+  return paths ? pathGuards(paths.map(p => resolve(root, p))) : 'always';
 }
 
-// Minimal set: drop a guard another guard already covers. With fine (the fast tier), guards are files, a spawned program
-// guards what programGuards finds and a copy or symlink source guards itself; the heavy guards keep folders, 'always'
-// for any program, and skip copies.
-export function guardsOf(lines, root, tracked, { fine = false } = {}) {
+// Minimal set: drop a guard another guard already covers.
+export function guardsOf(lines, root, tracked, { grain = 'folder' } = {}) {
+  const byKind = grain === 'file'
+    ? { c: l => guardOf(`l ${l.slice(2)}`, root, tracked, { grain }), o: l => programGuards(l, root, tracked) }
+    : { c: () => null };
   const all = new Set();
   for (const l of lines) {
-    const g = l[0] === 'c' ? (fine ? guardOf(`l ${l.slice(2)}`, root, tracked, { fine }) : null)
-      : l[0] === 'o' && fine ? programGuards(l, root, tracked) : guardOf(l, root, tracked, { fine });
+    const g = (byKind[l[0]] || (x => guardOf(x, root, tracked, { grain })))(l);
     for (const x of Array.isArray(g) ? g : [g]) if (x) all.add(x);
   }
   return all.has('always') ? 'always' : minimal(all);
@@ -230,14 +224,12 @@ function report(results, failed) {
   for (const r of failed) console.log(`\n✗ ${r.file} (exit ${r.code}, ${r.secs.toFixed(1)} s)\n${r.out}`);
 }
 
-/** Paths edited but not committed: the tests run on the working tree, so they count as changed too. */
 export function uncommitted(root = ROOT) {
   const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
   const d = git('diff', '--name-only', '--no-renames', 'HEAD'), o = git('ls-files', '--others', '--exclude-standard');
   return d.status === 0 && o.status === 0 ? [...d.stdout.split('\n'), ...o.stdout.split('\n')].filter(Boolean) : null;
 }
 
-/** The fast files a change needs, read from test/fast.json; changed null means every file. */
 export function pickFast({ fast, guards, changed }) {
   return select({ heavy: fast, guards, changed, runAll: FAST_RUN_ALL });
 }
@@ -245,13 +237,12 @@ export function pickFast({ fast, guards, changed }) {
 /** @returns {{ file: string, guards: string[] | 'always' }[]} picked files that read outside their committed guards */
 export function drifted(results, lines, guards, root, tracked) {
   return results.filter(r => !r.code).flatMap(r => {
-    const now = guardsOf(lines[r.file], root, tracked, { fine: true }), old = guards[r.file]?.guards;
+    const now = guardsOf(lines[r.file], root, tracked, { grain: 'file' }), old = guards[r.file]?.guards;
     if (!uncovered(now, old).length && old) return [];
     return [{ file: r.file, guards: now === 'always' || old === 'always' ? 'always' : minimal([...(old || []), ...now]) }];
   });
 }
 
-// One line per test file, so a guards change is a one-line diff.
 const writeJson = (root, file, all) => writeFileSync(join(root, file), `{\n${Object.keys(all).sort().map(k => `${JSON.stringify(k)}: ${JSON.stringify(all[k])}`).join(',\n')}\n}\n`);
 
 async function fast(argv, root) {
@@ -370,8 +361,8 @@ async function writeFastGuards(argv, root) {
   const failed = results.filter(r => r.code !== 0);
   report(results, failed);
   const next = Object.fromEntries(Object.entries(readGuards(root, FAST_GUARDS)).filter(([f]) => every.includes(f)));
-  // a failed file with no entry gets what it read so far; its next passing run adds the rest (the drift check in fast())
-  for (const r of results.filter(r => !r.code || !next[r.file])) next[r.file] = { guards: guardsOf(readTrace(r.trace), root, tracked, { fine: true }) };
+  const passedOrNew = results.filter(r => !r.code || !next[r.file]);
+  for (const r of passedOrNew) next[r.file] = { guards: guardsOf(readTrace(r.trace), root, tracked, { grain: 'file' }) };
   rmSync(dir, { recursive: true, force: true });
   writeJson(root, FAST_GUARDS, next);
   console.log(`${FAST_GUARDS}: ${Object.keys(next).length} fast files${failed.length ? `; ${failed.length} failed (an old entry is kept): ${failed.map(r => r.file).join(', ')}` : ''}`);

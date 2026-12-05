@@ -1,6 +1,3 @@
-// Test impact analysis for the fast tier: a PR and the pre-push hook run only the fast files whose traced reads
-// (test/fast.json) the change touches. A pick that misses a file is a silent weakening, so these tests replay real red
-// CI runs, cross-check the traced guards against the static import graph, and run the picker on a real repository.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -18,16 +15,14 @@ test('test/fast.json has one entry for each fast file and no other', () => {
   assert.deepEqual(Object.keys(GUARDS).sort(), FAST, 'run `node test/tier.mjs fastguards <file>` for a new or moved fast file and commit test/fast.json');
 });
 
-// Static ESM imports always load, so each one a fast test reaches must be in its traced guards. (A dynamic import() or a
-// string that looks like an import loads only when its code runs, and the trace sees that run.)
-const staticDeps = (file, seen = new Set()) => {
+const staticImportClosure = (file, seen = new Set()) => {
   if (seen.has(file) || !/\.(m?js)$/.test(file)) return seen;
   seen.add(file);
   let body;
   try { body = parse(readFileSync(join(ROOT, file), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true }).body; } catch { return seen; }
   for (const n of body) {
     const spec = /^(Import|ExportNamed|ExportAll)Declaration$/.test(n.type) && n.source?.value;
-    if (typeof spec === 'string' && spec.startsWith('.')) staticDeps(relative(ROOT, resolve(ROOT, dirname(file), spec)), seen);
+    if (typeof spec === 'string' && spec.startsWith('.')) staticImportClosure(relative(ROOT, resolve(ROOT, dirname(file), spec)), seen);
   }
   return seen;
 };
@@ -35,7 +30,7 @@ const staticDeps = (file, seen = new Set()) => {
 test('every file a fast test statically imports is inside its traced guards (two independent ways to see what a test reads)', () => {
   const misses = [];
   for (const t of FAST.filter(t => GUARDS[t] && GUARDS[t].guards !== 'always'))
-    for (const f of staticDeps(t)) if (!GUARDS[t].guards.some(x => covers(x, f))) misses.push(`${t} imports ${f}`);
+    for (const f of staticImportClosure(t)) if (!GUARDS[t].guards.some(x => covers(x, f))) misses.push(`${t} imports ${f}`);
   assert.deepEqual(misses, [], 'run `node test/tier.mjs fastguards` and commit test/fast.json');
 });
 
@@ -78,7 +73,8 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.deepEqual(g('sleep', ['5']), []);
   assert.deepEqual(g('git', ['init', '-q'], '/tmp/repo'), [], 'git in a temp repo');
   assert.equal(g('git', ['-C', R, 'status']), 'always', 'git -C the repo');
-  assert.deepEqual(g('git', ['show', 'abc123:kit/x.py']), ['kit/x.py'], 'a file at the base differs from the tree only when the diff has it');
+  assert.deepEqual(g('git', ['show', `${'c'.repeat(40)}:kit/x.py`]), ['kit/x.py'], 'a file at a commit (the merge base) differs from the tree only when the diff has it');
+  assert.equal(g('git', ['show', 'origin/main:kit/x.py']), 'always', 'a moving ref: main may have changed the file after the fork');
   assert.deepEqual(g('git', ['merge-base', 'origin/main', 'HEAD']), []);
   assert.deepEqual(g('git', ['ls-tree', '-r', 'HEAD', '--', 'kit']), ['kit']);
   assert.equal(g('git', ['show', 'HEAD']), 'always', 'a whole commit');
@@ -95,13 +91,11 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.equal(g('/tmp/fake/python', [`${R}/kit/x.py`]), 'always', 'a stand-in handed a repo script');
   assert.equal(g('ffmpeg', ['-i', 'x'], R, true), 'always', 'a shell string');
   assert.equal(programGuards('o ls -la', R, tracked, T), 'always', 'exec, fork and workers carry no argv');
-  assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`, o('sleep', ['1'])], R, tracked, { fine: true }), ['kit', 'test/fixtures/a.png'], 'a copied folder guards itself; a file guards itself');
+  assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`, o('sleep', ['1'])], R, tracked, { grain: 'file' }), ['kit', 'test/fixtures/a.png'], 'a copied folder guards itself; a file guards itself');
   assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`], R, tracked), ['test/fixtures/a.png'], 'the heavy guards skip copies');
   assert.equal(guardsOf([o('sleep', ['1'])], R, tracked), 'always', 'the heavy guards keep every program opaque');
 });
 
-// A real repository: `tier.mjs fast --base main` picks by the diff, skips docs, counts uncommitted edits, and rewrites
-// test/fast.json when a picked file reads a new path.
 test('end to end in a temp repo: a broken source fails its picked test, docs run nothing, a new read rewrites the guards', () => {
   const hookEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('GIT_')));
   for (const k of Object.keys(hookEnv)) delete process.env[k];

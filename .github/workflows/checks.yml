@@ -1,7 +1,6 @@
 # Checks on every PR (Linux only), docs-only PRs included: they are where Chinese text, private names and unlisted
 # files slip in. The slow install tests are install.yml.
-#   checks: the fast unit tier (test/tier.mjs fast: a file over 15 s or the tier over 120 s fails and names the slowest;
-#     a PR runs only the fast files whose traced reads it touches, the merge queue every one),
+#   checks: the fast unit tier (test/tier.mjs fast: a file over 15 s or the tier over 120 s fails and names the slowest),
 #     release, typecheck, lint, pack-guard and the verify feature map.
 #   heavy: the files marked `// tier: heavy`, on four Linux legs, each only when the PR touches a path it read
 #     (test/heavy.json, traced), every one nightly on main, by hand, or with the PR label `heavy-all`.
