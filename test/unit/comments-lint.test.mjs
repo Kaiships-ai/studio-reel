@@ -92,6 +92,7 @@ test('comments: ratios, dated urls, "round 2 of", "no longer than" and "C1 cache
   assert.equal(r.code, 1, r.out);
   assert.doesNotMatch(r.out, /narrates|a date/);
   assert.match(r.out, /missing: 5 new comment line/);
+  assert.match(r.out, /or delete those lines/);
 });
 
 test('comments: a js file oxc cannot parse fails as "cannot parse", it is not read by the old scanner', () => {
