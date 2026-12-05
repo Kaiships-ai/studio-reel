@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { uncovered } from '../../.claude/skills/verify/check-coverage.mjs';
 
 test('core or kit changed with no feature file: named', () => {
-  const paths = ['core/render/reelcheck.mjs', 'core/job.mjs', 'kit/env.mjs', 'styles/stick-man/engine/look.js', '.claude/skills/verify/features/README.md'];
+  const paths = ['core/render/mux.mjs', 'core/job.mjs', 'kit/env.mjs', 'styles/stick-man/engine/look.js', '.claude/skills/verify/features/README.md'];
   assert.deepEqual(uncovered(paths), paths.slice(0, 3));
 });
 

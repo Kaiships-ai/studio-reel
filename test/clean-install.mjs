@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { blankFrames, ffmpegArgs, verdict } from '../tools/run/picturecheck.mjs';
 
 const dir = resolve(process.argv[2] || '');
 const fail = m => { console.error(`✗ ${m}`); process.exit(1); };
@@ -31,4 +32,7 @@ const streams = (probe.stdout || '').trim().split('\n');
 if (!streams.some(l => l.startsWith('video,540,960,60'))) fail(`${clip} is not 60 frames of 540x960 video: ${probe.stdout}${probe.stderr}`);
 if (!streams.some(l => l.startsWith('audio'))) fail(`${clip} has no audio: ${probe.stdout}`);
 console.log(`✓ ${clip}: ${streams.join(' · ')}`);
+const pic = blankFrames(spawnSync('pixi', ['run', 'ffmpeg', ...ffmpegArgs(clip)], { cwd: dir, encoding: 'utf8', env: { ...process.env, PIXI_NO_TELEMETRY: '1' } }).stdout || '');
+if (pic.fail) fail(verdict(clip, pic));
+console.log(`✓ ${verdict(clip, pic)}`);
 console.log(`\n✓ clean install passed in ${dir}`);
