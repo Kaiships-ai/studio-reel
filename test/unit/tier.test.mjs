@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST, GUARDS, HEAVY, budget, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
+import { FAST, GUARDS, HEAVY, SPEED, budget, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
 
 const tracked = { files: new Set(['kit.manifest', 'kit/env.mjs', 'styles/stick-man/kit/compat.json', 'test/unit/a.test.mjs']), dirs: new Set(['.', 'kit', 'styles', 'styles/stick-man', 'styles/stick-man/kit', 'test', 'test/unit']) };
 const R = '/repo';
@@ -71,6 +71,27 @@ test('the fast budget fails a file over its seconds or a tier over its wall time
   assert.match(out[0], /test\/unit\/slow\.test\.mjs took 15\.1 s.*tier: heavy/);
   assert.deepEqual(budget([rs[1]], FAST, FAST.wallSecs - 1, 'fast'), []);
   assert.match(budget([rs[1]], FAST, FAST.wallSecs + 1, 'fast')[0], /121 s of wall time/);
+});
+
+test('the speed factor is clamped: a fast machine keeps the base budget, a broken one gets at most 1.6x', () => {
+  assert.equal(speedFactor(SPEED.refMs / 3), 1);
+  assert.equal(speedFactor(SPEED.refMs * 5), 1.6);
+  assert.deepEqual(fastLimit(SPEED.refMs / 3), FAST);
+  assert.deepEqual(fastLimit(SPEED.refMs * 5), { fileSecs: 24, wallSecs: 192 });
+});
+
+test('a run 1.5x slower passes on a 1.5x slower machine and fails on a normal one', () => {
+  const rs = [{ file: 'test/unit/a.test.mjs', secs: 12 * 1.5 }], wall = 85 * 1.5;
+  assert.deepEqual(budget(rs, fastLimit(SPEED.refMs * 1.5), wall, 'fast'), []);
+  const out = budget(rs, fastLimit(SPEED.refMs), wall, 'fast');
+  assert.equal(out.length, 2);
+  assert.match(out[1], /128 s of wall time, over its 120 s/);
+});
+
+test('a single file over its scaled seconds still fails, with the scaled number', () => {
+  const out = budget([{ file: 'test/unit/slow.test.mjs', secs: 22.6 }], fastLimit(SPEED.refMs * 1.5), 60, 'fast');
+  assert.equal(out.length, 1);
+  assert.match(out[0], /took 22\.6 s, over the fast tier's 22\.5 s a file/);
 });
 
 test('a traced read outside the committed guards is reported; an opaque read needs "always"', () => {

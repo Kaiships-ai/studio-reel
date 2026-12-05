@@ -9,12 +9,14 @@
 // run, never by hand), and every heavy leg checks that what the file read this time is still inside its guards.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { availableParallelism, cpus, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noGitEnv } from '../tools/run/git-env.mjs';
 
 export const FAST = { fileSecs: 15, wallSecs: 120 };
+export const SPEED = { refMs: 300, min: 1, max: 1.6 };
 export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4 };   // a leg's test wall stays well under the job's 10 min cap (Linux 28/11: 166-310 s)
 export const MARK = /^\/\/ tier: heavy$/m;
 export const GUARDS = 'test/heavy.json';
@@ -89,6 +91,24 @@ export function pack(files, secs, n) {
   return legs.map(l => l.files);
 }
 
+export function calibrate(rounds = 3) {
+  const buf = Buffer.alloc(4096, 7);
+  let best = Infinity;
+  for (let k = 0; k < rounds; k++) {
+    const t = process.hrtime.bigint();
+    let h = buf;
+    for (let i = 0; i < 60000; i++) h = createHash('sha256').update(h).update(buf).digest();
+    best = Math.min(best, Number(process.hrtime.bigint() - t) / 1e6);
+  }
+  return best;
+}
+
+export const speedFactor = (ms, { refMs, min, max } = SPEED) => Math.min(max, Math.max(min, ms / refMs));
+
+export const scaled = ({ fileSecs, wallSecs }, factor) => ({ fileSecs: +(fileSecs * factor).toFixed(1), wallSecs: +(wallSecs * factor).toFixed(1) });
+
+export const fastLimit = ms => scaled(FAST, speedFactor(ms));
+
 /** @returns {string[]} the failure lines; empty when the run is inside its budget */
 export function budget(results, { fileSecs, wallSecs }, wall, tier) {
   const fix = tier === 'fast'
@@ -147,12 +167,14 @@ function report(results, failed) {
 }
 
 async function fast(root) {
+  const ms = calibrate(), factor = speedFactor(ms), limit = fastLimit(ms);
+  const machine = `machine: ${availableParallelism()} cores, ${cpus()[0]?.model.trim() || 'unknown cpu'}, calibration ${ms.toFixed(0)} ms (ref ${SPEED.refMs} ms), speed factor ${factor.toFixed(2)}`;
   const { fast: files } = tiers(root), t = Date.now();
   const results = await runFiles(files, { jobs: jobsFor(), root });
   const wall = (Date.now() - t) / 1000, failed = results.filter(r => r.code !== 0);
   report(results, failed);
-  const over = budget(results, FAST, wall, 'fast');
-  const head = `fast: ${files.length} files, ${wall.toFixed(1)} s wall (budget ${FAST.wallSecs} s, ${FAST.fileSecs} s a file)\nslowest: ${slowest(results)}`;
+  const over = budget(results, limit, wall, 'fast');
+  const head = `${machine}\nfast: ${files.length} files, ${wall.toFixed(1)} s wall (budget ${limit.wallSecs} s, ${limit.fileSecs} s a file)\nslowest: ${slowest(results)}`;
   console.log(head); summary(head);
   for (const o of over) console.log(`${process.env.CI ? '✗' : 'warning:'} ${o}`);
   if (failed.length) console.log(`✗ ${failed.length} fast file(s) failed: ${failed.map(r => r.file).join(', ')}`);
