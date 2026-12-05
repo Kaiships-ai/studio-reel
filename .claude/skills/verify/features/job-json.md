@@ -23,7 +23,7 @@ Schema and rules: `core/README.md` → **job.json**. Writer: `core/job.mjs`.
 
 ## How to get to it (user POV)
 
-- Run `/make-reel <slug>` with a `workspace/scripts/<slug>.md`, then read `films/<slug>/job.json` while it runs.
+- Make a reel `<slug>` with a `workspace/scripts/<slug>.md`, then read `films/<slug>/job.json` while it runs.
 
 ## Driving it with draft.mjs / make.mjs
 
