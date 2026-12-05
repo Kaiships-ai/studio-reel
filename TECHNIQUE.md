@@ -14,7 +14,7 @@ mix (duck, compress, balance) ──► mux with ffmpeg, two-pass loudnorm −14
 
 ## 1. Requirements and install
 
-Nothing needs to be installed by hand except [pixi](https://pixi.sh), which `/studio` sets up. Runs on macOS, Windows and Linux; 3D and shader-heavy styles want a GPU. Everything else installs inside the library folder, from the library root:
+Nothing needs to be installed by hand except [pixi](https://pixi.sh), which `pixi run studio install` needs. Runs on macOS, Windows and Linux; 3D and shader-heavy styles want a GPU. Everything else installs inside the library folder, from the library root:
 
 | Command | Adds | Size |
 |---|---|---|

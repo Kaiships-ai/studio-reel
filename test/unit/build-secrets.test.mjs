@@ -6,7 +6,7 @@ import { parseManifest, check } from '../../release/build.mjs';
 const m = parseManifest(readFileSync(new URL('../../kit.manifest', import.meta.url), 'utf8'));
 const errorsFor = (tier, files) => check(tier, Object.keys(files), k => Buffer.from(files[k]), m).errors;
 
-for (const tier of ['starter', 'pro']) {
+for (const tier of ['stick']) {
   test(`a ${tier} zip with a .env file fails`, () => {
     for (const f of ['.env', 'films/x/.env', 'styles/stick-man/.env'])
       assert.equal(errorsFor(tier, { [f]: 'GOOGLE_API_KEY=' }).filter(e => e.startsWith(`${f}: a .env file`)).length, 1, f);

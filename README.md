@@ -21,22 +21,14 @@ drawn, scored and mixed by Claude Code writing code: no video generation, no sto
    claude
    ```
 
-4. Set up the studio (first time only; later runs check the setup and tell you what to do next):
+4. Follow [`START-stick-man.md`](START-stick-man.md): it sets up the studio (`pixi run studio install`) and makes a
+   sample film. Later reels go straight to:
 
    ```text
-   /studio
+   /make-reel-stick-man <your topic>
    ```
 
-5. Make your first reel. `/studio` asks what it should be about (a rough idea is fine), suggests a content type and
-   two or three styles with their showcase images, then lets you choose **cook** (Claude takes the idea and goes all
-   out) or **direct** (your script, word for word). Later reels go straight to:
-
-   ```text
-   /make-reel <your topic> --style <style folder> --mode cook
-   ```
-
-`/studio` runs `pixi run studio install` for you. If something stops working later, `pixi run studio doctor`
-checks the setup and names what is missing.
+If something stops working later, `pixi run studio doctor` checks the setup and names what is missing.
 
 ## Where your films go
 
@@ -46,14 +38,7 @@ Nothing outside that folder is changed when you make a film, and the films are y
 ## The style
 
 The studio's style is `stick-man` ([`styles/stick-man/`](styles/stick-man/)). The guides the agent follows are
-[`AGENTS.md`](AGENTS.md), [`DIRECTOR.md`](DIRECTOR.md) and [`TECHNIQUE.md`](TECHNIQUE.md).
-
-## Coming soon
-
-- **Crowsnest**: a morning dashboard of the posts that beat their own channel's usual numbers overnight, among the
-  accounts you watch, with why each one worked and a button that turns it into your next reel.
-
-<!-- WAITLIST: link goes here when it opens -->
+[`DIRECTOR.md`](DIRECTOR.md) and [`TECHNIQUE.md`](TECHNIQUE.md).
 
 ## Credits and licence
 

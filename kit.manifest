@@ -1,8 +1,8 @@
 # kit.manifest: the only list of what ships. release/build.mjs reads it; nothing else lists files.
-# Every tracked file must match exactly one of [starter], [pro], [dev] (the build fails otherwise, so a new file
+# Every tracked file must match exactly one of [ship], [dev] (the build fails otherwise, so a new file
 # cannot slip into a zip unnoticed). Patterns: `*` = any characters but /, `**` = any path, a trailing / = folder.
-# The first matching section wins, sections are tried in the order [dev], [pro], [starter].
-# Starter ships [starter]; Pro ships [starter] + [pro]; both also ship the stick-man pack ([stick], release/stickpack.mjs). [forbid] = regexes that must not appear in any shipped text file
+# The first matching section wins, sections are tried in the order [dev], [ship].
+# The one zip ships [ship] plus the stick-man pack ([stick], release/stickpack.mjs). [forbid] = regexes that must not appear in any shipped text file
 # (LICENSE and THIRD_PARTY_NOTICES.md are exempt, they carry the credits on purpose).
 # [identity] = regexes, ignoring case, that must not appear in any shipped file at all, binaries and those two included:
 # what would lead a buyer from the zip to this repository.
@@ -124,8 +124,6 @@ styleboard/
 docs/
 .agents/
 .reviews/
-kaiships/
-KAISHIPS.md
 kit.manifest
 # Kai's own likeness: kept for Kai's films, never shipped (buyers design their own presenter)
 styles/kai-hand-draw/engine/kai-v3.js
@@ -137,7 +135,6 @@ styles/stick-man/.claude/
 styles/stick-man/quay/
 # Stick-man 3D look (three.js): dev-only P0 slice (stage, cast, bank set) until it is proven
 styles/stick-man/
-.claude/skills/make-reel-3d/
 .claude/skills/make-reel-stick-man/
 # animation-camera-pass (Kai's camera method: Bruce Block intensity + continuity; run at stage 3 · Shot), dev only
 .claude/skills/animation-camera-pass/
@@ -145,52 +142,34 @@ styles/stick-man/
 # at 8359713): Disney's 12 principles for directing and auditing reels, dev only
 .claude/skills/animation-principles/
 AGENT_LEARNING.md
-PLAN.md
-# The paid TMV kit's own files: tmv/<path> replaces or adds <path> in the tmv zip only
-tmv/
-# Ep1 parts copied read-only from the Pro (no Mixkit, no char-kai, no Clawd cast): port source for slice 3, never shipped as is
-dev/
-# The stick-man pack's own files: packs/stick-man/<path> ships as <path> in Starter and Pro ([stick] below)
+# the multi-style guides and history of the old Starter/Pro kit: the zip starts at START-stick-man.md
+AGENTS.md
+CLAUDE.md
+CHANGELOG.md
+# The stick-man pack's own files: packs/stick-man/<path> ships as <path> in the zip ([stick] below)
 packs/
 # P1 b1a: the rick 0-60 s remix, a hand-directed reel used to measure where the kit falls short (never shipped)
 films/rick-remix/
 
-[pro]
-.claude/skills/ig-plan/
-.claude/skills/ig-reel/
-.claude/skills/ig-human/
-.claude/skills/ig-viral/
-.claude/skills/ig-dm/
-.claude/skills/ig-caption/
-
-[starter]
+[ship]
 README.md
 LICENSE
 THIRD_PARTY_NOTICES.md
-CHANGELOG.md
-AGENTS.md
-CLAUDE.md
 DIRECTOR.md
 TECHNIQUE.md
-MY-STYLES.md
 product.json
 package.json
 package-lock.json
 pixi.toml
 pixi.lock
 .gitignore
-character-designer.html
 .claude/settings.json
-.claude/skills/studio/
-.claude/skills/make-reel/
 kit/
 core/
 styles/
-workspace/
-content-types/
 
 [stick]
-# The stick-man pack, option B "Standard" (Kai 22/11): what of styles/stick-man (still [dev]) ships in Starter and Pro, plus
+# The stick-man pack, option B "Standard" (Kai 22/11): what of styles/stick-man (still [dev]) ships in the zip, plus
 # every file under packs/stick-man/. Left out on purpose: the s2 faces, the hand camera (director.js), the hoodie and its
 # cloth, the gates and review tools, the series bibles, the reference bench, and every motion clip taken from a
 # non-free capture library (rebuilt from Quaternius UAL, CC0, under packs/stick-man/).
@@ -386,7 +365,7 @@ studio-reel
 kinebeo
 
 [vendored]
-# story-skills 0.24.1 by Daniel Dewhurst (MIT), from tmv/.claude/skills/
+# story-skills 0.24.1 by Daniel Dewhurst (MIT), verbatim
 .claude/skills/chapter-writing/
 .claude/skills/character-management/
 .claude/skills/feedback-triage/

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 
-export const TIERS = ['pro'];
+export const TIERS = ['stick'];
 const HARNESS = /^(test\/clean-install\.mjs|\.github\/workflows\/install\.yml)$/;
 const DOC = /(\.md|(^|\/)LICENSE)$/;
 const unsure = e => ({ run: true, why: `${e.message}: test to be safe` });

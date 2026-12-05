@@ -1,9 +1,9 @@
 // release/build.mjs: the release zips, straight from git (uncommitted changes never ship).
-//   node release/build.mjs [--ref HEAD] [--tag v1.7] [--tier starter|pro|tmv|all] [--out dist] [--dry-run] [--worktree]
+//   node release/build.mjs [--ref HEAD] [--tag v1.7] [--out dist] [--dry-run] [--worktree]
 // --worktree builds from the files on disk (tracked and new, not ignored) instead of a commit: a local try-out, never a release.
-// kit.manifest decides what ships. Writes dist/kaiships-studio-<tier>-<version>.zip (every entry under
+// kit.manifest decides what ships. Writes dist/kaiships-studio-stick-<version>.zip (every entry under
 // kaiships-studio/) and dist/SHA256SUMS. Same ref = same bytes (sorted entries, the commit's time on every file).
-// Refuses to write anything when a check fails: unclassified files, a Pro or dev file in Starter, a forbidden string,
+// Refuses to write anything when a check fails: unclassified files, a dev file in the zip, a forbidden string,
 // anything that names this repository (in any file, binaries included),
 // Chinese text in a buyer document, a skill a document names that the edition lacks, missing licences,
 // a font a style's css/html loads that is not in the zip.
@@ -20,8 +20,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
 const REF = opt('ref', opt('tag', 'HEAD')), TAG = opt('tag', ''), OUT = resolve(opt('out', join(ROOT, 'dist')));
-const TIERS = { starter: ['starter'], pro: ['starter', 'pro'] };
-const tiers = opt('tier', 'all') === 'all' ? ['starter', 'pro'] : [opt('tier')];
+const TIERS = { stick: ['ship'] };
+const tiers = opt('tier', 'all') === 'all' ? ['stick'] : [opt('tier')];
 const DRY = argv.includes('--dry-run'), WORKTREE = argv.includes('--worktree');
 const git = (args, input) => {
   const r = spawnSync('git', args, { cwd: ROOT, input, maxBuffer: 1 << 30 });
@@ -31,7 +31,7 @@ const git = (args, input) => {
 
 // ---------- the manifest ----------
 export function parseManifest(text) {
-  const m = { dev: [], pro: [], starter: [], forbid: [], identity: [], vendored: [], stick: [], stick_edit: [], stick_forbid: [] }; let sec = null;
+  const m = { dev: [], ship: [], forbid: [], identity: [], vendored: [], stick: [], stick_edit: [], stick_forbid: [] }; let sec = null;
   for (const raw of text.split('\n')) {
     const line = raw.trim(); if (!line || line.startsWith('#')) continue;
     const s = /^\[(\w+)\]$/.exec(line); if (s) { sec = s[1]; if (!m[sec]) throw new Error(`kit.manifest: unknown section [${sec}]`); continue; }
@@ -42,8 +42,8 @@ export function parseManifest(text) {
 }
 const globRe = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\0').replace(/\*/g, '[^/]*').replace(/\0/g, '.*') + (g.endsWith('/') ? '.*' : '') + '$');
 export function classify(files, m) {
-  const order = ['dev', 'pro', 'starter'].map(s => [s, m[s].map(globRe)]);
-  const by = { dev: [], pro: [], starter: [] }, none = [];
+  const order = ['dev', 'ship'].map(s => [s, m[s].map(globRe)]);
+  const by = { dev: [], ship: [] }, none = [];
   for (const f of files) { const hit = order.find(([, res]) => res.some(r => r.test(f))); hit ? by[hit[0]].push(f) : none.push(f); }
   return { by, none };
 }
@@ -51,10 +51,9 @@ export function classify(files, m) {
 // ---------- checks ----------
 const TEXT = /\.(md|mjs|js|cjs|json|html|css|py|txt|toml|ya?ml|srt|sh|ps1)$|(^|\/)(LICENSE|CLAUDE\.md|AGENTS\.md)$/;
 const EXEMPT = new Set(['LICENSE', 'THIRD_PARTY_NOTICES.md']);
-const BUYER_DOC = f => /^[^/]+\.md$/.test(f) || /^\.claude\/skills\/[^/]+\/.*\.md$/.test(f) || f === 'workspace/README.md' || f === 'styles/README.md' || f === 'styles/catalog.md' || /^content-types\/.*\.md$/.test(f) || /^styles\/[^/]+\/(STYLE|DEMO|WORKFLOW|README)\.md$/.test(f);
-const SKILL_REF = /(^|[\s`("'])\/(ig-[a-z]+|make-reel-stick-man|make-reel|studio|crowsnest|verify|episode|series)\b(?!-)/g;
+const BUYER_DOC = f => /^[^/]+\.md$/.test(f) || /^\.claude\/skills\/[^/]+\/.*\.md$/.test(f) || f === 'styles/README.md' || f === 'styles/catalog.md' || /^styles\/[^/]+\/(STYLE|DEMO|WORKFLOW|README)\.md$/.test(f);
+const SKILL_REF = /(^|[\s`("'])\/(make-reel-stick-man|make-reel|studio|crowsnest|verify|episode|series)\b(?!-)/g;
 const STORY_SKILLS = ['chapter-writing', 'character-management', 'feedback-triage', 'genre-craft', 'interactive-fiction', 'line-editing', 'plot-structure', 'premise-workshop', 'reader-panel', 'research', 'story-init', 'story-maintenance', 'submission', 'theme-craft', 'worldbuilding'];
-const PRO_SKILLS = ['ig-plan', 'ig-reel', 'ig-human', 'ig-viral', 'ig-dm', 'ig-caption'];
 
 // A style's page that names a font file the zip lacks renders in a browser fallback font, silently.
 export function missingFonts(files, blob) {
@@ -96,11 +95,9 @@ export function secrets(files, blob) {
 export function check(tier, files, blob, m) {
   const errors = [], warns = [], set = new Set(files);
   const skills = [...new Set(files.map(f => /^\.claude\/skills\/([^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
-  // the stick-man pack (release/stickpack.mjs) brings its own skill
-  const stick = files.some(f => f.startsWith('styles/stick-man/')) ? ['make-reel-stick-man'] : [];
-  const want = tier === 'pro' ? ['make-reel', 'studio', ...stick, ...PRO_SKILLS].sort() : ['make-reel', 'studio', ...stick].sort();
+  const want = files.some(f => f.startsWith('styles/stick-man/')) ? ['make-reel-stick-man'] : [];
   if (skills.join() !== want.join()) errors.push(`skills are [${skills}] but ${tier} must have exactly [${want}]`);
-  for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', 'pixi.toml', 'pixi.lock', 'kit/env.mjs', 'kit/studio.mjs', '.claude/skills/studio/SKILL.md'])
+  for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', 'pixi.toml', 'pixi.lock', 'kit/env.mjs', 'kit/studio.mjs'])
     if (!set.has(f)) errors.push(`${f} is missing`);
   if (set.has('THIRD_PARTY_NOTICES.md')) {
     const n = blob('THIRD_PARTY_NOTICES.md').toString('utf8');
@@ -118,8 +115,7 @@ export function check(tier, files, blob, m) {
       const cjk = vendored.some(r => r.test(f)) ? 0 : (t.replace(/`[^`\n]*`/g, '').match(/\p{Script=Han}/gu) || []).length; if (cjk) errors.push(`${f}: ${cjk} Chinese characters outside inline code in a buyer document`);
       for (const [, , s] of t.matchAll(SKILL_REF)) {
         if (skills.includes(s)) continue;
-        if (tier === 'starter' && PRO_SKILLS.includes(s)) warns.push(`${f}: names /${s} (Pro only)`);
-        else errors.push(`${f}: names /${s}, which this edition does not have`);
+        errors.push(`${f}: names /${s}, which this edition does not have`);
       }
     }
   }
@@ -168,7 +164,7 @@ if (import.meta.url === `file://${process.argv[1]}` || fileURLToPath(import.meta
   if (none.length) { console.error(`✗ ${none.length} tracked file(s) match no section of kit.manifest:\n  ${none.slice(0, 30).join('\n  ')}`); process.exit(1); }
   // read every shipped blob once
   const src = stickSources(files, m);
-  const ship = [...new Set([...by.starter, ...by.pro, ...src.picked, ...src.overlay])];
+  const ship = [...new Set([...by.ship, ...src.picked, ...src.overlay])];
   const blobs = new Map();
   if (WORKTREE) for (const f of ship) blobs.set(f, readFileSync(join(ROOT, f)));
   else {
@@ -184,7 +180,7 @@ if (import.meta.url === `file://${process.argv[1]}` || fileURLToPath(import.meta
   const product = JSON.parse(blob('product.json')?.toString() || '{}');
   const version = TAG ? TAG.replace(/^v/, '') : `${product.version || '0'}-dev+${commit.slice(0, 7)}${WORKTREE ? '-worktree' : ''}`;
   if (TAG && product.version !== TAG.replace(/^v/, '')) { console.error(`✗ product.json says version ${product.version}, the tag is ${TAG}`); process.exit(1); }
-  console.log(`Kaiships Studio ${version} from ${commit.slice(0, 10)} (${date})\n  tracked ${files.length}: starter ${by.starter.length}, pro ${by.pro.length}, dev ${by.dev.length}`);
+  console.log(`Kaiships Studio ${version} from ${commit.slice(0, 10)} (${date})\n  tracked ${files.length}: ship ${by.ship.length}, dev ${by.dev.length}`);
   let failed = false; const sums = [];
   for (const tier of tiers) {
     if (!TIERS[tier]) { console.error(`✗ unknown tier ${tier}`); process.exit(2); }

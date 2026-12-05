@@ -50,9 +50,9 @@ const tiers = edited => { const head = zips(edited); return TIERS.filter(t => ti
 
 test('install test runs exactly the tiers whose zip a change reaches', () => {
   assert.deepEqual(tiers(['core/README.md']), [], 'docs that ship change no install');
-  assert.deepEqual(tiers(['core/render/mux.mjs']), ['pro'], 'core code ships in the zip');
+  assert.deepEqual(tiers(['core/render/mux.mjs']), ['stick'], 'core code ships in the zip');
   assert.deepEqual(tiers(['.claude/skills/verify/SKILL.md', 'test/unit/ci-policy.test.mjs']), [], 'dev-only files are in no zip');
-  assert.deepEqual(tiers(['test/clean-install.mjs']), ['pro'], 'a change to the test itself runs it');
+  assert.deepEqual(tiers(['test/clean-install.mjs']), ['stick'], 'a change to the test itself runs it');
 });
 
 test('zipEntries reads back what zip wrote, stored and deflated', () => {

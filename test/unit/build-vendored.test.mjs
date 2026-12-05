@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { parseManifest, check } from '../../release/build.mjs';
 
 const m = parseManifest(readFileSync(new URL('../../kit.manifest', import.meta.url), 'utf8'));
-const errorsFor = (files, f) => check('starter', Object.keys(files), k => Buffer.from(files[k]), m).errors.filter(e => e.includes(f));
+const errorsFor = (files, f) => check('stick', Object.keys(files), k => Buffer.from(files[k]), m).errors.filter(e => e.includes(f));
 
 test('a vendored skill may hold CJK examples; one of our skills may not', () => {
   const files = { '.claude/skills/premise-workshop/SKILL.md': 'length in characters (10万字)', '.claude/skills/episode/SKILL.md': 'length (10万字)' };

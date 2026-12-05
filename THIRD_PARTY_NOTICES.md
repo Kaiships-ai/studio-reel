@@ -7,7 +7,7 @@ licence in [`LICENSE`](LICENSE).
 ## Lemo-Opuscar (MIT)
 
 Kaiships Studio is derived from Lemo-Opuscar by LemoLab: the shared toolkit in `core/`, the guides
-(`AGENTS.md`, `DIRECTOR.md`, `TECHNIQUE.md`, `MY-STYLES.md`) and every style in `styles/` except
+(`AGENTS.md`, `DIRECTOR.md`, `TECHNIQUE.md`) and every style in `styles/` except
 `styles/kai-hand-draw/`.
 
 ```text
