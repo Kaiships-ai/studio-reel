@@ -5,6 +5,7 @@
 //   regress --sha <sha>: the fixed bulls plan built and rendered on the Pro at <sha>, stills against b.mp4 and c.mp4; then
 //   verdict --out <dir> --b <X better|Y better|equal> --c <...>: the reviewer's answers, the PR body's line
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../../kit/env.mjs';
@@ -15,6 +16,7 @@ const B1 = path.join(os.homedir(), '.claude/orchestrate/dream-studio/b1');
 export const GOLDEN = { b: path.join(B1, 'b.mp4'), c: path.join(B1, 'c.mp4') };
 export const PRO = { host: 'pro', repo: 'studio-reel-pro', poll_s: 15, timeout_min: 20 };
 export const FIXTURE = 'test/fixtures/regress/bulls';
+export const RECEIPT = '.reviews/slice';
 export const LINE = /^Slice gate: projob (regress-([0-9a-f]{12})-\d{4}) · vs b: (machine better|golden better|equal) · vs c: (machine better|golden better|equal)$/m;
 export const narration = (plan, rows, frames = SLICE.frames) => { const [a, b] = frames.split('-').map(Number), ids = new Set(rows.filter(r => r.f >= a && r.f <= b).map(r => r.line)); return (plan.lines || []).filter(l => ids.has(l.id)).map(l => l.text).join(' '); };
 const BUILT = ['reel.js', 'reel2.js', 'storyboard.json', 'oneline.json'], VO = ['vo/words.json', 'vo/script.json', 'vo/vo.wav'];
@@ -112,12 +114,29 @@ export function verdictLine(id, answers, keys) {
   return `Slice gate: projob ${id} · vs b: ${say(answers.b, 'b')} · vs c: ${say(answers.c, 'c')}`;
 }
 
+export function writeReceipt(at, out, V, answers) {
+  fs.rmSync(at, { recursive: true, force: true });
+  const files = {};
+  for (const g of Object.keys(GOLDEN)) {
+    fs.mkdirSync(path.join(at, g), { recursive: true });
+    const blind = fs.readdirSync(path.join(out, g, 'blind')).filter(f => /^[XY]\d+\.jpg$/.test(f)).map(f => [path.join(out, g, 'blind', f), `${g}/${f}`]);
+    const { X, Y } = JSON.parse(fs.readFileSync(path.join(out, g, 'key.json'), 'utf8'));
+    for (const [src, rel] of [...blind, [Buffer.from(JSON.stringify({ X, Y, id: V.id, sha: V.sha }) + '\n'), `${g}/key.json`]]) {
+      const b = Buffer.isBuffer(src) ? src : fs.readFileSync(src); fs.writeFileSync(path.join(at, rel), b);
+      files[rel] = createHash('sha256').update(b).digest('hex');
+    }
+  }
+  fs.writeFileSync(path.join(at, 'receipt.json'), JSON.stringify({ id: V.id, sha: V.sha, ...answers, files }, null, 1) + '\n');
+  return at;
+}
+
 function verdict() {
   const out = path.resolve(arg('out')), V = JSON.parse(fs.readFileSync(path.join(out, 'verdict.json'), 'utf8'));
   const keys = Object.fromEntries(Object.keys(GOLDEN).map(g => [g, JSON.parse(fs.readFileSync(path.join(out, g, 'key.json'), 'utf8'))]));
   const line = verdictLine(V.id, { b: arg('b'), c: arg('c') }, keys);
   fs.writeFileSync(path.join(out, 'verdict.json'), JSON.stringify({ ...V, b: arg('b'), c: arg('c'), line }, null, 1) + '\n');
-  console.log(`${line}\nput it in the PR body, then re-run the PR's checks job (an edited body starts no run): gh run rerun <run id> --failed`);
+  const at = writeReceipt(path.join(ROOT, RECEIPT, V.id), out, V, { b: arg('b'), c: arg('c') });
+  console.log(`${line}\ncommit ${path.relative(ROOT, at)} and put the line in the PR body, then re-run the PR's checks job (an edited body starts no run): gh run rerun <run id> --failed`);
 }
 
 function render() {
