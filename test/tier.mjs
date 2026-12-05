@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 // test/tier.mjs: the unit tests in two tiers. A file whose first lines hold `// tier: heavy` is heavy; every other
 // test/unit/*.test.mjs is fast.
-//   node test/tier.mjs fast                         every fast file, timed (checks.yml and the pre-push hook)
+//   node test/tier.mjs fast [--base REF]            every fast file, timed (the merge queue, nightly); with --base only the
+//                                                   fast files whose traced reads (test/fast.json) the change touches (PRs, pre-push)
+//   node test/tier.mjs fastguards [file...]         run fast files traced and write what they read to test/fast.json
 //   node test/tier.mjs heavy --shard k/n [--base REF | --all]   this leg's share of the heavy files the change needs, traced
 //   node test/tier.mjs plan [--base REF | --all]    which heavy files the change needs, and why
 //   node test/tier.mjs guards [file...]             run heavy files traced and write what they read to test/heavy.json
 // A heavy file runs when the change touches a path in its guards (test/heavy.json, written by `guards` from a traced
 // run, never by hand), and every heavy leg checks that what the file read this time is still inside its guards.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { availableParallelism, cpus, tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noGitEnv } from '../tools/run/git-env.mjs';
 
@@ -23,6 +25,9 @@ export const GUARDS = 'test/heavy.json';
 export const FIX = file => `Fix: \`node test/tier.mjs guards ${file}\` and commit ${GUARDS}. Before the next push of such a change: \`node test/tier.mjs stale --base origin/main\` (traces the change's heavy files and rewrites ${GUARDS}).`;
 // A change to any of these runs every heavy file: the tier machinery itself, or what every test loads.
 export const RUN_ALL = ['test/tier.mjs', 'test/trace.mjs', GUARDS, '.github/workflows/checks.yml', 'package.json', 'package-lock.json', 'pixi.lock'];
+export const FAST_GUARDS = 'test/fast.json';
+export const FAST_RUN_ALL = [...RUN_ALL, FAST_GUARDS, 'tools/run/git-env.mjs', '.github', 'pixi.toml'];
+export const FAST_FIX = `Fix: \`node test/tier.mjs fast --base origin/main\` rewrites ${FAST_GUARDS} with what the picked files read; commit it.`;
 const UNKNOWN_SECS = 60;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TRACE = join(ROOT, 'test', 'trace.mjs');
@@ -40,42 +45,98 @@ export function trackedSets(root = ROOT) {
   const files = new Set(spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout.split('\n').filter(Boolean));
   const dirs = new Set(['.']);
   for (const f of files) for (let d = dirname(f); d !== '.'; d = dirname(d)) dirs.add(d);
-  const ignored = rel => [rel, rel + '/'].some(p => spawnSync('git', ['check-ignore', '-q', '--no-index', p], { cwd: root }).status === 0);
+  const seen = new Map(), ignored = rel => seen.get(rel) ?? seen.set(rel, [rel, rel + '/'].some(p => spawnSync('git', ['check-ignore', '-q', '--no-index', p], { cwd: root }).status === 0)).get(rel);
   return { files, dirs, ignored };
 }
 
 // The guard a traced line stands for: a file under test/ or at the root guards itself, any other file its folder, a
 // listed folder itself. Paths git does not track (outside the repo, temp output, ignored folders, node_modules and
 // .pixi, whose lockfiles are in RUN_ALL) guard nothing. A missing path guards the tracked folder it would be in.
-export function guardOf(line, root, { files, dirs, ignored = () => false }) {
+export function guardOf(line, root, { files, dirs, ignored = () => false }, { grain = 'folder' } = {}) {
+  const fine = grain === 'file';
   const kind = line[0], abs = line.slice(2);
   if (kind === 'o') return 'always';
   const rel = relative(root, abs).split('\\').join('/');
   if (rel.startsWith('..') || isAbsolute(rel)) return null;
   if (/^(node_modules|\.pixi)(\/|$)/.test(rel)) return null;
-  if (files.has(rel)) return !rel.includes('/') || rel.startsWith('test/') ? rel : dirname(rel);
+  if (files.has(rel)) return fine || !rel.includes('/') || rel.startsWith('test/') ? rel : dirname(rel);
   if (dirs.has(rel || '.')) return kind === 'l' ? rel || '.' : null;
   if (!rel.includes('/')) return ignored(rel) ? null : rel;   // films/ is ignored: no PR can change it, and machines differ
+  if (fine) return ignored(rel.split('/')[0]) || /(^|\/)node_modules\//.test(rel) ? null : rel;
   for (let d = dirname(rel); ; d = dirname(d)) { if (dirs.has(d)) return d === '.' ? null : d; if (d === '.') return null; }
 }
 
 export const covers = (g, path) => g === '.' || path === g || path.startsWith(`${g}/`);
 
-// Minimal set: drop a guard another guard already covers.
-export function guardsOf(lines, root, tracked) {
-  const all = new Set(lines.map(l => guardOf(l, root, tracked)).filter(Boolean));
-  if (all.has('always')) return 'always';
-  return [...all].filter(g => ![...all].some(h => h !== g && covers(h, g))).sort();
+const INTERPRETER = /^(python[\d.]*|node|nodejs|bash|sh|zsh|dash|fish|ruby|perl|php|osascript|deno|bun|npx|npm|pnpm|yarn|pixi|uv|env|xargs|make|find)$/;
+const ARGS_ONLY = /^(ffmpeg|ffprobe|sleep|ps|true|false|echo|uname|which|ldd)$/;
+const SCRIPT = /\.(py|sh|mjs|cjs|js|ts|rb|pl)$/;
+const TMPS = [...new Set([tmpdir(), realpathSync(tmpdir())])];
+const within = (p, dir) => { const r = relative(dir, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); };
+
+export function gitPaths(args) {
+  const a = [...args];
+  while (a.length && a[0].startsWith('-')) a.splice(0, ['-c', '-C'].includes(a[0]) ? 2 : 1);
+  const [sub, ...rest] = a, dash = rest.indexOf('--'), after = dash < 0 ? [] : rest.slice(dash + 1).filter(p => !p.startsWith(':'));
+  const revPaths = rest.filter(t => /^[0-9a-f]{40}:[^:]+$/.test(t)).map(t => t.slice(41));
+  if (sub === 'merge-base') return [];
+  if (sub === 'rev-parse' && rest.every(t => ['--show-toplevel', '--absolute-git-dir', '--git-dir'].includes(t))) return [];
+  if (['show', 'cat-file'].includes(sub)) return revPaths.length && rest.every(t => t.startsWith('-') || revPaths.some(p => t.endsWith(`:${p}`))) ? revPaths : null;
+  if (['ls-tree', 'status'].includes(sub)) return after.length && !after.includes('.') ? after : null;
+  if (sub === 'hash-object') return rest.filter(t => !t.startsWith('-'));
+  return null;
 }
 
+export function programGuards(line, root, tracked, tmps = TMPS) {
+  const tab = line.indexOf('\t');
+  if (tab < 0) return 'always';
+  let { cmd, args = [], cwd, shell, line: text } = JSON.parse(line.slice(tab + 1));
+  if (shell) {
+    const words = text ?? [cmd, ...args].join(' ');
+    if (/[^\w\s./=:,@%+-]/.test(words)) return 'always';
+    [cmd, ...args] = words.trim().split(/\s+/);
+  }
+  const name = basename(cmd), own = p => within(p, root) && !/^(node_modules|\.pixi)(\/|$)/.test(relative(root, p));
+  const fake = isAbsolute(cmd) && tmps.some(t => within(cmd, t));
+  const named = [cmd, ...args].flatMap(a => [
+    ...[...a.matchAll(/(?:^|[=:,])(\/[^\s'",;=:]+)/g)].map(m => m[1]),
+    ...(a.startsWith('-') || /[=:]/.test(a) || isAbsolute(a) || !/[./]/.test(a) ? [] : [resolve(cwd, a)]),
+  ]).filter(own);
+  const pathGuards = ps => ps.map(p => guardOf(`l ${p}`, root, tracked, { grain: 'file' })).filter(Boolean);
+  const runsAnyCode = !fake && (INTERPRETER.test(name) || (isAbsolute(cmd) && own(cmd)));
+  const unknownInRepo = !fake && name !== 'git' && !ARGS_ONLY.test(name) && within(cwd, root);
+  const handedAScript = (fake || name !== 'git') && named.some(p => SCRIPT.test(p));
+  if (runsAnyCode || unknownInRepo || handedAScript) return 'always';
+  if (fake || name !== 'git') return pathGuards(named);
+  const c = args.indexOf('-C'), dir = c >= 0 ? resolve(cwd, args[c + 1]) : cwd;
+  if (!within(dir, root)) return named.length ? 'always' : [];
+  const paths = resolve(dir) === resolve(root) ? gitPaths(args) : null;
+  return paths ? pathGuards(paths.map(p => resolve(root, p))) : 'always';
+}
+
+// Minimal set: drop a guard another guard already covers.
+export function guardsOf(lines, root, tracked, { grain = 'folder' } = {}) {
+  const byKind = grain === 'file'
+    ? { c: l => guardOf(`l ${l.slice(2)}`, root, tracked, { grain }), o: l => programGuards(l, root, tracked) }
+    : { c: () => null };
+  const all = new Set();
+  for (const l of lines) {
+    const g = (byKind[l[0]] || (x => guardOf(x, root, tracked, { grain })))(l);
+    for (const x of Array.isArray(g) ? g : [g]) if (x) all.add(x);
+  }
+  return all.has('always') ? 'always' : minimal(all);
+}
+
+const minimal = gs => { const all = [...new Set(gs)]; return all.filter(g => !all.some(h => h !== g && covers(h, g))).sort(); };
+
 /** @returns {{ file: string, why: string }[]} the heavy files a change needs; changed null means every file */
-export function select({ heavy, guards, changed }) {
-  if (!changed) return heavy.map(file => ({ file, why: 'every heavy file (no base, nightly, by hand or the heavy-all label)' }));
-  const all = changed.find(c => RUN_ALL.includes(c));
+export function select({ heavy, guards, changed, runAll = RUN_ALL }) {
+  if (!changed) return heavy.map(file => ({ file, why: 'every file (no base, nightly, merge queue, by hand or the heavy-all label)' }));
+  const all = changed.find(c => basename(c) === 'package.json' || runAll.some(a => covers(a, c)));
   return heavy.flatMap(file => {
     const g = guards[file]?.guards;
     const why = all ? `${all} changed`
-      : !g ? 'not in test/heavy.json yet'
+      : !g ? 'no guards entry yet'
       : g === 'always' ? 'reads through a program the tracer cannot follow'
       : (c => c && `${c} changed`)(changed.find(c => g.some(x => covers(x, c))));
     return why ? [{ file, why }] : [];
@@ -142,7 +203,7 @@ export function uncovered(derived, committed) {
   return derived.filter(g => !(committed || []).some(c => covers(c, g)));
 }
 
-const readGuards = root => existsSync(join(root, GUARDS)) ? JSON.parse(readFileSync(join(root, GUARDS), 'utf8')) : {};
+const readGuards = (root, file = GUARDS) => existsSync(join(root, file)) ? JSON.parse(readFileSync(join(root, file), 'utf8')) : {};
 const arg = (argv, k) => { const i = argv.indexOf(k); return i < 0 ? null : argv[i + 1]; };
 export const jobsFor = (env = process.env) => env.CI ? Math.max(1, availableParallelism() - 1) : Math.min(4, availableParallelism());
 const slowest = rs => [...rs].sort((a, b) => b.secs - a.secs).slice(0, 5).map(r => `${r.secs.toFixed(1)} ${r.file.replace(/^test\/unit\//, '')}`).join(' · ');
@@ -167,11 +228,40 @@ function report(results, failed) {
   for (const r of failed) console.log(`\n✗ ${r.file} (exit ${r.code}, ${r.secs.toFixed(1)} s)\n${r.out}`);
 }
 
-async function fast(root) {
+export function uncommitted(root = ROOT) {
+  const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+  const d = git('diff', '--name-only', '--no-renames', 'HEAD'), o = git('ls-files', '--others', '--exclude-standard');
+  return d.status === 0 && o.status === 0 ? [...d.stdout.split('\n'), ...o.stdout.split('\n')].filter(Boolean) : null;
+}
+
+export function pickFast({ fast, guards, changed }) {
+  return select({ heavy: fast, guards, changed, runAll: FAST_RUN_ALL });
+}
+
+/** @returns {{ file: string, guards: string[] | 'always' }[]} picked files that read outside their committed guards */
+export function drifted(results, lines, guards, root, tracked) {
+  return results.filter(r => !r.code).flatMap(r => {
+    const now = guardsOf(lines[r.file], root, tracked, { grain: 'file' }), old = guards[r.file]?.guards;
+    if (!uncovered(now, old).length && old) return [];
+    const opaque = now === 'always' ? lines[r.file].find(l => l[0] === 'o' && programGuards(l, root, tracked) === 'always') : undefined;
+    return [{ file: r.file, guards: now === 'always' || old === 'always' ? 'always' : minimal([...(old || []), ...now]), ...(opaque && { opaque: opaque.split('\t')[0].slice(2, 200) }) }];
+  });
+}
+
+const writeJson = (root, file, all) => writeFileSync(join(root, file), `{\n${Object.keys(all).sort().map(k => `${JSON.stringify(k)}: ${JSON.stringify(all[k])}`).join(',\n')}\n}\n`);
+
+async function fast(argv, root) {
   const ms = calibrate(), factor = speedFactor(ms), limit = fastLimit(ms);
   const machine = `machine: ${availableParallelism()} cores, ${cpus()[0]?.model.trim() || 'unknown cpu'}, calibration ${ms.toFixed(0)} ms (ref ${SPEED.refMs} ms), speed factor ${factor.toFixed(2)}`;
-  const { fast: files } = tiers(root), t = Date.now();
-  const results = await runFiles(files, { jobs: jobsFor(), root });
+  const { fast: every } = tiers(root), guards = readGuards(root, FAST_GUARDS);
+  let changed = changedFiles(argv, root);
+  if (changed) { const local = uncommitted(root); changed = local ? [...new Set([...changed, ...local])] : null; }
+  const picks = pickFast({ fast: every, guards, changed }), files = picks.map(p => p.file);
+  const why = changed ? `picked by ${FAST_GUARDS} for ${changed.length} changed path(s): ${[...new Set(picks.map(p => p.why))].slice(0, 6).join('; ') || 'no fast file reads them'}` : 'every fast file';
+  console.log(`fast: ${files.length} of ${every.length} files (${why})`);
+  if (!files.length) { summary(`fast: 0 of ${every.length} files: no fast file read a path this change touches (${FAST_GUARDS})`); return 0; }
+  const dir = changed && mkdtempSync(join(tmpdir(), 'tier-')), t = Date.now();
+  const results = await runFiles(files, { jobs: jobsFor(), root, trace: dir || null });
   const wall = (Date.now() - t) / 1000, failed = results.filter(r => r.code !== 0);
   report(results, failed);
   const over = budget(results, limit, wall, 'fast');
@@ -179,7 +269,17 @@ async function fast(root) {
   console.log(head); summary(head);
   for (const o of over) console.log(`${process.env.CI ? '✗' : 'warning:'} ${o}`);
   if (failed.length) console.log(`✗ ${failed.length} fast file(s) failed: ${failed.map(r => r.file).join(', ')}`);
-  return failed.length || (process.env.CI && over.length) ? 1 : 0;
+  let drift = [];
+  if (dir) {
+    drift = drifted(results, Object.fromEntries(results.map(r => [r.file, readTrace(r.trace)])), guards, root, trackedSets(root));
+    rmSync(dir, { recursive: true, force: true });
+    for (const d of drift) console.log(`✗ ${d.file} read outside its guards in ${FAST_GUARDS}, so a later change to that path would not pick it. Its line: ${JSON.stringify(d.file)}: ${JSON.stringify({ guards: d.guards })}${d.opaque ? ` (always: it ran \`${d.opaque}\`)` : ''}`);
+    if (drift.length) {
+      writeJson(root, FAST_GUARDS, { ...guards, ...Object.fromEntries(drift.map(d => [d.file, { guards: d.guards }])) });
+      console.log(`${FAST_GUARDS} is rewritten with what they read: commit it (git add ${FAST_GUARDS} && git commit) and push again. ${FAST_FIX}`);
+    }
+  }
+  return failed.length || drift.length || (process.env.CI && over.length) ? 1 : 0;
 }
 
 async function heavy(argv, root) {
@@ -258,9 +358,27 @@ async function writeGuards(argv, root) {
   return failed.length ? 1 : 0;
 }
 
+async function writeFastGuards(argv, root) {
+  const { fast: every } = tiers(root), named = argv.filter(a => a.endsWith('.test.mjs')).map(a => relative(root, resolve(a)));
+  for (const f of named) if (!every.includes(f)) throw new Error(`${f} is not a fast test file`);
+  const files = named.length ? named : every, dir = mkdtempSync(join(tmpdir(), 'tier-')), tracked = trackedSets(root);
+  const results = await runFiles(files, { jobs: jobsFor(), root, trace: dir });
+  const failed = results.filter(r => r.code !== 0);
+  report(results, failed);
+  const next = Object.fromEntries(Object.entries(readGuards(root, FAST_GUARDS)).filter(([f]) => every.includes(f)));
+  const passedOrNew = results.filter(r => !r.code || !next[r.file]);
+  for (const r of passedOrNew) next[r.file] = { guards: guardsOf(readTrace(r.trace), root, tracked, { grain: 'file' }) };
+  rmSync(dir, { recursive: true, force: true });
+  writeJson(root, FAST_GUARDS, next);
+  console.log(`${FAST_GUARDS}: ${Object.keys(next).length} fast files${failed.length ? `; ${failed.length} failed (an old entry is kept): ${failed.map(r => r.file).join(', ')}` : ''}`);
+  return failed.length ? 1 : 0;
+}
+
 export async function main(argv = process.argv.slice(2), root = ROOT) {
   const cmd = argv[0];
-  if (cmd === 'fast') return fast(root);
+  root = realpathSync(root);   // traced paths are real paths (process.cwd() resolves symlinks); a symlinked root would match none
+  if (cmd === 'fast') return fast(argv.slice(1), root);
+  if (cmd === 'fastguards') return writeFastGuards(argv.slice(1), root);
   if (cmd === 'heavy') return heavy(argv, root);
   if (cmd === 'plan') return heavy(['--shard', '1/1', '--dry-run', ...argv], root);
   if (cmd === 'stale') return stale(argv.slice(1), root);

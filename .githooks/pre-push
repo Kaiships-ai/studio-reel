@@ -34,7 +34,7 @@ const steps = [
   ['preflight', 'node tools/run/preflight.mjs'],
   ['look golden', `node test/look-check.mjs${changed ? ' --changed -' : ''}`, changed?.join('\n')],
   ['limit ledger', 'node styles/stick-man/tools/gates/ledger.mjs'],   // a loosened gate limit fails here in a second, before the tier
-  ['unit tests', CI.unit],
+  ['unit tests', changed ? `${CI.unit} --base ${BASE}` : CI.unit],
   ['release dry-run', CI.release],
   ['typecheck', CI.typecheck],
   ['lint', CI.lint],
