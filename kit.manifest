@@ -114,6 +114,8 @@
 .claude/skills/voxel-style/
 .claude/CLAUDE.md
 .claude/skills/verify/
+# pro-queue-model (05/12): model check of the Mac Pro queue's exclusive rule, dev only
+.claude/skills/pro-queue-model/
 .claude/worktrees/
 .github/
 .githooks/

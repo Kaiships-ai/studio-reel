@@ -3,6 +3,7 @@
 // machine checks plus an independent reviewer's READY; an AI verdict never locks K1 or K2. A new Kai approval point in
 // the gates or the skill text fails here until it is listed.
 import test from 'node:test';
+import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { ROOT, run } from '../../kit/env.mjs';
@@ -58,6 +59,17 @@ test('DECISIONS.json: the maker never approves its own decision; a reviewer or K
     run('node', [path.join(TOOLS, 'gates/develop.mjs'), d], { capture: true }); return fs.readFileSync(path.join(d, 'review/develop.md'), 'utf8'); };
   assert.match(dec('self'), /\| FAIL \| D0 \| D1: approved by "self"/);
   for (const by of ['agent:rev-1', 'kai']) assert.doesNotMatch(dec(by), /D1: approved by/);
+});
+
+test('develop D0: an approved waiver needs Kai\'s quote, a date and the sha256 of its file; one with them passes', () => {
+  const d = tmp(); put(d, 'TREATMENT.md', 'x');
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(path.join(d, 'TREATMENT.md'))).digest('hex');
+  const w = { id: 'W1', decision: 'x', waives: 'depth', status: 'approved', by: 'kai', at: '2026-12-05', quote: 'ok bỏ', file: 'TREATMENT.md', sha256: sha };
+  const dev = row => { put(d, 'DECISIONS.json', { decisions: [row] }); run('node', [path.join(TOOLS, 'gates/develop.mjs'), d], { capture: true }); return fs.readFileSync(path.join(d, 'review/develop.md'), 'utf8'); };
+  assert.doesNotMatch(dev(w), /W1: waiver/);
+  const { quote, ...noQuote } = w;
+  for (const [bad, field] of [[noQuote, /W1: waiver of depth has no proof: quote/], [{ ...w, quote: '' }, /no proof: quote/], [{ ...w, at: 'x' }, /no proof: at/], [{ ...w, sha256: undefined }, /no proof: sha256 is missing/], [{ ...w, sha256: 'a'.repeat(64) }, /no proof: sha256 is not TREATMENT.md/]])
+    assert.match(dev(bad), field);
 });
 
 test('a process gate locks on an independent reviewer\'s READY, never on a self-approval or a NOT READY', () => {

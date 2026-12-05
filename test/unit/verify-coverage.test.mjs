@@ -1,6 +1,9 @@
 // A change to what a reel does has to update the verify feature map, or the map rots.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { uncovered } from '../../.claude/skills/verify/check-coverage.mjs';
 
 test('core or kit changed with no feature file: named', () => {
@@ -11,4 +14,17 @@ test('core or kit changed with no feature file: named', () => {
 test('a feature file changed, or nothing covered changed: passes', () => {
   assert.deepEqual(uncovered(['core/job.mjs', '.claude/skills/verify/features/job-json.md']), []);
   assert.deepEqual(uncovered(['README.md', 'styles/ukiyoe/STYLE.md', 'core/README.md']), []);
+});
+
+test('the feature index lists every feature file once, each with a node --test command whose files exist', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url)), dir = join(root, '.claude/skills/verify/features'), readme = readFileSync(join(dir, 'README.md'), 'utf8');
+  const files = readdirSync(dir).filter(f => f.endsWith('.md') && f !== 'README.md').sort();
+  const entries = readme.split('## Features')[1].split('\n').filter(l => l.startsWith('- ['));
+  const linked = entries.map(l => /\]\(\.\/([^)]+)\)/.exec(l)?.[1]).sort();
+  assert.deepEqual(linked, files, 'one README entry per feature file');
+  for (const l of entries) {
+    const cmd = /Fails on a break: `node --test ([^`]+)`\.$/.exec(l)?.[1];
+    assert.ok(cmd, `no "Fails on a break: \`node --test …\`" at the end of: ${l.slice(0, 80)}`);
+    for (const t of cmd.split(' ').filter(a => a.startsWith('test/'))) assert.ok(existsSync(join(root, t)), `${t} does not exist (${l.slice(0, 60)})`);
+  }
 });

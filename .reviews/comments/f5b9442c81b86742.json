@@ -1,0 +1,192 @@
+{
+  "comments": "f5b9442c81b86742",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-agent-proof-verify",
+  "findings": [
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 2,
+      "text": "which pueue and the job runners can interleave is explored breadth-first; the runner's decision is the real",
+      "why": "Restates the code: check() explores breadth-first and decide defaults to the imported blockers.",
+      "fix": "Delete; reflow lines 1 and 3 into one sentence that ends at \"for it\"."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 7,
+      "text": "Phases of one job. new: not added yet · queued: in pueue, not started · poll: pueue started it, its runner is at the",
+      "why": "Legend for our own phase strings; MUST KILL `phase` values (j.phase): a surprise in our own code.",
+      "fix": "Name the phases for what they are (queued, started, readingStatus, readingGo, clear, running, done) as one PHASE const; delete the legend."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 8,
+      "text": "top of exec()'s wait loop (`const st = daemon()`) · read: it holds that status and reads the job.json `go` of each",
+      "why": "Same legend, continued.",
+      "fix": "Delete with the legend; MUST KILL `phase` values."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 9,
+      "text": "other running job, one file per step · clear: blockers() came back empty · go: it saved go to its job.json, then",
+      "why": "Same legend, continued.",
+      "fix": "Delete with the legend; MUST KILL `phase` values."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 10,
+      "text": "resets its slot and runs the command · done: pueue marked the task finished.",
+      "why": "Same legend, continued.",
+      "fix": "Delete with the legend; MUST KILL `phase` values."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 16,
+      "text": "projob never clears go",
+      "why": "Fact about our own projob, not a foreign rule. MUST KILL `hasGo`: the claim can rot silently.",
+      "fix": "Pin it where projob lives (a projob.test.mjs case that go stays set after done) and delete the note; or name it `goStaysSaved`."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 28,
+      "text": "Every step one actor can take from s, as [words, next state]. `pauses`: someone may run `pueue pause -g <group>` and",
+      "why": "Narrates steps(): the return tuple and the pauses option are our own shapes. MUST KILL `steps` return value ([words, state] tuple).",
+      "fix": "Return { why, state } objects, rename pauses to withPueuePauses or keep it; the two pueue commands already appear in the code at lines 36-37. Delete."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 29,
+      "text": "`pueue start -g <group>` on a gated group at any time.",
+      "why": "Continues the narration of line 28.",
+      "fix": "Delete with line 28."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 60,
+      "text": "(a job of a paused group is stopped, so it counts again only once its group is started).",
+      "why": "Parenthetical restates `!s.paused.includes(j.group)` at the line that computes `on`.",
+      "fix": "Delete; name the filter `runningCommands`."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 85,
+      "text": "Every mix of n jobs, in add order.",
+      "why": "The name mixes and the body say it; \"in add order\" is what Array order means here.",
+      "fix": "Delete."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "line": 102,
+      "text": "node test/unit/projob-model.mjs [max jobs, 3] [--pauses]: the same sweep as the test, at a bound you pick (4 takes ~2 min)",
+      "why": "Usage line for our own CLI; the same three commands are in .claude/skills/pro-queue-model/SKILL.md, and \"4 takes ~2 min\" rots.",
+      "fix": "Delete; SKILL.md \"Run it\" owns the usage."
+    },
+    {
+      "file": "test/unit/projob-model.test.mjs",
+      "line": 1,
+      "text": "The Mac Pro queue's exclusive rule, model-checked (test/unit/projob-model.mjs; .claude/skills/pro-queue-model/SKILL.md):",
+      "why": "Narrates the file; the test names and projob-model.mjs header say it, with the same pointers.",
+      "fix": "Delete."
+    },
+    {
+      "file": "test/unit/projob-model.test.mjs",
+      "line": 2,
+      "text": "every interleaving of pueue and the job runners, for every mix of up to 3 gpu, cpu and exclusive jobs, with the real",
+      "why": "Same header, continued.",
+      "fix": "Delete."
+    },
+    {
+      "file": "test/unit/projob-model.test.mjs",
+      "line": 3,
+      "text": "blockers() from tools/run/projob.mjs deciding. Each seeded bug below must make the same check fail.",
+      "why": "\"Each seeded bug below\" is what the test names say (\"seeded bug: ...\").",
+      "fix": "Delete."
+    },
+    {
+      "file": "test/unit/projob-model.test.mjs",
+      "line": 15,
+      "text": "A copy of blockers() with one clause swappable. It must decide like the real one, or its mutants test nothing.",
+      "why": "Explains a helper; the next test already asserts the copy equals the real blockers().",
+      "fix": "Rename `variant` to `blockersWith` and delete."
+    },
+    {
+      "file": "test/unit/projob-model.test.mjs",
+      "line": 41,
+      "text": "Known finding, kept visible: `pueue pause -g` stops a running job and pueue then reports it Paused, which blockers()",
+      "why": "Pins a known bug in our own code as a passing test and explains it in prose. MUST KILL `blockers` in tools/run/projob.mjs: it does not count Paused jobs, so an exclusive job starts beside a job that resumes. The pueue half is already in projob-model.mjs line 14.",
+      "fix": "Fix blockers() to count Paused (or refuse pauses), then change the test to assert.ok(r.ok) with no comment; until then the test name and the assert message (\"the finding is gone: flip this test\") already say it."
+    },
+    {
+      "file": "test/unit/projob-model.test.mjs",
+      "line": 42,
+      "text": "does not count, so an exclusive job starts; `pueue start -g` resumes the paused job beside it. When projob counts",
+      "why": "Continues line 41.",
+      "fix": "Delete with line 41."
+    },
+    {
+      "file": "test/unit/projob-model.test.mjs",
+      "line": 43,
+      "text": "Paused jobs (or refuses pauses), this test fails: flip it to assert.ok(r.ok).",
+      "why": "Instruction to flip the test; the assert message already says it.",
+      "fix": "Delete with line 41."
+    },
+    {
+      "file": "test/unit/verify-coverage.test.mjs",
+      "line": 19,
+      "text": "The index lists every feature file once, each with a command that fails when the feature breaks (README, Features).",
+      "why": "Restates the test name \"the feature index lists every feature file once, each with a node --test command\".",
+      "fix": "Delete."
+    }
+  ],
+  "keep": [
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "A model of the Mac Pro queue (tools/run/projob.mjs on pueue) and an explicit-state checker for it. Every order in",
+      "why": "Module purpose: a model of the Mac Pro queue plus its checker; the exports (check, sweep, mixes) do not say what is being modelled."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "`blockers` from projob.mjs. What it checks and how to read a failure: .claude/skills/pro-queue-model/SKILL.md.",
+      "why": "Pointer to what is checked and how to read a failure (SKILL.md), the only place that explains the trace format."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "What `pueue status --json` says of a job. `pueue pause -g` stops the group's running tasks too: they show Paused.",
+      "why": "Second sentence is a pueue rule: `pueue pause -g` stops the group and its running tasks, which then report Paused (pueue README on pause; daemon/network/message_handler/pause.rs, \"Group is being paused\"). The first sentence could be dropped."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "pueue's task handler, one locked pass (pueue/src/daemon/task_handler.rs): finished tasks are marked done, then every",
+      "why": "pueue rule, confirmed in pueue/src/daemon/task_handler.rs: one pass under the state lock runs handle_finished_tasks, then spawn_new."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "queued task whose group is running and has a free worker starts, in task-id order.",
+      "why": "pueue rule, confirmed in daemon/process_handler/spawn.rs get_next_task_id: only running groups with free slots, equal priority ordered by ascending task id."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "a paused task's runner is stopped with it",
+      "why": "pueue rule: pausing a group pauses its running tasks, so their runner processes do not step (same sources as line 14)."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "ExclusiveAlone: an exclusive job in `go` never shares the machine with another gpu, cpu or exclusive job in `go`",
+      "why": "Defines the result property named ExclusiveAlone that check() returns and the test asserts on."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "AllFinish: from every reachable state some order of steps still ends with every job done (no wait that never ends).",
+      "why": "Defines the result property named AllFinish that check() returns and the test asserts on."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "Breadth-first, so a violation comes with its shortest path.",
+      "why": "Contract of the result: trace is the shortest path, which the story output relies on."
+    },
+    {
+      "file": "test/unit/projob-model.mjs",
+      "text": "check() on every mix of 1..max jobs; the first failure, with its mix, or { ok, states }.",
+      "why": "Return shape of exported sweep: the failing result carries `mix`, else { ok, states }."
+    }
+  ]
+}
