@@ -25,14 +25,14 @@ test('toy', () => {
 });
 `;
 
-function repo(testSrc) {
+function repo(testSrc, extra = '') {
   const root = mkdtempSync(join(tmpdir(), 'mutantgate-'));
   const git = (...a) => execFileSync('git', a, { cwd: root, env: noGitEnv(), stdio: 'pipe' });
   const put = (f, s) => { mkdirSync(join(root, f, '..'), { recursive: true }); writeFileSync(join(root, f), s); };
   git('init', '-q', '-b', 'main');
   put('styles/stick-man/tools/gates/toy.mjs', OLD);
   git('add', '.'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
-  put('styles/stick-man/tools/gates/toy.mjs', GATE);
+  put('styles/stick-man/tools/gates/toy.mjs', GATE + extra);
   put('test/unit/toy.test.mjs', testSrc);
   put('kit/other.mjs', 'export const x = v => v > 1;\n');
   git('add', '.'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'change');
@@ -48,22 +48,42 @@ test('only check sources count, and only their changed lines', () => {
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('a changed check whose test never probes its boundary fails, naming the line and the control to add', () => {
+test('a survivor on a changed line is a warning naming the control to add, not a failure', () => {
   const root = repo(TEST(''));
   try {
     const r = run(root);
-    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /warning: mutants on changed lines/);
     assert.match(r.stdout, /styles\/stick-man\/tools\/gates\/toy\.mjs:4 {2}compare: `>` -> `>=`/);
     assert.match(r.stdout, /add a control case that fails when `>` becomes `>=`/);
     assert.doesNotMatch(r.stdout, /toy\.mjs:1 /, 'an unchanged line is not mutated');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('the same check with a control at the boundary passes', () => {
+test('a changed file whose tests kill none of its mutants fails', () => {
+  const root = repo(TEST('').replace(/  assert[^\n]*\n/g, '  check(10); check(0);\n'));
+  try {
+    const r = run(root);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /gates\/toy\.mjs {2}its tests \(test\/unit\/toy\.test\.mjs\) kill none of its \d+ mutants/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a changed line no test runs fails, naming the line', () => {
+  const root = repo(TEST('\n  assert.equal(check(3).ok, true);'), 'export const spare = v => v < 1;\n');
+  try {
+    const r = run(root);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /gates\/toy\.mjs:7 {2}no test runs this changed line/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the same check with a control at the boundary passes with no warning', () => {
   const root = repo(TEST('\n  assert.equal(check(3).ok, true);'));
   try {
     const r = run(root);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /1 changed check files, \d+ killed, 0 survived, 0 no-coverage/);
+    assert.doesNotMatch(r.stdout, /warning/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

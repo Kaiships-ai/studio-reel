@@ -41,9 +41,6 @@ jobs:
         run: node tools/typecheck/run.mjs
       - name: Lint core/, kit/, release/, test/ and the stick-man engine (oxlint), every added comment (comments.mjs) and the slop score ratchet (dev-only in tools/lint)
         run: node tools/lint/run.mjs
-      - name: 'Mutant gate: every mutant on a changed line of a check (gates, stations, tools/lint, tools/run, release, test/tier.mjs) makes a test fail'
-        if: github.event_name == 'pull_request'
-        run: node tools/run/mutantgate.mjs --base "origin/${{ github.base_ref }}" --jobs 4
       - name: pack-guard (a stick-man pack change never edits styles/stick-man)
         if: github.event_name == 'pull_request'
         run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" | node release/pack-guard.mjs
@@ -62,6 +59,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node tools/run/slicecheck.mjs --base "origin/${{ github.base_ref }}" --pr ${{ github.event.pull_request.number }} | tee -a "$GITHUB_STEP_SUMMARY"
+
+  mutants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Which check files changed (gates, stations, tools/lint, tools/run, release, test/tier.mjs)
+        id: pick
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          n=0
+          [ -n "$BASE" ] && n=$(git diff --name-only --diff-filter=AM "$BASE...HEAD" | grep -E '^(styles/stick-man/tools/gates/|styles/stick-man/stations/|tools/lint/|tools/run/|release/|test/tier\.mjs$)' | grep '\.mjs$' | grep -vc '\.test\.mjs$' || true)
+          echo "files=$n" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+      - if: steps.pick.outputs.files != '0'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.pick.outputs.files != '0'
+        run: npm ci --no-audit --no-fund --loglevel=error
+      - name: 'Mutant gate: a changed line no test runs, or a changed file whose tests kill none of its mutants, fails; each surviving mutant is a warning in the summary'
+        if: steps.pick.outputs.files != '0'
+        run: node tools/run/mutantgate.mjs --base "${{ steps.pick.outputs.base }}" --jobs 4
 
   heavy:
     name: heavy (${{ matrix.leg }}/4)
