@@ -62,7 +62,7 @@ export function guardOf(line, root, { files, dirs, ignored = () => false }, { gr
   if (files.has(rel)) return fine || !rel.includes('/') || rel.startsWith('test/') ? rel : dirname(rel);
   if (dirs.has(rel || '.')) return kind === 'l' ? rel || '.' : null;
   if (!rel.includes('/')) return ignored(rel) ? null : rel;   // films/ is ignored: no PR can change it, and machines differ
-  if (fine) return ignored(rel.split('/')[0]) ? null : rel;
+  if (fine) return ignored(rel.split('/')[0]) || /(^|\/)node_modules\//.test(rel) ? null : rel;
   for (let d = dirname(rel); ; d = dirname(d)) { if (dirs.has(d)) return d === '.' ? null : d; if (d === '.') return null; }
 }
 

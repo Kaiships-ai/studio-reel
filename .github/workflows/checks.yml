@@ -33,6 +33,9 @@ jobs:
           node-version: 22
       - name: Install the root packages the unit tests and the typecheck import (three, playwright-core; no browser download)
         run: npm ci --no-audit --no-fund --loglevel=error
+      - name: Install tools/lint's own packages (oxlint, oxc-parser), so the tests that lint do not install them mid-run
+        working-directory: tools/lint
+        run: npm ci --no-audit --no-fund --loglevel=error
       - name: 'Fast unit tests (files without `// tier: heavy`; a file over 15 s or the tier over 120 s fails and names the slowest). A PR runs the files whose traced reads (test/fast.json) it touches; the merge queue and nightly run every file'
         env:
           EVENT: ${{ github.event_name }}

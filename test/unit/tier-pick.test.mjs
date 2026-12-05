@@ -100,4 +100,5 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`, o('sleep', ['1'])], R, tracked, { grain: 'file' }), ['kit', 'test/fixtures/a.png'], 'a copied folder guards itself; a file guards itself');
   assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`], R, tracked), ['test/fixtures/a.png'], 'the heavy guards skip copies');
   assert.equal(guardsOf([o('sleep', ['1'])], R, tracked), 'always', 'the heavy guards keep every program opaque');
+  assert.deepEqual(guardsOf([`r ${R}/kit/node_modules/x/package.json`, `r ${R}/kit/y.json`], R, tracked, { grain: 'file' }), ['kit/y.json'], 'a nested node_modules is its lockfile\'s');
 });
