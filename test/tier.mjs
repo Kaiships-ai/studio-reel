@@ -26,7 +26,7 @@ export const FIX = file => `Fix: \`node test/tier.mjs guards ${file}\` and commi
 // A change to any of these runs every heavy file: the tier machinery itself, or what every test loads.
 export const RUN_ALL = ['test/tier.mjs', 'test/trace.mjs', GUARDS, '.github/workflows/checks.yml', 'package.json', 'package-lock.json', 'pixi.lock'];
 export const FAST_GUARDS = 'test/fast.json';
-export const FAST_RUN_ALL = [...RUN_ALL, FAST_GUARDS, 'tools/run/git-env.mjs', '.github'];
+export const FAST_RUN_ALL = [...RUN_ALL, FAST_GUARDS, 'tools/run/git-env.mjs', '.github', 'pixi.toml'];
 export const FAST_FIX = `Fix: \`node test/tier.mjs fast --base origin/main\` rewrites ${FAST_GUARDS} with what the picked files read; commit it.`;
 const UNKNOWN_SECS = 60;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -132,7 +132,7 @@ const minimal = gs => { const all = [...new Set(gs)]; return all.filter(g => !al
 /** @returns {{ file: string, why: string }[]} the heavy files a change needs; changed null means every file */
 export function select({ heavy, guards, changed, runAll = RUN_ALL }) {
   if (!changed) return heavy.map(file => ({ file, why: 'every file (no base, nightly, merge queue, by hand or the heavy-all label)' }));
-  const all = changed.find(c => runAll.some(a => covers(a, c)));
+  const all = changed.find(c => basename(c) === 'package.json' || runAll.some(a => covers(a, c)));
   return heavy.flatMap(file => {
     const g = guards[file]?.guards;
     const why = all ? `${all} changed`

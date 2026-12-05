@@ -52,7 +52,7 @@ test('the picker: a guarded path runs its files, docs nobody reads run none, the
   assert.deepEqual(run(['core/a/x.mjs']), ['test/unit/a.test.mjs', 'test/unit/new.test.mjs', 'test/unit/git.test.mjs']);
   assert.deepEqual(run(['docs/b.md']), ['test/unit/b.test.mjs', 'test/unit/new.test.mjs', 'test/unit/git.test.mjs'], 'a doc a test reads runs it');
   assert.deepEqual(run(['docs/other.md']), ['test/unit/new.test.mjs', 'test/unit/git.test.mjs']);
-  for (const all of ['test/tier.mjs', 'test/fast.json', 'tools/run/git-env.mjs', '.github/required-checks.json', 'package-lock.json']) assert.deepEqual(run([all]), fast, `${all} runs every fast file`);
+  for (const all of ['test/tier.mjs', 'test/fast.json', 'tools/run/git-env.mjs', '.github/required-checks.json', 'package-lock.json', 'pixi.toml', 'styles/stick-man/package.json', 'tools/lint/package.json']) assert.deepEqual(run([all]), fast, `${all} runs every fast file`);
   assert.deepEqual(run(null), fast);
   assert.ok(FAST_RUN_ALL.includes(FAST_GUARDS));
 });
