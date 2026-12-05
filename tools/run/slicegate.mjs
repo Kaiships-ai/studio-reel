@@ -121,7 +121,7 @@ export function writeReceipt(at, out, V, answers) {
     fs.mkdirSync(path.join(at, g), { recursive: true });
     const blind = fs.readdirSync(path.join(out, g, 'blind')).filter(f => /^[XY]\d+\.jpg$/.test(f)).map(f => [path.join(out, g, 'blind', f), `${g}/${f}`]);
     const { X, Y } = JSON.parse(fs.readFileSync(path.join(out, g, 'key.json'), 'utf8'));
-    for (const [src, rel] of [...blind, [Buffer.from(JSON.stringify({ X, Y }) + '\n'), `${g}/key.json`]]) {
+    for (const [src, rel] of [...blind, [Buffer.from(JSON.stringify({ X, Y, id: V.id, sha: V.sha }) + '\n'), `${g}/key.json`]]) {
       const b = Buffer.isBuffer(src) ? src : fs.readFileSync(src); fs.writeFileSync(path.join(at, rel), b);
       files[rel] = createHash('sha256').update(b).digest('hex');
     }
