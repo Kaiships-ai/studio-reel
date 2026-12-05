@@ -132,7 +132,7 @@ function runTest(cwd, file, secs, cov = null) {
 // V8 block coverage of the gates one test file ran, in every process it started (a spawned gate CLI included):
 // { [gate path]: [ranges of one process, ...] }. An offset runs when the innermost range around it counted > 0.
 function coverageOf(dir, copy, wanted) {
-  const prefix = pathToFileURL(realpathSync(copy)).href + '/', by = {};   // modules load by their real path
+  const prefix = pathToFileURL(realpathSync(copy)).href + '/', by = {};
   for (const f of existsSync(dir) ? readdirSync(dir) : []) {
     for (const s of JSON.parse(readFileSync(join(dir, f), 'utf8')).result) {
       const rel = s.url.startsWith(prefix) ? decodeURIComponent(s.url.slice(prefix.length)) : null;
