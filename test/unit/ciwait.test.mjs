@@ -15,7 +15,7 @@ const T = Date.parse('2026-12-02T11:40:00Z'), SHA = '11877bb8aa', MIN = 60000;
 const pr = (o = {}) => ({ state: 'OPEN', headRefOid: SHA, baseRefName: 'main', mergeable: 'MERGEABLE', ...o });
 const run = (name, conclusion = 'success', at = '2026-12-02T11:35:00Z') => ({ name, status: conclusion ? 'completed' : 'in_progress', conclusion, started_at: '2026-12-02T11:30:00Z', html_url: `https://x/${encodeURIComponent(name)}` , completed_at: at });
 const wf = (name, status = 'completed', at = '2026-12-02T11:35:00Z') => ({ name, status, created_at: '2026-12-02T11:29:00Z', updated_at: at });
-const checksWf = ['checks', 'heavy (1/4)', 'heavy (2/4)', 'heavy (3/4)', 'heavy (4/4)'];
+const checksWf = ['checks', 'mutants', 'heavy (1/4)', 'heavy (2/4)', 'heavy (3/4)', 'heavy (4/4)'];
 // PR #260 at 11:40Z, 02/12: every check of checks.yml green, `changes` (install.yml, paths-filtered) never ran.
 const pr260 = { pr: pr(), checkRuns: checksWf.map(n => run(n)), statuses: [], runs: [wf('checks')] };
 const at = (now, since = T - 10 * MIN) => ({ now, since, graceMs: 3 * MIN });
