@@ -7,7 +7,7 @@
 //   node styles/stick-man/stations/places.mjs check <slug>        the set module's contract (exit 1 with the faults)
 //   node styles/stick-man/stations/places.mjs ref "<what>" <out.jpg>   a reference photo of the real place (Wikimedia Commons)
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, ROOT, readJson, core, singular, ADJ } from './lib.mjs';
+import { KIT, ROOT, readJson, core, singular, ADJ } from './lib.mjs'; import { parseRecord } from '../tools/gates/lib/readrecord.mjs';
 import { WORLDS } from '../kit/templates/worlds.js';
 import { eraOf } from './breakdown.mjs';
 import { ADDED, passed } from './pantry.mjs';
@@ -19,7 +19,7 @@ export const SET_KEYS = { name: 'string', words: 'array', time: 'string', dark: 
 /** the set module's data line -> PLACE | null. PLACE is one line of JSON so node reads it without loading three.js */
 export function readPlace(file) {
   const m = fs.readFileSync(file, 'utf8').match(/^export const PLACE = (\{.*\});\s*$/m);
-  try { return m ? JSON.parse(m[1]) : null; } catch { return null; }
+  return m ? parseRecord(m[1]).value ?? null : null;
 }
 /** a set module against its contract: [] or the faults */
 export function setFaults(file) {

@@ -23,7 +23,7 @@
 // A check with nothing to read is UNMEASURED, never a pass; N/A only where the sheet says why (a set has no height);
 // the verdict is PASS only when every check passed. Not a sheet ({}, not JSON) is UNMEASURED (exit 2).
 import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto';
-import { ROOT, KIT, readJson, sha256, imageSize } from './lib.mjs';
+import { ROOT, KIT, readJson, sha256, imageSize } from './lib.mjs'; import { readRecord, valueOr } from '../tools/gates/lib/readrecord.mjs';
 import { ADDED, STORE, acceptedId, countReads } from './pantry.mjs';
 export { STORE };
 import { validateSpec, SIZED } from './spec.mjs';
@@ -106,7 +106,7 @@ const rel = f => path.relative(ROOT, f);
 const pic = f => { const s = fs.existsSync(f) && imageSize(f); return s && s.w >= 64 && s.h >= 64 ? s : null; };
 export async function accept(specFile, o = {}) {
   const checks = [], add = (name, state, value, want) => checks.push({ name, state, value, want });
-  let spec = null; try { spec = readJson(specFile); } catch { /* not JSON: not a sheet */ }
+  const spec = readRecord(specFile).value ?? null;
   const latest = specFile.replace(/\.json$/, '.verdict.json');
   if (!spec?.acceptance?.object || !spec.name || !spec.cat) {   // not a spec sheet ({}, a list, a half file): nothing to measure against
     const V = { spec: rel(specFile), state: 'UNMEASURED', checks: [{ name: 'spec', state: 'UNMEASURED', value: null, want: 'a spec sheet from spec.mjs' }], reads: [], at: new Date().toISOString() };
@@ -162,7 +162,7 @@ export async function accept(specFile, o = {}) {
       rows.length ? rows.map(r => `${r.pair} ${r.verdict}`) : all.length ? `${all.length} rows for '${name}', none measured on this file` : null, A.fits.need);
   }
   // look measures the sheet asks for: read from --measures, never invented
-  const M = o.measures ? readJson(o.measures) : {};
+  const M = o.measures ? valueOr(readRecord(o.measures, 'object'), {}) : {};
   for (const m of A.measures || []) { const v = M[m.name], [op, lim] = m.pass.split(' '); add(m.name, typeof v !== 'number' || !Number.isFinite(v) ? 'UNMEASURED' : (op === '<=' ? v <= +lim : v >= +lim) ? 'PASS' : 'FAIL', v ?? null, m.pass); }
   // style frame: a real picture
   const frame = o.frame && path.resolve(o.frame), fsz = frame && pic(frame);
@@ -170,7 +170,7 @@ export async function accept(specFile, o = {}) {
   else add('styleFrame', fsz ? 'PASS' : 'FAIL', fsz ? { file: rel(frame), w: fsz.w, h: fsz.h } : rel(frame), 'a PNG or JPEG picture');
   // dailies: the asset rendered in a shot (tools/run/dailies.mjs out folder: stills, and assetdoctor's doctor.json)
   const D = o.dailies && path.resolve(o.dailies), dfr = D && fs.existsSync(D) ? fs.readdirSync(D).filter(f => IMG.test(f)).sort().map(f => path.join(D, f)) : [];
-  const doctor = D && fs.existsSync(path.join(D, 'doctor.json')) ? (() => { try { return readJson(path.join(D, 'doctor.json')); } catch { return { state: 'unreadable' }; } })() : null;
+  const doctor = D && fs.existsSync(path.join(D, 'doctor.json')) ? valueOr(readRecord(path.join(D, 'doctor.json')), { state: 'unreadable' }) : null;
   if (!dfr.length) add('dailies', 'UNMEASURED', o.dailies || null, 'stills of the asset in a shot');
   else if (dfr.some(f => !pic(f))) add('dailies', 'FAIL', dfr.filter(f => !pic(f)).map(rel), 'every still a PNG or JPEG picture');
   else if (doctor && doctor.state !== 'PASS') add('dailies', 'FAIL', `assetdoctor ${doctor.state}`, 'assetdoctor PASS on the dailies');
@@ -187,12 +187,12 @@ export async function accept(specFile, o = {}) {
   const seenShas = close ? new Set([sha256(close)]) : new Set([...dfr, ...(fsz ? [frame] : [])].map(sha256)), wideSha = close ? sha256(seen) : null;
   if (A.object.colourBox && refs.length && seen) { const c = colourCheck(refs[0].path, A.object.colourBox, close || seen); add('colour', c.state, c.value, c.want); }
   // a reads file is data: unreadable, or not { reads: [...] }, reads as no reads (UNMEASURED), never a crash
-  let got = null; if (o.reads) { try { got = readJson(o.reads); } catch { got = {}; } if (!Array.isArray(got?.reads)) got = { reads: [] }; }
+  let got = null; if (o.reads) { got = valueOr(readRecord(o.reads), {}); if (!Array.isArray(got?.reads)) got = { reads: [] }; }
   if (!got && o.judge > 0 && seen && refs.length) got = { reads: await askObject(spec, refs[0].path, seen, o.judge, undefined, close) };
   const counted = countReads(got?.reads, seenShas, new Set(refs.map(r => r.sha256)), wideSha), O = objectVerdict(counted, A.object.judges);
   add('object', !(A.object.judges >= 1) ? 'UNMEASURED' : O.state, { reads: counted.length, questions: O.questions, advisory: O.advisory || [] }, A.object.rule);
   // fits the look: advisory, pairwise against our own anchors in both orders; recorded, never a fail
-  let look = null; if (o.look) { try { look = readJson(o.look); } catch { look = {}; } }
+  let look = null; if (o.look) { look = valueOr(readRecord(o.look), {}); }
   const anchors = Array.isArray(o.lookAnchors) && o.lookAnchors.length === 2 && o.lookAnchors.every(f => f && fs.existsSync(f)) ? o.lookAnchors : null;
   if (!look && o.judge > 0 && anchors && seen) look = { vsPass: await askPair(seen, anchors[0]), vsWorse: await askPair(seen, anchors[1]) };
   // advisory input never decides the verdict: a malformed look file reads as no votes
@@ -213,7 +213,7 @@ function keep(V, { spec, specFile, asset, frame, dfr, doctor, requests, refs, co
   const top = path.join(store, film, sheet, base), source = o.source && path.resolve(o.source);
   const srcSha = source && fs.existsSync(source) ? sha256(source) : null;
   const vs = fs.existsSync(top) ? fs.readdirSync(top).filter(d => /^v\d+$/.test(d)).map(d => +d.slice(1)).sort((a, b) => a - b) : [];
-  const same = vs.find(n => { try { const K = readJson(path.join(top, `v${n}`, 'verdict.json')); return K.asset.sha256 === V.asset.sha256 && K.specCopy.sha256 === V.specSha256 && (K.source?.sha256 || null) === srcSha
+  const same = vs.find(n => { try { const K = readRecord(path.join(top, `v${n}`, 'verdict.json'), 'object').value; return K.asset.sha256 === V.asset.sha256 && K.specCopy.sha256 === V.specSha256 && (K.source?.sha256 || null) === srcSha
       && JSON.stringify(K.checks.find(c => c.name === 'licence')?.value) === JSON.stringify(V.checks.find(c => c.name === 'licence')?.value); } catch { return false; } });
   const n = same ?? (vs.at(-1) || 0) + 1, dir = path.join(top, `v${n}`), id = acceptedId(film, sheet, base, n);
   if (same == null) {

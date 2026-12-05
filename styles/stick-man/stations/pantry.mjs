@@ -7,7 +7,7 @@
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
 import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs';
+import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs'; import { readRecord } from '../tools/gates/lib/readrecord.mjs';
 import { readGltf, builtAsset, CLOSE } from './accept.mjs';
 import { requestFaults } from './places.mjs';
 import os from 'node:os';
@@ -45,7 +45,7 @@ const kept = e => e && typeof e.file === 'string' && typeof e.sha256 === 'string
 export function passed(a, store = STORE, built = {}) {
   const f = typeof a.accepted === 'string' && path.resolve(ROOT, a.accepted);
   if (!f || !fs.existsSync(f) || typeof a.sha256 !== 'string' || sha256(f) !== a.sha256) return null;
-  let V, S; try { V = readJson(f); } catch { return null; }
+  const V = readRecord(f, 'object').value; let S; if (!V) return null;
   if (V.v !== 2 || V.state !== 'PASS' || V.id !== a.id || V.asset?.file !== a.file) return null;
   // every kept file sits in this version's own folder, and the folder is the id's film/sheet/asset/v<n>
   const dir = path.dirname(f), inside = e => !!e && typeof e.file === 'string' && path.resolve(ROOT, e.file).startsWith(dir + path.sep);
@@ -54,7 +54,7 @@ export function passed(a, store = STORE, built = {}) {
   const files = [V.asset, V.specCopy, V.styleFrame, ...(V.dailies || []), ...(V.refs || []), ...(V.doctor ? [V.doctor] : [])];
   if (!files.every(e => inside(e) && kept(e)) || !V.dailies?.length || !V.refs?.length) return null;
   if (V.source && !kept(V.source)) return null;   // the kit code it was exported from changed: re-accept, a new version
-  try { S = readJson(path.resolve(ROOT, V.specCopy.file)); } catch { return null; }
+  S = readRecord(typeof V.specCopy?.file === 'string' ? path.resolve(ROOT, V.specCopy.file) : null, 'object').value; if (!S) return null;
   if (!S.acceptance?.object || !(S.acceptance.object.judges >= 1)) return null;
   // every check the sheet asks for is in the verdict and passed (N/A only where the sheet has nothing to hold it to)
   const C = new Map((Array.isArray(V.checks) ? V.checks : []).map(c => [c.name, c.state]));
@@ -66,7 +66,7 @@ export function passed(a, store = STORE, built = {}) {
   // assetdoctor said PASS, and the kept asset itself holds the sheet's height and budget
   const pic = e => { const z = imageSize(path.resolve(ROOT, e.file)); return !!z && z.w >= 64 && z.h >= 64; };
   if (!pic(V.styleFrame) || !V.dailies.every(pic)) return null;
-  if (V.doctor) { try { if (readJson(path.resolve(ROOT, V.doctor.file)).state !== 'PASS') return null; } catch { return null; } }
+  if (V.doctor && readRecord(typeof V.doctor.file === 'string' ? path.resolve(ROOT, V.doctor.file) : null, 'object').value?.state !== 'PASS') return null;
   if (path.basename(f) !== 'verdict.json') return null;
   const af = path.resolve(ROOT, V.asset.file);
   if (/\.(glb|gltf)$/.test(af)) {
@@ -79,7 +79,7 @@ export function passed(a, store = STORE, built = {}) {
     if (S.budget && !(G.tris <= S.budget.tris && G.bytes <= S.budget.fileKB * 1024)) return null;
   } else if (V.asset.built) {
     // a code-built prop: the kit builds it again now, and its drawn geometry must be the one accepted (accept.mjs builtAsset)
-    let K; try { K = readJson(af); } catch { return null; }
+    const K = readRecord(af).value; if (K === undefined) return null;
     const B = Object.hasOwn(built, V.asset.built) ? built[V.asset.built] : null;
     if (!B || B.error || B.outside || K.built !== V.asset.built || B.G.geometry !== K.geometry) return null;
     const H = S.acceptance.height?.pass, cm = B.G.height * 100;
@@ -100,7 +100,7 @@ export function passed(a, store = STORE, built = {}) {
 }
 function setRequestsHold(V, S, inside) {
   if (!inside(V.requests) || !kept(V.requests) || !V.source) return false;
-  let log; try { log = readJson(path.resolve(ROOT, V.requests.file)); } catch { return false; }
+  const log = readRecord(path.resolve(ROOT, V.requests.file), 'object').value; if (!log) return false;
   if (log.sha256 !== V.asset.sha256) return false;
   const R = requestFaults(log, path.resolve(ROOT, V.source.file)), row = V.checks.find(c => c.name === 'licence').value, names = a => JSON.stringify((a || []).map(p => `${p.name} ${p.licence}`).sort());
   return !R.faults.length && names(row.props) === names(R.props) && R.props.every(p => S.licence?.includes(p.licence));
@@ -109,7 +109,7 @@ function setRequestsHold(V, S, inside) {
 // code-built row with. Every caller of passed() on rows that may be code-built passes this map
 export async function builtMeasures(items) {
   const built = {};
-  for (const a of items || []) { let n = null; try { n = readJson(path.resolve(ROOT, a.accepted)).asset?.built; } catch { /* passed() refuses it */ }
+  for (const a of items || []) { const n = readRecord(typeof a?.accepted === 'string' ? path.resolve(ROOT, a.accepted) : null, 'object').value?.asset?.built;
     if (typeof n === 'string' && !Object.hasOwn(built, n)) { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pantry-built-')); built[n] = await builtAsset(n, tmp); fs.rmSync(tmp, { recursive: true, force: true }); } }
   return built;
 }

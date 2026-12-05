@@ -18,7 +18,7 @@
 //   node styles/stick-man/stations/shotcheck.mjs films/<name> --need '<cat>|<name>' --code <pantry id> --dailies <dir> --ref <frame> (--judge 3 | --reads <json>)
 //   -> exit 0 PASS (the need is HAVE on the next order sheet), 1 FAIL (the need is ordered new), 2 UNMEASURED
 import fs from 'node:fs'; import path from 'node:path';
-import { ROOT, readJson, sha256, imageSize } from './lib.mjs';
+import { ROOT, sha256, imageSize } from './lib.mjs'; import { readRecord } from '../tools/gates/lib/readrecord.mjs';
 import { cardOf, cardNames, needName, described, ERAS, key } from './lookup.mjs';
 import { BLOCKING, OBJECT_JUDGES, objectVerdict, askObject } from './judge.mjs';
 import { countReads } from './pantry.mjs';
@@ -78,7 +78,7 @@ export function verdict(need, row, ctx, rec) {
 export function loadRecords(filmDir) {
   const d = path.join(filmDir, DIR), out = new Map();
   if (!filmDir || !fs.existsSync(d)) return out;
-  for (const f of fs.readdirSync(d).filter(f => f.endsWith('.json'))) { let r; try { r = readJson(path.join(d, f)); } catch { continue; }
+  for (const f of fs.readdirSync(d).filter(f => f.endsWith('.json'))) { const r = readRecord(path.join(d, f)).value;
     if (r && typeof r.need === 'string' && typeof r.code === 'string') out.set(`${r.need}@${r.code}`, r); }
   return out;
 }
@@ -109,7 +109,7 @@ async function main() {
     const filmDir = path.resolve(filmArg || ''), [cat, name] = String(arg('--need') || '').split('|'), codeId = arg('--code');
     const bfile = [path.join(filmDir, 'bible/WORLD.md'), path.join(filmDir, 'WORLD.md')].find(f => fs.existsSync(f));
     if (!bfile || !cat || !name || !codeId) { console.error('usage: shotcheck.mjs films/<name> --need "<cat>|<name>" --code <id> --dailies <dir> --ref <frame> (--judge 3 | --reads <json>)'); process.exit(2); }
-    const B = readBible(bfile), era = eraOf(B), film = (() => { try { return readJson(path.join(filmDir, 'storyboard.json')).film; } catch { return null; } })() || path.basename(filmDir);
+    const B = readBible(bfile), era = eraOf(B), film = readRecord(path.join(filmDir, 'storyboard.json'), 'object').value?.film || path.basename(filmDir);
     const P = await loadPantry(), row = P.find(p => p.id === codeId);
     // the need as the order sheet reads it (its detail from the bible), unless --detail says otherwise
     const { breakdown } = await import('./breakdown.mjs'), probe = { cat, name };
@@ -121,7 +121,7 @@ async function main() {
     const rec = { v: 1, film, need: needKey(need), code: codeId, era, eraText: B.era || B.place || '', detail: need.detail, dailies: stills.map(f => ({ file: path.relative(ROOT, f), sha256: sha256(f) })),
       ref: ref && fs.existsSync(ref) ? { file: path.relative(ROOT, ref), sha256: sha256(ref) } : null, reads: [], at: new Date().toISOString() };
     const seen = stills.find(f => /strip\.(jpe?g|png)$/i.test(f)) || stills[0];
-    if (arg('--reads')) { try { rec.reads = readJson(arg('--reads')).reads || []; } catch { rec.reads = []; } }
+    if (arg('--reads')) { rec.reads = readRecord(arg('--reads'), 'object').value?.reads || []; }
     else if (+arg('--judge') > 0 && seen && rec.ref) {
       const spec = { name, cat, era: rec.eraText || era, detail: need.detail, size: sizeOf(name) || null };
       rec.reads = await askObject(spec, ref, seen, +arg('--judge'));
