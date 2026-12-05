@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { parse, tokenizer } from 'acorn';
+import { full } from 'acorn-walk';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { audit } from './mutants.mjs';
+import { audit, runs } from './mutants.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const CHECK_DIRS = ['styles/stick-man/tools/gates/', 'styles/stick-man/stations/', 'tools/lint/', 'tools/run/', 'release/', 'test/tier.mjs'];
@@ -12,32 +14,58 @@ export const CHECK_DIRS = ['styles/stick-man/tools/gates/', 'styles/stick-man/st
 export const isCheck = f => f.endsWith('.mjs') && !f.endsWith('.test.mjs') && !f.includes('/fixtures/')
   && CHECK_DIRS.some(d => d.endsWith('/') ? f.startsWith(d) : f === d);
 
+const norm = text => {
+  try { return [...tokenizer(text, { ecmaVersion: 'latest', allowHashBang: true })].map(t => `${t.type.label}:${t.value ?? ''}`).join(' '); }
+  catch { return text.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, '').replace(/\s+/g, ''); }
+};
+
 export function changedLines(root, base) {
-  const diff = execFileSync('git', ['diff', '-U0', '--no-color', '--diff-filter=AM', `${base}...HEAD`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const diff = execFileSync('git', ['diff', '-U0', '--no-color', '--no-renames', '--diff-filter=AM', `${base}...HEAD`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
   const out = {};
-  let file = null;
+  let file = null, at = 0, old = new Set();
   for (const l of diff.split('\n')) {
-    const f = l.match(/^\+\+\+ b\/(.+)$/);
-    if (f) { file = isCheck(f[1]) ? f[1] : null; continue; }
-    const h = file && l.match(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/);
-    if (!h) continue;
-    const set = out[file] ??= new Set();
-    for (let i = +h[1], n = h[2] === undefined ? 1 : +h[2]; i < +h[1] + n; i++) set.add(i);
+    const f = l.match(/^\+\+\+ (?:b\/(.+)|\/dev\/null)$/);
+    if (f) { file = f[1] && isCheck(f[1]) ? f[1] : null; continue; }
+    if (!file || l.startsWith('--- ')) continue;
+    const h = l.match(/^@@ -\S+ \+(\d+)(?:,\d+)? @@/);
+    if (h) { at = +h[1]; old = new Set(); continue; }
+    if (l.startsWith('-')) { old.add(norm(l.slice(1))); continue; }
+    if (!l.startsWith('+')) continue;
+    const t = norm(l.slice(1));
+    if (t && !old.has(t)) (out[file] ??= new Set()).add(at);
+    at++;
   }
-  return Object.fromEntries(Object.entries(out).filter(([, s]) => s.size));
+  return out;
+}
+
+export function statementLines(src) {
+  const by = new Map(), add = (line, off) => (by.get(line) ?? by.set(line, []).get(line)).push(off);
+  full(parse(src, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true, locations: true }), n => {
+    if (/(Statement|Declaration)$/.test(n.type) && n.type !== 'BlockStatement') add(n.loc.start.line, n.start);
+    if (n.type === 'ArrowFunctionExpression' && n.expression) add(n.body.loc.start.line, n.body.start);
+  });
+  return by;
+}
+
+export function unrunLines(src, lines, covers) {
+  const starts = statementLines(src);
+  return [...lines].sort((a, b) => a - b).filter(l => (starts.get(l) || []).some(off => !covers.some(procs => runs(procs, off))));
 }
 
 const control = m => `add a control case that fails when \`${m.from}\` becomes \`${m.to}\``;
 
-export function verdict(reports) {
+export function verdict(reports, unrun = {}) {
   const faults = [], warnings = [];
   for (const r of reports) {
-    for (const at of [...new Set(r.mutants.filter(m => m.outcome === 'no-coverage').map(m => m.at))]) {
-      faults.push(`${at}  no test runs this changed line\n    add a test that runs ${at} and fails when it breaks`);
-    }
-    const survived = r.mutants.filter(m => m.outcome === 'survived');
-    if (survived.length && !r.killed) {
-      faults.push(`${r.gate}  its tests (${r.tests.map(t => t.file).join(', ')}) kill none of its ${survived.length} mutants\n    ${control(survived[0])} (${survived[0].at})`);
+    const why = !r.tests.length ? `no test file imports or spawns ${r.gate}`
+      : !r.tests.some(t => t.baseline === 'pass') ? `its tests did not pass clean: ${r.tests.map(t => `${t.file} ${t.baseline === 'slow' ? 'timed out' : t.baseline}`).join(', ')}`
+      : 'no test runs it';
+    const lines = new Set([...(unrun[r.gate] || []), ...r.mutants.filter(m => m.outcome === 'no-coverage').map(m => +m.at.split(':').pop())]);
+    for (const l of [...lines].sort((a, b) => a - b)) faults.push(`${r.gate}:${l}  no test runs this changed line (${why})\n    add a test that runs ${r.gate}:${l} and fails when it breaks`);
+    const survived = r.mutants.filter(m => m.outcome === 'survived'), timedOut = r.mutants.filter(m => m.outcome === 'timeout');
+    if ((survived.length || timedOut.length) && !r.killed) {
+      const first = survived[0] || timedOut[0];
+      faults.push(`${r.gate}  its tests (${r.tests.map(t => t.file).join(', ')}) kill none of its ${survived.length + timedOut.length} mutants${timedOut.length ? ` (${timedOut.length} timed out, not counted as a kill)` : ''}\n    ${control(first)} (${first.at})`);
     }
     for (const m of survived) warnings.push(`${m.at}  ${m.op}: \`${m.from}\` -> \`${m.to}\`  (${m.tests.join(', ')} still pass)\n    ${control(m)}`);
   }
@@ -47,8 +75,11 @@ export function verdict(reports) {
 export async function gate({ root = REPO, base, jobs = 4, out, log = () => {} }) {
   const lines = changedLines(root, base), files = Object.keys(lines);
   if (!files.length) return { files, reports: [], faults: [], warnings: [] };
-  const reports = await audit({ root, files, keep: (f, m) => lines[f].has(m.line), testsDir: 'test/unit', jobs, out, log });
-  return { files, reports, ...verdict(reports) };
+  const unrun = {};
+  const onCover = (f, covers) => { unrun[f] = unrunLines(readFileSync(join(root, f), 'utf8'), lines[f], covers); };
+  const reports = await audit({ root, files, keep: (f, m) => lines[f].has(m.line), onCover, testsDir: 'test/unit', jobs, out, log });
+  for (const r of reports) if (!(r.gate in unrun) && r.state !== 'unparsed') onCover(r.gate, []);
+  return { files, reports, ...verdict(reports, unrun) };
 }
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i === -1 ? d : process.argv[i + 1]; };

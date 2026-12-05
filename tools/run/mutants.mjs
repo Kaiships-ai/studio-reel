@@ -101,7 +101,7 @@ export function testsOf(root, testsDir, gateRel, all) {
   const shared = all.filter(f => basename(f) === basename(gateRel)).length > 1;
   const re = shared ? new RegExp(`${dir}(/|\\\\/)${name}\\.mjs`) : new RegExp(`(^|[/'"\`\\s])${name}\\.mjs`);
   const contract = existsSync(join(root, gateRel)) && DEFINES_GATE.test(readFileSync(join(root, gateRel), 'utf8'));
-  return readdirSync(join(root, testsDir)).filter(f => f.endsWith('.test.mjs')).sort()
+  return (existsSync(join(root, testsDir)) ? readdirSync(join(root, testsDir)) : []).filter(f => f.endsWith('.test.mjs')).sort()
     .map(f => `${testsDir}/${f}`).filter(f => { const t = readFileSync(join(root, f), 'utf8'); return re.test(t) || (contract && CONTRACT_TEST.test(t)); });
 }
 
@@ -194,7 +194,7 @@ export const OUTCOMES = ['killed', 'survived', 'no-coverage', 'timeout', 'flaky'
  * (a test ran out of time: load or an endless loop, not proof the mutant is caught, so never scored) and flaky (a test
  * failed once and passed on the re-run: not scored either). A confirmed kill wins over flaky, flaky over timeout, timeout over survived.
  */
-export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, files = null, keep = () => true, jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
+export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, files = null, keep = () => true, onCover = null, jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
   root = resolve(root);
   const all = walk(root);
   const gates = files ? [...files].sort() : readdirSync(join(root, gatesDir)).filter(f => f.endsWith('.mjs')).sort()
@@ -214,7 +214,7 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
       const tests = testsOf(root, testsDir, gate, all);
       const mine = (list || []).filter((_, i) => !chosen || chosen[gate].has(i));
       const r = { gate, sites: list?.length ?? 0, sampled: mine.length, na: OPS.filter(op => !list?.some(m => m.op === op)), tests: [], mutants: [], secs: 0 };
-      if (mine.length && tests.length) {
+      if ((mine.length || files) && tests.length) {
         copy ??= makeCopy(root, log);
         for (const f of tests) {
           if (!baselines.has(f)) {
@@ -252,6 +252,7 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
         rec.secs = +((Date.now() - t) / 1000).toFixed(1);
         r.mutants.push(rec);
       }
+      onCover?.(gate, used.map(x => x.cover));
       for (const x of r.tests) delete x.cover;
       for (const o of OUTCOMES) r[o] = r.mutants.filter(m => m.outcome === o).length;
       r.state = !list ? 'unparsed' : !list.length ? 'no sites' : !tests.length ? 'no tests' : !used.length ? 'no passing tests' : 'ran';

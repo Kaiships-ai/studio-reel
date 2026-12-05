@@ -112,3 +112,16 @@ test('no workflow line is a plain YAML value holding ": " (GitHub then drops the
     }
   }
 });
+
+test('checks.yml runs the mutant gate as its own job, on the same base as checks, picking exactly CHECK_DIRS', async () => {
+  const { CHECK_DIRS } = await import('../../tools/run/mutantgate.mjs');
+  const job = section(read('checks.yml'), 'mutants');
+  assert.ok(job, 'checks.yml has a mutants job');
+  assert.match(job, /run: node tools\/run\/mutantgate\.mjs --base "\$\{\{ steps\.pick\.outputs\.base \}\}"/);
+  assert.match(job, /shell: bash/);
+  assert.match(job, /base="origin\/\$\{BASE_REF#refs\/heads\/\}"/);
+  assert.match(job, /\[ -n "\$BASE_REF" \] \|\| \{ echo [^}]*; exit 1; \}/, 'no base on a PR or merge group fails, never skips');
+  assert.match(job, /--no-renames --diff-filter=AM/);
+  const alts = job.match(/grep -E '\^\(([^)]*)\)'/)[1].split('|').map(a => a.replace(/\\\./g, '.').replace(/\$$/, ''));
+  assert.deepEqual(alts, CHECK_DIRS, 'the pick regex lists exactly CHECK_DIRS');
+});

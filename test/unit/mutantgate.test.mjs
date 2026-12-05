@@ -1,3 +1,4 @@
+// tier: heavy
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -38,6 +39,19 @@ function repo(testSrc, extra = '') {
   git('add', '.'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'change');
   return root;
 }
+function two(baseFiles, headFiles, drop = []) {
+  const root = mkdtempSync(join(tmpdir(), 'mutantgate-'));
+  const git = (...a) => execFileSync('git', a, { cwd: root, env: noGitEnv(), stdio: 'pipe' });
+  const put = files => { for (const [f, s] of Object.entries(files)) { mkdirSync(join(root, f, '..'), { recursive: true }); writeFileSync(join(root, f), s); } };
+  git('init', '-q', '-b', 'main');
+  put({ 'README.md': 'x\n', ...baseFiles });
+  git('add', '.'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
+  for (const f of drop) rmSync(join(root, f));
+  put(headFiles);
+  git('add', '-A'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'change');
+  return root;
+}
+const lines = root => Object.fromEntries(Object.entries(changedLines(root, 'main~1')).map(([f, s]) => [f, [...s]]));
 const run = root => spawnSync(process.execPath, [TOOL, '--base', 'main~1', '--root', root, '--jobs', '1'], { encoding: 'utf8', env: noGitEnv(), timeout: 120000 });
 
 test('only check sources count, and only their changed lines', () => {
@@ -86,4 +100,40 @@ test('the same check with a control at the boundary passes with no warning', () 
     assert.match(r.stdout, /1 changed check files, \d+ killed, 0 survived, 0 no-coverage/);
     assert.doesNotMatch(r.stdout, /warning/);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a new check with no mutable site and no test fails on its unrun line', () => {
+  const root = two({}, { 'styles/stick-man/tools/gates/rows.mjs': 'export function check(rows){ return rows.map(r=>r.name).filter(Boolean).length; }\n' });
+  try {
+    const r = run(root);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /gates\/rows\.mjs:1 {2}no test runs this changed line \(no test file imports or spawns/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the same check with a test that calls it passes', () => {
+  const root = two({}, { 'styles/stick-man/tools/gates/rows.mjs': 'export function check(rows){ return rows.map(r=>r.name).filter(Boolean).length; }\n',
+    'test/unit/rows.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { check } from '../../styles/stick-man/tools/gates/rows.mjs';\ntest('rows', () => assert.equal(check([{ name: 'a' }, {}]), 1));\n" });
+  try {
+    const r = run(root);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a renamed and edited check is checked under its new name', () => {
+  const root = two({ 'styles/stick-man/tools/gates/toy.mjs': GATE }, { 'styles/stick-man/tools/gates/toy2.mjs': GATE.replace('v > 3', 'v > 4') }, ['styles/stick-man/tools/gates/toy.mjs']);
+  try {
+    assert.ok(lines(root)['styles/stick-man/tools/gates/toy2.mjs']?.includes(4), JSON.stringify(lines(root)));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a comment-only or whitespace-only edit is not a changed line; a real edit next to it is', () => {
+  const head = GATE.replace("if (v > 3) faults.push({ kind: 'over', v });", "if (v > 3)  faults.push({ kind: 'over', v }); // over the limit")
+    .replace('  const faults = [];', '  const faults = [];\n  // a new comment').replace('return { ok', 'return  { ok');
+  const root = two({ 'styles/stick-man/tools/gates/toy.mjs': GATE }, { 'styles/stick-man/tools/gates/toy.mjs': head });
+  const real = two({ 'styles/stick-man/tools/gates/toy.mjs': GATE }, { 'styles/stick-man/tools/gates/toy.mjs': head.replace('v > 3', 'v >= 3') });
+  try {
+    assert.deepEqual(lines(root), {});
+    assert.deepEqual(lines(real), { 'styles/stick-man/tools/gates/toy.mjs': [5] });
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(real, { recursive: true, force: true }); }
 });

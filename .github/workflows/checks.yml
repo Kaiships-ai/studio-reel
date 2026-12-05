@@ -69,13 +69,18 @@ jobs:
           fetch-depth: 0
       - name: Which check files changed (gates, stations, tools/lint, tools/run, release, test/tier.mjs)
         id: pick
+        shell: bash
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref || github.event.merge_group.base_ref }}
         run: |
-          n=0
-          [ -n "$BASE" ] && n=$(git diff --name-only --diff-filter=AM "$BASE...HEAD" | grep -E '^(styles/stick-man/tools/gates/|styles/stick-man/stations/|tools/lint/|tools/run/|release/|test/tier\.mjs$)' | grep '\.mjs$' | grep -vc '\.test\.mjs$' || true)
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != merge_group ]; then echo "files=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ -n "$BASE_REF" ] || { echo "no base ref for $EVENT"; exit 1; }
+          base="origin/${BASE_REF#refs/heads/}"
+          changed=$(git diff --name-only --no-renames --diff-filter=AM "$base...HEAD")
+          n=$(printf '%s\n' "$changed" | grep -E '^(styles/stick-man/tools/gates/|styles/stick-man/stations/|tools/lint/|tools/run/|release/|test/tier\.mjs$)' | grep -E '\.mjs$' | grep -vcE '\.test\.mjs$|/fixtures/' || true)
           echo "files=$n" >> "$GITHUB_OUTPUT"
-          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
       - if: steps.pick.outputs.files != '0'
         uses: actions/setup-node@v4
         with:
