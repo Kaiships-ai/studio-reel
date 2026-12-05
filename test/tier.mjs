@@ -422,7 +422,7 @@ export async function main(argv = process.argv.slice(2), root = ROOT) {
   if (cmd === 'stale') return stale(argv.slice(1), root);
   if (cmd === 'guards') return writeGuards(argv.slice(1), root);
   if (cmd === 'times') return writeTimes(root);
-  console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 9).join('\n').replace(/^\/\/ ?/gm, ''));
+  console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 10).join('\n').replace(/^\/\/ ?/gm, ''));
   return cmd ? 1 : 0;
 }
 
