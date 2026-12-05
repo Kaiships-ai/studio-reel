@@ -28,6 +28,8 @@ Preconditions: `pixi` installed (`~/.pixi/bin/pixi`), internet for a first insta
 - Install: `pixi run studio install` → ✓ for tools, drawing packages, `browser  GPU: …`, then `Ready.`; run it again →
   `drawing packages  already installed`, and the browser line again.
 - Check: `pixi run studio doctor` → every line ✓ (seven in this repo: python, ffmpeg, ffprobe, folder path, drawing packages, browser, setup finished) and `All good.`, exit 0.
+- Regression, no install: `node --test test/unit/env.test.mjs` (`kit/env.mjs` per OS: tool paths, one `fix:` per
+  missing tool, a changed `pixi.lock` reported as stale).
 - As a buyer, on a built zip (slow, minutes): `node release/build.mjs`, unzip
   `dist/kaiships-studio-stick-*.zip` into a folder whose name has a space, then
   `node test/clean-install.mjs "<that folder>/kaiships-studio"` → `✓ films/stick-sample/out/ci.mp4: …` and `✓ clean install passed`. CI runs the same script
