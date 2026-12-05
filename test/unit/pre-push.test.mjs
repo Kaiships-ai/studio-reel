@@ -31,3 +31,8 @@ test('the hook runs the same commands as checks.yml', () => {
 test('the hook runs tools/run/preflight.mjs before anything else (an absolute core.hooksPath, the main checkout)', () => {
   assert.match(hook, /const steps = \[\n  \['preflight', 'node tools\/run\/preflight\.mjs'\],/);
 });
+
+test('the hook picks fast files by the diff against origin/main, as a PR run does, and runs every one when it has no base', () => {
+  assert.match(hook, /\['unit tests', changed \? `\$\{CI\.unit\} --base \$\{BASE\}` : CI\.unit\],/);
+  assert.match(hook, /const BASE = 'origin\/main';/);
+});

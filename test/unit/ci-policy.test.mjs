@@ -85,7 +85,9 @@ test('checks.yml runs the fast tier with its budget, and the heavy files on Linu
   for (const f of readdirSync(WF).filter(f => /\.ya?ml$/.test(f)))
     assert.doesNotMatch(read(f), /node --test[^\n]*test\/unit/, `${f} runs test/unit with a raw glob, which puts heavy files back in the fast job`);
   const y = read('checks.yml'), heavy = y.slice(y.indexOf('\n  heavy:'));
-  assert.match(section(y.slice(0, y.indexOf('\n  heavy:')), 'checks'), /run: node test\/tier\.mjs fast\n/, 'the checks job runs the fast tier');
+  const checks = section(y.slice(0, y.indexOf('\n  heavy:')), 'checks');
+  assert.match(checks, /EVENT: \$\{\{ github\.event_name \}\}\n\s+BASE: \$\{\{ github\.base_ref \}\}\n\s+run: node test\/tier\.mjs fast \$\(\[ "\$EVENT" = pull_request \] && echo --base "origin\/\$BASE"\)\n/, 'the checks job runs the fast tier: picked by the diff only on a pull_request, every file in the merge queue and nightly');
+  assert.equal(checks.match(/node test\/tier\.mjs fast/g).length, 1, 'one fast-tier step');
   assert.match(heavy, /runs-on: ubuntu-/);
   assert.doesNotMatch(heavy, /windows|macos/);
   for (const m of y.matchAll(/timeout-minutes: (\d+)/g)) assert.ok(+m[1] <= 10, `timeout-minutes ${m[1]} is over 10`);

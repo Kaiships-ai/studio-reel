@@ -116,7 +116,7 @@ spawnSync(process.execPath, ['-e', 'require("fs").readFileSync(' + JSON.stringif
 execFileSync('git', ['--version']);
 `);
     execFileSync(process.execPath, [fx], { env: { ...process.env, TIER_TRACE: out, NODE_OPTIONS: `--import=${join(ROOT, 'test', 'trace.mjs')}` } });
-    const lines = new Set(readFileSync(out, 'utf8').split('\n').map(l => l.replace(ROOT, '.')));
+    const lines = new Set(readFileSync(out, 'utf8').split('\n').map(l => l.split('\t')[0].replace(ROOT, '.')));
     for (const l of ['r ./kit.manifest', 'l ./kit', 'r ./kit/nope.json', 'r ./pixi.toml', 'r ./kit/env.mjs', 'r ./package.json', 'o git --version'])
       assert.ok(lines.has(l), `the trace has "${l}"`);
     rmSync(out);

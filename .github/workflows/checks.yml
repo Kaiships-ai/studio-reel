@@ -1,6 +1,7 @@
 # Checks on every PR (Linux only), docs-only PRs included: they are where Chinese text, private names and unlisted
 # files slip in. The slow install tests are install.yml.
-#   checks: the fast unit tier (test/tier.mjs fast: a file over 15 s or the tier over 120 s fails and names the slowest),
+#   checks: the fast unit tier (test/tier.mjs fast: a file over 15 s or the tier over 120 s fails and names the slowest;
+#     a PR runs only the fast files whose traced reads it touches, the merge queue every one),
 #     release, typecheck, lint, pack-guard and the verify feature map.
 #   heavy: the files marked `// tier: heavy`, on four Linux legs, each only when the PR touches a path it read
 #     (test/heavy.json, traced), every one nightly on main, by hand, or with the PR label `heavy-all`.
@@ -33,8 +34,11 @@ jobs:
           node-version: 22
       - name: Install the root packages the unit tests and the typecheck import (three, playwright-core; no browser download)
         run: npm ci --no-audit --no-fund --loglevel=error
-      - name: 'Fast unit tests (every file without `// tier: heavy`; a file over 15 s or the tier over 120 s fails and names the slowest)'
-        run: node test/tier.mjs fast
+      - name: 'Fast unit tests (files without `// tier: heavy`; a file over 15 s or the tier over 120 s fails and names the slowest). A PR runs the files whose traced reads (test/fast.json) it touches; the merge queue and nightly run every file'
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: node test/tier.mjs fast $([ "$EVENT" = pull_request ] && echo --base "origin/$BASE")
       - name: Release checks without writing zips (manifest coverage, forbidden strings, Chinese in buyer docs, licences, skill sets)
         run: node release/build.mjs --dry-run
       - name: Typecheck core/, kit/ and release/ (JSDoc, dev-only TypeScript in tools/typecheck)
