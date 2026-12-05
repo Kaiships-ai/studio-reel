@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
@@ -10,7 +10,7 @@ import { main, uncommitted } from '../tier.mjs';
 test('end to end in a temp repo: a broken source fails its picked test, docs run nothing, a new read rewrites the guards', async () => {
   const hookEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('GIT_')));
   for (const k of Object.keys(hookEnv)) delete process.env[k];
-  const dir = mkdtempSync(join(tmpdir(), 'tier-pick-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'tier-pick-')));
   const CHILD_ENV = { ...process.env, CI: '' };
   delete CHILD_ENV.NODE_TEST_CONTEXT;   // with it, a nested node --test skips its files
   const put = (f, s) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), s); };
@@ -51,9 +51,13 @@ test('end to end in a temp repo: a broken source fails its picked test, docs run
     const saved = { ctx: process.env.NODE_TEST_CONTEXT, log: console.log }, said = [];
     delete process.env.NODE_TEST_CONTEXT;
     console.log = (...a) => said.push(a.join(' '));
-    try { r = { code: await main(['fastguards'], dir) }; } finally { console.log = saved.log; if (saved.ctx !== undefined) process.env.NODE_TEST_CONTEXT = saved.ctx; }
-    assert.equal(r.code, 1, said.join('\n'));
-    assert.match(said.join('\n'), /test\/fast\.json: 2 fast files; 2 failed \(an old entry is kept\): test\/unit\/a\.test\.mjs, test\/unit\/b\.test\.mjs/);
-    assert.throws(() => execFileSync(process.execPath, ['--input-type=module', '-e', `const { main } = await import(${JSON.stringify(join(ROOT, 'test/tier.mjs'))}); await main(['fastguards', 'test/unit/zz.test.mjs'], ${JSON.stringify(dir)});`], { cwd: dir, stdio: 'pipe' }), /is not a fast test file/);
+    try {
+      assert.equal(await main(['fastguards'], dir), 1, said.join('\n'));
+      assert.match(said.join('\n'), /test\/fast\.json: 2 fast files; 2 failed \(an old entry is kept\): test\/unit\/[ab]\.test\.mjs, test\/unit\/[ab]\.test\.mjs/);
+      put('test/unit/b.test.mjs', "import test from 'node:test'; import assert from 'node:assert'; import { readFileSync } from 'node:fs';\ntest('b', () => assert.equal(JSON.parse(readFileSync('srcb/b.json', 'utf8')).y, 3));\n");
+      assert.equal(await main(['fastguards', join(dir, 'test/unit/b.test.mjs')], dir), 0, said.join('\n'));
+      assert.match(said.at(-1), /^test\/fast\.json: 2 fast files$/);
+      await assert.rejects(main(['fastguards', join(dir, 'test/unit/zz.test.mjs')], dir), /is not a fast test file/);
+    } finally { console.log = saved.log; if (saved.ctx !== undefined) process.env.NODE_TEST_CONTEXT = saved.ctx; }
   } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
 });
