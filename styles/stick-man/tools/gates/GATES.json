@@ -39,7 +39,7 @@
    "id": "K3",
    "title": "change of approach",
    "per": "when retakes.mjs reports PREMISE (2 failed rounds on one shot and fault kind), or a gate FAIL can only end by a waiver or by dropping a decision Kai approved",
-   "records": "a PREMISE pick: review/retakes.json k3: [{ shot, kind, round, pick, at }]; a waiver or override: DECISIONS.json { waives | conflict, by: \"kai\", at, status: \"approved\" } (kituse.mjs, colourgate.mjs, scriptlint.mjs)",
+   "records": "a PREMISE pick: review/retakes.json k3: [{ shot, kind, round, pick, at }]; a waiver or override: DECISIONS.json { waives | conflict, by: \"kai\", at, status: \"approved\" }; a waiver also carries quote (Kai's exact words), file and its sha256, recomputed by lib/waiver.mjs (kituse.mjs, colourgate.mjs, develop.mjs, scriptlint.mjs)",
    "gate": null
   },
   {

@@ -3,6 +3,7 @@
 // music track or the Rick bench of its final render fails with a reason; a complete film passes; an approved waiver on
 // record lets an old film opt out.
 import test from 'node:test';
+import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -71,11 +72,21 @@ test('◇4 checks the moving hold and the backdrop only', () => {
   assert.deepEqual(r.out.split('\n').filter(l => /^(PASS|FAIL) /.test(l)).map(l => l.split(/\s+/).slice(0, 2).join(' ')), ['FAIL life', 'PASS depth']);
 });
 
-test('an approved waiver with who and when lets a film skip a feature; one without them does not', () => {
-  const waiver = { id: 'W1', waives: 'depth', decision: 'closed night room, no sky', by: 'kai', at: '2026-11-18', status: 'approved' };
-  const ok = kit(film({ acts: [{ ...ACT, backdrop: undefined }], decisions: [waiver] }));
+test('a Kai waiver counts only with his quote, a date and the sha256 of the file it applies to', () => {
+  const d = film({ acts: [{ ...ACT, backdrop: undefined }] }), sha = crypto.createHash('sha256').update(fs.readFileSync(path.join(d, 'reel.js'))).digest('hex');
+  const waiver = { id: 'W1', waives: 'depth', decision: 'closed night room, no sky', by: 'kai', at: '2026-11-18', status: 'approved', quote: 'ok bỏ nền, phòng tối', file: 'reel.js', sha256: sha };
+  put(d, 'DECISIONS.json', { decisions: [waiver] });
+  const ok = kit(d);
   assert.equal(ok.code, 0, ok.out);
   assert.match(ok.row('depth'), /PASS depth\s+waived: W1 by kai, 2026-11-18/);
-  for (const bad of [{ ...waiver, status: 'proposed' }, { ...waiver, by: '' }, { ...waiver, by: 'claude' }, { ...waiver, at: 'soon' }, { ...waiver, waives: 'life' }])
-    assert.equal(kit(film({ acts: [{ ...ACT, backdrop: undefined }], decisions: [bad] })).code, 1, JSON.stringify(bad));
+  const { quote, sha256, ...bare } = waiver;
+  for (const [bad, field] of [[{ ...waiver, status: 'proposed' }, /status/], [{ ...waiver, by: 'claude' }, /by is not/], [{ ...waiver, at: 'soon' }, /at is not a real date/],
+    [bare, /quote/], [{ ...waiver, quote: '  ' }, /quote/], [{ ...waiver, sha256: undefined }, /sha256 is missing/], [{ ...waiver, sha256: 'f'.repeat(64) }, /sha256 is not reel.js/], [{ ...waiver, file: undefined }, /file/]]) {
+    put(d, 'DECISIONS.json', { decisions: [bad] });
+    const r = kit(d);
+    assert.equal(r.code, 1, JSON.stringify(bad));
+    assert.match(r.row('depth'), field, r.row('depth'));
+  }
+  put(d, 'DECISIONS.json', '{ not json');
+  assert.equal(kit(d).code, 1);
 });

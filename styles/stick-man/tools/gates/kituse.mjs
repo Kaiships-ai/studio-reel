@@ -9,6 +9,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { defineGate, runGate, cli } from './lib/gate.mjs';
+import { waiverFor, readDecisions, WAIVER_SHAPE } from './lib/waiver.mjs';
 import { loadReel } from '#tools/render/reel_load.mjs';
 import { finalRender } from '#tools/render/renders.mjs';
 import { STYLE_PRESETS } from '#engine/motion.js';
@@ -52,9 +53,6 @@ export const KIT = [
     } },
 ];
 
-export function waiverFor(decisions, id) {
-  return (decisions?.decisions || []).find(d => d.waives === id && d.status === 'approved' && d.by === 'kai' && Number.isFinite(Date.parse(d.at)));
-}
 
 // the film folder and its gate (4|5) -> one entry per feature: { id, step, what, missing, of?, waived, ok, why }
 export async function kitUse(dir, gate) {
@@ -62,10 +60,10 @@ export async function kitUse(dir, gate) {
   const json = p => has(p) ? JSON.parse(read(p)) : null, acts = [];
   for (const r of ['reel.js', 'reel2.js']) if (has(r)) { const R = await loadReel(dir, r); acts.push(...(R.acts || [R])); }
   const film = { slug: path.basename(dir), acts, has, read, json, final: finalRender(F('renders')), mtime: p => has(p) ? fs.statSync(F(p)).mtimeMs : 0 };
-  const decisions = json('DECISIONS.json');
+  const D = has('DECISIONS.json') ? readDecisions(F('DECISIONS.json')) : null, decisions = D?.ok ? D.value : null;
   return KIT.filter(k => k.gates.includes(gate)).map(k => {
-    const miss = k.check(film), w = miss && waiverFor(decisions, k.id), n = k.count ? k.count(film) : { missing: miss ? 1 : 0 };
-    return { id: k.id, step: k.step, what: k.what, ...n, waived: !!w, ok: !miss || !!w, why: !miss ? 'in use' : w ? `waived: ${w.id || '?'} by ${w.by}, ${w.at} · ${w.decision || ''}` : miss + (!w && (decisions?.decisions || []).some(d => d.waives === k.id) ? ' (a waiver must be Kai\'s: approved, by "kai", dated)' : '') };
+    const miss = k.check(film), W = miss ? waiverFor(decisions, k.id, dir) : {}, w = W.waiver, n = k.count ? k.count(film) : { missing: miss ? 1 : 0 };
+    return { id: k.id, step: k.step, what: k.what, ...n, waived: !!w, ok: !miss || !!w, why: !miss ? 'in use' : w ? `waived: ${w.id || '?'} by ${w.by}, ${w.at} · ${w.decision || ''}` : miss + (W.why ? ` (${W.why})` : D && !D.ok ? ` (DECISIONS.json not read: ${D.why})` : '') };
   });
 }
 
@@ -116,7 +114,7 @@ export const gate = defineGate({
     fs.mkdirSync(path.join(film, 'review'), { recursive: true });
     fs.writeFileSync(path.join(film, 'review/kituse.md'), [`# Kit use · ${path.basename(film)} · ◇${g}`, '', `**${v.state}**`, '',
       '| Feature | Step | OK | Why |', '| --- | --- | --- | --- |', ...kit.map(k => `| ${k.id} | ${k.step} | ${k.state} | ${why(k).replace(/\|/g, '/')} |`),
-      '', 'A feature a film does not use needs an approved DECISIONS.json entry `{ "waives": "<id>", "by": "kai", "at": "<date>", "status": "approved" }`.', ...bench].join('\n') + '\n');
+      '', `A feature a film does not use needs an approved DECISIONS.json entry \`${WAIVER_SHAPE}\`; the gate recomputes the sha256.`, ...bench].join('\n') + '\n');
   },
   report: v => (v.info?.kit || []).map(k => `${k.state} ${k.id.padEnd(10)} ${why(k)}`),
   summary: v => `review/kituse.md: ${v.state}${v.faults.length ? ` · missing ${v.faults.map(k => k.id).join(', ')}` : ''}`,

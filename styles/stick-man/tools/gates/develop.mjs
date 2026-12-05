@@ -8,6 +8,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defineGate, runGate, cli } from './lib/gate.mjs';
+import { checkWaiver, readDecisions } from './lib/waiver.mjs';
 
 export const FAILS = 0;
 const CODE = ['tools/gates/develop.mjs'];
@@ -59,12 +60,16 @@ export function measure(DIR) {
     if (section(/(intensity|curve)/i) == null) add('FAIL', 'T5', 'no intended intensity curve (beats with a 1-10 story intensity and the climax)');
   }
   open('D0');
-  const D = fs.existsSync(F('DECISIONS.json')) ? JSON.parse(fs.readFileSync(F('DECISIONS.json'), 'utf8')) : null;
-  if (!D) add('FAIL', 'D0', 'DECISIONS.json is missing: list the decisions the treatment sets (DEVELOP.md section 5)');
-  else for (const d of D.decisions || []) {
+  const R = fs.existsSync(F('DECISIONS.json')) ? readDecisions(F('DECISIONS.json')) : null, D = R?.ok ? R.value : null;
+  if (!R) add('FAIL', 'D0', 'DECISIONS.json is missing: list the decisions the treatment sets (DEVELOP.md section 5)');
+  else if (!D) add('FAIL', 'D0', `DECISIONS.json cannot be read: ${R.why}`);
+  else if (D.decisions != null && !Array.isArray(D.decisions)) add('FAIL', 'D0', 'DECISIONS.json decisions is not a list');
+  else for (const [i, d] of (D.decisions || []).entries()) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) { add('FAIL', 'D0', `decision ${i} is not an object`); continue; }
     if (!d.id || !d.decision) add('FAIL', 'D0', `a decision without id or text: ${JSON.stringify(d).slice(0, 80)}`);
     if (!['approved', 'proposed', 'dropped'].includes(d.status)) add('FAIL', 'D0', `${d.id}: status must be approved, proposed or dropped`);
     if (d.status === 'approved' && d.by !== 'kai' && !/^(agent|person):/i.test(d.by || '')) add('FAIL', 'D0', `${d.id}: approved by "${d.by || '?'}": an independent reviewer (agent:<id>) or Kai at a touchpoint approves`);
+    if (d.waives && d.status === 'approved') { const bad = checkWaiver(d, DIR); if (bad) add('FAIL', 'D0', `${d.id}: waiver of ${d.waives} has no proof: ${bad}`); }
   }
   const C = [...checks.values()].map(c => ({ ...c, fails: c.found.filter(x => x.lvl === 'FAIL').length, warns: c.found.filter(x => x.lvl === 'WARN').length }));
   return { rows: [{ f: 0, checks: C }] };

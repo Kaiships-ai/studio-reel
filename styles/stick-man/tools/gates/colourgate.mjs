@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
 import { finalRender } from '#tools/render/renders.mjs';
 import { sceneScores, hardCuts, duration } from './cutgate.mjs';
-import { waiverFor } from './kituse.mjs';
+import { waiverFor, filmDecisions } from './lib/waiver.mjs';
 import { median } from './stats.mjs';
 import { renderInfo, pixelGateError } from '#tools/render/tiers.mjs';
 
@@ -206,11 +206,11 @@ export const CHECKS = [
     } },
 ];
 
-export function judge({ samples, cutTimes, script, decisions = null }) {
+export function judge({ samples, cutTimes, script, decisions = null, dir = decisions?.dir }) {
   const S = shots(samples, [...cutTimes, ...script.cuts], script);
   const findings = CHECKS.flatMap(c => c.run({ samples, shots: S, script }).map(f => {
-    const w = waiverFor(decisions, `colourgate.${c.id}`);
-    return { check: c.id, ...f, waived: w ? `${w.by} ${w.at}${w.decision ? ` · ${w.decision}` : ''}` : null };
+    const { waiver: w, why } = waiverFor(decisions, `colourgate.${c.id}`, dir);
+    return { check: c.id, ...f, waived: w ? `${w.by} ${w.at} "${w.quote.replace(/\|/g, '/').replace(/\s*\n\s*/g, ' ')}"${w.decision ? ` · ${w.decision}` : ''}` : null, ...(why && !w ? { waiver: why } : {}) };
   }));
   const open = findings.filter(f => !f.waived);
   const verdict = open.length ? 'FAIL' : script.approved ? 'PASS' : 'DRAFT';
@@ -227,7 +227,7 @@ export function report(res, name, script) {
     '| Check | Findings |', '| --- | --- |', ...CHECKS.map(c => `| ${c.id} ${c.what} | ${by[c.id].length || 'PASS'} |`), '',
     ...(script.scenes.some(s => !s.luma) ? [`Brightness not checked (no \`luma\` in the script): ${script.scenes.filter(s => !s.luma).map(s => s.id).join(', ')}`, ''] : []),
     '| Check | Shot | Time | Got | Limit | Waived |', '| --- | --- | --- | --- | --- | --- |',
-    ...res.findings.map(f => `| ${f.check} | ${f.shot ?? 'film'} | ${f.t.toFixed(1)} s | ${f.got} | ${f.limit} | ${f.waived || ''} |`), '',
+    ...res.findings.map(f => `| ${f.check} | ${f.shot ?? 'film'} | ${f.t.toFixed(1)} s | ${f.got} | ${f.limit} | ${f.waived || f.waiver || ''} |`), '',
     '| Shot | Time | Scene | L | S | R/B | black | hero | hues (coloured share) |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...res.shots.map(s => `| ${s.i} | ${at(s)} | ${s.scene} | ${f2(s.L)} | ${f2(s.S)} | ${f2(s.rb)} | ${f2(s.black)} | ${s.heroL == null ? '-' : `${f2(s.heroL)} (${(s.heroShare * 100).toFixed(0)} %)`} | ${FAMILY_NAMES.filter(k => s.hues[k] >= 0.1).map(k => `${k} ${(s.hues[k] * 100).toFixed(0)}`).join(', ')} |`),
   ].join('\n') + '\n';
@@ -249,14 +249,14 @@ function main(argv) {
   if (first.startsWith('--')) {
     const A = {}; for (let i = 0; i < argv.length; i += 2) A[argv[i].replace(/^--/, '')] = argv[i + 1];
     if (!A.mp4 || !A.script) { console.error(USAGE); process.exit(2); }
-    mp4 = path.resolve(A.mp4); scriptFile = path.resolve(A.script); decisions = A.decisions ? readJson(path.resolve(A.decisions)) : null;
+    mp4 = path.resolve(A.mp4); scriptFile = path.resolve(A.script); decisions = A.decisions ? filmDecisions(path.resolve(A.decisions)) : null;
     if (A.json) out = 'json';
   } else {
     const DIR = path.resolve(ROOT, first), final = finalRender(path.join(DIR, 'renders'));
     if (!final) { console.error(`${first}: no final render in renders/`); process.exit(1); }
     mp4 = path.join(DIR, 'renders', final); scriptFile = path.join(DIR, 'colour-script.json'); out = DIR;
     if (!fs.existsSync(scriptFile)) { console.error(`${first}: no colour-script.json (write it at [1.7] from .claude/skills/make-reel-stick-man/templates/colour-script.json, signed with the series look Kai picked at S1)`); process.exit(1); }
-    if (fs.existsSync(path.join(DIR, 'DECISIONS.json'))) decisions = readJson(path.join(DIR, 'DECISIONS.json'));
+    if (fs.existsSync(path.join(DIR, 'DECISIONS.json'))) decisions = filmDecisions(path.join(DIR, 'DECISIONS.json'));
   }
   const low = pixelGateError(renderInfo(mp4), 'colourgate');
   if (low) { console.error(low); process.exit(2); }
