@@ -7,7 +7,7 @@
 //   node styles/stick-man/stations/places.mjs check <slug>        the set module's contract (exit 1 with the faults)
 //   node styles/stick-man/stations/places.mjs ref "<what>" <out.jpg>   a reference photo of the real place (Wikimedia Commons)
 import fs from 'node:fs'; import path from 'node:path';
-import { KIT, ROOT, readJson, core, singular, ADJ } from './lib.mjs';
+import { KIT, ROOT, core, singular, ADJ } from './lib.mjs'; import { parseRecord, readRecord } from '../tools/gates/lib/readrecord.mjs';
 import { WORLDS } from '../kit/templates/worlds.js';
 import { eraOf } from './breakdown.mjs';
 import { ADDED, passed } from './pantry.mjs';
@@ -19,7 +19,7 @@ export const SET_KEYS = { name: 'string', words: 'array', time: 'string', dark: 
 /** the set module's data line -> PLACE | null. PLACE is one line of JSON so node reads it without loading three.js */
 export function readPlace(file) {
   const m = fs.readFileSync(file, 'utf8').match(/^export const PLACE = (\{.*\});\s*$/m);
-  try { return m ? JSON.parse(m[1]) : null; } catch { return null; }
+  return m ? parseRecord(m[1]).value ?? null : null;
 }
 /** a set module against its contract: [] or the faults */
 export function setFaults(file) {
@@ -89,7 +89,7 @@ const PROPS = path.join(KIT, 'assets/props');
 export function requestFaults(log, file) {
   const faults = [], props = [], mine = new Set([file]), walk = f => { for (const m of fs.readFileSync(f, 'utf8').matchAll(IMPORTS)) { const k = m[1] !== 'three' && kitPath(m[1], f); if (k && !mine.has(k) && fs.existsSync(k)) { mine.add(k); walk(k); } } };
   walk(file);
-  const MAN = JSON.parse(fs.readFileSync(path.join(PROPS, 'manifest.json'), 'utf8')).props;
+  const MAN = readRecord(path.join(PROPS, 'manifest.json'), 'object').value?.props ?? {};
   const byFile = new Map(Object.values(MAN).map(v => [path.join(PROPS, v.file), v]));
   if (!Array.isArray(log?.requests)) return { faults: ['no request log of the set\'s build'], props };
   const origin = log.origin && new URL(log.origin).origin;
@@ -112,10 +112,10 @@ export const setModule = slug => `/${path.relative(ROOT, setFile(slug))}`;
  *  -> [{ id, kind, world?, slug?, phrases, era, time }] */
 export function placeRows(added = ADDED, dir = SETS_DIR) {
   const out = Object.entries(WORLDS).map(([k, w]) => ({ id: `world/${k}`, kind: 'kit', world: k, phrases: w.words, era: 'modern', time: w.time }));
-  const items = fs.existsSync(added) ? readJson(added).items : [];
+  const items = readRecord(added, v => Array.isArray(v?.items) || 'no items list').value?.items.filter(i => i && typeof i === 'object') ?? [];
   for (const a of items.filter(i => i.cat === 'set')) {
     const r = passed(a, path.join(path.dirname(added), 'accepted')); if (!r) continue;
-    const V = readJson(path.resolve(ROOT, a.accepted)), src = V.source?.file && path.resolve(ROOT, V.source.file);
+    const V = readRecord(path.resolve(ROOT, a.accepted), 'object').value ?? {}, src = V.source?.file && path.resolve(ROOT, V.source.file);
     if (!V.asset?.set || !src || path.dirname(src) !== dir) continue;
     const P = readPlace(src); if (!P) continue;
     out.push({ id: r.id, kind: 'built', slug: V.asset.set, phrases: [...new Set([...P.words, groups(r.name).at(-1)?.join(' ')].filter(Boolean))], era: r.era, time: P.time, place: P });

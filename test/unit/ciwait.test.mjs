@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXIT, judge } from '../../tools/run/ciwait.mjs';
+import { EXIT, guardFixes, judge } from '../../tools/run/ciwait.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REQ = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main;
@@ -142,4 +142,35 @@ test('control: install.yml as it was before #266 (paths filter) is caught for `c
   assert.match(unreportable(['nope'], { 'install.yml': old })[0], /no workflow has this job/);
   const wfs = Object.fromEntries(readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).map(f => [f, readFileSync(join(WF, f), 'utf8')]));
   for (const typo of ['nonsense', 'heavy (9/4)', 'heavy (1/5)', 'chec']) assert.deepEqual(unreportable([typo], wfs), [`${typo}: no workflow has this job`], `${typo} is no check any workflow reports`);
+});
+
+test('a heavy leg that failed on a read outside test/heavy.json gives the fix line from its log', () => {
+  const log = `2026-12-05T05:01:02Z ✓ 7.2 s test/unit/stick-touchpoints.test.mjs
+2026-12-05T05:01:09Z ✗ test/unit/stick-touchpoints.test.mjs read outside its guards in test/heavy.json: tools/run. Fix: \`node test/tier.mjs guards test/unit/stick-touchpoints.test.mjs\` and commit test/heavy.json. Before the next push of such a change: \`node test/tier.mjs stale --base origin/main\` (traces the change's heavy files and rewrites test/heavy.json).
+2026-12-05T05:01:09Z ✗ test/unit/other.test.mjs took 500.0 s, over the heavy tier's 480 s a file.`;
+  const [fix, ...rest] = guardFixes(log);
+  assert.deepEqual(rest, []);
+  assert.match(fix, /^test\/unit\/stick-touchpoints\.test\.mjs: Fix: `node test\/tier\.mjs guards test\/unit\/stick-touchpoints\.test\.mjs` and commit test\/heavy\.json\..*stale --base origin\/main/);
+  assert.deepEqual(guardFixes('✗ 1 heavy file(s) failed'), []);
+  assert.deepEqual(guardFixes(`${log.replace(/\n/g, '\r\n')}\r\n${log.split('\n')[1]}\r\n`), [fix], 'a CRLF log gives the same one line');
+
+});
+
+test('control: the CLI on a heavy leg red from a read outside test/heavy.json prints the fix line from the job log', () => {
+  const line = '✗ test/unit/stick-touchpoints.test.mjs read outside its guards in test/heavy.json: tools/run. Fix: `node test/tier.mjs guards test/unit/stick-touchpoints.test.mjs` and commit test/heavy.json.';
+  const checkRuns = pr260.checkRuns.map(r => r.name === 'heavy (2/4)' ? { ...r, id: 4242, conclusion: 'failure' } : r);
+  const r = cli({ ...served({ ...pr260, checkRuns }, '2026-12-02T11:35:00Z'), 'jobs/4242/logs': `2026-12-05T05:01:09Z ${line}\n` });
+  assert.equal(r.status, EXIT.RED, r.stdout + r.stderr);
+  assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed/);
+  assert.match(r.stdout, /test\/unit\/stick-touchpoints\.test\.mjs: Fix: `node test\/tier\.mjs guards test\/unit\/stick-touchpoints\.test\.mjs` and commit test\/heavy\.json\./);
+});
+
+test('control: a heavy leg red whose log fetch fails, or whose log has no fix line, still stops RED (exit 1)', () => {
+  const checkRuns = pr260.checkRuns.map(r => r.name === 'heavy (2/4)' ? { ...r, id: 4242, conclusion: 'failure' } : r);
+  const base = served({ ...pr260, checkRuns }, '2026-12-02T11:35:00Z');
+  for (const fx of [base, { ...base, 'jobs/4242/logs': '2026-12-05T05:01:09Z ✗ 1 heavy file(s) failed\n' }]) {
+    const r = cli(fx);
+    assert.equal(r.status, EXIT.RED, r.stdout + r.stderr);
+    assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed[^\n]*\(PR #260/);
+  }
 });

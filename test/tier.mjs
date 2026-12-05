@@ -20,6 +20,7 @@ export const SPEED = { refMs: 190, min: 1, max: 1.6 };
 export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4 };   // a leg's test wall stays well under the job's 10 min cap (Linux 28/11: 166-310 s)
 export const MARK = /^\/\/ tier: heavy$/m;
 export const GUARDS = 'test/heavy.json';
+export const FIX = file => `Fix: \`node test/tier.mjs guards ${file}\` and commit ${GUARDS}. Before the next push of such a change: \`node test/tier.mjs stale --base origin/main\` (traces the change's heavy files and rewrites ${GUARDS}).`;
 // A change to any of these runs every heavy file: the tier machinery itself, or what every test loads.
 export const RUN_ALL = ['test/tier.mjs', 'test/trace.mjs', GUARDS, '.github/workflows/checks.yml', 'package.json', 'package-lock.json', 'pixi.lock'];
 const UNKNOWN_SECS = 60;
@@ -120,10 +121,10 @@ export function budget(results, { fileSecs, wallSecs }, wall, tier) {
 }
 
 /** Each file in its own `node --test` child, `jobs` at a time. */
-export function runFiles(files, { jobs, root = ROOT, trace = null, onDone = () => {} }) {
+export function runFiles(files, { jobs, root = ROOT, trace = null, extraEnv = {}, onDone = () => {} }) {
   const results = [], queue = [...files]; let n = 0;
   const one = f => new Promise(done => {
-    const t = Date.now(), env = noGitEnv();
+    const t = Date.now(), env = { ...noGitEnv(), ...extraEnv };
     if (trace) Object.assign(env, { TIER_TRACE: join(trace, `${n++}-${f.replace(/\W/g, '_')}.trace`), NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --import=${TRACE}`.trim() });
     const p = spawn(process.execPath, ['--test', f], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
@@ -143,7 +144,7 @@ export function uncovered(derived, committed) {
 
 const readGuards = root => existsSync(join(root, GUARDS)) ? JSON.parse(readFileSync(join(root, GUARDS), 'utf8')) : {};
 const arg = (argv, k) => { const i = argv.indexOf(k); return i < 0 ? null : argv[i + 1]; };
-const jobsFor = () => process.env.CI ? Math.max(1, availableParallelism() - 1) : 2;
+export const jobsFor = (env = process.env) => env.CI ? Math.max(1, availableParallelism() - 1) : Math.min(4, availableParallelism());
 const slowest = rs => [...rs].sort((a, b) => b.secs - a.secs).slice(0, 5).map(r => `${r.secs.toFixed(1)} ${r.file.replace(/^test\/unit\//, '')}`).join(' · ');
 const summary = text => process.env.GITHUB_STEP_SUMMARY && appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
 
@@ -196,7 +197,7 @@ async function heavy(argv, root) {
   report(results, failed);
   const stale = results.filter(r => !r.code).flatMap(r => {
     const add = uncovered(guardsOf(readTrace(r.trace), root, tracked), guards[r.file]?.guards);
-    return add.length ? [`${r.file} read outside its guards in ${GUARDS}: ${add.join(', ')}. Run \`node test/tier.mjs guards ${r.file}\` and commit ${GUARDS}.`] : [];
+    return add.length ? [`${r.file} read outside its guards in ${GUARDS}: ${add.join(', ')}. ${FIX(r.file)}`] : [];
   });
   rmSync(dir, { recursive: true, force: true });
   const over = budget(results, { fileSecs: HEAVY.fileSecs, wallSecs: HEAVY.legSecs }, (Date.now() - t) / 1000, 'heavy');
@@ -204,6 +205,39 @@ async function heavy(argv, root) {
   console.log(head); summary(head);
   for (const o of [...stale, ...over]) console.log(`✗ ${o}`);
   return failed.length || stale.length || over.length ? 1 : 0;
+}
+
+export const traceable = (picks, guards) => picks.map(p => p.file).filter(f => guards[f] && guards[f].guards !== 'always');
+
+export function notTraced(results, lines) {
+  const failed = results.filter(r => r.code).map(r => `${r.file} (exit ${r.code})`);
+  const opaque = results.filter(r => !r.code && lines[r.file].some(l => l[0] === 'o')).map(r => `${r.file} (runs another program)`);
+  const all = [...failed, ...opaque];
+  return all.length ? `${all.length} file(s) not traced locally: ${all.join(', ')}; CI still checks them` : '';
+}
+
+async function stale(argv, root) {
+  const base = arg(argv, '--base'), guards = readGuards(root);
+  const changed = base && changedSince(base, root);
+  if (!changed) { console.log(`no usable base "${base}": guards check skipped (the heavy legs run it)`); return 0; }
+  const files = traceable(select({ heavy: tiers(root).heavy, guards, changed: changed.filter(c => !RUN_ALL.includes(c)) }), guards);
+  if (!files.length) return 0;
+  const dir = mkdtempSync(join(tmpdir(), 'tier-')), tracked = trackedSets(root);
+  const results = await runFiles(files, { jobs: 2, root, trace: dir, extraEnv: { PLAYWRIGHT_BROWSERS_PATH: join(dir, 'no-browser') } });
+  const next = {}, lines = Object.fromEntries(results.map(r => [r.file, readTrace(r.trace)]));
+  const gaps = notTraced(results, lines);
+  if (gaps) console.log(gaps);
+  for (const r of results.filter(r => !r.code)) {
+    const add = uncovered(guardsOf(lines[r.file].filter(l => l[0] !== 'o'), root, tracked), guards[r.file].guards);
+    if (add.length) next[r.file] = { secs: Math.round(r.secs * 10) / 10, guards: [...guards[r.file].guards, ...add].sort() };
+  }
+  rmSync(dir, { recursive: true, force: true });
+  if (!Object.keys(next).length) return 0;
+  const all = { ...guards, ...next };
+  writeFileSync(join(root, GUARDS), `${JSON.stringify(Object.fromEntries(Object.keys(all).sort().map(k => [k, all[k]])), null, 1)}\n`);
+  for (const [f, g] of Object.entries(next)) console.log(`✗ ${f} read outside its guards in ${GUARDS}: ${g.guards.filter(x => !guards[f].guards.includes(x)).join(', ')}.`);
+  console.log(`${GUARDS} is rewritten with what they read: commit it (git add ${GUARDS} && git commit) and push again.`);
+  return 1;
 }
 
 const readTrace = f => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean) : [];
@@ -229,6 +263,7 @@ export async function main(argv = process.argv.slice(2), root = ROOT) {
   if (cmd === 'fast') return fast(root);
   if (cmd === 'heavy') return heavy(argv, root);
   if (cmd === 'plan') return heavy(['--shard', '1/1', '--dry-run', ...argv], root);
+  if (cmd === 'stale') return stale(argv.slice(1), root);
   if (cmd === 'guards') return writeGuards(argv.slice(1), root);
   console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 9).join('\n').replace(/^\/\/ ?/gm, ''));
   return cmd ? 1 : 0;

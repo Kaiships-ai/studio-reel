@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST, GUARDS, HEAVY, SPEED, budget, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
+import { FAST, GUARDS, jobsFor, HEAVY, SPEED, budget, traceable, FIX, notTraced, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
 
 const tracked = { files: new Set(['kit.manifest', 'kit/env.mjs', 'styles/stick-man/kit/compat.json', 'test/unit/a.test.mjs']), dirs: new Set(['.', 'kit', 'styles', 'styles/stick-man', 'styles/stick-man/kit', 'test', 'test/unit']) };
 const R = '/repo';
@@ -154,4 +154,26 @@ test('a slash-only ignore (/films/) matches a root path whose folder does not ex
     const tracked = trackedSets(dir);
     assert.equal(guardOf(`r ${dir}/films`, dir, tracked), null, 'films missing on disk still guards nothing');
   } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
+});
+
+test('the opt-in pre-check traces every picked heavy file with an entry; "always" and new files are left to the heavy legs', () => {
+  const guards = { a: { secs: 3, guards: ['kit'] }, b: { secs: 69, guards: ['kit'] }, c: { secs: 20, guards: 'always' } };
+  assert.deepEqual(traceable(['a', 'b', 'c', 'new'].map(file => ({ file })), guards), ['a', 'b']);
+});
+
+test('a read outside the guards names the one-line fix and the opt-in pre-check', () => {
+  assert.match(FIX('test/unit/x.test.mjs'), /node test\/tier\.mjs guards test\/unit\/x\.test\.mjs` and commit test\/heavy\.json.*node test\/tier\.mjs stale --base origin\/main/);
+});
+
+test('the opt-in pre-check names the files it could not trace fully: a failed run, or a read through another program', () => {
+  const results = [{ file: 'a', code: 0 }, { file: 'b', code: 1 }, { file: 'c', code: 0 }];
+  const lines = { a: ['r /repo/kit/x.js'], b: [], c: ['r /repo/kit/x.js', 'o ffmpeg -i x'] };
+  assert.equal(notTraced(results, lines), '2 file(s) not traced locally: b (exit 1), c (runs another program); CI still checks them');
+  assert.equal(notTraced([results[0]], lines), '');
+});
+
+test('off CI the unit tiers run 4 jobs, capped at the machine cores; on CI one core is left free', () => {
+  assert.equal(jobsFor({}), Math.min(4, availableParallelism()));
+  assert.equal(jobsFor({ CI: '1' }), Math.max(1, availableParallelism() - 1));
+  if (availableParallelism() >= 4) assert.equal(jobsFor({}), 4);
 });
