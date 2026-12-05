@@ -44,20 +44,14 @@ test('every file a heavy test statically imports is inside its traced guards', (
   assert.deepEqual(misses, [], 'run `node test/tier.mjs guards <file>` and commit test/heavy.json');
 });
 
-// a file split since the run: the test that failed is in one of its parts, so every part must be picked
-const SPLIT = {
-  'test/unit/stick-fits.test.mjs': ['stick-fits', 'stick-fits-cli-a', 'stick-fits-cli-b', 'stick-fits-cli-c'],
-  'test/unit/stick-motionlib.test.mjs': ['stick-motionlib', 'stick-motionlib-library', 'stick-motionlib-bodies'],
-  'test/unit/stick-wardrobe.test.mjs': ['stick-wardrobe', 'stick-wardrobe-sit-a', 'stick-wardrobe-sit-b'],
-};
-// `failed`: a test or a time budget failed; `drift`: only the old folder guards' read check failed (kept as data, not asserted)
+const partsOf = file => [file, ...HEAVY.filter(f => readFileSync(join(ROOT, f), 'utf8').includes(`runPart('./${file.split('/').pop()}'`))];
 test('replays: every heavy file that failed on a real red CI run is picked for that run\'s diff (a split file: every part)', () => {
   const replays = JSON.parse(readFileSync(join(ROOT, 'test/fixtures/tier-pick-heavy-replays.json'), 'utf8'));
   assert.ok(replays.length >= 15, 'at least fifteen red runs are replayed');
   let byGuards = 0;
   for (const { run, changed, failed } of replays) {
     const picks = select({ heavy: HEAVY, guards: HG, changed }), picked = new Set(picks.map(p => p.file));
-    for (const f of failed.flatMap(f => SPLIT[f]?.map(x => `test/unit/${x}.test.mjs`) ?? [f]).filter(f => HEAVY.includes(f))) {
+    for (const f of failed.flatMap(partsOf).filter(f => HEAVY.includes(f))) {
       assert.ok(picked.has(f), `run ${run}: ${f} failed on CI but the picker skips it`);
       if (!/(tier\.mjs|trace\.mjs|heavy\.json|checks\.yml|package(-lock)?\.json|pixi\.lock) changed/.test(picks.find(p => p.file === f).why)) byGuards++;
     }
@@ -133,6 +127,7 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.deepEqual(g('tar', ['-czf', '/tmp/x/job.tgz', '-C', '/tmp/x/in', '.']), [], 'tar of a temp folder: its paths are read from -C');
   assert.deepEqual(g('tar', ['-czf', '/tmp/x/job.tgz', '-C', R, 'kit']), ['kit'], 'tar of a repo folder guards it');
   assert.deepEqual(g('tar', ['-czf', '/tmp/x/job.tgz', 'kit']), ['kit'], 'tar without -C reads from its cwd');
+  assert.deepEqual(g('tar', ['czf', '/tmp/x/job.tgz', '-C', R, 'kit']), ['kit'], 'bundled options without a dash are not a path');
   assert.equal(g('tar', ['-czf', '/tmp/x/a.tgz', '-T', '/tmp/x/list']), 'always', 'a list of paths in a file names more than the argv');
   assert.equal(g('tar', ['-czf', '/tmp/x/a.tgz', '-C', '/tmp/a', 'x', '-C', R, 'y']), 'always', 'two -C folders');
   assert.deepEqual(g('git', ['init', '-q', '/tmp/x/repo']), [], 'git init makes a repo, it reads none');

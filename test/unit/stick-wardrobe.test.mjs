@@ -9,9 +9,8 @@
 //   cuffs on bare arms                     SLEEVES: a long-sleeved garment covers the arm line from the shoulder to the wrist
 //   a scarf like brass                     STRIPES: hard stripes of two colours, never blended
 //   faint trims                            READABLE: each uniform has pieces big enough, inked thick enough, off the cloth in value
-import nodeTest from 'node:test';
-// the part of this file to run: the file runs the rest; stick-wardrobe-sit-{a,b}.test.mjs set TEST_PART and import it, so the heavy legs run the parts side by side
-const PART = globalThis.TEST_PART ?? 'rest', part = p => (PART === p ? nodeTest : () => {}), test = part('rest');
+import { inPart } from './parts.mjs';
+const test = inPart('rest');
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { rigStick, stickOf } from '../../styles/stick-man/tools/gates/motionlib.mjs';
@@ -44,7 +43,7 @@ for (const body of BODIES) for (const n of body === 'adult' ? [...CLOTHED, 'swea
 //   FALL  from where the cloth crosses the knee to the hem it runs within this of straight down, deg: cloth hanging over a knee
 //         is a knee's width in front of it for 15 cm down (~17 deg); the tray went out as far as it went down
 const DROP = 0.08, FALL = 25;
-for (const n of CLOTHED) part('sit-a')(`cloth: ${n} sitting down and seated: a lap, not a rag; nothing in the seat; over the knees it falls toward the shins`, async () => {
+for (const n of CLOTHED) inPart('seated-coats')(`cloth: ${n} sitting down and seated: a lap, not a rag; nothing in the seat; over the knees it falls toward the shins`, async () => {
   const bad = []; let S = null;
   S = await play(look(n), 'adult', 'seated', { each: (f, S_, P) => { for (const d of S_.wardrobe.drapes) bad.push(...clothFaults(S_, d, P, f, 'sit')); } });
   assert.deepEqual(summary(bad), []);
@@ -61,7 +60,7 @@ for (const n of CLOTHED) part('sit-a')(`cloth: ${n} sitting down and seated: a l
 // every clip of the library that a figure is seated in, whole (costume review 3, M2: only the sit down was played, and an arm drawn in to
 // point went 18 mm into the lap of a seat 13 cm higher): no limit of the sit down's is wider here
 // a seated clip marked unsafe (clothsafe.js) is played by the same limits and has to be dirty, in every garment: one that comes out clean loses its mark
-for (const n of CLOTHED) for (const clip of SIT_CLIPS.filter(c => c !== 'Trans_SitDown_Once')) part(CLOTHED.indexOf(n) < 2 ? 'sit-a' : 'sit-b')(`cloth: ${n}, ${clip}, whole: ${UNSAFE[clip] ? 'marked unsafe, and it is (not clean by the limits of the sit down)' : 'clean as the sit down is'}`, async () => {
+for (const n of CLOTHED) for (const clip of SIT_CLIPS.filter(c => c !== 'Trans_SitDown_Once')) inPart(['doctor', 'chef'].includes(n) ? 'seated-coats' : 'seated-skirts')(`cloth: ${n}, ${clip}, whole: ${UNSAFE[clip] ? 'marked unsafe, and it is (not clean by the limits of the sit down)' : 'clean as the sit down is'}`, async () => {
   const bad = []; await play(look(n), 'adult', { clip, whole: true }, { each: (f, S, P) => { for (const d of S.wardrobe.drapes) bad.push(...clothFaults(S, d, P, f, 'sit')); } });
   if (UNSAFE[clip]) assert.ok(summary(bad).length, `${clip} is clean in ${n} now: take it out of UNSAFE`); else assert.deepEqual(summary(bad), []);
 });

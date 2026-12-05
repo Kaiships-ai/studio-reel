@@ -9,8 +9,7 @@
 //   node test/tier.mjs guards [file...]             run heavy files traced and write what they read to test/heavy.json
 //   gh run view <id> --log | node test/tier.mjs times   each heavy file's seconds on that run's CI legs (`ci`), which the legs pack by
 // A heavy file runs when the change touches a path in its guards (test/heavy.json, written by `guards` from a traced
-// run, never by hand; per file, and a program guards the paths its argv names, as in test/fast.json), and every heavy leg
-// checks that what the file read this time is still inside its guards.
+// run, never by hand), and every heavy leg checks that what the file read this time is still inside its guards.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -28,6 +27,8 @@ export const FIX = file => `Fix: \`node test/tier.mjs guards ${file}\` and commi
 // A change to any of these runs every heavy file: the tier machinery itself, or what every test loads.
 export const RUN_ALL = ['test/tier.mjs', 'test/trace.mjs', GUARDS, '.github/workflows/checks.yml', 'package.json', 'package-lock.json', 'pixi.lock'];
 export const FAST_GUARDS = 'test/fast.json';
+const LOCKED_DEPS = /^(node_modules|\.pixi)(\/|$)/;
+const NO_BROWSER = dir => ({ PLAYWRIGHT_BROWSERS_PATH: join(dir, 'no-browser') });
 export const FAST_RUN_ALL = [...RUN_ALL, FAST_GUARDS, 'tools/run/git-env.mjs', '.github', 'pixi.toml'];
 export const FAST_FIX = `Fix: \`node test/tier.mjs fast --base origin/main\` rewrites ${FAST_GUARDS} with what the picked files read; commit it.`;
 const UNKNOWN_SECS = 60;
@@ -51,18 +52,16 @@ export function trackedSets(root = ROOT) {
   return { files, dirs, ignored };
 }
 
-// The guard a traced line stands for: a read file or a missing path guards itself, a listed folder itself. Paths git does not
-// track (outside the repo, temp output, ignored folders, node_modules and .pixi, whose lockfiles are in RUN_ALL) guard nothing.
 export function guardOf(line, root, { files, dirs, ignored = () => false }) {
   const kind = line[0], abs = line.slice(2);
   if (kind === 'o') return 'always';
   const rel = relative(root, abs).split('\\').join('/');
   if (rel.startsWith('..') || isAbsolute(rel)) return null;
-  if (/^(node_modules|\.pixi)(\/|$)/.test(rel)) return null;
+  if (LOCKED_DEPS.test(rel)) return null;
   if (files.has(rel)) return rel;
   if (dirs.has(rel || '.')) return kind === 'l' ? rel || '.' : null;
   if (!rel.includes('/')) return ignored(rel) ? null : rel;   // films/ is ignored: no PR can change it, and machines differ
-  if (TMPS.some(t => within(`/${rel}`, t))) return null;   // the repo joined to a temp path (join(ROOT, tmpdir)): a new name each run
+  if (repoJoinedToTemp(rel)) return null;
   return ignored(rel.split('/')[0]) || /(^|\/)node_modules\//.test(rel) ? null : rel;
 }
 
@@ -71,10 +70,19 @@ export const GLOB = /^\*\.[\w.-]+$/;
 export const covers = (g, path) => g === '.' || path === g || path.startsWith(`${g}/`) || (GLOB.test(g) && path.endsWith(g.slice(1)));
 
 const INTERPRETER = /^(python[\d.]*|node|nodejs|bash|sh|zsh|dash|fish|ruby|perl|php|osascript|deno|bun|npx|npm|pnpm|yarn|pixi|uv|env|xargs|make|find)$/;
-const ARGS_ONLY = /^(ffmpeg|ffprobe|sleep|ps|true|false|echo|uname|which|ldd|tar)$/;
+const ARGS_ONLY = /^(ffmpeg|ffprobe|sleep|ps|true|false|echo|uname|which|ldd)$/;
 const SCRIPT = /\.(py|sh|mjs|cjs|js|ts|rb|pl)$/;
 const TMPS = [...new Set([tmpdir(), realpathSync(tmpdir())])];
 const within = (p, dir) => { const r = relative(dir, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); };
+const repoJoinedToTemp = rel => TMPS.some(t => within(`/${rel}`, t));
+
+export function tarPaths(args, cwd) {
+  if (args.some(a => a === '-T' || a.startsWith('--files-from') || a.startsWith('--directory'))) return null;
+  const dirs = args.flatMap((a, i) => a === '-C' ? [args[i + 1]] : []);
+  if (dirs.length > 1 || dirs.includes(undefined)) return null;
+  const from = dirs.length ? resolve(cwd, dirs[0]) : cwd, bundled = /^[A-Za-z]+$/.test(args[0] ?? '-');
+  return args.filter((a, i) => !a.startsWith('-') && args[i - 1] !== '-C' && !(i === 0 && bundled)).map(a => resolve(from, a));
+}
 
 export function gitPaths(args) {
   const a = [...args];
@@ -100,18 +108,14 @@ export function programGuards(line, root, tracked, tmps = TMPS) {
     if (/[^\w\s./=:,@%+-]/.test(words)) return 'always';
     [cmd, ...args] = words.trim().split(/\s+/);
   }
-  const name = basename(cmd), own = p => within(p, root) && !/^(node_modules|\.pixi)(\/|$)/.test(relative(root, p));
-  if (name === 'tar') {   // tar reads the paths it names, relative to its one -C folder; a list file (-T) names more
-    const cs = args.flatMap((a, i) => a === '-C' ? [args[i + 1]] : a.startsWith('--directory') || a === '-T' || a.startsWith('--files-from') ? [null, null] : []);
-    if (cs.length > 1 || cs.includes(null) || cs.includes(undefined)) return 'always';
-    if (cs.length) { cwd = resolve(cwd, cs[0]); args = args.filter((x, i) => x !== '-C' && args[i - 1] !== '-C'); }
-  }
+  const name = basename(cmd), own = p => within(p, root) && !LOCKED_DEPS.test(relative(root, p));
   const fake = isAbsolute(cmd) && tmps.some(t => within(cmd, t));
-  const named = [cmd, ...args].flatMap((a, i) => [
+  const named = [cmd, ...args].flatMap(a => [
     ...[...a.matchAll(/(?:^|[=:,])(\/[^\s'",;=:]+)/g)].map(m => m[1]),
-    ...(a.startsWith('-') || /[=:]/.test(a) || isAbsolute(a) || (!/[./]/.test(a) && (name !== 'tar' || !i)) ? [] : [resolve(cwd, a)]),   // every word tar is given is a path
+    ...(a.startsWith('-') || /[=:]/.test(a) || isAbsolute(a) || !/[./]/.test(a) ? [] : [resolve(cwd, a)]),
   ]).filter(own);
   const pathGuards = ps => ps.map(p => GLOB.test(relative(root, p)) ? relative(root, p) : guardOf(`l ${p}`, root, tracked)).filter(Boolean);
+  if (name === 'tar' && !fake) { const read = tarPaths(args, cwd); return read ? pathGuards(read.filter(own)) : 'always'; }
   const runsAnyCode = !fake && (INTERPRETER.test(name) || (isAbsolute(cmd) && own(cmd)));
   const unknownInRepo = !fake && name !== 'git' && !ARGS_ONLY.test(name) && within(cwd, root);
   const handedAScript = (fake || name !== 'git') && named.some(p => SCRIPT.test(p));
@@ -123,7 +127,7 @@ export function programGuards(line, root, tracked, tmps = TMPS) {
   return paths ? pathGuards(paths.map(p => resolve(root, p))) : 'always';
 }
 
-// Minimal set: drop a guard another guard already covers. A copy reads what it copies; a program reads what programGuards says.
+// Minimal set: drop a guard another guard already covers.
 export function guardsOf(lines, root, tracked) {
   const byKind = { c: l => guardOf(`l ${l.slice(2)}`, root, tracked), o: l => programGuards(l, root, tracked) };
   const all = new Set();
@@ -150,30 +154,25 @@ export function select({ heavy, guards, changed, runAll = RUN_ALL }) {
   });
 }
 
-/** Longest first onto the leg runner that frees first (a leg runs `jobs` files at a time and lasts as long as its busiest
- *  runner); on a tie the leg with less work, so the first files go to separate machines. The same input gives the same
- *  legs on every machine. */
+/** Longest first onto the lightest of n legs; the same input gives the same legs on every machine. */
 export function pack(files, secs, n, jobs = 1) {
   const runners = Array.from({ length: n }, () => Array(jobs).fill(0)), legs = Array.from({ length: n }, () => []);
-  const sum = r => r.reduce((a, b) => a + b, 0);
+  const sum = r => r.reduce((a, b) => a + b, 0), freesFirst = (a, b) => Math.min(...a) - Math.min(...b) || sum(a) - sum(b);
   for (const f of [...files].sort((a, b) => (secs[b] ?? UNKNOWN_SECS) - (secs[a] ?? UNKNOWN_SECS) || a.localeCompare(b))) {
     let k = 0;
-    for (let i = 1; i < n; i++) { const d = Math.min(...runners[i]) - Math.min(...runners[k]); if (d < 0 || (d === 0 && sum(runners[i]) < sum(runners[k]))) k = i; }
+    for (let i = 1; i < n; i++) if (freesFirst(runners[i], runners[k]) < 0) k = i;
     const r = runners[k], j = r.indexOf(Math.min(...r));
     r[j] += secs[f] ?? UNKNOWN_SECS; legs[k].push(f);
   }
   return legs;
 }
 
-/** Seconds to pack by: a file's time on a CI leg (`ci`, from `node test/tier.mjs times`), else its local time scaled by the
- *  median CI/local ratio of the files that have both. */
 export function weights(guards) {
   const both = Object.values(guards).filter(g => g.ci && g.secs).map(g => g.ci / g.secs).sort((a, b) => a - b);
   const ratio = both.length ? both[Math.floor(both.length / 2)] : 1;
   return Object.fromEntries(Object.entries(guards).map(([f, g]) => [f, g.ci ?? (g.secs == null ? undefined : g.secs * ratio)]));
 }
 
-/** `✓ 82.1 s test/unit/x.test.mjs` lines of heavy leg logs: each file's slowest time. */
 export function legTimes(text) {
   const out = {};
   for (const m of text.matchAll(/[✓✗] (\d+(?:\.\d+)?) s (test\/unit\/\S+\.test\.mjs)$/gm)) out[m[2]] = Math.max(out[m[2]] ?? 0, +m[1]);
@@ -349,7 +348,7 @@ async function stale(argv, root) {
   const files = traceable(select({ heavy: tiers(root).heavy, guards, changed: changed.filter(c => !RUN_ALL.includes(c)) }), guards);
   if (!files.length) return 0;
   const dir = mkdtempSync(join(tmpdir(), 'tier-')), tracked = trackedSets(root);
-  const results = await runFiles(files, { jobs: 2, root, trace: dir, extraEnv: { PLAYWRIGHT_BROWSERS_PATH: join(dir, 'no-browser') } });
+  const results = await runFiles(files, { jobs: 2, root, trace: dir, extraEnv: NO_BROWSER(dir) });
   const next = {}, lines = Object.fromEntries(results.map(r => [r.file, readTrace(r.trace)]));
   const gaps = notTraced(results, lines);
   if (gaps) console.log(gaps);
@@ -373,8 +372,7 @@ async function writeGuards(argv, root) {
   const files = named.length ? named : marked;
   for (const f of files) if (!marked.includes(f)) throw new Error(`${f} has no \`// tier: heavy\` line`);
   const dir = mkdtempSync(join(tmpdir(), 'tier-')), tracked = trackedSets(root);
-  // as on CI, which has no browser for playwright-core: a Mac's Chromium would make every page test "always"
-  const results = await runFiles(files, { jobs: Number(arg(argv, '--jobs')) || 2, root, trace: dir, extraEnv: { PLAYWRIGHT_BROWSERS_PATH: join(dir, 'no-browser') }, onDone: r => console.log(`${r.code ? '✗' : '✓'} ${r.secs.toFixed(1)} s ${r.file}`) });
+  const results = await runFiles(files, { jobs: Number(arg(argv, '--jobs')) || 2, root, trace: dir, extraEnv: NO_BROWSER(dir), onDone: r => console.log(`${r.code ? '✗' : '✓'} ${r.secs.toFixed(1)} s ${r.file}`) });
   const failed = results.filter(r => r.code !== 0);
   report(results, failed);
   const old = readGuards(root), next = Object.fromEntries(Object.entries(old).filter(([f]) => marked.includes(f)));
@@ -385,7 +383,6 @@ async function writeGuards(argv, root) {
   return failed.length ? 1 : 0;
 }
 
-// `gh run view <id> --log | node test/tier.mjs times`: each heavy file's time on that run's legs becomes its `ci` seconds.
 async function writeTimes(root) {
   const chunks = []; for await (const c of process.stdin) chunks.push(c);
   const times = legTimes(Buffer.concat(chunks).toString('utf8')), guards = readGuards(root);

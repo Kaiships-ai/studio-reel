@@ -1,4 +1,4 @@
 // tier: heavy
-// stick-motionlib.test.mjs's tests of how each body performs its own way
-globalThis.TEST_PART = 'bodies';
-await import('./stick-motionlib.test.mjs');
+import { runPart } from './parts.mjs';
+
+await runPart('./stick-motionlib.test.mjs', 'bodies');
