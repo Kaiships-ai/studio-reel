@@ -105,3 +105,30 @@ test('heavy end to end in a temp repo: guards keep the CI seconds, times sets th
     assert.equal(tier('').code, 0, 'no command prints the help');
   } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
 });
+
+test('fast in a temp repo: a file that skips gets "always" from fastguards, and fast --base keeps its prior guards, never its skip-path reads', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'tier-skip-')));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_') && k !== 'NODE_TEST_CONTEXT'));
+  const put = (f, s) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), s); };
+  const git = (...a) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: dir, encoding: 'utf8', env });
+  const tier = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, ['--input-type=module', '-e', `const { main } = await import(${JSON.stringify(join(ROOT, 'test/tier.mjs'))}); process.exitCode = await main(${JSON.stringify(a)}, ${JSON.stringify(dir)});`], { cwd: dir, encoding: 'utf8', env: { ...env, CI: '' } }) }; } catch (e) { return { code: e.status, out: `${e.stdout}${e.stderr}` }; } };
+  const guards = () => JSON.parse(readFileSync(join(dir, 'test/fast.json'), 'utf8'));
+  try {
+    put('srcb/b.json', '{"y": 2}\n');
+    put('test/unit/s.test.mjs', "import test from 'node:test'; import { readFileSync } from 'node:fs';\ntest('needs a tool this machine lacks', { skip: !process.env.NO_SUCH_TOOL }, () => readFileSync('srcb/b.json'));\n");
+    put('test/fast.json', '{}\n');
+    git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'base');
+    let r = tier('fastguards');
+    assert.equal(r.code, 0, r.out);
+    assert.equal(guards()['test/unit/s.test.mjs'].guards, 'always', 'its traced run read only the skip path, so srcb/b.json would never pick it');
+
+    put('test/fast.json', JSON.stringify({ 'test/unit/s.test.mjs': { guards: ['srcb'] } }));
+    git('commit', '-qam', 'guards from a run where it does not skip'); git('checkout', '-qb', 'pr');
+    put('srcb/b.json', '{"y": 3}\n'); git('commit', '-qam', 'change b');
+    r = tier('fast', '--base', 'main');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /fast: 1 of 1 files .*srcb\/b\.json changed/);
+    assert.doesNotMatch(r.out, /read outside its guards/, 'the skip path read the test file itself, outside [srcb]: no drift from a skip');
+    assert.deepEqual(guards()['test/unit/s.test.mjs'].guards, ['srcb'], 'a skipping run keeps the prior guards');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
