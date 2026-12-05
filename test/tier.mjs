@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { noGitEnv } from '../tools/run/git-env.mjs';
 
 export const FAST = { fileSecs: 15, wallSecs: 120 };
-export const SPEED = { refMs: 300, min: 1, max: 1.6 };
+export const SPEED = { refMs: 190, min: 1, max: 1.6 };
 export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4 };   // a leg's test wall stays well under the job's 10 min cap (Linux 28/11: 166-310 s)
 export const MARK = /^\/\/ tier: heavy$/m;
 export const GUARDS = 'test/heavy.json';
