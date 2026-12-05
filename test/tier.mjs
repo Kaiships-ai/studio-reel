@@ -101,7 +101,7 @@ export function programGuards(line, root, tracked, tmps = TMPS) {
   const pathGuards = ps => ps.map(p => guardOf(`l ${p}`, root, tracked, { grain: 'file' })).filter(Boolean);
   const runsAnyCode = !fake && (INTERPRETER.test(name) || (isAbsolute(cmd) && own(cmd)));
   const unknownInRepo = !fake && name !== 'git' && !ARGS_ONLY.test(name) && within(cwd, root);
-  const handedAScript = named.some(p => SCRIPT.test(p));
+  const handedAScript = (fake || name !== 'git') && named.some(p => SCRIPT.test(p));
   if (runsAnyCode || unknownInRepo || handedAScript) return 'always';
   if (fake || name !== 'git') return pathGuards(named);
   const c = args.indexOf('-C'), dir = c >= 0 ? resolve(cwd, args[c + 1]) : cwd;

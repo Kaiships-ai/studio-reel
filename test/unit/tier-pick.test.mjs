@@ -76,6 +76,7 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.deepEqual(g('git', ['show', `${'c'.repeat(40)}:kit/x.py`]), ['kit/x.py'], 'a file at a commit (the merge base) differs from the tree only when the diff has it');
   assert.equal(g('git', ['show', 'origin/main:kit/x.py']), 'always', 'a moving ref: main may have changed the file after the fork');
   assert.deepEqual(g('git', ['merge-base', 'origin/main', 'HEAD']), []);
+  assert.deepEqual(g('git', ['hash-object', 'kit/x.py']), ['kit/x.py'], 'git hashes a script, it does not run it');
   assert.deepEqual(g('git', ['ls-tree', '-r', 'HEAD', '--', 'kit']), ['kit']);
   assert.equal(g('git', ['show', 'HEAD']), 'always', 'a whole commit');
   assert.equal(g('git', ['log', '--', 'kit']), 'always', 'git in the repo reads its history');
