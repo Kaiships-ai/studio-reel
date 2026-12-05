@@ -76,8 +76,10 @@ test('lane/** PRs: checks run, never the five machines, main PRs unchanged', () 
 
 
 test('checks.yml runs the fast tier with its budget, and the heavy files on Linux legs before merge, nightly and with heavy-all', async () => {
-  const { FAST, HEAVY } = await import('../tier.mjs');
+  const { FAST, HEAVY, SPEED } = await import('../tier.mjs');
   assert.deepEqual(FAST, { fileSecs: 15, wallSecs: 120 }, 'the fast budget is pinned: loosening it is a reviewed change to this test');
+  assert.deepEqual(SPEED, { refMs: 190, min: 1, max: 1.6 }, 'the speed scaling is pinned: a lower refMs or a higher max loosens the budget');
+  assert.match(readFileSync(join(ROOT, 'test/tier.mjs'), 'utf8'), /limit = fastLimit\(ms\)[\s\S]*budget\(results, limit, wall, 'fast'\)/, 'fast() checks the run against the scaled limit');
   assert.deepEqual(HEAVY, { fileSecs: 480, legSecs: 480, shards: 4 });
   assert.equal((y => y.match(/uses: actions\/setup-node@v4\n\s+with:\n\s+node-version: 22\n/g)?.length)(read('checks.yml')), 2, 'both jobs pin Node 22: test/trace.mjs needs module.registerHooks (22.15+)');
   for (const f of readdirSync(WF).filter(f => /\.ya?ml$/.test(f)))
