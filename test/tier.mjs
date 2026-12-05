@@ -243,7 +243,8 @@ export function drifted(results, lines, guards, root, tracked) {
   return results.filter(r => !r.code).flatMap(r => {
     const now = guardsOf(lines[r.file], root, tracked, { grain: 'file' }), old = guards[r.file]?.guards;
     if (!uncovered(now, old).length && old) return [];
-    return [{ file: r.file, guards: now === 'always' || old === 'always' ? 'always' : minimal([...(old || []), ...now]) }];
+    const opaque = now === 'always' ? lines[r.file].find(l => l[0] === 'o' && programGuards(l, root, tracked) === 'always') : undefined;
+    return [{ file: r.file, guards: now === 'always' || old === 'always' ? 'always' : minimal([...(old || []), ...now]), ...(opaque && { opaque: opaque.split('\t')[0].slice(2, 200) }) }];
   });
 }
 
@@ -272,7 +273,7 @@ async function fast(argv, root) {
   if (dir) {
     drift = drifted(results, Object.fromEntries(results.map(r => [r.file, readTrace(r.trace)])), guards, root, trackedSets(root));
     rmSync(dir, { recursive: true, force: true });
-    for (const d of drift) console.log(`✗ ${d.file} read outside its guards in ${FAST_GUARDS}, so a later change to that path would not pick it. Its line: ${JSON.stringify(d.file)}: ${JSON.stringify({ guards: d.guards })}`);
+    for (const d of drift) console.log(`✗ ${d.file} read outside its guards in ${FAST_GUARDS}, so a later change to that path would not pick it. Its line: ${JSON.stringify(d.file)}: ${JSON.stringify({ guards: d.guards })}${d.opaque ? ` (always: it ran \`${d.opaque}\`)` : ''}`);
     if (drift.length) {
       writeJson(root, FAST_GUARDS, { ...guards, ...Object.fromEntries(drift.map(d => [d.file, { guards: d.guards }])) });
       console.log(`${FAST_GUARDS} is rewritten with what they read: commit it (git add ${FAST_GUARDS} && git commit) and push again. ${FAST_FIX}`);

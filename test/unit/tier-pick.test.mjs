@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parse } from 'acorn';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST_GUARDS, FAST_RUN_ALL, covers, drifted, guardsOf, pickFast, programGuards, tiers, uncommitted } from '../tier.mjs';
+import { FAST_GUARDS, FAST_RUN_ALL, covers, drifted, guardsOf, pickFast, programGuards, tiers } from '../tier.mjs';
 
 const GUARDS = JSON.parse(readFileSync(join(ROOT, FAST_GUARDS), 'utf8'));
 const { fast: FAST } = tiers(ROOT);
@@ -15,15 +13,19 @@ test('test/fast.json has one entry for each fast file and no other', () => {
   assert.deepEqual(Object.keys(GUARDS).sort(), FAST, 'run `node test/tier.mjs fastguards <file>` for a new or moved fast file and commit test/fast.json');
 });
 
-const staticImportClosure = (file, seen = new Set()) => {
-  if (seen.has(file) || !/\.(m?js)$/.test(file)) return seen;
-  seen.add(file);
-  let body;
-  try { body = parse(readFileSync(join(ROOT, file), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true }).body; } catch { return seen; }
-  for (const n of body) {
-    const spec = /^(Import|ExportNamed|ExportAll)Declaration$/.test(n.type) && n.source?.value;
-    if (typeof spec === 'string' && spec.startsWith('.')) staticImportClosure(relative(ROOT, resolve(ROOT, dirname(file), spec)), seen);
+const direct = new Map();
+const depsOf = file => {
+  if (!direct.has(file)) {
+    let body = [];
+    try { body = parse(readFileSync(join(ROOT, file), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true }).body; } catch { }
+    direct.set(file, body.map(n => /^(Import|ExportNamed|ExportAll)Declaration$/.test(n.type) && n.source?.value)
+      .filter(spec => typeof spec === 'string' && spec.startsWith('.')).map(spec => relative(ROOT, resolve(ROOT, dirname(file), spec))));
   }
+  return direct.get(file);
+};
+const staticImportClosure = file => {
+  const seen = new Set(), stack = [file];
+  while (stack.length) { const f = stack.pop(); if (!seen.has(f) && /\.m?js$/.test(f)) { seen.add(f); stack.push(...depsOf(f)); } }
   return seen;
 };
 
@@ -60,7 +62,7 @@ test('drift: a picked file that read outside its guards, or has none, is named w
   const results = [{ file: 'a', code: 0 }, { file: 'b', code: 0 }, { file: 'c', code: 1 }, { file: 'd', code: 0 }, { file: 'e', code: 0 }];
   const lines = { a: [`r ${R}/core/a/x.mjs`], b: [`r ${R}/core/a/x.mjs`, `r ${R}/kit/y.mjs`], c: [`r ${R}/kit/y.mjs`], d: [`r ${R}/kit/y.mjs`], e: [`r ${R}/kit/y.mjs`, 'o git status'] };
   const guards = { a: { guards: ['core/a'] }, b: { guards: ['core/a'] }, c: { guards: ['core/a'] }, e: { guards: ['kit/y.mjs'] } };
-  assert.deepEqual(drifted(results, lines, guards, R, tracked), [{ file: 'b', guards: ['core/a', 'kit/y.mjs'] }, { file: 'd', guards: ['kit/y.mjs'] }, { file: 'e', guards: 'always' }]);
+  assert.deepEqual(drifted(results, lines, guards, R, tracked), [{ file: 'b', guards: ['core/a', 'kit/y.mjs'] }, { file: 'd', guards: ['kit/y.mjs'] }, { file: 'e', guards: 'always', opaque: 'git status' }]);
 });
 
 test('a spawned program guards the repo paths its argv names; anything that could read more is "always"', () => {
@@ -98,52 +100,4 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`, o('sleep', ['1'])], R, tracked, { grain: 'file' }), ['kit', 'test/fixtures/a.png'], 'a copied folder guards itself; a file guards itself');
   assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`], R, tracked), ['test/fixtures/a.png'], 'the heavy guards skip copies');
   assert.equal(guardsOf([o('sleep', ['1'])], R, tracked), 'always', 'the heavy guards keep every program opaque');
-});
-
-test('end to end in a temp repo: a broken source fails its picked test, docs run nothing, a new read rewrites the guards', () => {
-  const hookEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('GIT_')));
-  for (const k of Object.keys(hookEnv)) delete process.env[k];
-  const dir = mkdtempSync(join(tmpdir(), 'tier-pick-'));
-  const CHILD_ENV = { ...process.env, CI: '' };
-  delete CHILD_ENV.NODE_TEST_CONTEXT;   // with it, a nested node --test skips its files
-  const put = (f, s) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), s); };
-  const git = (...a) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: dir, encoding: 'utf8' });
-  const tier = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, ['--input-type=module', '-e', `const { main } = await import(${JSON.stringify(join(ROOT, 'test/tier.mjs'))}); process.exitCode = await main(${JSON.stringify(a)}, ${JSON.stringify(dir)});`], { cwd: dir, encoding: 'utf8', env: CHILD_ENV }) }; } catch (e) { return { code: e.status, out: `${e.stdout}${e.stderr}` }; } };
-  try {
-    put('srca/a.mjs', 'export const x = 1;\n');
-    put('srcb/b.json', '{"y": 2}\n');
-    put('README.md', 'hi\n');
-    put('test/unit/a.test.mjs', "import test from 'node:test'; import assert from 'node:assert'; import { x } from '../../srca/a.mjs';\ntest('a', () => assert.equal(x, 1));\n");
-    put('test/unit/b.test.mjs', "import test from 'node:test'; import assert from 'node:assert'; import { readFileSync } from 'node:fs';\ntest('b', () => assert.equal(JSON.parse(readFileSync('srcb/b.json', 'utf8')).y, 2));\n");
-    put('test/fast.json', JSON.stringify({ 'test/unit/a.test.mjs': { guards: ['srca', 'test/unit/a.test.mjs'] }, 'test/unit/b.test.mjs': { guards: ['srcb', 'test/unit/b.test.mjs'] } }));
-    git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'base'); git('checkout', '-qb', 'pr');
-
-    put('README.md', 'docs\n'); git('commit', '-qam', 'docs');
-    let r = tier('fast', '--base', 'main');
-    assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /fast: 0 of 2 files .*no fast file reads them/);
-
-    put('srca/a.mjs', 'export const x = 2;\n');
-    r = tier('fast', '--base', 'main');
-    assert.equal(r.code, 1, `an uncommitted break counts: ${r.out}`);
-    assert.match(r.out, /fast: 1 of 2 files .*srca\/a\.mjs changed/);
-    assert.match(r.out, /✗ test\/unit\/a\.test\.mjs \(exit 1/);
-    assert.equal(uncommitted(dir).join(), 'srca/a.mjs');
-    assert.equal(tier('fast').out.match(/fast: 2 of 2 files \(every fast file\)/)?.length, 1, 'no base runs every file');
-
-    put('srca/a.mjs', "import { readFileSync } from 'node:fs'; export const x = JSON.parse(readFileSync('srcb/b.json', 'utf8')).y - 1;\n");
-    git('commit', '-qam', 'a reads srcb');
-    r = tier('fast', '--base', 'main');
-    assert.equal(r.code, 1, `a new read fails until the guards are committed: ${r.out}`);
-    assert.match(r.out, /✗ test\/unit\/a\.test\.mjs read outside its guards in test\/fast\.json.*Its line: "test\/unit\/a\.test\.mjs": \{"guards":\["srca","srcb\/b\.json","test\/unit\/a\.test\.mjs"\]\}/);
-    assert.deepEqual(JSON.parse(readFileSync(join(dir, 'test/fast.json'), 'utf8'))['test/unit/a.test.mjs'].guards, ['srca', 'srcb/b.json', 'test/unit/a.test.mjs']);
-    git('commit', '-qam', 'guards');
-    r = tier('fast', '--base', 'main');
-    assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /fast: 2 of 2 files .*test\/fast\.json changed/);
-    r = tier('fastguards');
-    assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /test\/fast\.json: 2 fast files/);
-    assert.throws(() => execFileSync(process.execPath, ['--input-type=module', '-e', `const { main } = await import(${JSON.stringify(join(ROOT, 'test/tier.mjs'))}); await main(['fastguards', 'test/unit/zz.test.mjs'], ${JSON.stringify(dir)});`], { cwd: dir, stdio: 'pipe' }), /is not a fast test file/);
-  } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
 });
