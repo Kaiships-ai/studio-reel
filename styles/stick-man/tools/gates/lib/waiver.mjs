@@ -12,7 +12,7 @@ export function filmDecisions(file, warn = console.error) {
 }
 
 export function realDay(at, now = new Date()) {
-  const m = typeof at === 'string' && /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(at);
+  const m = /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(at);
   if (!m) return false;
   const day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   if (day.toISOString().slice(0, 10) !== at.slice(0, 10)) return false;

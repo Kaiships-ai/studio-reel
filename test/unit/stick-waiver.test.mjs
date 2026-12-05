@@ -13,7 +13,7 @@ const good = (d, waives = 'depth') => ({ id: 'W1', waives, by: 'kai', status: 'a
 const BAD = w => [[{ ...w, status: 'proposed' }, /status/], [{ ...w, by: 'agent:x' }, /by is not/], [{ ...w, quote: undefined }, /quote/], [{ ...w, quote: ' ' }, /quote/],
   [{ ...w, at: 'soon' }, /at is not a real date/], [{ ...w, file: undefined }, /file/], [{ ...w, sha256: undefined }, /sha256 is missing/],
   [{ ...w, sha256: 'b'.repeat(64) }, /sha256 is not reel.js/], [{ ...w, file: 'gone.js' }, /cannot be read/],
-  [{ ...w, at: [w.at] }, /at is not a real date/], [{ ...w, file: [w.file] }, /file/], [{ ...w, sha256: [w.sha256] }, /sha256 is missing/]];
+  [{ ...w, at: [w.at] }, /at is not a real date/], [{ ...w, file: [w.file] }, /file \(what/], [{ ...w, sha256: [w.sha256] }, /sha256 is missing/]];
 
 test('checkWaiver: quote, date and the recomputed sha256 make a waiver; each missing field is named', () => {
   const d = film(), w = good(d);
@@ -106,12 +106,14 @@ test('review 1: a waiver file outside the film folder (../, absolute, symlink ou
   for (const file of [path.relative(d, path.join(out, 'x.js')), path.join(out, 'x.js'), 'link.js'])
     assert.match(checkWaiver({ ...good(d), file, sha256: h }, d), /^file .* is outside the film folder$/, file);
   fs.mkdirSync(path.join(d, 'renders')); fs.writeFileSync(path.join(d, 'renders/v.mp4'), 'v');
+  assert.match(checkWaiver({ ...good(d), file: '.', sha256: h }, d), /^file \. is outside the film folder$/);
+  assert.match(checkWaiver({ ...good(d), file: 'renders', sha256: h }, d), /^file renders cannot be read$/);
   assert.equal(checkWaiver({ ...good(d), file: 'renders/v.mp4', sha256: sha(path.join(d, 'renders/v.mp4')) }, d), null);
 });
 
 test('review 1: at must be a real calendar day, YYYY-MM-DD with an optional ISO time, not after today', () => {
   const now = new Date('2026-12-05T12:00:00Z');
-  for (const bad of ['1', '12', '2026', 'foo 5', '2026-02-31', '9999-01-01', '2026-12-06', '2026-1-05', 5, null])
+  for (const bad of ['1', '12', '2026', 'foo 5', '2026-02-31', '9999-01-01', '2026-12-06', '2026-1-05', 5, null, ['2026-12-05']])
     assert.equal(realDay(bad, now), false, String(bad));
   for (const ok of ['2026-12-05', '2024-02-29', '2026-11-18T10:00:00Z', '2026-11-18T10:00:00.5+07:00', '2026-11-18T10:00']) assert.equal(realDay(ok, now), true, ok);
   const d = film();
@@ -125,6 +127,7 @@ test('review 1: develop D0 never crashes on a null row, a decisions object or a 
   put({ decisions: [{ id: 'D1', decision: 'x', status: 'proposed' }, 'abc'] }); assert.match(d0(), /decision 1 is not an object/);
   put({ decisions: { a: 1 } }); assert.match(d0(), /decisions is not a list/);
   put({ decisions: 'abc' }); assert.match(d0(), /decisions is not a list/);
+  put({}); assert.doesNotMatch(d0(), /not a list|not an object/);
 });
 
 test('review 1: a waived colourgate row keeps the table whole when the quote has | or a newline', () => {
