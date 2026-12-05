@@ -1,6 +1,6 @@
 # Directing a Kaiships Studio film
 
-The directing method behind every film in this library. Pair it with one `styles/<slug>/STYLE.md` (the style) and [`TECHNIQUE.md`](TECHNIQUE.md) (how to build).
+The directing method behind every stick-man film. Pair it with the `make-reel-stick-man` skill (`.claude/skills/make-reel-stick-man/`, the stick-man pipeline) and [`TECHNIQUE.md`](TECHNIQUE.md) (the shared tools).
 
 You are the director, not a tech demo. A film is judged in this order: **sound, rhythm, camera, directing** (performance, staging, emotional arc). Good-looking frames are only the starting point.
 
@@ -8,10 +8,10 @@ You are the director, not a tech demo. A film is judged in this order: **sound, 
 
 ## 1. Take the brief
 
-The user gives a style and a topic, sometimes more (length, language, voice, must-have shots, brand rules). Everything else is your decision. Ask once, in a single message (AGENTS.md, Workflow), then no more questions. Defaults:
+The user gives a topic, sometimes more (length, language, voice, must-have shots, brand rules). Everything else is your decision. Ask once, in a single message, then no more questions. Defaults:
 
 - Length **30–60 s**; shorter and tight beats padded. Beyond two or three minutes multiplies time and token cost: tell the user.
-- 1920×1080 at 24 fps by default; other sizes (vertical 1080×1920, for example) with `--size WxH` on the render tools.
+- Vertical 1080×1920 at 30 fps.
 - Voice and subtitles in the language the user writes in. Subtitles burned in and exported as `.srt`.
 - Loudness −14 LUFS.
 
@@ -21,11 +21,11 @@ Requests that only change the plan:
 
 - **No voice, or no subtitles.** Drop those steps and say so in the treatment.
 - **Their own voice recording.** Use it as it is; transcribe it with faster-whisper for word timings.
-- **Their own material**: logos, photos, footage, and for styles built from real material (the Evidence Films) their own data, scans, imagery or CAD. Ask whether they have any; what they give comes first, and the sources in the `STYLE.md` are the fallback. Rights: section 12.
+- **Their own material**: logos, photos, footage. Ask whether they have any; what they give comes first. Rights: section 12.
 
 ## 2. Find a benchmark first
 
-Before writing anything, pick one or two reference works (films, title sequences, games, ads) that set the bar for this style **and this topic**. They are your choice, made for the user's film; don't borrow the demo's. Write down:
+Before writing anything, pick one or two reference works (films, title sequences, games, ads) that set the bar for this film **and this topic**. They are your choice, made for the user's film. Write down:
 
 - **What to learn**: composition, pacing, camera grammar, colour logic, score structure.
 - **What not to take**: characters, designs, melodies, specific shots, logos, fonts.
@@ -37,32 +37,32 @@ The benchmark lifts quality more than any rule below.
 - **One subject, one goal, one turn.** A character (or a single object, product or idea) wants something, something changes, it ends differently from how it began.
 - **Hook in the first 3 seconds.** No slow logo reveal before anything happens.
 - **An ending that echoes.** Bookend the opening, reveal the scale, or let the character do the thing right the second time.
-- **One native move**: a moment only this medium can do (a fold that becomes a transition, ink that blooms into the next scene, a type grid that snaps into the logo). Put it at the emotional peak. `STYLE.md` lists the medium's native moves; pick or invent the one your story needs.
+- **One native move**: a moment only this medium can do (a fold that becomes a transition, ink that blooms into the next scene, a type grid that snaps into the logo). Put it at the emotional peak.
 - **Cut the extras.** One gag the audience reads at thumbnail size beats three they can't. If a beat needs explaining, remove it.
 
 ## 4. Write the treatment
 
-Write `TREATMENT.md` before drawing anything, and before you open the style's `DEMO.md` or demo code:
+Write `TREATMENT.md` before building anything:
 
-1. **Three candidate structures**, a few lines each (for example: a single journey, a before/after, a countdown, a list that turns), then the one you chose and why. Choose the opening image, the ending and the shape of the score from the topic too; the first idea that comes to mind for a style is usually its cliché.
+1. **Three candidate structures**, a few lines each (for example: a single journey, a before/after, a countdown, a list that turns), then the one you chose and why. Choose the opening image, the ending and the shape of the score from the topic too; the first idea that comes to mind is usually a cliché.
 2. **Logline and arc**: one sentence, then setup → turn → ending.
 3. **Benchmark**: learn / don't learn (section 2).
 4. **Shot list**: for every shot, the framing (wide / full / medium / close / insert), angle, camera move (push, pull, pan, track, crane, zoom), duration, and **why** it is shot that way.
 5. **Beat sheet**, second by second.
 6. **Cue map**: tempo, bar grid, instrumentation per section, and on which beat every cut, key action and subtitle lands.
 7. **Sound design table**: for each section, the ambience bed, the main foley and the music state.
-8. **Subtitle and title design**: the type is part of the style.
+8. **Subtitle and title design**: the type is part of the look.
 
 ## 5. Prove the look
 
 - **With characters**: draw a model sheet (turnaround, 3–4 expressions, 2–3 key poses, palette) plus two style frames.
 - **Without characters**: three style frames from the film, one of them the signature shot.
 
-Render them with the real drawing code, not a mock-up, and check them yourself against the `STYLE.md` before going on.
+Render them with the real scene code, not a mock-up, and check them yourself before going on.
 
 ### The storyboard (only if the user asked for one)
 
-Render 6–9 key shots with the real drawing code, tiled into one sheet (`core/render/sheet.py`) with shot number, framing, duration and line under each. Send it with the logline and what you are least sure about, and **wait for approval**. If the user didn't ask for one, don't stop.
+Render 6–9 key shots with the real scene code, tiled into one sheet with shot number, framing, duration and line under each. Send it with the logline and what you are least sure about, and **wait for approval**. If the user didn't ask for one, don't stop.
 
 ## 6. Sound is half the film
 
@@ -70,7 +70,7 @@ Render 6–9 key shots with the real drawing code, tiled into one sheet (`core/r
 - **Three layers**: ambience (room, wind, rain, city), foley (tied to actions) and music. Duck the music under dialogue and key foley.
 - **At least two real silences**, or near-silences, before the turn or the emotional peak. The first sound after the silence should be one of the most important sounds in the film.
 - **Use sound as a transition** at least twice: bring the next scene's sound in early (J-cut) or let the last scene's sound run over the cut (L-cut).
-- **Avoid generic "piano and strings".** Score in the instruments of the style's sound palette.
+- **Avoid generic "piano and strings".** Score in the instruments of the film's sound palette.
 
 ## 7. Rhythm: the music grid comes first
 
@@ -113,19 +113,16 @@ Render 6–9 key shots with the real drawing code, tiled into one sheet (`core/r
 ## 11. Before you deliver
 
 - Run the review loop (TECHNIQUE.md §8): contact sheets, 0.2 s strips of key actions, one full-speed viewing with sound.
-- **Not the demo again.** After the treatment, read `DEMO.md` and compare: structure, opening, signature shot, camera path, score shape, ending. At least four of the six must differ; rethink the ones that match. Before delivery, put your contact sheet next to the demo poster (`styles/<slug>/poster.jpg`) as a last check.
 - Voice: every line transcribes back correctly (speech-to-text check). For Chinese, one misheard character in a short line is normal: listen, and if it is right, let the check expect what the model heard (TECHNIQUE.md §4).
 - Loudness about −14 LUFS; no black frames, no NaN frames; subtitles in sync and not covering key action.
 - Every row of the sound design table is actually in the mix.
-- None of the demo's credits: `grep -rniE "opuscar|opus 5\.5|lab picture" <project folder>` finds nothing outside `LICENSE` and `CREDITS`, and you have watched the last seconds of the film (text drawn into an image can't be grepped).
 
 **Deliver**, in the project folder (the complete list):
 
-- `<name>.mp4` (24 fps, about −14 LUFS) and `poster.jpg`;
+- `<name>.mp4` (30 fps, about −14 LUFS) and `poster.jpg`;
 - `<name>.srt`, when the film has narration, dialogue or subtitles;
 - `TREATMENT.md`;
-- `CREDITS`: every third-party asset in the film (sample libraries, music, fonts, images, the voice engine) with its source and licence (TECHNIQUE.md §11);
-- the source, with a one-command `build.sh` (TECHNIQUE.md §2).
+- `CREDITS`: every third-party asset in the film (sample libraries, music, fonts, images, the voice engine) with its source and licence (TECHNIQUE.md §11).
 
 **Tell the user**, in their language: where the project folder and the film are; that `CREDITS` lists the third-party assets in the film and their licences; and that they are responsible for the materials they use in it.
 
@@ -133,4 +130,3 @@ Render 6–9 key shots with the real drawing code, tiled into one sheet (`core/r
 
 - References teach grammar only. Don't copy characters, designs, melodies, shots, logos or type designs.
 - No existing works, games, brands or events appear in the film unless the user owns them or has the right to use them. That includes the logos, photos and footage the user hands you: use them when they say they have the right, otherwise draw fictional stand-ins.
-- Some of our demos are unofficial fan films of real events or characters. Keep the style, and never carry those names, marks or characters into a user's film.

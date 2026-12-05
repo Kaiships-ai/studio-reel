@@ -120,15 +120,10 @@
 test/
 tools/
 release/
-styleboard/
 docs/
 .agents/
 .reviews/
 kit.manifest
-# Kai's own likeness: kept for Kai's films, never shipped (buyers design their own presenter)
-styles/kai-hand-draw/engine/kai-v3.js
-# Kai's 3D reels (Blocky Kai, casting book with real people and franchise nods): Kai's own use only
-styles/kai-reel-3d/
 # the stick-man verify skill (golden bench, Mac Pro sheets): verify never ships, and [stick] must not pick it up
 styles/stick-man/.claude/
 # the Quầy (Kai's engine dashboard: the Tủ on the live figure), dev only; [stick] must not pick it up
@@ -365,19 +360,3 @@ studio-reel
 kinebeo
 
 [vendored]
-# story-skills 0.24.1 by Daniel Dewhurst (MIT), verbatim
-.claude/skills/chapter-writing/
-.claude/skills/character-management/
-.claude/skills/feedback-triage/
-.claude/skills/genre-craft/
-.claude/skills/interactive-fiction/
-.claude/skills/line-editing/
-.claude/skills/plot-structure/
-.claude/skills/premise-workshop/
-.claude/skills/reader-panel/
-.claude/skills/research/
-.claude/skills/story-init/
-.claude/skills/story-maintenance/
-.claude/skills/submission/
-.claude/skills/theme-craft/
-.claude/skills/worldbuilding/

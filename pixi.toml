@@ -1,5 +1,5 @@
 # The one list of tools Kaiships Studio needs. pixi.lock pins the exact builds for every platform below.
-# Buyers never edit this; `/studio` installs it with `pixi run studio install`.
+# Buyers never edit this; `pixi run studio install` installs it.
 [workspace]
 name = "kaiships-studio"
 channels = ["conda-forge"]

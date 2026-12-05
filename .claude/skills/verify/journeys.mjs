@@ -8,9 +8,13 @@ import { homedir, hostname, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { run } from '../../../kit/env.mjs';
 import { facts, journeyChecks, problems } from '../../../tools/run/preflight.mjs';
+import { blankFrames, ffmpegArgs, verdict } from '../../../tools/run/picturecheck.mjs';
 
 const argv = process.argv.slice(2), pos = argv.filter(a => !a.startsWith('--'));
 const flag = k => argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
+const USAGE = 'usage: node .claude/skills/verify/journeys.mjs [run-id] [--only=setup,stick-sample]';
+const unknown = argv.filter(a => a.startsWith('-') && !a.startsWith('--only='));
+if (unknown.length) { console.error(unknown.some(a => a === '--help' || a === '-h') ? USAGE : `✗ unknown flag ${unknown.join(' ')}\n${USAGE}`); process.exit(unknown.every(a => a === '--help' || a === '-h') ? 0 : 2); }
 const RUN = pos[0] || new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 const FILMS = resolve('films'), EV = join(FILMS, 'verify-evidence', RUN);
 // The push checks first (an absolute core.hooksPath runs another checkout's old hook, which has no preflight).
@@ -66,6 +70,8 @@ const JOURNEYS = {
       has(ok(inKit('styles/stick-man/tools/pack/render.mjs', '--film', 'films/stick-sample', '--size', '540', '--frames', '0-59', '--mp4', CLIP)), '60 frames, 540x960');
       const p = run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', join(KIT, CLIP)], { capture: true });
       if (!/video/.test(p.stdout) || !/audio/.test(p.stdout)) throw new Error(`no video and audio in ${CLIP}: ${p.stdout}`);
+      const pic = blankFrames(run('ffmpeg', ffmpegArgs(join(KIT, CLIP)), { capture: true }).stdout || '');
+      log(verdict(CLIP, pic)); if (pic.fail) throw new Error(verdict(CLIP, pic));
       cpSync(join(KIT, CLIP), join(EV, 'stick-sample.mp4'));
     });
     rmSync(BOX, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 ---
 extends: feature, bug-fix, opening-a-pr
-when: Changing the Kaiships Studio tooling, skills, styles or release in this repo. Not for making one film: that is /make-reel.
+when: Changing the Kaiships Studio tooling, skills, styles or release in this repo. Not for making one film: that is /make-reel-stick-man.
 ---
 
 # Studio-reel way of work

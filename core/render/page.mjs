@@ -51,7 +51,7 @@ export async function openDemo(dir, { w = 1920, h = 1080, q = '', warnings = fal
   const hint = setTimeout(() => {
     console.error(`still waiting for window.READY after 20 s. The page has to set window.READY = true once fonts and images are loaded.\n` +
       (log.length ? '  problems seen so far:\n    ' + log.join('\n    ') + '\n' : '  no console errors so far: is the <script> closed, does it reach the line that sets window.READY?\n') +
-      `  debug: node core/render/still.mjs ${dir} 0, or open the page in a normal browser (the tools serve the library root on 127.0.0.1)`);
+      `  debug: open the page in a normal browser (the tools serve the library root on 127.0.0.1)`);
   }, 20000);
   const t0 = Date.now();
   try { await page.waitForFunction(() => window.READY === true, null, { timeout: 180000 }); }
