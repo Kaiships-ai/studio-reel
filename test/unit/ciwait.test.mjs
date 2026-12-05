@@ -164,3 +164,13 @@ test('control: the CLI on a heavy leg red from a read outside test/heavy.json pr
   assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed/);
   assert.match(r.stdout, /test\/unit\/stick-touchpoints\.test\.mjs: Fix: `node test\/tier\.mjs guards test\/unit\/stick-touchpoints\.test\.mjs` and commit test\/heavy\.json\./);
 });
+
+test('control: a heavy leg red whose log fetch fails, or whose log has no fix line, still stops RED (exit 1)', () => {
+  const checkRuns = pr260.checkRuns.map(r => r.name === 'heavy (2/4)' ? { ...r, id: 4242, conclusion: 'failure' } : r);
+  const base = served({ ...pr260, checkRuns }, '2026-12-02T11:35:00Z');
+  for (const fx of [base, { ...base, 'jobs/4242/logs': '2026-12-05T05:01:09Z ✗ 1 heavy file(s) failed\n' }]) {
+    const r = cli(fx);
+    assert.equal(r.status, EXIT.RED, r.stdout + r.stderr);
+    assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed[^\n]*\(PR #260/);
+  }
+});
