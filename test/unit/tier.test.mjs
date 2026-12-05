@@ -156,7 +156,9 @@ test('a slash-only ignore (/films/) matches a root path whose folder does not ex
   } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
 });
 
-test('before a push only the picked heavy files up to the time cap are traced; a file with no entry or "always" is left to the heavy legs', () => {
-  const guards = { a: { secs: 3, guards: ['kit'] }, b: { secs: 69, guards: ['kit'] }, c: { secs: 20, guards: 'always' } };
-  assert.deepEqual(cheapPicks([{ file: 'a' }, { file: 'b' }, { file: 'c' }, { file: 'new' }], guards, 20), ['a']);
+test('before a push only the picked heavy files under the time caps are traced, quickest first; a file with no entry or "always" is left to the heavy legs', () => {
+  const guards = { a: { secs: 3, guards: ['kit'] }, b: { secs: 69, guards: ['kit'] }, c: { secs: 20, guards: 'always' }, d: { secs: 18, guards: ['kit'] }, e: { secs: 19, guards: ['kit'] }, f: { secs: 16, guards: ['kit'] } };
+  const picks = ['a', 'b', 'c', 'd', 'e', 'f', 'new'].map(file => ({ file }));
+  assert.deepEqual(cheapPicks(picks, guards, { fileSecs: 20, totalSecs: 40 }), ['a', 'f', 'd']);
+  assert.deepEqual(cheapPicks(picks, guards, { fileSecs: 20, totalSecs: 200 }), ['a', 'f', 'd', 'e']);
 });
