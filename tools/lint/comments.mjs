@@ -143,7 +143,7 @@ export function check(root, base) {
   if (!keep.length) return { id, problems: out };
   const { report: r, missing, broken } = readReport(root, base, id);
   if (broken) return { id, problems: [...out, broken] };
-  if (!r) return { id, problems: [...out, missing || `missing: ${keep.length} new comment line(s) need ${SICKO}'s report ${REPORTS}/${id}.json (node tools/lint/comments.mjs --pending lists them)`] };
+  if (!r) return { id, problems: [...out, missing || `missing: ${keep.length} new comment line(s) need ${SICKO}'s report ${REPORTS}/${id}.json (node tools/lint/comments.mjs --pending lists them), or delete those lines`] };
   if (r.comments !== id) out.push(`${REPORTS}/${id}.json says comments ${r.comments}, not ${id}`);
   if (r.by !== SICKO || typeof r.session !== 'string' || !r.session) out.push(`${REPORTS}/${id}.json needs by: "${SICKO}" and the session that judged it`);
   if (!Array.isArray(r.findings)) out.push(`${REPORTS}/${id}.json needs findings: [] (empty once every finding is fixed)`);
