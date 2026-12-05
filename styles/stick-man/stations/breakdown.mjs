@@ -12,7 +12,7 @@
 //   blocked   - a hand prop that passed its check but whose fits rows (kit/compat.json) are blocked for the hand
 // A film-local stand-in (the film builds its own) never counts as the pantry: it is noted as standIn on the line.
 import fs from 'node:fs'; import path from 'node:path';
-import { ROOT, readJson, words, core, key, splitTop, slug } from './lib.mjs';
+import { ROOT, words, core, key, splitTop, slug } from './lib.mjs'; import { readRecord } from '../tools/gates/lib/readrecord.mjs';
 import { loadPantry } from './pantry.mjs';
 import { lookup, needName } from './lookup.mjs';
 import { settle, loadRecords } from './shotcheck.mjs';
@@ -167,7 +167,7 @@ export function mergeLines(lines, { setsApart = false } = {}) {
 
 export async function breakdown(filmDir, { storyboard, bible, pantry, cards, setsApart = false } = {}) {
   const sbf = storyboard || path.join(filmDir, 'storyboard.json');
-  let SB; try { SB = readJson(sbf); } catch (e) { throw new Error(`the storyboard ${path.relative(ROOT, sbf)} cannot be read: ${e.message.split('\n')[0]}`); }
+  const got = readRecord(sbf); if (!got.ok) throw new Error(`the storyboard ${path.relative(ROOT, sbf)} cannot be read: ${got.why}`); const SB = got.value;
   if (!SB || typeof SB !== 'object') throw new Error(`the storyboard ${path.relative(ROOT, sbf)} is not an object`);
   const bfile = bible || [path.join(filmDir, 'bible/WORLD.md'), path.join(filmDir, 'WORLD.md')].find(f => fs.existsSync(f));
   if (!bfile) throw new Error(`no world bible in ${filmDir} (bible/WORLD.md): station 2 comes first`);

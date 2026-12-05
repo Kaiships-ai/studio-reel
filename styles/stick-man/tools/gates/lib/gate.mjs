@@ -20,6 +20,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MEASURES, measureVersion, codeVersion } from './measures.mjs';
+import { readLines } from './readrecord.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
 export const STATES = Object.freeze(['PASS', 'NOTHING', 'FAIL', 'UNMEASURED']);
@@ -103,7 +104,8 @@ export function runGate(def, rows, { frames, ctx } = {}) {
 export function readRows(A, film, usage) {
   const rowsFile = A.rows || (film && path.join(film, 'review', 'shot-rows.jsonl'));
   if (!rowsFile || !fs.existsSync(rowsFile)) return { error: rowsFile ? `no rows at ${path.relative(ROOT, rowsFile)} (make them with shot.mjs --dbg)\n${usage}` : usage };
-  return { rows: fs.readFileSync(rowsFile, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) };
+  const got = readLines(rowsFile);
+  return got.ok ? { rows: got.value } : { error: `UNMEASURED: ${got.why}` };
 }
 
 /** argv (CLI or a GATES.json run's args) -> { verdict } or { usage } / { error } (exit 2). A film folder reads review/shot-rows.jsonl,
