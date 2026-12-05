@@ -28,7 +28,8 @@ if (pos[0] === 'doctor') {
   ];
   if (film) for (const f of ['index.html', 'src/config.js', 'src/vo.js', 'vo/vo.json', 'assets/reel-audio.wav']) rows.push([`${pos[1]}/${f}`, existsSync(join(film, f))]);
   for (const [n, ok] of rows) console.log(`${ok ? '✓' : '✗'} ${n}`);
-  try { const { browser, page } = await openDemo(film || join(ROOT, 'styles/kai-hand-draw/demo'), { w: 1080, h: 1920 }); console.log(`✓ page opens, READY, GPU: ${await page.evaluate(() => window.gpuInfo?.() || '?')}`); await browser.close(); }
+  if (!film) { console.log('– page opens: name a film to open its page'); process.exit(rows.every(r => r[1]) ? 0 : 1); }
+  try { const { browser, page } = await openDemo(film, { w: 1080, h: 1920 }); console.log(`✓ page opens, READY, GPU: ${await page.evaluate(() => window.gpuInfo?.() || '?')}`); await browser.close(); }
   catch (e) { rows.push(['page opens', false]); console.log(`✗ page opens: ${e.message}`); }
   closeServer();
   process.exit(rows.every(r => r[1]) ? 0 : 1);

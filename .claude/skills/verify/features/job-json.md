@@ -19,7 +19,7 @@ Schema and rules: `core/README.md` → **job.json**. Writer: `core/job.mjs`.
   `slug: <name>`.
 
 - `job.preset`: `preset:` from the same front matter, or `--preset=test` on `make.mjs new` / `core/job.mjs`; absent
-  when there is none. The render tools read it (`core/preset.mjs`, `full-render.md` → `full.preset-test`).
+  when there is none. The render tools read it (`core/preset.mjs`).
 
 ## How to get to it (user POV)
 
