@@ -63,7 +63,9 @@ export function measure(DIR) {
   const R = fs.existsSync(F('DECISIONS.json')) ? readDecisions(F('DECISIONS.json')) : null, D = R?.ok ? R.value : null;
   if (!R) add('FAIL', 'D0', 'DECISIONS.json is missing: list the decisions the treatment sets (DEVELOP.md section 5)');
   else if (!D) add('FAIL', 'D0', `DECISIONS.json cannot be read: ${R.why}`);
-  else for (const d of D.decisions || []) {
+  else if (D.decisions != null && !Array.isArray(D.decisions)) add('FAIL', 'D0', 'DECISIONS.json decisions is not a list');
+  else for (const [i, d] of (D.decisions || []).entries()) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) { add('FAIL', 'D0', `decision ${i} is not an object`); continue; }
     if (!d.id || !d.decision) add('FAIL', 'D0', `a decision without id or text: ${JSON.stringify(d).slice(0, 80)}`);
     if (!['approved', 'proposed', 'dropped'].includes(d.status)) add('FAIL', 'D0', `${d.id}: status must be approved, proposed or dropped`);
     if (d.status === 'approved' && d.by !== 'kai' && !/^(agent|person):/i.test(d.by || '')) add('FAIL', 'D0', `${d.id}: approved by "${d.by || '?'}": an independent reviewer (agent:<id>) or Kai at a touchpoint approves`);

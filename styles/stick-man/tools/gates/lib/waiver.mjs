@@ -11,16 +11,26 @@ export function filmDecisions(file, warn = console.error) {
   return { ...r.value, dir: path.dirname(file) };
 }
 
+export function realDay(at, now = new Date()) {
+  const m = typeof at === 'string' && /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(at);
+  if (!m) return false;
+  const day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (day.toISOString().slice(0, 10) !== at.slice(0, 10)) return false;
+  return Number.isFinite(Date.parse(at)) && at.slice(0, 10) <= now.toISOString().slice(0, 10);
+}
+
 export function checkWaiver(d, dir) {
   if (!d || typeof d !== 'object') return 'not an object';
   if (d.status !== 'approved') return 'status is not "approved"';
   if (d.by !== 'kai') return 'by is not "kai"';
   if (typeof d.quote !== 'string' || !d.quote.trim()) return 'quote (Kai\'s exact words) is missing or empty';
-  if (typeof d.at !== 'string' || !Number.isFinite(Date.parse(d.at))) return 'at is not a real date';
+  if (!realDay(d.at)) return 'at is not a real date (YYYY-MM-DD, optional ISO time, not after today)';
   if (typeof d.file !== 'string' || !d.file) return 'file (what the waiver applies to) is missing';
-  if (typeof d.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(d.sha256)) return 'sha256 is missing or not a sha256';
+  if (typeof d.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(d.sha256)) return 'sha256 is missing or not 64 lowercase hex';
   if (!dir) return 'no film folder to find file in';
-  const f = path.resolve(dir, d.file);
+  let f; try { f = fs.realpathSync(path.resolve(dir, d.file)); } catch { return `file ${d.file} cannot be read`; }
+  const rel = path.relative(fs.realpathSync(dir), f);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return `file ${d.file} is outside the film folder`;
   let got; try { got = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'); } catch { return `file ${d.file} cannot be read`; }
   return got === d.sha256 ? null : `sha256 is not ${d.file}'s (the file changed or the hash is wrong)`;
 }

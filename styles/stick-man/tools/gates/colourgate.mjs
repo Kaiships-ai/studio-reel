@@ -210,7 +210,7 @@ export function judge({ samples, cutTimes, script, decisions = null, dir = decis
   const S = shots(samples, [...cutTimes, ...script.cuts], script);
   const findings = CHECKS.flatMap(c => c.run({ samples, shots: S, script }).map(f => {
     const { waiver: w, why } = waiverFor(decisions, `colourgate.${c.id}`, dir);
-    return { check: c.id, ...f, waived: w ? `${w.by} ${w.at} "${w.quote}"${w.decision ? ` · ${w.decision}` : ''}` : null, ...(why && !w ? { waiver: why } : {}) };
+    return { check: c.id, ...f, waived: w ? `${w.by} ${w.at} "${w.quote.replace(/\|/g, '/').replace(/\s*\n\s*/g, ' ')}"${w.decision ? ` · ${w.decision}` : ''}` : null, ...(why && !w ? { waiver: why } : {}) };
   }));
   const open = findings.filter(f => !f.waived);
   const verdict = open.length ? 'FAIL' : script.approved ? 'PASS' : 'DRAFT';
