@@ -19,7 +19,7 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
   `node styles/stick-man/tools/render/shot.mjs --page styles/stick-man/wardrobe.html --frames 0-89 --w 540 --h 960 --out films/<name>/frames/c_%d.png`
   (the pixel baseline holds 0-89; a hat's cells past them: `--frames 90-<CELLS.length - 1>`).
   A cell is the same alone or with the others. A head, hat or foot out of frame prints `[sheet]`.
-- Numbers: `node --test test/unit/stick-wardrobe.test.mjs` (about 3 min): every look on every body, every frame. Trims on the
+- Numbers: `node --test test/unit/stick-wardrobe.test.mjs test/unit/stick-wardrobe-seated-coats.test.mjs test/unit/stick-wardrobe-seated-skirts.test.mjs test/unit/stick-wardrobe-walking.test.mjs test/unit/stick-wardrobe-moving.test.mjs` (about 1.5 min): every look on every body, every frame. Trims on the
   shell through a 60 and an 80 deg bend (4.5 mm); cloth through a stand, a walk, a whole sit and a floor reach against the limbs
   AS DRAWN (the curved lines and sleeves: 4 mm into an arm, 10 mm into a hand), worst single edge (25 % walking, 30 % seated)
   next to p99, a column's bend and the hem's corners, the cloth's own acceleration against the body; collars and scarves round
@@ -36,7 +36,7 @@ A crowd: `costume: ['sweater:' + outfit(i)]` (`outfit` from wardrobe.js).
 - With kit faces v4 on the same spec (`faceAge`, `tidyFeet`, `head_yaw`, head marks): `node --test test/unit/stick-wardrobe-age.test.mjs`
   (3 s): the age face under a costume, the costume on the shell, a figure with no costume hashed against main 0704de3e. A police or
   pilot cap and a toque cover part of some head marks: every pair's share is printed, with no limit (an open design call).
-- Which kit parts go together (`kit/compat.json`): `node --test test/unit/stick-fits.test.mjs test/unit/stick-fits-kinds.test.mjs test/unit/stick-unsafe-pairs.test.mjs`
+- Which kit parts go together (`kit/compat.json`): `node --test test/unit/stick-fits.test.mjs test/unit/stick-fits-films.test.mjs test/unit/stick-fits-tables.test.mjs test/unit/stick-fits-kinds.test.mjs test/unit/stick-unsafe-pairs.test.mjs`
   (about 40 s); a film: `node styles/stick-man/tools/gates/fits.mjs films/<slug>` (exit 1 names each blocked or untested pair).
 - Group shots and motion: `films/kitbody-costumes/sheet2.html` (line-up at true scale, a crowd of twelve in `outfit(i)`, walk,
   run and sit clips of three outfits).

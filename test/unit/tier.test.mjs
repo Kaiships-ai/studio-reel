@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST, GUARDS, jobsFor, HEAVY, SPEED, budget, traceable, FIX, notTraced, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
+import { FAST, GUARDS, jobsFor, HEAVY, SPEED, budget, traceable, FIX, notTraced, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, legTimes, pack, skipped, select, tierOf, tiers, trackedSets, uncovered, weights } from '../tier.mjs';
 
 const tracked = { files: new Set(['kit.manifest', 'kit/env.mjs', 'styles/stick-man/kit/compat.json', 'test/unit/a.test.mjs']), dirs: new Set(['.', 'kit', 'styles', 'styles/stick-man', 'styles/stick-man/kit', 'test', 'test/unit']) };
 const R = '/repo';
@@ -27,20 +27,22 @@ test('the tiers split test/unit exactly, and test/heavy.json has one entry for e
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(ROOT, GUARDS), 'utf8'))).sort(), heavy, `run \`node test/tier.mjs guards\` for a new heavy file`);
 });
 
-test('a read guards its folder; tests and root files guard themselves; node_modules, .pixi and untracked paths guard nothing', () => {
-  assert.equal(guardOf(`r ${R}/styles/stick-man/kit/compat.json`, R, tracked), 'styles/stick-man/kit');
+test('a read guards itself, a listing its folder; node_modules, .pixi and untracked paths guard nothing', () => {
+  assert.equal(guardOf(`r ${R}/styles/stick-man/kit/compat.json`, R, tracked), 'styles/stick-man/kit/compat.json', 'a file, not its folder: a change beside it runs nothing');
   assert.equal(guardOf(`r ${R}/test/unit/a.test.mjs`, R, tracked), 'test/unit/a.test.mjs');
   assert.equal(guardOf(`r ${R}/kit.manifest`, R, tracked), 'kit.manifest');
   assert.equal(guardOf(`l ${R}/styles/stick-man/kit`, R, tracked), 'styles/stick-man/kit', 'a listed folder: a file added to it runs the test');
-  assert.equal(guardOf(`r ${R}/styles/stick-man/kit/new.json`, R, tracked), 'styles/stick-man/kit', 'a probe for a missing file guards its folder');
+  assert.equal(guardOf(`r ${R}/styles/stick-man/kit/new.json`, R, tracked), 'styles/stick-man/kit/new.json', 'a probe for a missing file guards that path: adding it runs the test');
   assert.equal(guardOf(`r ${R}/node_modules/three/build/three.module.js`, R, tracked), null, 'package-lock.json runs every heavy file');
-  assert.equal(guardOf(`r ${R}/films/x/out.json`, R, tracked), null);
+  assert.equal(guardOf(`r ${R}/films/x/out.json`, R, tracked), 'films/x/out.json', 'a missing path in no tracked folder guards itself: a PR that adds it runs the test');
+  assert.equal(guardOf(`r ${R}/films/x/out.json`, R, { ...tracked, ignored: p => p === 'films' }), null, 'under an ignored root folder it guards nothing');
   assert.equal(guardOf('r /tmp/x.json', R, tracked), null);
+  assert.equal(guardOf(`r ${R}${tmpdir()}/retake-1/reel.js`, R, tracked), null, 'the repo joined to a temp path is a new name each run, not a repo path');
   assert.equal(guardOf(`r ${R}/styles`, R, tracked), null, 'a stat of a tracked folder is not a read of it');
   assert.equal(guardOf('o python x.py', R, tracked), 'always');
   assert.equal(guardOf(`r ${R}/new-root.json`, R, tracked), 'new-root.json', 'a probe for a missing root file guards that file');
   assert.equal(guardOf(`r ${R}/films`, R, { ...tracked, ignored: p => p === 'films' }), null, 'an ignored root path (films/) guards nothing: no PR changes it (ci-queue 28/11, stick-bible)');
-  assert.deepEqual(guardsOf([`r ${R}/kit/env.mjs`, `l ${R}/kit`, `r ${R}/styles/stick-man/kit/compat.json`], R, tracked), ['kit', 'styles/stick-man/kit']);
+  assert.deepEqual(guardsOf([`r ${R}/kit/env.mjs`, `l ${R}/kit`, `r ${R}/styles/stick-man/kit/compat.json`], R, tracked), ['kit', 'styles/stick-man/kit/compat.json'], 'a listed folder covers the files read in it');
   assert.equal(guardsOf([`r ${R}/kit/env.mjs`, 'o ffmpeg -i x'], R, tracked), 'always');
   assert.ok(covers('kit', 'kit/cast/hair.js') && !covers('kit', 'kitchen/x') && covers('.', 'anything'));
 });
@@ -62,6 +64,23 @@ test('legs: longest first onto the lightest, every file once, the same on every 
   const secs = { a: 280, b: 150, c: 78, d: 76, e: 75, f: 10 }, legs = pack(['f', 'e', 'd', 'c', 'b', 'a', 'g'], secs, 3);
   assert.deepEqual(legs, [['a'], ['b', 'e'], ['c', 'd', 'g', 'f']]);
   assert.deepEqual(pack(['a', 'b'], secs, 4), [['a'], ['b'], [], []]);
+});
+
+test('legs with three runners each: the first files go to separate machines, a leg is as long as its busiest runner', () => {
+  const secs = { a: 300, b: 100, c: 100, d: 100, e: 90, f: 80, g: 60 };
+  assert.deepEqual(pack(['a', 'b', 'c', 'd'], secs, 4, 3), [['a'], ['b'], ['c'], ['d']], 'one long file a machine, not three on one');
+  const legs = pack(Object.keys(secs), secs, 2, 3);
+  assert.deepEqual(legs, [['a', 'e', 'f', 'g'], ['b', 'c', 'd']]);
+  const wall = files => { const r = [0, 0, 0]; for (const f of files) r[r.indexOf(Math.min(...r))] += secs[f]; return Math.max(...r); };
+  assert.deepEqual(legs.map(wall), [300, 100], 'the long file sets its leg; the short ones fill its other runners');
+});
+
+test('legs pack by CI seconds; a file with only a local time is scaled by the median CI/local ratio', () => {
+  const w = weights({ a: { secs: 10, ci: 40 }, b: { secs: 20, ci: 60 }, c: { secs: 30, ci: 150 }, n: { secs: 5 }, x: {} });
+  assert.deepEqual(w, { a: 40, b: 60, c: 150, n: 20, x: undefined });
+  assert.deepEqual(weights({ n: { secs: 5 } }), { n: 5 }, 'no CI times yet: the local ones');
+  const log = 'heavy (1/4)\tHeavy\t2026-12-05T18:04:20Z ✓ 82.1 s test/unit/stick-fits.test.mjs\n2026-12-05T18:05:20Z ✗ 12.5 s test/unit/a.test.mjs\n✓ 90.4 s test/unit/stick-fits.test.mjs\n✗ test/unit/b.test.mjs read outside its guards\n';
+  assert.deepEqual(legTimes(log), { 'test/unit/stick-fits.test.mjs': 90.4, 'test/unit/a.test.mjs': 12.5 }, 'each file at its slowest, a failed one too');
 });
 
 test('the fast budget fails a file over its seconds or a tier over its wall time, and names them', () => {
@@ -176,4 +195,11 @@ test('off CI the unit tiers run 4 jobs, capped at the machine cores; on CI one c
   assert.equal(jobsFor({}), Math.min(4, availableParallelism()));
   assert.equal(jobsFor({ CI: '1' }), Math.max(1, availableParallelism() - 1));
   if (availableParallelism() >= 4) assert.equal(jobsFor({}), 4);
+});
+
+test('skipped: the skip count of a node --test run, spec or tap; 0 when none ran or none skipped', () => {
+  assert.equal(skipped('ℹ tests 3\nℹ pass 2\nℹ skipped 1\nℹ todo 0\n'), 1);
+  assert.equal(skipped('# tests 2\n# skipped 2\n'), 2);
+  assert.equal(skipped('ℹ skipped 0\n'), 0);
+  assert.equal(skipped(''), 0);
 });

@@ -1,7 +1,8 @@
 // tier: heavy
 // The fits table (styles/stick-man/kit/compat.json, its reader kit/cast/compat.js, its tool tools/gates/fits.mjs): which person, clip,
 // face, hat and prop go together, measured, and a gate nobody can talk round.
-import test from 'node:test';
+import { declareParts } from './parts.mjs';
+const inPart = declareParts('rest', 'films', 'tables'), test = inPart('rest');
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { ROOT, run } from '../../kit/env.mjs';
@@ -60,18 +61,18 @@ const table = (rows, o = {}) => { const f = path.join(tmp(), 'compat.json'); fs.
 const reel = (anim, o = {}) => ({ name: 'street', cast: { amy: { spec: 'KAI', costume: ['job:office'], ...o } }, anim: { amy: anim } }), key = (clip, o = {}) => ({ f: 0, clip, ...o });
 const gate = (r, rows, o) => fits([film({ 'reel.js': r }), '--table', table(rows, o)]);
 
-test('a film passes only when every pair it lists has a usable row; exit 1 for a blocked pair, an untested pair, a pair with no row, by a key or by a `clips` list', () => {
+inPart('films')('a film passes only when every pair it lists has a usable row; exit 1 for a blocked pair, an untested pair, a pair with no row, by a key or by a `clips` list', () => {
   const ok = row('Idle_Stand_Loop'), bad = row('Gest_Clap_Loop', 'blocked'), K = [key('Idle_Stand_Loop')];
   const p = gate(reel(K), [ok]); assert.equal(p.code, 0, p.out); assert.match(p.out, /1 pair.*1 pass/);
   for (const [r, rows, why] of [[reel([...K, key('Gest_Clap_Loop')]), [ok, bad], /blocked.*Gest_Clap_Loop.*2\.6 mm/], [reel(K, { clips: ['Gest_Clap_Loop'] }), [ok, bad], /blocked.*Gest_Clap_Loop/], [reel([...K, key('Gest_Wave_Loop')]), [ok], /untested.*Gest_Wave_Loop/], [reel(K), [{ ...ok, verdict: 'untested', number: null, unit: null, why: 'x' }], /untested.*Idle_Stand_Loop/], [reel(K, { clips: [{ clip: 'Gest_Wave_Loop' }] }), [ok], /untested.*Gest_Wave/]]) { const x = gate(r, rows); assert.equal(x.code, 1, x.out); assert.match(x.out, why); }
 });
-test('zero pairs is not a pass: no cast, a cast with no keys, a figure whose keys were baked with no clip name', () => {
+inPart('films')('zero pairs is not a pass: no cast, a cast with no keys, a figure whose keys were baked with no clip name', () => {
   const ok = row('Idle_Stand_Loop'), baked = Array.from({ length: 40 }, (_, f) => ({ f, pos: [0, 0], bob: 0 }));
   for (const r of [{ name: 'x', cast: {}, anim: {} }, reel([]), reel(baked)]) { const x = gate(r, [ok]); assert.equal(x.code, 1, x.out); assert.match(x.out, /no pair|names no clip/); }
   const mixed = gate(reel([key('Idle_Stand_Loop'), ...baked.map(k => ({ ...k, f: k.f + 300 }))]), [ok]); assert.equal(mixed.code, 1, 'one named clip does not cover forty baked frames'); assert.match(mixed.out, /no clip name/);
   assert.equal(gate(reel([...baked], { clips: ['Idle_Stand_Loop'] }), [ok]).code, 0, 'a `clips` list says what was baked');
 });
-test('a clip of another body is an adult copy: an elder with a key that does not say elder is red', () => {
+inPart('films')('a clip of another body is an adult copy: an elder with a key that does not say elder is red', () => {
   const dir = film({ 'reel.js': `import { SPECS } from '/styles/stick-man/engine/play.js'; import { bodySpec } from '/styles/stick-man/motion-lib/bodies.js'; SPECS.OLD = bodySpec({ name: 'o', shirt: [1, 1, 1], costume: ['sweater:sky'] }, 'elder');\nexport default { name: 'a', cast: { o: { spec: 'OLD' } }, anim: { o: [{ f: 0, clip: 'Idle_Breath_Loop', body: 'elder' }, { f: 90, clip: 'Idle_Stand_Loop' }] } };\n` });
   const k = C.personKey({ body: 'elder', outfit: ['sweater'] }), t = table(['Idle_Breath_Loop', 'Idle_Stand_Loop'].map(c => ({ ...row(c), pair: C.pair('clip', k, c) }))), x = fits([dir, '--table', t]);
   assert.equal(x.code, 1, x.out); assert.match(x.out, /adult clip.*elder/);
@@ -86,13 +87,13 @@ test("people are read from the film's own data: each reel in its own page (a par
   assert.equal(cape.length, 1, 'a film layer arrives through HOOKS.costume, never as a costume string');
   assert.match(cape[0], /^parts\/a\/reel\.js y \(adult\/g1\.2\/sweater\): costume "cape:2f8f74": no such layer \(apron, .*hoodie/);
 });
-test('a film that cannot load is an error, not an empty cast: a broken reel, an unknown spec, a folder with no reel', () => {
+inPart('films')('a film that cannot load is an error, not an empty cast: a broken reel, an unknown spec, a folder with no reel', () => {
   const ok = { 'a/reel.js': reel([key('Idle_Stand_Loop')]) }, t = table([row('Idle_Stand_Loop')]);
   assert.equal(fits([film(ok), '--table', t]).code, 0);
   for (const [bad, why] of [[{ ...ok, 'b/reel.js': 'throw new Error("boom")' }, /boom/], [{ ...ok, 'b/reel.js': 'export default 3' }, /no cast/], [{ ...ok, 'b/reel.js': { name: 'x', cast: { z: { spec: 'NOBODY' } } } }, /NOBODY/]]) { const x = fits([film(bad), '--table', t]); assert.equal(x.code, 1, x.out); assert.match(x.out, why); }
   assert.notEqual(fits([tmp(), '--table', t]).code, 0); assert.notEqual(fits([]).code, 0);
 });
-test('tampering: un-block a bad pair, remove a row, dress the figure in another outfit, loosen the limits: the gate fails each', () => {
+inPart('tables')('tampering: un-block a bad pair, remove a row, dress the figure in another outfit, loosen the limits: the gate fails each', () => {
   const r = reel([key('Idle_Stand_Loop')], { clips: ['Gest_Wave_Loop'] }), rows = [row('Idle_Stand_Loop'), row('Gest_Wave_Loop'), row('Gest_Clap_Loop', 'blocked')]; assert.equal(gate(r, rows).code, 0);
   const red = (rr, rs, o, why) => { const x = gate(rr, rs, o); assert.equal(x.code, 1, x.out); assert.match(x.out, why); };
   red(r, [rows[0], rows[1], { ...rows[2], verdict: 'pass' }], {}, /Gest_Clap_Loop.*pass.*2\.6/); red(r, [rows[0], { ...rows[1], bad: 4 }], {}, /Gest_Wave_Loop.*pass.*4 bad frames/); red(r, [rows[0]], {}, /untested.*Gest_Wave_Loop/);
@@ -129,14 +130,14 @@ test('arm trims are judged on every frame as played: the seated clap in scrubs, 
 test("the controls: the doctor who throws himself back is blocked, the doctor who stands passes, an adult's clip on another body is blocked", async () => {
   for (const c of await F.controls(LIMITS.controls)) assert.equal(c.got, c.must, `${c.name}: ${c.why}`);
 });
-test('one command writes a person: --person, only the clips asked for, its rows whole and kept in a file', () => {
+inPart('tables')('one command writes a person: --person, only the clips asked for, its rows whole and kept in a file', () => {
   const t = table([row('Gest_Clap_Loop', 'blocked')]), x = fits(['--person', JSON.stringify({ body: 'adult', outfit: ['job:office'] }), '--clips', 'Idle_Stand_Loop', '--table', t, '--no-controls']); assert.equal(x.code, 0, x.out);
   const rows = JSON.parse(fs.readFileSync(t, 'utf8')).rows; assert.deepEqual(rows.map(r => [r.pair.split('|')[2], r.verdict]), [['Gest_Clap_Loop', 'blocked'], ['Idle_Stand_Loop', 'pass']]);
   const y = fits([film({ 'reel.js': reel([key('Idle_Stand_Loop')]) }), '--table', table([]), '--measure', '--no-controls']); assert.equal(y.code, 0, y.out); assert.match(y.out, /1 pair.*1 pass/);
   assert.notEqual(fits(['--person', '{"body":"giant"}', '--table', t, '--no-controls']).code, 0); assert.notEqual(fits(['--person', '{"body":"adult"}', '--clips', 'No_Such_Clip', '--table', t, '--no-controls']).code, 0);
   const z = fits(['--person', '{"body":"adult"}', '--clips', 'Idle_Stand_Loop', '--no-controls']); assert.notEqual(z.code, 0, "the committed table is never written without the controls"); assert.match(z.out, /controls/);
 });
-test('a film that skips film.js still asks its hand props (x_hp keys) and its marks (a mark: beat, a feeling with marks) under a hat', () => {
+inPart('films')('a film that skips film.js still asks its hand props (x_hp keys) and its marks (a mark: beat, a feeling with marks) under a hat', () => {
   const K = [key('Idle_Stand_Loop'), { f: 10, x_hpR_phone: 1 }], hat = { costume: ['job:office', 'cap:police'] }, hk = C.personKey({ outfit: ['job:office', 'cap:police'] }), ok = { ...row('Idle_Stand_Loop'), pair: C.pair('clip', hk, 'Idle_Stand_Loop') };
   const r = { ...reel(K, hat), beats: [{ who: 'amy', f: 20, mark: 'anger' }] }, hand = { ...ok, pair: C.pair('hand', 'phone', 'adult', 'hand'), kind: 'hand', number: 0 }, mark = { ...ok, pair: C.pair('mark', 'bold:anger', 'cap:police'), kind: 'mark', number: 0 };
   let x = gate(r, [ok]); assert.equal(x.code, 1, x.out); assert.match(x.out, /hand\|phone\|adult\|hand/); assert.match(x.out, /mark\|bold:anger\|cap:police/);
@@ -147,7 +148,7 @@ test('contract: every mark a feeling plays is a mark fits_kinds measures under e
   const { EXPRESSIONS, marksOf } = await import('../../styles/stick-man/engine/expressions.js'), K = await import('../../styles/stick-man/tools/gates/fits_kinds.mjs'), names = new Set((await K.marks(['cap:police'])).map(r => r.pair.split('|')[1]));
   for (const [n, e] of Object.entries(EXPRESSIONS)) for (const m of marksOf(e)) assert.ok(names.has(`bold:${[].concat(m)[0]}`), `${n}: ${m}`);
 });
-test('tampering with the REAL committed table: un-blocking a row, removing a row, a garment it never measured each fail the gate; untouched it passes', () => {
+inPart('tables')('tampering with the REAL committed table: un-blocking a row, removing a row, a garment it never measured each fail the gate; untouched it passes', () => {
   const real = TABLE.rows, K = [key('Idle_Stand_Loop'), key('Gest_Wave_Loop')], who = { costume: ['sweater:sky'] }, k = C.personKey({ outfit: ['sweater'], });
   const ok = gate(reel(K, who), real); assert.equal(ok.code, 0, ok.out);
   const blockedOf = real.find(r => r.verdict === 'blocked' && r.pair.startsWith(`clip|${k}|`)); assert.ok(blockedOf, `a blocked row of ${k}`);

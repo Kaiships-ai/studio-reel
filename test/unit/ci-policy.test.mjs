@@ -95,7 +95,7 @@ test('checks.yml runs the fast tier with its budget, and the heavy files on Linu
   assert.equal(heavy.match(new RegExp(`--shard \\$\\{\\{ matrix\\.leg \\}\\}/${HEAVY.shards}`, 'g')).length, 2);
   assert.match(y, /schedule:\n\s+- cron:/, 'every heavy file nightly on main');
   assert.match(section(y.replace(/^on:\n/m, ''), 'pull_request'), /types: \[[^\]]*labeled/, 'a label reruns the checks');
-  assert.equal(heavy.match(/ALL: \$\{\{ \(github\.event_name != 'pull_request' && github\.event_name != 'merge_group'\) \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'heavy-all'\) \}\}/g).length, 2, 'a merge-queue run picks heavy files by its diff, like a PR');
+  assert.equal(heavy.match(/ALL: \$\{\{ github\.event_name != 'pull_request' \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'heavy-all'\) \}\}/g).length, 2, 'only a PR picks heavy files by its diff; the merge queue, the last gate before main, and the nightly run every heavy file');
   assert.equal(heavy.match(/BASE: \$\{\{ github\.base_ref \|\| github\.event\.merge_group\.base_ref \}\}/g).length, 2, 'merge_group has no base_ref: the base comes from the event');
   assert.equal(heavy.match(/\[ "\$ALL" = true \] && echo --all \|\| echo --base "origin\/\$\{BASE#refs\/heads\/\}"/g).length, 2);
 });

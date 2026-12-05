@@ -9,7 +9,8 @@
 //   cuffs on bare arms                     SLEEVES: a long-sleeved garment covers the arm line from the shoulder to the wrist
 //   a scarf like brass                     STRIPES: hard stripes of two colours, never blended
 //   faint trims                            READABLE: each uniform has pieces big enough, inked thick enough, off the cloth in value
-import test from 'node:test';
+import { declareParts } from './parts.mjs';
+const inPart = declareParts('rest', 'seated-coats', 'seated-skirts', 'walking', 'moving'), test = inPart('rest');
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { rigStick, stickOf } from '../../styles/stick-man/tools/gates/motionlib.mjs';
@@ -27,7 +28,7 @@ const { PALETTES, UNIFORM } = W, { UNSAFE } = await import('../../styles/stick-m
 const HURRY = 'cloth in a run or a jump: not clean yet (kit-body costume review 2)', RUN_CLEAN = ['chef on heavy', 'chef on elder', 'dress on elder'];
 const todos = { hurry: [], legs: [] }, known = (list, name, bad) => { if (!bad.length) list.push(name); assert.deepEqual(bad, []); };
 
-for (const body of BODIES) for (const n of body === 'adult' ? [...CLOTHED, 'sweater + scarf'] : ['doctor', 'chef', 'dress']) test(`cloth: ${n} on ${body} standing and walking: whole, outside the limbs, and it moves`, async () => {
+for (const body of BODIES) for (const n of body === 'adult' ? [...CLOTHED, 'sweater + scarf'] : ['doctor', 'chef', 'dress']) inPart('walking')(`cloth: ${n} on ${body} standing and walking: whole, outside the limbs, and it moves`, async () => {
   const bad = []; let move = 0, rest = null;
   await play(look(n), body, 'stand', { to: 4, each: (f, S, P) => { if (f === 4) for (const d of S.wardrobe.drapes) bad.push(...clothFaults(S, d, P, f)); } });
   await play(look(n), body, 'walk', { each: (f, S, P) => { for (const d of S.wardrobe.drapes) { bad.push(...clothFaults(S, d, P, f));
@@ -42,7 +43,7 @@ for (const body of BODIES) for (const n of body === 'adult' ? [...CLOTHED, 'swea
 //   FALL  from where the cloth crosses the knee to the hem it runs within this of straight down, deg: cloth hanging over a knee
 //         is a knee's width in front of it for 15 cm down (~17 deg); the tray went out as far as it went down
 const DROP = 0.08, FALL = 25;
-for (const n of CLOTHED) test(`cloth: ${n} sitting down and seated: a lap, not a rag; nothing in the seat; over the knees it falls toward the shins`, async () => {
+for (const n of CLOTHED) inPart('seated-coats')(`cloth: ${n} sitting down and seated: a lap, not a rag; nothing in the seat; over the knees it falls toward the shins`, async () => {
   const bad = []; let S = null;
   S = await play(look(n), 'adult', 'seated', { each: (f, S_, P) => { for (const d of S_.wardrobe.drapes) bad.push(...clothFaults(S_, d, P, f, 'sit')); } });
   assert.deepEqual(summary(bad), []);
@@ -59,7 +60,7 @@ for (const n of CLOTHED) test(`cloth: ${n} sitting down and seated: a lap, not a
 // every clip of the library that a figure is seated in, whole (costume review 3, M2: only the sit down was played, and an arm drawn in to
 // point went 18 mm into the lap of a seat 13 cm higher): no limit of the sit down's is wider here
 // a seated clip marked unsafe (clothsafe.js) is played by the same limits and has to be dirty, in every garment: one that comes out clean loses its mark
-for (const n of CLOTHED) for (const clip of SIT_CLIPS.filter(c => c !== 'Trans_SitDown_Once')) test(`cloth: ${n}, ${clip}, whole: ${UNSAFE[clip] ? 'marked unsafe, and it is (not clean by the limits of the sit down)' : 'clean as the sit down is'}`, async () => {
+for (const n of CLOTHED) for (const clip of SIT_CLIPS.filter(c => c !== 'Trans_SitDown_Once')) inPart(['doctor', 'chef'].includes(n) ? 'seated-coats' : 'seated-skirts')(`cloth: ${n}, ${clip}, whole: ${UNSAFE[clip] ? 'marked unsafe, and it is (not clean by the limits of the sit down)' : 'clean as the sit down is'}`, async () => {
   const bad = []; await play(look(n), 'adult', { clip, whole: true }, { each: (f, S, P) => { for (const d of S.wardrobe.drapes) bad.push(...clothFaults(S, d, P, f, 'sit')); } });
   if (UNSAFE[clip]) assert.ok(summary(bad).length, `${clip} is clean in ${n} now: take it out of UNSAFE`); else assert.deepEqual(summary(bad), []);
 });
@@ -72,7 +73,7 @@ test("a skirt's torso is painted the skirt's colour from its band down, over any
     try { wears(S, list); } finally { document.createElement = make; }
     const last = rects.filter(r => r.cv.width === 1536 && r.y > 0.75 * 864).at(-1); if (c) { assert.equal(last.fill, css(c), list.join()); assert.ok(last.y / 864 < 1 - (SKIRT_Y - Y0) / H_T + 0.01 && last.y + last.h >= 864, list.join()); } else assert.notEqual(last?.fill, css(PALETTES.plum.main), list.join()); }
 });
-for (const [body, clips] of [['adult', ['Move_Run_Fwd_Loop', 'Act_Jump_Once', 'Trans_JumpWindow_Once']], ...['heavy', 'thin', 'elder', 'child'].map(b => [b, ['Move_Run_Fwd_Loop']])]) for (const clip of clips) for (const n of ['doctor', 'chef', 'dress']) { const name = `${n} on ${body}`, ok = RUN_CLEAN.includes(name); test(`cloth in a hurry: ${name}, ${clip}`, ok ? {} : { todo: HURRY }, async () => {
+for (const [body, clips] of [['adult', ['Move_Run_Fwd_Loop', 'Act_Jump_Once', 'Trans_JumpWindow_Once']], ...['heavy', 'thin', 'elder', 'child'].map(b => [b, ['Move_Run_Fwd_Loop']])]) for (const clip of clips) for (const n of ['doctor', 'chef', 'dress']) { const name = `${n} on ${body}`, ok = RUN_CLEAN.includes(name); inPart('moving')(`cloth in a hurry: ${name}, ${clip}`, ok ? {} : { todo: HURRY }, async () => {
   const bad = []; await play(look(n), body, { clip }, { each: (f, S, P) => { for (const d of S.wardrobe.drapes) bad.push(...clothFaults(S, d, P, f, 'fast')); } }); ok ? assert.deepEqual(summary(bad), []) : known(todos.hurry, `${name}, ${clip}`, summary(bad));
 }); }
 // A leg measured as an arm is (C2, costume review 2): the cloth inside the drawn line's radius, not only its centre through the
@@ -83,9 +84,9 @@ for (const [body, clips] of [['adult', ['Move_Run_Fwd_Loop', 'Act_Jump_Once', 'T
 // as points tore the cloth (edges 400 % long); it needs triangles kept off the limbs inside the solver. These print every fault.
 const LEGS_IN = 'cloth inside a drawn leg (triangles, not points, against the limbs): not clean yet (kit-body costume review 2, C2)';
 const LEGS_CLEAN = ['doctor, walk', 'chef, walk'];
-for (const [n, pose] of [...CLOTHED.map(n => [n, 'walk']), ...CLOTHED.map(n => [n, 'seated']), ['dress', 'pick'], ['chef', 'pick']]) { const ok = LEGS_CLEAN.includes(`${n}, ${pose}`); test(`cloth no deeper than ${ARM_IN} mm in a drawn leg: ${n}, ${pose}`, ok ? {} : { todo: LEGS_IN }, async () => {
+for (const [n, pose] of [...CLOTHED.map(n => [n, 'walk']), ...CLOTHED.map(n => [n, 'seated']), ['dress', 'pick'], ['chef', 'pick']]) { const ok = LEGS_CLEAN.includes(`${n}, ${pose}`); inPart('moving')(`cloth no deeper than ${ARM_IN} mm in a drawn leg: ${n}, ${pose}`, ok ? {} : { todo: LEGS_IN }, async () => {
   const bad = []; await play(look(n), 'adult', pose, { each: (f, S, P) => { for (const d of S.wardrobe.drapes) if (d.guide) bad.push(...clothFaults(S, d, P, f, pose === 'walk' ? 'walk' : 'sit', true).filter(b => /into leg/.test(b))); } }); ok ? assert.deepEqual(summary(bad), []) : known(todos.legs, `${n}, ${pose}`, summary(bad)); }); }
-test('no todo above comes out clean: one that does is promoted to a real test (RUN_CLEAN, LEGS_CLEAN)', () => assert.deepEqual(todos, { hurry: [], legs: [] }));
+inPart('moving')('no todo above comes out clean: one that does is promoted to a real test (RUN_CLEAN, LEGS_CLEAN)', () => assert.deepEqual(todos, { hurry: [], legs: [] }));
 test('a hand kept outside a lap slides on it: no step of its own through a sit', async () => { const most = async list => { let prev = null, m = 0; await play(list, 'adult', 'seated', { from: 30, to: 100, each: (f, S) => { const h = ['L', 'R'].map(sd => S.rig[sd].hand.clone().multiplyScalar(60)); if (prev) m = Math.max(m, ...h.map((x, i) => x.distanceTo(prev[i]))); prev = h; } }); return m; };
   const bare = await most(['job:manager']); for (const n of CLOTHED) { const m = await most(look(n)); assert.ok(m <= bare + 2.5, `${n}: a hand steps ${m.toFixed(1)} cm in a frame (${bare.toFixed(1)} without the garment)`); } });
 test('cloth: reaching to the floor in a skirt and an apron', async () => { for (const n of ['dress', 'chef']) { const bad = []; await play(look(n), 'adult', 'pick', { from: 10, each: (f, S, P) => { for (const d of S.wardrobe.drapes) bad.push(...clothFaults(S, d, P, f, 'sit')); } }); assert.deepEqual(summary(bad), []); } });
