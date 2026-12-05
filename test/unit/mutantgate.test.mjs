@@ -256,3 +256,19 @@ test('a line run only by a test file that also has a failing test still counts a
     assert.doesNotMatch(r.stdout, /h\.mjs:2 {2}no test runs/, r.stdout);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('uncommitted test changes count: a modified, an untracked and a deleted test file', () => {
+  const imp = "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { big, check, spare } from '../../styles/stick-man/tools/gates/toy.mjs';\n";
+  const root = two({}, { 'styles/stick-man/tools/gates/toy.mjs': `${GATE}export const spare = v => v < 1;\n`,
+    'test/unit/weak.test.mjs': `${imp}test('w', () => { check(10); spare(0); });\n`,
+    'test/unit/good.test.mjs': `${imp}test('g', () => assert.equal(check(10).ok, false));\n` });
+  try {
+    rmSync(join(root, 'test/unit/weak.test.mjs'));
+    writeFileSync(join(root, 'test/unit/good.test.mjs'), `${imp}test('g', () => { assert.equal(check(10).ok, false); assert.equal(check(3).ok, true); assert.equal(check(0).faults.length, 0); });\n`);
+    writeFileSync(join(root, 'test/unit/extra.test.mjs'), `${imp}test('e', () => { assert.equal(spare(-5), true); assert.equal(big(100), false); assert.equal(big(101), true); });\n`);
+    const r = run(root);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /toy\.mjs:4 /, 'the modified test kills the boundary mutant');
+    assert.match(r.stdout, /toy\.mjs:7 {2}compare: `<` -> `<=` {2}\(test\/unit\/extra\.test\.mjs still pass\)/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
