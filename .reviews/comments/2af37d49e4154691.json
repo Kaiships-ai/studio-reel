@@ -1,0 +1,33 @@
+{
+  "comments": "2af37d49e4154691",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-55659b3bbd48f90e-agent-proof-perf",
+  "findings": [],
+  "keep": [
+    {
+      "file": "test/tier.mjs",
+      "text": "node test/tier.mjs fast [--base REF]            every fast file, timed (the merge queue, nightly); with --base only the",
+      "why": "main() prints file lines 2-9 as the CLI help (readFileSync(...).split('\\n').slice(1, 9)); deleting it changes the program's output."
+    },
+    {
+      "file": "test/tier.mjs",
+      "text": "fast files whose traced reads (test/fast.json) the change touches (PRs, pre-push)",
+      "why": "Part of the help text main() prints from lines 2-9; it is program output, not a note."
+    },
+    {
+      "file": "test/tier.mjs",
+      "text": "node test/tier.mjs fastguards [file...]         run fast files traced and write what they read to test/fast.json",
+      "why": "Part of the help text main() prints from lines 2-9; the only usage line for the fastguards subcommand."
+    },
+    {
+      "file": "test/tier.mjs",
+      "text": "traced paths are real paths (process.cwd() resolves symlinks); a symlinked root would match none",
+      "why": "Platform rule, confirmed: POSIX getcwd() returns a path with no symbolic-link components (https://pubs.opengroup.org/onlinepubs/9799919799/functions/getcwd.html), and macOS tmpdir is /var -> /private/var, which the temp-repo test hits."
+    },
+    {
+      "file": "test/unit/tier-pick.test.mjs",
+      "text": "with it, a nested node --test skips its files",
+      "why": "Node test-runner rule, reproduced on Node v26.11.1: NODE_TEST_CONTEXT=child node --test a.test.mjs warns 'run() is being called recursively within a test file. skipping running files.' and exits 0 (lib/internal/test_runner/runner.js)."
+    }
+  ]
+}
