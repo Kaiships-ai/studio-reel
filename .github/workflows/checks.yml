@@ -41,6 +41,9 @@ jobs:
         run: node tools/typecheck/run.mjs
       - name: Lint core/, kit/, release/, test/ and the stick-man engine (oxlint), every added comment (comments.mjs) and the slop score ratchet (dev-only in tools/lint)
         run: node tools/lint/run.mjs
+      - name: 'Mutant gate: every mutant on a changed line of a check (gates, stations, tools/lint, tools/run, release, test/tier.mjs) makes a test fail'
+        if: github.event_name == 'pull_request'
+        run: node tools/run/mutantgate.mjs --base "origin/${{ github.base_ref }}" --jobs 4
       - name: pack-guard (a stick-man pack change never edits styles/stick-man)
         if: github.event_name == 'pull_request'
         run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" | node release/pack-guard.mjs

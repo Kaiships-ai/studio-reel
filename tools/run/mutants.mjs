@@ -131,12 +131,13 @@ function runTest(cwd, file, secs, cov = null) {
 
 // V8 block coverage of the gates one test file ran, in every process it started (a spawned gate CLI included):
 // { [gate path]: [ranges of one process, ...] }. An offset runs when the innermost range around it counted > 0.
-function coverageOf(dir, copy, gatesDir) {
-  const prefix = pathToFileURL(join(realpathSync(copy), gatesDir)).href + '/', by = {};   // modules load by their real path
+function coverageOf(dir, copy, wanted) {
+  const prefix = pathToFileURL(realpathSync(copy)).href + '/', by = {};   // modules load by their real path
   for (const f of existsSync(dir) ? readdirSync(dir) : []) {
     for (const s of JSON.parse(readFileSync(join(dir, f), 'utf8')).result) {
-      if (!s.url.startsWith(prefix)) continue;
-      (by[`${gatesDir}/${s.url.slice(prefix.length)}`] ??= []).push(s.functions.flatMap(fn => fn.ranges));
+      const rel = s.url.startsWith(prefix) ? decodeURIComponent(s.url.slice(prefix.length)) : null;
+      if (!wanted.has(rel)) continue;
+      (by[rel] ??= []).push(s.functions.flatMap(fn => fn.ranges));
     }
   }
   return by;
@@ -193,13 +194,14 @@ export const OUTCOMES = ['killed', 'survived', 'no-coverage', 'timeout', 'flaky'
  * (a test ran out of time: load or an endless loop, not proof the mutant is caught, so never scored) and flaky (a test
  * failed once and passed on the re-run: not scored either). A confirmed kill wins over flaky, flaky over timeout, timeout over survived.
  */
-export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
+export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, files = null, keep = () => true, jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
   root = resolve(root);
   const all = walk(root);
-  const gates = readdirSync(join(root, gatesDir)).filter(f => f.endsWith('.mjs')).sort()
+  const gates = files ? [...files].sort() : readdirSync(join(root, gatesDir)).filter(f => f.endsWith('.mjs')).sort()
     .map(f => `${gatesDir}/${f}`).filter(g => !only || only.includes(basename(g, '.mjs')));
+  const wanted = new Set(gates);
   const src = Object.fromEntries(gates.map(g => [g, readFileSync(join(root, g), 'utf8')]));
-  const sites = Object.fromEntries(gates.map(g => { try { return [g, mutantsOf(src[g])]; } catch (e) { log(`${g}: does not parse (${e.message})`); return [g, null]; } }));
+  const sites = Object.fromEntries(gates.map(g => { try { return [g, mutantsOf(src[g]).filter(m => keep(g, m))]; } catch (e) { log(`${g}: does not parse (${e.message})`); return [g, null]; } }));
   const chosen = sample ? pick(Object.fromEntries(gates.map(g => [g, sites[g]?.length ?? 0])), sample, seed) : null;
   mkdirSync(join(out, 'gates'), { recursive: true });
   const covDir = mkdtempSync(join(tmpdir(), 'mutants-cov-'));
@@ -217,7 +219,7 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
         for (const f of tests) {
           if (!baselines.has(f)) {
             const cov = join(covDir, f.replace(/\W/g, '_'));
-            baselines.set(f, runTest(copy, f, maxTestSecs, cov).then(b => baseline({ ...b, cover: coverageOf(cov, copy, gatesDir) })));
+            baselines.set(f, runTest(copy, f, maxTestSecs, cov).then(b => baseline({ ...b, cover: coverageOf(cov, copy, wanted) })));
           }
           const b = await baselines.get(f);
           r.tests.push({ file: f, baseline: b.state, skipped: b.skipped, secs: +b.secs.toFixed(1), cover: b.cover[gate] });
@@ -254,7 +256,7 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
       for (const o of OUTCOMES) r[o] = r.mutants.filter(m => m.outcome === o).length;
       r.state = !list ? 'unparsed' : !list.length ? 'no sites' : !tests.length ? 'no tests' : !used.length ? 'no passing tests' : 'ran';
       r.secs = +((Date.now() - t0) / 1000).toFixed(1);
-      writeFileSync(join(out, 'gates', `${basename(gate, '.mjs')}.json`), JSON.stringify(r, null, 1));
+      writeFileSync(join(out, 'gates', `${files ? gate.replace(/\.mjs$/, '').replace(/\W/g, '_') : basename(gate, '.mjs')}.json`), JSON.stringify(r, null, 1));
       reports.push(r);
       log(`${r.state === 'ran' ? '✓' : '·'} ${basename(gate)} ${r.state}: ${OUTCOMES.map(o => `${r[o]} ${o}`).join(', ')} (${r.secs} s)`);
     }
