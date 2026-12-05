@@ -34,6 +34,13 @@
   "secs": 11.3,
   "guards": "always"
  },
+ "test/unit/mutants.test.mjs": {
+  "secs": 11.7,
+  "guards": [
+   "test/unit/mutants.test.mjs",
+   "tools/run"
+  ]
+ },
  "test/unit/projob-pueue.test.mjs": {
   "secs": 0.2,
   "guards": [
