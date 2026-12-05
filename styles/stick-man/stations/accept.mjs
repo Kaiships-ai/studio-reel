@@ -232,7 +232,7 @@ function keep(V, { spec, specFile, asset, frame, dfr, doctor, requests, refs, co
   const vf = path.join(dir, 'verdict.json'), pf = o.pantry || ADDED;
   const got = fs.existsSync(pf) ? readRecord(pf, v => Array.isArray(v?.items) || 'no items list') : { ok: true, value: { about: 'Assets that passed stations/accept.mjs; breakdown.mjs reads them as the pantry. Rows are only added.', items: [] } };
   if (!got.ok) return { id, kept: rel(vf), pantry: `not added: ${got.why}` };
-  const P = got.value;
+  const P = { ...got.value, items: got.value.items.filter(i => i && typeof i === 'object') };
   if (!P.items.some(i => i.id === id)) {
     P.items.push({ id, name: spec.name, cat: spec.cat, era: spec.era, accepted: rel(vf), sha256: sha256(vf), file: readRecord(vf, 'object').value?.asset?.file ?? null, import: 'pending' });
     fs.writeFileSync(pf, JSON.stringify(P, null, 1) + '\n');

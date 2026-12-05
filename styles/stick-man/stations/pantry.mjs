@@ -79,7 +79,7 @@ export function passed(a, store = STORE, built = {}) {
     if (S.budget && !(G.tris <= S.budget.tris && G.bytes <= S.budget.fileKB * 1024)) return null;
   } else if (V.asset.built) {
     // a code-built prop: the kit builds it again now, and its drawn geometry must be the one accepted (accept.mjs builtAsset)
-    const K = readRecord(af).value; if (K === undefined) return null;
+    const K = readRecord(af).value; if (!K) return null;
     const B = Object.hasOwn(built, V.asset.built) ? built[V.asset.built] : null;
     if (!B || B.error || B.outside || K.built !== V.asset.built || B.G.geometry !== K.geometry) return null;
     const H = S.acceptance.height?.pass, cm = B.G.height * 100;

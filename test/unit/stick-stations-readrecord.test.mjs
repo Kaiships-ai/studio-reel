@@ -12,7 +12,7 @@ const { passed, loadPantry } = await import('../../styles/stick-man/stations/pan
 const { loadRecords, verdict } = await import('../../styles/stick-man/stations/shotcheck.mjs');
 const { breakdown } = await import('../../styles/stick-man/stations/breakdown.mjs');
 const { readPlace, placeRows } = await import('../../styles/stick-man/stations/places.mjs');
-const { setup } = await import('./stick-stations-fixture.mjs');
+const { setup, sha } = await import('./stick-stations-fixture.mjs');
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'readrecord-'));
@@ -124,7 +124,9 @@ test('the allow-list only shrinks against the base branch: a raised count or a n
   const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8', env: noGitEnv() });
   const mb = git('merge-base', base, 'HEAD');
   if (mb.status !== 0) { if (process.env.CI) assert.fail(`cannot read ${base} on CI: ${mb.stderr}`); t.skip(`no ${base} here`); return; }
-  const shown = git('show', `${mb.stdout.trim()}:${ALLOW}`), before = shown.status === 0 ? JSON.parse(shown.stdout) : null;
+  const at = mb.stdout.trim(), there = git('cat-file', '-e', `${at}:${ALLOW}`).status === 0, shown = there ? git('show', `${at}:${ALLOW}`) : null;
+  if (there && shown.status !== 0) assert.fail(`${ALLOW} is on ${base} but cannot be read: ${shown.stderr}`);
+  const before = there ? JSON.parse(shown.stdout) : null;
   const allow = JSON.parse(fs.readFileSync(path.join(ROOT, ALLOW), 'utf8'));
   assert.deepEqual(growFaults(before, allow), []);
   const [f] = Object.keys(allow), raised = growFaults(allow, { ...allow, [f]: allow[f] + 1 }), joined = growFaults(allow, { ...allow, 'styles/stick-man/stations/new.mjs': 1 });
@@ -158,4 +160,38 @@ test('review 1 mutants: valueOr keeps a real null; a garbage doctor.json fails t
     const c = (await R(S)).checks.find(x => x.name === 'dailies');
     assert.equal(c.state, 'FAIL', bad); assert.match(c.value, /assetdoctor unreadable/, bad);
   }
+});
+
+test('review 2: a malformed pantry.json is never overwritten; a good one gets the row; null rows are skipped', async () => {
+  for (const bad of ['oops', '', 'null', '{"items":"x"}']) {
+    const S = setup(); fs.writeFileSync(S.pantry, bad);
+    const V = await R(S);
+    assert.equal(V.state, 'PASS', bad); assert.match(V.pantry, /not added/, bad);
+    assert.equal(fs.readFileSync(S.pantry, 'utf8'), bad, `${bad}: the file is unchanged`);
+  }
+  const S = setup(), V = await R(S);
+  assert.equal(V.pantry, undefined); assert.equal(JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0].id, V.id);
+  const N = setup(); fs.writeFileSync(N.pantry, '{"items":[null,5]}');
+  const W = await R(N); assert.equal(W.state, 'PASS');
+  assert.deepEqual(JSON.parse(fs.readFileSync(N.pantry, 'utf8')).items.map(i => i.id), [W.id]);
+});
+
+test('review 2: a kept spec copy whose bytes match but read as null or garbage never counts and never throws', async () => {
+  for (const bad of ['null', 'oops', '[1]']) {
+    const S = setup(), V = await R(S); assert.equal(V.state, 'PASS');
+    const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted);
+    const K = JSON.parse(fs.readFileSync(vf, 'utf8')), sf = path.resolve(ROOT, K.specCopy.file);
+    assert.ok(passed(row, S.store), 'counts before the edit');
+    fs.writeFileSync(sf, bad); K.specCopy.sha256 = sha(sf); fs.writeFileSync(vf, JSON.stringify(K)); row.sha256 = sha(vf);
+    let r; assert.doesNotThrow(() => { r = passed(row, S.store); }, bad); assert.equal(r, null, bad);
+  }
+});
+
+test('review 2: a code-built asset file that reads as JSON null never counts and never throws', async () => {
+  const S = setup(), V = await R(S); assert.equal(V.state, 'PASS');
+  const row = JSON.parse(fs.readFileSync(S.pantry, 'utf8')).items[0], vf = path.resolve(ROOT, row.accepted), K = JSON.parse(fs.readFileSync(vf, 'utf8'));
+  const af = path.join(path.dirname(vf), 'asset/x.built.json'); fs.writeFileSync(af, 'null');
+  K.asset = { file: path.relative(ROOT, af), sha256: sha(af), built: 'place/x' }; K.checks.find(c => c.name === 'licence').value.sha256 = sha(af); fs.writeFileSync(vf, JSON.stringify(K));
+  const r2 = { ...row, file: K.asset.file, sha256: sha(vf) }, built = { 'place/x': { G: { geometry: 'g', height: 1, size: [1, 1, 1], tris: 1 } } };
+  let r; assert.doesNotThrow(() => { r = passed(r2, S.store, built); }); assert.equal(r, null);
 });
