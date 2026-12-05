@@ -31,3 +31,8 @@ export function scanFaults(root, allow) {
   }
   return faults;
 }
+
+export function growFaults(base, allow) {
+  if (!base) return [];
+  return Object.entries(allow).filter(([f, n]) => n > (base[f] || 0)).map(([f, n]) => `${f}: ${ALLOW} allows ${n} raw reads, the base branch ${base[f] || 0}. The list only shrinks: read the input with readRecord, readLines or parseRecord from ${READER}.`);
+}

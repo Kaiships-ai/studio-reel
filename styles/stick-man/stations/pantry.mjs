@@ -7,7 +7,7 @@
 // Station 5 adds to it: stations/pantry.json holds every asset that passed accept.mjs (the pantry only grows).
 import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { KIT, HERE, ROOT, readJson, words, core, sha256, imageSize } from './lib.mjs'; import { readRecord } from '../tools/gates/lib/readrecord.mjs';
+import { KIT, HERE, ROOT, words, core, sha256, imageSize } from './lib.mjs'; import { readRecord } from '../tools/gates/lib/readrecord.mjs';
 import { readGltf, builtAsset, CLOSE } from './accept.mjs';
 import { requestFaults } from './places.mjs';
 import os from 'node:os';
@@ -153,7 +153,7 @@ export function storeKept(base, { cwd = ROOT, dir = path.relative(ROOT, path.joi
   }
   return out;
 }
-export async function loadPantry({ added = ADDED, compat = readJson(path.join(KIT, 'kit/compat.json')).rows } = {}) {
+export async function loadPantry({ added = ADDED, compat = readRecord(path.join(KIT, 'kit/compat.json'), v => Array.isArray(v?.rows) || 'no rows list').value?.rows ?? [] } = {}) {
   // the catalog builds code props with a canvas; a canvas that draws nothing is enough to list them
   const ctx = new Proxy({}, { get: (_, k) => k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
   globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
@@ -161,7 +161,7 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   const rows = [];
   for (const p of catalog()) {
     const [place, s] = p.name.split('/');
-    const nm = p.source === 'glb' ? readJson(path.join(KIT, 'assets/props/manifest.json')).props[s]?.name || s : s;
+    const nm = p.source === 'glb' ? readRecord(path.join(KIT, 'assets/props/manifest.json'), 'object').value?.props?.[s]?.name || s : s;
     rows.push({ id: p.name, cat: 'prop', name: p.name, words: [...new Set([...words(s), ...words(nm)])], forms: [words(s), words(nm)], era: ERA_ANY.has(p.name) ? 'any' : PLACE_ERA[place] || 'modern',
       accepted: 'test/unit/stick-props-catalog.test.mjs', place, size: p.size, from: 'kit/props/catalog.js' });
   }
@@ -193,7 +193,7 @@ export async function loadPantry({ added = ADDED, compat = readJson(path.join(KI
   if (cast.includes('export function contactTex')) rows.push({ id: 'look/contact', cat: 'look', name: 'contact shadow blob', words: words('contact shadow'), era: 'any', accepted: null, from: 'engine/cast.js contactTex' });
   if (look.includes('castShadow = true')) rows.push({ id: 'light/sun', cat: 'light', name: 'key light with shadow', words: words('key fill sun moon moonlight daylight backlight rim top front light'), era: 'any', accepted: 'engine/look.js', from: 'engine/look.js sun' });
   // station 5: every asset accept.mjs passed
-  const items = fs.existsSync(added) ? readJson(added).items : [], built = await builtMeasures(items);
+  const items = readRecord(added, v => Array.isArray(v?.items) || 'no items list').value?.items.filter(i => i && typeof i === 'object') ?? [], built = await builtMeasures(items);
   for (const a of items) { const r = passed(a, path.join(path.dirname(added), 'accepted'), built); if (r && !rows.some(x => x.id === r.id)) rows.push({ ...r, from: path.relative(KIT, added) }); }
   return rows;
 }

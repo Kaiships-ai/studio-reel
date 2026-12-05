@@ -2,14 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createHash } from 'node:crypto';
 import { readRecord, readLines, parseRecord, valueOr } from '../../styles/stick-man/tools/gates/lib/readrecord.mjs';
-import { scanFaults, rawReads, ALLOW, READER } from './stick-stations-readrecord-scan.mjs';
+import { scanFaults, rawReads, growFaults, ALLOW, READER } from './stick-stations-readrecord-scan.mjs';
+import { spawnSync } from 'node:child_process';
+const { noGitEnv } = await import('../../tools/run/git-env.mjs');
 import { evaluate } from '../../styles/stick-man/tools/gates/lib/gate.mjs';
 import handgrip, { handgrip as gripRun } from '../../styles/stick-man/tools/gates/handgrip.mjs';
 const { accept: acceptAt } = await import('../../styles/stick-man/stations/accept.mjs');
-const { passed } = await import('../../styles/stick-man/stations/pantry.mjs');
+const { passed, loadPantry } = await import('../../styles/stick-man/stations/pantry.mjs');
 const { loadRecords, verdict } = await import('../../styles/stick-man/stations/shotcheck.mjs');
 const { breakdown } = await import('../../styles/stick-man/stations/breakdown.mjs');
-const { readPlace } = await import('../../styles/stick-man/stations/places.mjs');
+const { readPlace, placeRows } = await import('../../styles/stick-man/stations/places.mjs');
 const { setup } = await import('./stick-stations-fixture.mjs');
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -115,4 +117,45 @@ test('the scan, control: a raw parse added to a station fails naming the reader;
   const [f] = Object.keys(allow);
   assert.match(scanFaults(d, { [f]: allow[f] }).join('\n'), /lower it \(it only shrinks\)/);
   fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('the allow-list only shrinks against the base branch: a raised count or a new file fails', (t) => {
+  const base = process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main';
+  const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8', env: noGitEnv() });
+  const mb = git('merge-base', base, 'HEAD');
+  if (mb.status !== 0) { if (process.env.CI) assert.fail(`cannot read ${base} on CI: ${mb.stderr}`); t.skip(`no ${base} here`); return; }
+  const shown = git('show', `${mb.stdout.trim()}:${ALLOW}`), before = shown.status === 0 ? JSON.parse(shown.stdout) : null;
+  const allow = JSON.parse(fs.readFileSync(path.join(ROOT, ALLOW), 'utf8'));
+  assert.deepEqual(growFaults(before, allow), []);
+  const [f] = Object.keys(allow), raised = growFaults(allow, { ...allow, [f]: allow[f] + 1 }), joined = growFaults(allow, { ...allow, 'styles/stick-man/stations/new.mjs': 1 });
+  assert.equal(raised.length, 1); assert.match(raised[0], /the base branch \d+\. The list only shrinks: .*readrecord\.mjs/);
+  assert.equal(joined.length, 1); assert.match(joined[0], /new\.mjs: .* the base branch 0/);
+  console.log(`grow control: ${raised[0]}`);
+  assert.deepEqual(growFaults(allow, { ...allow, [f]: allow[f] - 1 }), [], 'a lower count passes');
+});
+
+test('review 1: a malformed pantry, licence, compat or requests file in the migrated stations never throws', async () => {
+  const d = tmp();
+  for (const bad of ['oops', '', 'null', '{"items":"x"}', '{"items":[null,5]}']) {
+    const added = write(d, 'pantry.json', bad);
+    await assert.doesNotReject(() => loadPantry({ added, compat: [] }), bad);
+    assert.doesNotThrow(() => placeRows(added), bad);
+  }
+  const S = setup();
+  for (const bad of ['oops', '', 'null', '{"items":"x"}']) {
+    fs.writeFileSync(path.join(S.d, 'cc0/LICENSES.json'), bad);
+    const V = await R(S); assert.notEqual(V.state, 'PASS', bad); assert.equal(V.checks.find(c => c.name === 'licence')?.state === 'PASS', false, bad);
+  }
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('review 1 mutants: valueOr keeps a real null; a garbage doctor.json fails the dailies, never skips assetdoctor', async () => {
+  assert.equal(valueOr({ ok: true, value: null }, 7), null);
+  assert.equal(valueOr({ ok: true, value: 0 }, 7), 0);
+  const S = setup(), D = path.join(path.dirname(path.dirname(S.sf)), 'dailies');
+  for (const bad of ['oops', '', 'null', '[1]']) {
+    fs.writeFileSync(path.join(D, 'doctor.json'), bad);
+    const c = (await R(S)).checks.find(x => x.name === 'dailies');
+    assert.equal(c.state, 'FAIL', bad); assert.match(c.value, /assetdoctor unreadable/, bad);
+  }
 });
