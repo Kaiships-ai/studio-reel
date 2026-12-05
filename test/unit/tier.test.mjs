@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST, GUARDS, HEAVY, SPEED, budget, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
+import { FAST, GUARDS, HEAVY, SPEED, budget, cheapPicks, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
 
 const tracked = { files: new Set(['kit.manifest', 'kit/env.mjs', 'styles/stick-man/kit/compat.json', 'test/unit/a.test.mjs']), dirs: new Set(['.', 'kit', 'styles', 'styles/stick-man', 'styles/stick-man/kit', 'test', 'test/unit']) };
 const R = '/repo';
@@ -154,4 +154,9 @@ test('a slash-only ignore (/films/) matches a root path whose folder does not ex
     const tracked = trackedSets(dir);
     assert.equal(guardOf(`r ${dir}/films`, dir, tracked), null, 'films missing on disk still guards nothing');
   } finally { rmSync(dir, { recursive: true, force: true }); Object.assign(process.env, hookEnv); }
+});
+
+test('before a push only the picked heavy files up to the time cap are traced; a file with no entry or "always" is left to the heavy legs', () => {
+  const guards = { a: { secs: 3, guards: ['kit'] }, b: { secs: 69, guards: ['kit'] }, c: { secs: 20, guards: 'always' } };
+  assert.deepEqual(cheapPicks([{ file: 'a' }, { file: 'b' }, { file: 'c' }, { file: 'new' }], guards, 20), ['a']);
 });

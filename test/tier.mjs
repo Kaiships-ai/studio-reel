@@ -18,6 +18,7 @@ import { noGitEnv } from '../tools/run/git-env.mjs';
 export const FAST = { fileSecs: 15, wallSecs: 120 };
 export const SPEED = { refMs: 190, min: 1, max: 1.6 };
 export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4 };   // a leg's test wall stays well under the job's 10 min cap (Linux 28/11: 166-310 s)
+export const STALE_SECS = 20;
 export const MARK = /^\/\/ tier: heavy$/m;
 export const GUARDS = 'test/heavy.json';
 // A change to any of these runs every heavy file: the tier machinery itself, or what every test loads.
@@ -120,10 +121,10 @@ export function budget(results, { fileSecs, wallSecs }, wall, tier) {
 }
 
 /** Each file in its own `node --test` child, `jobs` at a time. */
-export function runFiles(files, { jobs, root = ROOT, trace = null, onDone = () => {} }) {
+export function runFiles(files, { jobs, root = ROOT, trace = null, extraEnv = {}, onDone = () => {} }) {
   const results = [], queue = [...files]; let n = 0;
   const one = f => new Promise(done => {
-    const t = Date.now(), env = noGitEnv();
+    const t = Date.now(), env = { ...noGitEnv(), ...extraEnv };
     if (trace) Object.assign(env, { TIER_TRACE: join(trace, `${n++}-${f.replace(/\W/g, '_')}.trace`), NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --import=${TRACE}`.trim() });
     const p = spawn(process.execPath, ['--test', f], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
@@ -206,6 +207,32 @@ async function heavy(argv, root) {
   return failed.length || stale.length || over.length ? 1 : 0;
 }
 
+export function cheapPicks(picks, guards, maxSecs) {
+  return picks.map(p => p.file).filter(f => guards[f] && guards[f].guards !== 'always' && guards[f].secs <= maxSecs);
+}
+
+async function stale(argv, root) {
+  const base = arg(argv, '--base'), maxSecs = Number(arg(argv, '--max-secs')) || STALE_SECS, guards = readGuards(root);
+  const changed = base && changedSince(base, root);
+  if (!changed) { console.log(`no usable base "${base}": guards check skipped (the heavy legs run it)`); return 0; }
+  const files = cheapPicks(select({ heavy: tiers(root).heavy, guards, changed }), guards, maxSecs);
+  if (!files.length) return 0;
+  const dir = mkdtempSync(join(tmpdir(), 'tier-')), tracked = trackedSets(root);
+  const results = await runFiles(files, { jobs: 2, root, trace: dir, extraEnv: { PLAYWRIGHT_BROWSERS_PATH: join(dir, 'no-browser') } });
+  const next = {};
+  for (const r of results.filter(r => !r.code)) {
+    const add = uncovered(guardsOf(readTrace(r.trace).filter(l => l[0] !== 'o'), root, tracked), guards[r.file].guards);
+    if (add.length) next[r.file] = { secs: Math.round(r.secs * 10) / 10, guards: [...guards[r.file].guards, ...add].sort() };
+  }
+  rmSync(dir, { recursive: true, force: true });
+  if (!Object.keys(next).length) return 0;
+  const all = { ...guards, ...next };
+  writeFileSync(join(root, GUARDS), `${JSON.stringify(Object.fromEntries(Object.keys(all).sort().map(k => [k, all[k]])), null, 1)}\n`);
+  for (const [f, g] of Object.entries(next)) console.log(`✗ ${f} read outside its guards in ${GUARDS}: ${g.guards.filter(x => !guards[f].guards.includes(x)).join(', ')}.`);
+  console.log(`${GUARDS} is rewritten with what they read: commit it (git add ${GUARDS} && git commit) and push again.`);
+  return 1;
+}
+
 const readTrace = f => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean) : [];
 
 async function writeGuards(argv, root) {
@@ -229,6 +256,7 @@ export async function main(argv = process.argv.slice(2), root = ROOT) {
   if (cmd === 'fast') return fast(root);
   if (cmd === 'heavy') return heavy(argv, root);
   if (cmd === 'plan') return heavy(['--shard', '1/1', '--dry-run', ...argv], root);
+  if (cmd === 'stale') return stale(argv.slice(1), root);
   if (cmd === 'guards') return writeGuards(argv.slice(1), root);
   console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 9).join('\n').replace(/^\/\/ ?/gm, ''));
   return cmd ? 1 : 0;
