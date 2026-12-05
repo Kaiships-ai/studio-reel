@@ -1,0 +1,18 @@
+{
+ "comments": "f2a2f9ec5c74b8de",
+ "by": "pstack:comment-sicko",
+ "session": "comment-sicko-0a850acd0045fff0-agent-proof-heavy",
+ "findings": [],
+ "keep": [
+  {
+   "file": "test/tier.mjs",
+   "text": "gh run view <id> --log | node test/tier.mjs times   each heavy file's seconds on that run's CI legs (`ci`), which the legs pack by",
+   "why": "Program output: main() prints file lines 2-10 as CLI help via slice(1, 10) (tier.mjs:425); the only usage line for the times subcommand."
+  },
+  {
+   "file": "test/tier.mjs",
+   "text": "`*.js` (from `git ls-files -- '*.js'`) is git's pathspec glob, whose `*` also matches `/`: every path with that ending.",
+   "why": "Git protocol rule, confirmed: gitglossary pathspec - without :(glob) magic the pattern is matched by fnmatch(3) without FNM_PATHNAME, so * crosses directory separators (https://git-scm.com/docs/gitglossary, \"pathspec\"). covers() depends on it."
+  }
+ ]
+}
