@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST, GUARDS, jobsFor, HEAVY, SPEED, budget, traceable, FIX, notTraced, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, legTimes, pack, select, tierOf, tiers, trackedSets, uncovered, weights } from '../tier.mjs';
+import { FAST, GUARDS, jobsFor, HEAVY, SPEED, budget, traceable, FIX, notTraced, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, legTimes, pack, skipped, select, tierOf, tiers, trackedSets, uncovered, weights } from '../tier.mjs';
 
 const tracked = { files: new Set(['kit.manifest', 'kit/env.mjs', 'styles/stick-man/kit/compat.json', 'test/unit/a.test.mjs']), dirs: new Set(['.', 'kit', 'styles', 'styles/stick-man', 'styles/stick-man/kit', 'test', 'test/unit']) };
 const R = '/repo';
@@ -195,4 +195,11 @@ test('off CI the unit tiers run 4 jobs, capped at the machine cores; on CI one c
   assert.equal(jobsFor({}), Math.min(4, availableParallelism()));
   assert.equal(jobsFor({ CI: '1' }), Math.max(1, availableParallelism() - 1));
   if (availableParallelism() >= 4) assert.equal(jobsFor({}), 4);
+});
+
+test('skipped: the skip count of a node --test run, spec or tap; 0 when none ran or none skipped', () => {
+  assert.equal(skipped('ℹ tests 3\nℹ pass 2\nℹ skipped 1\nℹ todo 0\n'), 1);
+  assert.equal(skipped('# tests 2\n# skipped 2\n'), 2);
+  assert.equal(skipped('ℹ skipped 0\n'), 0);
+  assert.equal(skipped(''), 0);
 });

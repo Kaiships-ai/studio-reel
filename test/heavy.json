@@ -1,6 +1,6 @@
 {
  "test/unit/assetdoctor-catalog.test.mjs": {
-  "secs": 40.7,
+  "secs": 32.1,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/props",
@@ -68,7 +68,7 @@
   "ci": 40
  },
  "test/unit/look-check-run.test.mjs": {
-  "secs": 25.2,
+  "secs": 18.2,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -330,7 +330,7 @@
   "ci": 110.2
  },
  "test/unit/mutantgate.test.mjs": {
-  "secs": 30.1,
+  "secs": 21.3,
   "guards": [
    "test/unit/mutantgate.test.mjs",
    "tools/run/git-env.mjs",
@@ -340,7 +340,7 @@
   "ci": 6.9
  },
  "test/unit/mutants.test.mjs": {
-  "secs": 27.6,
+  "secs": 19.2,
   "guards": [
    "test/unit/mutants.test.mjs",
    "tools/run/git-env.mjs",
@@ -349,31 +349,27 @@
   "ci": 9.3
  },
  "test/unit/projob-pueue.test.mjs": {
-  "secs": 0.3,
-  "guards": [
-   "kit/env.mjs",
-   "test/unit/projob-pueue.test.mjs",
-   "tools/run/git-env.mjs"
-  ],
+  "secs": 0.2,
+  "guards": "always",
   "ci": 0.2
  },
  "test/unit/refbench.test.mjs": {
-  "secs": 109.6,
+  "secs": 77.6,
   "guards": "always",
   "ci": 0.2
  },
  "test/unit/sound-fit.test.mjs": {
-  "secs": 18.6,
+  "secs": 16.2,
   "guards": "always",
   "ci": 0.2
  },
  "test/unit/sound-lib.test.mjs": {
-  "secs": 33.1,
+  "secs": 27.1,
   "guards": "always",
   "ci": 0.1
  },
  "test/unit/stick-acting-rig.test.mjs": {
-  "secs": 29.5,
+  "secs": 23.2,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -608,7 +604,7 @@
   "ci": 39.4
  },
  "test/unit/stick-bench-sliders.test.mjs": {
-  "secs": 5.5,
+  "secs": 4.1,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -840,7 +836,7 @@
   "ci": 10.4
  },
  "test/unit/stick-bible-check.test.mjs": {
-  "secs": 6.5,
+  "secs": 10.1,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -1068,7 +1064,7 @@
   "ci": 15
  },
  "test/unit/stick-bible.test.mjs": {
-  "secs": 9,
+  "secs": 6.8,
   "guards": [
    ".claude/skills/animation-camera-pass/SKILL.md",
    "kit/env.mjs",
@@ -1293,7 +1289,7 @@
   "ci": 20
  },
  "test/unit/stick-bodies-age.test.mjs": {
-  "secs": 39.2,
+  "secs": 16.1,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -1523,7 +1519,7 @@
   "ci": 34.7
  },
  "test/unit/stick-bodies-reads.test.mjs": {
-  "secs": 60.7,
+  "secs": 23.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -1754,7 +1750,7 @@
   "ci": 44
  },
  "test/unit/stick-catalog-order.test.mjs": {
-  "secs": 12.7,
+  "secs": 5.4,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -2004,7 +2000,7 @@
   "ci": 22.5
  },
  "test/unit/stick-cloth.test.mjs": {
-  "secs": 30.9,
+  "secs": 9.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -2235,7 +2231,7 @@
   "ci": 22.3
  },
  "test/unit/stick-codescore.test.mjs": {
-  "secs": 18.3,
+  "secs": 7.1,
   "guards": [
    "*.html",
    "*.js",
@@ -2248,7 +2244,7 @@
   "ci": 15.3
  },
  "test/unit/stick-colourgate.test.mjs": {
-  "secs": 13.7,
+  "secs": 9.2,
   "guards": [
    ".claude/skills/make-reel-stick-man/templates/colour-script.json",
    "kit/env.mjs",
@@ -2270,7 +2266,7 @@
   "ci": 0.2
  },
  "test/unit/stick-curls-cache.test.mjs": {
-  "secs": 9.7,
+  "secs": 6.2,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -2502,7 +2498,7 @@
   "ci": 12.2
  },
  "test/unit/stick-drape-cache.test.mjs": {
-  "secs": 14.8,
+  "secs": 13.6,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -2735,7 +2731,7 @@
   "ci": 25.3
  },
  "test/unit/stick-figure-apply.test.mjs": {
-  "secs": 6.1,
+  "secs": 5.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -2967,7 +2963,7 @@
   "ci": 11
  },
  "test/unit/stick-figure-faults.test.mjs": {
-  "secs": 7.2,
+  "secs": 6.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -3200,17 +3196,17 @@
   "ci": 8.6
  },
  "test/unit/stick-fits-films.test.mjs": {
-  "secs": 49.3,
+  "secs": 36.9,
   "guards": "always",
   "ci": 55.6
  },
  "test/unit/stick-fits-tables.test.mjs": {
-  "secs": 44.4,
+  "secs": 33.1,
   "guards": "always",
   "ci": 49.1
  },
  "test/unit/stick-fits.test.mjs": {
-  "secs": 39,
+  "secs": 26.4,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -3474,20 +3470,17 @@
   "ci": 35.9
  },
  "test/unit/stick-floorgate.test.mjs": {
-  "secs": 13.7,
+  "secs": 12.5,
   "guards": "always",
   "ci": 0.3
  },
  "test/unit/stick-fx-nan.test.mjs": {
-  "secs": 0.7,
-  "guards": [
-   "styles/stick-man/tools/render/pageserver.mjs",
-   "test/unit/stick-fx-nan.test.mjs"
-  ],
+  "secs": 0.6,
+  "guards": "always",
   "ci": 0.7
  },
  "test/unit/stick-hair-body-restamp.test.mjs": {
-  "secs": 18,
+  "secs": 15.8,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -3723,7 +3716,7 @@
   "ci": 24.5
  },
  "test/unit/stick-hair-body-stamp.test.mjs": {
-  "secs": 79.5,
+  "secs": 77.5,
   "guards": [
    "kit",
    "package.json",
@@ -3733,7 +3726,7 @@
   "ci": 147
  },
  "test/unit/stick-hair-body.test.mjs": {
-  "secs": 63.5,
+  "secs": 61.3,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -3977,7 +3970,7 @@
   "ci": 104.4
  },
  "test/unit/stick-hair-face.test.mjs": {
-  "secs": 13.4,
+  "secs": 11.9,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -4210,7 +4203,7 @@
   "ci": 23.2
  },
  "test/unit/stick-hair-seam.test.mjs": {
-  "secs": 67.1,
+  "secs": 66.2,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -4444,7 +4437,7 @@
   "ci": 56
  },
  "test/unit/stick-hair-trip-afro.test.mjs": {
-  "secs": 110.9,
+  "secs": 85.6,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -4680,7 +4673,7 @@
   "ci": 124
  },
  "test/unit/stick-hair-trip-ponytail.test.mjs": {
-  "secs": 128.7,
+  "secs": 89.9,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -4916,7 +4909,7 @@
   "ci": 126
  },
  "test/unit/stick-hair-trip-side.test.mjs": {
-  "secs": 126.8,
+  "secs": 88,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -5152,7 +5145,7 @@
   "ci": 123.1
  },
  "test/unit/stick-handprops.test.mjs": {
-  "secs": 18.3,
+  "secs": 8,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -5394,7 +5387,7 @@
   "ci": 22.2
  },
  "test/unit/stick-kituse.test.mjs": {
-  "secs": 31.9,
+  "secs": 27.6,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/bench",
@@ -5592,7 +5585,7 @@
   "ci": 49.5
  },
  "test/unit/stick-look-golden.test.mjs": {
-  "secs": 27.6,
+  "secs": 23.2,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -5851,7 +5844,7 @@
   "ci": 78
  },
  "test/unit/stick-look-roundtrip.test.mjs": {
-  "secs": 28.1,
+  "secs": 17.9,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -6110,7 +6103,7 @@
   "ci": 41.1
  },
  "test/unit/stick-look-swap.test.mjs": {
-  "secs": 40.6,
+  "secs": 32.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -6342,7 +6335,7 @@
   "ci": 128
  },
  "test/unit/stick-motionlib-bodies.test.mjs": {
-  "secs": 98.8,
+  "secs": 69.2,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -6560,7 +6553,7 @@
   "ci": 159.9
  },
  "test/unit/stick-motionlib-library.test.mjs": {
-  "secs": 63.9,
+  "secs": 43.1,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -6704,7 +6697,7 @@
   "ci": 114
  },
  "test/unit/stick-motionlib.test.mjs": {
-  "secs": 80.6,
+  "secs": 50.1,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -6849,7 +6842,7 @@
   "ci": 190.6
  },
  "test/unit/stick-outfit-film.test.mjs": {
-  "secs": 5,
+  "secs": 4.4,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -7105,7 +7098,7 @@
   "ci": 9.9
  },
  "test/unit/stick-outfit-trunk.test.mjs": {
-  "secs": 9.7,
+  "secs": 8.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -7404,7 +7397,7 @@
   "ci": 11.6
  },
  "test/unit/stick-parts-contract.test.mjs": {
-  "secs": 48.7,
+  "secs": 45.6,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -7635,7 +7628,7 @@
   "ci": 110.8
  },
  "test/unit/stick-props-catalog.test.mjs": {
-  "secs": 8,
+  "secs": 7.1,
   "guards": [
    "styles/stick-man/assets/props",
    "styles/stick-man/docs/PROPS.md",
@@ -7692,7 +7685,7 @@
   "ci": 15.6
  },
  "test/unit/stick-props-kit.test.mjs": {
-  "secs": 38.9,
+  "secs": 40.7,
   "guards": [
    "styles/stick-man/assets/props/arena/concert-stage.glb",
    "styles/stick-man/assets/props/arena/mic.glb",
@@ -7862,7 +7855,7 @@
   "ci": 60.1
  },
  "test/unit/stick-propswap.test.mjs": {
-  "secs": 6.3,
+  "secs": 5.7,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -8019,7 +8012,7 @@
   "ci": 16.9
  },
  "test/unit/stick-rebake.test.mjs": {
-  "secs": 9.3,
+  "secs": 9.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -8251,7 +8244,7 @@
   "ci": 11.9
  },
  "test/unit/stick-render-tiers.test.mjs": {
-  "secs": 12.8,
+  "secs": 12.7,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/bible/gate.mjs",
@@ -8274,7 +8267,7 @@
   "ci": 9.5
  },
  "test/unit/stick-retakes.test.mjs": {
-  "secs": 3.9,
+  "secs": 6.9,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -8526,7 +8519,7 @@
   "ci": 40.4
  },
  "test/unit/stick-scarf-hoodie.test.mjs": {
-  "secs": 4.1,
+  "secs": 4.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -8759,7 +8752,7 @@
   "ci": 5.3
  },
  "test/unit/stick-shared-materials.test.mjs": {
-  "secs": 45.5,
+  "secs": 47.1,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -8991,7 +8984,7 @@
   "ci": 99.1
  },
  "test/unit/stick-stations-order.test.mjs": {
-  "secs": 23.8,
+  "secs": 24.2,
   "guards": [
    "styles/stick-man/assets/props/manifest.json",
    "styles/stick-man/engine/body.js",
@@ -9175,7 +9168,7 @@
   "ci": 36.4
  },
  "test/unit/stick-toon-hair.test.mjs": {
-  "secs": 17.4,
+  "secs": 17.8,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -9468,7 +9461,7 @@
   "ci": 30.5
  },
  "test/unit/stick-touchpoints.test.mjs": {
-  "secs": 7,
+  "secs": 14.7,
   "guards": [
    ".agents/playbooks/stick-man-film.md",
    ".claude/skills/make-reel-stick-man",
@@ -9669,14 +9662,11 @@
  },
  "test/unit/stick-voidsky.test.mjs": {
   "secs": 0.7,
-  "guards": [
-   "styles/stick-man/tools/render/pageserver.mjs",
-   "test/unit/stick-voidsky.test.mjs"
-  ],
+  "guards": "always",
   "ci": 0.8
  },
  "test/unit/stick-wardrobe-age.test.mjs": {
-  "secs": 20,
+  "secs": 21,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -9910,7 +9900,7 @@
   "ci": 35.8
  },
  "test/unit/stick-wardrobe-moving.test.mjs": {
-  "secs": 36.1,
+  "secs": 66.2,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -10144,7 +10134,7 @@
   "ci": 168.9
  },
  "test/unit/stick-wardrobe-seated-coats.test.mjs": {
-  "secs": 174.3,
+  "secs": 72,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -10378,7 +10368,7 @@
   "ci": 128.5
  },
  "test/unit/stick-wardrobe-seated-skirts.test.mjs": {
-  "secs": 201.9,
+  "secs": 74.9,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -10612,7 +10602,7 @@
   "ci": 102
  },
  "test/unit/stick-wardrobe-walking.test.mjs": {
-  "secs": 17.7,
+  "secs": 27.7,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -10846,7 +10836,7 @@
   "ci": 84.4
  },
  "test/unit/stick-wardrobe.test.mjs": {
-  "secs": 29.8,
+  "secs": 43.9,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -11079,7 +11069,7 @@
   "ci": 140.7
  },
  "test/unit/stick-whochecks.test.mjs": {
-  "secs": 7.9,
+  "secs": 12.5,
   "guards": [
    ".claude/skills/make-reel-stick-man/GATES.md",
    "kit/env.mjs",

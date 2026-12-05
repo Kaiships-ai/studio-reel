@@ -9,8 +9,8 @@
 //   cuffs on bare arms                     SLEEVES: a long-sleeved garment covers the arm line from the shoulder to the wrist
 //   a scarf like brass                     STRIPES: hard stripes of two colours, never blended
 //   faint trims                            READABLE: each uniform has pieces big enough, inked thick enough, off the cloth in value
-import { inPart } from './parts.mjs';
-const test = inPart('rest');
+import { declareParts } from './parts.mjs';
+const inPart = declareParts('rest', 'seated-coats', 'seated-skirts', 'walking', 'moving'), test = inPart('rest');
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { rigStick, stickOf } from '../../styles/stick-man/tools/gates/motionlib.mjs';

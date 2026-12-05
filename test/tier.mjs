@@ -222,6 +222,9 @@ export function runFiles(files, { jobs, root = ROOT, trace = null, extraEnv = {}
   return Promise.all(Array.from({ length: Math.min(jobs, files.length) }, worker)).then(() => results);
 }
 
+export const skipped = out => Math.max(0, ...[...out.matchAll(/^(?:ℹ|#) skipped (\d+)$/gm)].map(m => +m[1]));
+const readsOf = (r, root, tracked) => skipped(r.out) ? 'always' : guardsOf(readTrace(r.trace), root, tracked);
+
 /** Derived guards a traced run read outside the committed ones. */
 export function uncovered(derived, committed) {
   if (committed === 'always') return [];
@@ -352,7 +355,7 @@ async function stale(argv, root) {
   const next = {}, lines = Object.fromEntries(results.map(r => [r.file, readTrace(r.trace)]));
   const gaps = notTraced(results, lines);
   if (gaps) console.log(gaps);
-  for (const r of results.filter(r => !r.code)) {
+  for (const r of results.filter(r => !r.code && !skipped(r.out))) {
     const add = uncovered(guardsOf(lines[r.file].filter(l => l[0] !== 'o' || programGuards(l, root, tracked) !== 'always'), root, tracked), guards[r.file].guards);
     if (add.length) next[r.file] = { ...guards[r.file], secs: Math.round(r.secs * 10) / 10, guards: minimal([...guards[r.file].guards, ...add]) };
   }
@@ -376,7 +379,7 @@ async function writeGuards(argv, root) {
   const failed = results.filter(r => r.code !== 0);
   report(results, failed);
   const old = readGuards(root), next = Object.fromEntries(Object.entries(old).filter(([f]) => marked.includes(f)));
-  for (const r of results.filter(r => !r.code)) next[r.file] = { ...old[r.file], secs: Math.round(r.secs * 10) / 10, guards: guardsOf(readTrace(r.trace), root, tracked) };
+  for (const r of results.filter(r => !r.code)) next[r.file] = { ...old[r.file], secs: Math.round(r.secs * 10) / 10, guards: readsOf(r, root, tracked) };
   rmSync(dir, { recursive: true, force: true });
   writeFileSync(join(root, GUARDS), `${JSON.stringify(Object.fromEntries(Object.keys(next).sort().map(k => [k, next[k]])), null, 1)}\n`);
   console.log(`${GUARDS}: ${Object.keys(next).length} heavy files${failed.length ? `; ${failed.length} failed and kept their old entry` : ''}`);

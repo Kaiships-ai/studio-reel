@@ -76,13 +76,15 @@ test('heavy end to end in a temp repo: guards keep the CI seconds, times sets th
     put('srca/a.mjs', 'export const x = 1;\n');
     put('srcb/b.json', '{"y": 2}\n');
     put('test/unit/h.test.mjs', "// tier: heavy\nimport test from 'node:test'; import assert from 'node:assert'; import { x } from '../../srca/a.mjs';\ntest('h', () => assert.equal(x, 1));\n");
-    put('test/heavy.json', JSON.stringify({ 'test/unit/h.test.mjs': { ci: 40, guards: ['srca/a.mjs'] } }));
+    put('test/unit/s.test.mjs', "// tier: heavy\nimport test from 'node:test'; import { readFileSync } from 'node:fs';\ntest('needs a tool this machine lacks', { skip: !process.env.NO_SUCH_TOOL }, () => readFileSync('srcb/b.json'));\n");
+    put('test/heavy.json', JSON.stringify({ 'test/unit/h.test.mjs': { ci: 40, guards: ['srca/a.mjs'] }, 'test/unit/s.test.mjs': { guards: ['test/unit/s.test.mjs'] } }));
     git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'base');
 
     let r = tier('', 'guards');
     assert.equal(r.code, 0, r.out);
     assert.equal(entry().ci, 40, 'guards rewrites what a file reads and keeps its CI seconds');
     assert.ok(entry().guards.includes('srca/a.mjs') && entry().guards.includes('test/unit/h.test.mjs'), JSON.stringify(entry()));
+    assert.equal(JSON.parse(readFileSync(join(dir, 'test/heavy.json'), 'utf8'))['test/unit/s.test.mjs'].guards, 'always', 'a test that skipped read only its skip path: it runs on every change');
     r = tier('✓ 12.5 s test/unit/h.test.mjs\n', 'times');
     assert.equal(r.code, 0, r.out);
     assert.equal(entry().ci, 12.5);
@@ -92,7 +94,7 @@ test('heavy end to end in a temp repo: guards keep the CI seconds, times sets th
     put('srca/a.mjs', 'export const x = 2;\n'); git('commit', '-qam', 'break a');
     r = tier('', 'heavy', '--shard', '1/1', '--base', 'main');
     assert.equal(r.code, 1, r.out);
-    assert.match(r.out, /heavy leg 1\/1: 1 of 1 picked heavy files[\s\S]*✗ [\d.]+ s test\/unit\/h\.test\.mjs/);
+    assert.match(r.out, /heavy leg 1\/1: 2 of 2 picked heavy files[\s\S]*✗ [\d.]+ s test\/unit\/h\.test\.mjs/);
 
     put('srca/a.mjs', "import { readFileSync } from 'node:fs'; export const x = JSON.parse(readFileSync('srcb/b.json', 'utf8')).y - 1;\n");
     git('commit', '-qam', 'a reads srcb');

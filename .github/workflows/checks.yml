@@ -115,7 +115,7 @@ jobs:
       - name: Which heavy files this change needs (a guarded path changed; every file nightly, by hand or with the label heavy-all)
         id: pick
         env:
-          ALL: ${{ (github.event_name != 'pull_request' && github.event_name != 'merge_group') || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
+          ALL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
           BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
         run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 --dry-run $([ "$ALL" = true ] && echo --all || echo --base "origin/${BASE#refs/heads/}")
       - if: steps.pick.outputs.run == 'true'
@@ -123,6 +123,6 @@ jobs:
       - name: Heavy unit tests, traced (a read outside test/heavy.json or a file over 480 s fails)
         if: steps.pick.outputs.run == 'true'
         env:
-          ALL: ${{ (github.event_name != 'pull_request' && github.event_name != 'merge_group') || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
+          ALL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
           BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
         run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 $([ "$ALL" = true ] && echo --all || echo --base "origin/${BASE#refs/heads/}")

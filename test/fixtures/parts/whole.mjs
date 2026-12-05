@@ -1,6 +1,6 @@
-import { inPart } from '../../unit/parts.mjs';
+import { declareParts } from '../../unit/parts.mjs';
 
-const test = inPart('rest');
+const inPart = declareParts('rest', 'a', 'b'), test = inPart('rest');
 test('rest one', () => {});
 test('rest two', () => {});
 inPart('a')('a one', () => {});

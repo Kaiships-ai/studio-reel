@@ -1,8 +1,8 @@
 // tier: heavy
 // The fits table (styles/stick-man/kit/compat.json, its reader kit/cast/compat.js, its tool tools/gates/fits.mjs): which person, clip,
 // face, hat and prop go together, measured, and a gate nobody can talk round.
-import { inPart } from './parts.mjs';
-const test = inPart('rest');
+import { declareParts } from './parts.mjs';
+const inPart = declareParts('rest', 'films', 'tables'), test = inPart('rest');
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { ROOT, run } from '../../kit/env.mjs';

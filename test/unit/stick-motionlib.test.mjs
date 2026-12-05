@@ -1,8 +1,8 @@
 // tier: heavy
 // The stick-man motion library (styles/stick-man/motion-lib) and the two rig rules it leans on: a hand on a target stays
 // there or says how far it is off (rig K4), and a carried prop is a solid with mass (rig K5).
-import { inPart } from './parts.mjs';
-const test = inPart('rest');
+import { declareParts } from './parts.mjs';
+const inPart = declareParts('rest', 'library', 'bodies'), test = inPart('rest');
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import fs from 'node:fs';
