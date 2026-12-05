@@ -60,7 +60,7 @@ the path, or of how the system moves between states when it passes, use the `/st
 - **A real bug**: the trace is a sequence that can happen on the Pro (each step maps to the table). Report it with the
   trace; do not loosen the property.
 - **A modelling error**: a step the code cannot take (check it against the table). Fix the model, and add the row.
-- `the copy of blockers() decides like the real one` failing means `blockers` changed: update `variant()` in the test
+- `the copy of blockers() decides like the real one` failing means `blockers` changed: update `blockersWith()` in the test
   so the seeded bugs still mutate the real logic.
 
 ## Seeded bugs (each must fail; the test file holds them)

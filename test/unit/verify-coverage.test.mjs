@@ -16,7 +16,6 @@ test('a feature file changed, or nothing covered changed: passes', () => {
   assert.deepEqual(uncovered(['README.md', 'styles/ukiyoe/STYLE.md', 'core/README.md']), []);
 });
 
-// The index lists every feature file once, each with a command that fails when the feature breaks (README, Features).
 test('the feature index lists every feature file once, each with a node --test command whose files exist', () => {
   const root = fileURLToPath(new URL('../..', import.meta.url)), dir = join(root, '.claude/skills/verify/features'), readme = readFileSync(join(dir, 'README.md'), 'utf8');
   const files = readdirSync(dir).filter(f => f.endsWith('.md') && f !== 'README.md').sort();
