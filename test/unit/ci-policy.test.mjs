@@ -81,7 +81,7 @@ test('checks.yml runs the fast tier with its budget, and the heavy files on Linu
   assert.deepEqual(SPEED, { refMs: 190, min: 1, max: 1.6 }, 'the speed scaling is pinned: a lower refMs or a higher max loosens the budget');
   assert.match(readFileSync(join(ROOT, 'test/tier.mjs'), 'utf8'), /limit = fastLimit\(ms\)[\s\S]*budget\(results, limit, wall, 'fast'\)/, 'fast() checks the run against the scaled limit');
   assert.deepEqual(HEAVY, { fileSecs: 480, legSecs: 480, shards: 4 });
-  assert.equal((y => y.match(/uses: actions\/setup-node@v4\n\s+with:\n\s+node-version: 22\n/g)?.length)(read('checks.yml')), 2, 'both jobs pin Node 22: test/trace.mjs needs module.registerHooks (22.15+)');
+  assert.equal((y => y.match(/uses: actions\/setup-node@v4\n\s+with:\n\s+node-version: 22\n/g)?.length)(read('checks.yml')), 3, 'every job pins Node 22: test/trace.mjs needs module.registerHooks (22.15+)');
   for (const f of readdirSync(WF).filter(f => /\.ya?ml$/.test(f)))
     assert.doesNotMatch(read(f), /node --test[^\n]*test\/unit/, `${f} runs test/unit with a raw glob, which puts heavy files back in the fast job`);
   const y = read('checks.yml'), heavy = y.slice(y.indexOf('\n  heavy:'));
@@ -111,4 +111,17 @@ test('no workflow line is a plain YAML value holding ": " (GitHub then drops the
       assert.ok(/^['"{[]/.test(m[2]) || !m[2].includes(': '), `${f}:${i + 1} needs quotes: ${line.trim()}`);
     }
   }
+});
+
+test('checks.yml runs the mutant gate as its own job, on the same base as checks, picking exactly CHECK_DIRS', async () => {
+  const { CHECK_DIRS } = await import('../../tools/run/mutantgate.mjs');
+  const job = section(read('checks.yml'), 'mutants');
+  assert.ok(job, 'checks.yml has a mutants job');
+  assert.match(job, /run: node tools\/run\/mutantgate\.mjs --base "\$\{\{ steps\.pick\.outputs\.base \}\}"/);
+  assert.match(job, /shell: bash/);
+  assert.match(job, /base="origin\/\$\{BASE_REF#refs\/heads\/\}"/);
+  assert.match(job, /\[ -n "\$BASE_REF" \] \|\| \{ echo [^}]*; exit 1; \}/, 'no base on a PR or merge group fails, never skips');
+  assert.match(job, /--no-renames --diff-filter=AM/);
+  const alts = job.match(/grep -E '\^\(([^)]*)\)'/)[1].split('|').map(a => a.replace(/\\\./g, '.').replace(/\$$/, ''));
+  assert.deepEqual(alts, CHECK_DIRS, 'the pick regex lists exactly CHECK_DIRS');
 });

@@ -1,3 +1,4 @@
+// tier: heavy
 // tools/run/mutants.mjs on a toy repository: a test that never checks the boundary or the limit lets those mutants
 // survive, a line no test runs is no-coverage, a test that fails or skips clean is not used, and a run killed midway leaves the gate as it was and no copy behind.
 import test from 'node:test';
@@ -154,4 +155,15 @@ test('a gate on the gate contract is also run by the test that imports lib/gate.
     assert.deepEqual(testsOf(root, 'tests', 'gates/oncontract.mjs', all), ['tests/contract.test.mjs']);
     assert.deepEqual(testsOf(root, 'tests', 'gates/named.mjs', all), ['tests/named.test.mjs'], 'a gate off the contract is not');
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('with an explicit file list, a file that does not parse is unparsed and onCover gets each file the clean tests ran', async () => {
+  const root = toy({ 'gates/toy.mjs': GATE, 'gates/bad.mjs': 'export const x = ;\n', 'tests/toy.test.mjs': TEST() });
+  const out = mkdtempSync(join(tmpdir(), 'mutants-out-')), seen = {}, log = [];
+  try {
+    const R = await audit({ root, files: ['gates/toy.mjs', 'gates/bad.mjs'], testsDir: 'tests', jobs: 1, out, log: s => log.push(s), onCover: (f, covers) => { seen[f] = covers.length; } });
+    assert.deepEqual(R.map(r => [r.gate, r.state]), [['gates/bad.mjs', 'unparsed'], ['gates/toy.mjs', 'ran']]);
+    assert.ok(log.some(l => /gates\/bad\.mjs: does not parse/.test(l)));
+    assert.deepEqual(seen, { 'gates/bad.mjs': 0, 'gates/toy.mjs': 1 });
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
 });

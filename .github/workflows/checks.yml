@@ -60,6 +60,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node tools/run/slicecheck.mjs --base "origin/${{ github.base_ref }}" --pr ${{ github.event.pull_request.number }} | tee -a "$GITHUB_STEP_SUMMARY"
 
+  mutants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Which check files changed (gates, stations, tools/lint, tools/run, release, test/tier.mjs)
+        id: pick
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref || github.event.merge_group.base_ref }}
+        run: |
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != merge_group ]; then echo "files=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ -n "$BASE_REF" ] || { echo "no base ref for $EVENT"; exit 1; }
+          base="origin/${BASE_REF#refs/heads/}"
+          changed=$(git diff --name-only --no-renames --diff-filter=AM "$base...HEAD")
+          n=$(printf '%s\n' "$changed" | grep -E '^(styles/stick-man/tools/gates/|styles/stick-man/stations/|tools/lint/|tools/run/|release/|test/tier\.mjs$)' | grep -E '\.mjs$' | grep -vcE '\.test\.mjs$|/fixtures/' || true)
+          echo "files=$n" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      - if: steps.pick.outputs.files != '0'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.pick.outputs.files != '0'
+        run: npm ci --no-audit --no-fund --loglevel=error
+      - name: 'Mutant gate: a changed line no test runs, or a changed file whose tests kill none of its mutants, fails; each surviving mutant is a warning in the summary'
+        if: steps.pick.outputs.files != '0'
+        run: node tools/run/mutantgate.mjs --base "${{ steps.pick.outputs.base }}" --jobs 4
+
   heavy:
     name: heavy (${{ matrix.leg }}/4)
     runs-on: ubuntu-24.04

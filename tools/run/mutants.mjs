@@ -8,7 +8,7 @@
 //                              [--root DIR] [--gates-dir REL] [--tests-dir REL]
 // The repository is never written: each worker mutates its own copy of the working tree in the temp folder, restores
 // the gate after every mutant, and removes the copy on exit, SIGINT or SIGTERM.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -101,7 +101,7 @@ export function testsOf(root, testsDir, gateRel, all) {
   const shared = all.filter(f => basename(f) === basename(gateRel)).length > 1;
   const re = shared ? new RegExp(`${dir}(/|\\\\/)${name}\\.mjs`) : new RegExp(`(^|[/'"\`\\s])${name}\\.mjs`);
   const contract = existsSync(join(root, gateRel)) && DEFINES_GATE.test(readFileSync(join(root, gateRel), 'utf8'));
-  return readdirSync(join(root, testsDir)).filter(f => f.endsWith('.test.mjs')).sort()
+  return (existsSync(join(root, testsDir)) ? readdirSync(join(root, testsDir)) : []).filter(f => f.endsWith('.test.mjs')).sort()
     .map(f => `${testsDir}/${f}`).filter(f => { const t = readFileSync(join(root, f), 'utf8'); return re.test(t) || (contract && CONTRACT_TEST.test(t)); });
 }
 
@@ -131,12 +131,13 @@ function runTest(cwd, file, secs, cov = null) {
 
 // V8 block coverage of the gates one test file ran, in every process it started (a spawned gate CLI included):
 // { [gate path]: [ranges of one process, ...] }. An offset runs when the innermost range around it counted > 0.
-function coverageOf(dir, copy, gatesDir) {
-  const prefix = pathToFileURL(join(realpathSync(copy), gatesDir)).href + '/', by = {};   // modules load by their real path
+function coverageOf(dir, copy, wanted) {
+  const prefix = pathToFileURL(realpathSync(copy)).href + '/', by = {};
   for (const f of existsSync(dir) ? readdirSync(dir) : []) {
     for (const s of JSON.parse(readFileSync(join(dir, f), 'utf8')).result) {
-      if (!s.url.startsWith(prefix)) continue;
-      (by[`${gatesDir}/${s.url.slice(prefix.length)}`] ??= []).push(s.functions.flatMap(fn => fn.ranges));
+      const rel = s.url.startsWith(prefix) ? decodeURIComponent(s.url.slice(prefix.length)) : null;
+      if (!wanted.has(rel)) continue;
+      (by[rel] ??= []).push(s.functions.flatMap(fn => fn.ranges));
     }
   }
   return by;
@@ -156,18 +157,37 @@ function baseline(b) {
   return { state, skipped: skipped ? `${skipped}/${tests}` : undefined, secs: b.secs, cover: b.cover };
 }
 
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: noGitEnv(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
+const worktrees = new Map();
+const topOf = root => { try { return realpathSync(git(root, 'rev-parse', '--show-toplevel').trim()); } catch { return null; } };
+
 function makeCopy(root, log) {
   const dir = mkdtempSync(join(tmpdir(), 'mutants-copy-'));
   copies.add(dir);
-  cpSync(root, dir, { recursive: true, mode: constants.COPYFILE_FICLONE, filter: src => !SKIPPED.has(relative(root, src)) });
+  if (topOf(root) === realpathSync(root)) {
+    git(root, 'worktree', 'add', '--detach', '--force', dir, 'HEAD');
+    worktrees.set(dir, root);
+    const z = git(root, 'ls-files', '-z', '-m', '-o', '-d', '--exclude-standard').split('\0').filter(f => f && !SKIPPED.has(f.split('/')[0]));
+    for (const f of new Set(z)) {
+      if (existsSync(join(root, f))) { mkdirSync(dirname(join(dir, f)), { recursive: true }); cpSync(join(root, f), join(dir, f), { recursive: true }); }
+      else rmSync(join(dir, f), { force: true });
+    }
+  } else cpSync(root, dir, { recursive: true, mode: constants.COPYFILE_FICLONE, filter: src => !SKIPPED.has(relative(root, src)) });
   for (const l of LINKED) if (existsSync(join(root, l))) symlinkSync(realpathSync(join(root, l)), join(dir, l));
   log(`copy ${dir}`);
   return dir;
 }
 
+function removeCopy(dir) {
+  const root = worktrees.get(dir);
+  if (root) { try { git(root, 'worktree', 'remove', '--force', dir); } catch {} try { git(root, 'worktree', 'prune'); } catch {} worktrees.delete(dir); }
+  rmSync(dir, { recursive: true, force: true });
+  copies.delete(dir);
+}
+
 function cleanup() {
   for (const p of children) try { process.kill(-p.pid, 'SIGKILL'); } catch {}
-  for (const d of copies) try { rmSync(d, { recursive: true, force: true }); } catch {}
+  for (const d of [...copies]) try { removeCopy(d); } catch {}
   copies.clear();
 }
 
@@ -193,13 +213,14 @@ export const OUTCOMES = ['killed', 'survived', 'no-coverage', 'timeout', 'flaky'
  * (a test ran out of time: load or an endless loop, not proof the mutant is caught, so never scored) and flaky (a test
  * failed once and passed on the re-run: not scored either). A confirmed kill wins over flaky, flaky over timeout, timeout over survived.
  */
-export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
+export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/gates', testsDir = 'test/unit', only = null, files = null, keep = () => true, onCover = null, testsFor = () => [], jobs = 2, out, maxTestSecs = 90, timeoutFloor = 10, timeoutMult = 5, sample = null, seed = 1, log = () => {} }) {
   root = resolve(root);
   const all = walk(root);
-  const gates = readdirSync(join(root, gatesDir)).filter(f => f.endsWith('.mjs')).sort()
+  const gates = files ? [...files].sort() : readdirSync(join(root, gatesDir)).filter(f => f.endsWith('.mjs')).sort()
     .map(f => `${gatesDir}/${f}`).filter(g => !only || only.includes(basename(g, '.mjs')));
+  const wanted = new Set(gates);
   const src = Object.fromEntries(gates.map(g => [g, readFileSync(join(root, g), 'utf8')]));
-  const sites = Object.fromEntries(gates.map(g => { try { return [g, mutantsOf(src[g])]; } catch (e) { log(`${g}: does not parse (${e.message})`); return [g, null]; } }));
+  const sites = Object.fromEntries(gates.map(g => { try { return [g, mutantsOf(src[g]).filter(m => keep(g, m))]; } catch (e) { log(`${g}: does not parse (${e.message})`); return [g, null]; } }));
   const chosen = sample ? pick(Object.fromEntries(gates.map(g => [g, sites[g]?.length ?? 0])), sample, seed) : null;
   mkdirSync(join(out, 'gates'), { recursive: true });
   const covDir = mkdtempSync(join(tmpdir(), 'mutants-cov-'));
@@ -209,15 +230,15 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
     let copy = null;
     while (queue.length) {
       const gate = queue.shift(), t0 = Date.now(), list = sites[gate];
-      const tests = testsOf(root, testsDir, gate, all);
+      const tests = [...new Set([...testsOf(root, testsDir, gate, all), ...testsFor(gate)])].sort();
       const mine = (list || []).filter((_, i) => !chosen || chosen[gate].has(i));
       const r = { gate, sites: list?.length ?? 0, sampled: mine.length, na: OPS.filter(op => !list?.some(m => m.op === op)), tests: [], mutants: [], secs: 0 };
-      if (mine.length && tests.length) {
+      if ((mine.length || files) && tests.length) {
         copy ??= makeCopy(root, log);
         for (const f of tests) {
           if (!baselines.has(f)) {
             const cov = join(covDir, f.replace(/\W/g, '_'));
-            baselines.set(f, runTest(copy, f, maxTestSecs, cov).then(b => baseline({ ...b, cover: coverageOf(cov, copy, gatesDir) })));
+            baselines.set(f, runTest(copy, f, maxTestSecs, cov).then(b => baseline({ ...b, cover: coverageOf(cov, copy, wanted) })));
           }
           const b = await baselines.get(f);
           r.tests.push({ file: f, baseline: b.state, skipped: b.skipped, secs: +b.secs.toFixed(1), cover: b.cover[gate] });
@@ -250,15 +271,16 @@ export async function audit({ root = REPO, gatesDir = 'styles/stick-man/tools/ga
         rec.secs = +((Date.now() - t) / 1000).toFixed(1);
         r.mutants.push(rec);
       }
+      onCover?.(gate, r.tests.filter(x => x.baseline === 'pass' || x.baseline === 'fail').map(x => x.cover));
       for (const x of r.tests) delete x.cover;
       for (const o of OUTCOMES) r[o] = r.mutants.filter(m => m.outcome === o).length;
       r.state = !list ? 'unparsed' : !list.length ? 'no sites' : !tests.length ? 'no tests' : !used.length ? 'no passing tests' : 'ran';
       r.secs = +((Date.now() - t0) / 1000).toFixed(1);
-      writeFileSync(join(out, 'gates', `${basename(gate, '.mjs')}.json`), JSON.stringify(r, null, 1));
+      writeFileSync(join(out, 'gates', `${files ? gate.replace(/\.mjs$/, '').replace(/\W/g, '_') : basename(gate, '.mjs')}.json`), JSON.stringify(r, null, 1));
       reports.push(r);
       log(`${r.state === 'ran' ? '✓' : '·'} ${basename(gate)} ${r.state}: ${OUTCOMES.map(o => `${r[o]} ${o}`).join(', ')} (${r.secs} s)`);
     }
-    if (copy) { rmSync(copy, { recursive: true, force: true }); copies.delete(copy); }
+    if (copy) removeCopy(copy);
   };
   try { await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, gates.length)) }, worker)); }
   finally { rmSync(covDir, { recursive: true, force: true }); copies.delete(covDir); }
