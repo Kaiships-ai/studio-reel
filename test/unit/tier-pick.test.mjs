@@ -90,7 +90,10 @@ test('a spawned program guards the repo paths its argv names; anything that coul
   assert.equal(g('claude', ['-p', 'hi']), 'always', 'an unknown program run in the repo');
   assert.deepEqual(g('/tmp/fake/claude', ['-p', 'hi']), [], 'a stand-in the test wrote reads what its argv names');
   assert.equal(g('/tmp/fake/python', [`${R}/kit/x.py`]), 'always', 'a stand-in handed a repo script');
-  assert.equal(g('ffmpeg', ['-i', 'x'], R, true), 'always', 'a shell string');
+  assert.equal(g('ffmpeg', ['-i', 'x;', 'cat', '/etc/x'], R, true), 'always', 'a shell string with shell syntax');
+  assert.deepEqual(g('ffprobe', ['test/fixtures/a.png'], R, true), ['test/fixtures/a.png'], 'plain words through a shell are argv');
+  assert.deepEqual(programGuards(`o ldd --version\t${JSON.stringify({ line: 'ldd --version', cwd: R, shell: true })}`, R, tracked, T), [], 'exec of plain words (a native module asking which libc)');
+  assert.equal(programGuards(`o cat x | sh\t${JSON.stringify({ line: 'cat x | sh', cwd: R, shell: true })}`, R, tracked, T), 'always');
   assert.equal(programGuards('o ls -la', R, tracked, T), 'always', 'exec, fork and workers carry no argv');
   assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`, o('sleep', ['1'])], R, tracked, { grain: 'file' }), ['kit', 'test/fixtures/a.png'], 'a copied folder guards itself; a file guards itself');
   assert.deepEqual(guardsOf([`c ${R}/kit`, `r ${R}/test/fixtures/a.png`], R, tracked), ['test/fixtures/a.png'], 'the heavy guards skip copies');

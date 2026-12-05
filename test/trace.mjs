@@ -45,7 +45,11 @@ if (out) {
   }
   for (const n of ['exec', 'execSync']) {
     const orig = cp[n];
-    cp[n] = function (cmd, ...rest) { put(`o ${cmd}`); return orig.call(this, cmd, ...rest); };
+    cp[n] = function (cmd, ...rest) {
+      const opts = optsOf(rest);
+      put(`${`o ${cmd}`.replace(/[\t\n]/g, ' ')}\t${JSON.stringify({ line: String(cmd), cwd: resolve(String(opts?.cwd instanceof URL ? fileURLToPath(opts.cwd) : opts?.cwd ?? '.')), shell: true })}`);
+      return orig.call(this, cmd, ...rest);
+    };
   }
   const fork = cp.fork;
   cp.fork = function (mod, ...rest) { if (!traced(process.execPath, optsOf(rest))) put(`o fork ${mod}`); return fork.call(this, mod, ...rest); };

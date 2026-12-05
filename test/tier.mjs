@@ -69,7 +69,7 @@ export function guardOf(line, root, { files, dirs, ignored = () => false }, { gr
 export const covers = (g, path) => g === '.' || path === g || path.startsWith(`${g}/`);
 
 const INTERPRETER = /^(python[\d.]*|node|nodejs|bash|sh|zsh|dash|fish|ruby|perl|php|osascript|deno|bun|npx|npm|pnpm|yarn|pixi|uv|env|xargs|make|find)$/;
-const ARGS_ONLY = /^(ffmpeg|ffprobe|sleep|ps|true|false|echo|uname|which)$/;
+const ARGS_ONLY = /^(ffmpeg|ffprobe|sleep|ps|true|false|echo|uname|which|ldd)$/;
 const SCRIPT = /\.(py|sh|mjs|cjs|js|ts|rb|pl)$/;
 const TMPS = [...new Set([tmpdir(), realpathSync(tmpdir())])];
 const within = (p, dir) => { const r = relative(dir, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); };
@@ -90,8 +90,12 @@ export function gitPaths(args) {
 export function programGuards(line, root, tracked, tmps = TMPS) {
   const tab = line.indexOf('\t');
   if (tab < 0) return 'always';
-  const { cmd, args, cwd, shell } = JSON.parse(line.slice(tab + 1));
-  if (shell) return 'always';
+  let { cmd, args = [], cwd, shell, line: text } = JSON.parse(line.slice(tab + 1));
+  if (shell) {
+    const words = text ?? [cmd, ...args].join(' ');
+    if (/[^\w\s./=:,@%+-]/.test(words)) return 'always';
+    [cmd, ...args] = words.trim().split(/\s+/);
+  }
   const name = basename(cmd), own = p => within(p, root) && !/^(node_modules|\.pixi)(\/|$)/.test(relative(root, p));
   const fake = isAbsolute(cmd) && tmps.some(t => within(cmd, t));
   const named = [cmd, ...args].flatMap(a => [
