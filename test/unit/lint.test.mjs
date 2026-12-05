@@ -21,7 +21,7 @@ test('no hardcoded .venv paths or python3 commands in the buyer path', () => {
 });
 
 test('only kit/env.mjs starts processes (no shell, one place to get paths right)', () => {
-  const allowed = new Set(['kit/env.mjs', 'core/render/slot.mjs']);
+  const allowed = new Set(['kit/env.mjs']);
   const bad = code.filter(f => f.endsWith('.mjs') || f.endsWith('.js'))
     .filter(f => !allowed.has(rel(f)) && /from ['"](node:)?child_process['"]/.test(text(f))).map(rel);
   assert.deepEqual(bad, []);

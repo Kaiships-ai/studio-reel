@@ -5,7 +5,7 @@ Schema and rules: `core/README.md` → **job.json**. Writer: `core/job.mjs`.
 
 ## Sub-features
 
-- `job.tools`: `make.mjs` and `reel.mjs` write `voice`, `audio`, `render`, `verify` (`running`, then `done`).
+- `job.tools`: `make.mjs` writes `voice`, `audio`, `render`, `verify` (`running`, then `done`).
   `make.mjs new` starts the file with `script` running. `draft.mjs` writes `draft` with `pct` in tens.
 - `job.agent`: the agent writes `script`, `storyboard`, `chapters`, `draft`, `review`, `deliver` with
   `node core/job.mjs films/<name> <step> <status>`.
@@ -39,6 +39,3 @@ Schema and rules: `core/README.md` → **job.json**. Writer: `core/job.mjs`.
 
 - `draft.mjs` marks `draft` `running` again for each `pct`: that is one run, so `started` stays.
 - A style's demo (`styles/<slug>/demo`) never gets a `job.json`: only a folder inside `films/` does.
-- `reel.mjs vo` runs `make.mjs vo`, so `voice` is written twice. Both writes agree.
-- A plain `kill` of `make.mjs` leaves its child step (e.g. `video.mjs`) running to the end, holding its lock: a new
-  render of that film is refused until it ends. Stop the pid in `out/video.mp4.lock` first.
