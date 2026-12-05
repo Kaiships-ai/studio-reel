@@ -1,18 +1,15 @@
 // release/install-needed.mjs: which zips' clean-install test a change needs (install.yml's `changes` job).
 //   node release/install-needed.mjs <base ref> [head ref]
-//   node release/install-needed.mjs --full-episode    full=true when this run makes the whole tmv sample and its gates
-//   node release/install-needed.mjs --built-styles    styles=<every tmv style whose engine page is in this checkout>
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
-import { DEFAULT_STYLE, ENGINES } from '../tmv/episode/engines.mjs';
 
-export const TIERS = ['pro', 'tmv'];
-const HARNESS = /^(test\/(clean-install|tmv-smoke)\.mjs|\.github\/workflows\/install\.yml)$/;
+export const TIERS = ['stick'];
+const HARNESS = /^(test\/clean-install\.mjs|\.github\/workflows\/install\.yml)$/;
 const DOC = /(\.md|(^|\/)LICENSE)$/;
 const unsure = e => ({ run: true, why: `${e.message}: test to be safe` });
 
@@ -27,31 +24,6 @@ export function zipEntries(buf) {
     c += 46 + nl + buf.readUInt16LE(c + 30) + buf.readUInt16LE(c + 32);
   }
   return out;
-}
-
-// The whole tmv sample (and its 11 gates) is slow on CI: a PR makes the short ci-smoke episode unless it has the label
-export const fullEpisode = ({ event, ref = '', labels = [], base = '' }) => event === 'schedule' ? ref === 'refs/heads/main'
-  : event === 'workflow_dispatch' || ref.startsWith('refs/tags/v') || (event === 'pull_request' && !base.startsWith('lane/') && labels.includes('full-episode'));
-
-// The fps of the episode a Linux CI leg draws (no GPU, software WebGL): the smoke at 4, the full sample at 8, except
-// hand-draw at 4: its watercolor fill costs ~11 s a frame a worker, so 8 fps (~664 frames) ran past the 80 min timeout.
-// Every gate holds at 4 fps: G3a/G3b/G7 cut times land on a 0.25 s grid (limits 3.0 s, 4.5 s, 1.5 s), the G4/G4b
-// points move under 0.25 s inside cards of 3.4 s or more, and G1, G2, G5, G6, G8, G9 read the container, audio and beats.
-export const ciFps = ({ platform, full, style }) => platform !== 'linux' ? undefined : full && style !== 'handdraw' ? 8 : 4;
-
-// The full episode renders in every style whose engine is built
-export const builtStyles = root => Object.keys(ENGINES).filter(k => existsSync(join(root, 'tmv', ENGINES[k].page)));
-
-// A PR's tmv smoke renders in the union of the built styles whose engine folder it touches (tmv/episode/paper/, tmv/episode/handdraw/),
-// and in every built style when it touches shared code: any tmv/ or core/ file outside the style folders (character-card, make.mjs, the
-// registry, fonts). Docs are not code. With neither, 3d.
-export function smokeStyles(changed, built = Object.keys(ENGINES)) {
-  const dirOf = k => `tmv/${dirname(ENGINES[k].page)}/`;
-  const styleDirs = Object.keys(ENGINES).filter(k => k !== DEFAULT_STYLE).map(dirOf);
-  const shared = changed.some(f => /^(tmv|core)\//.test(f) && !DOC.test(f) && !styleDirs.some(d => f.startsWith(d)));
-  if (shared) return built;
-  const own = built.filter(k => k !== DEFAULT_STYLE && changed.some(f => f.startsWith(dirOf(k))));
-  return own.length ? own : [DEFAULT_STYLE];
 }
 
 export function tierNeeded(changed, before, after) {
@@ -93,15 +65,8 @@ async function decide(base, head) {
 }
 
 const cli = fileURLToPath(import.meta.url) === resolve(process.argv[1] || '');
-if (cli && process.argv[2] === '--full-episode') {
-  const { GITHUB_EVENT_NAME: event, GITHUB_REF: ref, LABELS: labels = '', BASE_REF: base = '' } = process.env;
-  console.log(`full=${fullEpisode({ event, ref, labels: labels.split(','), base })}`);
-} else if (cli && process.argv[2] === '--built-styles') {
-  console.log(`styles=${builtStyles(ROOT).join(',')}`);
-} else if (cli) {
+if (cli) {
   const [base, head = 'HEAD'] = process.argv.slice(2);
   const need = await decide(base, head).catch(e => Object.fromEntries(TIERS.map(t => [t, unsure(e)])));
   for (const t of TIERS) { console.error(`${t}: ${need[t].run ? 'run' : 'skip'} · ${need[t].why}`); console.log(`${t}=${need[t].run}`); }
-  const diff = git('diff', '--name-only', base, head), styles = smokeStyles(diff.status === 0 ? diff.stdout.split('\n').filter(Boolean) : [], builtStyles(ROOT));
-  console.error(`tmv smoke style: ${styles.join(', ')}`); console.log(`styles=${styles.join(',')}`);
 }

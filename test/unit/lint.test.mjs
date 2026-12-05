@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
 
-const SCAN = ['kit', 'core/render', 'core/tts', 'core/audio', 'styles/kai-hand-draw/tools', 'styles/kai-hand-draw/engine', '.claude/skills'];
+const SCAN = ['kit', 'core/render', 'core/tts', 'core/audio', '.claude/skills'];
 const files = [];
 const walk = d => { for (const n of readdirSync(d)) { const p = join(d, n); statSync(p).isDirectory() ? walk(p) : files.push(p); } };
 for (const d of SCAN) walk(join(ROOT, d));

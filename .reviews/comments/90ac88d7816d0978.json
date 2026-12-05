@@ -1,0 +1,18 @@
+{
+  "comments": "90ac88d7816d0978",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-stickman-only-headers-3",
+  "findings": [],
+  "keep": [
+    {"file": ".claude/skills/verify/journeys.mjs", "text": "journeys.mjs: every feature in features/ driven for real, one after another. Run from the library root:", "why": "Script purpose and where it must run from; nothing in the code states the cwd requirement."},
+    {"file": ".claude/skills/verify/journeys.mjs", "text": "node .claude/skills/verify/journeys.mjs [run-id] [--only=setup,stick-sample]", "why": "CLI contract: the arguments the script accepts; it prints no usage text."},
+    {"file": ".claude/skills/verify/journeys.mjs", "text": "summary.json and stick-sample.mp4, 2 s of the stick-man sample rendered from a zip built from this worktree.", "why": "Output contract: the evidence files a run leaves, which the verify skill and reviewers read."},
+    {"file": ".github/workflows/install.yml", "text": "- a PR that changes shipped files (kit, core, release, tests ...) runs a tier's clean install on Linux only when its zip differs in more than .md and", "why": "Why the per-PR install leg is gated: the Actions minutes budget, which the YAML triggers cannot state."},
+    {"file": "core/job.mjs", "text": "job.mjs: films/<slug>/job.json, the state of one reel run, rewritten at every step boundary so another app", "why": "File contract for job.json consumers: where it lives and when it is rewritten, read by another app."},
+    {"file": "core/render/reel.mjs", "text": "node core/render/reel.mjs <film> vo        vo/script.json → vo/vo.wav, src/vo.js, vo/word_times.txt (the offline Kokoro voice)", "why": "CLI contract of the vo subcommand: its input and output files."},
+    {"file": "release/build.mjs", "text": "node release/build.mjs [--ref HEAD] [--tag v1.7] [--out dist] [--dry-run] [--worktree]", "why": "CLI contract of the release builder: the flags it accepts; no usage text elsewhere."},
+    {"file": "release/build.mjs", "text": "kit.manifest decides what ships. Writes dist/kaiships-studio-stick-<version>.zip (every entry under", "why": "Output contract: the zip name that callers and CI read."},
+    {"file": "release/build.mjs", "text": "Refuses to write anything when a check fails: unclassified files, a dev file in the zip, a forbidden string,", "why": "Contract that a failed check writes nothing; spread across many functions, no single symbol says it."},
+    {"file": "tools/lint/run.mjs", "text": "Dev-only lint of core/, kit/, release/, test/ and styles/stick-man/ (oxlint, correctness rules plus", "why": "Module purpose: which trees the dev-only oxlint pass covers."}
+  ]
+}

@@ -1,35 +1,36 @@
 # Setup
 
-A buyer unzips the product, opens it in Claude Code and types `/studio`: pixi installs node, python and ffmpeg from
-`pixi.lock`, then `pixi run studio install` adds the drawing packages and the headless browser inside the folder and
-renders a 5 s test reel. Nothing system-wide, no admin (except the Linux browser libraries). Owner: `kit/studio.mjs`,
+A buyer unzips the product and follows `START-stick-man.md`: pixi installs node, python and ffmpeg from
+`pixi.lock`, then `pixi run studio install` adds the drawing packages and the headless browser inside the folder. Nothing system-wide, no admin (except the Linux browser libraries). Owner: `kit/studio.mjs`,
 tools resolved by `kit/env.mjs`.
 
 ## Sub-features
 
-- `setup.install`: npm ci (only when `node_modules/` is missing or `package-lock.json` changed), Playwright headless shell, a WebGL probe, then a
-  test render of `kit/check-reel` through `video.mjs` + `mux.mjs`, checked with ffprobe; records `pixi.lock`'s hash in
+- `setup.install`: npm ci (only when `node_modules/` is missing or `package-lock.json` changed), Playwright headless shell and a WebGL probe; records `pixi.lock`'s hash in
   `.pixi/studio-installed`.
-- `setup.idempotent`: a second `install` skips npm and the test render; the browser step runs again (a few seconds).
+- `setup.idempotent`: a second `install` skips npm; the browser step runs again (a few seconds).
 - `setup.doctor`: read-only ✓/✗ with one `fix:` line per ✗.
 - `setup.linux-deps`: Linux only, the browser's system libraries (sudo).
 - `setup.zip`: the same path from an unzipped release in a folder that is not a git checkout (the old installer
   cloned another repo there).
+- `setup.render`: in that unzipped folder, `test/clean-install.mjs` makes the stick-man sample
+  (`styles/stick-man/tools/pack/new.mjs --sample`) and renders 2 s of it at 540x960 with its voice, checked with
+  ffprobe (60 video frames and an audio stream). The verify journey `stick-sample` does the same locally.
 
 ## How to get to it (user POV)
 
-- `/studio` (`.claude/skills/studio/SKILL.md`), or directly `pixi run studio install` / `pixi run studio doctor`.
+- `START-stick-man.md` in the zip, or directly `pixi run studio install` / `pixi run studio doctor`.
 
-## Driving it with draft.mjs / make.mjs
+## Driving it
 
 Preconditions: `pixi` installed (`~/.pixi/bin/pixi`), internet for a first install.
 
-- Install: `pixi run studio install` → ✓ for tools, drawing packages, `browser  GPU: …`, `test render  1080x1920,
-  5.0 s, sound -13.9 LUFS`, then `Ready.`; run it again → `drawing packages  already installed`, `test render  passed before`, and the browser line again.
-- Check: `pixi run studio doctor` → every line ✓ (seven in this repo: python, ffmpeg, ffprobe, folder path, drawing packages, browser, setup finished) and `All good.`, exit 0. In the TMV kit the line ends `Next: /story (your show, characters, style), then /episode`.
-- As a buyer, on a built zip (slow, minutes): `node release/build.mjs --tier starter`, unzip
-  `dist/kaiships-studio-starter-*.zip` into a folder whose name has a space, then
-  `node test/clean-install.mjs "<that folder>/kaiships-studio"` → `✓ clean install passed`. CI runs the same script
+- Install: `pixi run studio install` → ✓ for tools, drawing packages, `browser  GPU: …`, then `Ready.`; run it again →
+  `drawing packages  already installed`, and the browser line again.
+- Check: `pixi run studio doctor` → every line ✓ (seven in this repo: python, ffmpeg, ffprobe, folder path, drawing packages, browser, setup finished) and `All good.`, exit 0.
+- As a buyer, on a built zip (slow, minutes): `node release/build.mjs`, unzip
+  `dist/kaiships-studio-stick-*.zip` into a folder whose name has a space, then
+  `node test/clean-install.mjs "<that folder>/kaiships-studio"` → `✓ films/stick-sample/out/ci.mp4: …` and `✓ clean install passed`. CI runs the same script
   on Linux, Windows (pwsh and Git Bash) and macOS (`.github/workflows/install.yml`).
 
 ## Gotchas

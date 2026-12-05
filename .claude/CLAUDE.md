@@ -12,4 +12,4 @@ Only what no check can catch:
 
 Every other rule lives in the check that enforces it: `test/unit/`, `tools/lint/`, `release/build.mjs`, `kit.manifest`.
 
-Kai's own 3D reels are `/make-reel-3d`, dev only; stick-man story reels are `/make-reel-stick-man` (`.claude/skills/make-reel-stick-man/SKILL.md`), dev only (buyers get `packs/stick-man/`); every other reel request stays on `/make-reel`.
+Stick-man story reels are `/make-reel-stick-man` (`.claude/skills/make-reel-stick-man/SKILL.md`); buyers get `packs/stick-man/` (`START-stick-man.md`).

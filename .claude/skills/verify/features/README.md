@@ -1,29 +1,25 @@
 # studio-reel verification map
 
-The maintained source for proving the user-facing behavior of the Kaiships reel studio: a `kai-hand-draw` film in
+The maintained source for proving the user-facing behavior of the Kaiships reel studio: a stick-man film in
 `films/<name>/` goes from script to MP4. Read this index, then use the matching feature file as the recipe.
 
 ## Baseline preconditions
 
 - Run from the library root (the folder with `pixi.toml`). If `pixi` is not found, it is in `~/.pixi/bin/`.
 - Setup done: `pixi run studio doctor` all ✓ (else `pixi run studio install`).
-- `node .claude/skills/verify/draft.mjs doctor films/<name>` is all ✓ (on a Mac the GPU line says Metal).
-- A throwaway film for tests: `node styles/kai-hand-draw/tools/make.mjs new verify-smoke` (fails if it exists;
-  reuse it then). Never use a film the user is working on as a sabotage target; copy it.
+- Never use a film the user is working on as a sabotage target; copy it.
 
 ## Driving conventions
 
-- The harness is `journeys.mjs` (every feature below, `--only=<file name>` for one), `draft.mjs` (draft verify) and
-  `make.mjs` (the real pipeline steps). All drive the real page through `core/render/page.mjs`; nothing is mocked.
-- A feature change updates its file here and its journey, which must fail when that step breaks.
-- Draft by default. `make.mjs <film> render verify` renders medium; 1080x1920 only when the user says "full".
+- The harness is `journeys.mjs` (`--only=<journey>` for one); the stick-man features name their own tools.
+- A feature change updates its file here, and its journey when it has one, which must fail when that step breaks.
+- Renders are medium for review; 1080x1920 only when the user says "full".
 - Treat every command as literal.
 
 ## Proof and skip reporting
 
-- Quote the ✓/✗ lines, the exit code and the evidence paths (`out/verify/report.json`, `sheet.jpg`).
-- Open `sheet.jpg` with Read and say what is on it: the checks don't judge the look.
-- A step that needs the network (edge-tts) and fails offline is reported as unverified, not as passed.
+- Quote the ✓/✗ lines, the exit code and the evidence paths.
+- Look at the stills or the video and say what is on them: the checks don't judge the look.
 
 ## Feature entry contract
 
@@ -32,21 +28,12 @@ Each feature file: H1 title, one paragraph, then `Sub-features`, `How to get to 
 
 ## Features
 
-- [New film](./new-film.md): `make.mjs new <name>` gives a working two-chapter film.
-- [Voice](./voice.md): `vo/script.json` → voice, timings, voice rules, Whisper.
-- [Sound mix](./sound-mix.md): `audio/cues.json` → `assets/reel-audio.wav` at −14 LUFS.
-- [Chapters on screen](./chapters.md): the picture, proven by the draft verify and the stills sheet.
-- [Full render and delivery](./full-render.md): the medium 720x1280 MP4 and cover; 1080x1920 only after the user's go.
 - [Stick-man sound](./stick-man-sound.md): `styles/stick-man/tools/run/mix.py` mixes from the kit's recorded CC0 library; `--mux` keeps the mp4 at −1 dBTP.
 - [Stick-man review trust](./stick-man-review.md): the retake log per round, and the reviewer calibration ◇5 needs.
 - [Stick-man costume: the hoodie](./stick-man-costume.md): `costume: ['hoodie:grey']` on a stick-man cast entry.
 - [Stick-man measured shot gate](./stick-man-shotgate.md): `shotgate.mjs films/<slug>`, run by ◇4 and ◇5, blocks on faults between frames.
 - [Setup](./setup.md): `pixi run studio install | doctor`, the buyer's first run, on macOS, Windows and Linux.
 - [Progress file](./job-json.md): `films/<name>/job.json` after every step, for Lead Studio.
-- [Reel in another style](./any-style.md): `core/render/reel.mjs` builds and checks a reel made with `--style <slug>`.
-- [Presenter](./presenter.md): `character-designer.html` → a `character-spec v1` block → `src/character.js`.
-- [TMV episode](./tmv-episode.md): the paid TMV kit unzipped fresh installs, renders an episode, drives the cast designer and a two-episode series.
-- [TMV release](./tmv-release.md): `release/build.mjs --tier tmv` builds the TMV zip and gates it.
 - [Stick-man overlays](./stick-man-overlays.md): boxed labels, ticking clocks, the meter and the dotted path in `engine/overlays.js`.
 - [Stick-man show bible](./stick-man-bible.md): `bible/check.mjs` holds a series to its parts catalog, and `shot.mjs` refuses to render a film that fails it.
 - [Stick-man camera and cut gate](./stick-man-cut-gate.md): `cutgate.mjs` on the final render blocks ◇5 on cut bursts, short takes, low cameras and cut-off faces.

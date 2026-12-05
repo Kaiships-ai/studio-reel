@@ -19,8 +19,7 @@
     "skipLibCheck": true,
     "strict": false,
     "rootDirs": [
-      "../..",
-      "../../tmv"
+      "../.."
     ]
   },
   "include": [
@@ -30,8 +29,5 @@
     "../../kit/**/*.js",
     "../../kit/**/*.mjs",
     "../../release/**/*.mjs"
-  ],
-  "exclude": [
-    "../../kit/check-reel/**"
   ]
 }

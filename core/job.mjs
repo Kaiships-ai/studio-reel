@@ -1,7 +1,6 @@
-// job.mjs: films/<slug>/job.json, the state of one /make-reel run, rewritten at every step boundary so another app
+// job.mjs: films/<slug>/job.json, the state of one reel run, rewritten at every step boundary so another app
 // can draw the progress from the file. Run from the library root:
 //   node core/job.mjs <film> <step> <status> [--files=a,b] [--pct=N] [--qa=9/9] [--style=<slug>] [--type=<name>] [--preset=test] [--change="..."]
-// make.mjs, reel.mjs and the draft verify import step() and write their own steps; the agent writes the others.
 // Only a film in a films/ folder gets a job.json (a style's demo never does). campaign comes from the front matter of
 // the script in workspace/scripts/ (next to films/) named <slug>.md or with `slug: <slug>`, and so does preset
 // (core/preset.mjs) when the front matter has one. Each write goes to a temp file that is then renamed, so a reader

@@ -1,8 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(node styles/kai-hand-draw/tools/make.mjs:*)",
-      "Bash(node styles/kai-hand-draw/tools/look.mjs:*)",
       "Bash(node core/render/still.mjs:*)",
       "Bash(node core/render/video.mjs:*)",
       "Bash(node core/job.mjs:*)",
