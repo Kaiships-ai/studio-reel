@@ -24,12 +24,12 @@ test('a run writes the literal job.json after every step, a failed step and a re
   writeFileSync(join(root, 'workspace/scripts/git-r12.md'), '---\nslug: git-r12\ncampaign: git-r12   # the key\nstatus: humanized\n---\n## Script\nHi.\n');
   const base = { slug: 'git-r12', campaign: 'git-r12' };
 
-  step(film, 'script', 'running', { style: 'kai-hand-draw', type: 'listicle' });
-  assert.deepEqual(read(), { ...base, steps: steps({ script: { status: 'running', pid: process.pid } }), outputs: [], style: 'kai-hand-draw', type: 'listicle' });
+  step(film, 'script', 'running', { style: 'stick-man', type: 'listicle' });
+  assert.deepEqual(read(), { ...base, steps: steps({ script: { status: 'running', pid: process.pid } }), outputs: [], style: 'stick-man', type: 'listicle' });
 
   step(film, 'script', 'done', { files: [join(film, 'vo/script.json')] });
   const script = { status: 'done', files: ['vo/script.json'] };
-  assert.deepEqual(read(), { ...base, steps: steps({ script }), outputs: [], style: 'kai-hand-draw', type: 'listicle' });
+  assert.deepEqual(read(), { ...base, steps: steps({ script }), outputs: [], style: 'stick-man', type: 'listicle' });
 
   step(film, 'voice', 'running');
   step(film, 'voice', 'failed');
@@ -111,7 +111,7 @@ test('no script file: campaign is null; a style demo outside films/ gets no job.
   const { root, film, read } = library();
   step(film, 'script', 'running');
   assert.equal(read().campaign, null);
-  const demo = join(root, 'styles/kai-hand-draw/demo');
+  const demo = join(root, 'styles/stick-man/demo');
   mkdirSync(demo, { recursive: true });
   assert.equal(step(demo, 'render', 'running'), null);
   assert.ok(!existsSync(join(demo, 'job.json')));

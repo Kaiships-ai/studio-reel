@@ -6,9 +6,8 @@ licence in [`LICENSE`](LICENSE).
 
 ## Lemo-Opuscar (MIT)
 
-Kaiships Studio is derived from Lemo-Opuscar by LemoLab: the shared toolkit in `core/`, the guides
-(`AGENTS.md`, `DIRECTOR.md`, `TECHNIQUE.md`) and every style in `styles/` except
-`styles/kai-hand-draw/`.
+Kaiships Studio is derived from Lemo-Opuscar by LemoLab: the shared toolkit in `core/` and the guides
+(`DIRECTOR.md`, `TECHNIQUE.md`).
 
 ```text
 MIT License
@@ -37,39 +36,6 @@ SOFTWARE.
 The demo films of the Lemo-Opuscar styles and their stills (posters in `styles/<slug>/`) were released by LemoLab
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): demo films by LemoLab. Third-party assets inside
 each demo keep their own licences, listed in that demo's `CREDITS` file.
-
-## ClaudeAnimationBase (MIT)
-
-The drawing engine of `styles/kai-hand-draw/` (`engine/core.js`, `engine/timeline.js`) and its
-`ANIMATION_GUIDE.md` come from ClaudeAnimationBase by John Heibel. The notice in the source files reads:
-
-```text
-From ClaudeAnimationBase (MIT, (c) 2026 John Heibel).
-```
-
-```text
-MIT License
-
-Copyright (c) 2026 John Heibel
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
 
 ## Components installed or downloaded with Kaiships Studio
 
@@ -122,10 +88,6 @@ The full list is `styles/stick-man/LICENSES.md`.
 
 | Font | Where | Licence |
 |---|---|---|
-| Fredoka (The Fredoka Project Authors) | `styles/kai-hand-draw/engine/fonts/` | SIL Open Font License 1.1 (`OFL-Fredoka.txt`) |
-| JetBrains Mono (The JetBrains Mono Project Authors) | `styles/kai-hand-draw/engine/fonts/` | SIL Open Font License 1.1 (`OFL-JetBrainsMono.txt`) |
-| Shantell Sans (The Shantell Sans Project Authors) | `styles/kai-hand-draw/engine/fonts/` | SIL Open Font License 1.1 (`OFL-ShantellSans.txt`) |
-| Permanent Marker | `styles/kai-hand-draw/engine/fonts/` | Apache License 2.0 (`LICENSE-PermanentMarker.txt`) |
 | ZCOOL KuaiLe, Fredoka, Lilita One, IM Fell English (subsets) | `core/fonts/` | SIL Open Font License 1.1 (`core/fonts/OFL.md`) |
 
 Fonts and other assets used by individual style demos are listed in each demo's `CREDITS` file.

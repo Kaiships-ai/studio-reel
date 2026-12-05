@@ -1,8 +1,7 @@
 // reel.mjs: build a vertical reel (1080×1920, 30 fps) in any style from a page that keeps the page contract
 // (core/README.md). Run from the library root:
 //   node core/render/reel.mjs <film>           everything: vo → audio → render → check
-//   node core/render/reel.mjs <film> vo        vo/script.json → vo/vo.wav, src/vo.js, vo/word_times.txt, voice rules,
-//                                              Whisper on every line (kai-hand-draw's make.mjs vo, which serves any film)
+//   node core/render/reel.mjs <film> vo        vo/script.json → vo/vo.wav, src/vo.js, vo/word_times.txt (the offline Kokoro voice)
 //   node core/render/reel.mjs <film> audio     window.EV → events.json (core/render/events.mjs), then voice + music +
 //                                              SFX → out/mix.wav (core/audio/mix.py, with the film's audio/sound.py)
 //   node core/render/reel.mjs <film> render    frames (core/render/video.mjs; 720×1280 medium unless the preset is
@@ -15,7 +14,7 @@
 // CAPTION.md, REVIEW.md, QA-REPORT.md; without it check runs with --no-files)
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve, basename } from 'node:path';
-import { env, run, requireReady, ROOT } from '../../kit/env.mjs';
+import { env, run, requireReady } from '../../kit/env.mjs';
 import { mux } from './mux.mjs';
 import { openDemo, closeServer } from './page.mjs';
 import { step as job } from '../job.mjs';
@@ -50,9 +49,7 @@ const voJson = () => {
 
 const STEP = {
   vo() {
-    if (!existsSync(join(film, 'vo/script.json'))) die(`${join(film, 'vo/script.json')} is missing (format: styles/kai-hand-draw/tools/make_vo.py)`);
-    if (existsSync(join(ROOT, 'styles/kai-hand-draw/tools/make.mjs'))) return sh('node', ['styles/kai-hand-draw/tools/make.mjs', film, 'vo', ...(opts['no-asr'] ? ['--no-asr'] : [])]);
-    // kits without kai-hand-draw: the offline Kokoro voice (needs `pixi run -e full` and `pixi run fetch voice`), timings by episode/voice.py
+    if (!existsSync(join(film, 'vo/script.json'))) die(`${join(film, 'vo/script.json')} is missing`);
     const sc = JSON.parse(readFileSync(join(film, 'vo/script.json'), 'utf8'));
     const lines = sc.lines.map((l, i) => ({ id: l.id || `l${String(i + 1).padStart(2, '0')}`, text: l.say || l.text, voice: l.voice || sc.kokoro_voice || 'af_heart', speed: l.speed || sc.speed || 1 }));
     mkdirSync(join(film, 'vo/lines'), { recursive: true }); mkdirSync(join(film, 'src'), { recursive: true });
