@@ -74,3 +74,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(why ? `slice gate: FAIL: ${why}` : touches(files).length ? `slice gate: ${LINE.exec(body)[0]}` : 'slice gate: not needed (no pipeline file changed)');
   process.exit(why ? 1 : 0);
 }
+
