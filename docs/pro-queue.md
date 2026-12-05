@@ -72,3 +72,4 @@ node tools/run/projob.mjs status     # FINISHED shows the job DONE; its run.log 
 - If `pueued` itself is killed with SIGKILL, its tasks keep running, and after a restart the daemon lists them as `Killed`. launchd restarts the daemon. Check `ps` before you trust the board after a daemon crash.
 - pueue stores each task's environment in its state file (`~/Library/Application Support/pueue/state.json`), as the client had it when the task was added.
 - No message goes out when a job starts, ends or stalls. `status` and the live board are the board, and the end file is the signal.
+
