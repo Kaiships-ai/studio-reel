@@ -41,7 +41,7 @@ export async function gate({ root = REPO, base, jobs = 4, out, log = () => {} })
   return { files, reports, faults: verdict(reports) };
 }
 
-const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i === -1 ? d : process.argv[i + 1]; };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const base = arg('--base'), t0 = Date.now();
