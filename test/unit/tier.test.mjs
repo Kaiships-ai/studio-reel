@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { FAST, GUARDS, HEAVY, SPEED, budget, traceable, FIX, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
+import { FAST, GUARDS, HEAVY, SPEED, budget, traceable, FIX, notTraced, fastLimit, speedFactor, changedSince, covers, guardOf, guardsOf, pack, select, tierOf, tiers, trackedSets, uncovered } from '../tier.mjs';
 
 const tracked = { files: new Set(['kit.manifest', 'kit/env.mjs', 'styles/stick-man/kit/compat.json', 'test/unit/a.test.mjs']), dirs: new Set(['.', 'kit', 'styles', 'styles/stick-man', 'styles/stick-man/kit', 'test', 'test/unit']) };
 const R = '/repo';
@@ -163,4 +163,11 @@ test('the opt-in pre-check traces every picked heavy file with an entry; "always
 
 test('a read outside the guards names the one-line fix and the opt-in pre-check', () => {
   assert.match(FIX('test/unit/x.test.mjs'), /node test\/tier\.mjs guards test\/unit\/x\.test\.mjs` and commit test\/heavy\.json.*node test\/tier\.mjs stale --base origin\/main/);
+});
+
+test('the opt-in pre-check names the files it could not trace fully: a failed run, or a read through another program', () => {
+  const results = [{ file: 'a', code: 0 }, { file: 'b', code: 1 }, { file: 'c', code: 0 }];
+  const lines = { a: ['r /repo/kit/x.js'], b: [], c: ['r /repo/kit/x.js', 'o ffmpeg -i x'] };
+  assert.equal(notTraced(results, lines), '2 file(s) not traced locally: b (exit 1), c (runs another program); CI still checks them');
+  assert.equal(notTraced([results[0]], lines), '');
 });

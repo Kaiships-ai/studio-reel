@@ -4,4 +4,4 @@ import { readFileSync } from 'node:fs';
 const args = process.argv.slice(2).join(' '), fx = JSON.parse(readFileSync(process.env.CIWAIT_FIXTURE, 'utf8'));
 const hit = Object.entries(fx).find(([k]) => args.includes(k));
 if (!hit) { process.stderr.write(`HTTP 404: Not Found (${args})\n`); process.exit(1); }
-process.stdout.write(JSON.stringify(hit[1]));
+process.stdout.write(typeof hit[1] === 'string' ? hit[1] : JSON.stringify(hit[1]));

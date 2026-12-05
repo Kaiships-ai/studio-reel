@@ -209,6 +209,13 @@ async function heavy(argv, root) {
 
 export const traceable = (picks, guards) => picks.map(p => p.file).filter(f => guards[f] && guards[f].guards !== 'always');
 
+export function notTraced(results, lines) {
+  const failed = results.filter(r => r.code).map(r => `${r.file} (exit ${r.code})`);
+  const opaque = results.filter(r => !r.code && lines[r.file].some(l => l[0] === 'o')).map(r => `${r.file} (runs another program)`);
+  const all = [...failed, ...opaque];
+  return all.length ? `${all.length} file(s) not traced locally: ${all.join(', ')}; CI still checks them` : '';
+}
+
 async function stale(argv, root) {
   const base = arg(argv, '--base'), guards = readGuards(root);
   const changed = base && changedSince(base, root);
@@ -217,9 +224,11 @@ async function stale(argv, root) {
   if (!files.length) return 0;
   const dir = mkdtempSync(join(tmpdir(), 'tier-')), tracked = trackedSets(root);
   const results = await runFiles(files, { jobs: 2, root, trace: dir, extraEnv: { PLAYWRIGHT_BROWSERS_PATH: join(dir, 'no-browser') } });
-  const next = {};
+  const next = {}, lines = Object.fromEntries(results.map(r => [r.file, readTrace(r.trace)]));
+  const gaps = notTraced(results, lines);
+  if (gaps) console.log(gaps);
   for (const r of results.filter(r => !r.code)) {
-    const add = uncovered(guardsOf(readTrace(r.trace).filter(l => l[0] !== 'o'), root, tracked), guards[r.file].guards);
+    const add = uncovered(guardsOf(lines[r.file].filter(l => l[0] !== 'o'), root, tracked), guards[r.file].guards);
     if (add.length) next[r.file] = { secs: Math.round(r.secs * 10) / 10, guards: [...guards[r.file].guards, ...add].sort() };
   }
   rmSync(dir, { recursive: true, force: true });

@@ -80,11 +80,12 @@ export function requiredFor(repo, base, call = gh) {
 }
 
 export function guardFixes(log) {
-  return [...new Set([...log.matchAll(/✗ (test\/unit\/\S+) read outside its guards in test\/heavy\.json: [^\n]*?(Fix: [^\n]*)/g)].map(m => `${m[1]}: ${m[2]}`))];
+  return [...new Set([...log.replace(/\r/g, '').matchAll(/✗ (test\/unit\/\S+) read outside its guards in test\/heavy\.json: [^\n]*?(Fix: [^\n]*)/g)].map(m => `${m[1]}: ${m[2]}`))];
 }
 
-function logOf(repo, id) {
-  const r = spawnSync('gh', ['api', `repos/${repo}/actions/jobs/${id}/logs`], { encoding: 'utf8', timeout: CALL_MS, maxBuffer: 1 << 26 });
+function logOf(repo, id, bin = process.env.CIWAIT_GH) {
+  const [cmd, pre] = bin ? [process.execPath, [bin]] : ['gh', []];
+  const r = spawnSync(cmd, [...pre, 'api', `repos/${repo}/actions/jobs/${id}/logs`], { encoding: 'utf8', timeout: CALL_MS, maxBuffer: 1 << 26 });
   return r.status === 0 ? r.stdout : '';
 }
 

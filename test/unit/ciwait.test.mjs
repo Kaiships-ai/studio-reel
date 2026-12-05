@@ -152,4 +152,15 @@ test('a heavy leg that failed on a read outside test/heavy.json gives the fix li
   assert.deepEqual(rest, []);
   assert.match(fix, /^test\/unit\/stick-touchpoints\.test\.mjs: Fix: `node test\/tier\.mjs guards test\/unit\/stick-touchpoints\.test\.mjs` and commit test\/heavy\.json\..*stale --base origin\/main/);
   assert.deepEqual(guardFixes('✗ 1 heavy file(s) failed'), []);
+  assert.deepEqual(guardFixes(`${log.replace(/\n/g, '\r\n')}\r\n${log.split('\n')[1]}\r\n`), [fix], 'a CRLF log gives the same one line');
+
+});
+
+test('control: the CLI on a heavy leg red from a read outside test/heavy.json prints the fix line from the job log', () => {
+  const line = '✗ test/unit/stick-touchpoints.test.mjs read outside its guards in test/heavy.json: tools/run. Fix: `node test/tier.mjs guards test/unit/stick-touchpoints.test.mjs` and commit test/heavy.json.';
+  const checkRuns = pr260.checkRuns.map(r => r.name === 'heavy (2/4)' ? { ...r, id: 4242, conclusion: 'failure' } : r);
+  const r = cli({ ...served({ ...pr260, checkRuns }, '2026-12-02T11:35:00Z'), 'jobs/4242/logs': `2026-12-05T05:01:09Z ${line}\n` });
+  assert.equal(r.status, EXIT.RED, r.stdout + r.stderr);
+  assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed/);
+  assert.match(r.stdout, /test\/unit\/stick-touchpoints\.test\.mjs: Fix: `node test\/tier\.mjs guards test\/unit\/stick-touchpoints\.test\.mjs` and commit test\/heavy\.json\./);
 });
