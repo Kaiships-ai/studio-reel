@@ -113,11 +113,11 @@ test('G9: no film-wide floor; a scene outside its own luma range fails, and an a
   assert.deepEqual(failing(res), ['G9']);
   assert.match(res.findings[0].limit, /A 90-140/);
   const w = { waives: 'colourgate.G9', by: 'kai', at: '2026-11-21', status: 'approved', decision: 'night film', quote: 'tối vậy ok', file: path.basename(mp4), sha256: crypto.createHash('sha256').update(fs.readFileSync(mp4)).digest('hex') };
-  const waived = gate(mp4, s, { decisions: [w] }, dir);
+  const waived = gate(mp4, s, { decisions: [w], dir });
   assert.equal(waived.verdict, 'PASS');
   const { quote, ...noQuote } = w;
   for (const [bad, field] of [[{ ...w, by: 'agent' }, /by is not/], [noQuote, /quote/], [{ ...w, quote: '' }, /quote/], [{ ...w, sha256: undefined }, /sha256 is missing/], [{ ...w, sha256: '0'.repeat(64) }, /sha256 is not/]]) {
-    const r = gate(mp4, s, { decisions: [bad] }, dir);
+    const r = gate(mp4, s, { decisions: [bad], dir });
     assert.equal(r.verdict, 'FAIL', JSON.stringify(bad));
     assert.match(r.findings[0].waiver, field);
   }

@@ -5,6 +5,12 @@ export const WAIVER_SHAPE = '{ "waives": "<id>", "by": "kai", "status": "approve
 
 export const readDecisions = file => readRecord(file, 'object');
 
+export function filmDecisions(file, warn = console.error) {
+  const r = readDecisions(file);
+  if (!r.ok) { warn(`DECISIONS not read, nothing waived: ${r.why}`); return null; }
+  return { ...r.value, dir: path.dirname(file) };
+}
+
 export function checkWaiver(d, dir) {
   if (!d || typeof d !== 'object') return 'not an object';
   if (d.status !== 'approved') return 'status is not "approved"';

@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { run } from '../../../../kit/env.mjs';
 import { finalRender } from '#tools/render/renders.mjs';
 import { sceneScores, hardCuts, duration } from './cutgate.mjs';
-import { waiverFor, readDecisions } from './lib/waiver.mjs';
+import { waiverFor, filmDecisions } from './lib/waiver.mjs';
 import { median } from './stats.mjs';
 import { renderInfo, pixelGateError } from '#tools/render/tiers.mjs';
 
@@ -206,7 +206,7 @@ export const CHECKS = [
     } },
 ];
 
-export function judge({ samples, cutTimes, script, decisions = null, dir = null }) {
+export function judge({ samples, cutTimes, script, decisions = null, dir = decisions?.dir }) {
   const S = shots(samples, [...cutTimes, ...script.cuts], script);
   const findings = CHECKS.flatMap(c => c.run({ samples, shots: S, script }).map(f => {
     const { waiver: w, why } = waiverFor(decisions, `colourgate.${c.id}`, dir);
@@ -235,34 +235,33 @@ export function report(res, name, script) {
 
 const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 
-export function gate(mp4, scriptRaw, decisions, dir = null) {
+export function gate(mp4, scriptRaw, decisions) {
   const dur = duration(mp4), script = parseScript(scriptRaw, dur);
   const samples = decodeSamples(mp4, { ...DEFAULTS.crop, ...scriptRaw.crop });
-  return { script, ...judge({ samples, cutTimes: hardCuts(sceneScores(mp4)).map(c => c.t), script, decisions, dir }) };
+  return { script, ...judge({ samples, cutTimes: hardCuts(sceneScores(mp4)).map(c => c.t), script, decisions }) };
 }
 
 function main(argv) {
   const USAGE = 'usage: colourgate.mjs films/<slug> | colourgate.mjs --mp4 <file> --script <colour-script.json> [--decisions <json>] [--json 1]';
   const [first] = argv;
   if (!first || first === '--help' || first === '-h') { console[first ? 'log' : 'error'](USAGE); process.exit(first ? 0 : 2); }
-  let mp4, scriptFile, decisions = null, out = null, wdir = null;
-  const loadDecisions = f => { const r = readDecisions(f); if (!r.ok) console.error(`DECISIONS not read, nothing waived: ${r.why}`); wdir = path.dirname(f); return r.ok ? r.value : null; };
+  let mp4, scriptFile, decisions = null, out = null;
   if (first.startsWith('--')) {
     const A = {}; for (let i = 0; i < argv.length; i += 2) A[argv[i].replace(/^--/, '')] = argv[i + 1];
     if (!A.mp4 || !A.script) { console.error(USAGE); process.exit(2); }
-    mp4 = path.resolve(A.mp4); scriptFile = path.resolve(A.script); decisions = A.decisions ? loadDecisions(path.resolve(A.decisions)) : null;
+    mp4 = path.resolve(A.mp4); scriptFile = path.resolve(A.script); decisions = A.decisions ? filmDecisions(path.resolve(A.decisions)) : null;
     if (A.json) out = 'json';
   } else {
     const DIR = path.resolve(ROOT, first), final = finalRender(path.join(DIR, 'renders'));
     if (!final) { console.error(`${first}: no final render in renders/`); process.exit(1); }
     mp4 = path.join(DIR, 'renders', final); scriptFile = path.join(DIR, 'colour-script.json'); out = DIR;
     if (!fs.existsSync(scriptFile)) { console.error(`${first}: no colour-script.json (write it at [1.7] from .claude/skills/make-reel-stick-man/templates/colour-script.json, signed with the series look Kai picked at S1)`); process.exit(1); }
-    if (fs.existsSync(path.join(DIR, 'DECISIONS.json'))) decisions = loadDecisions(path.join(DIR, 'DECISIONS.json'));
+    if (fs.existsSync(path.join(DIR, 'DECISIONS.json'))) decisions = filmDecisions(path.join(DIR, 'DECISIONS.json'));
   }
   const low = pixelGateError(renderInfo(mp4), 'colourgate');
   if (low) { console.error(low); process.exit(2); }
   let res;
-  try { res = gate(mp4, readJson(scriptFile), decisions, wdir); } catch (e) { console.error(`colour-script.json: ${e.message}`); process.exit(2); }
+  try { res = gate(mp4, readJson(scriptFile), decisions); } catch (e) { console.error(`colour-script.json: ${e.message}`); process.exit(2); }
   const md = report(res, path.basename(mp4), res.script), line = `${res.verdict} · ${CHECKS.map(c => `${c.id} ${res.findings.filter(f => f.check === c.id && !f.waived).length}`).join(', ')} · ${path.basename(mp4)}`;
   if (res.unchecked.length) console.error(`colourgate: brightness not checked (no luma in the script): ${res.unchecked.join(', ')}`);
   if (out === 'json') console.log(JSON.stringify({ file: mp4, verdict: res.verdict, findings: res.findings, unchecked: res.unchecked, shots: res.shots }));

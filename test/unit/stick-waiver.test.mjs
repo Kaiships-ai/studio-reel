@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { checkWaiver, waiverFor, readDecisions, WAIVER_SHAPE } from '../../styles/stick-man/tools/gates/lib/waiver.mjs';
-import { judge, parseScript, FAMILIES } from '../../styles/stick-man/tools/gates/colourgate.mjs';
+import crypto from 'node:crypto'; import { spawnSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { checkWaiver, waiverFor, readDecisions, filmDecisions, WAIVER_SHAPE } from '../../styles/stick-man/tools/gates/lib/waiver.mjs';
+import { judge, report, parseScript, FAMILIES } from '../../styles/stick-man/tools/gates/colourgate.mjs';
 import { kitUse } from '../../styles/stick-man/tools/gates/kituse.mjs';
 import { measure } from '../../styles/stick-man/tools/gates/develop.mjs';
 
@@ -12,12 +12,14 @@ const film = () => { const d = tmp(); fs.writeFileSync(path.join(d, 'reel.js'), 
 const good = (d, waives = 'depth') => ({ id: 'W1', waives, by: 'kai', status: 'approved', at: '2026-12-05', quote: 'ok bỏ', file: 'reel.js', sha256: sha(path.join(d, 'reel.js')) });
 const BAD = w => [[{ ...w, status: 'proposed' }, /status/], [{ ...w, by: 'agent:x' }, /by is not/], [{ ...w, quote: undefined }, /quote/], [{ ...w, quote: ' ' }, /quote/],
   [{ ...w, at: 'soon' }, /at is not a real date/], [{ ...w, file: undefined }, /file/], [{ ...w, sha256: undefined }, /sha256 is missing/],
-  [{ ...w, sha256: 'b'.repeat(64) }, /sha256 is not reel.js/], [{ ...w, file: 'gone.js' }, /cannot be read/]];
+  [{ ...w, sha256: 'b'.repeat(64) }, /sha256 is not reel.js/], [{ ...w, file: 'gone.js' }, /cannot be read/],
+  [{ ...w, at: [w.at] }, /at is not a real date/], [{ ...w, file: [w.file] }, /file/], [{ ...w, sha256: [w.sha256] }, /sha256 is missing/]];
 
 test('checkWaiver: quote, date and the recomputed sha256 make a waiver; each missing field is named', () => {
   const d = film(), w = good(d);
   assert.equal(checkWaiver(w, d), null);
   assert.equal(checkWaiver(null, d), 'not an object');
+  assert.equal(checkWaiver('approved', d), 'not an object');
   assert.match(checkWaiver(w, null), /no film folder/);
   for (const [bad, field] of BAD(w)) assert.match(checkWaiver(bad, d), field, JSON.stringify(bad));
   assert.match(WAIVER_SHAPE, /quote.*sha256/);
@@ -37,6 +39,9 @@ test('readDecisions never throws: broken JSON or an array is not read', () => {
   fs.writeFileSync(f, '{ no'); assert.equal(readDecisions(f).ok, false);
   fs.writeFileSync(f, '[]'); assert.equal(readDecisions(f).ok, false);
   fs.writeFileSync(f, '{"decisions":[]}'); assert.deepEqual(readDecisions(f), { ok: true, value: { decisions: [] } });
+  assert.deepEqual(filmDecisions(f), { decisions: [], dir: d });
+  const said = []; fs.writeFileSync(f, '{ no');
+  assert.equal(filmDecisions(f, m => said.push(m)), null); assert.match(said[0], /^DECISIONS not read, nothing waived: /);
 });
 
 test('kitUse: a missing backdrop passes only with a proven Kai waiver; an unproven one fails and says why', async () => {
@@ -76,5 +81,21 @@ test('colourgate judge: a G9 finding is waived only by a proven Kai waiver; an u
   for (const [bad, field] of BAD(w)) {
     const r = judge({ samples, cutTimes: [], script, decisions: { decisions: [bad] }, dir: d });
     assert.equal(g9(r)[0].waived, null); assert.match(g9(r)[0].waiver, field); assert.equal(r.verdict, 'FAIL');
+  }
+});
+
+test('colourgate report shows why a waiver did not count; the CLI reads a broken DECISIONS.json without a crash', () => {
+  const d = film(), hues = Object.fromEntries(Object.keys(FAMILIES).map(k => [k, 0]));
+  const samples = Array.from({ length: 20 }, (_, i) => ({ t: i * 0.1, L: 30, S: 0.2, rb: 1, black: 10, hero: { share: 0, L: 0, rb: 1 }, coloured: 0, hues }));
+  const script = parseScript({ palette: { signature: 'warm', offColor: 'cool' }, scenes: [{ id: 'A', from: 0, to: 2, intent: 't', luma: [90, 140] }] }, 2);
+  const res = judge({ samples, cutTimes: [], script, decisions: { decisions: [{ ...good(d, 'colourgate.G9'), quote: '' }], dir: d } });
+  assert.match(report(res, 'x.mp4', script), /\| G9 \|.*\| waiver not counted: W1: quote/);
+  const TOOL = path.resolve('styles/stick-man/tools/gates/colourgate.mjs');
+  fs.writeFileSync(path.join(d, 'DECISIONS.json'), '{ no'); fs.writeFileSync(path.join(d, 'colour-script.json'), '{}');
+  fs.mkdirSync(path.join(d, 'renders')); fs.writeFileSync(path.join(d, 'renders/t_v1.mp4'), '');
+  for (const args of [['--mp4', path.join(d, 'renders/t_v1.mp4'), '--script', path.join(d, 'colour-script.json'), '--decisions', path.join(d, 'DECISIONS.json')], [d]]) {
+    const p = spawnSync(process.execPath, [TOOL, ...args], { encoding: 'utf8' });
+    assert.match(p.stderr, /DECISIONS not read, nothing waived: /, p.stderr);
+    assert.doesNotMatch(p.stderr, /SyntaxError/);
   }
 });
