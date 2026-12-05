@@ -31,7 +31,7 @@ function load(A, DIR) {
     });
   }
   row.final = finalRender(F('renders'));
-  for (const [f, why] of [['deliver/cover.jpg', 'the cover frame, chosen on purpose'], ['deliver/caption.txt', 'caption + hashtags (skill ig-caption)'],
+  for (const [f, why] of [['deliver/cover.jpg', 'the cover frame, chosen on purpose'], ['deliver/caption.txt', 'caption + hashtags'],
     ['deliver/subtitles.srt', 'subtitles file'], ['CREDITS', 'voice, music samples, fonts and their licences (DIRECTOR.md §11)']])
     if (!fs.existsSync(F(f))) row.missing.push({ file: f, why });
   row.hooks = fs.existsSync(F('deliver')) ? fs.readdirSync(F('deliver')).filter(f => /^hook-.*\.mp4$/.test(f)).length : 0;

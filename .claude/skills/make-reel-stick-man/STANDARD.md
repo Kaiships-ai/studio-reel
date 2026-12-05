@@ -228,7 +228,7 @@ caption and render checks pass; a rendering change still exports the smoke films
 | **Text contrast** | Words read against the picture right behind them and never sit on a face or under the app's buttons | frame → readable text | `tools/gates/textgate.mjs` T1-T6 | WCAG 2.1 SC 1.4.3 Contrast (Minimum) |
 | **Captions** | Spoken words burnt in, short and in time with the voice, in their own band | voice → captions | `engine/captions.js`; registry `one-caption-word` | BBC Subtitle Guidelines (segmentation) |
 | **Render tiers** | Render at the size the purpose needs: the review size for review, full size only when asked | purpose → render | `tools/render/tiers.mjs`; registry `render-tiers` | Birn 2013 (test renders) |
-| **Render smoke** | A change to rendering still exports the smoke films | change → draft that passes | registry `render-smoke` (`.claude/skills/verify/draft.mjs`) | Fowler 2006, "Continuous Integration" |
+| **Render smoke** | A change to rendering still renders the stick-man sample with a picture | change → sample render that passes | registry `render-smoke` (`tools/run/picturecheck.mjs`, the `stick-sample` journey) | Fowler 2006, "Continuous Integration" |
 
 ## 11. Review · `s11`
 

@@ -6,12 +6,12 @@
  "taste": false,
  "layer": "test",
  "on": true,
- "check": ".claude/skills/verify/draft.mjs#freezes",
- "rule": "A change to rendering keeps `draft.mjs films/verify-smoke` and `films/rea-xray` passing (run it: CI has no GPU)",
- "measure": "the verify draft run by the agent before the push",
+ "check": "tools/run/picturecheck.mjs#blankFrames",
+ "rule": "A change to rendering keeps the stick-man sample rendering with a picture: `node .claude/skills/verify/journeys.mjs --only=stick-sample` (run it before the push; CI renders it only when the install runs)",
+ "measure": "the stick-sample journey run by the agent before the push: 60 frames, audio, a picture in at least half the frames (`blankFrames`)",
  "values": {},
  "copies": [
-  "keeps .{0,40}draft\\.mjs films/verify-smoke"
+  "keeps the stick-man sample rendering"
  ],
  "reason": "a render change broke drafts with green CI",
  "from": [
