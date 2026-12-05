@@ -37,6 +37,7 @@ test('a read guards itself, a listing its folder; node_modules, .pixi and untrac
   assert.equal(guardOf(`r ${R}/films/x/out.json`, R, tracked), 'films/x/out.json', 'a missing path in no tracked folder guards itself: a PR that adds it runs the test');
   assert.equal(guardOf(`r ${R}/films/x/out.json`, R, { ...tracked, ignored: p => p === 'films' }), null, 'under an ignored root folder it guards nothing');
   assert.equal(guardOf('r /tmp/x.json', R, tracked), null);
+  assert.equal(guardOf(`r ${R}${tmpdir()}/retake-1/reel.js`, R, tracked), null, 'the repo joined to a temp path is a new name each run, not a repo path');
   assert.equal(guardOf(`r ${R}/styles`, R, tracked), null, 'a stat of a tracked folder is not a read of it');
   assert.equal(guardOf('o python x.py', R, tracked), 'always');
   assert.equal(guardOf(`r ${R}/new-root.json`, R, tracked), 'new-root.json', 'a probe for a missing root file guards that file');

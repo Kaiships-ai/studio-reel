@@ -840,7 +840,7 @@
   "ci": 9.3
  },
  "test/unit/stick-bible-check.test.mjs": {
-  "secs": 13.1,
+  "secs": 6.5,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -1063,9 +1063,7 @@
    "styles/stick-man/tools/render/tiers.mjs",
    "styles/stick-man/tools/review/microanim.mjs",
    "styles/stick-man/tools/run/shotlist.mjs",
-   "test/unit/stick-bible-check.test.mjs",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/bible-check-SLSdvu/films/hm-ep97/reel.js",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/bible-check-SLSdvu/films/hm-ep97/reel2.js"
+   "test/unit/stick-bible-check.test.mjs"
   ],
   "ci": 16.9
  },
@@ -3202,22 +3200,22 @@
   "ci": 13.6
  },
  "test/unit/stick-fits-cli-a.test.mjs": {
-  "secs": 18.4,
+  "secs": 16.8,
   "guards": "always",
-  "ci": 54.1
+  "ci": 57.7
  },
  "test/unit/stick-fits-cli-b.test.mjs": {
-  "secs": 20.9,
+  "secs": 18.3,
   "guards": "always",
-  "ci": 61.4
+  "ci": 62.8
  },
  "test/unit/stick-fits-cli-c.test.mjs": {
-  "secs": 33,
+  "secs": 27.8,
   "guards": "always",
-  "ci": 96.9
+  "ci": 95.5
  },
  "test/unit/stick-fits.test.mjs": {
-  "secs": 28.8,
+  "secs": 23.6,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -3477,7 +3475,7 @@
    "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 84.6
+  "ci": 81
  },
  "test/unit/stick-floorgate.test.mjs": {
   "secs": 13.7,
@@ -6348,7 +6346,7 @@
   "ci": 64.1
  },
  "test/unit/stick-motionlib-bodies.test.mjs": {
-  "secs": 83.5,
+  "secs": 73.9,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -6559,12 +6557,13 @@
    "styles/stick-man/tools/gates/jointstep.mjs",
    "styles/stick-man/tools/gates/motionlib.mjs",
    "styles/stick-man/tools/run/mocap_reach.mjs",
-   "test/unit/stick-motionlib-bodies.test.mjs"
+   "test/unit/stick-motionlib-bodies.test.mjs",
+   "test/unit/stick-motionlib.test.mjs"
   ],
-  "ci": 176.8
+  "ci": 174.9
  },
  "test/unit/stick-motionlib-library.test.mjs": {
-  "secs": 49.8,
+  "secs": 45,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -6621,23 +6620,7 @@
    "styles/stick-man/kit/props/drawn.js",
    "styles/stick-man/kit/props/dyepack.js",
    "styles/stick-man/kit/sets/canvas.js",
-   "styles/stick-man/motion-lib/acts/Act_Type_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_Clap_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_NodYes_Once.js",
-   "styles/stick-man/motion-lib/acts/Gest_PhoneTalk_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_Point_Once.js",
-   "styles/stick-man/motion-lib/acts/Gest_ShakeNo_Once.js",
-   "styles/stick-man/motion-lib/acts/Gest_SitClap_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_SitTalk_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_Yawn_Once.js",
-   "styles/stick-man/motion-lib/acts/Idle_Stooped_Loop.js",
-   "styles/stick-man/motion-lib/acts/React_Cry_Loop.js",
-   "styles/stick-man/motion-lib/acts/React_Defeated_Once.js",
-   "styles/stick-man/motion-lib/acts/React_SitDisbelief_Once.js",
-   "styles/stick-man/motion-lib/acts/React_Surprise_Once.js",
-   "styles/stick-man/motion-lib/acts/React_Terrified_Once.js",
-   "styles/stick-man/motion-lib/acts/act.js",
-   "styles/stick-man/motion-lib/acts/floor.js",
+   "styles/stick-man/motion-lib/acts",
    "styles/stick-man/motion-lib/base.js",
    "styles/stick-man/motion-lib/bodies.js",
    "styles/stick-man/motion-lib/body",
@@ -6670,6 +6653,7 @@
    "styles/stick-man/motion-lib/ref/mixamo/reacting.js",
    "styles/stick-man/motion-lib/ref/mixamo/run_to_stop.js",
    "styles/stick-man/motion-lib/ref/mixamo/running.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sad_walk.js",
    "styles/stick-man/motion-lib/ref/mixamo/shooting_gun.js",
    "styles/stick-man/motion-lib/ref/mixamo/sit_down_elder.js",
    "styles/stick-man/motion-lib/ref/mixamo/sit_to_stand.js",
@@ -6716,12 +6700,13 @@
    "styles/stick-man/tools/gates/cordjump.mjs",
    "styles/stick-man/tools/gates/jointstep.mjs",
    "styles/stick-man/tools/gates/motionlib.mjs",
-   "test/unit/stick-motionlib-library.test.mjs"
+   "test/unit/stick-motionlib-library.test.mjs",
+   "test/unit/stick-motionlib.test.mjs"
   ],
-  "ci": 105.4
+  "ci": 106.5
  },
  "test/unit/stick-motionlib.test.mjs": {
-  "secs": 57.4,
+  "secs": 51.7,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -6779,23 +6764,7 @@
    "styles/stick-man/kit/props/drawn.js",
    "styles/stick-man/kit/props/dyepack.js",
    "styles/stick-man/kit/sets/canvas.js",
-   "styles/stick-man/motion-lib/acts/Act_Type_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_Clap_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_NodYes_Once.js",
-   "styles/stick-man/motion-lib/acts/Gest_PhoneTalk_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_Point_Once.js",
-   "styles/stick-man/motion-lib/acts/Gest_ShakeNo_Once.js",
-   "styles/stick-man/motion-lib/acts/Gest_SitClap_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_SitTalk_Loop.js",
-   "styles/stick-man/motion-lib/acts/Gest_Yawn_Once.js",
-   "styles/stick-man/motion-lib/acts/Idle_Stooped_Loop.js",
-   "styles/stick-man/motion-lib/acts/React_Cry_Loop.js",
-   "styles/stick-man/motion-lib/acts/React_Defeated_Once.js",
-   "styles/stick-man/motion-lib/acts/React_SitDisbelief_Once.js",
-   "styles/stick-man/motion-lib/acts/React_Surprise_Once.js",
-   "styles/stick-man/motion-lib/acts/React_Terrified_Once.js",
-   "styles/stick-man/motion-lib/acts/act.js",
-   "styles/stick-man/motion-lib/acts/floor.js",
+   "styles/stick-man/motion-lib/acts",
    "styles/stick-man/motion-lib/base.js",
    "styles/stick-man/motion-lib/bodies.js",
    "styles/stick-man/motion-lib/body",
@@ -6828,6 +6797,7 @@
    "styles/stick-man/motion-lib/ref/mixamo/reacting.js",
    "styles/stick-man/motion-lib/ref/mixamo/run_to_stop.js",
    "styles/stick-man/motion-lib/ref/mixamo/running.js",
+   "styles/stick-man/motion-lib/ref/mixamo/sad_walk.js",
    "styles/stick-man/motion-lib/ref/mixamo/shooting_gun.js",
    "styles/stick-man/motion-lib/ref/mixamo/sit_down_elder.js",
    "styles/stick-man/motion-lib/ref/mixamo/sit_to_stand.js",
@@ -6877,7 +6847,7 @@
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-motionlib.test.mjs"
   ],
-  "ci": 121.5
+  "ci": 122.4
  },
  "test/unit/stick-outfit-film.test.mjs": {
   "secs": 5,
@@ -8305,7 +8275,7 @@
   "ci": 10.4
  },
  "test/unit/stick-retakes.test.mjs": {
-  "secs": 6.8,
+  "secs": 3.9,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -8533,9 +8503,7 @@
    "styles/stick-man/tools/run/logline.mjs",
    "styles/stick-man/tools/run/shotlist.mjs",
    "styles/stick-man/tools/series/facesheet.mjs",
-   "test/unit/stick-retakes.test.mjs",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/retake-31bc7e9b2c8c/reel.js",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/retake-31bc7e9b2c8c/reel2.js"
+   "test/unit/stick-retakes.test.mjs"
   ],
   "ci": 6.3
  },
@@ -9501,7 +9469,7 @@
   "ci": 26.6
  },
  "test/unit/stick-touchpoints.test.mjs": {
-  "secs": 14.2,
+  "secs": 7,
   "guards": [
    ".agents/playbooks/stick-man-film.md",
    ".claude/skills/make-reel-stick-man",
@@ -9696,11 +9664,7 @@
    "test/unit/stick-eyes.test.mjs",
    "test/unit/stick-flight.test.mjs",
    "test/unit/stick-touchpoints.test.mjs",
-   "tools/run/picturecheck.mjs",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/touch-KNtCF9/reel.js",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/touch-KNtCF9/reel2.js",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/touch-x36KIg/reel.js",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/touch-x36KIg/reel2.js"
+   "tools/run/picturecheck.mjs"
   ],
   "ci": 9.1
  },
@@ -9947,7 +9911,7 @@
   "ci": 38.1
  },
  "test/unit/stick-wardrobe-sit-a.test.mjs": {
-  "secs": 62,
+  "secs": 74.4,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -10174,12 +10138,13 @@
    "styles/stick-man/tools/gates/jointstep.mjs",
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-wardrobe-sit-a.test.mjs",
+   "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 90.6
+  "ci": 97
  },
  "test/unit/stick-wardrobe-sit-b.test.mjs": {
-  "secs": 69.3,
+  "secs": 74,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -10406,12 +10371,13 @@
    "styles/stick-man/tools/gates/jointstep.mjs",
    "styles/stick-man/tools/gates/motionlib.mjs",
    "test/unit/stick-wardrobe-sit-b.test.mjs",
+   "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 101.3
+  "ci": 96.5
  },
  "test/unit/stick-wardrobe.test.mjs": {
-  "secs": 85.4,
+  "secs": 94.5,
   "guards": [
    "kit/env.mjs",
    "styles/stick-man/assets/costume/hoodie_grey.glb",
@@ -10640,10 +10606,10 @@
    "test/unit/stick-wardrobe.test.mjs",
    "test/unit/wardrobe-measure.mjs"
   ],
-  "ci": 124.8
+  "ci": 123.3
  },
  "test/unit/stick-whochecks.test.mjs": {
-  "secs": 12.9,
+  "secs": 7.9,
   "guards": [
    ".claude/skills/make-reel-stick-man/GATES.md",
    "kit/env.mjs",
@@ -10877,9 +10843,7 @@
    "styles/stick-man/tools/run/shotlist.mjs",
    "styles/stick-man/tools/series/facesheet.mjs",
    "test/fixtures/whochecks/hm-r2-1611.json",
-   "test/unit/stick-whochecks.test.mjs",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/whochecks-Vw7qFX/film/reel.js",
-   "var/folders/2v/gtjnlnld0yz412wk8yg8zv580000gn/T/whochecks-Vw7qFX/film/reel2.js"
+   "test/unit/stick-whochecks.test.mjs"
   ],
   "ci": 38.9
  }

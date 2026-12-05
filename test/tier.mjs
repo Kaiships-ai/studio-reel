@@ -62,6 +62,7 @@ export function guardOf(line, root, { files, dirs, ignored = () => false }) {
   if (files.has(rel)) return rel;
   if (dirs.has(rel || '.')) return kind === 'l' ? rel || '.' : null;
   if (!rel.includes('/')) return ignored(rel) ? null : rel;   // films/ is ignored: no PR can change it, and machines differ
+  if (TMPS.some(t => within(`/${rel}`, t))) return null;   // the repo joined to a temp path (join(ROOT, tmpdir)): a new name each run
   return ignored(rel.split('/')[0]) || /(^|\/)node_modules\//.test(rel) ? null : rel;
 }
 
