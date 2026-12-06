@@ -421,7 +421,9 @@ function markMoment(m) {
 
 // ---------- play, seek ----------
 let actx = null, abuf = null, src = null, raf = null, clock0 = 0, t0 = 0;
-async function loadAudio() {
+let audioP = null;
+const loadAudio = () => audioP ||= loadAudio1();
+async function loadAudio1() {
   actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn);
   const ch = abuf.getChannelData(0), n = 420, step = Math.floor(ch.length / n), pk = [];
   for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 16) m = Math.max(m, Math.abs(ch[j])); pk.push(m); }
