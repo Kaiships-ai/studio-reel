@@ -19,10 +19,10 @@ export async function openFrameCache({ film, key, fj, F1, host, w, h }) {
   const store = await caches.open(STORE);
   for (const k of await store.keys()) if (!k.url.includes(`/${key}/`)) await store.delete(k);   // another build or film.json: dropped
   const url = (f, l) => new URL(`/__frames/${key}/${f}.${l}`, location.href).href;
-  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.style.display = 'none'; host.appendChild(c); return c; };
+  let z = 5; const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.style.display = 'none'; c.style.zIndex = z++; host.appendChild(c); return c; };
   const cg = mk(), cc = mk(), xg = cg.getContext('2d', { alpha: false }), xc = cc.getContext('2d');
   const sig = new Map(), blobs = new Map(), bmp = new Map(), pending = new Map();   // f -> sig of the stored frame; f -> {gl, cap}; f -> {gl, cap} bitmaps; f -> decode promise
-  for (const k of await store.keys()) { const m = /\/(\d+)\.(gl|cap)$/.exec(k.url), s = new URL(k.url).searchParams.get('s'); if (m && m[2] === 'gl') sig.set(+m[1], s); }
+  for (const k of await store.keys()) { const U = new URL(k.url), m = /\/(\d+)\.(gl|cap)$/.exec(U.pathname); if (m && m[2] === 'gl') sig.set(+m[1], U.searchParams.get('s')); }
   const valid = f => sig.get(f) === edSig(fj, f);
   let shownF = -1, wantF = -1, ready = false;
   async function blobOf(f) {
@@ -49,13 +49,18 @@ export async function openFrameCache({ film, key, fj, F1, host, w, h }) {
     near,
     hide() { cg.style.display = cc.style.display = 'none'; shownF = -1; },
     drop(f0, f1) { for (let f = f0; f <= f1; f++) { sig.delete(f); blobs.delete(f); const r = bmp.get(f); if (r) { r.gl.close(); r.cap.close(); bmp.delete(f); } } if (shownF >= f0 && shownF <= f1) api.hide(); },
-    async put(f, glCanvas, capCanvas) {   // the engine's two canvases as drawn at f, just now
-      const s = edSig(fj, f), sc = document.createElement('canvas'); sc.width = w; sc.height = h; sc.getContext('2d', { alpha: false }).drawImage(glCanvas, 0, 0);
-      const [a, b] = await Promise.all([new Promise(r => sc.toBlob(r, 'image/png')), new Promise(r => capCanvas.toBlob(r, 'image/png'))]);
-      blobs.set(f, { gl: a, cap: b }); sig.set(f, s);
-      const q = encodeURIComponent(s); await Promise.all(['gl', 'cap'].map(l => store.delete(url(f, l), { ignoreSearch: true }))); await Promise.all([store.put(`${url(f, 'gl')}?s=${q}`, new Response(a)), store.put(`${url(f, 'cap')}?s=${q}`, new Response(b))]);
-    },
+    get inflight() { return inflight; },
+    async put(f, glCanvas, capCanvas) { inflight++; try { await put(f, glCanvas, capCanvas); } finally { inflight--; } },
     firstMissing(from) { for (let k = 0; k <= F1; k++) { const f = (from + k) % (F1 + 1); if (!valid(f)) return f; } return -1; },
   };
+  let inflight = 0;
+  // the engine's two canvases as drawn at f, just now: kept in memory at once, then written to Cache Storage
+  async function put(f, glCanvas, capCanvas) {
+    const s = edSig(fj, f), sc = document.createElement('canvas'); sc.width = w; sc.height = h; sc.getContext('2d', { alpha: false }).drawImage(glCanvas, 0, 0);
+    const [a, b] = await Promise.all([new Promise(r => sc.toBlob(r, 'image/png')), new Promise(r => capCanvas.toBlob(r, 'image/png'))]);
+    sig.set(f, s); blobs.set(f, { gl: a, cap: b });
+    const q = encodeURIComponent(s); await Promise.all(['gl', 'cap'].map(l => store.delete(url(f, l), { ignoreSearch: true })));
+    await Promise.all([store.put(`${url(f, 'gl')}?s=${q}`, new Response(a)), store.put(`${url(f, 'cap')}?s=${q}`, new Response(b))]); blobs.delete(f);
+  }
   ready = true; return api;
 }

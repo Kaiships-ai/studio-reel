@@ -217,6 +217,7 @@ svg{display:block}
 // Only Camera is live in this step; every other tab and button answers "coming soon".
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
+import { frameCacheKey, openFrameCache } from './engine/framecache.js';
 import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
@@ -288,7 +289,14 @@ let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 // a frame of a place not built yet (the open builds the place under the playhead first, play.js boot `at`) is drawn once it is
 // an exact frame far from anything played (play.js exact / prepare) shows the quick picture now and the exact one once its
 // memory is played, in slices with the page free between them
-function draw(f, fast = false) { if (!reel) return false; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
+// FC (engine/framecache.js): a frame drawn and kept already is blitted (about 0.5 ms), not drawn; a playing film draws the one not decoded yet
+let FC = null;
+const cold = () => S.view === 'loading' && !!FC && FC.count() > F1;   // the film plays and scrubs from the kept frames while the engine is still being built
+function draw(f, fast = false) {
+  if (FC && FC.has(f)) { if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; return true; }
+    if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; }); return true; } }
+  if (!reel) return false;
+  FC?.hide(); if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
   if (!fast && !reel.exact(f)) { fast = true; reel.prepare(f).then(ok => ok && fNow() === f && !S.playing && !S.dragging && draw(f)); }
   reel.frame(f, { fast }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast; return true; }
 // one draw per screen frame however many moves came in it; an exact request (fast = false) is never lowered to a fast one
@@ -321,7 +329,7 @@ function renderTools() {
 // ---------- stage (the frame and its canvases stay; the layers over it are redrawn) ----------
 function renderStage() {
   const j = S.job; let ov = '';
-  if (S.view === 'loading') ov = `<div class="ov" style="background:rgba(5,10,26,.55)"><h3>${t('ov.loading.title')}</h3><div class="prog"><i style="width:${Math.min(95, (performance.now() - T0) / 80)}%"></i></div><p>${t('ov.loading.info', { moments: MOM.length, places: ACTS.length })}<br>${t('ov.loading.goal', { s: 5 })}</p></div>`;
+  if (S.view === 'loading' && !cold()) ov = `<div class="ov" style="background:rgba(5,10,26,.55)"><h3>${t('ov.loading.title')}</h3><div class="prog"><i style="width:${Math.min(95, (performance.now() - T0) / 80)}%"></i></div><p>${t('ov.loading.info', { moments: MOM.length, places: ACTS.length })}<br>${t('ov.loading.goal', { s: 5 })}</p></div>`;
   else if (j && S.showJob) {
     const fr = j.frames || [0, F1 + 1], p = j.pct || 0, st = j.state;
     if (st === 'done') ov = `<div class="ov"><h3 style="color:var(--green)">${t('ov.done.title')}</h3><div class="prog g"><i style="width:100%"></i></div><div class="mp4"><span data-raw>${(j.mp4 || '').split('/').pop()}</span><br><span style="color:var(--mut)">${t('ov.done.meta', { dur: fmt(DUR), wall: fmt(j.wall_s || 0) })}</span><br><span data-raw style="color:var(--dim);font-size:10.5px;word-break:break-all">${j.mp4 || ''}</span></div><div class="row"><a class="btn y" style="display:grid;place-items:center" href="${mp4Url(j.mp4)}" target="_blank">${t('ov.done.watch')}</a><a class="btn" style="display:grid;place-items:center" href="${mp4Url(j.mp4)}" download>${t('ov.done.download')}</a></div><button class="lnk" data-a="closeov">${t('ov.back')}</button></div>`;
@@ -434,7 +442,7 @@ function play() {
     if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { if (draw(f, true)) window.__studio.playingMs ??= Math.round(performance.now() - T0); } tickUI(); raf = requestAnimationFrame(tick); };
   raf = requestAnimationFrame(tick); renderTools();
 }
-window.__studio.clock = () => ({ heard: S.playing ? heard() : null, shownF: shown, running: actx?.state });
+window.__studio.seek = (f, fast = false) => seek((f + 0.01) / FPS, fast); window.__studio.clock = () => ({ heard: S.playing ? heard() : null, shownF: shown, running: actx?.state });
 function pause() { S.playing = false; cancelAnimationFrame(raf); try { src?.stop(); } catch { } src = null; draw(fNow()); renderTools(); tickUI(); }
 function seek(t, fast = false) { S.t = Math.min(DUR - 1 / FPS, Math.max(0, t)); if (S.playing) { pause(); } drawSoon(fast); tickUI(); }
 function select(sel, tab) { S.sel = sel; if (tab) S.tab = tab; S.pop = null; render(); }
@@ -479,7 +487,7 @@ async function go() {
 const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
 document.addEventListener('click', ev => {
   S.touched = true; const tg = ev.target, A = tg.closest('[data-a]'), a = A?.dataset.a, val = A?.dataset.v;
-  if (S.view === 'loading' && !tg.closest('.tabs')) return;
+  if (S.view === 'loading' && !tg.closest('.tabs') && !(cold() && (a === 'play' || a === 'prevm' || a === 'nextm' || tg.closest('[data-m]') || tg.closest('.kd')))) return;
   const tb = tg.closest('[data-tab]'); if (tb) { S.tab = tb.dataset.tab; render(); return; }
   const mc = tg.closest('[data-m]'); if (mc && !a) { const m = +mc.dataset.m; seek(MOM[m].t0 + 0.02); select({ k: 'moment', m }); return; }
   const kd = tg.closest('.kd'); if (kd) { const i = +kd.dataset.k; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); return; }
@@ -508,7 +516,7 @@ document.addEventListener('click', ev => {
 });
 // the playhead: press anywhere on the timeline (not on a key, a moment, a word or a sound) and drag
 document.addEventListener('pointerdown', ev => {
-  const trk = ev.target.closest('#trk'); if (!trk || S.view === 'loading' || ev.target.closest('.kd,.mo,.w,.snd')) return;
+  const trk = ev.target.closest('#trk'); if (!trk || (S.view === 'loading' && !cold()) || ev.target.closest('.kd,.mo,.w,.snd')) return;
   ev.preventDefault(); const r = trk.getBoundingClientRect(), at = e => (e.clientX - r.left) / r.width * DUR;
   if (S.playing) pause();
   S.dragging = S.touched = true; seek(at(ev), true);
@@ -516,7 +524,7 @@ document.addEventListener('pointerdown', ev => {
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
 document.addEventListener('keydown', ev => {
-  if (ev.target.matches('input,textarea') || S.view === 'loading') return; S.touched = true;
+  if (ev.target.matches('input,textarea') || (S.view === 'loading' && !cold())) return; S.touched = true;
   if (ev.code === 'Space') { ev.preventDefault(); S.playing ? pause() : play(); }
   if (ev.key === 'z' && !ev.shiftKey) undo(); if (ev.key === 'Z') redo();
   if (ev.key === 'ArrowRight') seek(S.t + 1 / FPS); if (ev.key === 'ArrowLeft') seek(S.t - 1 / FPS);
@@ -536,15 +544,20 @@ async function keepPoster() { try {
 render();
 const loadTick = setInterval(() => S.view === 'loading' && renderStage(), 250);
 const audioIn = fetch(`/${FILM}/vo/vo.wav`).then(r => r.arrayBuffer());   // the voice loads while the places are built
+// the kept frames first (Cache Storage): a film opened before shows frame 0 now and plays at once, the engine builds behind it
+const fcOpen = (Q.get('cache') === '0' ? Promise.reject('?cache=0') : frameCacheKey(FILM, FJ)).then(key => openFrameCache({ film: FILM, key, fj: FJ, F1, host: $('canvases'), w: 540, h: 960 }))
+  .then(c => { FC = c; window.__studio.cached = FC.count(); if (cold()) { draw(0); window.__studio.coldMs = Math.round(performance.now() - T0); renderTop(); renderStage();
+    loadAudio().then(() => { window.__studio.audioMs ??= Math.round(performance.now() - T0); if (cold() && !S.playing && S.t === 0 && !S.touched) play(); }); } }).catch(e => console.warn('frame cache off', e));
 // only the place under the playhead is built before the first frame; the others are built right after, in film order from it
 reel = window.__reel = await boot({ film: FILM, fj: FJ, at: 0, preview: true, width: 540, height: 960, catalog: () => import('./kit/cast/catalog.js').then(m => m.CATALOG) });
 const host = $('canvases'); host.appendChild(reel.stage.renderer.domElement); host.appendChild(reel.captions.canvas);
-for (const c of host.children) c.removeAttribute('style');
+for (const c of [reel.stage.renderer.domElement, reel.captions.canvas]) c.removeAttribute('style');
+await fcOpen;
 clearInterval(loadTick); S.view = 'edit'; window.__studio.bootMs = Math.round(performance.now() - T0);
 document.getElementById('poster')?.remove();
-render(); draw(0); keepPoster();
+render(); if (!FC?.has(0)) { draw(0); keepPoster(); } else draw(fNow());
 requestAnimationFrame(() => setTimeout(async () => {
-  await loadAudio(); window.__studio.audioMs = Math.round(performance.now() - T0);
+  if (!abuf) await loadAudio(); window.__studio.audioMs ??= Math.round(performance.now() - T0);
   await reel.buildAll(fNow()); window.__studio.builtMs = Math.round(performance.now() - T0);
   if (!S.playing && S.t === 0 && !S.touched) play();
   requestIdleCallback(filler);
@@ -552,8 +565,19 @@ requestAnimationFrame(() => setTimeout(async () => {
 // the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows
 // the frame a render has (play.js fill); never while the film plays or the playhead is dragged
 const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestIdleCallback(filler), 400); return; }
-  if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); requestIdleCallback(thumbs); return; }
+  if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); requestIdleCallback(thumbs); requestIdleCallback(cacher); return; }
   requestIdleCallback(filler); };
+// every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
+// the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds
+const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 500); return; }
+  if (S.playing || S.dragging || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
+  const f = FC.firstMissing(cacher.next ?? fNow()); window.__studio.cacheLeft = F1 + 1 - FC.count();
+  if (f < 0) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } window.__studio.cachedMs ??= Math.round(performance.now() - T0); return; }
+  if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
+  if (!reel.has(f) || !reel.exact(f)) { window.__studio.cacheWhy = { f, has: reel.has(f), exact: reel.exact(f) }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
+  reel.frame(f, { fast: false }); cacher.next = f + 1; FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
+  const n = fNow(); if (f === n) FC.hide(); else if (FC.shown !== n && !(FC.has(n) && FC.show(n))) draw(n);
+  requestIdleCallback(cacher); };
 // moment pictures: drawn by the engine while nothing plays, one at a time, then the frame under the playhead again
 // (in idle time only: never while the film plays or the playhead is dragged; the picture goes into its card and its timeline block in place))
 const thumbs = () => { const i = MOM.findIndex(m => !m.thumb); if (i < 0) return;
