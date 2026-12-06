@@ -89,7 +89,6 @@ function logOf(repo, id, bin = process.env.CIWAIT_GH) {
   return r.status === 0 ? r.stdout : '';
 }
 
-// The sha the branch has on GitHub right now (from the remote, never a local tracking ref), or null if it cannot be read.
 export function remoteSha(repo, branch, bin = process.env.CIWAIT_GIT) {
   const [cmd, pre] = bin ? [process.execPath, [bin]] : ['git', []];
   const r = spawnSync(cmd, [...pre, 'ls-remote', `https://github.com/${repo}.git`, `refs/heads/${branch}`], { encoding: 'utf8', timeout: CALL_MS });

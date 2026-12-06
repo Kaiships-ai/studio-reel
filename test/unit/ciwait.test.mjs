@@ -206,7 +206,6 @@ test('stale: only a different sha is stale; a short sha matches by prefix', () =
   assert.equal(stale(SHA, NEW), true);
 });
 
-// Running from any checkout (off-branch, a stale local ref) changes nothing: the remote decides.
 const green = () => served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
 const withGit = (fx, out, ...args) => { const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), f = join(dir, 'fx.json'); writeFileSync(f, JSON.stringify(fx));
   return spawnSync(process.execPath, [join(ROOT, 'tools/run/ciwait.mjs'), '260', '--every', '0.2', ...args], { encoding: 'utf8', timeout: 20000,
