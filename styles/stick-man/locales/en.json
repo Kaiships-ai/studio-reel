@@ -188,8 +188,7 @@
   "snd.on": "On the word {word} at {time}",
   "snd.strength": "strength {n}",
   "snd.readonly": "Read-only for now: sound edits come later.",
-  "snd.keepWhat": "picture, voice"
-},
+  "snd.keepWhat": "picture, voice",
   "light.scope.moment": "This moment",
   "light.scope.film": "Whole film",
   "light.daynight": "Day ↔ night",
