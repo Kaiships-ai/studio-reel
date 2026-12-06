@@ -43,7 +43,7 @@ function writeWords({ film, size, place, text }) {
   if (text !== undefined) { const T = { ...(C.text || {}) };
     for (const [k, v] of Object.entries(text || {})) { if (!/^L\d+:\d+$/.test(k)) throw new Error(`word ${k}`); if (v == null || v === '') delete T[k]; else T[k] = String(v).slice(0, 40); }
     if (Object.keys(T).length) C.text = T; else delete C.text; }
-  fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
+  live.writeFilm(ROOT, film, F, `captions edit`);
   return { ms: +(performance.now() - t0).toFixed(1), path: 'acts[0].words.captions', captions: C, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
@@ -56,7 +56,7 @@ function writePeople({ film, ops }) {
     let o = A; for (const k of P.slice(0, -1)) o = o[k] ??= {};
     if (value == null) delete o[P.at(-1)]; else o[P.at(-1)] = value;
   }
-  fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
+  live.writeFilm(ROOT, film, F, `people edit (${ops.length} ops)`);
   return { ms: +(performance.now() - t0).toFixed(1), ops: ops.length, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
@@ -70,12 +70,12 @@ function buildTag(film) {
   h.update(String(fs.statSync(path.join(ROOT, 'node_modules/three/build/three.module.js'), { bigint: true }).mtimeNs)); return h.digest('hex').slice(0, 16);
 }
 function writeWorld(e) {
-  const t0 = performance.now(), file = filmFile(e.film), F = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const film = e.film, t0 = performance.now(), file = filmFile(e.film), F = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (e.kind === 'place') { const P = places(), p = e.place || {};
     if (p.world) { if (!P.worlds.includes(p.world)) throw new Error(`no world ${p.world}`); }
     else { const m = P.places.find(x => x.id === p.id); if (!m) throw new Error(`no place ${p.id}`); e.place = { id: m.id, place: m.place }; } }
   const act = applyWorld(F, e);
-  fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
+  live.writeFilm(ROOT, film, F, `world edit: ${e.kind}`);
   return { ms: +(performance.now() - t0).toFixed(1), act, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 // the Place tab's list: the worlds of kit/templates/worlds.js and the place modules of kit/sets/places/ (their exported PLACE)
