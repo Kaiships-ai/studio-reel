@@ -1,9 +1,8 @@
 // Wait on a PR's CI and stop with one exact reason, so no agent waits past a finished CI (02/12: 4 waits on a
 // required check that never started, 3 poll loops that could not end, 1 turn that ended waiting for a notice).
 //   node tools/run/ciwait.mjs <pr> [--slice <min>] [--timeout <min> (25)] [--grace <min> (3)] [--every <s> (20)] [--repo <owner/name>] [--json]
-// An agent runs it in the foreground with --slice 2.5 and calls it again on PENDING: no call outlives the 3-minute
-// foreground rule and nothing hangs on a background notice. The timeout and the grace count from the first call for
-// that head sha (kept in the OS temp folder), across calls.
+// The orchestrator runs it once per PR in the background; its exit wakes the session. The timeout and the grace count
+// from the first call for that head sha (kept in the OS temp folder), across calls.
 // It prints one `STOP <REASON>: ...` line and exits:
 //   0 GREEN          every required check passed (or was skipped)
 //   1 RED            a required check failed (first failure, with its link; it does not wait for the rest)

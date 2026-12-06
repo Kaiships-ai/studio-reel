@@ -57,5 +57,5 @@ Only the orchestrator waits on a PR's CI, once, with `node tools/run/ciwait.mjs 
 
 - Proof goes the user's path: the commands a user types, the real page. A `skip:` is not a pass; say it.
 - A complex change ends with a proof page (`.claude/skills/verify/SKILL.md`, Proof page), published as a private artifact and linked on the PR. A video that shows an error or a blank frame is a failed proof.
-- Before reporting a PR as waiting on CI, run `ciwait.mjs`: a job that never started (billing, a path filter) looks the same as a slow one, and it names which.
+- Before reporting a PR as waiting on CI, the orchestrator runs `ciwait.mjs`: a job that never started (billing, a path filter) looks the same as a slow one, and it names which.
 - A change to core, the engine, the tools or `kit/` updates its file in `.claude/skills/verify/features/`. `check-coverage.mjs` fails the PR otherwise.
