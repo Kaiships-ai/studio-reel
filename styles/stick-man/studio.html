@@ -223,7 +223,7 @@ import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
 import * as WORLDTAB from './studio/world.js';
 import * as PEOPLE from './studio/people.js';
-import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H } from './engine/camedit.js';
+import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H, migrateEdit } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
 const $ = id => document.getElementById(id);
@@ -259,7 +259,7 @@ const actAt = f => Math.max(0, ACTS.findIndex(([a, b]) => f >= a && f <= b));
 // camera keys: one per shot of the hand camera (engine/camedit.js shotsOf), in film order
 const KEYS = FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s => ({ f: s.f0, f1: s.f1, act, why: s.why })));
 KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
-const editOf = k => FJ.acts[k.act].camera?.edit?.[k.why] || {};
+const editOf = k => migrateEdit(FJ.acts[k.act].camera?.edit?.[k.why]) || {};
 const SIZES = Object.keys(SIZE_H);
 // the Sound lane: acts[].sound when a film has it (another builder adds it), else the sound beats
 const SOUNDS = FJ.acts.flatMap(A => (A.sound?.length ? A.sound : (A.beats || []).filter(b => b.do === 'sound')).map(b => {
@@ -355,8 +355,8 @@ function renderStage() {
 }
 const mp4Url = p => p ? '/' + p.slice(p.indexOf('films/')) : '#';
 // ---------- right panel ----------
-// the values of a camera edit are what film.json stores (engine/camedit.js); the label of each comes from the locale by its place in the list
-const chips = (arr, cur, act, lab, dis = []) => `<div class="chips">${arr.map((o, i) => `<button class="ch ${o === cur ? 'on' : ''}" data-a="${act}" data-v="${o}" ${dis.includes(o) ? 'disabled style="opacity:.4"' : ''}>${t(`${lab}.${i}`)}</button>`).join('')}</div>`;
+// the values of a camera edit are what film.json stores (engine/camedit.js); the label of each comes from the locale by its id
+const chips = (arr, cur, act, lab, dis = []) => `<div class="chips">${arr.map(o => `<button class="ch ${o === cur ? 'on' : ''}" data-a="${act}" data-v="${o}" ${dis.includes(o) ? 'disabled style="opacity:.4"' : ''}>${t(`${lab}.${o}`)}</button>`).join('')}</div>`;
 const keep = (k, sp) => `<div class="keep"><b>${t('cam.keep')}</b> ${k}<br><b>${t('cam.goal')}</b> ${sp}</div>`;
 function selLabel() {
   const s = S.sel; if (!s) return null;
@@ -379,7 +379,7 @@ function paneCamera() {
   <div class="gh">${t('cam.keys', { m: m + 1 })}</div><div class="chips">${ks.map(k => `<button class="kchip ${sk === KEYS.indexOf(k) ? 'on' : ''}" data-a="key" data-v="${KEYS.indexOf(k)}">${t('cam.keyChip', { n: k.n, time: fmt(k.f / FPS) })}</button>`).join('')}<button class="kchip" data-a="soon" data-v="${t('cam.addKey')}">${t('cam.addKey')}</button></div>
   <div class="gh">${t('cam.between')} ${first ? `<small>${t('cam.betweenFirst')}</small>` : ''}</div>${chips(BETWEEN, common(T, 'between') || BETWEEN[0], 'between', 'between', first ? [BETWEEN[1]] : [])}
   <div class="gh">${t('cam.size')}</div>${chips(SIZES, common(T, 'size'), 'size', 'size')}
-  <div class="gh">${sk != null ? t('cam.moveKey', { n: KEYS[sk].n }) : t('cam.moveMoment')}</div><div class="grid2">${MOVES.map((o, i) => `<button class="ch ${common(T, 'move') === o ? 'on' : ''}" data-a="move" data-v="${o}">${t('move.' + i)}</button>`).join('')}</div>
+  <div class="gh">${sk != null ? t('cam.moveKey', { n: KEYS[sk].n }) : t('cam.moveMoment')}</div><div class="grid2">${MOVES.map(o => `<button class="ch ${common(T, 'move') === o ? 'on' : ''}" data-a="move" data-v="${o}">${t('move.' + o)}</button>`).join('')}</div>
   <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" min="14" max="85" value="${lens}" disabled title="${t('toast.soon')}">
   ${keep(t('cam.keepWhat'), t('cam.goalText', { last: ms != null ? t('cam.goalLast', { ms: fmtMs(ms).replace(/ ms$/, '') }) : '' }))}`;
 }
@@ -490,7 +490,7 @@ async function apply(changes, label) {
   return k;
 }
 function edit(field, val, label) {
-  const ks = targets(), changes = ks.map(k => { const from = FJ.acts[k.act].camera.edit?.[k.why] || null, to = { ...(from || {}), [field]: val };
+  const ks = targets(), changes = ks.map(k => { const from = migrateEdit(FJ.acts[k.act].camera.edit?.[k.why]) || null, to = { ...(from || {}), [field]: val };
     if (val == null) delete to[field]; return { act: k.act, why: k.why, from, to: Object.keys(to).length ? to : null }; });
   if (changes.every(c => JSON.stringify(c.to) === JSON.stringify(c.from))) return;   // the same value again (a double click): nothing to save or undo
   UNDO.push(changes); REDO.length = 0; apply(changes, label);
@@ -566,10 +566,10 @@ document.addEventListener('click', ev => {
     case 'cap-place': capEdit({ place: val }, t('edit.capPlace', { v: t('words.place.' + val) })); break;
     case 'desel': S.sel = null; render(); break;
     case 'key': { const i = +val; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); break; }
-    case 'between': edit('between', val === BETWEEN[0] ? null : val, t('edit.between', { v: t('between.' + BETWEEN.indexOf(val)) })); break;
-    case 'size': edit('size', val, S.sel?.k === 'key' ? t('edit.sizeKey', { v: t('size.' + SIZES.indexOf(val)), n: KEYS[S.sel.ki].n }) : t('edit.sizeMoment', { v: t('size.' + SIZES.indexOf(val)), m: m + 1 })); break;
+    case 'between': edit('between', val === BETWEEN[0] ? null : val, t('edit.between', { v: t('between.' + val) })); break;
+    case 'size': edit('size', val, S.sel?.k === 'key' ? t('edit.sizeKey', { v: t('size.' + val), n: KEYS[S.sel.ki].n }) : t('edit.sizeMoment', { v: t('size.' + val), m: m + 1 })); break;
     case 'restore': case 'runcheck': case 'gocheck': case 'fbstage': case 'fbsend': live.act(a, val); break;
-    case 'move': edit('move', val, S.sel?.k === 'key' ? t('edit.moveKey', { v: t('move.' + MOVES.indexOf(val)), n: KEYS[S.sel.ki].n }) : t('edit.moveMoment', { v: t('move.' + MOVES.indexOf(val)), m: m + 1 })); break;
+    case 'move': edit('move', val, S.sel?.k === 'key' ? t('edit.moveKey', { v: t('move.' + val), n: KEYS[S.sel.ki].n }) : t('edit.moveMoment', { v: t('move.' + val), m: m + 1 })); break;
   }
 });
 // the playhead: press anywhere on the timeline (not on a key, a moment, a word or a sound) and drag

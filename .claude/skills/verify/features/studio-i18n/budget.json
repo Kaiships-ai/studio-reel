@@ -2,13 +2,25 @@
  "feature": "studio-i18n",
  "film": "films/bulls-allout",
  "budget": {
-  "hardcoded_ui_strings": { "max": 0, "unit": "" },
-  "vietnamese_chars": { "max": 0, "unit": "" },
-  "live_vietnamese_chars": { "max": 0, "unit": "" },
-  "live_strings_not_from_locale": { "max": 0, "unit": "" },
-  "live_missing_key_fallback": { "eq": 1, "unit": "" }
- },
- "allowed_vietnamese": {
-  "styles/stick-man/engine/camedit.js": "film.json stores the camera edit values as Vietnamese ids (Toàn, Đẩy vào, Cắt ...); the studio shows them through locales/*.json by list position. Moving the ids to ASCII needs a read alias for films already edited: owner of engine/camedit.js."
+  "hardcoded_ui_strings": {
+   "max": 0,
+   "unit": ""
+  },
+  "vietnamese_chars": {
+   "max": 0,
+   "unit": ""
+  },
+  "live_vietnamese_chars": {
+   "max": 0,
+   "unit": ""
+  },
+  "live_strings_not_from_locale": {
+   "max": 0,
+   "unit": ""
+  },
+  "live_missing_key_fallback": {
+   "eq": 1,
+   "unit": ""
+  }
  }
 }

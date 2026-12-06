@@ -4,16 +4,20 @@
 // film's own camera back (camtry applyPick works the same way: base + pick).
 //
 // act.camera.edit = { '<why>': { size?, move?, between? } }
-//   size     shot size, the frame height at the focus point: 'Toàn' (full body and room) | 'Trung' (waist up) | 'Cận' (head
-//            and shoulders) | 'Cận mặt' (the face); the whole shot moves along its own lines of sight, its motion kept
-//   move     one move over the whole shot: 'Đẩy vào' (push in) | 'Kéo ra' (pull out) | 'Vòng trái' / 'Vòng phải' (orbit
-//            round the focus) | 'Hạ thấp' (the camera sinks, the aim stays: a low angle) | 'Giữ yên' (still: the first frame held)
-//   between  how the shot comes in from the shot before it in the same act: 'Cắt' (a cut, the film's own) | 'Bay liền' (one
+//   size     shot size, the frame height at the focus point: 'wide' (full body and room) | 'medium' (waist up) | 'close' (head
+//            and shoulders) | 'face' (the face); the whole shot moves along its own lines of sight, its motion kept
+//   move     one move over the whole shot: 'push_in' (push in) | 'pull_out' (pull out) | 'orbit_left' / 'orbit_right' (orbit
+//            round the focus) | 'lower' (the camera sinks, the aim stays: a low angle) | 'hold' (still: the first frame held)
+//   between  how the shot comes in from the shot before it in the same act: 'cut' (a cut, the film's own) | 'fly' (one
 //            continuous flight over the shot's first FLY frames)
 
-export const SIZE_H = { 'Toàn': 3.2, 'Trung': 1.5, 'Cận': 0.8, 'Cận mặt': 0.45 };   // m of frame height at the focus
-export const MOVES = ['Đẩy vào', 'Kéo ra', 'Vòng trái', 'Vòng phải', 'Hạ thấp', 'Giữ yên'];
-export const BETWEEN = ['Cắt', 'Bay liền'];
+export const SIZE_H = { wide: 3.2, medium: 1.5, close: 0.8, face: 0.45 };   // m of frame height at the focus
+export const MOVES = ['push_in', 'pull_out', 'orbit_left', 'orbit_right', 'lower', 'hold'];
+export const BETWEEN = ['cut', 'fly'];
+// read alias: films edited before the ids went ASCII stored these names; the reader maps them to the ids
+const OLD = { 'To\u00e0n': 'wide', 'Trung': 'medium', 'C\u1eadn': 'close', 'C\u1eadn m\u1eb7t': 'face', '\u0110\u1ea9y v\u00e0o': 'push_in', 'K\u00e9o ra': 'pull_out', 'V\u00f2ng tr\u00e1i': 'orbit_left', 'V\u00f2ng ph\u1ea3i': 'orbit_right', 'H\u1ea1 th\u1ea5p': 'lower', 'Gi\u1eef y\u00ean': 'hold', 'C\u1eaft': 'cut', 'Bay li\u1ec1n': 'fly' };
+export const migrateEdit = e => e && Object.fromEntries(Object.entries(e).map(([k, v]) => [k, OLD[v] || v]));
+export const migrateEdits = E => E && Object.fromEntries(Object.entries(E).map(([w, e]) => [w, migrateEdit(e)]));
 const FLY = 14, ORBIT = 22 * Math.PI / 180, SINK = 0.55, FLOOR = 0.12;
 
 const ease = u => u * u * (3 - 2 * u);
@@ -34,21 +38,21 @@ export function applyEdits(direct, edit) {
   if (!edit || !Object.keys(edit).length) return direct;
   const rows = direct.slice(), shots = shotsOf(direct);
   shots.forEach((s, k) => {
-    const e = edit[s.why]; if (!e) return;
+    const e = migrateEdit(edit[s.why]); if (!e) return;
     const n = s.i1 - s.i0, cam0 = direct[s.i0].cam, kSize = e.size && SIZE_H[e.size] ? SIZE_H[e.size] / frameH(cam0) : 1;
     for (let i = s.i0; i <= s.i1; i++) {
-      const r = direct[e.move === 'Giữ yên' ? s.i0 : i], u = ease(n ? (i - s.i0) / n : 1), c = r.cam, F = c.focus;
+      const r = direct[e.move === 'hold' ? s.i0 : i], u = ease(n ? (i - s.i0) / n : 1), c = r.cam, F = c.focus;
       let off = c.pos.map((x, j) => (x - F[j]) * kSize);
-      if (e.move === 'Đẩy vào') off = off.map(x => x * (1 - 0.3 * u));
-      if (e.move === 'Kéo ra') off = off.map(x => x * (1 + 0.35 * u));
-      if (e.move === 'Vòng trái' || e.move === 'Vòng phải') { const a = (e.move === 'Vòng trái' ? 1 : -1) * ORBIT * u, C = Math.cos(a), S = Math.sin(a); off = [off[0] * C - off[1] * S, off[0] * S + off[1] * C, off[2]]; }
+      if (e.move === 'push_in') off = off.map(x => x * (1 - 0.3 * u));
+      if (e.move === 'pull_out') off = off.map(x => x * (1 + 0.35 * u));
+      if (e.move === 'orbit_left' || e.move === 'orbit_right') { const a = (e.move === 'orbit_left' ? 1 : -1) * ORBIT * u, C = Math.cos(a), S = Math.sin(a); off = [off[0] * C - off[1] * S, off[0] * S + off[1] * C, off[2]]; }
       const pos = off.map((x, j) => x + F[j]);
-      if (e.move === 'Hạ thấp') pos[2] = Math.max(FLOOR, pos[2] - SINK * u);
+      if (e.move === 'lower') pos[2] = Math.max(FLOOR, pos[2] - SINK * u);
       rows[i] = { ...direct[i], cam: { ...c, pos: r4(pos) } };
     }
     // a flight in from the shot before (same act only: the first shot of an act comes from another place)
     const prev = shots[k - 1];
-    if (e.between === 'Bay liền' && prev) {
+    if (e.between === 'fly' && prev) {
       const N = Math.min(FLY, Math.floor((n + 1) / 2)), a = rows[prev.i1].cam, b = rows[s.i0 + N].cam;
       for (let j = 0; j < N; j++) { const u = ease(j / N), c = rows[s.i0 + j].cam;
         rows[s.i0 + j] = { ...rows[s.i0 + j], cam: { ...c, pos: r4(lerp3(a.pos, b.pos, u)), aim: r4(lerp3(a.aim, b.aim, u)), focus: r4(lerp3(a.focus, b.focus, u)), lens: +(a.lens + (b.lens - a.lens) * u).toFixed(3) } }; }
