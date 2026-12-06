@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// test/controls.mjs: every step-1 guard against the smallest real past mistake it was built for (must FAIL) and against
-// main or an honest merged change (must PASS). One table: guard · past mistake · expected · got · seconds; exit 1 on a mismatch.
-//   node test/controls.mjs [--only C1,C6]
-// A row SKIPs, naming why, when its input is not on this machine (a shallow clone, no gh login, the claims hook outside the repo).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -24,8 +20,6 @@ const need = (...refs) => { const gone = refs.filter(r => !has(r)); if (gone.len
 
 const temps = [];
 const tempDir = tag => { const d = mkdtempSync(join(tmpdir(), `controls-${tag}-`)); temps.push(d); return d; };
-// A detached worktree of `at` plus commits that take files from `from`: each list in `cuts` is one commit, so the last
-// commit's diff is a past change cut down to the files that matter. Returns the worktree and the commit before the last.
 function worktree(tag, at, from, ...cuts) {
   const dir = join(tempDir(tag), 'wt');
   git(['worktree', 'add', '--detach', '--force', dir, at]);
@@ -45,7 +39,6 @@ function cleanup() {
   try { git(['worktree', 'prune']); } catch {}
 }
 
-// C1 #318: the bulls slice PR #309 put a hand-typed "Slice gate:" line in its body, with no render behind it.
 async function c1() {
   const { slicecheck } = await import('../tools/run/slicecheck.mjs');
   const { verdictLine, writeReceipt, RECEIPT } = await import('../tools/run/slicegate.mjs');
@@ -57,7 +50,6 @@ async function c1() {
   const run = (args) => git(atHead(args));
   const files = git(['diff', '--name-only', `${base}...${head}`]).split('\n').filter(Boolean);
   const past = slicecheck(files, `## Summary\n\n${line}\n`, run, base, p => blobAt(head, p));
-  // the same PR with the receipt `slicegate.mjs verdict` writes for that line committed beside it
   const id = /projob (\S+)/.exec(line)[1], sha = git(['rev-parse', id.split('-')[1]]).trim();
   const out = tempDir('slice'), at = join(out, 'rc'), jpg = s => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(s), Buffer.from([0xff, 0xd9])]);
   for (const g of ['b', 'c']) {
@@ -73,7 +65,6 @@ async function c1() {
   return { past: verdict(past && /no render behind it/.test(past)), control: verdict(control), why: past || control };
 }
 
-// C2 #322: a DECISIONS.json waiver counted on the agent's word ("bản anh đã duyệt", 30/11); the pre-#322 shape.
 async function c2waiver() {
   const { waiverFor } = await import('../styles/stick-man/tools/gates/lib/waiver.mjs');
   const film = tempDir('film'), file = 'renders/shot.json', body = '{"luma":[0.1,0.9]}\n';
@@ -85,7 +76,6 @@ async function c2waiver() {
   return { past: verdict(!p.waiver), control: verdict(!c.waiver), why: p.why };
 }
 
-// C2 hook (outside the repo): a page to Kai claimed "Kai duyệt" with no quote or date (saved page, 20-page scan 05/12).
 async function c2hook() {
   if (!existsSync(HOOK)) throw new Skip(`outside repo: ${HOOK.replace(homedir(), '~')} is not on this machine`);
   const { past, control } = JSON.parse(readFileSync(join(FIX, 'claims-hook.json'), 'utf8'));
@@ -94,7 +84,6 @@ async function c2hook() {
   return { past: p.status === 2 ? 'FAIL' : 'PASS', control: c.status === 2 ? 'FAIL' : 'PASS', why: (p.stderr || '').split('\n')[1] };
 }
 
-// C3 merge queue: #254 and #257 were green alone and red together on main (02/12). Config, not code: no replay.
 async function c3() {
   const remote = git(['remote', 'get-url', 'origin']).trim(), m = /github\.com[:/]([^/]+)\/([^/.]+)/.exec(remote);
   if (!m) throw new Skip(`origin ${remote} is not a GitHub repository`);
@@ -104,7 +93,6 @@ async function c3() {
   return { past: 'n/a', control: queue && runs ? 'PASS' : 'FAIL', why: `merge_queue rule ${queue ? 'on' : 'OFF'}, checks.yml merge_group ${runs ? 'on' : 'OFF'}` };
 }
 
-// C6 #316: pre-#316 gate.mjs readRows did a raw JSON.parse, so one garbage rows line crashed a gate instead of UNMEASURED.
 async function c6() {
   const { scanFaults, SCANNED, ALLOW } = await import('./unit/stick-stations-readrecord-scan.mjs');
   const f = 'styles/stick-man/tools/gates/lib/gate.mjs', before = 'eea7de64^1';
@@ -115,9 +103,6 @@ async function c6() {
   return { past: verdict(past.length), control: verdict(control.length), why: past[0] };
 }
 
-// C7 #319: #313 added tools/run/picturecheck.mjs with a test that runs none of its changed lines and kills none of its
-// mutants. Control: #322's waiver.mjs, whose tests kill every mutant (its callers kituse, colourgate, develop go in the
-// commit before, so waiver.mjs is the one changed check).
 async function c7() {
   const { gate } = await import('../tools/run/mutantgate.mjs');
   const G = 'styles/stick-man/tools/gates/';
@@ -134,8 +119,6 @@ async function c7() {
   return { past: verdict(p.faults.length), control: verdict(c.faults.length), why: `${p.faults.length} faults, first: ${(p.faults[0] || '').split('\n')[0]}; last: ${(p.faults.at(-1) || '').split('\n')[0]} (control: ${kills(c)} killed)` };
 }
 
-// C10 #317: on #272, stick-props-catalog started reading styles/stick-man/tools/gates outside its heavy.json guards; CI's heavy
-// leg went red and 3ecb98fb fixed the guards by hand. Replay: that test at 3ecb98fb^, traced, against that commit's guards.
 async function c10() {
   const tier = await import('./tier.mjs');
   const file = 'test/unit/stick-props-catalog.test.mjs', before = '3ecb98fb^';
