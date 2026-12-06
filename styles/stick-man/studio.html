@@ -432,6 +432,7 @@ function tickUI() {
   const tm = $('time'); if (tm) tm.textContent = fmt(S.t) + ' / ' + fmt(DUR);
   const ph = $('ph'); if (ph) ph.style.left = pct(S.t);
   const m = curM(); if (m !== tickUI.m) { tickUI.m = m; markMoment(m); if (S.tab === 'Camera' && !S.playing && !S.dragging) renderRight(); }
+  if (S.tab === 'Words' && S.sel?.k !== 'word' && !S.dragging && document.activeElement?.id !== 'capIn') { const wi = wordAtT(S.t); if (wi !== tickUI.w) { tickUI.w = wi; renderRight(); } }   // the caption box follows the word under the playhead (its key is that word's line:i)
 }
 // the moment under the playhead lit on the rail and the timeline in place (a rebuild of both is 400+ nodes per change)
 function markMoment(m) {
@@ -549,7 +550,7 @@ document.addEventListener('click', ev => {
     case 'lscope': S.lightAll = val === '1'; renderRight(); break;
     case 'light': world({ kind: 'light', act: actAt(fNow()), all: S.lightAll, preset: val || null, night: FJ.acts[actAt(fNow())].lightEdit?.night || 0 }, t('tab.Light')); break;
     case 'place': world({ kind: 'place', act: actAt(fNow()), place: val.startsWith('w:') ? { world: val.slice(2) } : { id: val.slice(2) } }, t('tab.Place')); break;
-    case 'fxadd': world({ kind: 'fxAdd', act: actAt(fNow()), fx: val, f: fNow() }, t('tab.Effects')); break;
+    case 'fxadd': world({ kind: 'fxAdd', act: actAt(fNow()), fx: val, f: fNow(), who: S.sel?.k === 'person' ? S.sel.p : null }, t('tab.Effects')); break;
     case 'fxdel': world({ kind: 'fxDel', act: actAt(fNow()), name: val }, t('tab.Effects')); break;
     case 'fxmove': world({ kind: 'fxMove', act: actAt(fNow()), name: val.split('|')[0], d: +val.split('|')[1] }, t('tab.Effects')); break;
     case 'help': S.pop = S.pop === 'help' ? null : 'help'; renderLayer(); break;

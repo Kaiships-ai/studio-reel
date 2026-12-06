@@ -33,6 +33,13 @@ export function setLight(A, { preset, night }) {
   A.light = r3(L.light); A.lightEdit = { ...(preset ? { preset } : {}), ...(night > 0 ? { night } : {}) };
   if (!preset && !(night > 0)) { A.light = A.lightBase.light; delete A.lightBase; delete A.lightEdit; }
 }
+// where a new effect starts: at the selected person's feet, else the middle of the people on the stage (cast.at = [x, y] metres, effects.at = [x, y, z])
+function fxAt(A, who) {
+  const cast = A.people?.cast || {}, p = cast[who]?.at, all = Object.values(cast).map(c => c.at).filter(Boolean);
+  if (p) return [p[0], p[1], 0.05];
+  if (!all.length) return [0, 0, 0.05];
+  return [+(all.reduce((s, a) => s + a[0], 0) / all.length).toFixed(2), +(all.reduce((s, a) => s + a[1], 0) / all.length).toFixed(2), 0.05];
+}
 export function applyWorld(F, e) {
   const A = F.acts[e.act]; if (!A) throw new Error(`no act ${e.act}`);
   const acts = e.all ? F.acts : [A];
@@ -43,14 +50,17 @@ export function applyWorld(F, e) {
     else A.place.setOpts = { world: p.world }, A.place.set = `world-${p.world}`;
   } else if (e.kind === 'fxAdd') {
     if (!FX_KINDS.includes(e.fx)) throw new Error(`effect kind ${e.fx}`);
-    const at = Object.values(A.effects || {}).find(o => o.kind === e.fx)?.at || [0, 0, 0], n = `${e.fx}_${e.f}`, [f0, f1] = A.frames;
+    const n = `${e.fx}_${e.f}`, [f0, f1] = A.frames, at = fxAt(A, e.who);
     if (e.f < f0 || e.f > f1) throw new Error('frame outside act');
-    (A.effects ||= {})[n] = e.fx === 'dust' ? { kind: 'dust', at, f: e.f, R: 1.2, r0: 0.1, r1: 0.4, n: 12, life: 30, seed: e.f % 97 } : { kind: 'smoke', at, size: 0.3, count: 8, color: [0.82, 0.74, 0.62], life: 0.8, rise: 0.2, spread: 1.4, f: e.f };
-  } else if (e.kind === 'fxDel') { if (!A.effects?.[e.name]) throw new Error(`no effect ${e.name}`); delete A.effects[e.name]; if (!Object.keys(A.effects).length) delete A.effects; }
+    (A.effects ||= {})[n] = e.fx === 'dust' ? { kind: 'dust', at, f: e.f, R: 1.2, r0: 0.1, r1: 0.4, n: 12, life: 30, seed: e.f % 97 } : { kind: 'smoke', at, size: 0.3, count: 8, color: [0.82, 0.74, 0.62], life: 0.8, rise: 0.2, spread: 1.4 };
+    // smoke (kit/fx/physfx.js MAKE.smoke) is drawn from its keyed t0 (engine/verbs_fx.js `fire` -> keyTracks 't0'): without this beat t0 is null and it never shows. dust reads its own f.
+    if (e.fx === 'smoke') (A.beats ||= []).push({ who: n, do: 'fire', f: e.f });
+  } else if (e.kind === 'fxDel') { if (!A.effects?.[e.name]) throw new Error(`no effect ${e.name}`); delete A.effects[e.name]; if (!Object.keys(A.effects).length) delete A.effects; if (A.beats) A.beats = A.beats.filter(b => !(b.who === e.name && b.do === 'fire')); }
   else if (e.kind === 'fxMove') {   // the effect starts d frames later (earlier if d < 0): its f, or from / to and the keys that hold them
     const o = A.effects?.[e.name]; if (!o) throw new Error(`no effect ${e.name}`); const d = Math.round(e.d);
     for (const k of ['f', 'from', 'to', 'strike']) if (typeof o[k] === 'number') o[k] += d;
     if (o.spans) o.spans = o.spans.map(s => s.map(v => v + d));
+    for (const b of A.beats || []) if (b.who === e.name && b.do === 'fire') { if (typeof b.f === 'number') b.f += d; else b.offset = (b.offset ?? -2) + d; }
   } else throw new Error(`unknown edit ${e.kind}`);
   return e.all ? 'all' : e.act;
 }
