@@ -3,7 +3,8 @@
 // A job's state is one file, <root>/films/_make/<id>/state.json, written at every step, so a restarted server reads it again.
 //   node styles/stick-man/tools/run/studiomake.mjs start films/<name>    prints the id; the work goes on in a detached child
 //   node styles/stick-man/tools/run/studiomake.mjs status <id>           the state as JSON
-// The Pro renders the root's HEAD commit, which must be on origin; the film's own files travel with the job.
+// The Pro renders the root's HEAD commit (fetched from origin, or sent as a git bundle when it is not pushed); the film's own
+// files travel with the job.
 import fs from 'node:fs'; import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -56,7 +57,6 @@ async function runJob(root, id) {
   const s0 = read(root, id), name = path.basename(s0.film), src = path.join(root, s0.film), set = patch => write(root, id, patch);
   try {
     const sha = sh('git', ['-C', root, 'rev-parse', 'HEAD']).trim();
-    if (!sh('git', ['-C', root, 'branch', '-r', '--contains', sha]).trim()) throw new Error(`commit ${sha.slice(0, 12)} is not on origin, so the Pro cannot fetch it: push the branch first`);
     const F = JSON.parse(fs.readFileSync(path.join(src, 'film.json'), 'utf8'));
     const f0 = F.acts[0].frames[0], f1 = F.acts.at(-1).frames[1], total = f1 - f0 + 1;
     // the snapshot: the film's own module paths point at films/<id>, so this render never reads another job's or the Pro's copy
@@ -66,12 +66,15 @@ async function runJob(root, id) {
     for (const f of fs.readdirSync(path.join(src, 'hand')).filter(f => f.endsWith('.js')))
       fs.writeFileSync(path.join(snap, 'hand', f), fs.readFileSync(path.join(src, 'hand', f), 'utf8').replace(mine, to));
     for (const d of ['vo', 'bible', 'audio']) if (fs.existsSync(path.join(src, d))) fs.cpSync(path.join(src, d), path.join(snap, d), { recursive: true });
+    // a HEAD not on origin travels as a bundle over origin/main beside the film, so the studio renders the commit it runs
+    const pushed = !!sh('git', ['-C', root, 'branch', '-r', '--contains', sha]).trim();
+    if (!pushed) sh('git', ['-C', root, 'bundle', 'create', path.join(snap, 'head.bundle'), 'HEAD', '--not', 'origin/main']);
     const mix = fs.existsSync(path.join(src, 'audio', 'mix.wav')) ? ['--audio', `films/${id}/audio/mix.wav`] : [];
     set({ line: `sending ${total} frames of ${name} to the Pro`, pct: 1, frames: [0, total], sha });
     ssh(`mkdir -p films/${id}`, 60);
     sh('rsync', ['-a', '--exclude', 'take.mp3', `${snap}/`, `${PRO.host}:${PRO.repo}/films/${id}/`], 600);
     set({ state: 'queued', pct: 5, line: 'filing the render on the Pro queue' });
-    ssh(`git fetch -q origin ${sha} && node tools/run/projob.mjs add --id ${id} --kind gpu --sha ${sha} --film ${id} --by studio -- node styles/stick-man/tools/render/shot.mjs --film films/${id} --frames ${f0}-${f1} --mp4 '{out}/film.mp4' ${mix.join(' ')} --pad-audio 1 --w ${W} --h ${H}`, 120);
+    ssh(`git fetch -q origin ${pushed ? sha : `main && git fetch -q films/${id}/head.bundle HEAD:refs/studio/${id}`} && node tools/run/projob.mjs add --id ${id} --kind gpu --sha ${sha} --film ${id} --by studio -- node styles/stick-man/tools/render/shot.mjs --film films/${id} --frames ${f0}-${f1} --mp4 '{out}/film.mp4' ${mix.join(' ')} --pad-audio 1 --w ${W} --h ${H}`, 120);
     const job = `films/${id}/jobs/${id}`;
     for (;;) {
       await new Promise(r => setTimeout(r, POLL_MS));
