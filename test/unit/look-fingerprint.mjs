@@ -138,7 +138,7 @@ export async function stickBuilder(root = ROOT, o = {}) {
 
 // every case on this checkout under one import order, in this process (the import order is module state: one per process)
 export const VIAS = ['figure', 'json', 'cast'];
-export async function fingerprintCases({ order = 'wh', part = [0, 1], only = null, mutate = null, via = 'figure' } = {}) {
+export async function fingerprintCases({ order = 'wh', part = [0, 1], only = null, mutate = null, via = 'figure', onCase = () => {} } = {}) {
   if (!VIAS.includes(via)) throw new Error(`--via: one of ${VIAS.join(', ')}`);
   if (!ORDERS.includes(order)) throw new Error(`--order: one of ${ORDERS.join(', ')}`);
   globalThis.document = recordingDocument();   // before rigStick (tools/gates/motionlib.mjs) would install its no-op canvas
@@ -188,12 +188,14 @@ export async function fingerprintCases({ order = 'wh', part = [0, 1], only = nul
     const t0 = performance.now(), out = await build(), t1 = performance.now();
     cases[name] = hashFigure(out.S || out, out.group);
     ms[name] = [Math.round(t1 - t0), Math.round(performance.now() - t1)];
+    onCase(name);
   }
   return { order, via, face, cases, ms };
 }
 
-// A child that never exits must not stall a push: one deadline over all the children of a call, then each is killed.
 export const FINGERPRINT_TIMEOUT_MS = 120_000;
+export const CASE_DONE = 'look-fingerprint built ';
+const doneCases = err => [...err.matchAll(new RegExp(`^${CASE_DONE}(.*)$`, 'gm'))].map(m => m[1]);
 export async function fingerprintAll({ mutate = null, orders = ORDERS, processes = WH_PROCESSES, via = 'figure', timeoutMs = FINGERPRINT_TIMEOUT_MS, script = fileURLToPath(import.meta.url) } = {}) {
   const jobs = [...(orders.includes('wh') ? Array.from({ length: processes }, (_, k) => ['wh', k, processes]) : []), ...orders.filter(o => o !== 'wh').map(o => [o, 0, 1])];
   const kids = new Set();
@@ -201,10 +203,13 @@ export async function fingerprintAll({ mutate = null, orders = ORDERS, processes
     const args = [script, '--order', order, '--part', `${k}/${n}`, ...(mutate ? ['--mutate', mutate] : []), '--via', via];
     const p = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     kids.add(p);
-    let out = '', err = '';
-    const timer = setTimeout(() => { for (const c of kids) c.kill('SIGKILL'); fail(new Error(`look-fingerprint timed out after ${timeoutMs} ms: --order ${order} --part ${k}/${n} --via ${via} did not exit`)); }, timeoutMs);
-    p.stdout.on('data', d => (out += d)); p.stderr.on('data', d => (err += d));
-    p.on('close', code => { clearTimeout(timer); kids.delete(p); code === 0 ? ok(JSON.parse(out.slice(out.lastIndexOf(MARK) + MARK.length))) : fail(new Error(`look-fingerprint --order ${order} exit ${code}\n${err.slice(-2000)}`)); });
+    let out = '', err = '', built = 0, timer;
+    const hung = () => { for (const c of kids) c.kill('SIGKILL'); fail(new Error(`look-fingerprint timed out after ${timeoutMs} ms: --order ${order} --part ${k}/${n} --via ${via} built no case in that time (last built: ${doneCases(err).at(-1) ?? 'none'})`)); };
+    const progress = () => { clearTimeout(timer); timer = setTimeout(hung, timeoutMs); };
+    progress();
+    p.stdout.on('data', d => (out += d));
+    p.stderr.on('data', d => { err += d; const now = err.split(CASE_DONE).length - 1; if (now > built) { built = now; progress(); } });
+    p.on('close', code => { clearTimeout(timer); kids.delete(p); code === 0 ? ok(JSON.parse(out.slice(out.lastIndexOf(MARK) + MARK.length))) : fail(new Error(`look-fingerprint --order ${order} exit ${code}\n${err.replace(new RegExp(`^${CASE_DONE}.*\n`, 'gm'), '').slice(-2000)}`)); });
   }))).catch(e => { for (const c of kids) c.kill('SIGKILL'); throw e; });
   return { face: runs[0].face, cases: Object.assign({}, ...runs.map(r => r.cases)), ms: Object.assign({}, ...runs.map(r => r.ms)) };
 }
@@ -246,7 +251,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const out = JSON.stringify({ face, cases }, null, 1);
     if (arg('--out')) writeFileSync(arg('--out'), out); else if (!process.argv.includes('--write')) console.log(out);
   } else {
-    const res = await fingerprintCases({ order: arg('--order') || 'wh', part: (arg('--part') || '0/1').split('/').map(Number), only: arg('--only') && new RegExp(arg('--only')), mutate: arg('--mutate'), via: arg('--via') || 'figure' });
+    const res = await fingerprintCases({ order: arg('--order') || 'wh', part: (arg('--part') || '0/1').split('/').map(Number), only: arg('--only') && new RegExp(arg('--only')), mutate: arg('--mutate'), via: arg('--via') || 'figure', onCase: name => process.stderr.write(`${CASE_DONE}${name}\n`) });
     if (arg('--out')) writeFileSync(arg('--out'), JSON.stringify(res, null, 1)); else process.stdout.write(MARK + JSON.stringify(res));
   }
 }
