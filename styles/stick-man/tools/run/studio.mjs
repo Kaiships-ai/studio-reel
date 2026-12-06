@@ -4,9 +4,11 @@
 //                                            (tmp + rename); answers { ms, path, edit, tag (film.json's ETag) }
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
 //   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
+//   GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs
 //   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
+import * as live from './studiolive.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
@@ -23,7 +25,7 @@ function writeEdit({ film, act, why, edit }) {
   const E = { ...(A.camera.edit || {}) };
   if (edit && Object.values(edit).some(v => v != null)) E[why] = Object.fromEntries(Object.entries(edit).filter(([, v]) => v != null)); else delete E[why];
   if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit;
-  fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
+  live.writeFilm(ROOT, film, F, `camera edit: act ${act} "${why}"`);
   return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.edit["${why}"]`, edit: E[why] ?? null, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
@@ -62,11 +64,18 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/watch') {   // server-sent events: a message each time the film's film.json is written (by this server, an agent, anyone)
       const film = U.searchParams.get('film'); filmFile(film);
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' }); res.write(': watching\n\n');
-      const w = fs.watch(path.join(ROOT, film), (ev, name) => { if (name === 'film.json') res.write(`data: ${Date.now()}\n\n`); }); req.on('close', () => w.close()); return;
+      const w = fs.watch(path.join(ROOT, film), (ev, name) => { if (name === 'film.json') res.write(`data: ${Date.now()}\n\n`); });
+      fs.mkdirSync(path.join(ROOT, film, 'lanes'), { recursive: true }); const wl = fs.watch(path.join(ROOT, film, 'lanes'), () => res.write(`event: lanes\ndata: ${Date.now()}\n\n`)); req.on('close', () => { w.close(); wl.close(); }); return;
     }
     if (u === '/api/tag') { const film = U.searchParams.get('film'); filmFile(film); return json(res, 200, { tag: buildTag(film) }); }
     if (u === '/api/edit' && req.method === 'POST') return json(res, 200, writeEdit(await body(req)));
-    if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
+    if (u === '/api/history') return json(res, 200, live.history(ROOT, U.searchParams.get('film')));
+    if (u === '/api/restore' && req.method === 'POST') { const b = await body(req); return json(res, 200, live.restore(ROOT, b.film, b.id)); }
+    if (u === '/api/check' && req.method === 'POST') { const b = await body(req); return json(res, 200, await live.check(ROOT, b.film)); }
+    if (u === '/api/check') return json(res, 200, live.checkState(ROOT, U.searchParams.get('film')));
+    if (u === '/api/feedback' && req.method === 'POST') { const b = await body(req); return json(res, 200, live.feedback(ROOT, b.film, b)); }
+    if (u === '/api/lanes') return json(res, 200, live.lanes(ROOT, U.searchParams.get('film')));
+    if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); if (!live.checkState(ROOT, film).green) throw new Error('Check is not green: run Check and fix the red rows first'); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
     serveFile(req, res, u);
   } catch (e) { json(res, 400, { error: String(e.message || e) }); }
