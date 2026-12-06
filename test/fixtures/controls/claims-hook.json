@@ -1,0 +1,4 @@
+{
+ "past": { "tool_name": "mcp__claude-artifacts__publish_version", "tool_input": { "content": "<!DOCTYPE html><p>Chạy 2 lần cùng ảnh cho cùng kết luận 19/19 món. 3 món Kai duyệt (thảm, quả lắc, thảm treo) đều ĐẠT.</p>" } },
+ "control": { "tool_name": "mcp__claude-artifacts__publish_version", "tool_input": { "content": "<!DOCTYPE html><p>Chạy 2 lần cùng ảnh cho cùng kết luận 19/19 món. 3 món Kai duyệt (Kai 03/12: \"ok 3 món này\") đều ĐẠT.</p>" } }
+}

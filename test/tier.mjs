@@ -279,9 +279,10 @@ export function drifted(results, lines, guards, root, tracked) {
 
 const writeJson = (root, file, all) => writeFileSync(join(root, file), `{\n${Object.keys(all).sort().map(k => `${JSON.stringify(k)}: ${JSON.stringify(all[k])}`).join(',\n')}\n}\n`);
 
+const machineLine = (ms = calibrate()) => `machine: ${availableParallelism()} cores, ${cpus()[0]?.model.trim() || 'unknown cpu'}, calibration ${ms.toFixed(0)} ms (ref ${SPEED.refMs} ms), speed factor ${speedFactor(ms).toFixed(2)}`;
+
 async function fast(argv, root) {
-  const ms = calibrate(), factor = speedFactor(ms), limit = fastLimit(ms);
-  const machine = `machine: ${availableParallelism()} cores, ${cpus()[0]?.model.trim() || 'unknown cpu'}, calibration ${ms.toFixed(0)} ms (ref ${SPEED.refMs} ms), speed factor ${factor.toFixed(2)}`;
+  const ms = calibrate(), limit = fastLimit(ms), machine = machineLine(ms);
   const { fast: every } = tiers(root), guards = readGuards(root, FAST_GUARDS);
   let changed = changedFiles(argv, root);
   if (changed) { const local = uncommitted(root); changed = local ? [...new Set([...changed, ...local])] : null; }
@@ -319,6 +320,7 @@ async function heavy(argv, root) {
   for (const p of picks.filter(p => mine.includes(p.file))) console.log(`  run ${p.file}  (${p.why})`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run=${mine.length > 0}\n`);
   if (argv.includes('--dry-run') || !mine.length) return 0;
+  console.log(machineLine());
   const dir = mkdtempSync(join(tmpdir(), 'tier-')), tracked = trackedSets(root), t = Date.now();
   const results = await runFiles(mine, { jobs: jobsFor(), root, trace: dir, onDone: r => console.log(`${r.code ? '✗' : '✓'} ${r.secs.toFixed(1)} s ${r.file}`) });
   const failed = results.filter(r => r.code !== 0);

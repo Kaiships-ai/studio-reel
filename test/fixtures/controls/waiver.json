@@ -1,0 +1,11 @@
+{
+ "honest": { "id": "D1", "waives": "G9", "by": "kai", "status": "approved", "at": "2026-12-05", "quote": "ok, scene 3 stays dark" },
+ "past": [
+  { "drop": "quote", "names": "quote \\(Kai's exact words\\) is missing" },
+  { "set": { "quote": "  " }, "names": "quote \\(Kai's exact words\\) is missing or empty" },
+  { "drop": "at", "names": "at is not a real date" },
+  { "drop": "file", "names": "file \\(what the waiver applies to\\) is missing" },
+  { "drop": "sha256", "names": "sha256 is missing" },
+  { "set": { "sha256": "0000000000000000000000000000000000000000000000000000000000000000" }, "names": "sha256 is not renders/shot.json's" }
+ ]
+}
