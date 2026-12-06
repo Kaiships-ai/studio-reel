@@ -45,7 +45,8 @@ export async function openFrameCache({ film, key, fj, F1, host, w, h }) {
   const api = {
     get ready() { return ready; }, get shown() { return shownF; }, get complete() { return complete; }, has: f => complete && valid(f),
     async markComplete() { await store.put(doneUrl, new Response('1')); complete = true; },
-    freeze(gl, cap) { xg.drawImage(gl, 0, 0); xg.drawImage(cap, 0, 0, w, h); cg.style.display = ''; shownF = -2; },   // what the engine shows now, kept on top while it draws other frames count: () => [...sig.keys()].filter(valid).length,
+    freeze(gl, cap) { xg.drawImage(gl, 0, 0); xg.drawImage(cap, 0, 0, w, h); cg.style.display = ''; shownF = -2; },
+    count: () => [...sig.keys()].filter(valid).length,
     // the frame on screen if it is decoded (true); else asks for it and returns false (the caller keeps what it shows or draws live)
     show(f) { const r = bmp.get(f); near(f, 8); if (complete && r && valid(f)) { blit(f, r); return true; } return false; },
     // show f as soon as it is decoded, however long that takes; one wish at a time (a drag asks 60 a second)
