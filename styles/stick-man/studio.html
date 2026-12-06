@@ -218,6 +218,7 @@ svg{display:block}
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache } from './engine/framecache.js';
+import { createLive } from './studio/live.js';
 import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
@@ -283,6 +284,7 @@ const curM = () => Math.max(0, MOM.findLastIndex(m => S.t >= m.t0));
 const fNow = () => Math.min(F1, Math.max(0, Math.floor(S.t * FPS + 1e-6)));
 const keyAt = f => KEYS.findLast(k => k.f <= f) || KEYS[0];
 window.__studio = { bootMs: null, playingMs: null, edits: [] };
+const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderLayer, select });
 
 // ---------- the engine ----------
 let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
@@ -306,11 +308,11 @@ function drawSoon(fast) { wantFast &&= fast; if (want != null) return; want = re
 // ---------- top ----------
 function renderTop() {
   const save = S.view === 'loading' ? `<span class="save busy">${t('top.opening')}</span>` : S.saving ? `<span class="save busy">${t('top.saving')}</span>` : `<span class="save">${t('top.saved')}</span>`;
-  const j = S.job, mk = j && !['done', 'failed'].includes(j.state) ? `<button class="make" data-a="make">${sv('up')} ${t('top.rendering', { pct: fmtPct(j.pct || 0) })}<i class="bar" style="width:${j.pct || 0}%"></i></button>` : `<button class="make" data-a="make" ${S.view === 'loading' ? 'disabled style="opacity:.45"' : ''}>${sv('up')} ${t('top.make')}</button>`;
+  const j = S.job, mk = j && !['done', 'failed'].includes(j.state) ? `<button class="make" data-a="make">${sv('up')} ${t('top.rendering', { pct: fmtPct(j.pct || 0) })}<i class="bar" style="width:${j.pct || 0}%"></i></button>` : `<button class="make" data-a="make" ${S.view === 'loading' || !S.check.green ? `disabled style="opacity:.45" title="${t('live.make.locked')}"` : ''}>${sv('up')} ${t('top.make')}</button>`;
   $('top').innerHTML = `<span style="color:var(--mut)">${sv('home', 18)}</span><span class="brand">${t('brand')}</span><span class="ftitle" data-raw>${FJ.title || FILM.split('/').pop()}</span>${save}
   <button class="tb ic" data-a="undo" title="${t('top.undo')}" ${UNDO.length ? '' : 'disabled'}>${sv('undo', 18)}</button><button class="tb ic" data-a="redo" title="${t('top.redo')}" ${REDO.length ? '' : 'disabled'}>${sv('redo', 18)}</button>
-  <button class="tb" data-a="soon" data-v="${t('top.history')}">${sv('clock')} ${t('top.history')}</button><button class="tb" data-a="soon" data-v="${t('top.feedback')}">${sv('note')} ${t('top.feedback')}</button>
-  <button class="tb chk" data-a="soon" data-v="${t('top.check')}">${sv('check')} ${t('top.check')}</button>
+  <button class="tb" data-a="hist">${sv('clock')} ${t('top.history')}</button><button class="tb" data-a="note">${sv('note')} ${t('top.feedback')}</button>
+  <button class="tb chk ${S.check.ran && !S.check.stale && !S.check.green ? 'bad' : ''}" data-a="check">${sv('check')} ${t('top.check')}${S.check.ran && !S.check.stale && !S.check.green ? ` <span class="n">${S.check.rows.filter(x => x.lvl === 'FAIL').length}</span>` : ''}</button>
   <button class="tb ic" data-a="help" title="${t('top.help')}">${sv('q', 19)}</button>${mk}`;
 }
 // ---------- moments ----------
@@ -402,6 +404,7 @@ function renderLayer() {
    ${[[t('dlg.q0'), t('dlg.q0d')], [t('dlg.q1'), t('toast.soon')], [t('dlg.q2'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}
    <div class="gh">${t('dlg.part')}</div><div class="grid2">${[[t('dlg.whole'), fmt(DUR)], [t('dlg.thisMoment'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}</div>
    <div class="foot"><button class="btn" data-a="closedlg">${t('dlg.close')}</button><button class="btn y" data-a="go">${t('top.make')}</button></div></div></div>`;
+  const lp = { hist: 'hist', note: 'note', check: 'check' }[S.pop]; if (lp) h += live.pop(R(`[data-a="${lp}"]`));
   $('layer').innerHTML = h;
 }
 function render() { renderTop(); renderLeft(); renderTools(); renderStage(); renderRight(); renderTL(); renderLayer(); }
@@ -500,6 +503,7 @@ document.addEventListener('click', ev => {
   switch (a) {
     case 'undo': undo(); break; case 'redo': redo(); break;
     case 'soon': soon(val); break;
+    case 'hist': case 'note': case 'check': S.pop = S.pop === a ? null : a; live.open(a); renderLayer(); break;
     case 'help': S.pop = S.pop === 'help' ? null : 'help'; renderLayer(); break;
     case 'make': if (S.job && !['done', 'failed'].includes(S.job.state)) { S.showJob = true; renderStage(); } else { S.dlg = 'make'; renderLayer(); } break;
     case 'closedlg': S.dlg = null; renderLayer(); break;
@@ -514,6 +518,7 @@ document.addEventListener('click', ev => {
     case 'key': { const i = +val; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); break; }
     case 'between': edit('between', val === BETWEEN[0] ? null : val, t('edit.between', { v: t('between.' + BETWEEN.indexOf(val)) })); break;
     case 'size': edit('size', val, S.sel?.k === 'key' ? t('edit.sizeKey', { v: t('size.' + SIZES.indexOf(val)), n: KEYS[S.sel.ki].n }) : t('edit.sizeMoment', { v: t('size.' + SIZES.indexOf(val)), m: m + 1 })); break;
+    case 'restore': case 'runcheck': case 'gocheck': case 'fbstage': case 'fbsend': live.act(a, val); break;
     case 'move': edit('move', val, S.sel?.k === 'key' ? t('edit.moveKey', { v: t('move.' + MOVES.indexOf(val)), n: KEYS[S.sel.ki].n }) : t('edit.moveMoment', { v: t('move.' + MOVES.indexOf(val)), m: m + 1 })); break;
   }
 });
@@ -548,7 +553,8 @@ async function external() {
   for (const a of acts) swapCamera(a);
   draw(fNow()); redrawKept(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
 }
-if (Q.get('watch') !== '0') new EventSource(`/api/watch?film=${FILM}`).onmessage = () => external();
+if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external(); live.loadCheck(); live.loadHist(); }; es.addEventListener('lanes', () => live.loadLanes()); }
+live.loadCheck(); live.loadLanes();
 
 // ---------- open ----------
 // frame 0 as drawn now, kept for the next open of this same film.json (the poster script above); other tags of this film dropped
