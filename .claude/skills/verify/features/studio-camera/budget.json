@@ -1,0 +1,15 @@
+{
+ "feature": "studio-camera",
+ "film": "films/bulls-allout (a copy, deleted after)",
+ "budget": {
+  "edit_to_picture_ms": { "max": 4, "unit": " ms" },
+  "film_json_written": { "eq": 1, "unit": "" },
+  "undo_restores_film_json": { "eq": 1, "unit": "" },
+  "external_write_pickup_ms": { "max": 100, "unit": " ms" },
+  "film_json_write_ms": { "info": true, "unit": " ms" },
+  "click_to_next_frame_ms": { "info": true, "unit": " ms" }
+ },
+ "current": {
+  "from_RESULT_md_start_of_round": { "source": "~/.claude/orchestrate/dream-studio/studio/perf/RESULT.md", "edit_to_picture_ms": "101 (double click on 'Vong phai', right after open)", "external_write_pickup_ms": "no live-reload: a page reload picks it up (ETag), nothing without a reload" }
+ }
+}

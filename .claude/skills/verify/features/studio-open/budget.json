@@ -1,0 +1,14 @@
+{
+ "feature": "studio-open",
+ "film": "films/bulls-allout",
+ "budget": {
+  "reopen_first_frame_ms": { "max": 80, "unit": " ms" },
+  "cold_first_frame_ms": { "max": 800, "unit": " ms" },
+  "cold_time_to_playable_ms": { "info": true, "unit": " ms" },
+  "reopen_time_to_playable_ms": { "info": true, "unit": " ms" },
+  "reopen_live_canvas_ms": { "info": true, "unit": " ms" }
+ },
+ "current": {
+  "from_RESULT_md_start_of_round": { "source": "~/.claude/orchestrate/dream-studio/studio/perf/RESULT.md (step 5, branch studio-perf)", "reopen_first_frame_ms": "30-70 (poster)", "reopen_live_canvas_ms": "3800-4600", "cold_first_frame_ms": "4425-4971", "cold_time_to_playable_ms": "5600-6000" }
+ }
+}

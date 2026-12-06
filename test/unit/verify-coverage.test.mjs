@@ -7,13 +7,20 @@ import { fileURLToPath } from 'node:url';
 import { uncovered } from '../../.claude/skills/verify/check-coverage.mjs';
 
 test('core or kit changed with no feature file: named', () => {
-  const paths = ['core/render/mux.mjs', 'core/job.mjs', 'kit/env.mjs', 'styles/stick-man/engine/look.js', '.claude/skills/verify/features/README.md'];
+  const paths = ['core/render/mux.mjs', 'core/job.mjs', 'kit/env.mjs', 'styles/stick-man/tools/run/previs.mjs', '.claude/skills/verify/features/README.md'];
   assert.deepEqual(uncovered(paths), paths.slice(0, 3));
 });
 
 test('a feature file changed, or nothing covered changed: passes', () => {
   assert.deepEqual(uncovered(['core/job.mjs', '.claude/skills/verify/features/job-json.md']), []);
   assert.deepEqual(uncovered(['README.md', 'styles/ukiyoe/STYLE.md', 'core/README.md']), []);
+});
+
+test('the studio page or its engine changed with no studio-* feature folder file: named', () => {
+  const s = ['styles/stick-man/studio.html', 'styles/stick-man/engine/look.js'];
+  assert.deepEqual(uncovered(s), s);
+  assert.deepEqual(uncovered([...s, '.claude/skills/verify/features/studio-scrub/budget.json']), []);
+  assert.deepEqual(uncovered([...s, '.claude/skills/verify/features/job-json.md']), s);
 });
 
 test('the feature index lists every feature file once, each with a node --test command whose files exist', () => {

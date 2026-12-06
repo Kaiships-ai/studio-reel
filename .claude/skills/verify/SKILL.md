@@ -34,6 +34,14 @@ tiers, gates, sound, stations). A render for review is medium; 1080x1920 only wh
 A proof is the real page drawn by the real engine: never stub the engine, and never loosen a threshold to make a
 film pass. A video that shows an error or a blank frame is a failed proof, not a rough take.
 
+## Studio
+
+The studio (`styles/stick-man/studio.html` + `engine/`) is proved by the `studio-*` folders in `features/` (index: `features/README.md`).
+- **Open:** your own server, never 5180: `node styles/stick-man/tools/run/studio.mjs films/bulls-allout --port 5194 --no-open` (ports 5194-5196 only). The `run.mjs` files start and stop their own.
+- **Health check:** `curl -sI http://127.0.0.1:5194/styles/stick-man/studio.html` answers 200 with an ETag; in the page `window.__studio.playingMs` is a number when the film can play.
+- **Drive:** `node .claude/skills/verify/features/studio-<name>/run.mjs` (or `journeys.mjs --only=studio-<name>`). Real Google Chrome, headed, GPU; one at a time (they measure frames, a second Chrome on the GPU spoils the numbers). Each prints `feature | budget | measured | pass/FAIL` and `ROW ...` lines; exit 1 on a missed budget. Shared code: `studio-lib.mjs`.
+- **Cleanup:** the run stops its server, deletes its temp Chrome profile and (camera) its film copy. The evidence (`films/verify-evidence/studio-<name>/<timestamp>/`: result.json, runs.json, traces, stills) stays. A change to the studio page or engine must change a file in a `studio-*` folder (`check-coverage.mjs`).
+
 ## Proof page
 
 A PR that changes what a user gets ends with one page Kai opens to decide it. Fill

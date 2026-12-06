@@ -56,3 +56,15 @@ and passing on main; `test/unit/verify-coverage.test.mjs` holds every feature fi
 - [Stick-man stations 4-5](./stick-man-stations.md): a film's needs against the pantry as an order sheet and spec sheets; an asset joins the pantry only after its acceptance test. Fails on a break: `node --test test/unit/stick-stations-judge.test.mjs`.
 - [Void gate](./stick-man-voidgate.md): `voidgate.mjs` fails a film whose camera sees past the edge of the world for 3 frames in a row; `layergate.mjs` checks 3 depth layers. Fails on a break: `node --test test/unit/gate-contract.test.mjs`.
 - [Stick-man wardrobe](./stick-man-wardrobe.md): job uniforms, layered clothes and cloth parts on a cast entry; `clothgate` flags hanging cloth in a clip where it is not clean. Fails on a break: `node --test test/unit/stick-clothgate.test.mjs`.
+
+## Studio features (measured, not just described)
+
+Each folder has a `README.md` (the walk-through), a `run.mjs` (Playwright in real Chrome: prints one row and `ROW` lines, writes evidence, exit 1 on a missed budget), a `budget.json` and, for scrub and play, `golden/` (0 px). `node .claude/skills/verify/journeys.mjs --only=studio-open` runs one; see the Studio section of `../SKILL.md`.
+
+| folder | feature | budget |
+|---|---|---|
+| [studio-open](./studio-open/README.md) | open a film, cold and reopened | reopen first frame <= 80 ms; cold first frame <= 800 ms |
+| [studio-scrub](./studio-scrub/README.md) | drag the playhead | <= 2 ms a move; 0 tasks > 16 ms in 10 s; release exact; 8 golden frames 0 px |
+| [studio-play](./studio-play/README.md) | play the whole film | 0 dropped frames; 0 frames drift from the audio clock; golden 0 px |
+| [studio-camera](./studio-camera/README.md) | edit the camera | edit -> picture <= 4 ms; film.json written; outside write picked up <= 100 ms |
+| [studio-make](./studio-make/README.md) | Make the video (720p on the Mac Pro) | <= 60 s |
