@@ -85,7 +85,7 @@ async function runJob(root, id) {
       const done = fr ? Math.min(total, Number(fr[1]) - f0 + 1) : 0;
       if (end?.[1] === 'FAILED') throw new Error(`render failed on the Pro: ${end[2]} (log ${PRO.host}:~/${PRO.repo}/${job}/run.log); last line: ${last}`);
       if (end) break;
-      if (/^RUN$/m.test(o)) set({ state: 'running', frames: [done, total], pct: 5 + Math.floor(90 * done / total), line: last });
+      if (/^RUN$/m.test(o)) set({ state: 'running', frames: [done, total], pct: 5 + Math.floor(90 * done / total), line: fr ? `frame ${done} of ${total}` : 'the Pro is opening the film' });
       if (Date.now() - s0.started > GIVE_UP_MIN * 60e3) throw new Error(`no end after ${GIVE_UP_MIN} min (${PRO.host}:~/${PRO.repo}/${job})`);
     }
     set({ state: 'fetching', pct: 96, frames: [total, total], line: 'copying the mp4 back from the Pro' });
