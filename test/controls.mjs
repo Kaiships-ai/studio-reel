@@ -148,7 +148,7 @@ async function c10() {
     const lines = (existsSync(r.trace) ? readFileSync(r.trace, 'utf8').split('\n').filter(Boolean) : []).filter(l => l[0] !== 'o' || tier.programGuards(l, root, tracked) !== 'always');
     return tier.uncovered(tier.guardsOf(lines, root, tracked), guards[file]?.guards);
   };
-  const p = await drift(worktree('c10', before).dir, 'c10-past'), c = await drift(ROOT, 'c10-main');
+  const [p, c] = await Promise.all([drift(worktree('c10', before).dir, 'c10-past'), drift(ROOT, 'c10-main')]);
   return { past: verdict(p.length), control: verdict(c.length), why: p.length ? `${file} read outside its guards: ${p.join(', ')}` : '' };
 }
 
