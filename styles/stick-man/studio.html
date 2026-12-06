@@ -94,6 +94,7 @@ svg{display:block}
 .guide{position:absolute;left:18px;bottom:16px;width:min(250px,calc(50% - 190px));background:#0D1632;border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
 .guide .n{font-family:var(--mono);font-size:10.5px;color:var(--acc);letter-spacing:.6px}.guide h4{font-size:15px;font-weight:900;margin:6px 0}.guide p{font-size:12.5px;color:var(--mut);line-height:1.45}
 .toast{position:absolute;right:18px;bottom:16px;width:min(250px,calc(50% - 190px));background:#0D1632;border:1px solid #1f6b4d;border-radius:12px;padding:10px 12px;font-size:12px;opacity:0;transform:translateY(8px);transition:.25s}
+.upd{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(13,22,50,.88);border:1px solid #2a3a73;border-radius:999px;padding:4px 12px;font-size:11.5px;color:var(--mut);pointer-events:none;z-index:30}
 .toast.on{opacity:1;transform:none}.toast b{color:var(--green)}.toast code{display:block;font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-top:5px;word-break:break-all}
 .right{grid-row:2;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;justify-content:space-between;padding:12px 8px 0;border-bottom:1px solid var(--line)}
@@ -216,7 +217,7 @@ svg{display:block}
 // film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
-import { frameCacheKey, openFrameCache } from './engine/framecache.js';
+import { frameCacheKey, openFrameCache, dropSig } from './engine/framecache.js';
 import { picKey, roughKey, momentFrame } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
 import { paneWords, paneSound, wordOf } from './studio/words.js';
@@ -319,6 +320,7 @@ function draw(f, fast = false) {
     // playing and the kept frame is not decoded yet: keep the picture on screen (a live draw costs 40 ms and would drop more), ask for it and count the hold
     window.__studio.held = (window.__studio.held || 0) + 1; FC.near(f); return false; }
   if (!reel) return false;
+  if (reel.busy()) { retryDraw(); return false; }
   FC?.hide(); cacheDirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
   // exact only when the state it draws from is a straight play's (play.js exact): else the quick picture now, prepare, the exact one after
   // (prepared once per call: a frame still not exact after it is drawn and marked not exact, never prepared again in a loop)
@@ -327,6 +329,7 @@ function draw(f, fast = false) {
   if (prep) reel.prepare(f).then(ok => { if (ok && fNow() === f && !S.playing && !S.dragging) { prepDone = f; try { draw(f); } finally { prepDone = -1; } } });
   return true; }
 let prepDone = -1;
+const retryDraw = () => { clearTimeout(retryDraw.t); retryDraw.t = setTimeout(() => drawSoon(false), 60); };
 // while the playhead is dragged: the small kept picture of the frame under it, drawn in the move itself (no wait for the next animation frame);
 // the exact frame replaces it when it is decoded, and on release (framecache showProxy). Not an exact frame: shownExact stays false
 function proxyDraw() { const f = fNow(), t = performance.now(); if (!FC?.showProxy(f)) return; shown = f; shownFast = true; window.__studio.shownF = f; window.__studio.shownExact = false; window.__studio.proxyShown = f; probeDraw(f, t); }
@@ -364,7 +367,7 @@ function renderStage() {
     else { const k = st === 'sending' || st === 'queued' ? 0 : st === 'running' ? (p < 92 ? 1 : 2) : 3, c = i => i < k ? 'd' : i === k ? 'a' : '';
       ov = `<div class="ov"><h3>${t('ov.run.title')}</h3><div class="prog"><i style="width:${p}%"></i></div><p>${t('ov.run.info', { pct: fmtPct(p), a: fr[0], b: fr[1], wall: fmt(j.wall_s || 0) })}</p><div class="steps">${[0, 1, 2, 3].map(i => `<div class="${c(i)}">${t('ov.run.step' + i)}</div>`).join('')}</div><p style="font-size:11.5px">${t('ov.run.note')}</p><button class="lnk" data-a="closeov">${t('ov.hide')}</button></div>`; }
   }
-  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + ov;
+  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + (S.updating ? `<div class="upd">${t('live.updating')}</div>` : '') + ov;
   const tt = S.toast;
   $('toast').className = 'toast' + (tt ? ' on' : '');
   $('toast').innerHTML = tt ? (tt.soon ? `<b style="color:var(--acc)">${tt.label}</b><br>${t('toast.soon')}` : `<b>${t('toast.saved')}</b><span style="color:var(--mut)"> · ${tt.ms}</span><br>${tt.label}<code data-raw>${tt.path}</code>`) : '';
@@ -406,13 +409,35 @@ function renderRight() {
   const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, wordAtT, chunkOf, caps: capsOf() });
   $('pane').innerHTML = S.sel?.k === 'sound' ? paneSound(S, wc()) : S.tab === 'Words' ? paneWords(S, wc()) : S.tab === 'Camera' ? paneCamera() : (S.tab === 'People' || S.tab === 'Things') ? PEOPLE.render(S, PCTX) : ['Light', 'Place', 'Effects'].includes(S.tab) ? paneWorld() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
 }
-// ---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page reloads, the frame cache drops the act's frames ----------
+// ---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page shows it through a sync, no reload ----------
 let PL = { worlds: [], places: [] }; fetch('/api/places').then(r => r.json()).then(p => { PL = p; if (['Place'].includes(S.tab)) renderRight(); }).catch(() => { });
 const paneWorld = () => { const act = actAt(fNow()); return WORLDTAB.render(S.tab, { t, FJ, act, all: S.lightAll, f: fNow(), FPS, fmt, PL, moms: MOM.map((m, i) => actAt(m.f0) === act ? i + 1 : 0).filter(Boolean) }); };
+let nsync = 0;
+async function liveSync(acts) {
+  for (const a of acts) dropSig(FJ.acts[a]);
+  nsync++; S.updating = true; renderStage();
+  const t0 = performance.now(); let r;
+  try { r = await reel.sync(FJ, fNow()); } finally { if (!--nsync) { S.updating = false; renderStage(); } }
+  if (r.reload) { location.reload(); return r; }
+  if (!r.superseded) { draw(fNow()); redrawKept(); picsAgain(); }
+  r.ms = Math.round(performance.now() - t0); r.kind = r.built?.length ? 'swap' : r.info?.length ? 'inplace' : 'none'; return r;
+}
+async function adopt(acts) { const N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json(); for (const a of acts) FJ.acts[a] = N.acts[a]; }
 async function world(e, label) {
+  const tA = performance.now(), acts = e.all && e.kind === 'light' ? FJ.acts.map((_, i) => i) : [e.act];
   S.saving = true; S.toast = { label, path: `acts[${e.act}]`, ms: '' }; render();
-  try { const r = await fetch('/api/world', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...e }) }).then(r => r.json()); if (r.error) throw new Error(r.error); location.reload(); }
-  catch (er) { S.saving = false; S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; render(); }
+  const post = () => fetch('/api/world', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...e }) }).then(r => r.json()).then(r => { if (r.error) throw new Error(r.error); return r; });
+  try {
+    const m = e.kind === 'place' && e.place.id ? PL.places.find(x => x.id === e.place.id) : null;
+    let saved;
+    if (e.kind === 'place' && e.place.id && !m) { saved = await post(); await adopt(acts); }
+    else { WORLDTAB.applyWorld(FJ, m ? { ...e, place: { id: m.id, place: m.place } } : e); saved = post(); saved.catch(() => { }); }
+    const r = await liveSync(acts), ms = Math.round(performance.now() - tA), rec = { ms, label, at: fNow(), kind: r.kind, built: r.built, info: r.info, buildMs: r.ms };
+    window.__studio.edits.push(rec); S.toast = { label, path: `acts[${e.act}]`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; renderStage();
+    try { await saved; } catch (er) { await adopt(acts); await liveSync(acts); throw er; }
+    rec.savedMs = Math.round(performance.now() - tA); S.saving = false; render();
+    clearTimeout(world.tt); world.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+  } catch (er) { S.saving = false; S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; render(); }
 }
 let WAVE = Array.from({ length: 420 }, (_, i) => { const t = i / 420 * DUR; return WORDS.some(w => t >= w[1] - 0.05 && t <= w[2] + 0.05) ? 30 : 4; });
 function renderTL() {
@@ -532,7 +557,7 @@ document.addEventListener('input', ev => { const el = ev.target; if (el.id !== '
   el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
 
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
-const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); picsAgain(); }, S };
+const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), sync: liveSync, S };
 PEOPLE.loadKit().then(() => render());
 async function go() {
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
@@ -606,17 +631,21 @@ document.addEventListener('keydown', ev => {
 addEventListener('resize', () => renderLayer());
 
 // ---------- film.json written by anyone else (an agent, another tab): seen in a few ms (tools/run/studio.mjs /api/watch) ----------
-// only camera edits changed: the acts' cameras are swapped in place and the frame redrawn; anything else: the page reloads
+// a camera edit swaps the acts' cameras in place; any other change goes through the same sync as the studio's own edits; only a change to the film's header or an act's timing reloads the page
 const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
-const stripEd = o => { const c = structuredClone(o); for (const a of c.acts) if (a.camera) delete a.camera.edit; return c; };
+const stripEd = o => { const c = structuredClone(o); delete c.camera?.edit; return c; };
+const topOf = o => { const c = { ...o }; delete c.acts; return c; };
 async function external() {
   const t0 = performance.now(), N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json();
   if (canon(N) === canon(FJ)) return;   // the studio's own write
-  if (!reel || canon(stripEd(N)) !== canon(stripEd(FJ))) { location.reload(); return; }
-  const acts = []; N.acts.forEach((A, i) => { if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) { if (A.camera?.edit) FJ.acts[i].camera.edit = A.camera.edit; else delete FJ.acts[i].camera.edit; acts.push(i); } });
+  if (!reel || N.acts.length !== FJ.acts.length || canon(topOf(N)) !== canon(topOf(FJ))) { location.reload(); return; }
+  const edited = [], cams = []; N.acts.forEach((A, i) => { if (canon(stripEd(A)) !== canon(stripEd(FJ.acts[i]))) edited.push(i); if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) cams.push(i); });
   UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
-  for (const a of acts) swapCamera(a);
-  draw(fNow()); redrawKept(); picsAgain(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
+  for (const i of edited) FJ.acts[i] = N.acts[i];
+  for (const i of cams) if (!edited.includes(i)) { if (N.acts[i].camera?.edit) FJ.acts[i].camera.edit = N.acts[i].camera.edit; else delete FJ.acts[i].camera.edit; }
+  if (edited.length) await liveSync(edited);
+  for (const a of new Set([...cams, ...edited])) swapCamera(a);
+  draw(fNow()); redrawKept(); picsAgain(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts: [...new Set([...cams, ...edited])] };
 }
 if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external(); live.loadCheck(); live.loadHist(); }; es.addEventListener('lanes', () => live.loadLanes()); }
 live.loadCheck(); live.loadLanes();
@@ -654,7 +683,7 @@ requestAnimationFrame(() => setTimeout(async () => {
 }));
 // the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows
 // the frame a render has (play.js fill); never while the film plays or the playhead is dragged
-const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestIdleCallback(filler), 400); return; }
+const filler = dl => { if (S.playing || S.dragging || reel.busy()) { setTimeout(() => requestIdleCallback(filler), 400); return; }
   if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); drawPics(); requestIdleCallback(cacher); return; }
   requestIdleCallback(filler); };
 // every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
@@ -663,7 +692,7 @@ const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestId
 const redrawKept = () => { if (cacher.idle) { cacher.idle = false; cacher.next = 0; requestIdleCallback(cacher); } };
 const await_ = p => p.catch(e => console.warn(e));
 const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 500); return; }
-  if (document.hidden || S.playing || S.dragging || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
+  if (document.hidden || S.playing || S.dragging || reel.busy() || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
   // the frames are drawn straight from the first one, no other draw between: a jump or a place drawn elsewhere (a live draw, a
   // moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again
   if (cacheDirty) { cacher.next = 0; cacheDirty = false; }
@@ -691,7 +720,7 @@ async function drawPics() {
   try { do { drawPics.again = false;
     const a0 = actAt(fNow()), todo = PICS.filter(p => !p.exact && (!p.on || p.rough && reel.exact(p.f))).sort((x, y) => (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
     for (const p of todo) {
-      while (S.dragging) await sleep(500);
+      while (S.dragging || reel.busy()) await sleep(300);
       await nextFrame();
       if (!reel.has(p.f) || !reel.has(fNow())) continue;
       const ex = reel.exact(p.f), gl = reel.stage.renderer.domElement, cv = document.createElement('canvas'), x = cv.getContext('2d'), key = p.key;

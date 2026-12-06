@@ -164,7 +164,7 @@ else {
     // the runtime hands the film's own option on, before any figure is built, and checks every mark a beat asks for
     const play = fs.readFileSync(path.join(ROOT, 'styles/stick-man/engine/play.js'), 'utf8');
     assert.match(play, /useHeadMarks\(R1\.headMarks\)/); assert.match(play, /checkMark\(b\.mark\)/);
-    assert.ok(play.indexOf('useHeadMarks(R1.headMarks)') < play.indexOf('buildAct(defs[k], X)'));
+    assert.ok(play.indexOf('useHeadMarks(R1.headMarks)') < play.indexOf('buildOne(defs[k], k)'));
   });
 }
 

@@ -1179,10 +1179,10 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   //                              on screen at f is dropped instead and built when a frame needs it (need / buildAll)
   // While a sync runs, busy() is true: the studio draws nothing (the scene holds a half-built act) and the old frame stays up.
   // Answers { reload: true } when something only a fresh open can change was edited (the film's header, an act's timing)
-  const LIGHT_KEYS = ['light', 'grade', 'haze'];
-  const sigOf = d => JSON.stringify(d, (k, v) => k === 'direct' || k === 'win' ? undefined : v);
-  const sigRest = d => JSON.stringify(d, (k, v) => k === 'direct' || k === 'win' || LIGHT_KEYS.includes(k) && v === d[k] ? undefined : v);
-  const timeOf = ds => JSON.stringify(ds.map(d => [d.name, d.frames, d.fps, d.show, d.lines, d.faceStyle, d.headMarks, d.captions, d.glasses, d.directDrift, d.travelWhoosh, d.look]));
+  const LIGHT_KEYS = ['light', 'grade', 'haze'], SKIP = ['direct', 'win', 'captions'];   // the camera and the captions are edited live (swapCamera, captions.set), not by a sync
+  const sigOf = d => JSON.stringify(d, (k, v) => SKIP.includes(k) ? undefined : v);
+  const sigRest = d => JSON.stringify(d, (k, v) => SKIP.includes(k) || LIGHT_KEYS.includes(k) && v === d[k] ? undefined : v);
+  const timeOf = ds => JSON.stringify(ds.map(d => [d.name, d.frames, d.fps, d.show, d.lines, d.faceStyle, d.headMarks, d.glasses, d.directDrift, d.travelWhoosh, d.look]));
   const sigs = defs.map(d => [sigOf(d), sigRest(d)]); let timing = timeOf(defs), gen = 0, nbusy = 0, queue = Promise.resolve();
   const tick = () => new Promise(r => setTimeout(r));
   // the straight play of act A (index k) from where its effects' memory needs to start up to f - PREROLL, undrawn, in slices of ~8 ms
@@ -1200,7 +1200,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     const old = acts[k]; acts[k] = A; defs[k] = d; building[k] = Promise.resolve(A); sigs[k] = [sigOf(d), sigRest(d)];
     if (old) old.dispose();
     for (const B of acts) if (B) B.placed();
-    prep++; last = null; lastActs = [];   // the next frame is a seek: its preroll plays on the new act
+    prep++; last = null; lastActs = []; run = null;   // the next frame is a seek: its preroll plays on the new act
   };
   const doSync = async (FJn, f, id) => {
     const { R1: n1, R2: n2 } = toReels(FJn), nd = mkDefs(n1, n2);

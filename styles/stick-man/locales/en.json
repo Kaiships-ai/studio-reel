@@ -47,6 +47,7 @@
   "sound.thud": "thud",
   "sound.rustle": "rustle",
   "sound.tick": "tick",
+  "live.updating": "Updating the picture…",
   "ov.loading.title": "OPENING THE FILM",
   "ov.loading.info": "film.json · {moments} moments · {places} places",
   "ov.loading.goal": "goal: open in ≤ {s} s",

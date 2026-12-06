@@ -1,8 +1,7 @@
 // The People and Things tabs (the approved prototype's panels): who plays the role, Outfit (whole film), Acting at the selected
 // word, Position; and the act's Things. Every choice comes from the kit (catalog specs, wardrobe palettes, motion-lib clips, prop
 // catalog). Edits mutate the shared FJ in place (the engine's act definitions share its objects), rebuild the act, and POST
-// /api/people (tools/run/studio.mjs). ctx = { FJ, FILM, FPS, t, tx, WORDS, fNow, actAt, reel, after, toast, render, chips }.
-import { dropSig } from '../engine/framecache.js';
+// /api/people (tools/run/studio.mjs). ctx = { FJ, FILM, FPS, t, tx, WORDS, fNow, actAt, reel, sync, toast, render, chips }.
 let KIT = null;
 export async function loadKit() {
   if (KIT) return KIT;
@@ -39,11 +38,12 @@ function things(S, ctx, a) {
 const actingAt = (ctx, a, who, f) => (ctx.FJ.acts[a].people.anim?.[who] || []).find(k => k.f === f && k.clip && k.studio !== undefined)?.clip ?? null;
 
 async function commit(ctx, ops, acts, label) {
-  const tA = performance.now(), cur = ctx.actAt(ctx.fNow()); for (const a of acts) dropSig(ctx.FJ.acts[a]);   // the act's kept frames are stale: edSig differs, they are drawn again
-  await ctx.reel.rebuild(acts, cur); ctx.after();
+  const tA = performance.now(); ctx.S.toast = { label, path: ops[0].path.join('.'), ms: '' }; ctx.S.saving = true; ctx.renderStage();
+  const post = fetch('/api/people', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: ctx.FILM, ops: ops.map(o => ({ act: o.act, path: o.path, value: o.value ?? null })) }) }).then(r => r.json()).catch(e => ({ error: e.message }));
+  const sy = await ctx.sync(acts);   // the acts are built again beside the live ones and swapped in (engine/play.js sync); the playhead stays
   const ms = Math.round(performance.now() - tA); ctx.S.toast = { label, path: ops[0].path.join('.'), ms: ctx.t('toast.ms', { ms: ctx.fmtMs(ms) }) }; ctx.S.saving = true; ctx.render();
-  window.__studio.edits.push({ ms, label, at: ctx.fNow() });
-  const r = await fetch('/api/people', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: ctx.FILM, ops: ops.map(o => ({ act: o.act, path: o.path, value: o.value ?? null })) }) }).then(r => r.json()).catch(e => ({ error: e.message }));
+  window.__studio.edits.push({ ms, label, at: ctx.fNow(), kind: sy.kind, built: sy.built, info: sy.info, buildMs: sy.ms });
+  const r = await post;
   if (r.error) ctx.S.toast = { label: ctx.t('toast.error', { msg: r.error }), path: '', ms: '' };
   ctx.S.saving = false; ctx.render(); clearTimeout(commit.tt); commit.tt = setTimeout(() => { ctx.S.toast = null; ctx.renderStage(); }, 3200);
 }
