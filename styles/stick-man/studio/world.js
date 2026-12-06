@@ -52,7 +52,7 @@ export function applyWorld(F, e) {
     if (!FX_KINDS.includes(e.fx)) throw new Error(`effect kind ${e.fx}`);
     const n = `${e.fx}_${e.f}`, [f0, f1] = A.frames, at = fxAt(A, e.who);
     if (e.f < f0 || e.f > f1) throw new Error('frame outside act');
-    (A.effects ||= {})[n] = e.fx === 'dust' ? { kind: 'dust', at, f: e.f, R: 1.2, r0: 0.1, r1: 0.4, n: 12, life: 30, seed: e.f % 97 } : { kind: 'smoke', at, size: 0.3, count: 8, color: [0.82, 0.74, 0.62], life: 0.8, rise: 0.2, spread: 1.4 };
+    (A.effects ||= {})[n] = e.fx === 'dust' ? { kind: 'dust', at, f: e.f, R: 1.2, r0: 0.1, r1: 0.4, n: 12, life: 30, seed: e.f % 97 } : { kind: 'smoke', at, size: 0.5, count: 10, color: [0.82, 0.74, 0.62], life: 1.5, rise: 0.25, spread: 1.4 };
     // smoke (kit/fx/physfx.js MAKE.smoke) is drawn from its keyed t0 (engine/verbs_fx.js `fire` -> keyTracks 't0'): without this beat t0 is null and it never shows. dust reads its own f.
     if (e.fx === 'smoke') (A.beats ||= []).push({ who: n, do: 'fire', f: e.f });
   } else if (e.kind === 'fxDel') { if (!A.effects?.[e.name]) throw new Error(`no effect ${e.name}`); delete A.effects[e.name]; if (!Object.keys(A.effects).length) delete A.effects; if (A.beats) A.beats = A.beats.filter(b => !(b.who === e.name && b.do === 'fire')); }

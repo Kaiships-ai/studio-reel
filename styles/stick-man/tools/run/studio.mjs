@@ -43,7 +43,7 @@ function writeWords({ film, size, place, text }) {
   if (text !== undefined) { const T = { ...(C.text || {}) };
     for (const [k, v] of Object.entries(text || {})) { if (!/^L\d+:\d+$/.test(k)) throw new Error(`word ${k}`); if (v == null || v === '') delete T[k]; else T[k] = String(v).slice(0, 40); }
     if (Object.keys(T).length) C.text = T; else delete C.text; }
-  live.writeFilm(ROOT, film, F, `captions edit`);
+  live.writeFilm(ROOT, film, F, 'caption ' + [size !== undefined && `size ${size ?? 'M'}`, place !== undefined && `place ${place ?? 'center'}`, text !== undefined && `text ${Object.keys(text || {}).join(', ')}`].filter(Boolean).join(', '));
   return { ms: +(performance.now() - t0).toFixed(1), path: 'acts[0].words.captions', captions: C, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
@@ -56,7 +56,7 @@ function writePeople({ film, ops }) {
     let o = A; for (const k of P.slice(0, -1)) o = o[k] ??= {};
     if (value == null) delete o[P.at(-1)]; else o[P.at(-1)] = value;
   }
-  live.writeFilm(ROOT, film, F, `people edit (${ops.length} ops)`);
+  live.writeFilm(ROOT, film, F, `people ${[...new Set(ops.map(o => o.path.slice(0, 3).join('.')))].join(', ').slice(0, 60)}`);
   return { ms: +(performance.now() - t0).toFixed(1), ops: ops.length, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
@@ -75,7 +75,7 @@ function writeWorld(e) {
     if (p.world) { if (!P.worlds.includes(p.world)) throw new Error(`no world ${p.world}`); }
     else { const m = P.places.find(x => x.id === p.id); if (!m) throw new Error(`no place ${p.id}`); e.place = { id: m.id, place: m.place }; } }
   const act = applyWorld(F, e);
-  live.writeFilm(ROOT, film, F, `world edit: ${e.kind}`);
+  live.writeFilm(ROOT, film, F, `${{ light: 'light ' + (e.preset || (e.night > 0 ? 'night ' + e.night : 'reset')), place: 'place ' + (e.place?.id || e.place?.world || ''), fxAdd: `add ${e.fx} at frame ${e.f}`, fxDel: `remove ${e.name}`, fxMove: `move ${e.name} by ${e.d} frames` }[e.kind] || e.kind}${e.all ? ' (whole film)' : ''}`);
   return { ms: +(performance.now() - t0).toFixed(1), act, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 // the Place tab's list: the worlds of kit/templates/worlds.js and the place modules of kit/sets/places/ (their exported PLACE)
