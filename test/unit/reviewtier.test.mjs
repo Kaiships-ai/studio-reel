@@ -1,33 +1,16 @@
-// The review tier rule replayed on the 26 PRs #240-#265: a PR whose reviews found a real defect in round N must get
-// at least N rounds under the rule. A miss fails (02/12: #261, a 101-line skill, still had real defects in round 3).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { allowed, below, declared, tierOf } from '../../tools/run/reviewtier.mjs';
 
 const { prs } = JSON.parse(readFileSync(new URL('../fixtures/reviewtier/history.json', import.meta.url), 'utf8'));
 
-// Simpler rules on the same history. The first two lose real defects; the path list alone loses none here, so the
-// size bound (the playbook's small: under 1000 lines and 10 files) and the round-1 escalation are priors, not yet proven needed.
-const RIVALS = {
-  'one round for every PR': () => 1,
-  'one round under 400 lines (SmartBear), else three': p => p.lines <= 400 ? 1 : 3,
-  'by path only, no escalation, no size bound': p => tierOf(p.files, 0).tier === 'small' ? 1 : 3,
-};
-test('replay: what simpler rules would lose', () => {
-  const lost = Object.fromEntries(Object.entries(RIVALS).map(([k, f]) => [k, prs.filter(p => f(p) < p.lastRealRound).map(p => p.pr)]));
-  assert.deepEqual(lost, {
-    'one round for every PR': [249, 251, 253, 254, 256, 261, 262, 263, 264, 265],
-    'one round under 400 lines (SmartBear), else three': [261],
-    'by path only, no escalation, no size bound': [],
-  });
-});
-
-test('replay: no PR #240-#265 loses a real defect under the tier rule', () => {
+test('replay: the one-round rule loses exactly the defects Kai accepted (#240-#265)', () => {
   assert.equal(prs.length, 26);
-  const missed = prs.map(p => ({ ...p, ...tierOf(p.files, p.lines) })).filter(p => allowed(p.tier, p.r1Severe) < p.lastRealRound)
-    .map(p => `#${p.pr} ${p.tier} allows ${allowed(p.tier, p.r1Severe)}, round ${p.lastRealRound} found a real defect`);
-  assert.deepEqual(missed, []);
+  const missed = prs.map(p => ({ ...p, ...tierOf(p.files, p.lines) })).filter(p => allowed(p.tier) < p.lastRealRound).map(p => p.pr);
+  assert.deepEqual(missed, [249, 251, 253, 254, 256, 261, 262, 263, 264, 265]);
 });
 
 test('replay: the tiers it gives (a change here is a reviewed change to the rule)', () => {
@@ -49,7 +32,7 @@ test('controls: each guard reason, docs, small, the size bound', () => {
   assert.equal(t(['styles/stick-man/tools/run/dailies.mjs', 'test/unit/dailies.test.mjs']), 'small');
   assert.equal(tierOf(['styles/stick-man/tools/run/dailies.mjs'], 1001).tier, 'guard');
   assert.equal(tierOf(Array.from({ length: 11 }, (_, i) => `styles/stick-man/tools/run/f${i}.mjs`), 10).tier, 'guard');
-  assert.equal(allowed('small', false), 1); assert.equal(allowed('small', true), 3, 'a severe round 1 escalates'); assert.equal(allowed('docs', true), 0);
+  assert.equal(allowed('small'), 1); assert.equal(allowed('guard'), 1, 'Kai 06/12: one round, no rounds 2-3'); assert.equal(allowed('docs'), 0);
 });
 
 test('checks.yml runs the tier on every PR, and a lower declared tier fails the step (pipefail, not hidden by tee)', () => {
@@ -66,4 +49,9 @@ test('the PR body may not declare a lower tier', () => {
   assert.equal(below('small', 'guard'), true);
   assert.equal(below('guard', 'small'), false);
   assert.equal(below(null, 'guard'), false, 'undeclared only prints');
+});
+
+test('the CLI prints the tier and its rounds', () => {
+  const out = execFileSync(process.execPath, [fileURLToPath(new URL('../../tools/run/reviewtier.mjs', import.meta.url)), '--base', 'HEAD', '--body', ''], { encoding: 'utf8' });
+  assert.match(out, /^review tier small: one independent round\n  0 files, 0 lines, nothing guarded\n  \(the PR body declares no `Review tier:` line\)\n$/);
 });

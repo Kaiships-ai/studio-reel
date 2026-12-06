@@ -13,25 +13,25 @@ Every change gets one tier before work starts. The report names it.
 
 | Tier | Entry | Gate before merge | Who merges |
 | --- | --- | --- | --- |
-| docs | Docs, tests, the verify skill; nothing a buyer's run does changes | `checks` green | The agent |
-| small | Under about 1000 lines and 10 files, no external surface | `checks` green, plus `journeys.mjs --only=<the features it touches>` | The agent, then the smoke below |
+| docs | Docs, tests, the verify skill; nothing a buyer's run does changes | `checks` green | Kai (pstack: the agent stops at merge-ready) |
+| small | Under about 1000 lines and 10 files, no external surface | `checks` green, plus `journeys.mjs --only=<the features it touches>` | Kai, then the agent runs the smoke below |
 | complex | Any external surface, or above the small size | One independent reviewer and a proof page | Kai, after the proof page |
 
 An external surface is any of these: what ships in the zip (`kit.manifest`, `release/`, `kit/`), a process being started or killed, a write outside the film's folder, or an outbound write such as Polar or a release.
 
 ### Review rounds
 
-`node tools/run/reviewtier.mjs` gives the review tier from the diff; `checks` prints it on every PR and fails when the PR body declares a lower one (`Review tier: <docs|small|guard>`). Rounds stop at the first CLEAN.
+`node tools/run/reviewtier.mjs` gives the review tier from the diff; `checks` prints it on every PR and fails when the PR body declares a lower one (`Review tier: <docs|small|guard>`). Every PR gets one round at most; the builder fixes its findings, then Kai merges (Kai 05/12, 06/12 "2. ok").
 
 | Review tier | What the PR touches | Independent review rounds |
 | --- | --- | --- |
 | docs | Only notes nobody executes: `docs/`, READMEs, the verify feature map, `AGENT_LEARNING.md` | None: CI only |
-| small | Anything else under 1000 lines and 10 files | One. A blocker or major in it makes the PR guard |
-| guard | Code that decides a pass (gates, stations, judges, limits, goldens), CI, hooks and the merge path, what ships (kit, core, release, the manifest, an engine), what agents execute (skills, playbooks, `CLAUDE.md`, `AGENTS.md`), or over 1000 lines or 10 files | Up to three. Still not CLEAN after three: split the PR or rethink it, never a fourth |
+| small | Anything else under 1000 lines and 10 files | One |
+| guard | Code that decides a pass (gates, stations, judges, limits, goldens), CI, hooks and the merge path, what ships (kit, core, release, the manifest, an engine), what agents execute (skills, playbooks, `CLAUDE.md`, `AGENTS.md`), or over 1000 lines or 10 files | One, plus the tier's proof |
 
-Replayed on PRs #240-#265 (`test/unit/reviewtier.test.mjs`): no real defect lost; one round for every PR would have lost real defects on 10 of the 26, and one round under 400 lines would have lost #261 (a 101-line skill, real defects in round 3).
+Replayed on PRs #240-#265 (`test/unit/reviewtier.test.mjs`): one round loses the real defects later rounds found on 10 of the 26; Kai chose speed over them (05/12).
 
-Smoke after an agent's merge, on `main` in a worktree: `node .claude/skills/verify/journeys.mjs --only=new-film,voice,sound-mix,chapters`. A red smoke points at the last merge: fix or revert it before the next one.
+Smoke after a merge, on `main` in a worktree: `node .claude/skills/verify/journeys.mjs --only=new-film,voice,sound-mix,chapters`. A red smoke points at the last merge: fix or revert it before the next one.
 
 A PR that passed alone can still break `main` next to another (17/11: 4 PRs, then 6 failing tests, [#138](https://github.com/Kaiships-ai/studio-reel/issues/138); 02/12: #254 after #257, two voice-run tests). Until a merge queue guards `main`, before each merge run `gh pr update-branch <pr>` when CI ran against an older `main`, and merge only after `ciwait.mjs` says GREEN on that new head. With the merge queue on, enqueue instead: it tests each PR on top of `main` and the PRs ahead of it (`merge_group` in `checks.yml` and `install.yml`).
 
