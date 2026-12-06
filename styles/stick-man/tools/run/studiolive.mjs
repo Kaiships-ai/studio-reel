@@ -10,7 +10,7 @@ const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
 const readJsonl = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 
 export function writeFilm(root, film, F, what) {
-  const D = dir(root, film), file = path.join(D, 'film.json'), H = path.join(D, 'history'), old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, next = JSON.stringify(F) + '\n';
+  const D = dir(root, film), file = path.join(D, 'film.json'), H = path.join(D, 'history'), old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, ind = old?.match(/^\{\n( +)"/)?.[1].length ?? 0, next = JSON.stringify(F, null, ind || undefined) + '\n';   // keep the file's own indent: one edit is a small diff, not a whole-file rewrite
   if (old != null && old !== next) {
     fs.mkdirSync(H, { recursive: true }); const id = `${Date.now()}`;
     fs.writeFileSync(path.join(H, `${id}.json`), old); fs.appendFileSync(path.join(D, 'history.jsonl'), JSON.stringify({ id, t: Date.now(), what: what || 'edit', before: sha(old) }) + '\n');
