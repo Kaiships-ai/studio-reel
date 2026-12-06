@@ -2,6 +2,7 @@
 // word, Position; and the act's Things. Every choice comes from the kit (catalog specs, wardrobe palettes, motion-lib clips, prop
 // catalog). Edits mutate the shared FJ in place (the engine's act definitions share its objects), rebuild the act, and POST
 // /api/people (tools/run/studio.mjs). ctx = { FJ, FILM, FPS, t, tx, WORDS, fNow, actAt, reel, after, toast, render, chips }.
+import { dropSig } from '../engine/framecache.js';
 let KIT = null;
 export async function loadKit() {
   if (KIT) return KIT;
@@ -39,7 +40,7 @@ const actingAt = (ctx, a, who, f) => (ctx.FJ.acts[a].people.anim?.[who] || []).f
 
 // ---------- edits ----------
 async function commit(ctx, ops, acts, label) {
-  const tA = performance.now(), cur = ctx.actAt(ctx.fNow());
+  const tA = performance.now(), cur = ctx.actAt(ctx.fNow()); for (const a of acts) dropSig(ctx.FJ.acts[a]);   // the act's kept frames are stale: edSig differs, they are drawn again
   await ctx.reel.rebuild(acts, cur); ctx.after();
   const ms = Math.round(performance.now() - tA); ctx.S.toast = { label, path: ops[0].path.join('.'), ms: ctx.t('toast.ms', { ms: ctx.fmtMs(ms) }) }; ctx.S.saving = true; ctx.render();
   window.__studio.edits.push({ ms, label, at: ctx.fNow() });
