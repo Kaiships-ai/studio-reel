@@ -5,7 +5,7 @@
 // cast, beats and camera; boot() shows the act whose window holds the frame and dissolves between them.
 import * as THREE from 'three';
 import { createStage, B as toThree, lin, PLACE } from './look.js';
-import { bareStick, KAI, TELLER, GUARD, HEAD_C } from './cast.js';
+import { bareStick, KAI, TELLER, GUARD, HEAD_C, disposeTree } from './cast.js';
 import { VERBS, STAND, SIT, REST_ARM, W, DEG, lerp, lerp3, add3, angDiff, toLocal, smoother, hash, handEase } from './verbs.js';
 import { blinkTrack, exprAt, idle, saccade, focusAt, gaze, springs, idleBeats, exprAccent, bodyFollow, LATE, EXPR_LEAD, exprKeyAt, markOwner, MARK_CLEAR, isBodyVerb, autoActing, faceStateAt, visemeTrack, faceChanges, BLINKS, BLINK_GAP, focusEase, blinkAt, isTense, CHEW } from './acting.js';
 import { mixFace, faceParams, designKey, CLENCH, FACE_STYLE } from './faces.js';
@@ -28,8 +28,7 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
-import { disposeTree } from './cast.js';
-import { loadFilm, toAct } from './filmjson.js';
+import { loadFilm, toReels } from './filmjson.js';
 import { rng, filmRng, withRandom } from './rng.js';
 import { dressWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
@@ -160,12 +159,20 @@ async function buildAct(R, X) {
   // recolours the shared sun / sky / fill while this act is on screen, scales the set's own bounce lights, and hangs
   // practical lamps (point lights in this act's group, so they only light this act)
   for (const w of exposureWarnings(R)) console.warn(w);   // grade.exp over 1.5 flattens the highlights: light the place instead
-  const LT = R.light || null;
+  let LT = R.light || null;   // relight() swaps it when an edit changed only the light
   stage.light0 ||= { sun: stage.sun.color.clone(), si: stage.sun.intensity, sky: stage.hemi.color.clone(), gr: stage.hemi.groundColor.clone(),
     hi: stage.hemi.intensity, fill: stage.fill.color.clone(), fi: stage.fill.intensity };
+  // what relight() needs to redo this block: the set's own point lights as built (bounce scales them), the slot the lamps took in
+  // the group's children (the same slot as a fresh build gives them) and the set's own background
+  const setLights = [], setBg = background; let lamps = [], lampSlot = 0;
+  group.traverse(o => { if (o.isPointLight) setLights.push([o, o.intensity]); });
+  const hang = L => {
+    for (const [o, i0] of setLights) o.intensity = L ? i0 * (L.bounce ?? 1) : i0;
+    for (const l of L?.lamps || []) { const pl = new THREE.PointLight(lin(...l.rgb), l.power ?? 2, l.dist ?? 5, 1.6); pl.position.copy(toThree(...l.at)); group.add(pl); lamps.push(pl); }
+  };
+  lampSlot = group.children.length;
   if (LT) {
-    group.traverse(o => { if (o.isPointLight) o.intensity *= LT.bounce ?? 1; });
-    for (const l of LT.lamps || []) { const pl = new THREE.PointLight(lin(...l.rgb), l.power ?? 2, l.dist ?? 5, 1.6); pl.position.copy(toThree(...l.at)); group.add(pl); }
+    hang(LT);
     if (LT.background) background = lin(...LT.background);
   }
   const L0 = stage.light0;
@@ -912,8 +919,21 @@ async function buildAct(R, X) {
   // another place joined the scene (boot builds from the playhead): an effect that reaches past its own place sees it too
   const placed = () => { for (const h of Object.values(fxo)) h.placed?.(); };
   const exactFrom = f => { let a = null; for (const h of Object.values(fxo)) { const g = h.needs?.(f); if (g != null) a = a == null ? g : Math.min(a, g); } return a; };
-  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
+  // relight(nd): an edit changed only this act's light, grade or haze (nd = the act as film.json now has it): the same act, lit
+  // as a fresh build of nd would light it, nothing rebuilt. The lamps go back in the slot a fresh build gives them
+  const relight = nd => {
+    for (const pl of lamps) group.remove(pl);
+    lamps = [];
+    for (const k of ['light', 'grade', 'haze']) { if (nd[k] === undefined) delete R[k]; else R[k] = nd[k]; }
+    LT = R.light || null; hang(LT);
+    const n = lamps.length; if (n) { group.children.splice(group.children.length - n, n); group.children.splice(lampSlot, 0, ...lamps); }
+    self.background = LT?.background ? lin(...LT.background) : setBg; self.grade = { ...(R.grade || {}) };
+    const hz = nd.haze; self.fog = hz ? new THREE.Fog(lin(...hz.color), hz.near ?? 12, hz.far ?? 160) : null;
+  };
+  const dispose = () => { for (const h of Object.values(fxo)) h.dispose?.(); disposeTree(group); stage.scene.remove(group); };
+  const self = { name: R.name || R.set, R, dispose, grade: { ...(R.grade || {}) }, group, background, fog, relight, update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
     impact: f => KT.at('screen', 'impact', f, 0) || 0, shotMix: f => DIR ? DIR.mixAt(f) : camera.mixAt(shots, f) };
+  return self;
 }
 
 // storyboard lines the reel data does not shoot get planned shots (shotplan.js): each line goes to the act on screen at
@@ -1008,21 +1028,28 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
       stage.renderer.setRenderTarget(null); stage.renderer.render(sc, stage.camera);
       sc.background = bg; sc.fog = fog; for (const [o, k, v] of undo) o[k] = v; return performance.now() - t0; }; }
   const X = { stage, words, fps, F0, F1, width, height, cap, glasses: R1.glasses, directDrift: R1.directDrift, travelWhoosh: R1.travelWhoosh }, bg0 = stage.scene.background;
-  const defs = [{ ...R1, name: R1.name || 'lobby', show: R1.show || [{ from: R1.frames[0] }] }, ...(R2?.acts || [])];
-  for (const am of R2?.amend || []) { const d = defs.find(x => x.name === am.act); d.shots = [...d.shots, ...(am.shots || [])]; d.beats = [...d.beats, ...(am.beats || [])]; }
-  autoShots(defs, FJ ? FJ.storyboard : await getJSON(`/${film}/storyboard.json`), words, fps, F1, [...R1.lines, ...(R2?.lines || [])]);
-  // each act's on-screen windows (auto-acting fills them): from each `show` to the next act's
-  const fr0 = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);
-  const starts = defs.flatMap((d, k) => d.show.map(w => [fr0(w.from), k])).sort((x, y) => x[0] - y[0]);
-  defs.forEach((d, k) => { d.win = starts.map(([a], i) => [a, i + 1 < starts.length ? starts[i + 1][0] : F1 + 1]).filter((_, i) => starts[i][1] === k); });
+  // the acts as the engine reads them: from the film's reel objects (boot) or from a film.json an edit changed (sync, below)
+  const SB = FJ ? FJ.storyboard : await getJSON(`/${film}/storyboard.json`);
+  const mkDefs = (A1, A2) => {
+    const ds = [{ ...A1, name: A1.name || 'lobby', show: A1.show || [{ from: A1.frames[0] }] }, ...(A2?.acts || [])];
+    for (const am of A2?.amend || []) { const d = ds.find(x => x.name === am.act); d.shots = [...d.shots, ...(am.shots || [])]; d.beats = [...d.beats, ...(am.beats || [])]; }
+    autoShots(ds, SB, words, fps, F1, [...A1.lines, ...(A2?.lines || [])]);
+    // each act's on-screen windows (auto-acting fills them): from each `show` to the next act's
+    const fr0 = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);
+    const starts = ds.flatMap((d, k) => d.show.map(w => [fr0(w.from), k])).sort((x, y) => x[0] - y[0]);
+    ds.forEach((d, k) => { d.win = starts.map(([a], i) => [a, i + 1 < starts.length ? starts[i + 1][0] : F1 + 1]).filter((_, i) => starts[i][1] === k); });
+    return ds;
+  };
+  const defs = mkDefs(R1, R2);
   // places are built one at a time (buildAct takes the scene's new children as its own), in film order unless a frame asks
   // for one first; each with its drawn overlays (engine/overlays.js), over the picture on the captions canvas
   const acts = defs.map(() => null), building = [];
   let chain = Promise.resolve();
+  // a live preview builds each place with Math.random drawing from the film's own stream for that place (engine/rng.js), so
+  // the random detail is the same in every session whatever order the places are built in (the studio's kept frames, studio-frames)
+  const buildOne = async (d, k) => { const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(d, X)) : buildAct(d, X)); A.ov = createOverlays({ stage, width, height, list: d.overlays }); return A; };
   const build = k => building[k] ||= (chain = chain.then(async () => {
-    // a live preview builds each place with Math.random drawing from the film's own stream for that place (engine/rng.js), so
-    // the random detail is the same in every session whatever order the places are built in (the studio's kept frames, studio-frames)
-    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X)) : buildAct(defs[k], X)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); acts[k] = A;
+    const A = await buildOne(defs[k], k); acts[k] = A;
     for (const B of acts) if (B && B !== A) B.placed(); return A; }));
   const capG = cap.canvas.getContext('2d');
   // windows: act k is on screen from its `from`; a dissolve of n frames is centred on that frame
@@ -1041,7 +1068,9 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   const placesFor = f => { const out = new Set(); for (let g = Math.max(F0, f - PREROLL); g <= f; g++) { const s = atK(g); out.add(s.cur); if (s.prev != null) out.add(s.prev); } return [...out]; };
   const has = f => placesFor(f).every(k => acts[k]);
   // whether a straight play draws act R at f (as cur or prev): the start of an effect's memory (buildAct fresh)
-  X.drawn = (R, f) => { if (f < F0) return false; const k = defs.indexOf(R), s = atK(f); return s.cur === k || s.prev === k; };
+  // (kOf: a def being built beside the live one, sync below, is act k too)
+  const kOf = new WeakMap(); defs.forEach((d, k) => kOf.set(d, k));
+  X.drawn = (R, f) => { if (f < F0) return false; const k = kOf.get(R) ?? defs.indexOf(R), s = atK(f); return s.cur === k || s.prev === k; };
   const need = f => Promise.all(placesFor(f).map(build));
   // the rest after the place at f, in film order from it (the next place the playhead reaches comes first), a yield between two
   const buildAll = async (f = F0) => { const k0 = atK(f).cur; for (const k of [...defs.keys()].sort((a, b) => ((a - k0 + defs.length) % defs.length) - ((b - k0 + defs.length) % defs.length))) { if (!acts[k]) { await new Promise(r => setTimeout(r)); await build(k); } } };
@@ -1072,7 +1101,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   // fill(ms): plays the film straight (undrawn) from where it stopped, for about ms, so every memory frame a later seek
   // needs is exact (the studio, in idle time); true when it reached the end. The next frame drawn plays its preroll first
   let fillAt = F0;
-  const fill = ms => { run = null; const t = performance.now(); while (fillAt <= F1 && performance.now() - t < ms) { if (!has(fillAt)) return false; play1(fillAt++); } last = null; return fillAt > F1; };
+  const fill = ms => { run = null; if (nbusy) return false; const t = performance.now(); while (fillAt <= F1 && performance.now() - t < ms) { if (!has(fillAt)) return false; play1(fillAt++); } last = null; return fillAt > F1; };
   // prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free
   // between them, so a jump far from anything played costs no long task; false when a later prepare took over
   let prep = 0;
@@ -1138,6 +1167,65 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     }
     return out.sort((a, b) => a.t - b.t);
   };
+
+  // ---------------------------------------------------------------- live edits (the studio: Light, Place, People, Things, Effects)
+  // sync(F, f): film.json F was edited; make the engine what a fresh open of F would be, with the frame f (the playhead) kept.
+  // Each act's def is read again from F and compared with the one it was built from (sigs):
+  //   same                       nothing to do
+  //   only light / grade / haze  the built act is lit again in place (act.relight): no rebuild
+  //   anything else              act k is built again WHOLE, exactly as boot builds it, beside the live one (double buffer):
+  //                              the live act keeps showing; when the new one is built and has played the frames an exact frame
+  //                              f needs (what prepare does), the two swap in one step and the old one is disposed. An act not
+  //                              on screen at f is dropped instead and built when a frame needs it (need / buildAll)
+  // While a sync runs, busy() is true: the studio draws nothing (the scene holds a half-built act) and the old frame stays up.
+  // Answers { reload: true } when something only a fresh open can change was edited (the film's header, an act's timing)
+  const LIGHT_KEYS = ['light', 'grade', 'haze'];
+  const sigOf = d => JSON.stringify(d, (k, v) => k === 'direct' || k === 'win' ? undefined : v);
+  const sigRest = d => JSON.stringify(d, (k, v) => k === 'direct' || k === 'win' || LIGHT_KEYS.includes(k) && v === d[k] ? undefined : v);
+  const timeOf = ds => JSON.stringify(ds.map(d => [d.name, d.frames, d.fps, d.show, d.lines, d.faceStyle, d.headMarks, d.captions, d.glasses, d.directDrift, d.travelWhoosh, d.look]));
+  const sigs = defs.map(d => [sigOf(d), sigRest(d)]); let timing = timeOf(defs), gen = 0, nbusy = 0, queue = Promise.resolve();
+  const tick = () => new Promise(r => setTimeout(r));
+  // the straight play of act A (index k) from where its effects' memory needs to start up to f - PREROLL, undrawn, in slices of ~8 ms
+  // with the page free between them: what prepare(f) plays, for one act. false when a newer sync took over
+  const warm = async (A, k, f, id) => {
+    const from = A.exactFrom(f); if (from == null) return true;
+    for (let g = Math.max(F0, from); g < f - PREROLL;) {
+      const t = performance.now();
+      while (g < f - PREROLL && performance.now() - t < 8) { const sg = atK(g); if (sg.cur === k || sg.prev === k) { for (const x of acts) if (x) x.group.visible = false; A.group.visible = true; stage.scene.background = A.background ?? bg0; stage.scene.fog = A.fog || null; X.quick = false; A.update(g); } g++; }
+      await tick(); if (id !== gen) return false;
+    }
+    return true;
+  };
+  const swap = (k, A, d) => {
+    const old = acts[k]; acts[k] = A; defs[k] = d; building[k] = Promise.resolve(A); sigs[k] = [sigOf(d), sigRest(d)];
+    if (old) old.dispose();
+    for (const B of acts) if (B) B.placed();
+    prep++; last = null; lastActs = [];   // the next frame is a seek: its preroll plays on the new act
+  };
+  const doSync = async (FJn, f, id) => {
+    const { R1: n1, R2: n2 } = toReels(FJn), nd = mkDefs(n1, n2);
+    if (nd.length !== defs.length || timeOf(nd) !== timing) return { reload: true };
+    const out = { reload: false, same: [], info: [], built: [], dropped: [], ms: {} };
+    const need_ = new Set(placesFor(f));
+    for (let k = 0; k < nd.length; k++) {
+      const sg = [sigOf(nd[k]), sigRest(nd[k])];
+      if (sg[0] === sigs[k][0]) { out.same.push(k); continue; }
+      if (building[k] && !acts[k]) await building[k];
+      if (sg[1] === sigs[k][1]) {   // light only
+        if (acts[k]) acts[k].relight(nd[k]); else for (const n of LIGHT_KEYS) { if (nd[k][n] === undefined) delete defs[k][n]; else defs[k][n] = nd[k][n]; }
+        sigs[k] = sg; out.info.push(k); continue;
+      }
+      const t0 = performance.now();
+      if (!acts[k] || !need_.has(k)) { const old = acts[k]; acts[k] = null; building[k] = null; defs[k] = nd[k]; kOf.set(nd[k], k); sigs[k] = sg; old?.dispose(); out.dropped.push(k); continue; }
+      kOf.set(nd[k], k);
+      const A = await new Promise((ok, no) => { chain = chain.then(() => buildOne(nd[k], k)).then(ok, no); });
+      await tick();
+      if (id !== gen || !(await warm(A, k, f, id))) { A.dispose(); return { ...out, superseded: true }; }
+      swap(k, A, nd[k]); out.built.push(k); out.ms[k] = Math.round(performance.now() - t0);
+    }
+    return out;
+  };
+  const sync = (FJn, f) => { const id = ++gen; nbusy++; const run = queue.then(() => id === gen ? doSync(FJn, f, id) : { superseded: true }).finally(() => nbusy--); queue = run.catch(() => {}); return run; };
   window.__T_END = (F1 + 1) / fps;
   window.__F = [F0, F1];
   window.__frame = f => frame(f);
@@ -1145,13 +1233,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   window.__ready = true;
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
   return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, fill, prepare, exact: f => onScreen(f).every(A => A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL) && straight(f),
-    // rebuild(ks, now): the studio changed the cast or acting of acts ks in film.json (defs share its objects): drop those places, build `now` again
-    rebuild: async (ks, now) => {
-      for (const k of ks) {
-        if (acts[k]) { stage.scene.remove(acts[k].group); disposeTree(acts[k].group); acts[k] = null; } building[k] = null;
-        if (FJ?.acts[k]) { const m = toAct(FJ.acts[k]).make; if (m) defs[k].make = m; else delete defs[k].make; }
-      }
-      if (now != null) await build(now);
-    },
+    // sync(F, f): film.json F was edited, see above; busy(): a sync is running (draw nothing)
+    sync, busy: () => nbusy > 0,
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }
