@@ -69,7 +69,12 @@ async function runJob(root, id) {
     // a HEAD not on origin travels as a bundle over origin/main beside the film, so the studio renders the commit it runs
     const pushed = !!sh('git', ['-C', root, 'branch', '-r', '--contains', sha]).trim();
     if (!pushed) sh('git', ['-C', root, 'bundle', 'create', path.join(snap, 'head.bundle'), 'HEAD', '--not', 'origin/main']);
-    const mix = fs.existsSync(path.join(src, 'audio', 'mix.wav')) ? ['--audio', `films/${id}/audio/mix.wav`] : [];
+    // film.json's sound lane builds the mix when the film has none saved (tools/run/filmmix.mjs); no audio assets = no mix, as before
+    if (F.sound && !fs.existsSync(path.join(src, 'audio', 'mix.wav'))) {
+      const { mixPlan } = await import('./filmmix.mjs'), p = mixPlan(snap, 'audio/mix.wav');
+      if (!p.missing.length) { fs.mkdirSync(path.join(snap, 'audio'), { recursive: true }); sh('ffmpeg', p.argv, 600); }
+    }
+    const mix = fs.existsSync(path.join(snap, 'audio', 'mix.wav')) || fs.existsSync(path.join(src, 'audio', 'mix.wav')) ? ['--audio', `films/${id}/audio/mix.wav`] : [];
     set({ line: `sending ${total} frames of ${name} to the Pro`, pct: 1, frames: [0, total], sha });
     ssh(`mkdir -p films/${id}`, 60);
     sh('rsync', ['-a', '--exclude', 'take.mp3', `${snap}/`, `${PRO.host}:${PRO.repo}/films/${id}/`], 600);

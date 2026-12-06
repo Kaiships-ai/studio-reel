@@ -27,6 +27,9 @@ if (cmd === 'from') {
   const F = { film: 'film/1', modules: [...new Set([...r1.modules, ...(r2?.modules || [])])], people: { ...r2?.people, ...r1.people },
     ...(r1.cuts ? { cuts: r1.cuts } : {}), ...(sb ? { storyboard: sb } : {}), acts: [r1.data, ...(r2?.data.acts || [])].map(fromAct) };
   if (!Object.keys(F.people).length) delete F.people;
+  // the sound lane and the voice come from filmsound.mjs, not from the reels: a rebuild keeps them
+  const old = fs.existsSync(at(FILM)) ? JSON.parse(fs.readFileSync(at(FILM), 'utf8')) : {};
+  for (const k of ['sound', 'voice']) if (old[k]) F[k] = old[k];
   fs.writeFileSync(at(FILM), JSON.stringify(F) + '\n');
   // the check: film.json gives back each reel's data, key for key (act keys and make ids in any order, everything else in order)
   const byKey = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));

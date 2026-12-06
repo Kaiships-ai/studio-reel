@@ -982,7 +982,7 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
   const FJ = fj ?? await getJSON(`/${film}/film.json`);
   const { R1, R2 } = FJ ? await loadFilm(FJ) : await reels(film);
   if (catalog && (typeof catalog !== 'function' || needsCatalog([R1, ...(R2?.acts || [])]))) HOOKS.catalog = await loadCatalog(catalog, filmRng(film).fork('catalog'));
-  const words = (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
+  const words = FJ?.voice?.words || (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
   if (!words) throw new Error(`no words.json in ${film}/vo or ${film}`);
   const fps = R1.fps || 30, F0 = R1.frames[0], F1 = R2 ? R2.frames[1] : R1.frames[1];
   // the film's face style (reel.js faceStyle, engine/facestyles/index.js; left out = s2): set before any figure or the stage is built

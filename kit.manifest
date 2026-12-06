@@ -185,6 +185,7 @@ styles/stick-man/kit/cast/handprops.js
 styles/stick-man/kit/fx/burst.js
 styles/stick-man/kit/fx/explain.js
 styles/stick-man/kit/fx/physfx.js
+styles/stick-man/kit/fx/handsky.js
 styles/stick-man/kit/look/ablate.js
 styles/stick-man/kit/look/exposure.js
 styles/stick-man/kit/look/highlights.js
@@ -272,6 +273,8 @@ styles/stick-man/tools/run/voice.py
 styles/stick-man/tools/run/align.py
 styles/stick-man/tools/run/numwords.py
 styles/stick-man/tools/run/mix.py
+styles/stick-man/tools/run/filmsound.mjs
+styles/stick-man/tools/run/filmmix.mjs
 styles/stick-man/tools/run/sound.py
 styles/stick-man/tools/run/sound_dsp.py
 styles/stick-man/tools/run/sound_lib.py
