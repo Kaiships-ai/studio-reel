@@ -106,6 +106,7 @@ function serveFile(req, res, u) {
 const server = http.createServer(async (req, res) => {
   const U = new URL(req.url, 'http://x'), u = decodeURIComponent(U.pathname);
   try {
+    if (u === '/favicon.ico') { res.writeHead(204).end(); return; }
     if (u === '/') { res.writeHead(302, { Location: `/styles/stick-man/studio.html?film=${FILM}` }).end(); return; }
     if (u === '/api/watch') {   // server-sent events: a message each time the film's film.json is written (by this server, an agent, anyone)
       const film = U.searchParams.get('film'); filmFile(film);
@@ -127,6 +128,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/places') return json(res, 200, places());
     if (u === '/api/people' && req.method === 'POST') return json(res, 200, writePeople(await body(req)));
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
+    res.on('finish', () => { if (res.statusCode === 404) console.error(`404 ${u}`); });   // a missing file names itself in the log
     serveFile(req, res, u);
   } catch (e) { json(res, 400, { error: String(e.message || e) }); }
 });

@@ -17,21 +17,24 @@ export function writeFilm(root, film, F, what) {
   }
   fs.writeFileSync(file + '.tmp', next); fs.renameSync(file + '.tmp', file);
 }
-// each entry: the film.json it REPLACED (restoring it = going back to before that edit)
-export const history = (root, film) => readJsonl(path.join(dir(root, film), 'history.jsonl')).reverse().slice(0, 40);
+// each entry: one edit. Its "go back here" = the film as it was right AFTER that edit = the version the NEXT edit replaced (the newest entry is the film now: now=true, nothing to restore)
+const entries = (root, film) => readJsonl(path.join(dir(root, film), 'history.jsonl'));
+export const history = (root, film) => entries(root, film).map((e, i, all) => ({ ...e, now: i === all.length - 1 })).reverse().slice(0, 40);
 export function restore(root, film, id) {
-  const f = path.join(dir(root, film), 'history', `${String(id).replace(/\D/g, '')}.json`); if (!fs.existsSync(f)) throw new Error(`no history version ${id}`);
-  writeFilm(root, film, JSON.parse(fs.readFileSync(f, 'utf8')), `restore of ${id}`); return { ok: true };
+  const all = entries(root, film), i = all.findIndex(e => e.id === String(id).replace(/\D/g, '')); if (i < 0) throw new Error(`no history version ${id}`);
+  if (i === all.length - 1) return { ok: true, now: true };
+  const f = path.join(dir(root, film), 'history', `${all[i + 1].id}.json`); if (!fs.existsSync(f)) throw new Error(`no history version ${id}`);
+  writeFilm(root, film, JSON.parse(fs.readFileSync(f, 'utf8')), `back to after: ${all[i].what}`); return { ok: true };
 }
 
-// the gates Check runs: those that read the film itself (no render). A gate that cannot measure shows as amber, never red.
+// the gates Check runs: those that read the film itself (no render; voidgate judges its cached measure, never opens a browser). A gate that cannot measure shows as amber, never red.
 const GATES = ['scriptlint', 'timing', 'textgate', 'voidgate'];
 const FPS = 30;
-const sh = (cmd, args, cwd) => new Promise(ok => { let o = '', p = spawn(cmd, args, { cwd }), k = setTimeout(() => p.kill(), 60000); p.stdout.on('data', d => o += d); p.stderr.resume(); p.on('close', () => { clearTimeout(k); ok(o); }); p.on('error', () => ok('')); });
+const sh = (cmd, args, cwd) => new Promise(ok => { let o = '', p = spawn(cmd, args, { cwd }), k = setTimeout(() => p.kill(), 20000); p.stdout.on('data', d => o += d); p.stderr.resume(); p.on('close', () => { clearTimeout(k); ok(o); }); p.on('error', () => ok('')); });
 export async function check(root, film) {
   const D = dir(root, film), file = path.join(D, 'film.json'), tag = sha(fs.readFileSync(file, 'utf8')), rows = [];
   for (const g of GATES) {
-    const out = await sh('nice', ['-n', '15', 'node', path.join(root, 'styles/stick-man/tools/gates', g + '.mjs'), film, '--json', '1'], root);
+    const out = await sh('nice', ['-n', '15', 'node', path.join(root, 'styles/stick-man/tools/gates', g + '.mjs'), film, '--json', '1', ...(g === 'voidgate' ? ['--cached', '1'] : [])], root);
     let v; try { v = JSON.parse(out); } catch { rows.push({ gate: g, lvl: 'WARN', where: '', msg: 'not measured here', frame: null }); continue; }
     const lines = v.info?.lines || [];
     for (const x of v.faults || []) { const m = /^L\d+/.exec(x.where || ''), ln = m && lines.find(l => l.id === m[0]);
