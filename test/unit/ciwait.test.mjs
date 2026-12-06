@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXIT, forHead, guardFixes, judge, pushedSha } from '../../tools/run/ciwait.mjs';
+import { EXIT, guardFixes, judge, remoteSha, stale } from '../../tools/run/ciwait.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REQ = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main;
@@ -175,25 +175,6 @@ test('control: a heavy leg red whose log fetch fails, or whose log has no fix li
   }
 });
 
-test('judge: results of another sha (the previous head) are ignored, only the current head counts', () => {
-  const NEW = 'bbbbbbbb22', OLD = SHA;
-  const oldGreen = { checkRuns: [...checksWf, 'changes'].map(n => ({ ...run(n), head_sha: OLD })), runs: [{ ...wf('checks'), head_sha: OLD }] };
-  const snap = { pr: pr({ headRefOid: NEW }), statuses: [], ...oldGreen };
-  assert.equal(forHead(snap).checkRuns.length, 0);
-  assert.notEqual(judge(snap, REQ, at(T)).stop, 'GREEN', 'the old head is green but the new one has run nothing');
-  const mixed = { ...snap, checkRuns: [...oldGreen.checkRuns, { ...run('checks', 'failure'), head_sha: NEW }] };
-  assert.equal(judge(mixed, ['checks'], at(T)).stop, 'RED', 'the new head failed even though the old one passed');
-  const stale = { ...snap, checkRuns: [{ ...run('checks', 'failure'), head_sha: OLD }, { ...run('checks'), head_sha: NEW }] };
-  assert.equal(judge(stale, ['checks'], at(T)).stop, 'GREEN', 'a failure of the old head does not count');
-});
-
-test('pushedSha: the remote ref of the current branch, null on another branch', () => {
-  const git = (cur, ref) => (...a) => a[0] === 'rev-parse' && a[1] === '--abbrev-ref' ? { status: 0, stdout: cur + '\n' } : a[1] === 'refs/remotes/origin/feat' ? { status: 0, stdout: ref + '\n' } : { status: 1, stdout: '' };
-  assert.equal(pushedSha('feat', git('feat', 'abc123')), 'abc123');
-  assert.equal(pushedSha('feat', git('other', 'abc123')), null);
-  assert.equal(pushedSha('no-such-branch-ciwait'), null, 'with the real git');
-});
-
 test('CLI: while GitHub still shows the previous head, --sha makes it wait (PENDING) instead of judging the old head', () => {
   const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
   const r = cli(fx, '--timeout', '0.02', '--sha', 'cccccccc33');
@@ -202,14 +183,58 @@ test('CLI: while GitHub still shows the previous head, --sha makes it wait (PEND
   assert.equal(cli(fx, '--timeout', '1', '--sha', SHA).status, EXIT.GREEN, 'the shown head is the pushed one: judged as usual');
 });
 
-test('forHead: a commit status for another sha is ignored', () => {
-  const snap = { pr: pr({ headRefOid: 'bbbbbbbb22' }), checkRuns: [], runs: [], statuses: [{ context: 'a', sha: SHA }, { context: 'b', sha: 'bbbbbbbb22' }, { context: 'c' }] };
-  assert.deepEqual(forHead(snap).statuses.map(s => s.context), ['b', 'c']);
-});
-
 test('CLI: a stale head with --slice returns PENDING, not a verdict on the old head', () => {
   const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
   const r = cli(fx, '--slice', '0.5', '--sha', 'cccccccc33');
   assert.equal(r.status, EXIT.PENDING, r.stdout + r.stderr);
   assert.match(r.stdout, /^STOP PENDING: PR head is 11877bb8, pushed cccccccc/);
+});
+
+const NEW = 'b'.repeat(40);
+const fakeGit = (dir, out, code = 0) => { const f = join(dir, 'git.mjs'); writeFileSync(f, `process.stdout.write(${JSON.stringify(out)}); process.exit(${code});`); return f; };
+
+test('remoteSha: reads the branch from the remote, wherever it runs; null when it cannot', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ciwait-'));
+  assert.equal(remoteSha('o/r', 'feat', fakeGit(dir, `${NEW}\trefs/heads/feat\n`)), NEW);
+  assert.equal(remoteSha('o/r', 'feat', fakeGit(dir, '')), null, 'no such branch');
+  assert.equal(remoteSha('o/r', 'feat', fakeGit(dir, 'x', 128)), null, 'git failed');
+});
+
+test('stale: only a different sha is stale; a short sha matches by prefix', () => {
+  assert.equal(stale(SHA, null), false);
+  assert.equal(stale(NEW, NEW.slice(0, 7)), false);
+  assert.equal(stale(SHA, NEW), true);
+});
+
+// Running from any checkout (off-branch, a stale local ref) changes nothing: the remote decides.
+const green = () => served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+const withGit = (fx, out, ...args) => { const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), f = join(dir, 'fx.json'); writeFileSync(f, JSON.stringify(fx));
+  return spawnSync(process.execPath, [join(ROOT, 'tools/run/ciwait.mjs'), '260', '--every', '0.2', ...args], { encoding: 'utf8', timeout: 20000,
+    env: { ...process.env, CIWAIT_GH: join(ROOT, 'test/fixtures/ciwait/fake-gh.mjs'), CIWAIT_FIXTURE: f, CIWAIT_GIT: fakeGit(dir, out), TMPDIR: dir } }); };
+
+test('CLI: the remote has a newer head than the PR shows: waits (off any branch), never judges the old head', () => {
+  const r = withGit(green(), `${NEW}\trefs/heads/x\n`, '--slice', '0.5');
+  assert.equal(r.status, EXIT.PENDING, r.stdout + r.stderr);
+  assert.match(r.stdout, /PR head is 11877bb8, pushed bbbbbbbb/);
+});
+
+test('CLI: the remote head equals the PR head (a local ref could be older): judged, GREEN', () => {
+  assert.equal(withGit(green(), `${SHA.padEnd(40, '0')}\trefs/heads/x\n`).status, EXIT.GREEN);
+});
+
+test('CLI: the remote cannot be read: warns and judges the PR head, no hang', () => {
+  const r = withGit(green(), '');
+  assert.equal(r.status, EXIT.GREEN, r.stdout + r.stderr);
+  assert.match(r.stderr, /warning: cannot read/);
+});
+
+test('CLI: a closed or conflicting PR stops CLOSED or CONFLICT even when the head looks stale', () => {
+  const closed = { ...green(), 'pr view': pr({ state: 'MERGED' }) }, conflict = { ...green(), 'pr view': pr({ mergeable: 'CONFLICTING' }) };
+  assert.equal(withGit(closed, `${NEW}\trefs/heads/x\n`).status, EXIT.CLOSED);
+  assert.equal(withGit(conflict, `${NEW}\trefs/heads/x\n`).status, EXIT.CONFLICT);
+});
+
+test('--sha: lowercased, at least 7 hex chars, else exit 64', () => {
+  for (const bad of ['abc', 'zzzzzzzz']) assert.equal(cli(green(), '--sha', bad).status, 64, bad);
+  assert.equal(cli(green(), '--sha', SHA.toUpperCase(), '--timeout', '1').status, EXIT.GREEN);
 });
