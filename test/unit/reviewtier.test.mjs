@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { allowed, below, declared, tierOf } from '../../tools/run/reviewtier.mjs';
 
 const { prs } = JSON.parse(readFileSync(new URL('../fixtures/reviewtier/history.json', import.meta.url), 'utf8'));
@@ -47,4 +49,9 @@ test('the PR body may not declare a lower tier', () => {
   assert.equal(below('small', 'guard'), true);
   assert.equal(below('guard', 'small'), false);
   assert.equal(below(null, 'guard'), false, 'undeclared only prints');
+});
+
+test('the CLI prints the tier and its rounds', () => {
+  const out = execFileSync(process.execPath, [fileURLToPath(new URL('../../tools/run/reviewtier.mjs', import.meta.url)), '--base', 'HEAD', '--body', ''], { encoding: 'utf8' });
+  assert.match(out, /^review tier small: one independent round\n  0 files, 0 lines, nothing guarded\n  \(the PR body declares no `Review tier:` line\)\n$/);
 });
