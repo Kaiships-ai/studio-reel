@@ -1,5 +1,3 @@
-// The review tier rule replayed on the 26 PRs #240-#265: a PR whose reviews found a real defect in round N must get
-// at least N rounds under the rule. A miss fails (02/12: #261, a 101-line skill, still had real defects in round 3).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,11 +21,10 @@ test('replay: what simpler rules would lose', () => {
   });
 });
 
-test('replay: no PR #240-#265 loses a real defect under the tier rule', () => {
+test('replay: the one-round rule loses exactly the defects Kai accepted (#240-#265)', () => {
   assert.equal(prs.length, 26);
-  const missed = prs.map(p => ({ ...p, ...tierOf(p.files, p.lines) })).filter(p => allowed(p.tier, p.r1Severe) < p.lastRealRound)
-    .map(p => `#${p.pr} ${p.tier} allows ${allowed(p.tier, p.r1Severe)}, round ${p.lastRealRound} found a real defect`);
-  assert.deepEqual(missed, []);
+  const missed = prs.map(p => ({ ...p, ...tierOf(p.files, p.lines) })).filter(p => allowed(p.tier) < p.lastRealRound).map(p => p.pr);
+  assert.deepEqual(missed, [249, 251, 253, 254, 256, 261, 262, 263, 264, 265]);
 });
 
 test('replay: the tiers it gives (a change here is a reviewed change to the rule)', () => {
@@ -49,7 +46,7 @@ test('controls: each guard reason, docs, small, the size bound', () => {
   assert.equal(t(['styles/stick-man/tools/run/dailies.mjs', 'test/unit/dailies.test.mjs']), 'small');
   assert.equal(tierOf(['styles/stick-man/tools/run/dailies.mjs'], 1001).tier, 'guard');
   assert.equal(tierOf(Array.from({ length: 11 }, (_, i) => `styles/stick-man/tools/run/f${i}.mjs`), 10).tier, 'guard');
-  assert.equal(allowed('small', false), 1); assert.equal(allowed('small', true), 3, 'a severe round 1 escalates'); assert.equal(allowed('docs', true), 0);
+  assert.equal(allowed('small'), 1); assert.equal(allowed('guard'), 1, 'Kai 06/12: one round, no rounds 2-3'); assert.equal(allowed('docs'), 0);
 });
 
 test('checks.yml runs the tier on every PR, and a lower declared tier fails the step (pipefail, not hidden by tee)', () => {
