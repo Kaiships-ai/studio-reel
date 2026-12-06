@@ -200,3 +200,16 @@ test('CLI: while GitHub still shows the previous head, --sha makes it wait (PEND
   assert.match(r.stdout, /waiting for GitHub to show it/);
   assert.equal(cli(fx, '--timeout', '1', '--sha', SHA).status, EXIT.GREEN, 'the shown head is the pushed one: judged as usual');
 });
+
+test('forHead: a commit status for another sha is ignored; pushedSha with the real git is null off the branch', () => {
+  const snap = { pr: pr({ headRefOid: 'bbbbbbbb22' }), checkRuns: [], runs: [], statuses: [{ context: 'a', sha: SHA }, { context: 'b', sha: 'bbbbbbbb22' }, { context: 'c' }] };
+  assert.deepEqual(forHead(snap).statuses.map(s => s.context), ['b', 'c']);
+  assert.equal(pushedSha('no-such-branch-ciwait'), null);
+});
+
+test('CLI: a stale head with --slice returns PENDING, not a verdict on the old head', () => {
+  const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+  const r = cli(fx, '--slice', '0.5', '--sha', 'cccccccc33');
+  assert.equal(r.status, EXIT.PENDING, r.stdout + r.stderr);
+  assert.match(r.stdout, /^STOP PENDING: PR head is 11877bb8, pushed cccccccc/);
+});

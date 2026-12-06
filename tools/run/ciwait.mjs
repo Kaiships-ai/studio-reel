@@ -143,21 +143,14 @@ async function main() {
       const snap = snapshot(o.repo, n);
       required ??= requiredFor(o.repo, snap.pr.baseRefName);
       const want = o.sha || (snap.pr.state === 'OPEN' && snap.pr.headRefName ? pushedSha(snap.pr.headRefName) : null);
-      if (want && !want.startsWith(snap.pr.headRefOid) && !snap.pr.headRefOid.startsWith(want)) {
-        const why = `PR head is ${snap.pr.headRefOid.slice(0, 8)}, pushed ${want.slice(0, 8)}: waiting for GitHub to show it`;
-        errors = 0;
-        if (why !== said) console.error(`${new Date().toISOString().slice(11, 19)} ${why}`), said = why;
-        if (Date.now() >= deadline) stop('TIMEOUT', `${o.timeout} min and still ${why}`);
-        if (sliceEnd - Date.now() < CALLS * CALL_MS) stop('PENDING', `${why}; call again`);
-        await new Promise(r => setTimeout(r, Math.max(0, Math.min(+o.every * 1000, deadline - Date.now(), sliceEnd - Date.now()))));
-        continue;
-      }
+      const stale = want && !want.startsWith(snap.pr.headRefOid) && !snap.pr.headRefOid.startsWith(want);
       if (snap.pr.headRefOid !== sha) {
         if (sha) console.error(`new head ${snap.pr.headRefOid.slice(0, 8)}: waiting again`);
         sha = snap.pr.headRefOid; since = firstSeen(sha); deadline = since + +o.timeout * 60000;
       }
       errors = 0; touch();
-      const v = judge(snap, required.required, { now: Date.now(), since, graceMs });
+      const v = stale ? { stop: null, why: `PR head is ${snap.pr.headRefOid.slice(0, 8)}, pushed ${want.slice(0, 8)}: waiting for GitHub to show it` }
+        : judge(snap, required.required, { now: Date.now(), since, graceMs });
       if (v.stop === 'RED') {
         const fixes = [...checksOf(snap)].filter(([name, c]) => c.state === 'fail' && /^heavy/.test(name) && c.id).flatMap(([, c]) => guardFixes(logOf(o.repo, c.id)));
         if (fixes.length) v.why += `\n${fixes.join('\n')}`;
