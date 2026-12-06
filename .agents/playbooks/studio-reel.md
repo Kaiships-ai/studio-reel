@@ -31,13 +31,13 @@ An external surface is any of these: what ships in the zip (`kit.manifest`, `rel
 
 Replayed on PRs #240-#265 (`test/unit/reviewtier.test.mjs`): one round loses the real defects later rounds found on 10 of the 26; Kai chose speed over them (05/12).
 
-Smoke after a merge, on `main` in a worktree: `node .claude/skills/verify/journeys.mjs --only=new-film,voice,sound-mix,chapters`. A red smoke points at the last merge: fix or revert it before the next one.
+Smoke after a merge, on `main` in a worktree: `node .claude/skills/verify/journeys.mjs --only=<the journeys the PR touches>`; a PR that touches none skips it. A red smoke points at the last merge: fix or revert it before the next one.
 
 A PR that passed alone can still break `main` next to another (17/11: 4 PRs, then 6 failing tests, [#138](https://github.com/Kaiships-ai/studio-reel/issues/138); 02/12: #254 after #257, two voice-run tests). Until a merge queue guards `main`, before each merge run `gh pr update-branch <pr>` when CI ran against an older `main`, and merge only after `ciwait.mjs` says GREEN on that new head. With the merge queue on, enqueue instead: it tests each PR on top of `main` and the PRs ahead of it (`merge_group` in `checks.yml` and `install.yml`).
 
 ### Waiting on CI
 
-Wait on a PR's CI only with `node tools/run/ciwait.mjs <pr> --slice 2.5`, in the foreground; on `STOP PENDING` call it again. It stops with one reason: GREEN, RED (the first failed required check, with its link), NEVER_STARTED (a required check nothing will run, or no workflow at all), CONFLICT, CLOSED, GH_ERROR or TIMEOUT (25 min from the first call for that head). Never write an `until`/`sleep`/`pgrep` loop or a bare `gh pr checks --watch`, and never end a turn waiting for a background notice: a nested agent never gets it.
+Only the orchestrator waits on a PR's CI, once, with `node tools/run/ciwait.mjs <pr>` run in the background (its exit wakes the session). Builders commit and stop: a hook blocks `git push` and `ciwait` in subagents. It stops with one reason: GREEN, RED (the first failed required check, with its link), NEVER_STARTED (a required check nothing will run, or no workflow at all), CONFLICT, CLOSED, GH_ERROR or TIMEOUT (25 min from the first call for that head). Never write an `until`/`sleep`/`pgrep` loop or a bare `gh pr checks --watch`.
 
 ## Who does what
 
