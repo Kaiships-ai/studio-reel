@@ -5,7 +5,7 @@
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
 //   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
@@ -26,6 +26,15 @@ function writeEdit({ film, act, why, edit }) {
   return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.edit["${why}"]`, edit: E[why] ?? null, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
+// the build of everything a frame is drawn from, but film.json (its camera edits change per frame, see engine/framecache.js):
+// the studio, the kit, three, and the film's own folder but its renders, reviews and notes. Size + mtime ns of every file, hashed
+function buildTag(film) {
+  const h = crypto.createHash('sha1'), skip = /(^|\/)(renders|review|refs|status\.json|DECISIONS\.json|LEDGER\.md|film\.json|node_modules|\.git)(\/|$)/;
+  const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const f = path.join(d, e.name), rel = path.relative(ROOT, f);
+    if (skip.test(rel) || e.name.endsWith('.md')) continue; if (e.isDirectory()) walk(f); else { const st = fs.statSync(f, { bigint: true }); h.update(`${rel}\0${st.size}\0${st.mtimeNs}\n`); } } };
+  for (const d of ['styles/stick-man', 'kit', film]) walk(path.join(ROOT, d));
+  h.update(String(fs.statSync(path.join(ROOT, 'node_modules/three/build/three.module.js'), { bigint: true }).mtimeNs)); return h.digest('hex').slice(0, 16);
+}
 let make = null;
 const maker = async () => (make ||= await import('./studiomake.mjs'));
 const body = req => new Promise((ok, no) => { let s = ''; req.on('data', d => s += d); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } }); });
@@ -49,6 +58,7 @@ const server = http.createServer(async (req, res) => {
   const U = new URL(req.url, 'http://x'), u = decodeURIComponent(U.pathname);
   try {
     if (u === '/') { res.writeHead(302, { Location: `/styles/stick-man/studio.html?film=${FILM}` }).end(); return; }
+    if (u === '/api/tag') { const film = U.searchParams.get('film'); filmFile(film); return json(res, 200, { tag: buildTag(film) }); }
     if (u === '/api/edit' && req.method === 'POST') return json(res, 200, writeEdit(await body(req)));
     if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
