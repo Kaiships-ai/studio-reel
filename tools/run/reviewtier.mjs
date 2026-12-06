@@ -4,8 +4,7 @@
 // Prints `review tier <docs|small|guard>: <rounds>` and why. Exits 1 when the body declares `Review tier: <t>` lower
 // than the computed one (CI runs this on every PR; an undeclared tier only prints).
 //   docs   CI only: notes nobody executes (docs/, READMEs, the verify feature map, AGENT_LEARNING.md)
-//   small  one independent round
-//   guard  one independent round: code that decides a pass (gates, stations,
+//   guard  code that decides a pass (gates, stations,
 //          judges, limits, CI, hooks, the merge path), what ships (kit, core, release, the manifest, an engine), what
 //          agents execute (skills, playbooks, CLAUDE.md, AGENTS.md), or a change over 1000 lines or 10 files
 import { execFileSync } from 'node:child_process';
