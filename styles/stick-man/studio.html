@@ -206,7 +206,7 @@ import { applyEdits, shotsOf, MOVES, BETWEEN } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
 const $ = id => document.getElementById(id);
-const FJ = await (await fetch(`/${FILM}/film.json`, { cache: 'no-store' })).json();
+const FJR = await fetch(`/${FILM}/film.json`, { cache: 'no-cache' }), FJ = await FJR.json();   // revalidated: tools/run/studio.mjs tags it
 const WJ = await (await fetch(`/${FILM}/vo/words.json`)).json();
 const FPS = FJ.acts[0].fps || 30, F1 = FJ.acts.at(-1).frames[1], DUR = (F1 + 1) / FPS;
 const lineNo = s => Number(String(s).replace(/\D/g, ''));
@@ -239,16 +239,23 @@ const SOON = 'sắp có';
 
 // ---------- state ----------
 const S = { view: 'loading', t: 0, tab: 'Camera', mode: 'select', sel: null, guides: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
-const UNDO = [], REDO = [];
+// undo / redo outlive a reload while film.json is the file this page last wrote (its ETag); a film.json written by anyone
+// else since (an agent, another tab) drops them
+const HIST = `studio-history:${FILM}`, UNDO = [], REDO = [];
+try { const h = JSON.parse(localStorage.getItem(HIST) || 'null'); if (h && h.tag === FJR.headers.get('ETag')) { UNDO.push(...h.undo); REDO.push(...h.redo); } else localStorage.removeItem(HIST); } catch { }
+const keepHistory = tag => { try { localStorage.setItem(HIST, JSON.stringify({ tag, undo: UNDO.slice(-200), redo: REDO.slice(-200) })); } catch { } };
 const curM = () => Math.max(0, MOM.findLastIndex(m => S.t >= m.t0));
 const fNow = () => Math.min(F1, Math.max(0, Math.floor(S.t * FPS + 1e-6)));
 const keyAt = f => KEYS.findLast(k => k.f <= f) || KEYS[0];
 window.__studio = { bootMs: null, playingMs: null, edits: [] };
 
 // ---------- the engine ----------
-let reel = null, shown = -1, want = null;
-function draw(f, fast = false) { if (!reel) return; reel.frame(f, { fast }); shown = f; }
-function drawSoon(fast) { if (want != null) return; want = requestAnimationFrame(() => { want = null; draw(fNow(), fast); }); }
+let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
+// a frame of a place not built yet (the open builds the place under the playhead first, play.js boot `at`) is drawn once it is
+function draw(f, fast = false) { if (!reel) return false; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
+  reel.frame(f, { fast }); shown = f; shownFast = fast; window.__studio.shownF = f; return true; }
+// one draw per screen frame however many moves came in it; an exact request (fast = false) is never lowered to a fast one
+function drawSoon(fast) { wantFast &&= fast; if (want != null) return; want = requestAnimationFrame(() => { want = null; const fa = wantFast; wantFast = true; draw(fNow(), fa); }); }
 
 // ---------- top ----------
 function renderTop() {
@@ -353,25 +360,41 @@ function render() { renderTop(); renderLeft(); renderTools(); renderStage(); ren
 function tickUI() {
   const tm = $('time'); if (tm) tm.textContent = fmt(S.t) + ' / ' + fmt(DUR);
   const ph = $('ph'); if (ph) ph.style.left = pct(S.t);
-  const m = curM(); if (m !== tickUI.m) { tickUI.m = m; renderLeft(); renderTL(); if (S.tab === 'Camera') renderRight(); }
+  const m = curM(); if (m !== tickUI.m) { tickUI.m = m; markMoment(m); if (S.tab === 'Camera' && !S.playing && !S.dragging) renderRight(); }
+}
+// the moment under the playhead lit on the rail and the timeline in place (a rebuild of both is 400+ nodes per change)
+function markMoment(m) {
+  for (const el of document.querySelectorAll('.mc.on,.mo.on')) el.classList.remove('on');
+  for (const el of document.querySelectorAll(`.mc[data-m="${m}"],.mo[data-m="${m}"]`)) el.classList.add('on');
+  const ml = $('mlist'), on = ml.querySelector('.mc.on');
+  if (on) { renderLeft.m = m; const top = on.offsetTop - ml.offsetTop; if (top < ml.scrollTop || top + on.offsetHeight > ml.scrollTop + ml.clientHeight) ml.scrollTop = top - ml.clientHeight / 2 + on.offsetHeight / 2; }
 }
 
 // ---------- play, seek ----------
 let actx = null, abuf = null, src = null, raf = null, clock0 = 0, t0 = 0;
 async function loadAudio() {
-  actx = new AudioContext(); abuf = await actx.decodeAudioData(await (await fetch(reel.audio)).arrayBuffer());
+  actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn);
   const ch = abuf.getChannelData(0), n = 420, step = Math.floor(ch.length / n), pk = [];
   for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 16) m = Math.max(m, Math.abs(ch[j])); pk.push(m); }
   const top = Math.max(...pk) || 1; WAVE = pk.map(x => Math.max(4, Math.round(x / top * 100))); renderTL();
 }
+// the film's time while playing: the voice the listener hears now when the audio runs (the frames follow the audio clock,
+// so they never drift from the voice), else the page's clock
+let a0 = 0;
+function heard() {
+  if (src && actx.state === 'running') { const o = actx.getOutputTimestamp(), c = o.contextTime + Math.max(0, performance.now() - o.performanceTime) / 1000;
+    return t0 + Math.max(0, c - a0); }
+  return t0 + (performance.now() - clock0) / 1000;
+}
 function play() {
   if (S.t >= DUR - 0.05) S.t = 0;
   S.playing = true; clock0 = performance.now(); t0 = S.t;
-  if (actx && abuf) { actx.resume(); src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); src.start(0, S.t); }
-  const tick = () => { if (!S.playing) return; S.t = t0 + (performance.now() - clock0) / 1000;
-    if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { draw(f, true); window.__studio.playingMs ??= Math.round(performance.now() - T0); } tickUI(); raf = requestAnimationFrame(tick); };
+  if (actx && abuf) { actx.resume(); src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); a0 = actx.currentTime; src.start(a0, S.t); }
+  const tick = () => { if (!S.playing) return; S.t = heard();
+    if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { if (draw(f, true)) window.__studio.playingMs ??= Math.round(performance.now() - T0); } tickUI(); raf = requestAnimationFrame(tick); };
   raf = requestAnimationFrame(tick); renderTools();
 }
+window.__studio.clock = () => ({ heard: S.playing ? heard() : null, shownF: shown, running: actx?.state });
 function pause() { S.playing = false; cancelAnimationFrame(raf); try { src?.stop(); } catch { } src = null; draw(fNow()); renderTools(); tickUI(); }
 function seek(t, fast = false) { S.t = Math.min(DUR - 1 / FPS, Math.max(0, t)); if (S.playing) { pause(); } drawSoon(fast); tickUI(); }
 function select(sel, tab) { S.sel = sel; if (tab) S.tab = tab; S.pop = null; render(); }
@@ -386,7 +409,8 @@ async function apply(changes, label) {
   draw(fNow());
   const ms = Math.round(performance.now() - t), rec = { ms, label, at: fNow() }; window.__studio.edits.push(rec);
   S.saving = true; S.toast = { label, path: changes.length === 1 ? `acts[${changes[0].act}].camera.edit["${changes[0].why}"]` : `acts[${[...new Set(changes.map(c => c.act))].join(',')}].camera.edit × ${changes.length}`, ms: `${ms} ms tới hình mới` }; render();
-  try { for (const c of changes) { const r = await fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act: c.act, why: c.why, edit: c.to }) }).then(r => r.json()); if (r.error) throw new Error(r.error); rec.saveMs = r.ms; } }
+  try { for (const c of changes) { const r = await fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act: c.act, why: c.why, edit: c.to }) }).then(r => r.json()); if (r.error) throw new Error(r.error); rec.saveMs = r.ms; rec.tag = r.tag; }
+    keepHistory(rec.tag); }
   catch (e) { S.toast = { label: 'Lưu lỗi: ' + e.message, path: '', ms: '' }; }
   rec.savedMs = Math.round(performance.now() - t); S.saving = false; render();
   clearTimeout(apply.tt); apply.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
@@ -395,6 +419,7 @@ async function apply(changes, label) {
 function edit(field, val, label) {
   const ks = targets(), changes = ks.map(k => { const from = FJ.acts[k.act].camera.edit?.[k.why] || null, to = { ...(from || {}), [field]: val };
     if (val == null) delete to[field]; return { act: k.act, why: k.why, from, to: Object.keys(to).length ? to : null }; });
+  if (changes.every(c => JSON.stringify(c.to) === JSON.stringify(c.from))) return;   // the same value again (a double click): nothing to save or undo
   UNDO.push(changes); REDO.length = 0; apply(changes, label);
 }
 function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), 'Hoàn tác'); }
@@ -413,7 +438,7 @@ async function go() {
 // ---------- events ----------
 const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
 document.addEventListener('click', ev => {
-  const t = ev.target, A = t.closest('[data-a]'), a = A?.dataset.a, val = A?.dataset.v;
+  S.touched = true; const t = ev.target, A = t.closest('[data-a]'), a = A?.dataset.a, val = A?.dataset.v;
   if (S.view === 'loading' && !t.closest('.tabs')) return;
   const tb = t.closest('[data-tab]'); if (tb) { S.tab = tb.dataset.tab; render(); return; }
   const mc = t.closest('[data-m]'); if (mc && !a) { const m = +mc.dataset.m; seek(MOM[m].t0 + 0.02); select({ k: 'moment', m }); return; }
@@ -446,12 +471,12 @@ document.addEventListener('pointerdown', ev => {
   const trk = ev.target.closest('#trk'); if (!trk || S.view === 'loading' || ev.target.closest('.kd,.mo,.w,.snd')) return;
   ev.preventDefault(); const r = trk.getBoundingClientRect(), at = e => (e.clientX - r.left) / r.width * DUR;
   if (S.playing) pause();
-  seek(at(ev), true);
-  const mv = e => seek(at(e), true), up = e => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); seek(at(e)); };
+  S.dragging = S.touched = true; seek(at(ev), true);
+  const mv = e => seek(at(e), true), up = e => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); S.dragging = false; seek(at(e)); if (S.tab === 'Camera') renderRight(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
 document.addEventListener('keydown', ev => {
-  if (ev.target.matches('input,textarea') || S.view === 'loading') return;
+  if (ev.target.matches('input,textarea') || S.view === 'loading') return; S.touched = true;
   if (ev.code === 'Space') { ev.preventDefault(); S.playing ? pause() : play(); }
   if (ev.key === 'z' && !ev.shiftKey) undo(); if (ev.key === 'Z') redo();
   if (ev.key === 'ArrowRight') seek(S.t + 1 / FPS); if (ev.key === 'ArrowLeft') seek(S.t - 1 / FPS);
@@ -462,14 +487,36 @@ addEventListener('resize', () => renderLayer());
 // ---------- open ----------
 render();
 const loadTick = setInterval(() => S.view === 'loading' && renderStage(), 250);
-reel = await boot({ film: FILM, width: 540, height: 960, catalog: () => import('./kit/cast/catalog.js').then(m => m.CATALOG) });
+const audioIn = fetch(`/${FILM}/vo/vo.wav`).then(r => r.arrayBuffer());   // the voice loads while the places are built
+// only the place under the playhead is built before the first frame; the others are built right after, in film order from it
+reel = window.__reel = await boot({ film: FILM, fj: FJ, at: 0, preview: true, width: 540, height: 960, catalog: () => import('./kit/cast/catalog.js').then(m => m.CATALOG) });
 const host = $('canvases'); host.appendChild(reel.stage.renderer.domElement); host.appendChild(reel.captions.canvas);
 for (const c of host.children) c.removeAttribute('style');
 clearInterval(loadTick); S.view = 'edit'; window.__studio.bootMs = Math.round(performance.now() - T0);
-render(); draw(0); play();
-loadAudio();
+render(); draw(0);
+requestAnimationFrame(() => setTimeout(async () => {
+  await loadAudio(); window.__studio.audioMs = Math.round(performance.now() - T0);
+  await reel.buildAll(fNow()); window.__studio.builtMs = Math.round(performance.now() - T0);
+  if (!S.playing && S.t === 0 && !S.touched) play();
+  requestIdleCallback(filler);
+}));
+// the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows
+// the frame a render has (play.js fill); never while the film plays or the playhead is dragged
+const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestIdleCallback(filler), 400); return; }
+  if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); return; }
+  requestIdleCallback(filler); };
 // moment pictures: drawn by the engine while nothing plays, one at a time, then the frame under the playhead again
-const thumbs = () => { if (S.playing) { setTimeout(thumbs, 1500); return; } const i = MOM.findIndex(m => !m.thumb); if (i < 0) return;
+// (in idle time only: never while the film plays or the playhead is dragged; the picture goes into its card and its timeline block in place)
+const thumbs = () => { const i = MOM.findIndex(m => !m.thumb); if (i < 0) return;
+  const M = MOM[i], f = Math.min(M.f1 - 1, M.f0 + Math.min(60, Math.floor((M.f1 - M.f0) / 2)));
+  if (S.playing || S.dragging || !reel.has(f) || !reel.has(fNow())) { setTimeout(() => requestIdleCallback(thumbs), 1000); return; }
+  const cv = document.createElement('canvas'); cv.width = 92; cv.height = 164;
+  reel.frame(f); cv.getContext('2d').drawImage(reel.stage.renderer.domElement, 0, 0, 92, 164); M.thumb = cv.toDataURL('image/jpeg', 0.8);
+  draw(fNow());
+  const sk = document.querySelector(`.mc[data-m="${i}"] .skel`); if (sk) sk.outerHTML = `<img src="${M.thumb}" alt="">`;
+  const mo = document.querySelector(`.mo[data-m="${i}"]`); if (mo) { mo.style.background = ''; mo.style.backgroundImage = `url(${M.thumb})`; }
+  requestIdleCallback(thumbs, { timeout: 2000 }); };
+setTimeout(() => requestIdleCallback(thumbs), 1500); return; } const i = MOM.findIndex(m => !m.thumb); if (i < 0) return;
   const M = MOM[i], f = Math.min(M.f1 - 1, M.f0 + Math.min(60, Math.floor((M.f1 - M.f0) / 2))), cv = document.createElement('canvas'); cv.width = 92; cv.height = 164;
   reel.frame(f); cv.getContext('2d').drawImage(reel.stage.renderer.domElement, 0, 0, 92, 164); M.thumb = cv.toDataURL('image/jpeg', 0.8);
   draw(fNow()); renderLeft(); renderTL(); setTimeout(thumbs, 60); };

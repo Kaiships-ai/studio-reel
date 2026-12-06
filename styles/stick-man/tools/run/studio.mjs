@@ -1,7 +1,7 @@
 // The studio on this Mac: node styles/stick-man/tools/run/studio.mjs [films/<name>] [--port 5180] [--no-open]
 // serves the checkout, opens studio.html on the film in the browser, and is the only writer of the film's film.json.
 //   POST /api/edit { film, act, why, edit }  film.json acts[act].camera.edit[why] = edit (null removes it), written whole
-//                                            (tmp + rename); answers { ms, path, edit }
+//                                            (tmp + rename); answers { ms, path, edit, tag (film.json's ETag) }
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
 //   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
@@ -13,6 +13,8 @@ const FILM = args.find(a => a.startsWith('films/')) || 'films/bulls-allout', POR
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.wav': 'audio/wav', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 
+// a file's version: its size and mtime in ns (the ETag below; /api/edit answers film.json's new one)
+const tagOf = st => `"${st.size.toString(36)}-${st.mtimeNs.toString(36)}"`;
 const filmFile = film => { const f = path.join(ROOT, film, 'film.json'); if (!/^films\/[\w.-]+$/.test(film) || !fs.existsSync(f)) throw new Error(`no film.json in ${film}`); return f; };
 function writeEdit({ film, act, why, edit }) {
   const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), A = F.acts[act];
@@ -21,7 +23,7 @@ function writeEdit({ film, act, why, edit }) {
   if (edit && Object.values(edit).some(v => v != null)) E[why] = Object.fromEntries(Object.entries(edit).filter(([, v]) => v != null)); else delete E[why];
   if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit;
   fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
-  return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.edit["${why}"]`, edit: E[why] ?? null };
+  return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.edit["${why}"]`, edit: E[why] ?? null, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
 let make = null;
@@ -32,8 +34,12 @@ const json = (res, code, o) => res.writeHead(code, { 'Content-Type': 'applicatio
 function serveFile(req, res, u) {
   const f = path.join(ROOT, u);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404).end(); return; }
-  const size = fs.statSync(f).size, type = MIME[path.extname(f)] || 'application/octet-stream', r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-  const head = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': u.endsWith('film.json') ? 'no-store' : 'no-cache' };
+  const st = fs.statSync(f, { bigint: true }), size = Number(st.size), type = MIME[path.extname(f)] || 'application/octet-stream', r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  // every file is revalidated on every load (no-cache) against its size and mtime in ns: an unchanged file is a 304 with no
+  // body, so a second open reads the browser's cache; a film.json the studio or an agent wrote has a new tag and is sent again
+  const tag = tagOf(st);
+  const head = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', ETag: tag };
+  if (req.headers['if-none-match'] === tag) { res.writeHead(304, head).end(); return; }
   if (!r) { res.writeHead(200, { ...head, 'Content-Length': size }); fs.createReadStream(f).pipe(res); return; }
   const a = r[1] ? +r[1] : 0, b = r[2] ? +r[2] : size - 1;
   res.writeHead(206, { ...head, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 }); fs.createReadStream(f, { start: a, end: b }).pipe(res);
