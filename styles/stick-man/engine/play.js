@@ -28,8 +28,9 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
-import { loadFilm, toReels } from './filmjson.js';
-import { rng, filmRng, withRandom } from './rng.js';
+import { loadFilm, toReels, toAct } from './filmjson.js';
+import { diffFilm } from './dirty.js';
+import { rng, filmRng, withRandom, withRandomSync } from './rng.js';
 import { dressWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
 import { STORY } from '#kit/props/story.js';
@@ -134,11 +135,16 @@ export function castFigure(name, c, X, group) {
   return S;
 }
 
-async function buildAct(R, X) {
-  const { stage, words, fps, F0, F1, width, height } = X;
-  // act.setModule: the set module by URL (styles/stick-man/kit/sets/<name>.js)
-  if (!R.setModule) throw new Error(`act ${R.set || ''} has no setModule (SETS.md)`);
-  const SET = await import(R.setModule);
+// a flow / rays anchored on the body (head anchor 0.3 m or more below the head) with no `fwd` gets fwd 0.2: at fwd 0 it
+// sits inside the torso and the body hides it (stick03 gap 6)
+const onBody = a => a && a.head && a.fwd == null && (a.up ?? 0) <= -0.3 ? { ...a, fwd: 0.2 } : a;
+
+// What an act keeps when a node of it changes (engine/dirty.js): its group (the set, its lamps, the effect objects, the figures), the
+// set's props and solids, and a table of nodes, each with the scene objects it made. A first build makes every node; a later one
+// (buildAct with prev) makes only the nodes that were dropped and compiles the act again. Every node draws its random numbers from
+// a stream of its own (rand: engine/rng.js, a live preview only), so a node built alone is the node a whole act builds.
+async function buildBase(R, X, SET, rand) {
+  const { stage, fps } = X;
   // the set's meshes and lights go into this act's group (shown only while the act is on screen)
   const group = new THREE.Group(), before = new Set(stage.scene.children), bg0 = stage.scene.background;
   const built = await SET.build(stage, { use: R.use || [], ...(R.setOpts || {}) });   // act.use: opt-in set props (street: police, bag)
@@ -146,58 +152,93 @@ async function buildAct(R, X) {
   // loaded here so they are in place before the first frame and belong to this act's group like the set itself
   if (R.backdrop) await (await import('#kit/sets/backdrop.js')).backdrop(stage, R.backdrop.rows, { tint: R.backdrop.tint });
   for (const c of [...stage.scene.children]) if (!before.has(c)) group.add(c);
-  let background = stage.scene.background; stage.scene.background = bg0; stage.scene.add(group); group.visible = false;
-  // act haze: { color (sRGB), near, far } m: distance fog toward the sky colour (aerial perspective), shown with the act
-  const fog = R.haze ? new THREE.Fog(lin(...R.haze.color), R.haze.near ?? 12, R.haze.far ?? 160) : null;
+  const background0 = stage.scene.background; stage.scene.background = bg0; stage.scene.add(group); group.visible = false;
   const props = built.props;
   // the set's solids as built (engine/solids.js): every box mesh but the set props, plus COLLIDE. A prop lets go and lands
   // on them (propobj.js S.rest); the dbg reports a prop inside one (out.propIn)
   const solids = solidBoxes(group, new Set(Object.values(props || {}).map(o => (o?.isObject3D ? o : o?.mesh)).filter(Boolean))), restOn = restBoxes(solids, SET.COLLIDE || []);
+  stage.light0 ||= { sun: stage.sun.color.clone(), si: stage.sun.intensity, sky: stage.hemi.color.clone(), gr: stage.hemi.groundColor.clone(),
+    hi: stage.hemi.intensity, fill: stage.fill.color.clone(), fi: stage.fill.intensity };
+  const B = { SET, group, props, solids, restOn, background0, background: background0, fog: null, LT: null, setKids: [...group.children], setLights: [], lamps: [],
+    fxo: {}, nodes: new Map(), figs: new Map(), order: { make: [], cast: [] }, rand };
+  group.traverse(o => { if (o.isPointLight) B.setLights.push([o, o.intensity]); });
+  B.point = s => Array.isArray(s) ? s : SET.PLACES[s] || SET.MARKS[s] || (props[s] && props[s].userData.rest.pos) ||
+    (() => { throw new Error(`unknown place ${s}`); })();
+  // the children of the group in the order a whole build leaves them (the set, the lamps, the effects in make order, the figures in
+  // cast order): the order of the lights in the scene is the order of their terms in the shader's sum
+  B.reorder = () => {
+    const out = [], seen = new Set(), put = o => { if (!seen.has(o) && o.parent === group) { seen.add(o); out.push(o); } };
+    B.setKids.forEach(put); B.lamps.forEach(put);
+    for (const n of B.order.make) B.nodes.get(n)?.objs.forEach(put);
+    for (const n of B.order.cast) B.figs.get(n)?.objs.forEach(put);
+    group.children.forEach(put); group.children.length = 0; group.children.push(...out);
+  };
   // per-place light (reference study: every reference place has its own light, per-shot YAVG std 23-25 vs ours 6-9):
   // act `light: { lit, shade (tints of the toon ramp's two ends), lamp (gain of the practical lights), sun, power, sky,
   // ground, hemi, fill, fillPower, background, bounce, lamps: [{at, rgb, power, dist}] }`
   // recolours the shared sun / sky / fill while this act is on screen, scales the set's own bounce lights, and hangs
-  // practical lamps (point lights in this act's group, so they only light this act)
-  for (const w of exposureWarnings(R)) console.warn(w);   // grade.exp over 1.5 flattens the highlights: light the place instead
-  let LT = R.light || null;   // relight() swaps it when an edit changed only the light
-  stage.light0 ||= { sun: stage.sun.color.clone(), si: stage.sun.intensity, sky: stage.hemi.color.clone(), gr: stage.hemi.groundColor.clone(),
-    hi: stage.hemi.intensity, fill: stage.fill.color.clone(), fi: stage.fill.intensity };
-  // what relight() needs to redo this block: the set's own point lights as built (bounce scales them), the slot the lamps took in
-  // the group's children (the same slot as a fresh build gives them) and the set's own background
-  const setLights = [], setBg = background; let lamps = [], lampSlot = 0;
-  group.traverse(o => { if (o.isPointLight) setLights.push([o, o.intensity]); });
-  const hang = L => {
-    for (const [o, i0] of setLights) o.intensity = L ? i0 * (L.bounce ?? 1) : i0;
-    for (const l of L?.lamps || []) { const pl = new THREE.PointLight(lin(...l.rgb), l.power ?? 2, l.dist ?? 5, 1.6); pl.position.copy(toThree(...l.at)); group.add(pl); lamps.push(pl); }
+  // practical lamps (point lights in this act's group, so they only light this act). In place: a light edit calls it again
+  B.relight = R => {
+    for (const w of exposureWarnings(R)) console.warn(w);   // grade.exp over 1.5 flattens the highlights: light the place instead
+    const LT = B.LT = R.light || null;
+    for (const l of B.lamps) group.remove(l);
+    B.lamps = [];
+    for (const [o, i0] of B.setLights) o.intensity = LT ? i0 * (LT.bounce ?? 1) : i0;
+    for (const l of LT?.lamps || []) { const pl = new THREE.PointLight(lin(...l.rgb), l.power ?? 2, l.dist ?? 5, 1.6); pl.position.copy(toThree(...l.at)); group.add(pl); B.lamps.push(pl); }
+    B.background = LT?.background ? lin(...LT.background) : background0;
+    // act haze: { color (sRGB), near, far } m: distance fog toward the sky colour (aerial perspective), shown with the act
+    B.fog = R.haze ? new THREE.Fog(lin(...R.haze.color), R.haze.near ?? 12, R.haze.far ?? 160) : null;
+    B.reorder();
   };
-  lampSlot = group.children.length;
-  if (LT) {
-    hang(LT);
-    if (LT.background) background = lin(...LT.background);
-  }
+  B.relight(R);
+  // one effect or thing (a `make` entry): its objects, the props it added, and whether it touched the scene outside the group
+  B.makeNode = (name, o0) => {
+    const o = ['flow', 'rays'].includes(o0.kind) ? { ...o0, at: onBody(o0.at), hit: onBody(o0.hit) } : o0;
+    const kids = new Set(group.children), pk = new Set(Object.keys(props)), sc = stage.scene, n0 = sc.children.length, bg = sc.background, fg = sc.fog;
+    // fresh(f): a straight play did not draw this act the frame before f (an effect with a memory starts it there)
+    B.fxo[name] = rand(`make:${name}`, () => MAKE[o.kind](stage, { ...o, name }, { props, group, fps, point: B.point, fresh: f => !X.drawn?.(R, f - 1), quick: () => !!X.quick }));
+    B.nodes.set(name, { objs: group.children.filter(c => !kids.has(c)), props: Object.keys(props).filter(k => !pk.has(k)), leaky: sc.children.length !== n0 || sc.background !== bg || sc.fog !== fg });
+  };
+  B.dropNode = name => {
+    const n = B.nodes.get(name); if (!n) return;
+    for (const o of n.objs) { group.remove(o); disposeTree(o); }
+    for (const k of n.props) delete props[k];
+    B.fxo[name]?.dispose?.(); delete B.fxo[name]; B.nodes.delete(name);
+  };
+  // one person's figure (spec, glasses, costume: castFigure), its objects in the group (an outfit's parts too)
+  B.makeFig = (name, c) => {
+    const kids = new Set(group.children), S = rand(`cast:${name}`, () => castFigure(name, c, X, group));
+    B.figs.set(name, { S, objs: group.children.filter(k => !kids.has(k)) });
+  };
+  B.dropFig = name => { const f = B.figs.get(name); if (!f) return; for (const o of f.objs) { group.remove(o); disposeTree(o); } B.figs.delete(name); };
+  return B;
+}
+
+async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
+  const { stage, words, fps, F0, F1, width, height } = X;
+  // act.setModule: the set module by URL (styles/stick-man/kit/sets/<name>.js)
+  if (!R.setModule) throw new Error(`act ${R.set || ''} has no setModule (SETS.md)`);
+  const SET = await import(R.setModule);
+  const B = prev ? prev.base : await buildBase(R, X, SET, rand);
+  // the nodes this build still lacks, in make order and cast order; the ones the film.json no longer has are dropped
+  for (const [name, o] of Object.entries(R.make || {})) if (!B.fxo[name]) B.makeNode(name, o);
+  for (const name of [...B.nodes.keys()]) if (!R.make?.[name]) B.dropNode(name);
+  for (const [name, c] of Object.entries(R.cast)) if (!B.figs.has(name)) B.makeFig(name, c);
+  for (const name of [...B.figs.keys()]) if (!R.cast[name]) B.dropFig(name);
+  B.order = { make: Object.keys(R.make || {}), cast: Object.keys(R.cast) }; B.reorder();
+  const { group, props, solids, restOn, point, fxo } = B;
   const L0 = stage.light0;
   const sun = () => {
-    stage.setSun(LT?.sunDir || SET.SUN_DIR, R.sun?.center || SET.SUN_CENTER, R.sun?.half || SET.SUN_HALF);   // light.sunDir: a lower, warmer key per act
-    stage.sun.color.copy(LT?.sun ? lin(...LT.sun) : L0.sun); stage.sun.intensity = LT?.power ?? L0.si;
-    stage.hemi.color.copy(LT?.sky ? lin(...LT.sky) : L0.sky); stage.hemi.groundColor.copy(LT?.ground ? lin(...LT.ground) : L0.gr); stage.hemi.intensity = LT?.hemi ?? L0.hi;
-    stage.fill.color.copy(LT?.fill ? lin(...LT.fill) : L0.fill); stage.fill.intensity = LT?.fillPower ?? L0.fi;
-    PLACE.lit.value.set(...(LT?.lit || [1, 1, 1])); PLACE.shade.value.set(...(LT?.shade || [1, 1, 1])); PLACE.lamp.value = LT?.lamp ?? 0;
-    const lum = LT?.lit ? 0.2126 * LT.lit[0] + 0.7152 * LT.lit[1] + 0.0722 * LT.lit[2] : 1;
-    PLACE.rim.value = LT?.rim ?? (lum < 0.7 || (R.grade?.exp ?? 1) < 0.85 ? 1 : 0.35);   // dark place: full cool rim on dark figures
+    stage.setSun(B.LT?.sunDir || SET.SUN_DIR, R.sun?.center || SET.SUN_CENTER, R.sun?.half || SET.SUN_HALF);   // light.sunDir: a lower, warmer key per act
+    stage.sun.color.copy(B.LT?.sun ? lin(...B.LT.sun) : L0.sun); stage.sun.intensity = B.LT?.power ?? L0.si;
+    stage.hemi.color.copy(B.LT?.sky ? lin(...B.LT.sky) : L0.sky); stage.hemi.groundColor.copy(B.LT?.ground ? lin(...B.LT.ground) : L0.gr); stage.hemi.intensity = B.LT?.hemi ?? L0.hi;
+    stage.fill.color.copy(B.LT?.fill ? lin(...B.LT.fill) : L0.fill); stage.fill.intensity = B.LT?.fillPower ?? L0.fi;
+    PLACE.lit.value.set(...(B.LT?.lit || [1, 1, 1])); PLACE.shade.value.set(...(B.LT?.shade || [1, 1, 1])); PLACE.lamp.value = B.LT?.lamp ?? 0;
+    const lum = B.LT?.lit ? 0.2126 * B.LT.lit[0] + 0.7152 * B.LT.lit[1] + 0.0722 * B.LT.lit[2] : 1;
+    PLACE.rim.value = B.LT?.rim ?? (lum < 0.7 || (R.grade?.exp ?? 1) < 0.85 ? 1 : 0.35);   // dark place: full cool rim on dark figures
   };
 
-  // ---------------------------------------------------------------- compile
-  const point = s => Array.isArray(s) ? s : SET.PLACES[s] || SET.MARKS[s] || (props[s] && props[s].userData.rest.pos) ||
-    (() => { throw new Error(`unknown place ${s}`); })();
-  const KT = keyTracks(fps), fxo = {};                              // keyed values and the act's effect objects
-  // a flow / rays anchored on the body (head anchor 0.3 m or more below the head) with no `fwd` gets fwd 0.2: at fwd 0 it
-  // sits inside the torso and the body hides it (stick03 gap 6)
-  const onBody = a => a && a.head && a.fwd == null && (a.up ?? 0) <= -0.3 ? { ...a, fwd: 0.2 } : a;
-  for (const [name, o0] of Object.entries(R.make || {})) {
-    const o = ['flow', 'rays'].includes(o0.kind) ? { ...o0, at: onBody(o0.at), hit: onBody(o0.hit) } : o0;
-    // fresh(f): a straight play did not draw this act the frame before f (an effect with a memory starts it there)
-    fxo[name] = MAKE[o.kind](stage, { ...o, name }, { props, group, fps, point, fresh: f => !X.drawn?.(R, f - 1), quick: () => !!X.quick });
-  }
+  const KT = keyTracks(fps);                                        // keyed values (the act's effect objects: B.fxo)
   const rest = {}, offs = {}, impacts = {};
   for (const [n, o] of Object.entries(props)) if (o.userData?.rest) rest[n] = { ...o.userData.rest };
   const C = {
@@ -221,7 +262,7 @@ async function buildAct(R, X) {
   const frameOf = b => resolveBeatFrame(b, words, fps);
   const actors = [], byName = {};
   for (const [name, c] of Object.entries(R.cast)) {
-    const S = castFigure(name, c, X, group);
+    const S = B.figs.get(name).S;
     S.obstacles = SET.COLLIDE || [];   // the set's solid pieces: hands and held props stop on them (cast.js worldBox)
     S.rest = restOn;                   // what a prop out of the hand lands on: every solid the set built (propobj.js)
     const posture = c.posture || 'stand', base = posture === 'sit' ? SIT : STAND;
@@ -615,7 +656,7 @@ async function buildAct(R, X) {
     if (F.f !== f) poseAll(f);
     // light.camKey { az, el } (deg): the key light comes from beside and above the lens every shot (the cartoon cheat: the face
     // in the shot is lit, whichever way it faces), shadows fall away from the camera
-    if (LT?.camKey) { const F = cam.aim.map((x, i) => x - cam.pos[i]), a = Math.atan2(F[0], F[1]) + (LT.camKey.az ?? 30) * DEG, e = (LT.camKey.el ?? 35) * DEG;
+    if (B.LT?.camKey) { const F = cam.aim.map((x, i) => x - cam.pos[i]), a = Math.atan2(F[0], F[1]) + (B.LT.camKey.az ?? 30) * DEG, e = (B.LT.camKey.el ?? 35) * DEG;
       stage.setSun([Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), -Math.sin(e)], R.sun?.center || SET.SUN_CENTER, R.sun?.half || SET.SUN_HALF); }
     const px = height / 1920;
     stage.camera.setViewOffset(width, height, cam.offset[0] * px, cam.offset[1] * px, width, height);
@@ -919,21 +960,12 @@ async function buildAct(R, X) {
   // another place joined the scene (boot builds from the playhead): an effect that reaches past its own place sees it too
   const placed = () => { for (const h of Object.values(fxo)) h.placed?.(); };
   const exactFrom = f => { let a = null; for (const h of Object.values(fxo)) { const g = h.needs?.(f); if (g != null) a = a == null ? g : Math.min(a, g); } return a; };
-  // relight(nd): an edit changed only this act's light, grade or haze (nd = the act as film.json now has it): the same act, lit
-  // as a fresh build of nd would light it, nothing rebuilt. The lamps go back in the slot a fresh build gives them
-  const relight = nd => {
-    for (const pl of lamps) group.remove(pl);
-    lamps = [];
-    for (const k of ['light', 'grade', 'haze']) { if (nd[k] === undefined) delete R[k]; else R[k] = nd[k]; }
-    LT = R.light || null; hang(LT);
-    const n = lamps.length; if (n) { group.children.splice(group.children.length - n, n); group.children.splice(lampSlot, 0, ...lamps); }
-    self.background = LT?.background ? lin(...LT.background) : setBg; self.grade = { ...(R.grade || {}) };
-    const hz = nd.haze; self.fog = hz ? new THREE.Fog(lin(...hz.color), hz.near ?? 12, hz.far ?? 160) : null;
-  };
   const dispose = () => { for (const h of Object.values(fxo)) h.dispose?.(); disposeTree(group); stage.scene.remove(group); };
-  const self = { name: R.name || R.set, R, dispose, grade: { ...(R.grade || {}) }, group, background, fog, relight, update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
+  const A = { name: R.name || R.set, R, base: B, dispose, grade: { ...(R.grade || {}) }, group, get background() { return B.background; }, get fog() { return B.fog; },
+    relight: nd => { if (nd) for (const k of ['light', 'grade', 'haze']) { if (nd[k] === undefined) delete R[k]; else R[k] = nd[k]; } B.relight(R); A.grade = { ...(R.grade || {}) }; },
+    update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
     impact: f => KT.at('screen', 'impact', f, 0) || 0, shotMix: f => DIR ? DIR.mixAt(f) : camera.mixAt(shots, f) };
-  return self;
+  return A;
 }
 
 // storyboard lines the reel data does not shoot get planned shots (shotplan.js): each line goes to the act on screen at
@@ -1047,7 +1079,11 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   let chain = Promise.resolve();
   // a live preview builds each place with Math.random drawing from the film's own stream for that place (engine/rng.js), so
   // the random detail is the same in every session whatever order the places are built in (the studio's kept frames, studio-frames)
-  const buildOne = async (d, k) => { const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(d, X)) : buildAct(d, X)); A.ov = createOverlays({ stage, width, height, list: d.overlays }); return A; };
+  const randFor = k => (label, fn) => withRandomSync(filmRng(film).fork(`place-${k}/${label}`), fn);
+  const buildOne = async (d, k, prev = null) => {
+    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(d, X, prev, randFor(k))) : buildAct(d, X));
+    A.ov = prev?.ov ?? createOverlays({ stage, width, height, list: d.overlays }); return A;
+  };
   const build = k => building[k] ||= (chain = chain.then(async () => {
     const A = await buildOne(defs[k], k); acts[k] = A;
     for (const B of acts) if (B && B !== A) B.placed(); return A; }));
@@ -1169,63 +1205,71 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   };
 
   // ---------------------------------------------------------------- live edits (the studio: Light, Place, People, Things, Effects)
-  // sync(F, f): film.json F was edited; make the engine what a fresh open of F would be, with the frame f (the playhead) kept.
-  // Each act's def is read again from F and compared with the one it was built from (sigs):
-  //   same                       nothing to do
-  //   only light / grade / haze  the built act is lit again in place (act.relight): no rebuild
-  //   anything else              act k is built again WHOLE, exactly as boot builds it, beside the live one (double buffer):
-  //                              the live act keeps showing; when the new one is built and has played the frames an exact frame
-  //                              f needs (what prepare does), the two swap in one step and the old one is disposed. An act not
-  //                              on screen at f is dropped instead and built when a frame needs it (need / buildAll)
-  // While a sync runs, busy() is true: the studio draws nothing (the scene holds a half-built act) and the old frame stays up.
-  // Answers { reload: true } when something only a fresh open can change was edited (the film's header, an act's timing)
-  const LIGHT_KEYS = ['light', 'grade', 'haze'], SKIP = ['direct', 'win', 'captions'];   // the camera and the captions are edited live (swapCamera, captions.set), not by a sync
-  const sigOf = d => JSON.stringify(d, (k, v) => SKIP.includes(k) ? undefined : v);
-  const sigRest = d => JSON.stringify(d, (k, v) => SKIP.includes(k) || LIGHT_KEYS.includes(k) && v === d[k] ? undefined : v);
+  // sync(F, f): film.json F was edited; make the engine what a fresh open of F would be, with the playhead f kept.
+  // diffFilm (engine/dirty.js) lists what each act has changed since the film.json it was built from. Per act:
+  //   nothing                    nothing to do
+  //   only light / grade / haze  the built act is lit again in place (act.relight)
+  //   cast, acting, things, effects, beats
+  //                              the act keeps its set and its other figures; the dirty figures and effects are built again (and
+  //                              every effect with a memory, a held cloth: its frames followed the old film), the act is compiled again
+  //   place, anything else       act k is built again WHOLE beside the live one (double buffer) and swapped in one step
+  //   an act not on screen       dropped, built when a frame needs it
+  // The old act and every node dropped are disposed. While a sync runs busy() is true: the studio draws nothing and the old frame
+  // stays up. After a rebuild the film is not straight-played any more (fillAt), the next exact frame prepares again.
+  // Answers { reload: true } when only a fresh open can show the edit (the film's header, an act's timing, its words or direct camera)
+  const norm = a => { const { words, camera, ...r } = a; return structuredClone(r); };
+  const top0 = (({ acts: _, ...r }) => structuredClone(r))(FJ || {});
+  const builtFrom = (FJ?.acts || []).map(norm), stale = new Set();
   const timeOf = ds => JSON.stringify(ds.map(d => [d.name, d.frames, d.fps, d.show, d.lines, d.faceStyle, d.headMarks, d.glasses, d.directDrift, d.travelWhoosh, d.look]));
-  const sigs = defs.map(d => [sigOf(d), sigRest(d)]); let timing = timeOf(defs), gen = 0, nbusy = 0, queue = Promise.resolve();
+  let timing = timeOf(defs), gen = 0, nbusy = 0, queue = Promise.resolve();
   const tick = () => new Promise(r => setTimeout(r));
-  // the straight play of act A (index k) from where its effects' memory needs to start up to f - PREROLL, undrawn, in slices of ~8 ms
-  // with the page free between them: what prepare(f) plays, for one act. false when a newer sync took over
-  const warm = async (A, k, f, id) => {
-    const from = A.exactFrom(f); if (from == null) return true;
-    for (let g = Math.max(F0, from); g < f - PREROLL;) {
-      const t = performance.now();
-      while (g < f - PREROLL && performance.now() - t < 8) { const sg = atK(g); if (sg.cur === k || sg.prev === k) { for (const x of acts) if (x) x.group.visible = false; A.group.visible = true; stage.scene.background = A.background ?? bg0; stage.scene.fog = A.fog || null; X.quick = false; A.update(g); } g++; }
-      await tick(); if (id !== gen) return false;
-    }
-    return true;
-  };
-  const swap = (k, A, d) => {
-    const old = acts[k]; acts[k] = A; defs[k] = d; building[k] = Promise.resolve(A); sigs[k] = [sigOf(d), sigRest(d)];
-    if (old) old.dispose();
-    for (const B of acts) if (B) B.placed();
-    prep++; last = null; lastActs = []; run = null;   // the next frame is a seek: its preroll plays on the new act
-  };
+  const reseat = () => { for (const B of acts) if (B) B.placed(); prep++; last = null; lastActs = []; run = null; fillAt = F0; };
+  const patchDef = (k, nd) => { for (const key of new Set([...Object.keys(defs[k]), ...Object.keys(nd)])) { if (key in nd) defs[k][key] = nd[key]; else delete defs[k][key]; } };
+  const dropAct = k => { const old = acts[k]; acts[k] = null; building[k] = null; old?.dispose(); };
   const doSync = async (FJn, f, id) => {
+    if (!FJ) return { reload: true };
     const { R1: n1, R2: n2 } = toReels(FJn), nd = mkDefs(n1, n2);
     if (nd.length !== defs.length || timeOf(nd) !== timing) return { reload: true };
-    const out = { reload: false, same: [], info: [], built: [], dropped: [], ms: {} };
-    const need_ = new Set(placesFor(f));
+    const dirty = diffFilm({ ...top0, acts: builtFrom }, { ...top0, acts: FJn.acts.map(norm) });
+    if (dirty.some(d => d.node === 'film')) return { reload: true };
+    const out = { reload: false, same: [], info: [], built: [], nodes: [], dropped: [], ms: {} };
+    const on = new Set(placesFor(f));
     for (let k = 0; k < nd.length; k++) {
-      const sg = [sigOf(nd[k]), sigRest(nd[k])];
-      if (sg[0] === sigs[k][0]) { out.same.push(k); continue; }
+      const ds = dirty.filter(d => d.act === k && d.node !== 'camera'), snap = () => { builtFrom[k] = norm(FJn.acts[k]); stale.delete(k); };
+      if (!ds.length && !stale.has(k)) { out.same.push(k); continue; }
       if (building[k] && !acts[k]) await building[k];
-      if (sg[1] === sigs[k][1]) {   // light only
-        if (acts[k]) acts[k].relight(nd[k]); else for (const n of LIGHT_KEYS) { if (nd[k][n] === undefined) delete defs[k][n]; else defs[k][n] = nd[k][n]; }
-        sigs[k] = sg; out.info.push(k); continue;
-      }
       const t0 = performance.now();
-      if (!acts[k] || !need_.has(k)) { const old = acts[k]; acts[k] = null; building[k] = null; defs[k] = nd[k]; kOf.set(nd[k], k); sigs[k] = sg; old?.dispose(); out.dropped.push(k); continue; }
-      kOf.set(nd[k], k);
-      const A = await new Promise((ok, no) => { chain = chain.then(() => buildOne(nd[k], k)).then(ok, no); });
-      await tick();
-      if (id !== gen || !(await warm(A, k, f, id))) { A.dispose(); return { ...out, superseded: true }; }
-      swap(k, A, nd[k]); out.built.push(k); out.ms[k] = Math.round(performance.now() - t0);
+      if (!stale.has(k) && ds.every(d => d.node === 'light')) {
+        if (acts[k]) acts[k].relight(nd[k]); else patchDef(k, nd[k]);
+        snap(); out.info.push(k); continue;
+      }
+      if (!acts[k] || !on.has(k)) { defs[k] = nd[k]; kOf.set(nd[k], k); dropAct(k); snap(); out.dropped.push(k); continue; }
+      const B = acts[k].base, ids = ds.filter(d => /^(cast|thing|fx):/.test(d.node)).map(d => d.node.split(':')), figs = ids.filter(([t]) => t === 'cast').map(x => x[1]);
+      const fx = new Set([...ids.filter(([t]) => t !== 'cast').map(x => x[1]), ...[...B.nodes.keys()].filter(n => typeof B.fxo[n]?.needs === 'function')]);
+      const whole = stale.has(k) || ds.some(d => d.node === 'act' || d.node === 'set') || [...fx].some(n => B.nodes.get(n)?.leaky);
+      if (whole) {
+        kOf.set(nd[k], k);
+        const A = await new Promise((ok, no) => { chain = chain.then(() => buildOne(nd[k], k)).then(ok, no); });
+        await tick();
+        if (id !== gen) { A.dispose(); return { ...out, superseded: true }; }
+        const old = acts[k]; acts[k] = A; defs[k] = nd[k]; building[k] = Promise.resolve(A); old.dispose(); reseat();
+        snap(); out.built.push(k); out.ms[k] = Math.round(performance.now() - t0); continue;
+      }
+      const prev = acts[k];
+      try {
+        for (const n of figs) B.dropFig(n);
+        for (const n of fx) B.dropNode(n);
+        patchDef(k, nd[k]);
+        if (ds.some(d => d.node === 'light')) prev.relight();
+        const A = await new Promise((ok, no) => { chain = chain.then(() => buildOne(defs[k], k, prev)).then(ok, no); });
+        acts[k] = A; building[k] = Promise.resolve(A);
+      } catch (e) { dropAct(k); stale.add(k); throw e; }
+      reseat(); snap(); out.nodes.push(...ds.filter(d => d.node !== 'light').map(d => d.node).map(n => ({ act: k, node: n }))); out.ms[k] = Math.round(performance.now() - t0);
+      if (ds.some(d => d.node === 'light')) out.info.push(k);
     }
     return out;
   };
-  const sync = (FJn, f) => { const id = ++gen; nbusy++; const run = queue.then(() => id === gen ? doSync(FJn, f, id) : { superseded: true }).finally(() => nbusy--); queue = run.catch(() => {}); return run; };
+  const sync = (FJn, f) => { const id = ++gen; nbusy++; const run_ = queue.then(() => id === gen ? doSync(FJn, f, id) : { superseded: true }).finally(() => nbusy--); queue = run_.catch(() => {}); return run_; };
   window.__T_END = (F1 + 1) / fps;
   window.__F = [F0, F1];
   window.__frame = f => frame(f);

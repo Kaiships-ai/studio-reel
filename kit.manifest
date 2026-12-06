@@ -229,9 +229,8 @@ styles/stick-man/engine/look.js :: const gr = o\.grade \|\| \{\}; if \(stage\.sh
 styles/stick-man/engine/look.js :: \n    const U = gradePass\.uniforms, sc = gr\.shadow;[^\n]*\n    U\.uShoulder\.value[^\n]* :: 
 styles/stick-man/engine/look.js :: airPass\.enabled = !!bg && AI !== false && \(AI\.k \?\? 0\.35\) > 0; :: airPass.enabled = false;
 styles/stick-man/engine/look.js :: , ao: stage\.ao \|\| null \} :: }
-styles/stick-man/engine/play.js :: const fog = R\.haze \? new THREE\.Fog\([^\n]*\) : null; :: const fog = null;
-styles/stick-man/engine/play.js :: \n  // act haze: [^\n]* :: 
-styles/stick-man/engine/play.js :: \n    const hz = nd\.haze; self\.fog = [^\n]* :: \n    self.fog = null;
+styles/stick-man/engine/play.js :: B\.fog = R\.haze \? new THREE\.Fog\([^\n]*\) : null; :: B.fog = null;
+styles/stick-man/engine/play.js :: \n    // act haze: [^\n]* :: 
 styles/stick-man/engine/play.js :: \n    // motion blur on very fast camera moves only[\s\S]*?blurV = \[-dx \* k, dy \* k\]; \} \} \} :: \n    cam = DIR ? DIR.at(f, force) : camera.at(shots, f, n => anchor(n, f, livePos), cues, force);\n    blurV = null;
 styles/stick-man/engine/play.js :: \n    // light\.camKey[\s\S]*?SET\.SUN_HALF\); \} :: 
 styles/stick-man/reel.html :: \(set by tools/render/shot\.mjs\) :: (set by tools/pack/render.mjs)

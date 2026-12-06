@@ -420,7 +420,9 @@ async function liveSync(acts) {
   try { r = await reel.sync(FJ, fNow()); } finally { if (!--nsync) { S.updating = false; renderStage(); } }
   if (r.reload) { location.reload(); return r; }
   if (!r.superseded) { draw(fNow()); redrawKept(); picsAgain(); }
-  r.ms = Math.round(performance.now() - t0); r.kind = r.built?.length ? 'swap' : r.info?.length ? 'inplace' : 'none'; return r;
+  r.ms = Math.round(performance.now() - t0); r.kind = r.built?.length ? 'swap' : r.nodes?.length ? 'nodes' : r.info?.length ? 'inplace' : 'none';
+  if (r.built?.length || r.nodes?.length) requestIdleCallback(filler);
+  return r;
 }
 async function adopt(acts) { const N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json(); for (const a of acts) FJ.acts[a] = N.acts[a]; }
 async function world(e, label) {
@@ -634,11 +636,13 @@ addEventListener('resize', () => renderLayer());
 // a camera edit swaps the acts' cameras in place; any other change goes through the same sync as the studio's own edits; only a change to the film's header or an act's timing reloads the page
 const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
 const stripEd = o => { const c = structuredClone(o); delete c.camera?.edit; return c; };
+const withoutEdit = c => { if (!c) return null; const { edit, ...r } = c; return r; };
 const topOf = o => { const c = { ...o }; delete c.acts; return c; };
 async function external() {
   const t0 = performance.now(), N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json();
   if (canon(N) === canon(FJ)) return;   // the studio's own write
   if (!reel || N.acts.length !== FJ.acts.length || canon(topOf(N)) !== canon(topOf(FJ))) { location.reload(); return; }
+  if (N.acts.some((A, i) => canon(A.words ?? null) !== canon(FJ.acts[i].words ?? null) || canon(withoutEdit(A.camera)) !== canon(withoutEdit(FJ.acts[i].camera)))) { location.reload(); return; }
   const edited = [], cams = []; N.acts.forEach((A, i) => { if (canon(stripEd(A)) !== canon(stripEd(FJ.acts[i]))) edited.push(i); if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) cams.push(i); });
   UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
   for (const i of edited) FJ.acts[i] = N.acts[i];
