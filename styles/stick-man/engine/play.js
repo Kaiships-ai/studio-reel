@@ -899,12 +899,18 @@ async function buildAct(R, X) {
     const shotCut = DIR ? DIR.cutAt(f) : (cam.shotIndex !== i0 && shots[cam.shotIndex].glide === 0) || !!camera.mixAt(shots, f);
     return { cam: f === F0 ? 0 : +camPx.toFixed(3), camPeak: f === F0 ? 0 : +camPeak.toFixed(3), feet, shotCut };
   };
-  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
+  // the act's effects at frame f with nothing drawn (play.js frame: an act leaving the screen leaves the stage as a straight
+  // play would, e.g. a grade an effect ramps on the shared post pass)
+  const settle = f => { for (const [n, h] of Object.entries(fxo)) h.apply((k, d) => KT.at(n, k, f, d), f, fenv); };
+  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
     impact: f => KT.at('screen', 'impact', f, 0) || 0, shotMix: f => DIR ? DIR.mixAt(f) : camera.mixAt(shots, f) };
 }
 
 // storyboard lines the reel data does not shoot get planned shots (shotplan.js): each line goes to the act on screen at
 // its first word, with that act's cast, the line's fx / props (the one fired first first) and its key word
+// the frames a seek plays (undrawn) before the frame it lands on (boot frame: what reads the frame before starts the same)
+const PREROLL = 2;
+
 function autoShots(defs, SB, words, fps, F1, ids) {
   if (!SB?.lines) return;
   const fr = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps), E = Object.fromEntries(SB.lines.map(e => [e.id, e]));
@@ -1010,8 +1016,17 @@ export async function boot({ film, width, height, catalog = null }) {
     let k = 0; while (k + 1 < wins.length && wins[k + 1].a <= f) k++; return { cur: wins[k].A };
   };
   const show = A => { for (const x of acts) x.group.visible = x === A; stage.scene.background = A.background ?? bg0; stage.scene.fog = A.fog || null; };
+  // a frame gives the same picture however it was reached (the studio seeks, a render plays straight through):
+  // - the act that was on screen before, when another one is now, settles its effects at f first (bull vision's grey lives
+  //   on the shared grade pass and only its own act's effect lifts it)
+  // - a seek (f is not the frame after the last one) plays the PREROLL frames before f with nothing drawn, so whatever reads
+  //   the frame before (a hose limb's follow-through, a cloth) starts from the same frames whichever frame came last
+  let last = null, lastActs = [];
   function frame(f) {
     const s = at(f); let ms = 0;
+    for (const A of lastActs) if (A !== s.cur && A !== s.prev) A.settle(f);
+    if (last == null || f !== last + 1) for (let g = Math.max(F0, f - PREROLL); g < f; g++) { const q = at(g); if (q.prev) { show(q.prev); q.prev.update(g); } show(q.cur); q.cur.update(g); }
+    last = f; lastActs = [s.cur, s.prev].filter(Boolean);
     const wp = s.whip ? 0.22 * s.whip * Math.sin(Math.PI * s.u) : 0, wu = s.snap ? +(s.u >= 0.5) : s.whip ? Math.min(1, Math.max(0, (s.u - 0.3) / 0.4)) : s.u;
     if (s.prev) { show(s.prev); s.prev.update(f); ms += stage.render({ flash: s.prev.flash(f), grade: s.prev.grade, whip: wp }); stage.grab(); }
     const sm = s.prev ? null : s.cur.shotMix(f);                   // a shot dissolve inside the act: the outgoing camera first
