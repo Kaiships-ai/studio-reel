@@ -76,7 +76,7 @@ MAKE.heldCloth = (stage, o, ctx) => {
   // straight play from the film's start starts it (ctx.fresh(f): the act was off screen the frame before, or the cloth was
   // let go), so the state is the one a straight play (a render) has. A seek or a scrub starts a chain that is not exact;
   // needs(f) names the first frame the engine plays (undrawn) for an exact state at f, null when it has one
-  const memo = new Map();
+  const memo = new Map(); let lastS = null;
   const needs = f => {
     if (memo.get(f)?.exact) return null;
     for (let g = f - 1; g >= 0; g--) { if (memo.get(g)?.exact) return g + 1; if (ctx.fresh?.(g) ?? true) return g; }
@@ -89,11 +89,14 @@ MAKE.heldCloth = (stage, o, ctx) => {
     let e = have?.exact && have.S ? have : null;
     if (!e) {
       let S;
+      // a quick frame (ctx.quick: a scrub, a playback that dropped frames) with no frame before goes on from the last state
+      // drawn, one step: not exact, as cheap as a straight frame (a flat start warms 30 steps)
       if (prev?.S) S = step(prev.S, prev.A, prev.B, H.l, H.r);
+      else if (ctx.quick?.() && lastS) S = step(lastS.S, lastS.A, lastS.B, H.l, H.r);
       else { const F = flatAt(H.l, H.r); S = { P: F, O: F.slice() }; for (let w = 0; w < warm; w++) S = step(S, H.l, H.r, H.l, H.r); }
-      memo.set(f, e = { S, A: H.l.clone(), B: H.r.clone(), exact: exact0 });
+      memo.set(f, e = { S, A: H.l.clone(), B: H.r.clone(), exact: exact0 && (!!prev?.S || !ctx.quick?.() || !lastS) });
     }
-    const P = e.S.P, fold = spec.folds || 0;
+    lastS = e; const P = e.S.P, fold = spec.folds || 0;
     for (let i = 0; i < N; i++) pos.setXYZ(i, P[3 * i], P[3 * i + 1], P[3 * i + 2]);
     if (fold) {
       geo.computeVertexNormals(); const nr = geo.attributes.normal;

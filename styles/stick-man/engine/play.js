@@ -188,7 +188,7 @@ async function buildAct(R, X) {
   for (const [name, o0] of Object.entries(R.make || {})) {
     const o = ['flow', 'rays'].includes(o0.kind) ? { ...o0, at: onBody(o0.at), hit: onBody(o0.hit) } : o0;
     // fresh(f): a straight play did not draw this act the frame before f (an effect with a memory starts it there)
-    fxo[name] = MAKE[o.kind](stage, { ...o, name }, { props, group, fps, point, fresh: f => !X.drawn?.(R, f - 1) });
+    fxo[name] = MAKE[o.kind](stage, { ...o, name }, { props, group, fps, point, fresh: f => !X.drawn?.(R, f - 1), quick: () => !!X.quick });
   }
   const rest = {}, offs = {}, impacts = {};
   for (const [n, o] of Object.entries(props)) if (o.userData?.rest) rest[n] = { ...o.userData.rest };
@@ -1053,7 +1053,7 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
   // fast (a live preview that drops frames while it plays): no preroll; the frame it stops on is drawn again without it
   let last = null, lastActs = [];
   // one frame played with nothing drawn: what a straight play updates at g, in its order (a place not built yet is skipped)
-  const play1 = g => { const q = at(g); if (q.prev) { show(q.prev); q.prev.update(g); } if (q.cur) { show(q.cur); q.cur.update(g); } };
+  const play1 = g => { X.quick = false; const q = at(g); if (q.prev) { show(q.prev); q.prev.update(g); } if (q.cur) { show(q.cur); q.cur.update(g); } };
   // fill(ms): plays the film straight (undrawn) from where it stopped, for about ms, so every memory frame a later seek
   // needs is exact (the studio, in idle time); true when it reached the end. The next frame drawn plays its preroll first
   let fillAt = F0;
@@ -1076,6 +1076,7 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
       for (let g = Math.max(F0, from); g < f - PREROLL; g++) play1(g);
     }
     if (seek && (!fast || last == null)) for (let g = Math.max(F0, f - PREROLL); g < f; g++) play1(g);
+    X.quick = fast;   // ctx.quick of the effects (buildAct): the drawn frame of a quick draw
     last = f; lastActs = [s.cur, s.prev].filter(Boolean);
     const wp = s.whip ? 0.22 * s.whip * Math.sin(Math.PI * s.u) : 0, wu = s.snap ? +(s.u >= 0.5) : s.whip ? Math.min(1, Math.max(0, (s.u - 0.3) / 0.4)) : s.u;
     if (s.prev) { show(s.prev); s.prev.update(f); ms += stage.render({ flash: s.prev.flash(f), grade: s.prev.grade, whip: wp }); stage.grab(); }
