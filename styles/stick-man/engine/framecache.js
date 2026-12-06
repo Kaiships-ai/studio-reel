@@ -25,7 +25,8 @@ export async function openFrameCache({ film, key, fj, F1, host, w, h }) {
   const sig = new Map(), blobs = new Map(), bmp = new Map(), pending = new Map();   // f -> sig of the stored frame; f -> {gl, cap}; f -> {gl, cap} bitmaps; f -> decode promise
   for (const k of await store.keys()) { const U = new URL(k.url), m = /\/(\d+)\.(img)$/.exec(U.pathname); if (m && m[2] === 'img') sig.set(+m[1], U.searchParams.get('s')); }
   const valid = f => sig.get(f) === edSig(fj, f);
-  let shownF = -1, wantF = -1, ready = false;
+  const doneUrl = new URL(`/__frames/${key}/done`, location.href).href;
+  let shownF = -1, wantF = -1, ready = false, complete = !!(await store.match(doneUrl));   // complete: a straight pass drew every frame once
   async function blobOf(f) {
     if (blobs.has(f)) return blobs.get(f);
     const b = await (await store.match(`${url(f)}?s=${encodeURIComponent(sig.get(f))}`))?.blob();
@@ -39,14 +40,16 @@ export async function openFrameCache({ film, key, fj, F1, host, w, h }) {
   }
   function prune(f) { for (const [g, r] of bmp) if (g < f - BEHIND || g > f + AHEAD) { r.close(); bmp.delete(g); } }
   // frames f.. decoded ahead of the playhead (a play, a drag)
-  function near(f, n = AHEAD) { prune(f); for (let g = f; g <= Math.min(F1, f + n); g++) if (valid(g) && !bmp.has(g) && !pending.has(g) && pending.size < 12) decode(g); }
+  function near(f, n = AHEAD) { if (!complete) return; prune(f); for (let g = f; g <= Math.min(F1, f + n); g++) if (valid(g) && !bmp.has(g) && !pending.has(g) && pending.size < 12) decode(g); }
   function blit(f, r) { xg.drawImage(r, 0, 0); if (cg.style.display) cg.style.display = ''; shownF = f; }
   const api = {
-    get ready() { return ready; }, get shown() { return shownF; }, has: f => valid(f), count: () => [...sig.keys()].filter(valid).length,
+    get ready() { return ready; }, get shown() { return shownF; }, get complete() { return complete; }, has: f => complete && valid(f),
+    async markComplete() { await store.put(doneUrl, new Response('1')); complete = true; },
+    freeze(gl, cap) { xg.drawImage(gl, 0, 0); xg.drawImage(cap, 0, 0, w, h); cg.style.display = ''; shownF = -2; },   // what the engine shows now, kept on top while it draws other frames count: () => [...sig.keys()].filter(valid).length,
     // the frame on screen if it is decoded (true); else asks for it and returns false (the caller keeps what it shows or draws live)
-    show(f) { const r = bmp.get(f); near(f, 8); if (r && valid(f)) { blit(f, r); return true; } return false; },
+    show(f) { const r = bmp.get(f); near(f, 8); if (complete && r && valid(f)) { blit(f, r); return true; } return false; },
     // show f as soon as it is decoded, however long that takes; one wish at a time (a drag asks 60 a second)
-    wish(f, done) { wantF = f; decode(f).then(r => { if (r && wantF === f) { blit(f, r); done?.(f); } }); near(f, 16); },
+    wish(f, done) { if (!complete) return; wantF = f; decode(f).then(r => { if (r && wantF === f) { blit(f, r); done?.(f); } }); near(f, 16); },
     near,
     hide() { cg.style.display = 'none'; shownF = -1; },
     drop(f0, f1) { for (let f = f0; f <= f1; f++) { sig.delete(f); blobs.delete(f); const r = bmp.get(f); if (r) { r.close(); bmp.delete(f); } } if (shownF >= f0 && shownF <= f1) api.hide(); },
