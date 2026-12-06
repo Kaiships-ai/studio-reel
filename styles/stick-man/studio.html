@@ -586,14 +586,15 @@ const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestId
 // every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
 // the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds
 const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 500); return; }
-  if (S.playing || S.dragging || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
+  if (document.hidden || S.playing || S.dragging || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
   const f = FC.firstMissing(cacher.next ?? fNow()); window.__studio.cacheLeft = F1 + 1 - FC.count();
   if (f < 0) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } window.__studio.cachedMs ??= Math.round(performance.now() - T0); return; }
   if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
   if (!reel.has(f) || !reel.exact(f)) { window.__studio.cacheWhy = { f, has: reel.has(f), exact: reel.exact(f) }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
-  reel.frame(f, { fast: false }); cacher.next = f + 1; FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
+  const t1 = performance.now(); reel.frame(f, { fast: false }); cacher.next = f + 1; FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
   const n = fNow(); if (f === n) FC.hide(); else if (FC.shown !== n && !(FC.has(n) && FC.show(n))) draw(n);
-  requestIdleCallback(cacher); };
+  // about a quarter of one core: after a frame that took d ms, wait 3 d (and nothing while the tab is hidden), so the studio stays light to use
+  setTimeout(() => requestIdleCallback(cacher), 3 * (performance.now() - t1)); };
 // moment pictures: drawn by the engine while nothing plays, one at a time, then the frame under the playhead again
 // (in idle time only: never while the film plays or the playhead is dragged; the picture goes into its card and its timeline block in place))
 const thumbs = () => { const i = MOM.findIndex(m => !m.thumb); if (i < 0) return;
