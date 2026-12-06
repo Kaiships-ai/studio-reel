@@ -2,9 +2,9 @@
 // The fits table (styles/stick-man/kit/compat.json, its reader kit/cast/compat.js, its tool tools/gates/fits.mjs): which person, clip,
 // face, hat and prop go together, measured, and a gate nobody can talk round.
 import { declareParts } from './parts.mjs';
-const inPart = declareParts('rest', 'films', 'tables'), test = inPart('rest');
+const inPart = declareParts('rest', 'films', 'tables', 'writes'), test = inPart('rest');
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { ROOT, run } from '../../kit/env.mjs';
 
 const KIT = path.join(ROOT, 'styles/stick-man/kit'), LIMITS = JSON.parse(fs.readFileSync(path.join(KIT, 'compat-limits.json'), 'utf8'));
@@ -130,9 +130,10 @@ test('arm trims are judged on every frame as played: the seated clap in scrubs, 
 test("the controls: the doctor who throws himself back is blocked, the doctor who stands passes, an adult's clip on another body is blocked", async () => {
   for (const c of await F.controls(LIMITS.controls)) assert.equal(c.got, c.must, `${c.name}: ${c.why}`);
 });
-inPart('tables')('one command writes a person: --person, only the clips asked for, its rows whole and kept in a file', () => {
+inPart('writes')('one command writes a person: --person, only the clips asked for, its rows whole and kept in a file, each stamped with the commit', () => {
   const t = table([row('Gest_Clap_Loop', 'blocked')]), x = fits(['--person', JSON.stringify({ body: 'adult', outfit: ['job:office'] }), '--clips', 'Idle_Stand_Loop', '--table', t, '--no-controls']); assert.equal(x.code, 0, x.out);
   const rows = JSON.parse(fs.readFileSync(t, 'utf8')).rows; assert.deepEqual(rows.map(r => [r.pair.split('|')[2], r.verdict]), [['Gest_Clap_Loop', 'blocked'], ['Idle_Stand_Loop', 'pass']]);
+  const head = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim(); assert.match(rows[1].commit, new RegExp(`^${head}\\+?$`), 'a written row carries the commit it was measured at');
   const y = fits([film({ 'reel.js': reel([key('Idle_Stand_Loop')]) }), '--table', table([]), '--measure', '--no-controls']); assert.equal(y.code, 0, y.out); assert.match(y.out, /1 pair.*1 pass/);
   assert.notEqual(fits(['--person', '{"body":"giant"}', '--table', t, '--no-controls']).code, 0); assert.notEqual(fits(['--person', '{"body":"adult"}', '--clips', 'No_Such_Clip', '--table', t, '--no-controls']).code, 0);
   const z = fits(['--person', '{"body":"adult"}', '--clips', 'Idle_Stand_Loop', '--no-controls']); assert.notEqual(z.code, 0, "the committed table is never written without the controls"); assert.match(z.out, /controls/);

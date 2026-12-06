@@ -200,7 +200,8 @@ async function main(argv) {
   const file = path.resolve(opt('--table') || TABLE), film = argv[0] && !argv[0].startsWith('-') ? path.resolve(ROOT, argv[0]) : null, read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!film && !has('--person') && !has('--kinds') && !has('--hands') && !has('--hair') && !has('--restamp')) { console.error("usage: fits.mjs films/<slug> [--measure] | --person '{…}' [--clips A,B] | --kinds | --hair [styles] | --restamp   [--table file]"); return 2; }
   if (has('--no-controls') && file === TABLE) { console.error('the controls are never skipped on the committed table'); return 2; }
-  const started = Date.now(), secs = t => ((Date.now() - t) / 1000).toFixed(1), commit = commitOf();
+  const started = Date.now(), secs = t => ((Date.now() - t) / 1000).toFixed(1);
+  let sha; const commit = { toJSON: () => (sha ??= commitOf()) };
   const ready = async () => { if (has('--no-controls')) return true; const t = Date.now(), bad = (await controls()).filter(c => { console.log(`control ${c.got === c.must ? 'ok' : 'WRONG'}: ${c.name}: ${c.got} (must be ${c.must}): ${c.why}`); return c.got !== c.must; }); console.log(`controls ${secs(t)} s`); return !bad.length; };
   const write = rows => { const T = read(); fs.writeFileSync(file, text({ ...T, rows: merge(T.rows, rows) })); };
   const measureAll = async (person, clips) => { const t = Date.now(), key = personKey(person), n = {}; for (const clip of clips) { const x = await measure(person, clip), v = verdictOf(person, clip, x), r = { pair: pair('clip', key, clip), kind: 'clip', ...v, commit }; n[v.verdict] = (n[v.verdict] || 0) + 1; if (!USABLE.includes(v.verdict)) console.log(`${v.verdict} ${r.pair} ${v.number ?? ''} ${v.unit ?? ''} ${v.why || ''}`); if (!x.error) write([r]); } console.log(`${key}: ${clips.length} clips, ${Object.entries(n).map(([k, c]) => `${c} ${k}`).join(', ')}, ${secs(t)} s`); return n; };
