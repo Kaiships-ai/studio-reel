@@ -28,8 +28,9 @@ if (cmd === 'from') {
     ...(r1.cuts ? { cuts: r1.cuts } : {}), ...(sb ? { storyboard: sb } : {}), acts: [r1.data, ...(r2?.data.acts || [])].map(fromAct) };
   if (!Object.keys(F.people).length) delete F.people;
   fs.writeFileSync(at(FILM), JSON.stringify(F) + '\n');
-  // the check: film.json gives back each reel's data, key for key (act keys compared in any order, every list and map in order)
-  const sortTop = o => o && JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)));
+  // the check: film.json gives back each reel's data, key for key (act keys and make ids in any order, everything else in order)
+  const byKey = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
+  const sortTop = o => o && JSON.stringify(byKey({ ...o, ...(o.make ? { make: byKey(o.make) } : {}) }));
   const { R1, R2 } = toReels(F), bad = [];
   if (sortTop(R1) !== sortTop(r1.data)) bad.push('reel.js');
   if (r2) { if (JSON.stringify(R2.frames) !== JSON.stringify(r2.data.frames) || JSON.stringify(R2.lines) !== JSON.stringify(r2.data.lines)) bad.push('reel2.js frames/lines');

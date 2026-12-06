@@ -19,8 +19,6 @@
 //     camera:  { show, direct, directDrift, shots },     how the act comes in (cut, dissolve, whip), the camera per frame
 //     words:   { lines, captions, overlays, title },     captions, titles drawn over the picture
 //     beats:   [...],                                    moments pinned to a word or a frame (faces, marks, sounds, verbs)
-//     order:   ['<id>', ...],                            the build order of every `make` entry above (it decides what is
-//                                                         built first; ids not listed are built after, in tab order)
 //     other:   { ... },                                  act keys no tab holds yet, passed to the engine as they are
 //   }]
 // }
@@ -50,9 +48,8 @@ export function toAct(A) {
   for (const k of TOP) if (A[k] !== undefined) d[k] = A[k];
   for (const tab of ['place', 'light', 'people', 'camera', 'words']) for (const [k, v] of Object.entries(A[tab] || {})) if (k !== 'make') d[k] = v;
   Object.assign(d, A.other);
-  const all = Object.assign({}, ...MAKE_TABS.map(t => makeOf(A, t)));
-  const ids = [...(A.order || []).filter(id => id in all), ...Object.keys(all).filter(id => !(A.order || []).includes(id))];
-  if (ids.length) d.make = Object.fromEntries(ids.map(id => [id, all[id]]));
+  const make = Object.assign({}, ...MAKE_TABS.map(t => makeOf(A, t)));   // built in tab order (the bull film: same pixels as its own order)
+  if (Object.keys(make).length) d.make = make;
   return d;
 }
 
@@ -64,7 +61,6 @@ export function fromAct(d) {
     else if (k === 'make') for (const [id, m] of Object.entries(v)) { const t = KIND_TAB[m.kind] || 'things'; if (t === 'things' || t === 'effects') A[t][id] = m; else (A[t].make ||= {})[id] = m; }
     else (KEY_TAB[k] ? A[KEY_TAB[k]] : A.other)[k] = v;
   }
-  if (d.make) A.order = Object.keys(d.make);
   for (const k of Object.keys(A)) if (A[k] && typeof A[k] === 'object' && !Array.isArray(A[k]) && !Object.keys(A[k]).length) delete A[k];
   return A;
 }
