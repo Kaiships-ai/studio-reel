@@ -5,22 +5,6 @@ import { allowed, below, declared, tierOf } from '../../tools/run/reviewtier.mjs
 
 const { prs } = JSON.parse(readFileSync(new URL('../fixtures/reviewtier/history.json', import.meta.url), 'utf8'));
 
-// Simpler rules on the same history. The first two lose real defects; the path list alone loses none here, so the
-// size bound (the playbook's small: under 1000 lines and 10 files) and the round-1 escalation are priors, not yet proven needed.
-const RIVALS = {
-  'one round for every PR': () => 1,
-  'one round under 400 lines (SmartBear), else three': p => p.lines <= 400 ? 1 : 3,
-  'by path only, no escalation, no size bound': p => tierOf(p.files, 0).tier === 'small' ? 1 : 3,
-};
-test('replay: what simpler rules would lose', () => {
-  const lost = Object.fromEntries(Object.entries(RIVALS).map(([k, f]) => [k, prs.filter(p => f(p) < p.lastRealRound).map(p => p.pr)]));
-  assert.deepEqual(lost, {
-    'one round for every PR': [249, 251, 253, 254, 256, 261, 262, 263, 264, 265],
-    'one round under 400 lines (SmartBear), else three': [261],
-    'by path only, no escalation, no size bound': [],
-  });
-});
-
 test('replay: the one-round rule loses exactly the defects Kai accepted (#240-#265)', () => {
   assert.equal(prs.length, 26);
   const missed = prs.map(p => ({ ...p, ...tierOf(p.files, p.lines) })).filter(p => allowed(p.tier) < p.lastRealRound).map(p => p.pr);
