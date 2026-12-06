@@ -290,14 +290,14 @@ let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 // an exact frame far from anything played (play.js exact / prepare) shows the quick picture now and the exact one once its
 // memory is played, in slices with the page free between them
 // FC (engine/framecache.js): a frame drawn and kept already is blitted (about 0.5 ms), not drawn; a playing film draws the one not decoded yet
-let FC = null;
+let FC = null, cacheDirty = false;
 const cold = () => S.view === 'loading' && !!FC && FC.complete && FC.count() > F1;   // the film plays and scrubs from the kept frames while the engine is still being built
 const probeDraw = (f, s) => window.__probe?.draws.push({ f, s, e: performance.now(), fast: false, kept: true });   // the page's measuring script (verify studio-lib probe)
 function draw(f, fast = false) {
   if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
     if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; } }
   if (!reel) return false;
-  FC?.hide(); cacher.dirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
+  FC?.hide(); cacheDirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
   if (!fast && !reel.exact(f)) { fast = true; reel.prepare(f).then(ok => ok && fNow() === f && !S.playing && !S.dragging && draw(f)); }
   reel.frame(f, { fast }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast; return true; }
 // one draw per screen frame however many moves came in it; an exact request (fast = false) is never lowered to a fast one
@@ -455,7 +455,7 @@ async function apply(changes, label) {
   for (const c of changes) { const A = FJ.acts[c.act]; const E = { ...(A.camera.edit || {}) }; if (c.to) E[c.why] = c.to; else delete E[c.why]; if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit; }
   for (const act of new Set(changes.map(c => c.act))) swapCamera(act);
   const k = changes.find(c => keyAt(fNow()).why === c.why && keyAt(fNow()).act === c.act);
-  draw(fNow());
+  draw(fNow()); redrawKept();
   const ms = Math.round(performance.now() - tA), rec = { ms, label, at: fNow() }; window.__studio.edits.push(rec);
   S.saving = true; S.toast = { label, path: changes.length === 1 ? `acts[${changes[0].act}].camera.edit["${changes[0].why}"]` : `acts[${[...new Set(changes.map(c => c.act))].join(',')}].camera.edit × ${changes.length}`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
   try { for (const c of changes) { const r = await fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act: c.act, why: c.why, edit: c.to }) }).then(r => r.json()); if (r.error) throw new Error(r.error); rec.saveMs = r.ms; rec.tag = r.tag; }
@@ -544,7 +544,7 @@ async function external() {
   const acts = []; N.acts.forEach((A, i) => { if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) { if (A.camera?.edit) FJ.acts[i].camera.edit = A.camera.edit; else delete FJ.acts[i].camera.edit; acts.push(i); } });
   UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
   for (const a of acts) swapCamera(a);
-  draw(fNow()); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
+  draw(fNow()); redrawKept(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
 }
 if (Q.get('watch') !== '0') new EventSource(`/api/watch?film=${FILM}`).onmessage = () => external();
 
@@ -585,14 +585,16 @@ const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestId
   requestIdleCallback(filler); };
 // every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
 // the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds
+// edited frames are drawn again in the background (a straight pass; only the frames whose edit changed are kept again)
+const redrawKept = () => { if (cacher.idle) { cacher.idle = false; cacher.next = 0; requestIdleCallback(cacher); } };
 const await_ = p => p.catch(e => console.warn(e));
 const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 500); return; }
   if (document.hidden || S.playing || S.dragging || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
   // the frames are drawn straight from the first one, no other draw between: a jump or a place drawn elsewhere (a live draw, a
   // moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again
-  if (cacher.dirty) { cacher.next = 0; cacher.dirty = false; }
+  if (cacheDirty) { cacher.next = 0; cacheDirty = false; }
   const f = cacher.next ?? 0; window.__studio.cacheLeft = F1 + 1 - FC.count();
-  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); requestIdleCallback(thumbs); return; }
+  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; requestIdleCallback(thumbs); return; }
   if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
   if (!reel.has(f) || !reel.exact(f)) { window.__studio.cacheWhy = { f, has: reel.has(f), exact: reel.exact(f) }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
   if (FC.shown === -1) FC.freeze(reel.stage.renderer.domElement, reel.captions.canvas);
@@ -601,7 +603,7 @@ const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 
   setTimeout(() => requestIdleCallback(cacher), 3 * (performance.now() - t1)); };
 // moment pictures: drawn by the engine while nothing plays, one at a time, then the frame under the playhead again
 // (in idle time only: never while the film plays or the playhead is dragged; the picture goes into its card and its timeline block in place))
-const thumbs = () => { const i = MOM.findIndex(m => !m.thumb); if (i < 0) return; cacher.dirty = false;
+const thumbs = () => { const i = MOM.findIndex(m => !m.thumb); if (i < 0) return; cacheDirty = false;
   const M = MOM[i], f = Math.min(M.f1 - 1, M.f0 + Math.min(60, Math.floor((M.f1 - M.f0) / 2)));
   if (S.playing || S.dragging || !reel.has(f) || !reel.has(fNow())) { setTimeout(() => requestIdleCallback(thumbs), 1000); return; }
   const cv = document.createElement('canvas'); cv.width = 92; cv.height = 164;
