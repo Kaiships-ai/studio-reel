@@ -1119,5 +1119,7 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
   window.__ready = true;
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
   return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, fill, prepare, exact: f => { const s = at(f); return [s.cur, s.prev].every(A => !A || A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL); },
+    // rebuild(ks, now): the studio changed the cast or acting of acts ks in film.json (defs share its objects): drop those places, build `now` again
+    rebuild: async (ks, now) => { for (const k of ks) { if (acts[k]) { stage.scene.remove(acts[k].group); acts[k] = null; } building[k] = null; } if (now != null) await build(now); },
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }

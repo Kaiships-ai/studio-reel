@@ -5,6 +5,7 @@
 //   POST /api/words { film, size?, place?, text? }  film.json acts[0].words.captions (the Words tab); answers { ms, path, captions, tag }
 //   POST /api/world { film, act, kind, ... } a Place / Light / Effects edit of one act (studio/world.js applyWorld), written whole; answers { ms, tag }
 //   GET  /api/places                          the worlds and place modules the Place tab offers
+//   POST /api/people { film, ops }           ops [{ act, path: ['people','cast',who,'costume'] | ['things',id] ..., value }] (value null removes), written whole like /api/edit
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
 //   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
 //   GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs
@@ -44,6 +45,19 @@ function writeWords({ film, size, place, text }) {
     if (Object.keys(T).length) C.text = T; else delete C.text; }
   fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
   return { ms: +(performance.now() - t0).toFixed(1), path: 'acts[0].words.captions', captions: C, tag: tagOf(fs.statSync(file, { bigint: true })) };
+}
+
+// People and Things edits: acts[act].people.{cast,anim}.<who>... and acts[act].things.<id>..., one path per op
+function writePeople({ film, ops }) {
+  const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const { act, path: P, value } of ops) {
+    const A = F.acts[act]; if (!A) throw new Error(`no act ${act}`);
+    if (!((P[0] === 'people' && ['cast', 'anim'].includes(P[1]) && P.length >= 3) || (P[0] === 'things' && P.length >= 2)) || P.some(x => typeof x !== 'string' || /^(__proto__|constructor|prototype)$/.test(x))) throw new Error(`path not allowed: ${P.join('.')}`);
+    let o = A; for (const k of P.slice(0, -1)) o = o[k] ??= {};
+    if (value == null) delete o[P.at(-1)]; else o[P.at(-1)] = value;
+  }
+  fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
+  return { ms: +(performance.now() - t0).toFixed(1), ops: ops.length, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
 // the build of everything a frame is drawn from, but film.json (its camera edits change per frame, see engine/framecache.js):
@@ -111,6 +125,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/words' && req.method === 'POST') return json(res, 200, writeWords(await body(req)));
     if (u === '/api/world' && req.method === 'POST') return json(res, 200, writeWorld(await body(req)));
     if (u === '/api/places') return json(res, 200, places());
+    if (u === '/api/people' && req.method === 'POST') return json(res, 200, writePeople(await body(req)));
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
     serveFile(req, res, u);
   } catch (e) { json(res, 400, { error: String(e.message || e) }); }
