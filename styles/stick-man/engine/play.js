@@ -908,8 +908,10 @@ async function buildAct(R, X) {
   // play would, e.g. a grade an effect ramps on the shared post pass)
   const settle = f => { for (const [n, h] of Object.entries(fxo)) h.apply((k, d) => KT.at(n, k, f, d), f, fenv); };
   // the first frame to play (undrawn) before f for every effect's memory to be what a straight play leaves at f, or null
+  // another place joined the scene (boot builds from the playhead): an effect that reaches past its own place sees it too
+  const placed = () => { for (const h of Object.values(fxo)) h.placed?.(); };
   const exactFrom = f => { let a = null; for (const h of Object.values(fxo)) { const g = h.needs?.(f); if (g != null) a = a == null ? g : Math.min(a, g); } return a; };
-  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, exactFrom, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
+  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
     impact: f => KT.at('screen', 'impact', f, 0) || 0, shotMix: f => DIR ? DIR.mixAt(f) : camera.mixAt(shots, f) };
 }
 
@@ -1017,7 +1019,8 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
   const acts = defs.map(() => null), building = [];
   let chain = Promise.resolve();
   const build = k => building[k] ||= (chain = chain.then(async () => {
-    const A = await buildAct(defs[k], X); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); acts[k] = A; return A; }));
+    const A = await buildAct(defs[k], X); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); acts[k] = A;
+    for (const B of acts) if (B && B !== A) B.placed(); return A; }));
   const capG = cap.canvas.getContext('2d');
   // windows: act k is on screen from its `from`; a dissolve of n frames is centred on that frame
   const fr = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);

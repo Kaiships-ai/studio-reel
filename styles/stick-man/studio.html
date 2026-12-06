@@ -179,7 +179,7 @@ svg{display:block}
  .pop{left:8px!important;right:8px!important;width:auto}
 }
 /* the engine canvases in the frame (studio.html) */
-#canvases,#frameov{position:absolute;inset:0}#canvases canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov{pointer-events:auto}
+#canvases,#frameov{position:absolute;inset:0}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov{pointer-events:auto}
 .ch:disabled{cursor:default}
 </style>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
@@ -196,6 +196,19 @@ svg{display:block}
   <section class="tl" id="tl"></section>
 </div>
 <div id="layer"></div>
+<script>
+// the picture the engine drew of frame 0 the last time this film.json (its ETag) was open, shown at once while the engine
+// loads and builds (the module below); the engine's own canvas replaces it. A film.json changed since has another tag: no picture
+(async () => { try {
+  const film = new URLSearchParams(location.search).get('film') || 'films/bulls-allout';
+  const tag = (await fetch(`/${film}/film.json`, { method: 'HEAD', cache: 'no-cache' })).headers.get('ETag');
+  const hit = tag && await (await caches.open('studio-poster')).match(`/${film}/poster?tag=${encodeURIComponent(tag)}`);
+  if (!hit || document.querySelector('#canvases canvas')) return;
+  const img = new Image(); img.id = 'poster'; img.src = URL.createObjectURL(await hit.blob()); await img.decode();
+  if (document.querySelector('#canvases canvas')) return;
+  document.getElementById('canvases').appendChild(img); window.__poster = { ms: Math.round(performance.now()), tag };
+} catch { } })();
+</script>
 <script type="module">
 // The studio, laid out as its approved prototype (~/.claude/orchestrate/dream-studio/studio/proto): the real engine plays the
 // film from its film.json in the centre, the timeline and the moments come from the same file, the Camera tab writes
@@ -488,6 +501,14 @@ document.addEventListener('keydown', ev => {
 addEventListener('resize', () => renderLayer());
 
 // ---------- open ----------
+// frame 0 as drawn now, kept for the next open of this same film.json (the poster script above); other tags of this film dropped
+async function keepPoster() { try {
+  const gl = reel.stage.renderer.domElement, c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height;
+  const x = c.getContext('2d'); x.drawImage(gl, 0, 0); x.drawImage(reel.captions.canvas, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png')), cache = await caches.open('studio-poster'), key = `/${FILM}/poster?tag=${encodeURIComponent(FJR.headers.get('ETag'))}`;
+  for (const k of await cache.keys()) if (new URL(k.url).pathname === `/${FILM}/poster` && k.url !== new URL(key, location.href).href) await cache.delete(k);
+  await cache.put(key, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+} catch { } }
 render();
 const loadTick = setInterval(() => S.view === 'loading' && renderStage(), 250);
 const audioIn = fetch(`/${FILM}/vo/vo.wav`).then(r => r.arrayBuffer());   // the voice loads while the places are built
@@ -496,7 +517,8 @@ reel = window.__reel = await boot({ film: FILM, fj: FJ, at: 0, preview: true, wi
 const host = $('canvases'); host.appendChild(reel.stage.renderer.domElement); host.appendChild(reel.captions.canvas);
 for (const c of host.children) c.removeAttribute('style');
 clearInterval(loadTick); S.view = 'edit'; window.__studio.bootMs = Math.round(performance.now() - T0);
-render(); draw(0);
+document.getElementById('poster')?.remove();
+render(); draw(0); keepPoster();
 requestAnimationFrame(() => setTimeout(async () => {
   await loadAudio(); window.__studio.audioMs = Math.round(performance.now() - T0);
   await reel.buildAll(fNow()); window.__studio.builtMs = Math.round(performance.now() - T0);

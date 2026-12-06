@@ -600,6 +600,7 @@ export function faceRig(headW, opt = {}) {
           og.clearRect(0, 0, 512, 512); og.drawImage(cv, 0, 0);
           const inked = measure && new Uint8Array(512);
           if (measure) { const od = og.getImageData(0, 0, 512, 512).data; for (let i = 3; i < od.length; i += 4) if (od[i] > 32) inked[((i - 3) >> 2) & 511] = 1; }
+          else og.getImageData(0, 0, 1, 1);   // one pixel read back where a measure reads it all: the browser rasters this canvas as it does when measuring (the same pixels)
           g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 512, 512);
           if (sl[2] > 0.01) {
             g.save(); g.beginPath(); g.ellipse(256, 256, 0.462 * 512, 0.432 * 512, 0, 0, Math.PI * 2); g.clip();
