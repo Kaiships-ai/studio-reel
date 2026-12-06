@@ -28,6 +28,7 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
+import { loadFilm } from './filmjson.js';
 import { rng, filmRng, withRandom } from './rng.js';
 import { dressWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
@@ -949,10 +950,17 @@ export const needsCatalog = acts => acts.some(d => Object.values(d.cast || {}).s
 
 // catalog: what the kit's dresser puts a cast's costume on from (HOOKS.catalog, loadCatalog above), a function loaded only
 // when the film's cast needs it
-export async function boot({ film, width, height, catalog = null }) {
+// a film plays from its film.json when it has one (engine/filmjson.js), else from reel.js (+ reel2.js)
+async function reels(film) {
   const R1 = (await import(`/${film}/reel.js`)).default;
   let R2 = null;
   try { R2 = (await import(`/${film}/reel2.js`)).default; } catch (e) { if (e instanceof SyntaxError || !/fetch|module|404/i.test(String(e))) throw e; }
+  return { R1, R2 };
+}
+
+export async function boot({ film, width, height, catalog = null }) {
+  const FJ = await getJSON(`/${film}/film.json`);
+  const { R1, R2 } = FJ ? await loadFilm(FJ) : await reels(film);
   if (catalog && (typeof catalog !== 'function' || needsCatalog([R1, ...(R2?.acts || [])]))) HOOKS.catalog = await loadCatalog(catalog, filmRng(film).fork('catalog'));
   const words = (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
   if (!words) throw new Error(`no words.json in ${film}/vo or ${film}`);
@@ -981,7 +989,7 @@ export async function boot({ film, width, height, catalog = null }) {
   const X = { stage, words, fps, F0, F1, width, height, cap, glasses: R1.glasses, directDrift: R1.directDrift, travelWhoosh: R1.travelWhoosh }, bg0 = stage.scene.background;
   const defs = [{ ...R1, name: R1.name || 'lobby', show: R1.show || [{ from: R1.frames[0] }] }, ...(R2?.acts || [])];
   for (const am of R2?.amend || []) { const d = defs.find(x => x.name === am.act); d.shots = [...d.shots, ...(am.shots || [])]; d.beats = [...d.beats, ...(am.beats || [])]; }
-  autoShots(defs, await getJSON(`/${film}/storyboard.json`), words, fps, F1, [...R1.lines, ...(R2?.lines || [])]);
+  autoShots(defs, FJ ? FJ.storyboard : await getJSON(`/${film}/storyboard.json`), words, fps, F1, [...R1.lines, ...(R2?.lines || [])]);
   // each act's on-screen windows (auto-acting fills them): from each `show` to the next act's
   const fr0 = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);
   const starts = defs.flatMap((d, k) => d.show.map(w => [fr0(w.from), k])).sort((x, y) => x[0] - y[0]);
