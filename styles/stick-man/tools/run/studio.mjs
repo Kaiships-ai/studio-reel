@@ -1,0 +1,56 @@
+// The studio on this Mac: node styles/stick-man/tools/run/studio.mjs [films/<name>] [--port 5180] [--no-open]
+// serves the checkout, opens studio.html on the film in the browser, and is the only writer of the film's film.json.
+//   POST /api/edit { film, act, why, edit }  film.json acts[act].camera.edit[why] = edit (null removes it), written whole
+//                                            (tmp + rename); answers { ms, path, edit }
+//   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
+//   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
+const FILM = args.find(a => a.startsWith('films/')) || 'films/bulls-allout', PORT = Number(opt('--port') || 5180);
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.wav': 'audio/wav', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4', '.webm': 'video/webm' };
+
+const filmFile = film => { const f = path.join(ROOT, film, 'film.json'); if (!/^films\/[\w.-]+$/.test(film) || !fs.existsSync(f)) throw new Error(`no film.json in ${film}`); return f; };
+function writeEdit({ film, act, why, edit }) {
+  const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), A = F.acts[act];
+  if (!A?.camera?.direct?.some(r => r.why === why)) throw new Error(`act ${act} has no camera shot "${why}"`);
+  const E = { ...(A.camera.edit || {}) };
+  if (edit && Object.values(edit).some(v => v != null)) E[why] = Object.fromEntries(Object.entries(edit).filter(([, v]) => v != null)); else delete E[why];
+  if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit;
+  fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
+  return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.edit["${why}"]`, edit: E[why] ?? null };
+}
+
+let make = null;
+const maker = async () => (make ||= await import('./studiomake.mjs'));
+const body = req => new Promise((ok, no) => { let s = ''; req.on('data', d => s += d); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } }); });
+const json = (res, code, o) => res.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(o));
+
+function serveFile(req, res, u) {
+  const f = path.join(ROOT, u);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404).end(); return; }
+  const size = fs.statSync(f).size, type = MIME[path.extname(f)] || 'application/octet-stream', r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  const head = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': u.endsWith('film.json') ? 'no-store' : 'no-cache' };
+  if (!r) { res.writeHead(200, { ...head, 'Content-Length': size }); fs.createReadStream(f).pipe(res); return; }
+  const a = r[1] ? +r[1] : 0, b = r[2] ? +r[2] : size - 1;
+  res.writeHead(206, { ...head, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 }); fs.createReadStream(f, { start: a, end: b }).pipe(res);
+}
+
+const server = http.createServer(async (req, res) => {
+  const U = new URL(req.url, 'http://x'), u = decodeURIComponent(U.pathname);
+  try {
+    if (u === '/') { res.writeHead(302, { Location: `/styles/stick-man/studio.html?film=${FILM}` }).end(); return; }
+    if (u === '/api/edit' && req.method === 'POST') return json(res, 200, writeEdit(await body(req)));
+    if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
+    if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
+    serveFile(req, res, u);
+  } catch (e) { json(res, 400, { error: String(e.message || e) }); }
+});
+server.listen(PORT, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${PORT}/`;
+  console.log(`studio: ${url} (${FILM}, writes ${path.join(FILM, 'film.json')})`);
+  if (!args.includes('--no-open')) spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
+});
