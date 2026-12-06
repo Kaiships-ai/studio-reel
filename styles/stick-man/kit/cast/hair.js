@@ -336,5 +336,15 @@ function offered(style, patch) {
 }
 export function toonHair(style = 'side', col, patch) {   // patch: fields over the style's own (measures try a length with it); a draft style needs patch.draft: true
   offered(style, patch);
-  return Object.assign(() => hairDress(hairShape(style, patch), col), { hairStyle: style, part: 'toonHair', params: { style, col, patch } });
+  return Object.assign(() => hairDress(sharedShape(style, patch), col), { hairStyle: style, part: 'toonHair', params: { style, col, patch } });
+}
+// a style's shape built once per page and worn by every figure of that style (a film's 5 places dressed the same hair 5 times:
+// 5.1 s of the studio's 7.2 s open). Its geometries carry userData.cached like the part cache's (engine/figure/cache.js): a
+// figure copies one before it writes it (cast.js ownGeometry) and never disposes it
+const SHAPES = new Map();
+function sharedShape(style, patch) {
+  const key = style + JSON.stringify(patch ?? null);
+  let sh = SHAPES.get(key);
+  if (!sh) { sh = hairShape(style, patch); for (const p of [sh.scalp, ...sh.buns, ...sh.locks]) p.geo.userData.cached = p.hull.userData.cached = true; SHAPES.set(key, sh); }
+  return sh;
 }
