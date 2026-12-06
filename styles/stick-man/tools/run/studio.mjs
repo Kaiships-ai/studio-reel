@@ -3,6 +3,8 @@
 //   POST /api/edit { film, act, why, edit }  film.json acts[act].camera.edit[why] = edit (null removes it), written whole
 //                                            (tmp + rename); answers { ms, path, edit, tag (film.json's ETag) }
 //   POST /api/words { film, size?, place?, text? }  film.json acts[0].words.captions (the Words tab); answers { ms, path, captions, tag }
+//   POST /api/world { film, act, kind, ... } a Place / Light / Effects edit of one act (studio/world.js applyWorld), written whole; answers { ms, tag }
+//   GET  /api/places                          the worlds and place modules the Place tab offers
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
 //   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
 //   GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs
@@ -10,6 +12,7 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
+import { applyWorld } from '../../studio/world.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
@@ -52,6 +55,21 @@ function buildTag(film) {
   for (const d of ['styles/stick-man', 'kit', film]) walk(path.join(ROOT, d));
   h.update(String(fs.statSync(path.join(ROOT, 'node_modules/three/build/three.module.js'), { bigint: true }).mtimeNs)); return h.digest('hex').slice(0, 16);
 }
+function writeWorld(e) {
+  const t0 = performance.now(), file = filmFile(e.film), F = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (e.kind === 'place') { const P = places(), p = e.place || {};
+    if (p.world) { if (!P.worlds.includes(p.world)) throw new Error(`no world ${p.world}`); }
+    else { const m = P.places.find(x => x.id === p.id); if (!m) throw new Error(`no place ${p.id}`); e.place = { id: m.id, place: m.place }; } }
+  const act = applyWorld(F, e);
+  fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
+  return { ms: +(performance.now() - t0).toFixed(1), act, tag: tagOf(fs.statSync(file, { bigint: true })) };
+}
+// the Place tab's list: the worlds of kit/templates/worlds.js and the place modules of kit/sets/places/ (their exported PLACE)
+function places() {
+  const K = path.join(ROOT, 'styles/stick-man/kit'), W = fs.readFileSync(path.join(K, 'templates/worlds.js'), 'utf8');
+  const worlds = [...W.matchAll(/^  (\w+): \{ time:/gm)].map(m => m[1]), dir = path.join(K, 'sets/places');
+  return { worlds, places: fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => { const id = f.slice(0, -3), m = /export const PLACE = (\{.*\});/.exec(fs.readFileSync(path.join(dir, f), 'utf8')); return { id, name: m ? JSON.parse(m[1]).name : id, place: m ? JSON.parse(m[1]) : {} }; }) };
+}
 let make = null;
 const maker = async () => (make ||= await import('./studiomake.mjs'));
 const body = req => new Promise((ok, no) => { let s = ''; req.on('data', d => s += d); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } }); });
@@ -91,6 +109,8 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/lanes') return json(res, 200, live.lanes(ROOT, U.searchParams.get('film')));
     if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); if (!live.checkState(ROOT, film).green) throw new Error('Check is not green: run Check and fix the red rows first'); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
     if (u === '/api/words' && req.method === 'POST') return json(res, 200, writeWords(await body(req)));
+    if (u === '/api/world' && req.method === 'POST') return json(res, 200, writeWorld(await body(req)));
+    if (u === '/api/places') return json(res, 200, places());
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
     serveFile(req, res, u);
   } catch (e) { json(res, 400, { error: String(e.message || e) }); }

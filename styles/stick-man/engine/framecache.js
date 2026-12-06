@@ -10,11 +10,13 @@ const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-1', ne
 
 export async function frameCacheKey(film, fj) {
   const tag = (await (await fetch(`/api/tag?film=${encodeURIComponent(film)}`, { cache: 'no-cache' })).json()).tag;
-  const base = JSON.parse(JSON.stringify(fj)); for (const a of base.acts) if (a.camera) delete a.camera.edit;
+  const base = JSON.parse(JSON.stringify(fj)); for (const a of base.acts) { if (a.camera) delete a.camera.edit; for (const k of WORLD) delete a[k]; }   // each act's own signature (edSig) holds its camera edits and its place / light / effects
   return `${tag}-${await hex(JSON.stringify(base))}`;
 }
 // a frame's signature: the camera edits of every act whose window (+- 16 f for a dissolve) holds it
-export const edSig = (fj, f) => JSON.stringify(fj.acts.map(a => a.frames[0] - 16 <= f && f <= a.frames[1] + 16 ? a.camera?.edit || 0 : 0).concat([fj.acts[0]?.words?.captions || 0]));
+const WORLD = ['place', 'light', 'effects', 'lightBase', 'lightEdit'], wsigs = new WeakMap();
+const wsig = a => { let s = wsigs.get(a); if (!s) { const j = JSON.stringify(WORLD.map(k => a[k] ?? 0)); let h = 5381; for (let i = 0; i < j.length; i++) h = (h * 33 ^ j.charCodeAt(i)) >>> 0; wsigs.set(a, s = h.toString(36)); } return s; };
+export const edSig = (fj, f) => JSON.stringify(fj.acts.map(a => a.frames[0] - 16 <= f && f <= a.frames[1] + 16 ? [a.camera?.edit || 0, wsig(a)] : 0).concat([fj.acts[0]?.words?.captions || 0]));
 
 export async function openFrameCache({ film, key, fj, F1, host, w, h }) {
   const store = await caches.open(STORE);
