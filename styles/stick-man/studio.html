@@ -292,9 +292,10 @@ let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 // FC (engine/framecache.js): a frame drawn and kept already is blitted (about 0.5 ms), not drawn; a playing film draws the one not decoded yet
 let FC = null;
 const cold = () => S.view === 'loading' && !!FC && FC.count() > F1;   // the film plays and scrubs from the kept frames while the engine is still being built
+const probeDraw = (f, s) => window.__probe?.draws.push({ f, s, e: performance.now(), fast: false, kept: true });   // the page's measuring script (verify studio-lib probe)
 function draw(f, fast = false) {
-  if (FC && FC.has(f)) { if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; return true; }
-    if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; }); return true; } }
+  if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
+    if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; } }
   if (!reel) return false;
   FC?.hide(); if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
   if (!fast && !reel.exact(f)) { fast = true; reel.prepare(f).then(ok => ok && fNow() === f && !S.playing && !S.dragging && draw(f)); }
@@ -531,6 +532,21 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') { S.pop = null; S.dlg = null; renderLayer(); }
 });
 addEventListener('resize', () => renderLayer());
+
+// ---------- film.json written by anyone else (an agent, another tab): seen in a few ms (tools/run/studio.mjs /api/watch) ----------
+// only camera edits changed: the acts' cameras are swapped in place and the frame redrawn; anything else: the page reloads
+const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
+const stripEd = o => { const c = structuredClone(o); for (const a of c.acts) if (a.camera) delete a.camera.edit; return c; };
+async function external() {
+  const t0 = performance.now(), N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json();
+  if (canon(N) === canon(FJ)) return;   // the studio's own write
+  if (!reel || canon(stripEd(N)) !== canon(stripEd(FJ))) { location.reload(); return; }
+  const acts = []; N.acts.forEach((A, i) => { if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) { if (A.camera?.edit) FJ.acts[i].camera.edit = A.camera.edit; else delete FJ.acts[i].camera.edit; acts.push(i); } });
+  UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
+  for (const a of acts) swapCamera(a);
+  draw(fNow()); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
+}
+if (Q.get('watch') !== '0') new EventSource(`/api/watch?film=${FILM}`).onmessage = () => external();
 
 // ---------- open ----------
 // frame 0 as drawn now, kept for the next open of this same film.json (the poster script above); other tags of this film dropped

@@ -45,6 +45,9 @@ export async function launch(dir, { video } = {}) {
     ...(video ? { recordVideo: { dir: video, size: { width: 1440, height: 900 } } } : {}) });
 }
 export const tmpProfile = () => fs.mkdtempSync(path.join(os.tmpdir(), 'studio-verify-'));
+// the browser profile that keeps the studio's frame cache (Cache Storage, engine/framecache.js) between runs: scrub and play measure
+// a studio whose frames are kept; the first run after a change to the studio's code builds them again (minutes), later runs reuse them
+export const cachedProfile = () => { const d = path.join(ROOT, 'films/verify-evidence/.studio-profile'); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // in every page: rAF batches, long tasks, pointer moves, reel.frame calls (copied from measure.mjs probe, fps box dropped)
 export function probe() {
@@ -80,7 +83,7 @@ export const pct = (a, q) => { if (!a.length) return null; const s = [...a].sort
 
 // open a studio tab and wait until the engine canvas is composited (OPENWAIT of measure.mjs); returns the times
 export const OPENWAIT = () => new Promise(ok => { const t = () => { const c = document.querySelector('#canvases canvas'); if (c && window.__studio?.bootMs != null) requestAnimationFrame(() => requestAnimationFrame(() => ok({ first: performance.now(), boot: window.__studio.bootMs, poster: window.__poster?.ms ?? null }))); else setTimeout(t, 5); }; t(); });
-export async function ready(ctx, port, { settled = false, film = FILM } = {}) {
+export async function ready(ctx, port, { settled = false, film = FILM, cached = false } = {}) {
   const p = await page(ctx); await p.goto(url(port, film));
   await p.waitForFunction(() => window.__studio?.playingMs != null && window.__reel, null, { timeout: 120000 });
   if (settled) { await pausePlay(p); await p.waitForFunction(() => window.__studio.filledMs != null || !window.__reel.fill, null, { timeout: 400000 }); }   // the idle fill runs once the studio is paused

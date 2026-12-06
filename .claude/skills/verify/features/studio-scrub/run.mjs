@@ -1,12 +1,12 @@
 // studio-scrub: drag the playhead back and forth over the whole film for 10 s, then jump to 8 frames and compare each with golden/ at 0 px.
 //   node .claude/skills/verify/features/studio-scrub/run.mjs [--port N] [--out <dir>] [--secs 10] [--record-current] [--make-golden]
 import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
-import { args, server, launch, tmpProfile, ready, pausePlay, trackBox, evidenceDir, judge, report, traceStart, tasksOver, pct, makeGolden, jumpTo, goldenPng, filmSecs, GOLDEN_FRAMES } from '../../studio-lib.mjs';
+import { args, server, launch, cachedProfile, ready, pausePlay, trackBox, evidenceDir, judge, report, traceStart, tasksOver, pct, makeGolden, jumpTo, goldenPng, filmSecs, GOLDEN_FRAMES } from '../../studio-lib.mjs';
 const A = args(), here = path.dirname(fileURLToPath(import.meta.url)), budgetFile = path.join(here, 'budget.json');
 const out = evidenceDir('studio-scrub', A.out), srv = await server(A.port); let rc = 1;
 try {
-  const dir = tmpProfile(), ctx = await launch(dir), p = await ready(ctx, srv.port, { settled: true }); await pausePlay(p); await p.waitForTimeout(3000);
-  if (A.has('--make-golden')) { await makeGolden(p, 'studio-scrub', GOLDEN_FRAMES); console.log('golden written'); await ctx.close(); fs.rmSync(dir, { recursive: true, force: true }); srv.stop(); process.exit(0); }
+  const dir = cachedProfile(), ctx = await launch(dir), p = await ready(ctx, srv.port, { settled: true, cached: true }); await pausePlay(p); await p.waitForTimeout(3000);
+  if (A.has('--make-golden')) { await makeGolden(p, 'studio-scrub', GOLDEN_FRAMES); console.log('golden written'); await ctx.close();  srv.stop(); process.exit(0); }
   const secs = A.secs || 10, box = await trackBox(p), stop = await traceStart(ctx, p, path.join(out, 'drag.trace.json'));
   await p.evaluate(() => { window.__probe.mark = performance.now(); performance.mark('drag-start'); });
   await p.mouse.move(box.x + box.w * 0.1, box.y); await p.mouse.down();
@@ -21,7 +21,7 @@ try {
   const T = tasksOver(await stop(), 'drag-start', 'drag-end', 16);
   // jump to each golden frame like a user and compare the picture the studio shows with golden/ at 0 px
   const dur = await filmSecs(p), px = {}; for (const f of GOLDEN_FRAMES) { const at = await jumpTo(p, f, dur); const r = await p.evaluate(async png => window.__diffPx(png), goldenPng('studio-scrub', f)); px[f] = at === f ? r.px : `shown f${at}`; }
-  await p.screenshot({ path: path.join(out, 'last-jump.png') }); await ctx.close(); fs.rmSync(dir, { recursive: true, force: true });
+  await p.screenshot({ path: path.join(out, 'last-jump.png') }); await ctx.close(); 
   const diffTotal = Object.values(px).reduce((a, v) => a + (typeof v === 'number' ? (v < 0 ? 1e9 : v) : 1e9), 0);
   const measured = { move_to_frame_p95_ms: pct(D.lat, 95), tasks_over_16ms: T.tasks.length, release_frame_exact: D.exactAfterRelease ? 1 : 0, golden_px_diff_total: diffTotal, move_to_frame_p50_ms: pct(D.lat, 50), longest_task_ms: Math.max(0, ...T.tasks), moves: D.moves, draw_p95_ms: pct(D.drawMs, 95) };
   fs.writeFileSync(path.join(out, 'runs.json'), JSON.stringify({ measured, golden_px: px, tasksOver16: T, afterRelease: D.afterUp }, null, 1));

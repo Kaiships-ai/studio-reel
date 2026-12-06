@@ -2,13 +2,13 @@
 // the frames drawn during play at the golden positions are compared with golden/ at 0 px.
 //   node .claude/skills/verify/features/studio-play/run.mjs [--port N] [--out <dir>] [--secs 67] [--record-current] [--make-golden]
 import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
-import { args, server, launch, tmpProfile, ready, pausePlay, trackBox, evidenceDir, judge, report, traceStart, pct, makeGolden, goldenPng, filmSecs, FPS } from '../../studio-lib.mjs';
+import { args, server, launch, cachedProfile, ready, pausePlay, trackBox, evidenceDir, judge, report, traceStart, pct, makeGolden, goldenPng, filmSecs, FPS } from '../../studio-lib.mjs';
 const PLAY_GOLDEN = [300, 900, 1430, 1900];   // 4 of the 8 perf-round frames: keeps golden/ small
 const A = args(), here = path.dirname(fileURLToPath(import.meta.url)), budgetFile = path.join(here, 'budget.json');
 const out = evidenceDir('studio-play', A.out), srv = await server(A.port); let rc = 1;
 try {
-  const dir = tmpProfile(), ctx = await launch(dir), p = await ready(ctx, srv.port, { settled: true }); await pausePlay(p); await p.waitForTimeout(3000);
-  if (A.has('--make-golden')) { await makeGolden(p, 'studio-play', PLAY_GOLDEN); console.log('golden written'); await ctx.close(); fs.rmSync(dir, { recursive: true, force: true }); srv.stop(); process.exit(0); }
+  const dir = cachedProfile(), ctx = await launch(dir), p = await ready(ctx, srv.port, { settled: true, cached: true }); await pausePlay(p); await p.waitForTimeout(3000);
+  if (A.has('--make-golden')) { await makeGolden(p, 'studio-play', PLAY_GOLDEN); console.log('golden written'); await ctx.close();  srv.stop(); process.exit(0); }
   const dur = await filmSecs(p), secs = A.secs || dur, box = await trackBox(p);
   await p.mouse.click(box.x + 1, box.y); await p.waitForTimeout(500);   // back to 0
   const stop = await traceStart(ctx, p, path.join(out, 'play.trace.json'));
@@ -21,7 +21,7 @@ try {
   const T = await stop(); await p.screenshot({ path: path.join(out, 'end.png') });
   // the golden frames the studio drew during play, each compared with its golden PNG
   const px = {}; for (const f of PLAY_GOLDEN) { const r = await p.evaluate(async ([png, f]) => { const c = window.__probe.captured[f]; return c ? { fast: c.fast, ...(await window.__diffPx(png, c.px)) } : null; }, [goldenPng('studio-play', f), f]); px[f] = r ? `${r.px} px${r.fast ? ' (fast frame)' : ''}` : 'not drawn'; if (r) px[f] = r.px, px[`f${f}_fast`] = r.fast; }
-  await ctx.close(); fs.rmSync(dir, { recursive: true, force: true });
+  await ctx.close(); 
   // drift in frames: the frame the audio clock is in (floor(heard*30)) minus the frame on screen; 0 = the picture shows the frame the audio is at
   const drift = R.drift.map(d => Math.floor(d.heard * FPS) - d.shownF), dropped = R.expected - R.uniq;
   const golden = Object.entries(px).filter(([k]) => !k.endsWith('_fast')).map(([, v]) => v), goldenFail = golden.reduce((a, v) => a + (typeof v === 'number' ? v : 1e9), 0);

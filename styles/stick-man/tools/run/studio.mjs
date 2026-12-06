@@ -3,6 +3,7 @@
 //   POST /api/edit { film, act, why, edit }  film.json acts[act].camera.edit[why] = edit (null removes it), written whole
 //                                            (tmp + rename); answers { ms, path, edit, tag (film.json's ETag) }
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
+//   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
 //   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
@@ -58,6 +59,11 @@ const server = http.createServer(async (req, res) => {
   const U = new URL(req.url, 'http://x'), u = decodeURIComponent(U.pathname);
   try {
     if (u === '/') { res.writeHead(302, { Location: `/styles/stick-man/studio.html?film=${FILM}` }).end(); return; }
+    if (u === '/api/watch') {   // server-sent events: a message each time the film's film.json is written (by this server, an agent, anyone)
+      const film = U.searchParams.get('film'); filmFile(film);
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' }); res.write(': watching\n\n');
+      const w = fs.watch(path.join(ROOT, film), (ev, name) => { if (name === 'film.json') res.write(`data: ${Date.now()}\n\n`); }); req.on('close', () => w.close()); return;
+    }
     if (u === '/api/tag') { const film = U.searchParams.get('film'); filmFile(film); return json(res, 200, { tag: buildTag(film) }); }
     if (u === '/api/edit' && req.method === 'POST') return json(res, 200, writeEdit(await body(req)));
     if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
