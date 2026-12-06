@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXIT, guardFixes, judge } from '../../tools/run/ciwait.mjs';
+import { EXIT, guardFixes, judge, remoteSha, stale } from '../../tools/run/ciwait.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REQ = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main;
@@ -173,4 +173,67 @@ test('control: a heavy leg red whose log fetch fails, or whose log has no fix li
     assert.equal(r.status, EXIT.RED, r.stdout + r.stderr);
     assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed[^\n]*\(PR #260/);
   }
+});
+
+test('CLI: while GitHub still shows the previous head, --sha makes it wait (PENDING) instead of judging the old head', () => {
+  const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+  const r = cli(fx, '--timeout', '0.02', '--sha', 'cccccccc33');
+  assert.equal(r.status, EXIT.TIMEOUT, r.stdout + r.stderr);
+  assert.match(r.stdout, /waiting for GitHub to show it/);
+  assert.equal(cli(fx, '--timeout', '1', '--sha', SHA).status, EXIT.GREEN, 'the shown head is the pushed one: judged as usual');
+});
+
+test('CLI: a stale head with --slice returns PENDING, not a verdict on the old head', () => {
+  const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+  const r = cli(fx, '--slice', '0.5', '--sha', 'cccccccc33');
+  assert.equal(r.status, EXIT.PENDING, r.stdout + r.stderr);
+  assert.match(r.stdout, /^STOP PENDING: PR head is 11877bb8, pushed cccccccc/);
+});
+
+const NEW = 'b'.repeat(40);
+const fakeGit = (dir, out, code = 0) => { const f = join(dir, 'git.mjs'); writeFileSync(f, `process.stdout.write(${JSON.stringify(out)}); process.exit(${code});`); return f; };
+
+test('remoteSha: reads the branch from the remote, wherever it runs; null when it cannot', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ciwait-'));
+  assert.equal(remoteSha('o/r', 'feat', fakeGit(dir, `${NEW}\trefs/heads/feat\n`)), NEW);
+  assert.equal(remoteSha('o/r', 'feat', fakeGit(dir, '')), null, 'no such branch');
+  assert.equal(remoteSha('o/r', 'feat', fakeGit(dir, 'x', 128)), null, 'git failed');
+});
+
+test('stale: only a different sha is stale; a short sha matches by prefix', () => {
+  assert.equal(stale(SHA, null), false);
+  assert.equal(stale(NEW, NEW.slice(0, 7)), false);
+  assert.equal(stale(SHA, NEW), true);
+});
+
+const green = () => served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+const withGit = (fx, out, ...args) => { const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), f = join(dir, 'fx.json'); writeFileSync(f, JSON.stringify(fx));
+  return spawnSync(process.execPath, [join(ROOT, 'tools/run/ciwait.mjs'), '260', '--every', '0.2', ...args], { encoding: 'utf8', timeout: 20000,
+    env: { ...process.env, CIWAIT_GH: join(ROOT, 'test/fixtures/ciwait/fake-gh.mjs'), CIWAIT_FIXTURE: f, CIWAIT_GIT: fakeGit(dir, out), TMPDIR: dir } }); };
+
+test('CLI: the remote has a newer head than the PR shows: waits (off any branch), never judges the old head', () => {
+  const r = withGit(green(), `${NEW}\trefs/heads/x\n`, '--slice', '0.5');
+  assert.equal(r.status, EXIT.PENDING, r.stdout + r.stderr);
+  assert.match(r.stdout, /PR head is 11877bb8, pushed bbbbbbbb/);
+});
+
+test('CLI: the remote head equals the PR head (a local ref could be older): judged, GREEN', () => {
+  assert.equal(withGit(green(), `${SHA.padEnd(40, '0')}\trefs/heads/x\n`).status, EXIT.GREEN);
+});
+
+test('CLI: the remote cannot be read: warns and judges the PR head, no hang', () => {
+  const r = withGit(green(), '');
+  assert.equal(r.status, EXIT.GREEN, r.stdout + r.stderr);
+  assert.match(r.stderr, /warning: cannot read/);
+});
+
+test('CLI: a closed or conflicting PR stops CLOSED or CONFLICT even when the head looks stale', () => {
+  const closed = { ...green(), 'pr view': pr({ state: 'MERGED' }) }, conflict = { ...green(), 'pr view': pr({ mergeable: 'CONFLICTING' }) };
+  assert.equal(withGit(closed, `${NEW}\trefs/heads/x\n`).status, EXIT.CLOSED);
+  assert.equal(withGit(conflict, `${NEW}\trefs/heads/x\n`).status, EXIT.CONFLICT);
+});
+
+test('--sha: lowercased, at least 7 hex chars, else exit 64', () => {
+  for (const bad of ['abc', 'zzzzzzzz']) assert.equal(cli(green(), '--sha', bad).status, 64, bad);
+  assert.equal(cli(green(), '--sha', SHA.toUpperCase(), '--timeout', '1').status, EXIT.GREEN);
 });

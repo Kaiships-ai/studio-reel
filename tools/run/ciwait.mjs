@@ -89,8 +89,16 @@ function logOf(repo, id, bin = process.env.CIWAIT_GH) {
   return r.status === 0 ? r.stdout : '';
 }
 
+export function remoteSha(repo, branch, bin = process.env.CIWAIT_GIT) {
+  const [cmd, pre] = bin ? [process.execPath, [bin]] : ['git', []];
+  const r = spawnSync(cmd, [...pre, 'ls-remote', `https://github.com/${repo}.git`, `refs/heads/${branch}`], { encoding: 'utf8', timeout: CALL_MS });
+  return r.status === 0 && /^[0-9a-f]{40}\t/.test(r.stdout) ? r.stdout.slice(0, 40) : null;
+}
+
+export const stale = (shown, want) => !!want && !want.startsWith(shown) && !shown.startsWith(want);
+
 export function snapshot(repo, n, call = gh) {
-  const pr = call(['pr', 'view', String(n), '--repo', repo, '--json', 'state,headRefOid,baseRefName,mergeable']);
+  const pr = call(['pr', 'view', String(n), '--repo', repo, '--json', 'state,headRefOid,headRefName,baseRefName,mergeable']);
   const sha = pr.headRefOid;
   return {
     pr,
@@ -103,9 +111,9 @@ export function snapshot(repo, n, call = gh) {
 async function main() {
   const { values: o, positionals: [n] } = parseArgs({ allowPositionals: true, options: {
     timeout: { type: 'string', default: '25' }, slice: { type: 'string' }, grace: { type: 'string', default: '3' }, every: { type: 'string', default: '20' },
-    repo: { type: 'string', default: process.env.CIWAIT_REPO || 'Kaiships-ai/studio-reel' }, json: { type: 'boolean', default: false } } });
+    repo: { type: 'string', default: process.env.CIWAIT_REPO || 'Kaiships-ai/studio-reel' }, json: { type: 'boolean', default: false }, sha: { type: 'string' } } });
   const bad = ['timeout', 'grace', 'every', 'slice'].filter(k => o[k] !== undefined && !(Number.isFinite(+o[k]) && +o[k] > 0));
-  if (!/^\d+$/.test(n || '') || bad.length) { console.error('usage: node tools/run/ciwait.mjs <pr> [--slice min] [--timeout min] [--grace min] [--every s] [--repo owner/name] [--json]'); process.exit(64); }
+  if (!/^\d+$/.test(n || '') || bad.length || (o.sha !== undefined && !/^[0-9a-f]{7,40}$/.test(o.sha = o.sha.toLowerCase()))) { console.error('usage: node tools/run/ciwait.mjs <pr> [--slice min] [--timeout min] [--grace min] [--every s] [--repo owner/name] [--sha <pushed head>] [--json]'); process.exit(64); }
   const t0 = Date.now(), graceMs = +o.grace * 60000, sliceEnd = o.slice ? t0 + +o.slice * 60000 : Infinity;
   let deadline = t0 + +o.timeout * 60000;
   // The first call for a head sha starts the clock; a call resumed within RESUME_MS of the last poll (--slice) keeps
@@ -124,17 +132,21 @@ async function main() {
     console.log(o.json ? JSON.stringify(out) : `STOP ${reason}: ${why} (PR #${n}, waited ${min(Date.now() - t0)})`);
     process.exit(EXIT[reason]);
   };
-  let errors = 0, sha = null, since = t0, said = '', required = null;
+  let errors = 0, warned = false, sha = null, since = t0, said = '', required = null;
   for (;;) {
     try {
       const snap = snapshot(o.repo, n);
       required ??= requiredFor(o.repo, snap.pr.baseRefName);
+      const over = snap.pr.state !== 'OPEN' || snap.pr.mergeable === 'CONFLICTING';
+      const want = over ? null : o.sha || remoteSha(o.repo, snap.pr.headRefName);
+      if (!over && !want && !warned) { warned = true; console.error(`warning: cannot read ${snap.pr.headRefName} on GitHub: judging the PR head ${snap.pr.headRefOid.slice(0, 8)} as shown`); }
       if (snap.pr.headRefOid !== sha) {
         if (sha) console.error(`new head ${snap.pr.headRefOid.slice(0, 8)}: waiting again`);
         sha = snap.pr.headRefOid; since = firstSeen(sha); deadline = since + +o.timeout * 60000;
       }
       errors = 0; touch();
-      const v = judge(snap, required.required, { now: Date.now(), since, graceMs });
+      const v = stale(snap.pr.headRefOid, want) ? { stop: null, why: `PR head is ${snap.pr.headRefOid.slice(0, 8)}, pushed ${want.slice(0, 8)}: waiting for GitHub to show it` }
+        : judge(snap, required.required, { now: Date.now(), since, graceMs });
       if (v.stop === 'RED') {
         const fixes = [...checksOf(snap)].filter(([name, c]) => c.state === 'fail' && /^heavy/.test(name) && c.id).flatMap(([, c]) => guardFixes(logOf(o.repo, c.id)));
         if (fixes.length) v.why += `\n${fixes.join('\n')}`;
