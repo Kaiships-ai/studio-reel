@@ -1019,7 +1019,9 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
   const acts = defs.map(() => null), building = [];
   let chain = Promise.resolve();
   const build = k => building[k] ||= (chain = chain.then(async () => {
-    const A = await buildAct(defs[k], X); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); acts[k] = A;
+    // a live preview builds each place with Math.random drawing from the film's own stream for that place (engine/rng.js), so
+    // the random detail is the same in every session whatever order the places are built in (the studio's kept frames, studio-frames)
+    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X)) : buildAct(defs[k], X)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); acts[k] = A;
     for (const B of acts) if (B && B !== A) B.placed(); return A; }));
   const capG = cap.canvas.getContext('2d');
   // windows: act k is on screen from its `from`; a dissolve of n frames is centred on that frame
