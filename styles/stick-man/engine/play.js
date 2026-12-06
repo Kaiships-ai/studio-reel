@@ -996,7 +996,7 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
     stage.render = (o = {}) => { if (!lights) { lights = frameLights(stage.scene); for (const l of listLights(stage.scene)) console.warn(`[kit] ablate ${l}`); }
       const u = ablate(stage, ABL, o.grade, lights); try { return r0({ ...o, grade: u.grade }); } finally { u.undo(); } }; }
   try { await document.fonts.load('900 100px InterReel'); } catch { /* falls back to the system sans */ }
-  const cap = createCaptions({ words, lines: [...R1.lines, ...(R2?.lines || [])], fps, width, height, mode: R1.captions?.mode });
+  const cap = createCaptions({ words, lines: [...R1.lines, ...(R2?.lines || [])], fps, width, height, mode: R1.captions?.mode, style: R1.captions });
   // ?sil=1 (the silhouette test, P1 A1 r1): every figure flat black on white, nothing else drawn, no post and no captions, so a
   // viewer names each person's role from its shape alone (body, height, hat, garment). A diagnostic: no film sets it
   if (new URLSearchParams(globalThis.location?.search || '').get('sil') === '1') { const ink = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide }), white = new THREE.Color(1, 1, 1);

@@ -2,6 +2,7 @@
 // serves the checkout, opens studio.html on the film in the browser, and is the only writer of the film's film.json.
 //   POST /api/edit { film, act, why, edit }  film.json acts[act].camera.edit[why] = edit (null removes it), written whole
 //                                            (tmp + rename); answers { ms, path, edit, tag (film.json's ETag) }
+//   POST /api/words { film, size?, place?, text? }  film.json acts[0].words.captions (the Words tab); answers { ms, path, captions, tag }
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
 //   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
 //   GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs
@@ -27,6 +28,19 @@ function writeEdit({ film, act, why, edit }) {
   if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit;
   live.writeFilm(ROOT, film, F, `camera edit: act ${act} "${why}"`);
   return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.edit["${why}"]`, edit: E[why] ?? null, tag: tagOf(fs.statSync(file, { bigint: true })) };
+}
+
+// the Words tab: film.json acts[0].words.captions (size, place) and its text overrides { '<line>:<i>': 'text' }; null removes a key
+const SIZES = ['S', 'M', 'L'], PLACES = ['center', 'bottom'];
+function writeWords({ film, size, place, text }) {
+  const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), W = (F.acts[0].words ||= {}), C = (W.captions ||= {});
+  if (size !== undefined) { if (size !== null && !SIZES.includes(size)) throw new Error(`size ${size}`); if (size === null || size === 'M') delete C.size; else C.size = size; }
+  if (place !== undefined) { if (place !== null && !PLACES.includes(place)) throw new Error(`place ${place}`); if (place === null || place === 'center') delete C.place; else C.place = place; }
+  if (text !== undefined) { const T = { ...(C.text || {}) };
+    for (const [k, v] of Object.entries(text || {})) { if (!/^L\d+:\d+$/.test(k)) throw new Error(`word ${k}`); if (v == null || v === '') delete T[k]; else T[k] = String(v).slice(0, 40); }
+    if (Object.keys(T).length) C.text = T; else delete C.text; }
+  fs.writeFileSync(file + '.tmp', JSON.stringify(F) + '\n'); fs.renameSync(file + '.tmp', file);
+  return { ms: +(performance.now() - t0).toFixed(1), path: 'acts[0].words.captions', captions: C, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
 // the build of everything a frame is drawn from, but film.json (its camera edits change per frame, see engine/framecache.js):
@@ -76,6 +90,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/feedback' && req.method === 'POST') { const b = await body(req); return json(res, 200, live.feedback(ROOT, b.film, b)); }
     if (u === '/api/lanes') return json(res, 200, live.lanes(ROOT, U.searchParams.get('film')));
     if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); if (!live.checkState(ROOT, film).green) throw new Error('Check is not green: run Check and fix the red rows first'); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
+    if (u === '/api/words' && req.method === 'POST') return json(res, 200, writeWords(await body(req)));
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
     serveFile(req, res, u);
   } catch (e) { json(res, 400, { error: String(e.message || e) }); }

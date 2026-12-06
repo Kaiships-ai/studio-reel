@@ -11,12 +11,12 @@ const clean = w => w.replace(/^["“]+|["”]+$/g, '');
 // mode 'word' (reel `captions: { mode: 'word' }`): one content word a caption, the small words before it ride with it
 // ("a canyon", "on the job.", "in May."), the rail reference's rhythm: 2.67 captions a second, ~1.25 words each
 const FUNC = new Set('a an the to of in on at by for with from into over his her my your their its our and but or as'.split(' '));
-export function chunkWords(words, lines, mode = 'chunk') {
+export function chunkWords(words, lines, mode = 'chunk', text = {}) {
   const out = [];
   for (const id of lines) {
     const ws = words.filter(w => w.line === id).sort((a, b) => a.i - b.i);
     let cur = [];
-    const flush = () => { if (cur.length) out.push({ line: id, words: cur, text: cur.map(w => clean(w.word)).join(' '), t0: cur[0].t0, t1: cur[cur.length - 1].t1 }); cur = []; };
+    const flush = () => { if (cur.length) out.push({ line: id, words: cur, text: cur.map(w => text[`${w.line}:${w.i}`] ?? clean(w.word)).join(' '), t0: cur[0].t0, t1: cur[cur.length - 1].t1 }); cur = []; };
     ws.forEach((w, k) => {
       cur.push(w);
       const nx = ws[k + 1], chars = cur.map(x => clean(x.word)).join(' ').length;
@@ -28,10 +28,21 @@ export function chunkWords(words, lines, mode = 'chunk') {
   return out;
 }
 
-export function createCaptions({ words, lines, fps, width, height, font = 'InterReel', mode = 'chunk' }) {
-  const chunks = chunkWords(words, lines, mode);
+// film.json acts[0].words.captions = { mode, size?, place?, text? } (the studio's Words tab writes them; the voice and the words.json timing never change)
+//   size  'S' | 'M' | 'L'        the caption's size, M the measured reference
+//   place 'center' | 'bottom'    where the caption sits ('center' is the reference's 70 % of the height)
+//   text  { '<line>:<i>': 'caption text' }  a word shown as other text; the voice still says the original word
+export const CAP_SIZE = { S: 0.8, M: 1, L: 1.25 }, CAP_PLACE = { center: 0.70, bottom: 0.84 };
+export function createCaptions({ words, lines, fps, width, height, font = 'InterReel', mode = 'chunk', style = {} }) {
+  let chunks = [], sizeK = 1, py = CAP_PLACE.center;
   // a chunk stays up until the next one starts, unless the voice pauses for more than 0.6 s
-  chunks.forEach((c, i) => { const nx = chunks[i + 1]; c.until = nx && nx.t0 - c.t1 < 0.6 ? nx.t0 : c.t1 + 0.35; });
+  function set(st = {}) {
+    sizeK = CAP_SIZE[st.size] ?? 1; py = CAP_PLACE[st.place] ?? CAP_PLACE.center;
+    chunks = chunkWords(words, lines, mode, st.text || {});
+    chunks.forEach((c, i) => { const nx = chunks[i + 1]; c.until = nx && nx.t0 - c.t1 < 0.6 ? nx.t0 : c.t1 + 0.35; });
+    return chunks;
+  }
+  set(style);
   const cv = document.createElement('canvas'); cv.width = width; cv.height = height; cv.id = 'captions';
   const g = cv.getContext('2d'), k = width / 1080;
   const chunkAt = f => { const t = f / fps; for (const c of chunks) if (t >= c.t0 && t < c.until) return c; return null; };
@@ -41,10 +52,10 @@ export function createCaptions({ words, lines, fps, width, height, font = 'Inter
     const pop = 1;                                                     // the reference cuts in at final size (no pop)
     // measured on the reference frames (GATES.md "Look gates"): ascender height 54 px at 1920 tall, a ~6 px black
     // stroke outside the glyph, a hard drop shadow down-right; bold, not black weight; centre at 70 % of the height
-    let size = CAP.size * k;
+    let size = CAP.size * sizeK * k;
     g.font = `${CAP.weight} ${size}px ${font}`; g.letterSpacing = `${CAP.track * k}px`;
     const w = g.measureText(c.text).width; if (w > 940 * k) { size *= 940 * k / w; g.font = `${CAP.weight} ${size}px ${font}`; }
-    g.save(); g.translate(width / 2, height * 0.70); g.scale(pop, pop);
+    g.save(); g.translate(width / 2, height * py); g.scale(pop, pop);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.miterLimit = 2;
     g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 1.5 * k; g.shadowOffsetX = 3 * k; g.shadowOffsetY = 5 * k;
     g.lineWidth = 2 * CAP.stroke * k; g.strokeStyle = '#000'; g.strokeText(c.text, 0, 0);
@@ -55,10 +66,10 @@ export function createCaptions({ words, lines, fps, width, height, font = 'Inter
   // the caption on frame f as a box in shares of the frame (its glyphs, stroke and shadow), or null
   function boxAt(f) {
     const c = chunkAt(f); if (!c) return null;
-    g.save(); let size = CAP.size * k; g.font = `${CAP.weight} ${size}px ${font}`; g.letterSpacing = `${CAP.track * k}px`;
+    g.save(); let size = CAP.size * sizeK * k; g.font = `${CAP.weight} ${size}px ${font}`; g.letterSpacing = `${CAP.track * k}px`;
     let w = g.measureText(c.text).width; if (w > 940 * k) { size *= 940 * k / w; w = 940 * k; } g.restore();
-    const pad = (2 * CAP.stroke + 5) * k, y = height * 0.70;
+    const pad = (2 * CAP.stroke + 5) * k, y = height * py;
     return { text: c.text, box: [(width - w) / 2 - pad, y - 0.62 * size - pad, (width + w) / 2 + pad, y + 0.62 * size + pad].map((v, i) => +(v / (i % 2 ? height : width)).toFixed(4)) };
   }
-  return { canvas: cv, chunks, draw, chunkAt, boxAt };
+  return { canvas: cv, get chunks() { return chunks; }, set, draw, chunkAt, boxAt };
 }
