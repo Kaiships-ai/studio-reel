@@ -218,6 +218,7 @@ svg{display:block}
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache } from './engine/framecache.js';
+import * as PEOPLE from './studio/people.js';
 import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
@@ -376,7 +377,7 @@ function renderRight() {
   const sl = selLabel();
   $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>${t('sel.prefix')} ${sl}</span><button class="x" data-a="desel" title="${t('sel.clear')}">✕</button></div>` : `<div class="selbar none"><i></i>${t('sel.none')}</div>`;
   const who = S.sel?.k === 'person' ? S.sel.p : null;
-  $('pane').innerHTML = S.tab === 'Camera' ? paneCamera() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
+  $('pane').innerHTML = S.tab === 'Camera' ? paneCamera() : (S.tab === 'People' || S.tab === 'Things') ? PEOPLE.render(S, PCTX) : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
 }
 // ---------- timeline ----------
 let WAVE = Array.from({ length: 420 }, (_, i) => { const t = i / 420 * DUR; return WORDS.some(w => t >= w[1] - 0.05 && t <= w[2] + 0.05) ? 30 : 4; });
@@ -476,6 +477,9 @@ function edit(field, val, label) {
 function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
 function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); apply(c, t('edit.redo')); }
 
+// the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
+const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); }, S };
+PEOPLE.loadKit().then(() => render());
 // ---------- Make the video (tools/run/studio.mjs -> studiomake.mjs, the Mac Pro) ----------
 async function go() {
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
@@ -498,6 +502,7 @@ document.addEventListener('click', ev => {
   if (!a) { if (S.pop && !tg.closest('.pop')) { S.pop = null; renderLayer(); } return; }
   const m = curM();
   switch (a) {
+    case 'p-pick': case 'p-spec': case 'p-outfit': case 'p-act': case 'p-move': case 't-swap': case 't-hide': PEOPLE.handle(a, val, S, PCTX); break;
     case 'undo': undo(); break; case 'redo': redo(); break;
     case 'soon': soon(val); break;
     case 'help': S.pop = S.pop === 'help' ? null : 'help'; renderLayer(); break;
