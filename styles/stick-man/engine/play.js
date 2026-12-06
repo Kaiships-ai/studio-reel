@@ -558,8 +558,12 @@ async function buildAct(R, X) {
     zMax: R.zMax ?? SET.CAMERA_ZMAX, actors: actors.map(a => a.name) });
   // compile sees the real scene at each shot change (everything is a pure function of the frame)
   // act.direct: hand-directed camera (kit/acting/director.js): every shot names its intent, cuts are cuts, a move has a trigger
-  const DIR = R.direct ? (await import('#kit/acting/director.js')).createDirector(R.direct, { frameOf, aspect: width / height, F1, dofAuto: R.look?.dofAuto ?? X.dofAuto, drift: R.directDrift ?? X.directDrift ?? 0,
-    anchor: (n, f) => { if (F.f !== f) poseAll(f); return anchor(n, f, livePos); } }) : null;
+  const dirOpts = { frameOf, aspect: width / height, F1, dofAuto: R.look?.dofAuto ?? X.dofAuto, drift: R.directDrift ?? X.directDrift ?? 0,
+    anchor: (n, f) => { if (F.f !== f) poseAll(f); return anchor(n, f, livePos); } };
+  const mkDir = R.direct ? (await import('#kit/acting/director.js')).createDirector : null;
+  let DIR = R.direct ? mkDir(R.direct, dirOpts) : null;
+  // a new hand camera for this act, the rest of it kept (the studio's camera edits: engine/camedit.js, no rebuild)
+  const setDirect = direct => { R.direct = direct; DIR = mkDir(direct, dirOpts); };
   // a whoosh under every camera travel (act `travelWhoosh`, strength 0..1; off by default): the reference has an SFX on
   // almost every visible action, camera rushes included (15.6 hits / 10 s, REF_SPEC.md rail)
   if (DIR && (R.travelWhoosh ?? X.travelWhoosh)) for (const S of DIR.shots) if (S.i > 0 && S.cut !== 'dissolve' && S.cut !== 'cut' && (S.n ?? 16) > 4)
@@ -902,7 +906,7 @@ async function buildAct(R, X) {
   // the act's effects at frame f with nothing drawn (play.js frame: an act leaving the screen leaves the stage as a straight
   // play would, e.g. a grade an effect ramps on the shared post pass)
   const settle = f => { for (const [n, h] of Object.entries(fxo)) h.apply((k, d) => KT.at(n, k, f, d), f, fenv); };
-  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
+  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
     impact: f => KT.at('screen', 'impact', f, 0) || 0, shotMix: f => DIR ? DIR.mixAt(f) : camera.mixAt(shots, f) };
 }
 
@@ -1021,11 +1025,13 @@ export async function boot({ film, width, height, catalog = null }) {
   //   on the shared grade pass and only its own act's effect lifts it)
   // - a seek (f is not the frame after the last one) plays the PREROLL frames before f with nothing drawn, so whatever reads
   //   the frame before (a hose limb's follow-through, a cloth) starts from the same frames whichever frame came last
+  // - the same frame again (a studio edit redraws it) plays nothing first
+  // fast (a live preview that drops frames while it plays): no preroll; the frame it stops on is drawn again without it
   let last = null, lastActs = [];
-  function frame(f) {
+  function frame(f, { fast = false } = {}) {
     const s = at(f); let ms = 0;
     for (const A of lastActs) if (A !== s.cur && A !== s.prev) A.settle(f);
-    if (last == null || f !== last + 1) for (let g = Math.max(F0, f - PREROLL); g < f; g++) { const q = at(g); if (q.prev) { show(q.prev); q.prev.update(g); } show(q.cur); q.cur.update(g); }
+    if (!fast && (last == null || (f !== last + 1 && f !== last))) for (let g = Math.max(F0, f - PREROLL); g < f; g++) { const q = at(g); if (q.prev) { show(q.prev); q.prev.update(g); } show(q.cur); q.cur.update(g); }
     last = f; lastActs = [s.cur, s.prev].filter(Boolean);
     const wp = s.whip ? 0.22 * s.whip * Math.sin(Math.PI * s.u) : 0, wu = s.snap ? +(s.u >= 0.5) : s.whip ? Math.min(1, Math.max(0, (s.u - 0.3) / 0.4)) : s.u;
     if (s.prev) { show(s.prev); s.prev.update(f); ms += stage.render({ flash: s.prev.flash(f), grade: s.prev.grade, whip: wp }); stage.grab(); }
@@ -1064,5 +1070,7 @@ export async function boot({ film, width, height, catalog = null }) {
   window.__frame = f => frame(f);
   frame(F0);
   window.__ready = true;
-  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav` };
+  // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
+  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame,
+    acts: acts.map((A, k) => ({ name: A.name, frames: defs[k].frames, setDirect: A.setDirect })) };
 }

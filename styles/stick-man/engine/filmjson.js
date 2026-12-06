@@ -16,12 +16,15 @@
 //                                                         make = creatures (a bull is not a stick figure)
 //     things:  { <id>: { kind, ... } },                  props held, dropped, opened
 //     effects: { <id>: { kind, ... } },                  dust, smoke, speed lines, explainer graphics, colour passes
-//     camera:  { show, direct, directDrift, shots },     how the act comes in (cut, dissolve, whip), the camera per frame
+//     camera:  { show, direct, directDrift, shots, edit }, how the act comes in (cut, dissolve, whip), the camera per frame,
+//                                                         the studio's edit per shot over direct (engine/camedit.js)
 //     words:   { lines, captions, overlays, title },     captions, titles drawn over the picture
 //     beats:   [...],                                    moments pinned to a word or a frame (faces, marks, sounds, verbs)
 //     other:   { ... },                                  act keys no tab holds yet, passed to the engine as they are
 //   }]
 // }
+
+import { applyEdits } from './camedit.js';
 
 // an act key -> the tab that holds it (name, frames, fps, beats stay at the act's top level; anything else goes to `other`)
 export const KEY_TAB = {
@@ -46,7 +49,8 @@ const makeOf = (A, tab) => (tab === 'things' || tab === 'effects' ? A[tab] : A[t
 export function toAct(A) {
   const d = {};
   for (const k of TOP) if (A[k] !== undefined) d[k] = A[k];
-  for (const tab of ['place', 'light', 'people', 'camera', 'words']) for (const [k, v] of Object.entries(A[tab] || {})) if (k !== 'make') d[k] = v;
+  for (const tab of ['place', 'light', 'people', 'camera', 'words']) for (const [k, v] of Object.entries(A[tab] || {})) if (k !== 'make' && k !== 'edit') d[k] = v;
+  if (A.camera?.edit && d.direct) d.direct = applyEdits(d.direct, A.camera.edit);
   Object.assign(d, A.other);
   const make = Object.assign({}, ...MAKE_TABS.map(t => makeOf(A, t)));   // built in tab order (the bull film: same pixels as its own order)
   if (Object.keys(make).length) d.make = make;
