@@ -37,7 +37,13 @@ export function checksOf({ checkRuns = [], statuses = [] }) {
 }
 
 // The decision for one poll. `snap` is what GitHub said; `since` is when this head sha was first seen.
+export function forHead(snap) {
+  const head = snap.pr.headRefOid, ok = r => !r.head_sha || r.head_sha === head;
+  return { ...snap, checkRuns: (snap.checkRuns || []).filter(ok), runs: (snap.runs || []).filter(ok), statuses: (snap.statuses || []).filter(s => !s.sha || s.sha === head) };
+}
+
 export function judge(snap, required, { now, since, graceMs }) {
+  snap = forHead(snap);
   const { pr, runs = [] } = snap, sha = pr.headRefOid.slice(0, 8);
   if (pr.state !== 'OPEN') return { stop: 'CLOSED', why: `PR is ${pr.state.toLowerCase()}` };
   if (pr.mergeable === 'CONFLICTING') return { stop: 'CONFLICT', why: `PR conflicts with ${pr.baseRefName}: GitHub runs no pull_request CI on it; merge ${pr.baseRefName} in and push` };
@@ -89,8 +95,15 @@ function logOf(repo, id, bin = process.env.CIWAIT_GH) {
   return r.status === 0 ? r.stdout : '';
 }
 
+export function pushedSha(branch, git = (...a) => spawnSync('git', a, { encoding: 'utf8', timeout: 5000 })) {
+  const cur = git('rev-parse', '--abbrev-ref', 'HEAD');
+  if (cur.status !== 0 || cur.stdout.trim() !== branch) return null;
+  const r = git('rev-parse', `refs/remotes/origin/${branch}`);
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
 export function snapshot(repo, n, call = gh) {
-  const pr = call(['pr', 'view', String(n), '--repo', repo, '--json', 'state,headRefOid,baseRefName,mergeable']);
+  const pr = call(['pr', 'view', String(n), '--repo', repo, '--json', 'state,headRefOid,headRefName,baseRefName,mergeable']);
   const sha = pr.headRefOid;
   return {
     pr,
@@ -103,9 +116,9 @@ export function snapshot(repo, n, call = gh) {
 async function main() {
   const { values: o, positionals: [n] } = parseArgs({ allowPositionals: true, options: {
     timeout: { type: 'string', default: '25' }, slice: { type: 'string' }, grace: { type: 'string', default: '3' }, every: { type: 'string', default: '20' },
-    repo: { type: 'string', default: process.env.CIWAIT_REPO || 'Kaiships-ai/studio-reel' }, json: { type: 'boolean', default: false } } });
+    repo: { type: 'string', default: process.env.CIWAIT_REPO || 'Kaiships-ai/studio-reel' }, json: { type: 'boolean', default: false }, sha: { type: 'string' } } });
   const bad = ['timeout', 'grace', 'every', 'slice'].filter(k => o[k] !== undefined && !(Number.isFinite(+o[k]) && +o[k] > 0));
-  if (!/^\d+$/.test(n || '') || bad.length) { console.error('usage: node tools/run/ciwait.mjs <pr> [--slice min] [--timeout min] [--grace min] [--every s] [--repo owner/name] [--json]'); process.exit(64); }
+  if (!/^\d+$/.test(n || '') || bad.length) { console.error('usage: node tools/run/ciwait.mjs <pr> [--slice min] [--timeout min] [--grace min] [--every s] [--repo owner/name] [--sha <pushed head>] [--json]'); process.exit(64); }
   const t0 = Date.now(), graceMs = +o.grace * 60000, sliceEnd = o.slice ? t0 + +o.slice * 60000 : Infinity;
   let deadline = t0 + +o.timeout * 60000;
   // The first call for a head sha starts the clock; a call resumed within RESUME_MS of the last poll (--slice) keeps
@@ -129,6 +142,16 @@ async function main() {
     try {
       const snap = snapshot(o.repo, n);
       required ??= requiredFor(o.repo, snap.pr.baseRefName);
+      const want = o.sha || (snap.pr.state === 'OPEN' && snap.pr.headRefName ? pushedSha(snap.pr.headRefName) : null);
+      if (want && !want.startsWith(snap.pr.headRefOid) && !snap.pr.headRefOid.startsWith(want)) {
+        const why = `PR head is ${snap.pr.headRefOid.slice(0, 8)}, pushed ${want.slice(0, 8)}: waiting for GitHub to show it`;
+        errors = 0;
+        if (why !== said) console.error(`${new Date().toISOString().slice(11, 19)} ${why}`), said = why;
+        if (Date.now() >= deadline) stop('TIMEOUT', `${o.timeout} min and still ${why}`);
+        if (sliceEnd - Date.now() < CALLS * CALL_MS) stop('PENDING', `${why}; call again`);
+        await new Promise(r => setTimeout(r, Math.max(0, Math.min(+o.every * 1000, deadline - Date.now(), sliceEnd - Date.now()))));
+        continue;
+      }
       if (snap.pr.headRefOid !== sha) {
         if (sha) console.error(`new head ${snap.pr.headRefOid.slice(0, 8)}: waiting again`);
         sha = snap.pr.headRefOid; since = firstSeen(sha); deadline = since + +o.timeout * 60000;

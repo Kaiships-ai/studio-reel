@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXIT, guardFixes, judge } from '../../tools/run/ciwait.mjs';
+import { EXIT, forHead, guardFixes, judge, pushedSha } from '../../tools/run/ciwait.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REQ = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main;
@@ -173,4 +173,30 @@ test('control: a heavy leg red whose log fetch fails, or whose log has no fix li
     assert.equal(r.status, EXIT.RED, r.stdout + r.stderr);
     assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed[^\n]*\(PR #260/);
   }
+});
+
+test('judge: results of another sha (the previous head) are ignored, only the current head counts', () => {
+  const NEW = 'bbbbbbbb22', OLD = SHA;
+  const oldGreen = { checkRuns: [...checksWf, 'changes'].map(n => ({ ...run(n), head_sha: OLD })), runs: [{ ...wf('checks'), head_sha: OLD }] };
+  const snap = { pr: pr({ headRefOid: NEW }), statuses: [], ...oldGreen };
+  assert.equal(forHead(snap).checkRuns.length, 0);
+  assert.notEqual(judge(snap, REQ, at(T)).stop, 'GREEN', 'the old head is green but the new one has run nothing');
+  const mixed = { ...snap, checkRuns: [...oldGreen.checkRuns, { ...run('checks', 'failure'), head_sha: NEW }] };
+  assert.equal(judge(mixed, ['checks'], at(T)).stop, 'RED', 'the new head failed even though the old one passed');
+  const stale = { ...snap, checkRuns: [{ ...run('checks', 'failure'), head_sha: OLD }, { ...run('checks'), head_sha: NEW }] };
+  assert.equal(judge(stale, ['checks'], at(T)).stop, 'GREEN', 'a failure of the old head does not count');
+});
+
+test('pushedSha: the remote ref of the current branch, null on another branch', () => {
+  const git = (cur, ref) => (...a) => a[0] === 'rev-parse' && a[1] === '--abbrev-ref' ? { status: 0, stdout: cur + '\n' } : a[1] === 'refs/remotes/origin/feat' ? { status: 0, stdout: ref + '\n' } : { status: 1, stdout: '' };
+  assert.equal(pushedSha('feat', git('feat', 'abc123')), 'abc123');
+  assert.equal(pushedSha('feat', git('other', 'abc123')), null);
+});
+
+test('CLI: while GitHub still shows the previous head, --sha makes it wait (PENDING) instead of judging the old head', () => {
+  const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+  const r = cli(fx, '--timeout', '0.02', '--sha', 'cccccccc33');
+  assert.equal(r.status, EXIT.TIMEOUT, r.stdout + r.stderr);
+  assert.match(r.stdout, /waiting for GitHub to show it/);
+  assert.equal(cli(fx, '--timeout', '1', '--sha', SHA).status, EXIT.GREEN, 'the shown head is the pushed one: judged as usual');
 });
