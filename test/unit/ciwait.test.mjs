@@ -191,6 +191,7 @@ test('pushedSha: the remote ref of the current branch, null on another branch', 
   const git = (cur, ref) => (...a) => a[0] === 'rev-parse' && a[1] === '--abbrev-ref' ? { status: 0, stdout: cur + '\n' } : a[1] === 'refs/remotes/origin/feat' ? { status: 0, stdout: ref + '\n' } : { status: 1, stdout: '' };
   assert.equal(pushedSha('feat', git('feat', 'abc123')), 'abc123');
   assert.equal(pushedSha('feat', git('other', 'abc123')), null);
+  assert.equal(pushedSha('no-such-branch-ciwait'), null, 'with the real git');
 });
 
 test('CLI: while GitHub still shows the previous head, --sha makes it wait (PENDING) instead of judging the old head', () => {

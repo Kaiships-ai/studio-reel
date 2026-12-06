@@ -95,8 +95,7 @@ function logOf(repo, id, bin = process.env.CIWAIT_GH) {
   return r.status === 0 ? r.stdout : '';
 }
 
-const localGit = (...a) => spawnSync('git', a, { encoding: 'utf8', timeout: 5000 });
-export function pushedSha(branch, git = localGit) {
+export function pushedSha(branch, git = (...a) => spawnSync('git', a, { encoding: 'utf8', timeout: 5000 })) {
   const cur = git('rev-parse', '--abbrev-ref', 'HEAD');
   if (cur.status !== 0 || cur.stdout.trim() !== branch) return null;
   const r = git('rev-parse', `refs/remotes/origin/${branch}`);
