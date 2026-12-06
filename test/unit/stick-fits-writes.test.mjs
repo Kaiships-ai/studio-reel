@@ -1,3 +1,5 @@
 // tier: heavy
-globalThis.TEST_PART = 'writes';
-await import('./stick-fits.test.mjs');
+import '../../styles/stick-man/tools/gates/fits.mjs';
+import { runPart } from './parts.mjs';
+
+await runPart('./stick-fits.test.mjs', 'writes');
