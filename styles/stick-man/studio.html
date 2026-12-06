@@ -218,6 +218,8 @@ svg{display:block}
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache } from './engine/framecache.js';
+import { paneWords, paneSound, wordOf } from './studio/words.js';
+import { chunkWords } from './engine/captions.js';
 import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
@@ -256,10 +258,14 @@ const KEYS = FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s =
 KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
 const editOf = k => FJ.acts[k.act].camera?.edit?.[k.why] || {};
 const SIZES = Object.keys(SIZE_H);
-const SOUNDS = FJ.acts.flatMap(A => (A.beats || []).filter(b => b.do === 'sound').map(b => {
-  const w = typeof b.f === 'number' ? null : WORDS.find(x => x[3] === lineNo(b.line) && x[0] === b.on);
-  return { name: b.name, t: typeof b.f === 'number' ? b.f / FPS : (w ? w[1] : 0) + (b.offset || 0) / FPS };
+// the Sound lane: acts[].sound when a film has it (another builder adds it), else the sound beats
+const SOUNDS = FJ.acts.flatMap(A => (A.sound?.length ? A.sound : (A.beats || []).filter(b => b.do === 'sound')).map(b => {
+  const w = typeof b.f === 'number' || !b.on ? null : WORDS.find(x => x[3] === lineNo(b.line) && x[0] === b.on);
+  return { name: b.name || b.sound, on: b.on, strength: b.strength, t: typeof b.f === 'number' ? b.f / FPS : typeof b.t === 'number' ? b.t : (w ? w[1] : 0) + (b.offset || 0) / FPS };
 }));
+const capsOf = () => FJ.acts[0].words?.captions || {};
+const wordAtT = tt => { let best = 0, bd = 1e9; WORDS.forEach((w, i) => { const d = tt < w[1] ? w[1] - tt : tt > w[2] ? tt - w[2] : 0; if (d < bd) { bd = d; best = i; } }); return best; };
+const chunkOf = wi => { const c = chunkWords(WJ, [...new Set(WJ.map(w => w.line))], 'word', capsOf().text || {}).find(c => c.words.includes(WJ[wi])); return c || { words: [WJ[wi]], text: WJ[wi].word }; };
 const TABN = ['Camera', 'People', 'Things', 'Light', 'Place', 'Effects', 'Words'];
 const ICON = { Camera: '<path d="M3 7h11v10H3zM14 10l6-3v10l-6-3"/>', People: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>', Things: '<path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/>', Light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', Place: '<path d="M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>', Effects: '<path d="M12 2l2 7 7 3-7 3-2 7-2-7-7-3 7-3z"/>', Words: '<path d="M5 5h14M12 5v15M9 20h6"/>' };
 const ic = (n, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[n] || n}</svg>`;
@@ -353,6 +359,8 @@ function selLabel() {
   if (s.k === 'key') { const k = KEYS[s.ki]; return t('sel.key', { n: k.n, m: k.m + 1, time: fmt(k.f / FPS) }); }
   if (s.k === 'moment') return `${t('sel.moment', { m: s.m + 1 })} · <span data-raw>${MOM[s.m].t}</span>`;
   if (s.k === 'person') return `<span data-raw>${t('sel.person', { name: s.p })}</span>`;
+  if (s.k === 'word') { const w = WORDS[s.w]; return `<span data-raw>${t('sel.word', { w: w[0], n: w[3], time: fmt(w[1]) })}</span>`; }
+  if (s.k === 'sound') return `<span data-raw>${t('sel.sound', { name: tx('sound', SOUNDS[s.i].name) })}</span>`;
   return null;
 }
 // the shots an edit goes to: the selected key's, else every shot of the moment under the playhead
@@ -376,7 +384,8 @@ function renderRight() {
   const sl = selLabel();
   $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>${t('sel.prefix')} ${sl}</span><button class="x" data-a="desel" title="${t('sel.clear')}">✕</button></div>` : `<div class="selbar none"><i></i>${t('sel.none')}</div>`;
   const who = S.sel?.k === 'person' ? S.sel.p : null;
-  $('pane').innerHTML = S.tab === 'Camera' ? paneCamera() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
+  const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, wordAtT, chunkOf, caps: capsOf() });
+  $('pane').innerHTML = S.sel?.k === 'sound' ? paneSound(S, wc()) : S.tab === 'Words' ? paneWords(S, wc()) : S.tab === 'Camera' ? paneCamera() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
 }
 // ---------- timeline ----------
 let WAVE = Array.from({ length: 420 }, (_, i) => { const t = i / 420 * DUR; return WORDS.some(w => t >= w[1] - 0.05 && t <= w[2] + 0.05) ? 30 : 4; });
@@ -385,13 +394,13 @@ function renderTL() {
   const labs = `<div class="tlab"><div class="zr" style="--h:24px">− ＋</div><div style="--h:${H.w}px">${t('tl.words')}</div><div style="--h:${H.m}px">${t('tl.moments')}</div><div style="--h:${H.c}px">${t('tl.camera')}</div><div style="--h:${H.v}px">${t('tl.voice')}</div><div style="--h:${H.s}px">${t('tl.sound')}</div></div>`;
   const ruler = `<div class="ruler">${Array.from({ length: Math.ceil(DUR / 5) }, (_, i) => `<span style="left:${pct(i * 5)}">${i < 12 ? t('unit.s0', { n: i * 5 }) : fmt(i * 5).slice(0, 4)}</span>`).join('')}</div>`;
   const lines = LINES.map((LN, l) => { if (!LN) return ''; const ws = WORDS.map((w, i) => [w, i]).filter(([w]) => w[3] === l), a = ws[0][0][1], b = ws.at(-1)[0][2], d = b - a;
-    return `<div class="lw" style="left:${pct(a)};width:${d / DUR * 100}%"><span class="lt" data-raw>${LN}</span>${ws.map(([w, i]) => `<i class="w" data-w="${i}" style="left:${(w[1] - a) / d * 100}%;width:${Math.max(0.6, (w[2] - w[1]) / d * 100)}%"></i>`).join('')}</div>`; }).join('');
+    return `<div class="lw" style="left:${pct(a)};width:${d / DUR * 100}%"><span class="lt" data-raw>${LN}</span>${ws.map(([w, i]) => `<i class="w ${s.k === 'word' && s.w === i ? 'on' : ''}" data-w="${i}" style="left:${(w[1] - a) / d * 100}%;width:${Math.max(0.6, (w[2] - w[1]) / d * 100)}%"></i>`).join('')}</div>`; }).join('');
   const cm = curM();
   const moms = MOM.map((m, i) => `<div class="mo ${i === cm ? 'on' : ''}" data-m="${i}" style="left:${pct(m.t0)};width:calc(${(m.t1 - m.t0) / DUR * 100}% - 3px);${m.thumb ? `background-image:url(${m.thumb})` : 'background:#141f47'}"><span data-raw>${i + 1} ${m.t}</span></div>`).join('');
   const keys = KEYS.map((k, i) => { const nx = KEYS[i + 1], fly = nx && nx.act === k.act && editOf(nx).between === BETWEEN[1];
     return `${nx && nx.act === k.act ? `<i class="kline ${fly ? 'fly' : ''}" style="left:${pct(k.f / FPS)};width:${(nx.f - k.f) / FPS / DUR * 100}%"></i>` : ''}<i class="kd ${s.k === 'key' && s.ki === i ? 'on' : ''}" data-k="${i}" data-raw style="left:${pct(k.f / FPS)}" title="${k.why}"></i>`; }).join('');
   const wave = `<div class="wave">${WAVE.map(h => `<i style="height:${h}%"></i>`).join('')}</div>`;
-  const snd = SOUNDS.map((x, i) => `<div class="snd low" data-snd="${i}" style="left:${pct(x.t)};min-width:34px">${tx('sound', x.name)}</div>`).join('');
+  const snd = SOUNDS.map((x, i) => `<div class="snd low ${s.k === 'sound' && s.i === i ? 'on' : ''}" data-snd="${i}" style="left:${pct(x.t)};min-width:34px">${tx('sound', x.name)}</div>`).join('');
   $('tl').innerHTML = labs + `<div class="trk" id="trk">${ruler}<div class="lane" style="--h:${H.w}px">${lines}</div><div class="lane" style="--h:${H.m}px">${moms}</div><div class="lane" style="--h:${H.c}px">${keys}</div><div class="lane" style="--h:${H.v}px">${wave}</div><div class="lane" style="--h:${H.s}px">${snd}</div><i class="ph" id="ph" style="left:${pct(S.t)}"></i></div>`;
 }
 function renderLayer() {
@@ -476,6 +485,22 @@ function edit(field, val, label) {
 function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
 function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); apply(c, t('edit.redo')); }
 
+// ---------- captions: film.json acts[0].words.captions on disk, the live captions redrawn in place (no undo yet) ----------
+async function capEdit(patch, label, from) {
+  const tA = performance.now(), W = (FJ.acts[0].words ||= {}), C = (W.captions ||= {});
+  if ('size' in patch) { if (patch.size === 'M') delete C.size; else C.size = patch.size; }
+  if ('place' in patch) { if (patch.place === 'center') delete C.place; else C.place = patch.place; }
+  if (patch.text) { const T = { ...(C.text || {}) }; for (const [k, v] of Object.entries(patch.text)) { if (v == null || v === '') delete T[k]; else T[k] = v; } if (Object.keys(T).length) C.text = T; else delete C.text; }
+  reel.captions.set(C); draw(fNow()); redrawKept();
+  const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow() });
+  S.saving = true; S.toast = { label, path: 'acts[0].words.captions', ms: t('toast.ms', { ms: fmtMs(ms) }) }; if (!patch.text) render(); else { renderStage(); renderTL(); }
+  try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); keepHistory(r.tag); }
+  catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
+  S.saving = false; renderStage(); clearTimeout(capEdit.tt); capEdit.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+}
+document.addEventListener('input', ev => { const el = ev.target; if (el.id !== 'capIn') return; clearTimeout(el._tm);
+  el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
+
 // ---------- Make the video (tools/run/studio.mjs -> studiomake.mjs, the Mac Pro) ----------
 async function go() {
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
@@ -494,7 +519,9 @@ document.addEventListener('click', ev => {
   const tb = tg.closest('[data-tab]'); if (tb) { S.tab = tb.dataset.tab; render(); return; }
   const mc = tg.closest('[data-m]'); if (mc && !a) { const m = +mc.dataset.m; seek(MOM[m].t0 + 0.02); select({ k: 'moment', m }); return; }
   const kd = tg.closest('.kd'); if (kd) { const i = +kd.dataset.k; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); return; }
-  if (tg.closest('[data-w]') || tg.closest('[data-snd]')) { soon(t('toast.' + (tg.closest('[data-w]') ? 'selectWord' : 'selectSound'))); return; }
+  const wd = tg.closest('i[data-w]'); if (wd) { const i = +wd.dataset.w; seek(WORDS[i][1] + 0.01); select({ k: 'word', w: i }, 'Words'); return; }
+  const sd = tg.closest('[data-snd]'); if (sd) { const i = +sd.dataset.snd; seek(SOUNDS[i].t + 0.01); select({ k: 'sound', i }, 'Words'); return; }
+  if (tg.closest('.lw') && !tg.closest('[data-a]')) return;
   if (!a) { if (S.pop && !tg.closest('.pop')) { S.pop = null; renderLayer(); } return; }
   const m = curM();
   switch (a) {
@@ -510,6 +537,8 @@ document.addEventListener('click', ev => {
     case 'prevm': seek(MOM[Math.max(0, S.t - MOM[m].t0 > 0.5 ? m : m - 1)].t0 + 0.02); break;
     case 'nextm': seek(MOM[Math.min(MOM.length - 1, m + 1)].t0 + 0.02); break;
     case 'guides': S.guides = !S.guides; renderTools(); renderStage(); break;
+    case 'cap-size': capEdit({ size: val }, t('edit.capSize', { v: t('words.sizeOpt.' + val) })); break;
+    case 'cap-place': capEdit({ place: val }, t('edit.capPlace', { v: t('words.place.' + val) })); break;
     case 'desel': S.sel = null; render(); break;
     case 'key': { const i = +val; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); break; }
     case 'between': edit('between', val === BETWEEN[0] ? null : val, t('edit.between', { v: t('between.' + BETWEEN.indexOf(val)) })); break;
