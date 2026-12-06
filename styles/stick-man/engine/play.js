@@ -1055,6 +1055,15 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
   // needs is exact (the studio, in idle time); true when it reached the end. The next frame drawn plays its preroll first
   let fillAt = F0;
   const fill = ms => { const t = performance.now(); while (fillAt <= F1 && performance.now() - t < ms) { if (!has(fillAt)) return false; play1(fillAt++); } last = null; return fillAt > F1; };
+  // prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free
+  // between them, so a jump far from anything played costs no long task; false when a later prepare took over
+  let prep = 0;
+  const prepare = async f => {
+    const id = ++prep, s = at(f), from = Math.min(...[s.cur, s.prev].filter(Boolean).map(A => A.exactFrom(f) ?? Infinity));
+    for (let g = Math.max(F0, from); g < f - PREROLL;) { const t = performance.now(); while (g < f - PREROLL && performance.now() - t < 8) play1(g++);
+      last = null; await new Promise(r => setTimeout(r)); if (id !== prep) return false; }
+    return true;
+  };
   function frame(f, { fast = false } = {}) {
     const s = at(f); let ms = 0;
     for (const A of lastActs) if (A !== s.cur && A !== s.prev) A.settle(f);
@@ -1103,6 +1112,6 @@ export async function boot({ film, width, height, catalog = null, fj = null, at:
   frame(firstAt ?? F0);
   window.__ready = true;
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
-  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, fill,
+  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, fill, prepare, exact: f => { const s = at(f); return [s.cur, s.prev].every(A => !A || A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL); },
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }
