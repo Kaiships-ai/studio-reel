@@ -3196,7 +3196,7 @@
   "ci": 8.6
  },
  "test/unit/stick-fits-films.test.mjs": {
-  "secs": 16.6,
+  "secs": 47.5,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -3453,7 +3453,7 @@
   "ci": 55.6
  },
  "test/unit/stick-fits-tables.test.mjs": {
-  "secs": 12.3,
+  "secs": 35.1,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",
@@ -3710,11 +3710,11 @@
   "ci": 49.1
  },
  "test/unit/stick-fits-writes.test.mjs": {
-  "secs": 4.2,
+  "secs": 14.8,
   "guards": "always"
  },
  "test/unit/stick-fits.test.mjs": {
-  "secs": 12.3,
+  "secs": 38.5,
   "guards": [
    "kit/env.mjs",
    "pixi.lock",

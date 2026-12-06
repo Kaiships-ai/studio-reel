@@ -201,14 +201,14 @@ async function main(argv) {
   if (!film && !has('--person') && !has('--kinds') && !has('--hands') && !has('--hair') && !has('--restamp')) { console.error("usage: fits.mjs films/<slug> [--measure] | --person '{…}' [--clips A,B] | --kinds | --hair [styles] | --restamp   [--table file]"); return 2; }
   if (has('--no-controls') && file === TABLE) { console.error('the controls are never skipped on the committed table'); return 2; }
   const started = Date.now(), secs = t => ((Date.now() - t) / 1000).toFixed(1);
-  let commit; const commitNow = () => (commit ??= commitOf());
+  let sha; const commit = { toJSON: () => (sha ??= commitOf()) };
   const ready = async () => { if (has('--no-controls')) return true; const t = Date.now(), bad = (await controls()).filter(c => { console.log(`control ${c.got === c.must ? 'ok' : 'WRONG'}: ${c.name}: ${c.got} (must be ${c.must}): ${c.why}`); return c.got !== c.must; }); console.log(`controls ${secs(t)} s`); return !bad.length; };
   const write = rows => { const T = read(); fs.writeFileSync(file, text({ ...T, rows: merge(T.rows, rows) })); };
-  const measureAll = async (person, clips) => { const t = Date.now(), key = personKey(person), n = {}; for (const clip of clips) { const x = await measure(person, clip), v = verdictOf(person, clip, x), r = { pair: pair('clip', key, clip), kind: 'clip', ...v, commit: commitNow() }; n[v.verdict] = (n[v.verdict] || 0) + 1; if (!USABLE.includes(v.verdict)) console.log(`${v.verdict} ${r.pair} ${v.number ?? ''} ${v.unit ?? ''} ${v.why || ''}`); if (!x.error) write([r]); } console.log(`${key}: ${clips.length} clips, ${Object.entries(n).map(([k, c]) => `${c} ${k}`).join(', ')}, ${secs(t)} s`); return n; };
+  const measureAll = async (person, clips) => { const t = Date.now(), key = personKey(person), n = {}; for (const clip of clips) { const x = await measure(person, clip), v = verdictOf(person, clip, x), r = { pair: pair('clip', key, clip), kind: 'clip', ...v, commit }; n[v.verdict] = (n[v.verdict] || 0) + 1; if (!USABLE.includes(v.verdict)) console.log(`${v.verdict} ${r.pair} ${v.number ?? ''} ${v.unit ?? ''} ${v.why || ''}`); if (!x.error) write([r]); } console.log(`${key}: ${clips.length} clips, ${Object.entries(n).map(([k, c]) => `${c} ${k}`).join(', ')}, ${secs(t)} s`); return n; };
 
   if (has('--hands')) { if (!await ready()) return 1; const { hands } = await import('./fits_kinds.mjs'), R = await hands(opt('--hands') && !opt('--hands').startsWith('-') ? opt('--hands').split(',') : undefined);
     const ok = c => c.touchCm <= GAP_CM && c.offCm > GAP_CM, wrong = R.controls.filter(c => !ok(c)); for (const c of R.controls) console.log(`control ${ok(c) ? 'ok' : 'WRONG'}: ${c.pair} on ${c.pose} (${c.fist} fist): touching ${c.touchCm} cm (must pass), 3 cm off ${c.offCm} cm (must fail), limit ${GAP_CM}`); if (wrong.length) return 1;
-    const rows = R.rows.map(({ frames, ...r }) => ({ ...r, commit: commitNow() })); write(rows); for (const r of rows) console.log(`${r.verdict} ${r.pair} ${r.number} ${r.why || ''}`); console.log(`${rows.length} rows, ${secs(started)} s`); return 0; }
+    const rows = R.rows.map(({ frames, ...r }) => ({ ...r, commit })); write(rows); for (const r of rows) console.log(`${r.verdict} ${r.pair} ${r.number} ${r.why || ''}`); console.log(`${rows.length} rows, ${secs(started)} s`); return 0; }
   if (has('--hair')) { const { hairs } = await import('./fits_kinds.mjs'), styles = opt('--hair') && !opt('--hair').startsWith('-') ? opt('--hair').split(',') : undefined;
     if (has('--shard') && has('--clips')) { console.error('--hair: give --shard or --clips, not both'); return 2; }
     const holder = takeHairLock(); if (holder) { console.error(`--hair: another fits --hair (pid ${holder}) is running in this checkout: run the shards one after another (${hairLock()})`); return 2; }
@@ -217,7 +217,6 @@ async function main(argv) {
     const clips = opt('--clips') ? opt('--clips').split(',') : part, nS = (styles || HAIR_STYLES).length, all = HAIR_STYLES.length * ADULT_CLIPS.length;
     const list = clips || ADULT_CLIPS, rows0 = [];   // one clip a call: sweepAll measures each clip on its own, so the rows are the same as one call's
     for (const [i, clip] of list.entries()) { rows0.push(...await hairs(styles, [clip])); console.log(`hair ${(i + 1) * nS}/${list.length * nS} rows${list.length * nS < all ? ` (of the ${all})` : ''}: ${clip}, ${secs(started)} s`); }
-    commitNow();
     const { hairStamps } = await import('../../../../test/unit/hair-stamp.mjs'), st = await hairStamps({ styles, clips }), rows = rows0.map(r => ({ ...r, commit, inputs: st[r.pair] })), T = read(), now = new Map(rows.map(r => [r.pair, r]));   // a hair row is what the measure says now, either way: it replaces, never merges
     fs.writeFileSync(file, text({ ...T, rows: merge(T.rows.filter(r => !now.has(r.pair)), rows) })); for (const r of rows) if (r.verdict === 'blocked') console.log(`blocked ${r.pair} ${r.number} ${r.unit} ${r.why || ''}`); console.log(`${rows.length} rows, ${secs(started)} s`); return 0; }
   if (has('--restamp')) { const { hairStamps, staleRows, restampCheck } = await import('../../../../test/unit/hair-stamp.mjs'), st = await hairStamps(), T = read(), stale = staleRows(T, st);
@@ -226,7 +225,7 @@ async function main(argv) {
       if (wrong.length) { for (const w of wrong) console.error(w); console.error('--restamp: refused, these rows no longer measure as stored: run fits.mjs --hair'); return 1; } }
     const rows = T.rows.map(r => (stale.includes(r.pair) ? { ...r, inputs: st[r.pair] } : r));
     fs.writeFileSync(file, text({ ...T, rows })); console.log(`${stale.length} hair stamps rewritten (verdicts and numbers untouched), ${secs(started)} s`); return 0; }
-  if (has('--kinds')) { if (!await ready()) return 1; const { kinds } = await import('./fits_kinds.mjs'), rows = (await kinds(opt('--film') ? path.resolve(ROOT, opt('--film')) : null)).map(r => ({ ...r, commit: commitNow() })); write(rows); for (const r of rows) if (r.verdict === 'blocked') console.log(`blocked ${r.pair} ${r.number} ${r.unit} ${r.why || ''}`); console.log(`${rows.length} rows, ${secs(started)} s`); return 0; }
+  if (has('--kinds')) { if (!await ready()) return 1; const { kinds } = await import('./fits_kinds.mjs'), rows = (await kinds(opt('--film') ? path.resolve(ROOT, opt('--film')) : null)).map(r => ({ ...r, commit })); write(rows); for (const r of rows) if (r.verdict === 'blocked') console.log(`blocked ${r.pair} ${r.number} ${r.unit} ${r.why || ''}`); console.log(`${rows.length} rows, ${secs(started)} s`); return 0; }
   if (has('--person')) {
     let person, key; try { person = JSON.parse(opt('--person')); key = personKey(person); } catch (e) { console.error(`--person: ${e.message}`); return 2; }
     if (!await ready()) { console.error('a control is wrong: nothing is written'); return 1; }

@@ -1,4 +1,3 @@
 // tier: heavy
-import { runPart } from './parts.mjs';
-
-await runPart('./stick-fits.test.mjs', 'writes');
+globalThis.TEST_PART = 'writes';
+await import('./stick-fits.test.mjs');
