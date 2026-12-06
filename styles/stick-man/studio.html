@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaiships Studio</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaiships Studio</title>
 <style>
 @font-face { font-family: 'InterReel'; src: url('fonts/Inter.ttf') format('truetype'); font-weight: 100 900; }
 :root{--chrome:#0A1330;--panel:#0D1632;--stage:#080D22;--card:#101C42;--line:#2B3F78;--fg:#fff;--mut:#B7C6EC;--dim:#7d8db8;--acc:#FFD21F;--ink:#0A0A0A;--green:#2FD08A;--red:#FF5A5F;--amber:#F2B53A;--blue:#4A5FD0;
@@ -181,13 +181,14 @@ svg{display:block}
 /* the engine canvases in the frame (studio.html) */
 #canvases,#frameov{position:absolute;inset:0}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov{pointer-events:auto}
 .ch:disabled{cursor:default}
+.prow{margin:12px 0 0;padding:10px 12px;border:1.5px solid var(--acc);border-radius:8px;background:rgba(255,210,31,.08);font-weight:800;font-size:13px}
 </style>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
 </head>
 <body>
 <div class="app" id="app">
   <header class="top" id="top"></header>
-  <aside class="left"><div class="lh">Khoảnh khắc <span id="dur"></span></div><div class="mlist" id="mlist"></div></aside>
+  <aside class="left"><div class="lh"><b id="lh-t"></b> <span id="dur"></span></div><div class="mlist" id="mlist"></div></aside>
   <main class="mid">
     <div class="tools" id="tools"></div>
     <div class="stage" id="stage"><div class="frame" id="frame"><div id="canvases"></div><div id="frameov"></div></div><div class="toast" id="toast"></div></div>
@@ -213,29 +214,47 @@ svg{display:block}
 // The studio, laid out as its approved prototype (~/.claude/orchestrate/dream-studio/studio/proto): the real engine plays the
 // film from its film.json in the centre, the timeline and the moments come from the same file, the Camera tab writes
 // film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.
-// Only Camera is live in this step; every other tab and button answers "sắp có".
+// Only Camera is live in this step; every other tab and button answers "coming soon".
+// Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
-import { applyEdits, shotsOf, MOVES, BETWEEN } from './engine/camedit.js';
+import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
 const $ = id => document.getElementById(id);
+// ---------- language: locales/en.json always; ?lang=<code> adds locales/<code>.json over it, a missing key falls back to en ----------
+const LANG = /^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(Q.get('lang') || '') ? Q.get('lang') : 'en';
+const loadLocale = async code => { const r = await fetch(`./locales/${code}.json`); if (!r.ok) throw new Error(`locales/${code}.json: ${r.status}`); return r.json(); };
+const EN = await loadLocale('en');
+const L = LANG === 'en' ? EN : await loadLocale(LANG).catch(e => { console.warn('studio i18n:', e.message, '- using en'); return EN; });
+const LOC = L._locale || LANG, warned = new Set();
+document.documentElement.lang = LOC.split('-')[0]; document.title = L['app.title'] || EN['app.title'];
+const NF1 = new Intl.NumberFormat(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), NF0 = new Intl.NumberFormat(LOC, { maximumFractionDigits: 0 });
+const has = key => key in L || key in EN;
+// t('key', { var }): the locale's text, else en's (logged once), else the key itself (logged once)
+function t(key, vars) {
+  let v = L[key]; if (v == null) { if (!warned.has(key)) { warned.add(key); console.warn(`studio i18n: missing key "${key}" in ${LANG}`); } v = EN[key] ?? key; }
+  return vars ? v.replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m) : v;
+}
+// a label for a film-data id (a role, a sound name): the locale's word when it has one, else the film's own text
+const tx = (prefix, id) => has(`${prefix}.${id}`) ? t(`${prefix}.${id}`) : id;
 const FJR = await fetch(`/${FILM}/film.json`, { cache: 'no-cache' }), FJ = await FJR.json();   // revalidated: tools/run/studio.mjs tags it
 const WJ = await (await fetch(`/${FILM}/vo/words.json`)).json();
 const FPS = FJ.acts[0].fps || 30, F1 = FJ.acts.at(-1).frames[1], DUR = (F1 + 1) / FPS;
 const lineNo = s => Number(String(s).replace(/\D/g, ''));
 const WORDS = WJ.map(w => [w.word, w.t0, w.t1, lineNo(w.line)]);
 const LINES = []; for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
-const ROLE = { hook: 'Mở đầu', story: 'Câu chuyện', escalation: 'Leo thang', reveal: 'Lật mở' };
 const SB = FJ.storyboard?.shots || [];
+// a role of the storyboard (hook, story, ...) is UI text; anything else the film says stays as written
+const roleOf = p => { const id = String(p).split(':')[0]; return has(`role.${id}`) ? t(`role.${id}`) : (p || ''); };
 const MOM = SB.map((s, i) => { const f0 = s.f0, f1 = i + 1 < SB.length ? SB[i + 1].f0 : F1 + 1;
-  return { f0, f1, t0: f0 / FPS, t1: f1 / FPS, t: s.title || s.see, r: ROLE[String(s.purpose).split(':')[0]] || s.purpose || '', thumb: null }; });
+  return { f0, f1, t0: f0 / FPS, t1: f1 / FPS, t: s.title || s.see, r: roleOf(s.purpose), thumb: null }; });
 const ACTS = FJ.acts.map(a => a.frames);
 const actAt = f => Math.max(0, ACTS.findIndex(([a, b]) => f >= a && f <= b));
 // camera keys: one per shot of the hand camera (engine/camedit.js shotsOf), in film order
 const KEYS = FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s => ({ f: s.f0, f1: s.f1, act, why: s.why })));
 KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
 const editOf = k => FJ.acts[k.act].camera?.edit?.[k.why] || {};
-const SNDVI = { whoosh: 'vù', ting: 'ting', clunk: 'cạch', slide: 'trượt', thud: 'thịch', rustle: 'sột soạt', tick: 'tích' };
+const SIZES = Object.keys(SIZE_H);
 const SOUNDS = FJ.acts.flatMap(A => (A.beats || []).filter(b => b.do === 'sound').map(b => {
   const w = typeof b.f === 'number' ? null : WORDS.find(x => x[3] === lineNo(b.line) && x[0] === b.on);
   return { name: b.name, t: typeof b.f === 'number' ? b.f / FPS : (w ? w[1] : 0) + (b.offset || 0) / FPS };
@@ -245,13 +264,15 @@ const ICON = { Camera: '<path d="M3 7h11v10H3zM14 10l6-3v10l-6-3"/>', People: '<
 const ic = (n, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[n] || n}</svg>`;
 const SV = { home: '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>', undo: '<path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/>', redo: '<path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="M5 12l5 5 9-10"/>', q: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 115 .5c0 2-2.5 2-2.5 4M12 17h.01"/>', up: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', note: '<path d="M4 5h16v11H9l-5 4z"/>', hand: '<path d="M8 13V5a1.5 1.5 0 013 0v6M11 11V4a1.5 1.5 0 013 0v7M14 11V6a1.5 1.5 0 013 0v8c0 4-3 7-6 7s-5-2-7-5l-1-2a1.5 1.5 0 012.5-1.5L8 15"/>', cam: '<path d="M3 7h11v10H3zM14 10l6-3v10l-6-3"/>', prev: '<path d="M6 5v14M19 5l-10 7 10 7z"/>', next: '<path d="M18 5v14M5 5l10 7-10 7z"/>', play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', pause: '<path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor"/>' };
 const sv = (n, s = 16) => ic(SV[n], s);
-const fmt = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
-const fmtS = s => s.toFixed(1).replace('.', ',') + ' s';
+const fmt = x => { x = Math.max(0, x); const m = Math.floor(x / 60), s = x - m * 60; return m + ':' + (s < 9.95 ? '0' : '') + NF1.format(s); };
+const fmtS = s => t('unit.s', { n: NF1.format(s) });
+const fmtMs = ms => t('unit.ms', { n: NF0.format(ms) });
+const fmtPct = p => t('unit.pct', { n: NF0.format(p) });
 const pct = t => (t / DUR * 100) + '%';
-const SOON = 'sắp có';
+const DEFAULT_PERSON = 'Otis';
 
 // ---------- state ----------
-const S = { view: 'loading', t: 0, tab: 'Camera', mode: 'select', sel: null, guides: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
+const S = { view: 'loading', t: 0, tab: 'People', mode: 'select', sel: { k: 'person', p: DEFAULT_PERSON }, guides: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
 // undo / redo outlive a reload while film.json is the file this page last wrote (its ETag); a film.json written by anyone
 // else since (an agent, another tab) drops them
 const HIST = `studio-history:${FILM}`, UNDO = [], REDO = [];
@@ -275,52 +296,54 @@ function drawSoon(fast) { wantFast &&= fast; if (want != null) return; want = re
 
 // ---------- top ----------
 function renderTop() {
-  const save = S.view === 'loading' ? '<span class="save busy">Đang mở film.json…</span>' : S.saving ? '<span class="save busy">Đang lưu film.json…</span>' : '<span class="save">✓ Đã lưu film.json</span>';
-  const j = S.job, mk = j && !['done', 'failed'].includes(j.state) ? `<button class="make" data-a="make">${sv('up')} Đang render ${Math.round(j.pct || 0)}%<i class="bar" style="width:${j.pct || 0}%"></i></button>` : `<button class="make" data-a="make" ${S.view === 'loading' ? 'disabled style="opacity:.45"' : ''}>${sv('up')} Make the video</button>`;
-  $('top').innerHTML = `<span style="color:var(--mut)">${sv('home', 18)}</span><span class="brand">KAISHIPS <b>STUDIO</b></span><span class="ftitle">${FJ.title || FILM.split('/').pop()}</span>${save}
-  <button class="tb ic" data-a="undo" title="Hoàn tác" ${UNDO.length ? '' : 'disabled'}>${sv('undo', 18)}</button><button class="tb ic" data-a="redo" title="Làm lại" ${REDO.length ? '' : 'disabled'}>${sv('redo', 18)}</button>
-  <button class="tb" data-a="soon" data-v="Lịch sử">${sv('clock')} Lịch sử</button><button class="tb" data-a="soon" data-v="Góp ý">${sv('note')} Góp ý</button>
-  <button class="tb chk" data-a="soon" data-v="Check">${sv('check')} Check</button>
-  <button class="tb ic" data-a="help" title="Trợ giúp">${sv('q', 19)}</button>${mk}`;
+  const save = S.view === 'loading' ? `<span class="save busy">${t('top.opening')}</span>` : S.saving ? `<span class="save busy">${t('top.saving')}</span>` : `<span class="save">${t('top.saved')}</span>`;
+  const j = S.job, mk = j && !['done', 'failed'].includes(j.state) ? `<button class="make" data-a="make">${sv('up')} ${t('top.rendering', { pct: fmtPct(j.pct || 0) })}<i class="bar" style="width:${j.pct || 0}%"></i></button>` : `<button class="make" data-a="make" ${S.view === 'loading' ? 'disabled style="opacity:.45"' : ''}>${sv('up')} ${t('top.make')}</button>`;
+  $('top').innerHTML = `<span style="color:var(--mut)">${sv('home', 18)}</span><span class="brand">${t('brand')}</span><span class="ftitle" data-raw>${FJ.title || FILM.split('/').pop()}</span>${save}
+  <button class="tb ic" data-a="undo" title="${t('top.undo')}" ${UNDO.length ? '' : 'disabled'}>${sv('undo', 18)}</button><button class="tb ic" data-a="redo" title="${t('top.redo')}" ${REDO.length ? '' : 'disabled'}>${sv('redo', 18)}</button>
+  <button class="tb" data-a="soon" data-v="${t('top.history')}">${sv('clock')} ${t('top.history')}</button><button class="tb" data-a="soon" data-v="${t('top.feedback')}">${sv('note')} ${t('top.feedback')}</button>
+  <button class="tb chk" data-a="soon" data-v="${t('top.check')}">${sv('check')} ${t('top.check')}</button>
+  <button class="tb ic" data-a="help" title="${t('top.help')}">${sv('q', 19)}</button>${mk}`;
 }
 // ---------- moments ----------
 function renderLeft() {
-  $('dur').textContent = fmt(DUR);
+  $('lh-t').textContent = t('moments'); $('dur').textContent = fmt(DUR);
   const cm = curM();
-  $('mlist').innerHTML = MOM.map((m, i) => `<div class="mc ${i === cm ? 'on' : ''}" data-m="${i}">${m.thumb ? `<img src="${m.thumb}" alt="">` : '<div class="skel" style="width:46px;height:82px;flex:none"></div>'}<div><div class="t">${i + 1}. ${m.t}</div><div class="r">${m.r}</div></div><span class="s">${fmtS(m.t1 - m.t0)}</span><span class="dots">···</span></div>`).join('');
+  $('mlist').innerHTML = MOM.map((m, i) => `<div class="mc ${i === cm ? 'on' : ''}" data-m="${i}">${m.thumb ? `<img src="${m.thumb}" alt="">` : '<div class="skel" style="width:46px;height:82px;flex:none"></div>'}<div><div class="t" data-raw>${i + 1}. ${m.t}</div><div class="r">${m.r}</div></div><span class="s">${fmtS(m.t1 - m.t0)}</span><span class="dots">···</span></div>`).join('');
   const ml = $('mlist'), on = ml.querySelector('.mc.on');
   if (on && renderLeft.m !== cm) { renderLeft.m = cm; const top = on.offsetTop - ml.offsetTop; if (top < ml.scrollTop || top + on.offsetHeight > ml.scrollTop + ml.clientHeight) ml.scrollTop = top - ml.clientHeight / 2 + on.offsetHeight / 2; }
 }
 // ---------- tools ----------
 function renderTools() {
-  $('tools').innerHTML = `<div class="seg"><button class="${S.mode === 'select' ? 'on' : ''}" data-a="mode-select">${sv('hand')} Chọn</button><button class="${S.mode === 'camera' ? 'on' : ''}" data-a="mode-camera">${sv('cam')} Máy quay</button></div>
+  $('tools').innerHTML = `<div class="seg"><button class="${S.mode === 'select' ? 'on' : ''}" data-a="mode-select">${sv('hand')} ${t('tools.select')}</button><button class="${S.mode === 'camera' ? 'on' : ''}" data-a="mode-camera">${sv('cam')} ${t('tools.camera')}</button></div>
   <div class="pl"><button data-a="prevm" style="color:var(--mut)">${sv('prev')}</button><button class="pbtn" data-a="play">${sv(S.playing ? 'pause' : 'play', 16)}</button><button data-a="nextm" style="color:var(--mut)">${sv('next')}</button><span class="time" id="time">${fmt(S.t)} / ${fmt(DUR)}</span></div>
-  <button class="tog ${S.guides ? 'on' : ''}" data-a="guides">Khung căn</button><button class="tog" data-a="soon" data-v="Hình nhanh">Hình nhanh</button>`;
+  <button class="tog ${S.guides ? 'on' : ''}" data-a="guides">${t('tools.guides')}</button><button class="tog" data-a="soon" data-v="${t('tools.quick')}">${t('tools.quick')}</button>`;
 }
 // ---------- stage (the frame and its canvases stay; the layers over it are redrawn) ----------
 function renderStage() {
   const j = S.job; let ov = '';
-  if (S.view === 'loading') ov = `<div class="ov" style="background:rgba(5,10,26,.55)"><h3>ĐANG MỞ PHIM</h3><div class="prog"><i style="width:${Math.min(95, (performance.now() - T0) / 80)}%"></i></div><p>film.json · ${MOM.length} khoảnh khắc · ${ACTS.length} nơi quay<br>mục tiêu mở xong ≤ 5 s</p></div>`;
+  if (S.view === 'loading') ov = `<div class="ov" style="background:rgba(5,10,26,.55)"><h3>${t('ov.loading.title')}</h3><div class="prog"><i style="width:${Math.min(95, (performance.now() - T0) / 80)}%"></i></div><p>${t('ov.loading.info', { moments: MOM.length, places: ACTS.length })}<br>${t('ov.loading.goal', { s: 5 })}</p></div>`;
   else if (j && S.showJob) {
     const fr = j.frames || [0, F1 + 1], p = j.pct || 0, st = j.state;
-    if (st === 'done') ov = `<div class="ov"><h3 style="color:var(--green)">VIDEO ĐÃ XONG</h3><div class="prog g"><i style="width:100%"></i></div><div class="mp4">${(j.mp4 || '').split('/').pop()}<br><span style="color:var(--mut)">${fmt(DUR)} · 720×1280 · Mac Pro ${fmt(j.wall_s || 0)}</span><br><span style="color:var(--dim);font-size:10.5px;word-break:break-all">${j.mp4 || ''}</span></div><div class="row"><a class="btn y" style="display:grid;place-items:center" href="${mp4Url(j.mp4)}" target="_blank">▶ Xem video</a><a class="btn" style="display:grid;place-items:center" href="${mp4Url(j.mp4)}" download>Tải về</a></div><button class="lnk" data-a="closeov">Quay lại sửa</button></div>`;
-    else if (st === 'failed') ov = `<div class="ov"><h3 style="color:var(--red)">RENDER LỖI</h3><div class="prog"><i style="width:${p}%;background:var(--red)"></i></div><p>${j.error || j.line || ''}<br>Phim của anh vẫn nguyên, film.json không đổi.</p><div class="row"><button class="btn y" data-a="go">Thử lại</button></div><button class="lnk" data-a="closeov">Quay lại sửa</button></div>`;
+    if (st === 'done') ov = `<div class="ov"><h3 style="color:var(--green)">${t('ov.done.title')}</h3><div class="prog g"><i style="width:100%"></i></div><div class="mp4"><span data-raw>${(j.mp4 || '').split('/').pop()}</span><br><span style="color:var(--mut)">${t('ov.done.meta', { dur: fmt(DUR), wall: fmt(j.wall_s || 0) })}</span><br><span data-raw style="color:var(--dim);font-size:10.5px;word-break:break-all">${j.mp4 || ''}</span></div><div class="row"><a class="btn y" style="display:grid;place-items:center" href="${mp4Url(j.mp4)}" target="_blank">${t('ov.done.watch')}</a><a class="btn" style="display:grid;place-items:center" href="${mp4Url(j.mp4)}" download>${t('ov.done.download')}</a></div><button class="lnk" data-a="closeov">${t('ov.back')}</button></div>`;
+    else if (st === 'failed') ov = `<div class="ov"><h3 style="color:var(--red)">${t('ov.failed.title')}</h3><div class="prog"><i style="width:${p}%;background:var(--red)"></i></div><p><span data-raw>${j.error || j.line || ''}</span><br>${t('ov.failed.safe')}</p><div class="row"><button class="btn y" data-a="go">${t('ov.retry')}</button></div><button class="lnk" data-a="closeov">${t('ov.back')}</button></div>`;
     else { const k = st === 'sending' || st === 'queued' ? 0 : st === 'running' ? (p < 92 ? 1 : 2) : 3, c = i => i < k ? 'd' : i === k ? 'a' : '';
-      ov = `<div class="ov"><h3>PRO ĐANG RENDER 720p</h3><div class="prog"><i style="width:${p}%"></i></div><p>${Math.round(p)}% · khung ${fr[0]}/${fr[1]} · ${fmt(j.wall_s || 0)}</p><div class="steps"><div class="${c(0)}">Gửi film.json lên Mac Pro</div><div class="${c(1)}">Vẽ khung hình</div><div class="${c(2)}">Ghép giọng + tiếng</div><div class="${c(3)}">Nén mp4, gửi về máy này</div></div><p style="font-size:11.5px">Anh vẫn sửa tiếp được. Bản render dùng film.json lúc bấm.</p><button class="lnk" data-a="closeov">Ẩn</button></div>`; }
+      ov = `<div class="ov"><h3>${t('ov.run.title')}</h3><div class="prog"><i style="width:${p}%"></i></div><p>${t('ov.run.info', { pct: fmtPct(p), a: fr[0], b: fr[1], wall: fmt(j.wall_s || 0) })}</p><div class="steps">${[0, 1, 2, 3].map(i => `<div class="${c(i)}">${t('ov.run.step' + i)}</div>`).join('')}</div><p style="font-size:11.5px">${t('ov.run.note')}</p><button class="lnk" data-a="closeov">${t('ov.hide')}</button></div>`; }
   }
   $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + ov;
-  const t = S.toast;
-  $('toast').className = 'toast' + (t ? ' on' : '');
-  $('toast').innerHTML = t ? (t.soon ? `<b style="color:var(--acc)">${t.label}</b><br>${SOON}` : `<b>✓ Đã lưu film.json</b><span style="color:var(--mut)"> · ${t.ms}</span><br>${t.label}<code>${t.path}</code>`) : '';
+  const tt = S.toast;
+  $('toast').className = 'toast' + (tt ? ' on' : '');
+  $('toast').innerHTML = tt ? (tt.soon ? `<b style="color:var(--acc)">${tt.label}</b><br>${t('toast.soon')}` : `<b>${t('toast.saved')}</b><span style="color:var(--mut)"> · ${tt.ms}</span><br>${tt.label}<code data-raw>${tt.path}</code>`) : '';
 }
 const mp4Url = p => p ? '/' + p.slice(p.indexOf('films/')) : '#';
 // ---------- right panel ----------
-const chips = (arr, cur, act, dis = []) => `<div class="chips">${arr.map(o => `<button class="ch ${o === cur ? 'on' : ''}" data-a="${act}" data-v="${o}" ${dis.includes(o) ? 'disabled style="opacity:.4"' : ''}>${o}</button>`).join('')}</div>`;
-const keep = (k, sp) => `<div class="keep"><b>Giữ nguyên:</b> ${k}<br><b>Mục tiêu:</b> ${sp}</div>`;
+// the values of a camera edit are what film.json stores (engine/camedit.js); the label of each comes from the locale by its place in the list
+const chips = (arr, cur, act, lab, dis = []) => `<div class="chips">${arr.map((o, i) => `<button class="ch ${o === cur ? 'on' : ''}" data-a="${act}" data-v="${o}" ${dis.includes(o) ? 'disabled style="opacity:.4"' : ''}>${t(`${lab}.${i}`)}</button>`).join('')}</div>`;
+const keep = (k, sp) => `<div class="keep"><b>${t('cam.keep')}</b> ${k}<br><b>${t('cam.goal')}</b> ${sp}</div>`;
 function selLabel() {
   const s = S.sel; if (!s) return null;
-  if (s.k === 'key') { const k = KEYS[s.ki]; return `<b>phím máy quay ${k.n}</b> · khoảnh khắc ${k.m + 1} · ${fmt(k.f / FPS)}`; }
-  if (s.k === 'moment') return `<b>khoảnh khắc ${s.m + 1}</b> · ${MOM[s.m].t}`;
+  if (s.k === 'key') { const k = KEYS[s.ki]; return t('sel.key', { n: k.n, m: k.m + 1, time: fmt(k.f / FPS) }); }
+  if (s.k === 'moment') return `${t('sel.moment', { m: s.m + 1 })} · <span data-raw>${MOM[s.m].t}</span>`;
+  if (s.k === 'person') return `<span data-raw>${t('sel.person', { name: s.p })}</span>`;
   return null;
 }
 // the shots an edit goes to: the selected key's, else every shot of the moment under the playhead
@@ -331,44 +354,45 @@ function paneCamera() {
   const first = T.every(k => !KEYS[KEYS.indexOf(k) - 1] || KEYS[KEYS.indexOf(k) - 1].act !== k.act);
   const lens = (() => { const k = keyAt(fNow()), d = applyEdits(FJ.acts[k.act].camera.direct, FJ.acts[k.act].camera.edit), r = d.find(x => x.at.f === fNow()); return r ? Math.round(r.cam.lens) : 26; })();
   const ms = window.__studio.edits.at(-1)?.ms;
-  return `<p class="hint">Kéo trong khung để xoay. Cuộn để lại gần. Giữ Shift để trượt.</p>
-  <div class="gh">Phím máy quay · khoảnh khắc ${m + 1}</div><div class="chips">${ks.map(k => `<button class="kchip ${sk === KEYS.indexOf(k) ? 'on' : ''}" data-a="key" data-v="${KEYS.indexOf(k)}">${k.n} · ${fmt(k.f / FPS)}</button>`).join('')}<button class="kchip" data-a="soon" data-v="＋ Phím ở đây">＋ Phím ở đây</button></div>
-  <div class="gh">Giữa 2 phím ${first ? '<small>phím đầu nơi quay: chỉ cắt</small>' : ''}</div>${chips(BETWEEN, common(T, 'between') || 'Cắt', 'between', first ? ['Bay liền'] : [])}
-  <div class="gh">Cỡ cảnh</div>${chips(['Toàn', 'Trung', 'Cận', 'Cận mặt'], common(T, 'size'), 'size')}
-  <div class="gh">${sk != null ? `Bấm 1 lần cho cả phím ${KEYS[sk].n}` : 'Bấm 1 lần cho cả khoảnh khắc'}</div><div class="grid2">${MOVES.map(o => `<button class="ch ${common(T, 'move') === o ? 'on' : ''}" data-a="move" data-v="${o}">${o}</button>`).join('')}</div>
-  <div class="gh">Ống kính <small>${lens} mm</small></div><input class="rng" type="range" min="14" max="85" value="${lens}" disabled title="${SOON}">
-  ${keep('người, diễn, nơi, ánh sáng', `≤ 200 ms${ms != null ? ` (lần sửa vừa rồi: ${ms} ms)` : ''}; đổi bất kỳ cảnh nào ≤ 3 cú bấm`)}`;
+  return `<p class="hint">${t('cam.hint')}</p>
+  <div class="gh">${t('cam.keys', { m: m + 1 })}</div><div class="chips">${ks.map(k => `<button class="kchip ${sk === KEYS.indexOf(k) ? 'on' : ''}" data-a="key" data-v="${KEYS.indexOf(k)}">${t('cam.keyChip', { n: k.n, time: fmt(k.f / FPS) })}</button>`).join('')}<button class="kchip" data-a="soon" data-v="${t('cam.addKey')}">${t('cam.addKey')}</button></div>
+  <div class="gh">${t('cam.between')} ${first ? `<small>${t('cam.betweenFirst')}</small>` : ''}</div>${chips(BETWEEN, common(T, 'between') || BETWEEN[0], 'between', 'between', first ? [BETWEEN[1]] : [])}
+  <div class="gh">${t('cam.size')}</div>${chips(SIZES, common(T, 'size'), 'size', 'size')}
+  <div class="gh">${sk != null ? t('cam.moveKey', { n: KEYS[sk].n }) : t('cam.moveMoment')}</div><div class="grid2">${MOVES.map((o, i) => `<button class="ch ${common(T, 'move') === o ? 'on' : ''}" data-a="move" data-v="${o}">${t('move.' + i)}</button>`).join('')}</div>
+  <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" min="14" max="85" value="${lens}" disabled title="${t('toast.soon')}">
+  ${keep(t('cam.keepWhat'), t('cam.goalText', { last: ms != null ? t('cam.goalLast', { ms: fmtMs(ms).replace(/ ms$/, '') }) : '' }))}`;
 }
 function renderRight() {
-  $('tabs').innerHTML = TABN.map(n => `<button class="tab ${S.tab === n ? 'on' : ''}" data-tab="${n}">${ic(n)}${n}</button>`).join('');
+  $('tabs').innerHTML = TABN.map(n => `<button class="tab ${S.tab === n ? 'on' : ''}" data-tab="${n}">${ic(n)}${t('tab.' + n)}</button>`).join('');
   const sl = selLabel();
-  $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>Đang chọn: ${sl}</span><button class="x" data-a="desel" title="Bỏ chọn">✕</button></div>` : '<div class="selbar none"><i></i>Chưa chọn gì · bấm người, chữ, phím, tiếng hoặc thẻ khoảnh khắc</div>';
-  $('pane').innerHTML = S.tab === 'Camera' ? paneCamera() : `<p class="hint">Bảng <b>${S.tab}</b> ${SOON}. Bước này chỉ có Camera.</p>`;
+  $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>${t('sel.prefix')} ${sl}</span><button class="x" data-a="desel" title="${t('sel.clear')}">✕</button></div>` : `<div class="selbar none"><i></i>${t('sel.none')}</div>`;
+  const who = S.sel?.k === 'person' ? S.sel.p : null;
+  $('pane').innerHTML = S.tab === 'Camera' ? paneCamera() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
 }
 // ---------- timeline ----------
 let WAVE = Array.from({ length: 420 }, (_, i) => { const t = i / 420 * DUR; return WORDS.some(w => t >= w[1] - 0.05 && t <= w[2] + 0.05) ? 30 : 4; });
 function renderTL() {
   const H = { w: 30, m: 42, c: 24, v: 30, s: 28 }, s = S.sel || {};
-  const labs = `<div class="tlab"><div class="zr" style="--h:24px">− ＋</div><div style="--h:${H.w}px">Chữ</div><div style="--h:${H.m}px">Khoảnh khắc</div><div style="--h:${H.c}px">Máy quay</div><div style="--h:${H.v}px">Giọng</div><div style="--h:${H.s}px">Tiếng</div></div>`;
-  const ruler = `<div class="ruler">${Array.from({ length: Math.ceil(DUR / 5) }, (_, i) => `<span style="left:${pct(i * 5)}">${i < 12 ? i * 5 + 's' : fmt(i * 5).slice(0, 4)}</span>`).join('')}</div>`;
-  const lines = LINES.map((L, l) => { if (!L) return ''; const ws = WORDS.map((w, i) => [w, i]).filter(([w]) => w[3] === l), a = ws[0][0][1], b = ws.at(-1)[0][2], d = b - a;
-    return `<div class="lw" style="left:${pct(a)};width:${d / DUR * 100}%"><span class="lt">${L}</span>${ws.map(([w, i]) => `<i class="w" data-w="${i}" style="left:${(w[1] - a) / d * 100}%;width:${Math.max(0.6, (w[2] - w[1]) / d * 100)}%"></i>`).join('')}</div>`; }).join('');
+  const labs = `<div class="tlab"><div class="zr" style="--h:24px">− ＋</div><div style="--h:${H.w}px">${t('tl.words')}</div><div style="--h:${H.m}px">${t('tl.moments')}</div><div style="--h:${H.c}px">${t('tl.camera')}</div><div style="--h:${H.v}px">${t('tl.voice')}</div><div style="--h:${H.s}px">${t('tl.sound')}</div></div>`;
+  const ruler = `<div class="ruler">${Array.from({ length: Math.ceil(DUR / 5) }, (_, i) => `<span style="left:${pct(i * 5)}">${i < 12 ? t('unit.s0', { n: i * 5 }) : fmt(i * 5).slice(0, 4)}</span>`).join('')}</div>`;
+  const lines = LINES.map((LN, l) => { if (!LN) return ''; const ws = WORDS.map((w, i) => [w, i]).filter(([w]) => w[3] === l), a = ws[0][0][1], b = ws.at(-1)[0][2], d = b - a;
+    return `<div class="lw" style="left:${pct(a)};width:${d / DUR * 100}%"><span class="lt" data-raw>${LN}</span>${ws.map(([w, i]) => `<i class="w" data-w="${i}" style="left:${(w[1] - a) / d * 100}%;width:${Math.max(0.6, (w[2] - w[1]) / d * 100)}%"></i>`).join('')}</div>`; }).join('');
   const cm = curM();
-  const moms = MOM.map((m, i) => `<div class="mo ${i === cm ? 'on' : ''}" data-m="${i}" style="left:${pct(m.t0)};width:calc(${(m.t1 - m.t0) / DUR * 100}% - 3px);${m.thumb ? `background-image:url(${m.thumb})` : 'background:#141f47'}"><span>${i + 1} ${m.t}</span></div>`).join('');
-  const keys = KEYS.map((k, i) => { const nx = KEYS[i + 1], fly = nx && nx.act === k.act && editOf(nx).between === 'Bay liền';
-    return `${nx && nx.act === k.act ? `<i class="kline ${fly ? 'fly' : ''}" style="left:${pct(k.f / FPS)};width:${(nx.f - k.f) / FPS / DUR * 100}%"></i>` : ''}<i class="kd ${s.k === 'key' && s.ki === i ? 'on' : ''}" data-k="${i}" style="left:${pct(k.f / FPS)}" title="${k.why}"></i>`; }).join('');
+  const moms = MOM.map((m, i) => `<div class="mo ${i === cm ? 'on' : ''}" data-m="${i}" style="left:${pct(m.t0)};width:calc(${(m.t1 - m.t0) / DUR * 100}% - 3px);${m.thumb ? `background-image:url(${m.thumb})` : 'background:#141f47'}"><span data-raw>${i + 1} ${m.t}</span></div>`).join('');
+  const keys = KEYS.map((k, i) => { const nx = KEYS[i + 1], fly = nx && nx.act === k.act && editOf(nx).between === BETWEEN[1];
+    return `${nx && nx.act === k.act ? `<i class="kline ${fly ? 'fly' : ''}" style="left:${pct(k.f / FPS)};width:${(nx.f - k.f) / FPS / DUR * 100}%"></i>` : ''}<i class="kd ${s.k === 'key' && s.ki === i ? 'on' : ''}" data-k="${i}" data-raw style="left:${pct(k.f / FPS)}" title="${k.why}"></i>`; }).join('');
   const wave = `<div class="wave">${WAVE.map(h => `<i style="height:${h}%"></i>`).join('')}</div>`;
-  const snd = SOUNDS.map((x, i) => `<div class="snd low" data-snd="${i}" style="left:${pct(x.t)};min-width:34px">${SNDVI[x.name] || x.name}</div>`).join('');
+  const snd = SOUNDS.map((x, i) => `<div class="snd low" data-snd="${i}" style="left:${pct(x.t)};min-width:34px">${tx('sound', x.name)}</div>`).join('');
   $('tl').innerHTML = labs + `<div class="trk" id="trk">${ruler}<div class="lane" style="--h:${H.w}px">${lines}</div><div class="lane" style="--h:${H.m}px">${moms}</div><div class="lane" style="--h:${H.c}px">${keys}</div><div class="lane" style="--h:${H.v}px">${wave}</div><div class="lane" style="--h:${H.s}px">${snd}</div><i class="ph" id="ph" style="left:${pct(S.t)}"></i></div>`;
 }
 function renderLayer() {
   let h = '';
   const R = sel => document.querySelector(sel)?.getBoundingClientRect() || { left: 0 };
-  if (S.pop === 'help') { const r = R('[data-a="help"]'); h = `<div class="pop" style="left:${Math.min(r.left - 200, innerWidth - 370)}px"><h4>Cách dùng studio</h4><div class="sub">Chọn trước, sửa sau.</div>${[['Chọn', 'Bấm 1 phím máy quay trên timeline, hoặc 1 thẻ khoảnh khắc. Bảng phải chỉ hiện cách sửa thứ đó.'], ['Lưu', 'Mỗi sửa tự ghi vào film.json. Không có nút Lưu.'], ['Phím tắt', 'Space chạy/dừng · ← → từng khung · Z hoàn tác · Shift+Z làm lại']].map(x => `<div class="hi"><span class="tm" style="width:62px;color:var(--acc)">${x[0]}</span><div>${x[1]}</div></div>`).join('')}</div>`; }
-  if (S.dlg === 'make') h += `<div class="modal"><div class="dlg"><button class="x" data-a="closedlg">✕</button><h3>Make the video</h3><div class="gh" style="margin-top:0">Chất lượng</div>
-   ${[['Xem nhanh · 720p', 'Render trên Mac Pro. Để soát.'], ['Tốt · 1080 × 1920', SOON], ['Đẹp nhất', SOON]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}
-   <div class="gh">Làm phần nào</div><div class="grid2">${[['Cả phim', fmt(DUR)], ['Khoảnh khắc này', SOON]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}</div>
-   <div class="foot"><button class="btn" data-a="closedlg">Đóng</button><button class="btn y" data-a="go">Make the video</button></div></div></div>`;
+  if (S.pop === 'help') { const r = R('[data-a="help"]'); h = `<div class="pop" style="left:${Math.min(r.left - 200, innerWidth - 370)}px"><h4>${t('help.title')}</h4><div class="sub">${t('help.sub')}</div>${[['selectK', 'selectV'], ['saveK', 'saveV'], ['keysK', 'keysV']].map(([k, v]) => [t('help.' + k), t('help.' + v)]).map(x => `<div class="hi"><span class="tm" style="width:62px;color:var(--acc)">${x[0]}</span><div>${x[1]}</div></div>`).join('')}</div>`; }
+  if (S.dlg === 'make') h += `<div class="modal"><div class="dlg"><button class="x" data-a="closedlg">✕</button><h3>${t('top.make')}</h3><div class="gh" style="margin-top:0">${t('dlg.quality')}</div>
+   ${[[t('dlg.q0'), t('dlg.q0d')], [t('dlg.q1'), t('toast.soon')], [t('dlg.q2'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}
+   <div class="gh">${t('dlg.part')}</div><div class="grid2">${[[t('dlg.whole'), fmt(DUR)], [t('dlg.thisMoment'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}</div>
+   <div class="foot"><button class="btn" data-a="closedlg">${t('dlg.close')}</button><button class="btn y" data-a="go">${t('top.make')}</button></div></div></div>`;
   $('layer').innerHTML = h;
 }
 function render() { renderTop(); renderLeft(); renderTools(); renderStage(); renderRight(); renderTL(); renderLayer(); }
@@ -418,17 +442,17 @@ function select(sel, tab) { S.sel = sel; if (tab) S.tab = tab; S.pop = null; ren
 // ---------- camera edits: film.json on disk, the act's camera swapped in place ----------
 function swapCamera(act) { const A = FJ.acts[act]; reel.acts[act].setDirect(applyEdits(A.camera.direct, A.camera.edit)); }
 async function apply(changes, label) {
-  const t = performance.now();
+  const tA = performance.now();
   for (const c of changes) { const A = FJ.acts[c.act]; const E = { ...(A.camera.edit || {}) }; if (c.to) E[c.why] = c.to; else delete E[c.why]; if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit; }
   for (const act of new Set(changes.map(c => c.act))) swapCamera(act);
   const k = changes.find(c => keyAt(fNow()).why === c.why && keyAt(fNow()).act === c.act);
   draw(fNow());
-  const ms = Math.round(performance.now() - t), rec = { ms, label, at: fNow() }; window.__studio.edits.push(rec);
-  S.saving = true; S.toast = { label, path: changes.length === 1 ? `acts[${changes[0].act}].camera.edit["${changes[0].why}"]` : `acts[${[...new Set(changes.map(c => c.act))].join(',')}].camera.edit × ${changes.length}`, ms: `${ms} ms tới hình mới` }; render();
+  const ms = Math.round(performance.now() - tA), rec = { ms, label, at: fNow() }; window.__studio.edits.push(rec);
+  S.saving = true; S.toast = { label, path: changes.length === 1 ? `acts[${changes[0].act}].camera.edit["${changes[0].why}"]` : `acts[${[...new Set(changes.map(c => c.act))].join(',')}].camera.edit × ${changes.length}`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
   try { for (const c of changes) { const r = await fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act: c.act, why: c.why, edit: c.to }) }).then(r => r.json()); if (r.error) throw new Error(r.error); rec.saveMs = r.ms; rec.tag = r.tag; }
     keepHistory(rec.tag); }
-  catch (e) { S.toast = { label: 'Lưu lỗi: ' + e.message, path: '', ms: '' }; }
-  rec.savedMs = Math.round(performance.now() - t); S.saving = false; render();
+  catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
+  rec.savedMs = Math.round(performance.now() - tA); S.saving = false; render();
   clearTimeout(apply.tt); apply.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
   return k;
 }
@@ -438,8 +462,8 @@ function edit(field, val, label) {
   if (changes.every(c => JSON.stringify(c.to) === JSON.stringify(c.from))) return;   // the same value again (a double click): nothing to save or undo
   UNDO.push(changes); REDO.length = 0; apply(changes, label);
 }
-function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), 'Hoàn tác'); }
-function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); apply(c, 'Làm lại'); }
+function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
+function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); apply(c, t('edit.redo')); }
 
 // ---------- Make the video (tools/run/studio.mjs -> studiomake.mjs, the Mac Pro) ----------
 async function go() {
@@ -454,13 +478,13 @@ async function go() {
 // ---------- events ----------
 const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
 document.addEventListener('click', ev => {
-  S.touched = true; const t = ev.target, A = t.closest('[data-a]'), a = A?.dataset.a, val = A?.dataset.v;
-  if (S.view === 'loading' && !t.closest('.tabs')) return;
-  const tb = t.closest('[data-tab]'); if (tb) { S.tab = tb.dataset.tab; render(); return; }
-  const mc = t.closest('[data-m]'); if (mc && !a) { const m = +mc.dataset.m; seek(MOM[m].t0 + 0.02); select({ k: 'moment', m }); return; }
-  const kd = t.closest('.kd'); if (kd) { const i = +kd.dataset.k; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); return; }
-  if (t.closest('[data-w]') || t.closest('[data-snd]')) { soon(t.closest('[data-w]') ? 'Chọn chữ' : 'Chọn tiếng'); return; }
-  if (!a) { if (S.pop && !t.closest('.pop')) { S.pop = null; renderLayer(); } return; }
+  S.touched = true; const tg = ev.target, A = tg.closest('[data-a]'), a = A?.dataset.a, val = A?.dataset.v;
+  if (S.view === 'loading' && !tg.closest('.tabs')) return;
+  const tb = tg.closest('[data-tab]'); if (tb) { S.tab = tb.dataset.tab; render(); return; }
+  const mc = tg.closest('[data-m]'); if (mc && !a) { const m = +mc.dataset.m; seek(MOM[m].t0 + 0.02); select({ k: 'moment', m }); return; }
+  const kd = tg.closest('.kd'); if (kd) { const i = +kd.dataset.k; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); return; }
+  if (tg.closest('[data-w]') || tg.closest('[data-snd]')) { soon(t('toast.' + (tg.closest('[data-w]') ? 'selectWord' : 'selectSound'))); return; }
+  if (!a) { if (S.pop && !tg.closest('.pop')) { S.pop = null; renderLayer(); } return; }
   const m = curM();
   switch (a) {
     case 'undo': undo(); break; case 'redo': redo(); break;
@@ -477,9 +501,9 @@ document.addEventListener('click', ev => {
     case 'guides': S.guides = !S.guides; renderTools(); renderStage(); break;
     case 'desel': S.sel = null; render(); break;
     case 'key': { const i = +val; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); break; }
-    case 'between': edit('between', val === 'Cắt' ? null : val, `Giữa 2 phím: ${val}`); break;
-    case 'size': edit('size', val, `Cỡ cảnh ${val}${S.sel?.k === 'key' ? `, phím ${KEYS[S.sel.ki].n}` : `, khoảnh khắc ${m + 1}`}`); break;
-    case 'move': edit('move', val, `Máy quay “${val}” ${S.sel?.k === 'key' ? `cả phím ${KEYS[S.sel.ki].n}` : `cả khoảnh khắc ${m + 1}`}`); break;
+    case 'between': edit('between', val === BETWEEN[0] ? null : val, t('edit.between', { v: t('between.' + BETWEEN.indexOf(val)) })); break;
+    case 'size': edit('size', val, S.sel?.k === 'key' ? t('edit.sizeKey', { v: t('size.' + SIZES.indexOf(val)), n: KEYS[S.sel.ki].n }) : t('edit.sizeMoment', { v: t('size.' + SIZES.indexOf(val)), m: m + 1 })); break;
+    case 'move': edit('move', val, S.sel?.k === 'key' ? t('edit.moveKey', { v: t('move.' + MOVES.indexOf(val)), n: KEYS[S.sel.ki].n }) : t('edit.moveMoment', { v: t('move.' + MOVES.indexOf(val)), m: m + 1 })); break;
   }
 });
 // the playhead: press anywhere on the timeline (not on a key, a moment, a word or a sound) and drag
