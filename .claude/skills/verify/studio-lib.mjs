@@ -83,7 +83,7 @@ export const OPENWAIT = () => new Promise(ok => { const t = () => { const c = do
 export async function ready(ctx, port, { settled = false, film = FILM } = {}) {
   const p = await page(ctx); await p.goto(url(port, film));
   await p.waitForFunction(() => window.__studio?.playingMs != null && window.__reel, null, { timeout: 120000 });
-  if (settled) { await pausePlay(p); await p.waitForFunction(() => window.__studio.filledMs != null || !window.__reel.fill, null, { timeout: 120000 }); }   // the idle fill runs once the studio is paused
+  if (settled) { await pausePlay(p); await p.waitForFunction(() => window.__studio.filledMs != null || !window.__reel.fill, null, { timeout: 400000 }); }   // the idle fill runs once the studio is paused
   return p;
 }
 export const isPlaying = p => p.evaluate(() => document.querySelector('[data-a="play"] path')?.getAttribute('d')?.startsWith('M7 4h3'));

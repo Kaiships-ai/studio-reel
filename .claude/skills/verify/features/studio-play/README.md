@@ -23,3 +23,7 @@ Through the harness: `node .claude/skills/verify/journeys.mjs --only=studio-play
 `runs.json` (drift samples, golden px), `play.trace.json`, `end.png`, `golden/`.
 Evidence is written to `--out` (default `films/verify-evidence/studio-play/<timestamp>/`) and stays after the server and the temp profile are cleaned up.
 `budget.json` `current` holds the numbers measured at the start of the round and, after `--record-current`, the last run on the branch.
+
+## Known finding (round 1)
+
+The golden compare FAILs on about every pixel (~515k of 518k per frame), not on a few. Cause found with `/tmp` probe: drawing the same frame twice in a row (`reel.frame(300)`, then again) already differs in ~every pixel, so a 0 px compare needs the page's seeded random reset to the same state before the compared draw (the perf round got 0 px because its call order was fixed). Until the engine's per-pixel noise follows the frame number (or `run.mjs` reseeds before each compared draw), this row FAILs by design with the real number.
