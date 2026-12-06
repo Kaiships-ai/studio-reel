@@ -125,14 +125,22 @@ function chain(list, f, val, env, hand = false) {
 // one cast entry's figure: its spec (SPECS, else the catalog's specs: the extras), its glasses (per entry, else per reel, else the
 // spec's own: Q2, rims make every face read as round eyes) and its costume (per entry, else the spec's own, e.g.
 // 'hoodie:grey'), put on by HOOKS.costume
-export function castFigure(name, c, X, group) {
+export function castFigure(name, c, X, group, kept) {
   const own = SPECS[c.spec] ?? HOOKS.catalog?.specs?.[c.spec];
   if (!own) throw new Error(`unknown cast spec ${c.spec} (SETS.md, Cast)`);
-  const gl = c.glasses ?? X.glasses, S = bareStick(gl == null ? own : { ...own, glasses: gl }); group.add(S.root);
-  const costume = c.costume ?? own.costume;
+  const gl = c.glasses ?? X.glasses, costume = c.costume ?? own.costume, sig = JSON.stringify([c.spec, gl ?? null, costume ?? null]);
+  const hit = kept?.get(name);
+  if (hit?.sig === sig) { group.add(hit.S.root); for (const o of hit.extras) group.add(o); return hit.S; }
+  const S = bareStick(gl == null ? own : { ...own, glasses: gl }); group.add(S.root);
+  const before = new Set(group.children);
   if (costume) HOOKS.costume(S, costume, { group, name });
+  kept?.set(name, { sig, S, extras: group.children.filter(o => !before.has(o) && o !== S.root) });
   return S;
 }
+// A studio edit rebuilds the whole act, but only the edited person's figure changed: KEPT holds, per act def, each figure by cast name
+// (with the extra meshes its dresser put in the act group, e.g. fly-off hats); an unchanged spec, glasses and costume gets it back.
+// The pose is pure per frame (engine/cast.js), so a kept figure draws the same.
+const KEPT = new WeakMap();
 
 async function buildAct(R, X) {
   const { stage, words, fps, F0, F1, width, height } = X;
@@ -213,7 +221,7 @@ async function buildAct(R, X) {
   const frameOf = b => resolveBeatFrame(b, words, fps);
   const actors = [], byName = {};
   for (const [name, c] of Object.entries(R.cast)) {
-    const S = castFigure(name, c, X, group);
+    const S = castFigure(name, c, X, group, KEPT.get(R) || KEPT.set(R, new Map()).get(R));
     S.obstacles = SET.COLLIDE || [];   // the set's solid pieces: hands and held props stop on them (cast.js worldBox)
     S.rest = restOn;                   // what a prop out of the hand lands on: every solid the set built (propobj.js)
     const posture = c.posture || 'stand', base = posture === 'sit' ? SIT : STAND;
