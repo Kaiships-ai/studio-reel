@@ -84,12 +84,14 @@ if (T?.pixels) {
   await acquire({ what: `${A.film || page} ${T.tier} ${A.mp4 || A.out || ''}`.trim(), waitMs: 1000 * Number(A['lock-wait'] ?? 3600) });
 }
 
+const step = k => console.log(`STEP ${k} ${Date.now()}`);
 const server = await serveFiles(ROOT, { port: Number(A.port || 0) });
 const base = `http://127.0.0.1:${server.address().port}/${page}`;
 if (A.serve) { console.log(`${base}?film=${A.film}`); await new Promise(() => {}); }
 const url = REEL ? `${base}?film=${A.film}&capture=1${QUERY ? '&' + QUERY : ''}` : `${base}?view=${A.view || 'a'}${QUERY ? '&' + QUERY : ''}`;
 const browser = await launchGpu();
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+step('browser');
 const deps = new Set();
 async function openPage(first) {
   const q = await ctx.newPage();
@@ -103,7 +105,8 @@ async function openPage(first) {
   await q.goto(url); await q.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
   return q;
 }
-const p = await openPage(true);
+const p = await openPage(true), extraPages = [];
+step('build');
 if (A.frames === 'all') { const [a, b] = await p.evaluate(() => window.__F); frames = Array.from({ length: b - a + 1 }, (_, i) => a + i); }
 const shot = file => p.screenshot(/\.png$/i.test(file) ? { path: file } : { path: file, type: 'jpeg', quality: 92 });
 const render = f => p.evaluate(f => window.__frame(f), f);
@@ -177,19 +180,22 @@ if (A.speed && !REEL) {
       }
     } finally { busy = false; }
   };
-  const pages = [p, ...await Promise.all(jobs.slice(1).map(() => openPage(false)))];
+  const pages = [p, ...extraPages, ...await Promise.all(jobs.slice(1 + extraPages.length).map(() => openPage(false)))];
+  const pageMs = jobs.map(() => 0), shotMs = jobs.map(() => 0), seekMs = jobs.map(() => 0);
   await Promise.all(jobs.map(async (list, i) => {
     const pg = pages[i];
     for (const f of list) {
-      ms += await pg.evaluate(f => window.__frame(f), f);
-      bufs[i].push(await pg.screenshot({ type: 'jpeg', quality: 92 }));
+      const t1 = Date.now(), r = await pg.evaluate(f => window.__frame(f), f), t2 = Date.now();
+      ms += r; pageMs[i] += t2 - t1; if (f === list[0]) seekMs[i] = t2 - t1;
+      bufs[i].push(await pg.screenshot({ type: 'jpeg', quality: 92 })); shotMs[i] += Date.now() - t2;
       if (++rendered % 60 === 0) process.stdout.write(`frame ${frames[0] + rendered - 1}\n`);
       await drain();
     }
     fin[i] = true; await drain();
   }));
-  await drain();
-  ff.stdin.end(); await done;
+  await drain(); step('render');
+  ff.stdin.end(); await done; step('encode');
+  console.log(`STATS workers ${jobs.length} frames ${jobs.map(l => l.length).join('/')} page_ms ${pageMs.join('/')} shot_ms ${shotMs.join('/')} first_frame_ms ${seekMs.join('/')}`);
   if (T?.pixels) cache.finish(ROOT, path.resolve(A.mp4), OUT, inputs || { tier: T.tier, w: W, h: H, frames: A.frames || '0', nocache: true }, deps);
   console.log(`${A.mp4}  ${n} frames ${W}x${H}  page ${(ms / n).toFixed(1)} ms/frame, with JPEG ${((Date.now() - t0) / n).toFixed(1)} ms/frame`);
 } else if (A.report) {

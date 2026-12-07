@@ -11,7 +11,19 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PRO } from '../../../../tools/run/slicegate.mjs';
 
-const SELF = fileURLToPath(import.meta.url), POLL_MS = 3000, WORKERS = 3;
+const SELF = fileURLToPath(import.meta.url), POLL_MS = 3000;
+export const workersOf = env => { const n = Number(env.STUDIO_WORKERS); return Number.isInteger(n) && n >= 1 && n <= 6 ? n : 3; };
+export const STEP_ORDER = ['pack', 'send', 'queued', 'picked', 'checkout', 'browser', 'build', 'render', 'encode', 'fetch'];
+export function proSteps(text, skew = 0) {
+  const out = {};
+  for (const m of String(text).matchAll(/^STEP ([a-z]+) (\d+)$/gm)) if (STEP_ORDER.includes(m[1])) out[m[1]] = Number(m[2]) + skew;
+  return out;
+}
+export function stepSeconds(started, steps = {}) {
+  const out = {}; let prev = started;
+  for (const k of STEP_ORDER) if (Number.isFinite(steps[k])) { out[k] = Math.round((steps[k] - prev) / 100) / 10; prev = steps[k]; }
+  return out;
+}
 // the dialog's four sizes: 1080p is the full-quality render (Kai's own go: the job records it); the two small ones use the proof look
 export const SIZES = {
   '1080p': { w: 1080, h: 1920, kaiOk: true, giveUpMin: 120, timeoutMin: 120 },
@@ -56,6 +68,8 @@ export function makeStatus({ root, id }) {
   const out = { id, state: s.state, pct: s.pct, wall_s: Math.round(((s.ended || Date.now()) - s.started) / 1000), line: s.line };
   out.size = s.size; out.range = s.range; if (s.kaiOk) out.kaiOk = true;
   if (s.frames) out.frames = s.frames;
+  if (s.steps) out.steps_s = stepSeconds(s.started, s.steps);
+  if (s.proStats) out.proStats = s.proStats;
   if (s.mp4) out.mp4 = s.mp4;
   if (s.error) out.error = s.error;
   return out;
@@ -80,7 +94,7 @@ export function makePlan(F, { size = '720p', range = null } = {}) {
 }
 // the detached child: send, queue, watch, fetch
 async function runJob(root, id) {
-  const s0 = read(root, id), name = path.basename(s0.film), src = path.join(root, s0.film), set = patch => write(root, id, patch);
+  const s0 = read(root, id), mark = k => set({ steps: { ...read(root, id).steps, [k]: Date.now() } }), name = path.basename(s0.film), src = path.join(root, s0.film), set = patch => write(root, id, patch);
   try {
     const sha = sh('git', ['-C', root, 'rev-parse', 'HEAD']).trim();
     const F = JSON.parse(fs.readFileSync(path.join(src, 'film.json'), 'utf8'));
@@ -101,17 +115,22 @@ async function runJob(root, id) {
       if (!p.missing.length) { fs.mkdirSync(path.join(snap, 'audio'), { recursive: true }); sh('ffmpeg', p.argv, 600); }
     }
     const mix = fs.existsSync(path.join(snap, 'audio', 'mix.wav')) || fs.existsSync(path.join(src, 'audio', 'mix.wav')) ? ['--audio', `films/${id}/audio/mix.wav`] : [];
+    mark('pack');
     set({ line: `sending ${total} frames of ${name} to the Pro`, pct: 1, frames: [0, total], sha });
     ssh(`mkdir -p films/${id}`, 60);
     sh('rsync', ['-a', '--exclude', 'take.mp3', `${snap}/`, `${PRO.host}:${PRO.repo}/films/${id}/`], 600);
+    mark('send');
     set({ state: 'queued', pct: 5, line: 'filing the render on the Pro queue' });
-    ssh(`git fetch -q origin ${pushed ? sha : `main && git fetch -q films/${id}/head.bundle HEAD:refs/studio/${id}`} && node tools/run/projob.mjs add --id ${id} --kind gpu${plan.timeoutMin ? ` --timeout ${plan.timeoutMin}` : ''} --sha ${sha} --film ${id} --by studio -- node styles/stick-man/tools/render/shot.mjs --film films/${id} --frames ${f0}-${f1} --mp4 '{out}/film.mp4' ${mix.join(' ')} --pad-audio 1 --w ${plan.w} --h ${plan.h} --workers ${WORKERS}${plan.query ? ` --query ${plan.query}` : ''}`, 120);
+    ssh(`git fetch -q origin ${pushed ? sha : `main && git fetch -q films/${id}/head.bundle HEAD:refs/studio/${id}`} && node tools/run/projob.mjs add --id ${id} --kind gpu${plan.timeoutMin ? ` --timeout ${plan.timeoutMin}` : ''} --sha ${sha} --film ${id} --by studio -- node styles/stick-man/tools/render/shot.mjs --film films/${id} --frames ${f0}-${f1} --mp4 '{out}/film.mp4' ${mix.join(' ')} --pad-audio 1 --w ${plan.w} --h ${plan.h} --workers ${workersOf(process.env)}${plan.query ? ` --query ${plan.query}` : ''}`, 120);
+    mark('queued');
     const job = `films/${id}/jobs/${id}`;
     for (;;) {
       await new Promise(r => setTimeout(r, POLL_MS));
-      let o;
-      try { o = ssh(`cd ${job} && { test -e DONE && echo "END DONE $(cat DONE)"; test -e FAILED && echo "END FAILED $(cat FAILED)"; test -e run.log && { echo RUN; grep '^frame ' run.log | tail -1; echo "LAST $(tail -1 run.log)"; }; true; }`, 30); }
+      let o; const asked = Date.now();
+      try { o = ssh(`cd ${job} && { echo "PRONOW $(perl -MTime::HiRes=time -e 'printf "%d", time * 1000')"; grep -E '^(STEP|STATS) ' run.log; test -e DONE && echo "END DONE $(cat DONE)"; test -e FAILED && echo "END FAILED $(cat FAILED)"; test -e run.log && { echo RUN; grep '^frame ' run.log | tail -1; echo "LAST $(tail -1 run.log)"; }; true; }`, 30); }
       catch (e) { set({ line: `Pro not answering (${e.message}), trying again` }); continue; }
+      const proNow = Number(o.match(/^PRONOW (\d+)$/m)?.[1]), skew = Number.isFinite(proNow) ? Math.round((asked + Date.now()) / 2 - proNow) : 0, pro = proSteps(o, skew);
+      if (Object.keys(pro).length) set({ steps: { ...read(root, id).steps, ...pro }, proSkewMs: skew, proStats: o.match(/^STATS (.*)$/m)?.[1] });
       const end = o.match(/^END (DONE|FAILED) (.*)$/m), fr = o.match(/^frame (\d+)$/m), last = (o.match(/^LAST (.*)$/m)?.[1] || '').replace(/^\[projob [^\]]+\]\s*/, '');
       const done = fr ? Math.min(total, Number(fr[1]) - f0 + 1) : 0;
       if (end?.[1] === 'FAILED') throw new Error(`render failed on the Pro: ${end[2]} (log ${PRO.host}:~/${PRO.repo}/${job}/run.log); last line: ${last}`);
@@ -124,6 +143,7 @@ async function runJob(root, id) {
     fs.mkdirSync(path.dirname(mp4), { recursive: true });
     sh('rsync', ['-a', `${PRO.host}:${PRO.repo}/${job}/out/film.mp4`, mp4 + '.part'], 600);
     fs.renameSync(mp4 + '.part', mp4);
+    mark('fetch');
     set({ state: 'done', pct: 100, mp4, ended: Date.now(), line: `${path.relative(root, mp4)}, ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB` });
   } catch (e) {
     set({ state: 'failed', error: e.message, ended: Date.now(), line: e.message.split('\n')[0] });
