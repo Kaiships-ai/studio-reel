@@ -28,7 +28,7 @@ const LOOKALIKE = Object.fromEntries([...'аеорсхуіјкмнтвАЕОРС
 export const fold = s => s.normalize('NFKC').replace(GREEK_AND, ' ').replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '')
   .replace(/[\u0370-\u04FF]/g, c => LOOKALIKE[c] ?? c).replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, ' ');
 export const narrates = s => { const t = fold(s); return NARRATE.test(t) || MAY.test(t) || KAI.test(t); };
-const PINNED = /^tier: heavy$|^!|license|copyright|^@ts-check$|^@(?:type|typedef|param|returns?|template|property|callback|import)\b|^global /i;
+const PINNED = /^tier: heavy(?: \(~\d+(?:\.\d+)? s\))?$|^!|license|copyright|^@ts-check$|^@(?:type|typedef|param|returns?|template|property|callback|import)\b|^global /i;
 const HARD = [[narrates, 'narrates history (a PR, a date, a round, a person, what it used to be): put it in the PR body'],
   [s => DATE.test(fold(s)), 'a date: put it in the PR body'], [s => CODE.test(s), 'commented-out code: delete it, git keeps it']];
 const SKIP = /(^|\/)(fixtures|golden|vendor|node_modules)\/|\.min\.|^styles\/(?!stick-man\/)/;

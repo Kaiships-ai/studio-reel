@@ -211,6 +211,7 @@ test('comments: directives, strings, untouched lines and files out of scope need
     'tools/h.mjs': '#!/usr/bin/env node\nexport const h = 1;\n',
     'test/fixtures/x.mjs': '// PR #1 a fixture\n',
     'docs/n.md': '// PR #1 in a doc\n',
+    'test/unit/timed.test.mjs': '// tier: heavy (~30 s)\nexport const t = 1;\n',
   });
   const r = lint(d);
   assert.equal(r.code, 0, r.out);

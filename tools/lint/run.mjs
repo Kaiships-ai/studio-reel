@@ -12,7 +12,7 @@ const root = join(here, '../..');
 ensureDeps();
 const args = ['-c', join(here, '.oxlintrc.json'), '--deny-warnings',
   'core', 'kit', 'release', 'test', 'styles/stick-man'];
-const steps = [[join(here, 'node_modules/.bin/oxlint'), args], [process.execPath, [join(here, 'comments.mjs')]],
+const steps = [[join(here, 'node_modules/.bin/oxlint'), args], [process.execPath, [join(here, 'comments.mjs')]], [process.execPath, [join(here, 'kitlines.mjs')]],
   [process.execPath, [join(here, 'slopscore.mjs'), '--ratchet']]];
 const failed = steps.map(([bin, a]) => spawnSync(bin, a, { cwd: root, stdio: 'inherit' }).status).filter(s => s !== 0);
 process.exit(failed.length ? failed[0] ?? 1 : 0);

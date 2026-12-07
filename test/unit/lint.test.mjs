@@ -11,7 +11,7 @@ const files = [];
 const walk = d => { for (const n of readdirSync(d)) { const p = join(d, n); statSync(p).isDirectory() ? walk(p) : files.push(p); } };
 for (const d of SCAN) walk(join(ROOT, d));
 const rel = p => relative(ROOT, p).split(sep).join('/');
-const code = files.filter(f => /\.(mjs|js|py)$/.test(f) && !rel(f).startsWith('.claude/skills/verify/features'));
+const code = files.filter(f => /\.(mjs|js|py)$/.test(f) && !/^\.claude\/skills\/verify\/(features|kit)\//.test(rel(f)));
 const text = f => readFileSync(f, 'utf8');
 
 test('no hardcoded .venv paths or python3 commands in the buyer path', () => {

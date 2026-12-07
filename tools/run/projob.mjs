@@ -131,6 +131,7 @@ const signal = (pids, sig) => { for (const p of pids) try { process.kill(p, sig)
 async function exec(repo, id) {
   const dir = jobDir(repo, id), job = load(repo, id), slotName = `${process.env.PUEUE_GROUP}-${process.env.PUEUE_WORKER_ID}`, slot = join(proWorktrees(), slotName);
   const log = openSync(join(dir, 'run.log'), 'a'), say = s => writeSync(log, `[projob ${new Date().toISOString()}] ${s}\n`), pgid = pgidOf(process.pid);
+  writeSync(log, `STEP picked ${Date.now()}\n`);
   say(`${id} · ${job.kind} · ${slotName} · ${job.sha} · ${JSON.stringify(job.cmd)}`);
   if (!SLOTS.includes(slotName)) { say(`worker ${slotName} has no slot (GROUPS gives ${SLOTS.join(' ')}): pueue's limits differ from projob.mjs, run node tools/run/projob.mjs setup`); process.exit(1); }
   if (!pgid) { say('ps gave no answer: the job\'s process group is unknown, so it could not be stopped; the job did not start'); process.exit(1); }
@@ -162,7 +163,9 @@ async function exec(repo, id) {
       if (!stopped) save(dir, { ...load(repo, id), go: true });
     }
     await resetSlot(slot, job.sha);
-    const missing = linkSlot(repo, slot), noModel = missing.filter(k => k !== '.env');
+    const missing = linkSlot(repo, slot);
+    writeSync(log, `STEP checkout ${Date.now()}\n`);
+    const noModel = missing.filter(k => k !== '.env');
     if (missing.includes('.env')) say('no .env in the checkout: the voice providers that need a key are skipped');
     if (noModel.length) say(`no Kokoro model in the checkout (${noModel.join(', ')}): the offline voice will fail`);
   } catch (e) {

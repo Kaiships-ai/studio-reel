@@ -33,6 +33,18 @@
   "moves": {
    "info": true,
    "unit": ""
+  },
+  "cache_complete": {
+   "info": true,
+   "unit": ""
+  },
+  "golden_max_delta": {
+   "info": true,
+   "unit": "/255"
+  },
+  "proxy_ready": {
+   "info": true,
+   "unit": ""
   }
  },
  "current": {

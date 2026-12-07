@@ -20,7 +20,7 @@ Undo and Redo icons and History in the top bar.
 - Restore twice.
 - Make a multi-shot edit, then restore its first row.
 - Press Z after a non-camera edit.
-- The rows all read "camera edit: act 3 'shot 34'" (07/12): ask whether that tells you which edit it was.
+- Each row reads "<Tab> · what changed · when" (for example "Camera · shot 34 (act 3) · size close · 1:12"): ask whether that tells you which edit it was.
 
 ## Source
 

@@ -12,13 +12,17 @@ const dir = (root, film) => { if (!filmOk(film)) throw new Error(`bad film ${fil
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
 const readJsonl = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 
-export function writeFilm(root, film, F, what) {
-  const D = dir(root, film), file = path.join(D, 'film.json'), H = path.join(D, 'history'), old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, ind = old?.match(/^\{\n( +)"/)?.[1].length ?? 0, next = JSON.stringify(F, null, ind || undefined) + '\n';   // keep the file's own indent: one edit is a small diff, not a whole-file rewrite
+export function writeText(root, film, next, what) {
+  const D = dir(root, film), file = path.join(D, 'film.json'), H = path.join(D, 'history'), old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   if (old != null && old !== next) {
     fs.mkdirSync(H, { recursive: true }); const id = `${Date.now()}`;
     fs.writeFileSync(path.join(H, `${id}.json`), old); fs.appendFileSync(path.join(D, 'history.jsonl'), JSON.stringify({ id, t: Date.now(), what: what || 'edit', before: sha(old) }) + '\n');
   }
   fs.writeFileSync(file + '.tmp', next); fs.renameSync(file + '.tmp', file);
+}
+export function writeFilm(root, film, F, what) {
+  const file = path.join(dir(root, film), 'film.json'), old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, ind = old?.match(/^\{\n( +)"/)?.[1].length ?? 0;
+  writeText(root, film, JSON.stringify(F, null, ind || undefined) + '\n', what);   // keep the file's own indent: one edit is a small diff, not a whole-file rewrite
 }
 // each entry: one edit. Its "go back here" = the film as it was right AFTER that edit = the version the NEXT edit replaced (the newest entry is the film now: now=true, nothing to restore)
 const entries = (root, film) => readJsonl(path.join(dir(root, film), 'history.jsonl'));
@@ -27,7 +31,7 @@ export function restore(root, film, id) {
   const all = entries(root, film), i = all.findIndex(e => e.id === String(id).replace(/\D/g, '')); if (i < 0) throw new Error(`no history version ${id}`);
   if (i === all.length - 1) return { ok: true, now: true };
   const f = path.join(dir(root, film), 'history', `${all[i + 1].id}.json`); if (!fs.existsSync(f)) throw new Error(`no history version ${id}`);
-  writeFilm(root, film, JSON.parse(fs.readFileSync(f, 'utf8')), `back to after: ${all[i].what}`); return { ok: true };
+  writeText(root, film, fs.readFileSync(f, 'utf8'), `Back to: ${all[i].what}`); return { ok: true };
 }
 
 // the gates Check runs: those that read the film itself (no render; voidgate judges its cached measure, never opens a browser). A gate that cannot measure shows as amber, never red.

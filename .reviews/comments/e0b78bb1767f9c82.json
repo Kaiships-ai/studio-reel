@@ -1,0 +1,518 @@
+{
+  "comments": "e0b78bb1767f9c82",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-e0b78bb1767f9c82-studio-contract",
+  "findings": [],
+  "keep": [
+    {
+      "file": ".claude/skills/verify/features/studio-play/run.mjs",
+      "text": "sampled in the studio's own tick, after its draw: the frame on screen against the audio time the tick chose it from",
+      "why": "The drift sample has to be taken inside the page tick after the draw; an outside poll would read a frame the tick has not chosen yet."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "the idle frame cache pass runs once the studio is paused",
+      "why": "Waiting on cachedMs without pausing first would hang, because the cache pass only runs while the studio is idle."
+    },
+    {
+      "file": "styles/stick-man/engine/camproj.js",
+      "text": "where a Blender point lands on screen (0..1, y down) for a { pos, aim, lens } camera; null behind it",
+      "why": "Gives the output frame of projUV (normalised, y pointing down, null when behind the camera), which callers in world.js rely on."
+    },
+    {
+      "file": "styles/stick-man/engine/captions.js",
+      "text": "place 'center' | 'bottom' | 'follow'    where the caption sits ('center' is the reference's 70 % of the height; 'follow' sits under the lead's head)",
+      "why": "Part of the film.json captions schema the Words tab writes; it says where each place value puts the caption on screen."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "What an edit of film.json changed, as a list of dirty nodes (the studio's live edit: studio.html, studio/people.js).",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "diffFilm(old, new) -> [{ act, node, kind }]. An act is a graph of nodes, each built from its own part of the film.json act:",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "light            the act's light, grade and haze: kind 'info' (the act's lights and fog are written in place, nothing is rebuilt)",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "camera           the studio's camera edits: kind 'info' (swapCamera in studio.html; the engine ignores it)",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "cast:<name>      a person's figure (spec, glasses, costume): kind 'resync' (that figure is built again, then the act is compiled)",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "acting:<name>    a person's keys, place or posture, their cast entry otherwise: kind 'resync' (the act is compiled again, figures kept)",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "thing:<id>       a thing of the act (things.<id>): kind 'resync' (that effect object is built again, then the act is compiled)",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "fx:<id>          an effect of the act (effects.<id>): the same",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "beats            the act's beats: kind 'resync' (the act is compiled again)",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "set              the act's place: kind 'resync' (the set and everything standing on it: the whole act is built again)",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "act              anything else of the act that the engine reads (look, haze make, style, frames...): the whole act is built again",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "film             anything outside the acts (storyboard, voice, modules, people, act count): the page must reload",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "'resync' nodes are rebuilt; 'info' nodes are updated in place. A node of an act that is not built yet needs nothing: it is built",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "from the new film.json when its turn comes.",
+      "why": "Data contract of diffFilm: the node names, their kinds, and what play.js sync must rebuild for each one."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "the fields of a cast entry that castFigure reads (engine/play.js)",
+      "why": "Ties FIGURE to the fields castFigure in play.js reads, so the two lists must change together."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "lightBase / lightEdit: the studio's own notes on how light was written",
+      "why": "Says why two keys the engine never reads are still in HANDLED: they are studio bookkeeping and must not force a rebuild."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "a camera that is not the studio's edit: the page's camera path (swapCamera) does not cover it",
+      "why": "Says why a camera change outside camera.edit escalates to a whole-act rebuild: the page swap path only handles the edit part."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "light: the light, grade and haze are in place; look and the make entries (a sky, a production look) are built with the act",
+      "why": "Says which light keys can change in place and why other light keys force a whole-act build."
+    },
+    {
+      "file": "styles/stick-man/engine/dirty.js",
+      "text": "people: a cast entry's figure fields rebuild its figure; the rest of the entry and its keys compile again; the other keys are built with the act",
+      "why": "Says how people changes split into a figure rebuild, a recompile, or a whole-act build."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "the proxy strip: one small bitmap per kept frame (PROXY_W wide, the canvas's aspect), built once per cache key in idle time, drawn",
+      "why": "Gives the memory cost of the proxy strip (about 170 MB for a 67 s film), which is the reason PROXY_W is so small."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "at once while the playhead is dragged (showProxy); the exact frame follows when it is decoded. 108x192x4 = 83 kB a frame, ~170 MB for a 67 s film",
+      "why": "Gives the memory cost of the proxy strip (about 170 MB for a 67 s film), which is the reason PROXY_W is so small."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "f -> the small bitmap of the kept frame",
+      "why": "Gives the key and value of the prx map, which the declaration alone does not show."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "the stored picture without keeping its blob in memory (the proxy pass reads every frame once)",
+      "why": "Says why rawBlob skips the blobs cache: the proxy pass touches every frame once and would otherwise hold the whole film in memory."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "the proxy: builds the small bitmap of the next kept frame that has none (false when every kept frame has one), shows it at once",
+      "why": "Gives the return contract of buildNextProxy (false when done), which the idle loop in studio.html uses to stop."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "frames f..f+n decoded before a play starts (one after the other, at most ms): the first ticks then blit instead of drawing live",
+      "why": "Says why warm exists: the first play ticks blit decoded frames instead of drawing live, and the ms cap stops it from delaying the start."
+    },
+    {
+      "file": "styles/stick-man/engine/picsig.js",
+      "text": "The key of a picture the studio keeps on the server (films/<name>/.studio/pics/<key>.jpg): `<sig>-<frame>`. The sig is a short",
+      "why": "Contract of the picture-store key: what goes into the hash, so a stale picture is never found, and why the module has no browser API."
+    },
+    {
+      "file": "styles/stick-man/engine/picsig.js",
+      "text": "hash of what decides that frame's picture: the acts whose window (+- 16 f for a dissolve) holds it, as film.json has them (camera",
+      "why": "Contract of the picture-store key: what goes into the hash, so a stale picture is never found, and why the module has no browser API."
+    },
+    {
+      "file": "styles/stick-man/engine/picsig.js",
+      "text": "edits, place, light, people, effects), the frame rate and the caption settings. A film edited in any of those has another key, so",
+      "why": "Contract of the picture-store key: what goes into the hash, so a stale picture is never found, and why the module has no browser API."
+    },
+    {
+      "file": "styles/stick-man/engine/picsig.js",
+      "text": "a picture drawn from the old one is never found. No browser API here: the poster script, the page and the unit test share it.",
+      "why": "Contract of the picture-store key: what goes into the hash, so a stale picture is never found, and why the module has no browser API."
+    },
+    {
+      "file": "styles/stick-man/engine/picsig.js",
+      "text": "cyrb53, two 32-bit lanes kept as 53 bits",
+      "why": "Names the public hash algorithm, so the magic constants can be checked against the cyrb53 reference."
+    },
+    {
+      "file": "styles/stick-man/engine/picsig.js",
+      "text": "a picture drawn before the fill passed its frame (not exact; it does not show at card size) is kept under this key, and replaced under its own",
+      "why": "Says why roughKey exists: a picture drawn before the fill is stored apart and replaced once the exact one is drawn."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "a flow / rays anchored on the body (head anchor 0.3 m or more below the head) with no `fwd` gets fwd 0.2: at fwd 0 it",
+      "why": "Gives the visual bug (an effect hidden inside the torso, stick03 gap 6) that the 0.2 default and the -0.3 threshold fix."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "sits inside the torso and the body hides it (stick03 gap 6)",
+      "why": "Gives the visual bug (an effect hidden inside the torso, stick03 gap 6) that the 0.2 default and the -0.3 threshold fix."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "What an act keeps when a node of it changes (engine/dirty.js): its group (the set, its lamps, the effect objects, the figures), the",
+      "why": "States the invariant that partial rebuilds rely on: each node has its own random stream, so a node built alone matches a whole build."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "set's props and solids, and a table of nodes, each with the scene objects it made. A first build makes every node; a later one",
+      "why": "States the invariant that partial rebuilds rely on: each node has its own random stream, so a node built alone matches a whole build."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "(buildAct with prev) makes only the nodes that were dropped and compiles the act again. Every node draws its random numbers from",
+      "why": "States the invariant that partial rebuilds rely on: each node has its own random stream, so a node built alone matches a whole build."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "a stream of its own (rand: engine/rng.js, a live preview only), so a node built alone is the node a whole act builds.",
+      "why": "States the invariant that partial rebuilds rely on: each node has its own random stream, so a node built alone matches a whole build."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the children of the group in the order a whole build leaves them (the set, the lamps, the effects in make order, the figures in",
+      "why": "Says why reorder must restore the child order: the light order sets the order of terms in the shader sum, so it changes pixels."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "cast order): the order of the lights in the scene is the order of their terms in the shader's sum",
+      "why": "Says why reorder must restore the child order: the light order sets the order of terms in the shader sum, so it changes pixels."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "practical lamps (point lights in this act's group, so they only light this act). In place: a light edit calls it again",
+      "why": "Says lamps are scoped to the act group and that relight is called again on a light edit, so it must stay idempotent."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "act haze: { color (sRGB), near, far } m: distance fog toward the sky colour (aerial perspective), shown with the act",
+      "why": "Data shape of act haze (sRGB colour, distances in metres) as film.json stores it."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "dark place: full cool rim on dark figures",
+      "why": "Explains the luminance and exposure thresholds that switch the rim light to full on dark sets."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "(kOf: a def being built beside the live one, sync below, is act k too)",
+      "why": "Says why kOf exists: a double-buffered def built during sync is not in defs, but must count as act k."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "exactness (one rule): `run`, frames played one after the other (prepare, a drawn frame) from before every act on screen",
+      "why": "States the exactness rule that run, adv and frame all keep: one chain of played frames within PREROLL."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "at f, ends the frame before f at the latest within PREROLL of it; any other order drops the run",
+      "why": "States the exactness rule that run, adv and frame all keep: one chain of played frames within PREROLL."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "one frame played with nothing drawn: the updates a drawn frame makes at g, in its order",
+      "why": "Says play1 must repeat the exact update order of a drawn frame, or an undrawn preroll goes out of sync with a real play."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "it plays undrawn from the first frame of the places on screen at f (not only from where a held cloth needs), so the state is a straight play's;",
+      "why": "Says why prepare starts from the first frame of every place on screen and how the run lets a later seek continue from it."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the run keeps what it played, so a later prepare (or a seek just after) goes on from there; another frame played in between drops the run and it starts again",
+      "why": "Says why prepare starts from the first frame of every place on screen and how the run lets a later seek continue from it."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "prepare played up to here: go on from it, the frames before f are not played twice",
+      "why": "Says why this branch skips the replay: the run from prepare already reached f."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "sync(F, f): film.json F was edited; make the engine what a fresh open of F would be, with the playhead f kept.",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "diffFilm (engine/dirty.js) lists what each act has changed since the film.json it was built from. Per act:",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "nothing                    nothing to do",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "only light / grade / haze  the built act is lit again in place (act.relight)",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "cast, acting, things, effects, beats",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the act keeps its set and its other figures; the dirty figures and effects are built again (and",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "every effect with a memory, a held cloth: its frames followed the old film), the act is compiled again",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "place, anything else       act k is built again WHOLE beside the live one (double buffer) and swapped in one step",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "an act not on screen       dropped, built when a frame needs it",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "The old act and every node dropped are disposed. While a sync runs busy() is true: the studio draws nothing and the old frame",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "stays up. After a rebuild the film is not straight-played any more, the next exact frame prepares again.",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "Answers { reload: true } when only a fresh open can show the edit (the film's header, an act's timing, its words or direct camera)",
+      "why": "Contract of sync: what each kind of dirty node costs, when busy() is true, and when it answers reload."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "Two places are asked at once, the first picture wins: the server's picture store (films/<name>/.studio/pics, keyed by a hash of the",
+      "why": "Says why two sources race for the poster: the server store survives a fresh browser and the Cache Storage copy is faster."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "film's inputs, engine/picsig.js: it survives a fresh browser) and this browser's Cache Storage",
+      "why": "Says why two sources race for the poster: the server store survives a fresh browser and the Cache Storage copy is faster."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the picture store (tools/run/studio.mjs /api/pic): frame 0 and one picture per moment, kept by key (engine/picsig.js). Asked for before",
+      "why": "Says why pictures are fetched before the engine exists: the cards fill at once and the engine draws only the missing ones."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the engine exists: whatever the server has is in the cards at once (the engine draws the missing ones, drawPics below)",
+      "why": "Says why pictures are fetched before the engine exists: the cards fill at once and the engine draws only the missing ones."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "an exact one is final; a rough one (drawn before the fill) is shown and drawn again after it",
+      "why": "Says the exact flag decides whether drawPics draws the picture again later."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "exact only when the state it draws from is a straight play's (play.js exact): else the quick picture now, prepare, the exact one after",
+      "why": "Says why prepDone guards prepare: without it a frame that stays not exact would prepare again in a loop."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "(prepared once per call: a frame still not exact after it is drawn and marked not exact, never prepared again in a loop)",
+      "why": "Says why prepDone guards prepare: without it a frame that stays not exact would prepare again in a loop."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "while the playhead is dragged: the small kept picture of the frame under it, drawn in the move itself (no wait for the next animation frame);",
+      "why": "Says why the proxy is drawn in the move handler instead of the next animation frame, and why shownExact stays false."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the exact frame replaces it when it is decoded, and on release (framecache showProxy). Not an exact frame: shownExact stays false",
+      "why": "Says why the proxy is drawn in the move handler instead of the next animation frame, and why shownExact stays false."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the first frames ahead are decoded before the clock and the audio start, so the first ticks blit them (framecache warm)",
+      "why": "Says why play awaits warm before the clock and audio start."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "a camera edit swaps the acts' cameras in place; any other change goes through the same sync as the studio's own edits; only a change to the film's header or an act's timing reloads the page",
+      "why": "Says which outside film.json writes swap in place, which go through sync, and which reload the page."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "about half of one core: after a frame that took d ms, wait d (and nothing while the tab is hidden), so the studio stays light to use",
+      "why": "Says the cacher waits as long as the last frame took, to cap it at about half a core so the studio stays usable."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the proxy strip (framecache buildNextProxy): the kept frames that have none, one a slice in idle time, never while the film plays or the playhead is dragged",
+      "why": "Says the proxy builder yields while the film plays or the playhead is dragged."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the pictures the server does not have yet (or only has rough), drawn after autoplay has started: one per animation frame, the playhead's act",
+      "why": "Gives the drawPics scheduling and rough/exact rules, which keep time-to-playable flat and stop a 46x82 picture drawn before the fill from being stored as exact."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "first, each a quick draw (no preroll) while the film plays, so the time to playable does not grow. Each is exactly what the canvas shows",
+      "why": "Gives the drawPics scheduling and rough/exact rules, which keep time-to-playable flat and stop a 46x82 picture drawn before the fill from being stored as exact."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "at that frame: the moment pictures without captions, the frame-0 still with them. A picture drawn before the fill has passed its frame",
+      "why": "Gives the drawPics scheduling and rough/exact rules, which keep time-to-playable flat and stop a 46x82 picture drawn before the fill from being stored as exact."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "(reel.exact false) is rough: at 46x82 px it does not show, it is shown and sent to the server under roughKey; once the fill has run it is",
+      "why": "Gives the drawPics scheduling and rough/exact rules, which keep time-to-playable flat and stop a 46x82 picture drawn before the fill from being stored as exact."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "drawn again exact and sent under its own key. Not while the playhead is dragged.",
+      "why": "Gives the drawPics scheduling and rough/exact rules, which keep time-to-playable flat and stop a 46x82 picture drawn before the fill from being stored as exact."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the playhead's frame is back on the canvas before it paints",
+      "why": "Says why the frame is drawn again: the canvas was borrowed for the thumbnail and would flash the wrong frame."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the film was edited meanwhile: this one is drawn again from its new key",
+      "why": "Says why the result is thrown away: an edit during the draw changed the key."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "a camera, place, light or people edit changes the keys of the frames near it: those pictures are drawn again (the new key, a new file)",
+      "why": "Says why picsAgain exists: edits change the keys, so old pictures are never matched and must be drawn again."
+    },
+    {
+      "file": "styles/stick-man/studio/live.js",
+      "text": "Check, Feedback and History panels of the studio. studio.html registers them: live.pop(S) draws the open one, live.act(a, el) answers a click.",
+      "why": "Gives the module interface studio.html calls (live.pop, live.act)."
+    },
+    {
+      "file": "styles/stick-man/studio/people.js",
+      "text": "/api/people (tools/run/studio.mjs). ctx = { FJ, FILM, FPS, t, tx, WORDS, fNow, actAt, reel, sync, snap, rollback, undoable, toast, render, chips }.",
+      "why": "Gives the shape of the ctx object the page passes in, which no type declares."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "where a new effect starts at frame f: at the selected person's feet when the shot has them in frame, else under the",
+      "why": "Gives the placement rule and the coordinate shapes fxAt returns (cast.at in 2D metres, effects.at in 3D)."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "shot's focus (the subject the camera holds); on the floor, or at the person's chest or the focus height when the floor is below the frame; with no hand camera, the middle of the people on the stage (cast.at = [x, y] metres, effects.at = [x, y, z])",
+      "why": "Gives the placement rule and the coordinate shapes fxAt returns (cast.at in 2D metres, effects.at in 3D)."
+    },
+    {
+      "file": "styles/stick-man/tools/render/shot.mjs",
+      "text": "--mp4 ... --workers 3                                             render the frames in 3 pages at once (same pixels: a page seeks to its first frame the way the studio does)",
+      "why": "CLI usage line; it also says why --workers gives the same pixels as one page."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "POST /api/acts { film, acts: { <i>: act } }  puts those acts back whole (undo / redo / a rolled-back edit); answers { ms, prev, tag }",
+      "why": "HTTP API contract of the studio server: route, body and response shape."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "every write route (/api/world, /api/people, /api/acts) answers prev: { <i>: the act as it was } for the acts it wrote",
+      "why": "HTTP API contract of the studio server: route, body and response shape."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "GET|PUT /api/pic?film=<f>&key=<k>        the picture store: films/<f>/.studio/pics/<k>.jpg (404 when missing; PUT takes a jpeg body); key = <sig>-<frame> (engine/picsig.js)",
+      "why": "HTTP API contract of the studio server: route, body and response shape."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "the picture store: the frame-0 still and the moment pictures the page drew exactly, kept by key beside the film (never read by the build tag)",
+      "why": "Says the picture store lives beside the film but stays out of the build tag, so writing a picture never changes what renders."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "films/<id>, one projob gpu job renders it there at the size picked (SIZES), the whole film or one range of it, and the mp4 comes back to",
+      "why": "CLI and output-path contract of studiomake."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "<root>/films/<film>/renders/<id>-<size>.mp4.",
+      "why": "CLI and output-path contract of studiomake."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "node styles/stick-man/tools/run/studiomake.mjs start films/<name> [720p|1080p|480p|360p] [f0-f1]   prints the id; the work goes on in a detached child",
+      "why": "CLI and output-path contract of studiomake."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "the dialog's four sizes: 1080p is the full-quality render (Kai's own go: the job records it); the two small ones use the proof look",
+      "why": "Says why only 1080p carries kaiOk: a full-quality render needs Kai approval, and the job records it."
+    },
+    {
+      "file": "test/unit/picsig.test.mjs",
+      "text": "act 1 starts at 100: 40 is outside its dissolve window",
+      "why": "Says why the expected values hold: frames 40 and 90 sit outside and inside the 16-frame dissolve window of act 1."
+    },
+    {
+      "file": "test/unit/picsig.test.mjs",
+      "text": "90 is within 16 f of act 1",
+      "why": "Says why the expected values hold: frames 40 and 90 sit outside and inside the 16-frame dissolve window of act 1."
+    },
+    {
+      "file": "test/unit/studio-html-syntax.test.mjs",
+      "text": "studio.html: every inline module script must parse (a duplicate const is an early SyntaxError that blanks the page).",
+      "why": "Gives the real failure the test guards (a duplicate const blanks the whole page), which a plain parse check does not show."
+    }
+  ]
+}

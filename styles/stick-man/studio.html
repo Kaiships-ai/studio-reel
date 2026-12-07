@@ -94,6 +94,7 @@ svg{display:block}
 .guide{position:absolute;left:18px;bottom:16px;width:min(250px,calc(50% - 190px));background:#0D1632;border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
 .guide .n{font-family:var(--mono);font-size:10.5px;color:var(--acc);letter-spacing:.6px}.guide h4{font-size:15px;font-weight:900;margin:6px 0}.guide p{font-size:12.5px;color:var(--mut);line-height:1.45}
 .toast{position:absolute;right:18px;bottom:16px;width:min(250px,calc(50% - 190px));background:#0D1632;border:1px solid #1f6b4d;border-radius:12px;padding:10px 12px;font-size:12px;opacity:0;transform:translateY(8px);transition:.25s}
+.upd{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(13,22,50,.88);border:1px solid #2a3a73;border-radius:999px;padding:4px 12px;font-size:11.5px;color:var(--mut);pointer-events:none;z-index:30}
 .toast.on{opacity:1;transform:none}.toast b{color:var(--green)}.toast code{display:block;font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-top:5px;word-break:break-all}
 .right{grid-row:2;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;justify-content:space-between;padding:12px 8px 0;border-bottom:1px solid var(--line)}
@@ -173,7 +174,7 @@ svg{display:block}
  .pop{left:8px!important;right:8px!important;width:auto}
 }
 /* the engine canvases in the frame (studio.html) */
-#canvases,#frameov{position:absolute;inset:0}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov{pointer-events:auto}
+#canvases,#frameov{position:absolute;inset:0}#canvases{z-index:0;pointer-events:none}#frameov{z-index:1;pointer-events:none}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none}#frameov .ov,#frameov .pbox{pointer-events:auto}
 .ch:disabled{cursor:default}
 .prow{margin:12px 0 0;padding:10px 12px;border:1.5px solid var(--acc);border-radius:8px;background:rgba(255,210,31,.08);font-weight:800;font-size:13px}
 </style>
@@ -194,14 +195,20 @@ svg{display:block}
 <script>
 // the picture the engine drew of frame 0 the last time this film.json (its ETag) was open, shown at once while the engine
 // loads and builds (the module below); the engine's own canvas replaces it. A film.json changed since has another tag: no picture
+// Two places are asked at once, the first picture wins: the server's picture store (films/<name>/.studio/pics, keyed by a hash of the
+// film's inputs, engine/picsig.js: it survives a fresh browser) and this browser's Cache Storage
 (async () => { try {
   const film = new URLSearchParams(location.search).get('film') || 'films/bulls-allout';
-  const tag = (await fetch(`/${film}/film.json`, { method: 'HEAD', cache: 'no-cache' })).headers.get('ETag');
-  const hit = tag && await (await caches.open('studio-poster')).match(`/${film}/poster?tag=${encodeURIComponent(tag)}`);
-  if (!hit || document.querySelector('#canvases canvas')) return;
-  const img = new Image(); img.id = 'poster'; img.src = URL.createObjectURL(await hit.blob()); await img.decode();
+  const some = p => p.then(b => b || Promise.reject());
+  const fromServer = async () => { const { picKey } = await import('./engine/picsig.js'), [fj, { tag }] = await Promise.all([fetch(`/${film}/film.json`, { cache: 'no-cache' }).then(r => r.json()), fetch(`/api/tag?film=${encodeURIComponent(film)}`, { cache: 'no-cache' }).then(r => r.json())]);
+    const r = await fetch(`/api/pic?film=${encodeURIComponent(film)}&key=${picKey(fj, 0, tag)}`); return r.ok ? { blob: await r.blob(), from: 'server' } : null; };
+  const fromCache = async () => { const tag = (await fetch(`/${film}/film.json`, { method: 'HEAD', cache: 'no-cache' })).headers.get('ETag');
+    const hit = tag && await (await caches.open('studio-poster')).match(`/${film}/poster?tag=${encodeURIComponent(tag)}`); return hit ? { blob: await hit.blob(), from: 'cache', tag } : null; };
+  const got = await Promise.any([some(fromServer()), some(fromCache())]);
   if (document.querySelector('#canvases canvas')) return;
-  document.getElementById('canvases').appendChild(img); window.__poster = { ms: Math.round(performance.now()), tag };
+  const img = new Image(); img.id = 'poster'; img.src = URL.createObjectURL(got.blob); await img.decode();
+  if (document.querySelector('#canvases canvas')) return;
+  document.getElementById('canvases').appendChild(img); window.__poster = { ms: Math.round(performance.now()), tag: got.tag, from: got.from };
 } catch { } })();
 </script>
 <script type="module">
@@ -210,13 +217,18 @@ svg{display:block}
 // film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
-import { frameCacheKey, openFrameCache } from './engine/framecache.js';
+import { frameCacheKey, openFrameCache, dropSig, setWordTimes, setTypedCaptions } from './engine/framecache.js';
+import { picKey, roughKey, momentFrame, restamp, picPlan } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
+import { diffExternal } from './studio/external.js';
 import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
 import * as WORLDTAB from './studio/world.js';
 import * as PEOPLE from './studio/people.js';
-import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H, migrateEdit } from './engine/camedit.js';
+import * as SOUND from './studio/sound.js';
+import { soundRows } from './studio/sound.js';
+import { human } from './studio/names.js';
+import { applyEdits, shotsOf, splitShot, MOVES, BETWEEN, SIZE_H, LENS_MIN, LENS_MAX, migrateEdit } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
 const $ = id => document.getElementById(id);
@@ -238,6 +250,7 @@ const tx = (prefix, id) => has(`${prefix}.${id}`) ? t(`${prefix}.${id}`) : id;
 const FJR = await fetch(`/${FILM}/film.json`, { cache: 'no-cache' }), FJ = await FJR.json();   // revalidated: tools/run/studio.mjs tags it
 const WJ = await (await fetch(`/${FILM}/vo/words.json`)).json();
 const FPS = FJ.acts[0].fps || 30, F1 = FJ.acts.at(-1).frames[1], DUR = (F1 + 1) / FPS;
+const QUALITIES = ['1080p', '720p', '480p', '360p'];
 const lineNo = s => Number(String(s).replace(/\D/g, ''));
 const WORDS = WJ.map(w => [w.word, w.t0, w.t1, lineNo(w.line)]);
 const LINES = []; for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
@@ -246,18 +259,35 @@ const SB = FJ.storyboard?.shots || [];
 const roleOf = p => { const id = String(p).split(':')[0]; return has(`role.${id}`) ? t(`role.${id}`) : (p || ''); };
 const MOM = SB.map((s, i) => { const f0 = s.f0, f1 = i + 1 < SB.length ? SB[i + 1].f0 : F1 + 1;
   return { f0, f1, t0: f0 / FPS, t1: f1 / FPS, t: s.title || s.see, r: roleOf(s.purpose), thumb: null }; });
+// the picture store (tools/run/studio.mjs /api/pic): frame 0 and one picture per moment, kept by key (engine/picsig.js). Asked for before
+// the engine exists: whatever the server has is in the cards at once (the engine draws the missing ones, drawPics below)
+const BUILD = (await (await fetch(`/api/tag?film=${encodeURIComponent(FILM)}`, { cache: 'no-cache' })).json()).tag;
+const PICS = [{ f: 0, poster: true }, ...MOM.map((m, i) => ({ f: momentFrame(m.f0, m.f1), m: i }))].map(p => ({ ...p, key: picKey(FJ, p.f, BUILD), on: false, exact: false }));
+const picUrl = key => `/api/pic?film=${encodeURIComponent(FILM)}&key=${key}`;
+const setThumb = (i, url) => { const old = MOM[i].thumb; MOM[i].thumb = url;
+  const im = document.querySelector(`.mc[data-m="${i}"] img`), sk = document.querySelector(`.mc[data-m="${i}"] .skel`);
+  if (im) im.src = url; else if (sk) sk.outerHTML = `<img src="${url}" alt="">`;
+  if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 2000);
+  const mo = document.querySelector(`.mo[data-m="${i}"]`); if (mo) { mo.style.background = ''; mo.style.backgroundImage = `url(${url})`; } };
+const thumbsOpen = Promise.all(PICS.map(async p => { try {
+  if (p.poster) { p.on = window.__poster?.from === 'server'; return; }
+  let r = await fetch(picUrl(p.key)); p.on = true; p.exact = r.ok;   // an exact one is final; a rough one (drawn before the fill) is shown and drawn again after it
+  if (!r.ok) { r = await fetch(picUrl(roughKey(p.key))); if (!r.ok) { p.on = false; return; } p.rough = true; }
+  setThumb(p.m, URL.createObjectURL(await r.blob()));
+} catch { } }));
 const ACTS = FJ.acts.map(a => a.frames);
 const actAt = f => Math.max(0, ACTS.findIndex(([a, b]) => f >= a && f <= b));
 // camera keys: one per shot of the hand camera (engine/camedit.js shotsOf), in film order
-const KEYS = FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s => ({ f: s.f0, f1: s.f1, act, why: s.why })));
-KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
+const KEYS = [];
+function buildKeys() {
+  KEYS.length = 0; KEYS.push(...FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s => ({ f: s.f0, f1: s.f1, act, why: s.why }))));
+  KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
+}
+buildKeys();
 const editOf = k => migrateEdit(FJ.acts[k.act].camera?.edit?.[k.why]) || {};
 const SIZES = Object.keys(SIZE_H);
 // the Sound lane: acts[].sound when a film has it, else the sound beats
-const SOUNDS = FJ.acts.flatMap(A => (A.sound?.length ? A.sound : (A.beats || []).filter(b => b.do === 'sound')).map(b => {
-  const w = typeof b.f === 'number' || !b.on ? null : WORDS.find(x => x[3] === lineNo(b.line) && x[0] === b.on);
-  return { name: b.name || b.sound, on: b.on, strength: b.strength, t: typeof b.f === 'number' ? b.f / FPS : typeof b.t === 'number' ? b.t : (w ? w[1] : 0) + (b.offset || 0) / FPS };
-}));
+const SOUNDS = soundRows(FJ, WORDS, FPS, lineNo);
 const capsOf = () => FJ.acts[0].words?.captions || {};
 const wordAtT = tt => { let best = 0, bd = 1e9; WORDS.forEach((w, i) => { const d = tt < w[1] ? w[1] - tt : tt > w[2] ? tt - w[2] : 0; if (d < bd) { bd = d; best = i; } }); return best; };
 const chunkOf = wi => { const c = chunkWords(WJ, [...new Set(WJ.map(w => w.line))], 'word', capsOf().text || {}).find(c => c.words.includes(WJ[wi])); return c || { words: [WJ[wi]], text: WJ[wi].word }; };
@@ -273,7 +303,7 @@ const fmtPct = p => t('unit.pct', { n: NF0.format(p) });
 const pct = t => (t / DUR * 100) + '%';
 const DEFAULT_PERSON = 'Otis';
 
-const S = { view: 'loading', t: 0, tab: 'People', mode: 'select', sel: { k: 'person', p: DEFAULT_PERSON }, guides: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
+const S = { view: 'loading', t: 0, tab: 'People', mode: 'select', sel: { k: 'person', p: DEFAULT_PERSON }, guides: false, fast: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
 // undo / redo outlive a reload while film.json is the file this page last wrote (its ETag); a film.json written by anyone
 // otherwise since (an agent, another tab) drops them.
 const HIST = `studio-history:${FILM}`, UNDO = [], REDO = [];
@@ -283,23 +313,33 @@ const curM = () => Math.max(0, MOM.findLastIndex(m => S.t >= m.t0));
 const fNow = () => Math.min(F1, Math.max(0, Math.floor(S.t * FPS + 1e-6)));
 const keyAt = f => KEYS.findLast(k => k.f <= f) || KEYS[0];
 window.__studio = { bootMs: null, playingMs: null, edits: [] };
-const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderLayer, select });
+const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderTop, renderLayer, select });
 
 let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 // a frame of a place not built yet (the open builds the place under the playhead first, play.js boot `at`) is drawn once it is
 // an exact frame far from anything played (play.js exact / prepare) shows the quick picture now and the exact one once its
 // memory is played, in slices with the page free between them
 // FC (engine/framecache.js): a frame drawn and kept already is blitted (about 0.5 ms), not drawn; a playing film draws the one not decoded yet
-let FC = null, cacheDirty = false;
+let FC = null, cacheDirty = false, parkT = 0;
 const cold = () => S.view === 'loading' && !!FC && FC.complete && FC.count() > F1;   // the film plays and scrubs from the kept frames while the engine is still being built
 const probeDraw = (f, s) => window.__probe?.draws.push({ f, s, e: performance.now(), fast: false, kept: true });   // the page's measuring script (verify studio-lib probe)
-function draw(f, fast = false) {
-  if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
-    if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; } }
+function draw(f, fast = false, camera = false) {
+  if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { parkSoon(); shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
+    FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; }
   if (!reel) return false;
+  if (reel.busy()) { retryDraw(); return false; }
   FC?.hide(); cacheDirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
-  if (!fast && !reel.exact(f)) { fast = true; reel.prepare(f).then(ok => ok && fNow() === f && !S.playing && !S.dragging && draw(f)); }
-  reel.frame(f, { fast }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast; return true; }
+  // exact only when the state it draws from is a straight play's (play.js exact): else the quick picture now, prepare, the exact one after
+  // (prepared once per call: a frame still not exact after it is drawn and marked not exact, never prepared again in a loop)
+  const exact = reel.exact(f) || (camera && reel.parked(f)), prep = !fast && !exact && prepDone !== f; if (prep) fast = true;
+  reel.frame(f, { fast, camera }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast && exact;
+  if (prep) reel.prepare(f).then(ok => { if (ok && fNow() === f && !S.playing && !S.dragging) { prepDone = f; try { draw(f); } finally { prepDone = -1; } } });
+  return true; }
+let prepDone = -1;
+const retryDraw = () => { clearTimeout(retryDraw.t); retryDraw.t = setTimeout(() => drawSoon(false), 60); };
+// while the playhead is dragged: the small kept picture of the frame under it, drawn in the move itself (no wait for the next animation frame);
+// the exact frame replaces it when it is decoded, and on release (framecache showProxy). Not an exact frame: shownExact stays false
+function proxyDraw() { const f = fNow(), t = performance.now(); if (!FC?.showProxy(f)) return; shown = f; shownFast = true; window.__studio.shownF = f; window.__studio.shownExact = false; window.__studio.proxyShown = f; probeDraw(f, t); }
 // one draw per screen frame however many moves came in it; an exact request (fast = false) is never lowered to a fast one
 function drawSoon(fast) { wantFast &&= fast; if (want != null) return; want = requestAnimationFrame(() => { want = null; const fa = wantFast; wantFast = true; draw(fNow(), fa); }); }
 
@@ -322,7 +362,7 @@ function renderLeft() {
 function renderTools() {
   $('tools').innerHTML = `<div class="seg"><button class="${S.mode === 'select' ? 'on' : ''}" data-a="mode-select">${sv('hand')} ${t('tools.select')}</button><button class="${S.mode === 'camera' ? 'on' : ''}" data-a="mode-camera">${sv('cam')} ${t('tools.camera')}</button></div>
   <div class="pl"><button data-a="prevm" style="color:var(--mut)">${sv('prev')}</button><button class="pbtn" data-a="play">${sv(S.playing ? 'pause' : 'play', 16)}</button><button data-a="nextm" style="color:var(--mut)">${sv('next')}</button><span class="time" id="time">${fmt(S.t)} / ${fmt(DUR)}</span></div>
-  <button class="tog ${S.guides ? 'on' : ''}" data-a="guides">${t('tools.guides')}</button><button class="tog" data-a="soon" data-v="${t('tools.quick')}">${t('tools.quick')}</button>`;
+  <button class="tog ${S.guides ? 'on' : ''}" data-a="guides">${t('tools.guides')}</button><button class="tog ${S.fast ? 'on' : ''}" data-a="fast">${t('tools.quick')}</button>`;
 }
 function renderStage() {
   const j = S.job; let ov = '';
@@ -334,7 +374,8 @@ function renderStage() {
     else { const k = st === 'sending' || st === 'queued' ? 0 : st === 'running' ? (p < 92 ? 1 : 2) : 3, c = i => i < k ? 'd' : i === k ? 'a' : '';
       ov = `<div class="ov"><h3>${t('ov.run.title')}</h3><div class="prog"><i style="width:${p}%"></i></div><p>${t('ov.run.info', { pct: fmtPct(p), a: fr[0], b: fr[1], wall: fmt(j.wall_s || 0) })}</p><div class="steps">${[0, 1, 2, 3].map(i => `<div class="${c(i)}">${t('ov.run.step' + i)}</div>`).join('')}</div><p style="font-size:11.5px">${t('ov.run.note')}</p><button class="lnk" data-a="closeov">${t('ov.hide')}</button></div>`; }
   }
-  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + ov;
+  const red = S.checkRed ? `<div class="redbox" style="left:0;top:0;width:100%;height:100%;box-shadow:none"><span data-raw style="top:6px;left:6px">${S.checkRed.label.replace(/[<&]/g, ' ')}</span></div>` : '';
+  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + red + PEOPLE.overlay(S, PCTX) + (S.updating ? `<div class="upd">${t('live.updating')}</div>` : '') + ov;
   const tt = S.toast;
   $('toast').className = 'toast' + (tt ? ' on' : '');
   $('toast').innerHTML = tt ? (tt.soon ? `<b style="color:var(--acc)">${tt.label}</b><br>${t('toast.soon')}` : `<b>${t('toast.saved')}</b><span style="color:var(--mut)"> · ${tt.ms}</span><br>${tt.label}<code data-raw>${tt.path}</code>`) : '';
@@ -347,7 +388,7 @@ function selLabel() {
   const s = S.sel; if (!s) return null;
   if (s.k === 'key') { const k = KEYS[s.ki]; return t('sel.key', { n: k.n, m: k.m + 1, time: fmt(k.f / FPS) }); }
   if (s.k === 'moment') return `${t('sel.moment', { m: s.m + 1 })} · <span data-raw>${MOM[s.m].t}</span>`;
-  if (s.k === 'person') return `<span data-raw>${t('sel.person', { name: s.p })}</span>`;
+  if (s.k === 'person') return `<span data-raw>${t('sel.person', { name: human(FJ.acts[actAt(fNow())]?.people?.cast?.[s.p]?.spec ?? s.p) })}</span>`;
   if (s.k === 'word') { const w = WORDS[s.w]; return `<span data-raw>${t('sel.word', { w: w[0], n: w[3], time: fmt(w[1]) })}</span>`; }
   if (s.k === 'sound') return `<span data-raw>${t('sel.sound', { name: tx('sound', SOUNDS[s.i].name) })}</span>`;
   return null;
@@ -361,28 +402,68 @@ function paneCamera() {
   const lens = (() => { const k = keyAt(fNow()), d = applyEdits(FJ.acts[k.act].camera.direct, FJ.acts[k.act].camera.edit), r = d.find(x => x.at.f === fNow()); return r ? Math.round(r.cam.lens) : 26; })();
   const ms = window.__studio.edits.at(-1)?.ms;
   return `<p class="hint">${t('cam.hint')}</p>
-  <div class="gh">${t('cam.keys', { m: m + 1 })}</div><div class="chips">${ks.map(k => `<button class="kchip ${sk === KEYS.indexOf(k) ? 'on' : ''}" data-a="key" data-v="${KEYS.indexOf(k)}">${t('cam.keyChip', { n: k.n, time: fmt(k.f / FPS) })}</button>`).join('')}<button class="kchip" data-a="soon" data-v="${t('cam.addKey')}">${t('cam.addKey')}</button></div>
+  <div class="gh">${t('cam.keys', { m: m + 1 })}</div><div class="chips">${ks.map(k => `<button class="kchip ${sk === KEYS.indexOf(k) ? 'on' : ''}" data-a="key" data-v="${KEYS.indexOf(k)}">${t('cam.keyChip', { n: k.n, time: fmt(k.f / FPS) })}</button>`).join('')}<button class="kchip" data-a="addkey">${t('cam.addKey')}</button></div>
   <div class="gh">${t('cam.between')} ${first ? `<small>${t('cam.betweenFirst')}</small>` : ''}</div>${chips(BETWEEN, common(T, 'between') || BETWEEN[0], 'between', 'between', first ? [BETWEEN[1]] : [])}
   <div class="gh">${t('cam.size')}</div>${chips(SIZES, common(T, 'size'), 'size', 'size')}
   <div class="gh">${sk != null ? t('cam.moveKey', { n: KEYS[sk].n }) : t('cam.moveMoment')}</div><div class="grid2">${MOVES.map(o => `<button class="ch ${common(T, 'move') === o ? 'on' : ''}" data-a="move" data-v="${o}">${t('move.' + o)}</button>`).join('')}</div>
-  <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" min="14" max="85" value="${lens}" disabled title="${t('toast.soon')}">
+  <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" id="lensRng" min="${LENS_MIN}" max="${LENS_MAX}" value="${lens}">
   ${keep(t('cam.keepWhat'), t('cam.goalText', { last: ms != null ? t('cam.goalLast', { ms: fmtMs(ms).replace(/ ms$/, '') }) : '' }))}`;
 }
 function renderRight() {
+  const fo = document.activeElement, kept = fo?.id === 'capIn' ? { v: fo.value, a: fo.selectionStart, b: fo.selectionEnd, w: fo.dataset.w } : null;
   $('tabs').innerHTML = TABN.map(n => `<button class="tab ${S.tab === n ? 'on' : ''}" data-tab="${n}">${ic(n)}${t('tab.' + n)}</button>`).join('');
   const sl = selLabel();
   $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>${t('sel.prefix')} ${sl}</span><button class="x" data-a="desel" title="${t('sel.clear')}">✕</button></div>` : `<div class="selbar none"><i></i>${t('sel.none')}</div>`;
   const who = S.sel?.k === 'person' ? S.sel.p : null;
-  const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, wordAtT, chunkOf, caps: capsOf() });
+  const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, NAMES: SOUND.NAMES, voiceMsg: S.voiceMsg, wordAtT, chunkOf, caps: capsOf() });
   $('pane').innerHTML = S.sel?.k === 'sound' ? paneSound(S, wc()) : S.tab === 'Words' ? paneWords(S, wc()) : S.tab === 'Camera' ? paneCamera() : (S.tab === 'People' || S.tab === 'Things') ? PEOPLE.render(S, PCTX) : ['Light', 'Place', 'Effects'].includes(S.tab) ? paneWorld() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
+  if (S.sel?.k === 'sound' && SOUNDS[S.sel.i]) SOUND.warm(SOUNDS[S.sel.i].name);
+  const ci = kept && $('capIn'); if (ci && ci.dataset.w === kept.w) { ci.value = kept.v; ci.focus(); ci.setSelectionRange(kept.a, kept.b); }
 }
-// ---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page reloads, the frame cache drops the act's frames ----------
 let PL = { worlds: [], places: [] }; fetch('/api/places').then(r => r.json()).then(p => { PL = p; if (['Place'].includes(S.tab)) renderRight(); }).catch(() => { });
 const paneWorld = () => { const act = actAt(fNow()); return WORLDTAB.render(S.tab, { t, FJ, act, all: S.lightAll, f: fNow(), FPS, fmt, PL, moms: MOM.map((m, i) => actAt(m.f0) === act ? i + 1 : 0).filter(Boolean) }); };
+let nsync = 0;
+async function liveSync(acts) {
+  for (const a of acts) dropSig(FJ.acts[a]);
+  nsync++; S.updating = true; renderStage();
+  const t0 = performance.now(); let r;
+  try { r = await reel.sync(FJ, fNow()); } finally { if (!--nsync) { S.updating = false; renderStage(); } }
+  if (r.reload) { location.reload(); return r; }
+  if (!r.superseded) { draw(fNow(), false, !!r.kept); r.drawnAt = performance.now(); redrawKept(); picsAgain(); }
+  r.ms = Math.round(performance.now() - t0); r.kind = r.built?.length ? 'swap' : r.nodes?.length ? 'nodes' : r.info?.length ? 'inplace' : 'none';
+  return r;
+}
+async function adopt(acts) { const N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json(); for (const a of acts) FJ.acts[a] = N.acts[a]; }
+const snapActs = acts => Object.fromEntries(acts.map(a => [a, structuredClone(FJ.acts[a])]));
+const putActs = snap => fetch('/api/acts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, acts: snap }) }).then(r => r.json()).then(r => { if (r.error) throw new Error(r.error); return r; });
+async function setActs(snap) { const acts = Object.keys(snap).map(Number); for (const a of acts) FJ.acts[a] = structuredClone(snap[a]); if (acts.includes(0)) reel.captions.set(capsOf()); SOUNDS.splice(0, SOUNDS.length, ...soundRows(FJ, WORDS, FPS, lineNo)); const r = await liveSync(acts); for (const a of acts) if (FJ.acts[a].camera?.direct) swapCamera(a); return r; }
+async function rollback(before, onDisk) { const w = onDisk ? putActs(before).catch(() => { }) : null; await setActs(before); await w; }
+function undoable(before, after, tag) { UNDO.push({ acts: { before, after } }); REDO.length = 0; keepHistory(tag); render(); }
+async function stepActs(snap, label) {
+  const tA = performance.now(); S.saving = true; S.toast = { label, path: `acts[${Object.keys(snap).join(',')}]`, ms: '' }; render();
+  try { const put = putActs(snap), r = await setActs(snap), ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow(), kind: r.kind, built: r.built, nodes: r.nodes, info: r.info, buildMs: r.ms });
+    S.toast = { label, path: `acts[${Object.keys(snap).join(',')}]`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; renderStage(); keepHistory((await put).tag); }
+  catch (er) { S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; }
+  S.saving = false; render(); clearTimeout(stepActs.tt); stepActs.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+}
 async function world(e, label) {
-  S.saving = true; S.toast = { label, path: `acts[${e.act}]`, ms: '' }; render();
-  try { const r = await fetch('/api/world', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...e }) }).then(r => r.json()); if (r.error) throw new Error(r.error); location.reload(); }
-  catch (er) { S.saving = false; S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; render(); }
+  const tA = performance.now(), acts = e.all && e.kind === 'light' ? FJ.acts.map((_, i) => i) : [e.act], before = snapActs(acts);
+  S.saving = true; S.toast = { label, path: `acts[${e.act}]`, ms: '' }; setTimeout(() => S.saving && render());
+  const post = () => fetch('/api/world', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...e }) }).then(r => r.json()).then(r => { if (r.error) throw new Error(r.error); return r; });
+  let saved = null, wrote = false, rec = null;
+  try {
+    const m = e.kind === 'place' && e.place.id ? PL.places.find(x => x.id === e.place.id) : null;
+    if (e.kind === 'place' && e.place.id && !m) { saved = post(); await saved; wrote = true; await adopt(acts); }
+    else { WORLDTAB.applyWorld(FJ, m ? { ...e, place: { id: m.id, place: m.place } } : e); saved = post(); saved.then(() => { wrote = true; }, () => { }); }
+    const r = await liveSync(acts), ms = Math.round(performance.now() - tA); rec = { ms, label, at: fNow(), kind: r.kind, built: r.built, nodes: r.nodes, info: r.info, buildMs: r.ms, shownMs: r.drawnAt ? Math.round(r.drawnAt - tA) : null };
+    window.__studio.edits.push(rec); S.toast = { label, path: `acts[${e.act}]`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; renderStage();
+    const w = await saved; rec.savedMs = Math.round(performance.now() - tA); undoable(before, snapActs(acts), w.tag);
+    S.saving = false; render();
+    clearTimeout(world.tt); world.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+  } catch (er) {
+    await saved?.catch(() => { }); try { await rollback(before, wrote); } catch (e2) { console.warn('rollback failed', e2); }
+    S.saving = false; S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; render();
+  }
 }
 let WAVE = Array.from({ length: 420 }, (_, i) => { const t = i / 420 * DUR; return WORDS.some(w => t >= w[1] - 0.05 && t <= w[2] + 0.05) ? 30 : 4; });
 function renderTL() {
@@ -404,8 +485,8 @@ function renderLayer() {
   const R = sel => document.querySelector(sel)?.getBoundingClientRect() || { left: 0 };
   if (S.pop === 'help') { const r = R('[data-a="help"]'); h = `<div class="pop" style="left:${Math.min(r.left - 200, innerWidth - 370)}px"><h4>${t('help.title')}</h4><div class="sub">${t('help.sub')}</div>${[['selectK', 'selectV'], ['saveK', 'saveV'], ['keysK', 'keysV']].map(([k, v]) => [t('help.' + k), t('help.' + v)]).map(x => `<div class="hi"><span class="tm" style="width:62px;color:var(--acc)">${x[0]}</span><div>${x[1]}</div></div>`).join('')}</div>`; }
   if (S.dlg === 'make') h += `<div class="modal"><div class="dlg"><button class="x" data-a="closedlg">✕</button><h3>${t('top.make')}</h3><div class="gh" style="margin-top:0">${t('dlg.quality')}</div>
-   ${[[t('dlg.q0'), t('dlg.q0d')], [t('dlg.q1'), t('toast.soon')], [t('dlg.q2'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}
-   <div class="gh">${t('dlg.part')}</div><div class="grid2">${[[t('dlg.whole'), fmt(DUR)], [t('dlg.thisMoment'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}</div>
+   ${QUALITIES.map(k => `<button class="opt ${S.mq === k ? 'on' : ''}" data-a="q" data-v="${k}"><b>${t('dlg.q.' + k)}</b><p>${t('dlg.q.' + k + 'd')}</p></button>`).join('')}
+   <div class="gh">${t('dlg.part')}</div><div class="grid2">${[[t('dlg.whole'), fmt(DUR)], [t('dlg.thisMoment'), MOM.length ? fmt(MOM[curM()].t1 - MOM[curM()].t0) : t('toast.soon')]].map((o, i) => `<button class="opt ${(S.wh || 0) === i ? 'on' : ''}" ${i && !MOM.length ? 'disabled style="opacity:.45"' : `data-a="wh" data-v="${i}"`}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}</div>
    <div class="foot"><button class="btn" data-a="closedlg">${t('dlg.close')}</button><button class="btn y" data-a="go">${t('top.make')}</button></div></div></div>`;
   const lp = { hist: 'hist', note: 'note', check: 'check' }[S.pop]; if (lp) h += live.pop(R(`[data-a="${lp}"]`));
   $('layer').innerHTML = h;
@@ -430,10 +511,12 @@ let actx = null, abuf = null, src = null, raf = null, clock0 = 0, t0 = 0;
 let audioP = null;
 const loadAudio = () => audioP ||= loadAudio1();
 async function loadAudio1() {
-  actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn);
+  actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn); waveOf(); renderTL();
+}
+function waveOf() {
   const ch = abuf.getChannelData(0), n = 420, step = Math.floor(ch.length / n), pk = [];
   for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 16) m = Math.max(m, Math.abs(ch[j])); pk.push(m); }
-  const top = Math.max(...pk) || 1; WAVE = pk.map(x => Math.max(4, Math.round(x / top * 100))); renderTL();
+  const top = Math.max(...pk) || 1; WAVE = pk.map(x => Math.max(4, Math.round(x / top * 100)));
 }
 // the film's time while playing: the voice the listener hears now when the audio runs (the frames follow the audio clock,
 // so they never drift from the voice), else the page's clock
@@ -443,18 +526,24 @@ function heard() {
     return t0 + Math.max(0, c - a0); }
   return t0 + (performance.now() - clock0) / 1000;
 }
-function play() {
+let playId = 0;
+async function play() {
+  if (S.checkRed) { S.checkRed = null; renderStage(); }
   if (S.t >= DUR - 0.05) S.t = 0;
-  S.playing = true; clock0 = performance.now(); t0 = S.t;
+  S.playing = true; const id = ++playId; renderTools();
+  // the first frames ahead are decoded before the clock and the audio start, so the first ticks blit them (framecache warm)
+  if (FC?.complete) { await FC.warm(fNow(), 30); if (id !== playId || !S.playing) return; }
+  clock0 = performance.now(); t0 = S.t;
   if (actx && abuf) { actx.resume(); src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); a0 = actx.currentTime; src.start(a0, S.t); }
-  const tick = () => { if (!S.playing) return; S.t = heard();
-    if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { if (draw(f, true)) window.__studio.playingMs ??= Math.round(performance.now() - T0); } tickUI(); raf = requestAnimationFrame(tick); };
-  raf = requestAnimationFrame(tick); renderTools();
+  const tick = () => { if (!S.playing) return; S.t = heard(); if (FC?.complete) FC.near(fNow());
+    if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { if (draw(f, true)) window.__studio.playingMs ??= Math.round(performance.now() - T0); } window.__studio.tickHook?.(S.t); tickUI(); raf = requestAnimationFrame(tick); };
+  raf = requestAnimationFrame(tick);
 }
+window.__studio.engineOnly = () => FC?.hide();
 window.__studio.seek = (f, fast = false) => seek((f + 0.01) / FPS, fast); window.__studio.clock = () => ({ heard: S.playing ? heard() : null, shownF: shown, running: actx?.state });
-function pause() { S.playing = false; cancelAnimationFrame(raf); try { src?.stop(); } catch { } src = null; draw(fNow()); renderTools(); tickUI(); }
-function seek(t, fast = false) { S.t = Math.min(DUR - 1 / FPS, Math.max(0, t)); if (S.playing) { pause(); } drawSoon(fast); tickUI(); }
-function select(sel, tab) { S.sel = sel; if (tab) S.tab = tab; S.pop = null; render(); }
+function pause() { S.playing = false; playId++; cancelAnimationFrame(raf); try { src?.stop(); } catch { } src = null; draw(fNow()); renderTools(); tickUI(); }
+function seek(t, fast = false) { if (S.checkRed) { S.checkRed = null; renderStage(); } S.t = Math.min(DUR - 1 / FPS, Math.max(0, t)); if (S.playing) { pause(); } drawSoon(fast); tickUI(); }
+function select(sel, tab) { S.checkRed = null; S.sel = sel; if (tab) S.tab = tab; S.pop = null; render(); }
 
 function swapCamera(act) { const A = FJ.acts[act]; reel.acts[act].setDirect(applyEdits(A.camera.direct, A.camera.edit)); }
 async function apply(changes, label) {
@@ -462,7 +551,7 @@ async function apply(changes, label) {
   for (const c of changes) { const A = FJ.acts[c.act]; const E = { ...(A.camera.edit || {}) }; if (c.to) E[c.why] = c.to; else delete E[c.why]; if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit; }
   for (const act of new Set(changes.map(c => c.act))) swapCamera(act);
   const k = changes.find(c => keyAt(fNow()).why === c.why && keyAt(fNow()).act === c.act);
-  draw(fNow()); redrawKept();
+  draw(fNow(), false, true); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA), rec = { ms, label, at: fNow() }; window.__studio.edits.push(rec);
   S.saving = true; S.toast = { label, path: changes.length === 1 ? `acts[${changes[0].act}].camera.edit["${changes[0].why}"]` : `acts[${[...new Set(changes.map(c => c.act))].join(',')}].camera.edit × ${changes.length}`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
   try { for (const c of changes) { const r = await fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act: c.act, why: c.why, edit: c.to }) }).then(r => r.json()); if (r.error) throw new Error(r.error); rec.saveMs = r.ms; rec.tag = r.tag; }
@@ -478,39 +567,82 @@ function edit(field, val, label) {
   if (changes.every(c => JSON.stringify(c.to) === JSON.stringify(c.from))) return;   // the same value again (a double click): nothing to save or undo
   UNDO.push(changes); REDO.length = 0; apply(changes, label);
 }
-function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
-function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); apply(c, t('edit.redo')); }
+async function addKey() {
+  const tA = performance.now(), f = fNow(), act = actAt(f), r = splitShot(FJ.acts[act], f);
+  if (!r) { S.toast = { label: t('toast.error', { msg: t('cam.keyExists') }), path: '', ms: '' }; renderStage(); clearTimeout(apply.tt); apply.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200); return; }
+  buildKeys(); swapCamera(act); S.sel = { k: 'key', ki: KEYS.findIndex(k => k.act === act && k.why === r.why) };
+  UNDO.length = 0; REDO.length = 0; draw(fNow(), false, true); redrawKept(); picsAgain();
+  const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label: t('cam.addKey'), at: f });
+  S.saving = true; S.toast = { label: t('edit.addKey', { time: fmt(f / FPS) }), path: `acts[${act}].camera.direct`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
+  try { const w = await fetch('/api/camkey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act, f }) }).then(r => r.json()); if (w.error) throw new Error(w.error); }
+  catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
+  S.saving = false; render(); clearTimeout(apply.tt); apply.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+}
+function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); if (!Array.isArray(c)) { stepActs(c.acts.before, t('edit.undo')); return; } apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
+function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); if (!Array.isArray(c)) { stepActs(c.acts.after, t('edit.redo')); return; } apply(c, t('edit.redo')); }
 
 // ---------- captions: film.json acts[0].words.captions on disk, the live captions redrawn in place (no undo yet) ----------
 async function capEdit(patch, label, from) {
-  const tA = performance.now(), W = (FJ.acts[0].words ||= {}), C = (W.captions ||= {});
+  const tA = performance.now(), before = snapActs([0]), W = (FJ.acts[0].words ||= {}), C = (W.captions ||= {});
   if ('size' in patch) { if (patch.size === 'M') delete C.size; else C.size = patch.size; }
   if ('place' in patch) { if (patch.place === 'center') delete C.place; else C.place = patch.place; }
   if (patch.text) { const T = { ...(C.text || {}) }; for (const [k, v] of Object.entries(patch.text)) { if (v == null || v === '') delete T[k]; else T[k] = v; } if (Object.keys(T).length) C.text = T; else delete C.text; }
-  reel.captions.set(C); draw(fNow()); redrawKept();
+  setTypedCaptions(null); reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow() });
   S.saving = true; S.toast = { label, path: 'acts[0].words.captions', ms: t('toast.ms', { ms: fmtMs(ms) }) }; if (!patch.text) render(); else { renderStage(); renderTL(); }
-  try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); keepHistory(r.tag); }
+  try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); undoable(before, snapActs([0]), r.tag); }
   catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
   S.saving = false; renderStage(); clearTimeout(capEdit.tt); capEdit.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
 }
+function capPreview(key, v) { const C = capsOf(), T = { ...(C.text || {}) }; if (v) T[key] = v; else delete T[key]; const typed = { ...C, text: T }; setTypedCaptions(typed); reel.captions.set(typed); draw(fNow()); redrawKept(); picsAgain(); }
+function capFlush(el) { if (!el._pend) return; clearTimeout(el._tm); const run = el._pend; el._pend = null; run(); }
 document.addEventListener('input', ev => { const el = ev.target; if (el.id !== 'capIn') return; clearTimeout(el._tm);
-  el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
+  const v = el.value.trim(), o = el.dataset.orig, key = el.dataset.key; capPreview(key, v === o ? '' : v);
+  el._pend = () => capEdit({ text: { [key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); el._tm = setTimeout(() => capFlush(el), 350); });
+document.addEventListener('focusout', ev => { if (ev.target.id === 'capIn') capFlush(ev.target); });
+document.addEventListener('keydown', ev => { if (ev.target.id === 'capIn' && ev.key === 'Enter') capFlush(ev.target); });
 
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
-const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); }, S };
+const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, size: [540, 960], moment: () => MOM[curM()], render: () => render(), renderStage: () => renderStage(), sync: liveSync, snap: snapActs, rollback, undoable, S };
+const SCTX = { S, FJ, FILM, FPS, WORDS, WJ, SOUNDS, t, tx, fmtMs, fNow, lineNo, snap: snapActs, undoable, renderStage: () => renderStage(),
+  paint() { const i = S.sel?.k === 'sound' ? S.sel.i : -1, x = SOUNDS[i], el = document.querySelector(`.snd[data-snd="${i}"]`); if (el && x) { el.style.left = pct(x.t); el.textContent = tx('sound', x.name); } renderRight(); renderStage(); } };
 PEOPLE.loadKit().then(() => render());
+const SIZE_KEY = 'studio.make.size';
+S.mq = (() => { try { const k = localStorage.getItem(SIZE_KEY); return QUALITIES.includes(k) ? k : '720p'; } catch { return '720p'; } })();
 async function go() {
+  const m = MOM[curM()], range = S.wh === 1 && m ? [m.f0, m.f1 - 1] : null;
+  try { localStorage.setItem(SIZE_KEY, S.mq); } catch { }
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
-  const r = await fetch('/api/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM }) }).then(r => r.json()).catch(e => ({ error: e.message }));
+  const r = await fetch('/api/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, size: S.mq, range }) }).then(r => r.json()).catch(e => ({ error: e.message }));
   if (r.error) { S.job = { state: 'failed', error: r.error }; render(); return; }
   const poll = async () => { const j = await fetch(`/api/make?id=${encodeURIComponent(r.id)}`).then(r => r.json()).catch(e => ({ state: 'failed', error: e.message }));
     S.job = { ...j, id: r.id }; window.__studio.job = S.job; renderTop(); renderStage(); if (!['done', 'failed'].includes(j.state)) setTimeout(poll, 2000); };
   poll();
 }
 
+let rereading = false;
+async function swapVoice(url) {
+  await loadAudio(); const buf = await actx.decodeAudioData(await fetch(url).then(r => r.arrayBuffer())); abuf = buf; waveOf();
+  if (S.playing && src) { const cur = heard(); try { src.stop(); } catch { } src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); a0 = actx.currentTime; t0 = cur; src.start(a0, cur); }
+}
+function swapWords(rows, voiceRows) {
+  const put = (arr, next) => arr.splice(0, arr.length, ...next);
+  put(WJ, rows); put(WORDS, rows.map(w => [w.word, w.t0, w.t1, lineNo(w.line)])); LINES.length = 0;
+  for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
+  const voice = voiceRows || rows; setWordTimes(voice); if (voiceRows && FJ.voice?.words) put(FJ.voice.words, voiceRows);
+  if (reel.words !== FJ.voice?.words) put(reel.words, voice);
+  for (const x of SOUNDS) x.t = SOUND.soundT(x.beat, WORDS, FPS, lineNo);
+  reel.captions.set(capsOf());
+}
+async function reread(line) {
+  const n = lineNo(line), tA = performance.now(); S.voiceMsg = { busy: true, text: t('words.rereading', { n }) }; rereading = true; renderRight();
+  const r = await fetch('/api/reread', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, line }) }).then(r => r.json()).catch(e => ({ error: e.message }));
+  try { if (!r.error) { swapWords(r.wordRows, r.voiceWords); await swapVoice(r.url); keepHistory(r.tag); draw(fNow()); redrawKept(); picsAgain(); renderTL(); } }
+  catch (e) { r.error = e.message; } finally { rereading = false; }
+  S.voiceMsg = r.error ? { text: t('toast.error', { msg: r.error }) } : { text: t('words.reread.done', { n, s: fmtS((performance.now() - tA) / 1000) }) }; window.__studio.reread = { ms: Math.round(performance.now() - tA), line }; renderStage(); renderRight();
+}
 const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
-document.addEventListener('change', ev => { if (ev.target.id === 'nightRng') { const act = actAt(fNow()); world({ kind: 'light', act, all: S.lightAll, preset: FJ.acts[act].lightEdit?.preset || null, night: +ev.target.value / 100 }, t('tab.Light')); } });
+document.addEventListener('change', ev => { if (ev.target.id === 'lensRng') edit('lens', +ev.target.value, t('edit.lens', { v: NF0.format(+ev.target.value) })); if (ev.target.id === 'nightRng') { const act = actAt(fNow()); world({ kind: 'light', act, all: S.lightAll, preset: FJ.acts[act].lightEdit?.preset || null, night: +ev.target.value / 100 }, t('tab.Light')); } });
 document.addEventListener('click', ev => {
   S.touched = true; const tg = ev.target, A = tg.closest('[data-a]'), a = A?.dataset.a, val = A?.dataset.v;
   if (S.view === 'loading' && !tg.closest('.tabs') && !(cold() && (a === 'play' || a === 'prevm' || a === 'nextm' || tg.closest('[data-m]') || tg.closest('.kd')))) return;
@@ -523,19 +655,23 @@ document.addEventListener('click', ev => {
   if (!a) { if (S.pop && !tg.closest('.pop')) { S.pop = null; renderLayer(); } return; }
   const m = curM();
   switch (a) {
-    case 'p-pick': case 'p-spec': case 'p-outfit': case 'p-act': case 'p-move': case 't-swap': case 't-hide': PEOPLE.handle(a, val, S, PCTX); break;
+    case 'reread': reread(val); break;
+    case 's-name': case 's-at': case 's-vol': case 's-play': SOUND.handle(a, val, S, SCTX); break;
+    case 'p-pick': case 'p-spec': case 'p-outfit': case 'p-act': case 'p-move': case 'p-drag': case 'p-face': case 'p-hide': case 't-swap': case 't-hide': PEOPLE.handle(a, val, S, PCTX); break;
     case 'undo': undo(); break; case 'redo': redo(); break;
     case 'soon': soon(val); break;
     case 'hist': case 'note': case 'check': S.pop = S.pop === a ? null : a; live.open(a); renderLayer(); break;
     case 'lscope': S.lightAll = val === '1'; renderRight(); break;
     case 'light': world({ kind: 'light', act: actAt(fNow()), all: S.lightAll, preset: val || null, night: FJ.acts[actAt(fNow())].lightEdit?.night || 0 }, t('tab.Light')); break;
     case 'place': world({ kind: 'place', act: actAt(fNow()), place: val.startsWith('w:') ? { world: val.slice(2) } : { id: val.slice(2) } }, t('tab.Place')); break;
-    case 'fxadd': world({ kind: 'fxAdd', act: actAt(fNow()), fx: val, f: fNow(), who: S.sel?.k === 'person' ? S.sel.p : null }, t('tab.Effects')); break;
+    case 'fxadd': world({ kind: 'fxAdd', act: actAt(fNow()), fx: val, f: Math.round(WORDS[S.sel?.k === 'word' ? S.sel.w : wordAtT(S.t)][1] * FPS), who: S.sel?.k === 'person' ? S.sel.p : null }, t('tab.Effects')); break;
     case 'fxdel': world({ kind: 'fxDel', act: actAt(fNow()), name: val }, t('tab.Effects')); break;
     case 'fxmove': world({ kind: 'fxMove', act: actAt(fNow()), name: val.split('|')[0], d: +val.split('|')[1] }, t('tab.Effects')); break;
     case 'help': S.pop = S.pop === 'help' ? null : 'help'; renderLayer(); break;
-    case 'make': if (S.job && !['done', 'failed'].includes(S.job.state)) { S.showJob = true; renderStage(); } else { S.dlg = 'make'; renderLayer(); } break;
+    case 'make': if (S.job && !['done', 'failed'].includes(S.job.state)) { S.showJob = true; renderStage(); } else { S.dlg = 'make'; S.wh = 0; renderLayer(); } break;
     case 'closedlg': S.dlg = null; renderLayer(); break;
+    case 'q': S.mq = val; renderLayer(); break;
+    case 'wh': S.wh = +val; renderLayer(); break;
     case 'go': go(); break;
     case 'closeov': S.showJob = false; if (['done', 'failed'].includes(S.job?.state)) S.job = null; render(); break;
     case 'mode-select': S.mode = 'select'; renderTools(); break; case 'mode-camera': S.mode = 'camera'; S.tab = 'Camera'; render(); break;
@@ -543,6 +679,8 @@ document.addEventListener('click', ev => {
     case 'prevm': seek(MOM[Math.max(0, S.t - MOM[m].t0 > 0.5 ? m : m - 1)].t0 + 0.02); break;
     case 'nextm': seek(MOM[Math.min(MOM.length - 1, m + 1)].t0 + 0.02); break;
     case 'guides': S.guides = !S.guides; renderTools(); renderStage(); break;
+    case 'fast': S.fast = !S.fast; $('canvases').style.filter = S.fast ? 'saturate(.4) contrast(.9)' : ''; renderTools(); break;
+    case 'addkey': addKey(); break;
     case 'cap-size': capEdit({ size: val }, t('edit.capSize', { v: t('words.sizeOpt.' + val) })); break;
     case 'cap-place': capEdit({ place: val }, t('edit.capPlace', { v: t('words.place.' + val) })); break;
     case 'desel': S.sel = null; render(); break;
@@ -555,11 +693,12 @@ document.addEventListener('click', ev => {
 });
 // the playhead: press anywhere on the timeline (not on a key, a moment, a word or a sound) and drag
 document.addEventListener('pointerdown', ev => {
+  if (PEOPLE.dragStart(ev, S, PCTX)) return;
   const trk = ev.target.closest('#trk'); if (!trk || (S.view === 'loading' && !cold()) || ev.target.closest('.kd,.mo,.w,.snd')) return;
   ev.preventDefault(); const r = trk.getBoundingClientRect(), at = e => (e.clientX - r.left) / r.width * DUR;
   if (S.playing) pause();
-  S.dragging = S.touched = true; seek(at(ev), true);
-  const mv = e => seek(at(e), true), up = e => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); S.dragging = false; seek(at(e)); if (S.tab === 'Camera') renderRight(); };
+  S.dragging = S.touched = true; seek(at(ev), true); proxyDraw();
+  const mv = e => { seek(at(e), true); proxyDraw(); }, up = e => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); S.dragging = false; seek(at(e)); if (S.tab === 'Camera') renderRight(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
 document.addEventListener('keydown', ev => {
@@ -572,19 +711,31 @@ document.addEventListener('keydown', ev => {
 addEventListener('resize', () => renderLayer());
 
 // ---------- film.json written by anyone else (an agent, another tab): seen in a few ms (tools/run/studio.mjs /api/watch) ----------
-// only camera edits changed: the acts' cameras are swapped in place and the frame redrawn; anything else: the page reloads
-const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
-const stripEd = o => { const c = structuredClone(o); for (const a of c.acts) if (a.camera) delete a.camera.edit; return c; };
+// a camera edit swaps the acts' cameras in place; any other change goes through the same sync as the studio's own edits; only a change to the film's header or an act's timing reloads the page
 async function external() {
-  const t0 = performance.now(), N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json();
-  if (canon(N) === canon(FJ)) return;   // the studio's own write
-  if (!reel || canon(stripEd(N)) !== canon(stripEd(FJ))) { location.reload(); return; }
-  const acts = []; N.acts.forEach((A, i) => { if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) { if (A.camera?.edit) FJ.acts[i].camera.edit = A.camera.edit; else delete FJ.acts[i].camera.edit; acts.push(i); } });
-  UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
-  for (const a of acts) swapCamera(a);
-  draw(fNow()); redrawKept(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
+  if (rereading) return;
+  if (external.run) { external.again = true; return; }
+  external.run = true;
+  try { do { external.again = false; await externalOnce(); } while (external.again); } finally { external.run = false; }
 }
-if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external(); live.loadCheck(); live.loadHist(); }; es.addEventListener('lanes', () => live.loadLanes()); }
+async function externalOnce() {
+  const t0 = performance.now(), txt = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).text();
+  if (txt === externalOnce.txt) return;
+  externalOnce.txt = null;
+  const N = JSON.parse(txt);
+  const D = reel ? diffExternal(N, FJ) : { reload: true };
+  if (D.reload) { location.reload(); return; }
+  const { edited, cams } = D;
+  externalOnce.txt = txt;
+  if (!edited.length && !cams.length) return;
+  UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
+  for (const i of edited) FJ.acts[i] = N.acts[i];
+  for (const i of cams) if (!edited.includes(i)) { if (N.acts[i].camera?.edit) FJ.acts[i].camera.edit = N.acts[i].camera.edit; else delete FJ.acts[i].camera.edit; }
+  try { if (edited.length) await liveSync(edited); } catch (e) { externalOnce.txt = null; throw e; }
+  for (const a of new Set([...cams, ...edited])) swapCamera(a);
+  draw(fNow(), false, !edited.length); redrawKept(); picsAgain(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts: [...new Set([...cams, ...edited])] };
+}
+if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external().finally(() => { live.loadCheck(); live.loadHist(); }); }; es.addEventListener('lanes', () => live.loadLanes()); }
 live.loadCheck(); live.loadLanes();
 
 // frame 0 as drawn now, kept for the next open of this same film.json (the poster script above); other tags of this film dropped
@@ -613,42 +764,81 @@ render(); if (!FC?.has(0)) { draw(0); keepPoster(); } else draw(fNow());
 requestAnimationFrame(() => setTimeout(async () => {
   if (!abuf) await loadAudio(); window.__studio.audioMs ??= Math.round(performance.now() - T0);
   await reel.buildAll(fNow()); window.__studio.builtMs = Math.round(performance.now() - T0);
+  if (!reel.busy() && !S.playing) { const t = performance.now(); reel.warm(); window.__studio.warmMs = Math.round(performance.now() - t); }
+  await thumbsOpen;
   if (!S.playing && S.t === 0 && !S.touched) play();
-  requestIdleCallback(filler);
+  drawPics().then(() => { window.__studio.picsMs = Math.round(performance.now() - T0); });
+  requestIdleCallback(cacher); requestIdleCallback(proxier);
 }));
-// the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows
-// the frame a render has (play.js fill); never while the film plays or the playhead is dragged
-const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestIdleCallback(filler), 400); return; }
-  if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); requestIdleCallback(cacher); return; }
-  requestIdleCallback(filler); };
 // every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
 // the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds
 // edited frames are drawn again in the background (a straight pass; only the frames whose edit changed are kept again)
 const redrawKept = () => { if (cacher.idle) { cacher.idle = false; cacher.next = 0; requestIdleCallback(cacher); } };
 const await_ = p => p.catch(e => console.warn(e));
+function parkSoon() { clearTimeout(parkT); parkT = setTimeout(() => requestIdleCallback(park), 300); }
+async function park() { const f = fNow();
+  if (!cacher.idle || !reel || reel.parked(f)) return;
+  if (document.hidden || S.playing || S.dragging || reel.busy() || reel.preparing() || !reel.has(f)) { parkSoon(); return; }
+  if (!reel.exact(f) && !(await reel.prepare(f, true))) { parkSoon(); return; }
+  if (fNow() === f && !S.playing && !S.dragging && !reel.busy()) reel.frame(f); else parkSoon(); }
 const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 500); return; }
-  if (document.hidden || S.playing || S.dragging || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
+  if (document.hidden || S.playing || S.dragging || reel.busy() || reel.preparing() || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
   // the frames are drawn straight from the first one, no other draw between: a jump or a place drawn elsewhere (a live draw, a
   // moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again
   if (cacheDirty) { cacher.next = 0; cacheDirty = false; }
   const f = cacher.next ?? 0; window.__studio.cacheLeft = F1 + 1 - FC.count();
-  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; requestIdleCallback(thumbs); return; }
+  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; drawPics(); parkSoon(); return; }
   if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
-  if (!reel.has(f) || !reel.exact(f)) { window.__studio.cacheWhy = { f, has: reel.has(f), exact: reel.exact(f) }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
+  if (!reel.has(f)) { window.__studio.cacheWhy = { f, has: false }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
+  if (!reel.exact(f)) { if (cacher.tried === f) { window.__studio.cacheWhy = { f, has: true, exact: false }; cacher.tried = -1; setTimeout(() => requestIdleCallback(cacher), 500); return; }
+    cacher.tried = f; reel.prepare(f, true).then(ok => { if (!ok) cacher.tried = -1; setTimeout(() => requestIdleCallback(cacher), ok ? 0 : 300); }); return; }
+  cacher.tried = -1;
   if (FC.shown === -1) FC.freeze(reel.stage.renderer.domElement, reel.captions.canvas);
   const t1 = performance.now(); reel.frame(f, { fast: false }); cacher.next = f + 1; if (!FC.complete || !FC.has(f)) FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
-  // about a quarter of one core: after a frame that took d ms, wait 3 d (and nothing while the tab is hidden), so the studio stays light to use
-  setTimeout(() => requestIdleCallback(cacher), 3 * (performance.now() - t1)); };
-// moment pictures: drawn by the engine while nothing plays, one at a time, then the frame under the playhead again
-// (in idle time only: never while the film plays or the playhead is dragged; the picture goes into its card and its timeline block in place))
-const thumbs = () => { const i = MOM.findIndex(m => !m.thumb); if (i < 0) return; cacheDirty = false;
-  const M = MOM[i], f = Math.min(M.f1 - 1, M.f0 + Math.min(60, Math.floor((M.f1 - M.f0) / 2)));
-  if (S.playing || S.dragging || !reel.has(f) || !reel.has(fNow())) { setTimeout(() => requestIdleCallback(thumbs), 1000); return; }
-  const cv = document.createElement('canvas'); cv.width = 92; cv.height = 164;
-  reel.frame(f); cv.getContext('2d').drawImage(reel.stage.renderer.domElement, 0, 0, 92, 164); M.thumb = cv.toDataURL('image/jpeg', 0.8);
-  draw(fNow());
-  const sk = document.querySelector(`.mc[data-m="${i}"] .skel`); if (sk) sk.outerHTML = `<img src="${M.thumb}" alt="">`;
-  const mo = document.querySelector(`.mo[data-m="${i}"]`); if (mo) { mo.style.background = ''; mo.style.backgroundImage = `url(${M.thumb})`; }
-  requestIdleCallback(thumbs, { timeout: 2000 }); };   // started once the fill is done (a jump is cheap then)
+  // about half of one core: after a frame that took d ms, wait d (and nothing while the tab is hidden), so the studio stays light to use
+  setTimeout(() => requestIdleCallback(cacher), performance.now() - t1); };
+// the proxy strip (framecache buildNextProxy): the kept frames that have none, one a slice in idle time, never while the film plays or the playhead is dragged
+const proxier = async dl => { if (!FC) { setTimeout(() => requestIdleCallback(proxier), 500); return; } if (document.hidden || S.playing || S.dragging || dl.timeRemaining() < 4) { setTimeout(() => requestIdleCallback(proxier), 200); return; }
+  const more = await FC.buildNextProxy().catch(() => false); window.__studio.proxyCount = FC.proxyCount; if (more) requestIdleCallback(proxier); else if (!FC.complete) setTimeout(() => requestIdleCallback(proxier), 1000); else window.__studio.proxyMs ??= Math.round(performance.now() - T0); };
+// the pictures the server does not have yet (or only has rough), drawn after autoplay has started: one per animation frame, the playhead's act
+// first, each a quick draw (no preroll) while the film plays, so the time to playable does not grow. Each is exactly what the canvas shows
+// at that frame: the moment pictures without captions, the frame-0 still with them. A picture drawn before the fill has passed its frame
+// (reel.exact false) is rough: at 46x82 px it does not show, it is shown and sent to the server under roughKey; once the fill has run it is
+// drawn again exact and sent under its own key. Not while the playhead is dragged.
+const sleep = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+const putPic = (p, key, blob) => fetch(picUrl(key), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).then(r => { if (r.ok) p.on = true; }, () => { });
+const jpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+const ready = async (p, quick) => { for (;;) {
+  while (S.dragging || reel.busy()) await sleep(100);
+  await nextFrame();
+  if (reel.busy()) continue;
+  if (!reel.has(p.f) || !reel.has(fNow())) return false;
+  if (!S.playing && !quick && !reel.exact(p.f)) { await reel.prepare(p.f); if (reel.busy()) continue; }
+  return reel.has(p.f) && reel.has(fNow());
+} };
+async function drawPics(scope = null) {
+  if (scope) drawPics.scope = new Set([...(drawPics.scope || []), ...scope]); else drawPics.full = true;
+  if (drawPics.busy) { drawPics.again = true; return; } drawPics.busy = true;
+  try { do { drawPics.again = false;
+    const sc = drawPics.full ? null : drawPics.scope; drawPics.full = false; drawPics.scope = null;
+    const todo = picPlan(PICS, { m0: MOM.findLastIndex(m => m.f0 <= fNow()), a0: actAt(fNow()), actAt, scope: sc });
+    for (const p of todo) {
+      if (!await ready(p, !!sc)) continue;
+      const ex = reel.exact(p.f), gl = reel.stage.renderer.domElement, cv = document.createElement('canvas'), x = cv.getContext('2d'), key = p.key;
+      reel.frame(p.f, { fast: !ex });
+      if (p.poster) { cv.width = gl.width; cv.height = gl.height; x.drawImage(gl, 0, 0); x.drawImage(reel.captions.canvas, 0, 0, cv.width, cv.height); }
+      else { cv.width = 92; cv.height = 164; x.drawImage(gl, 0, 0, 92, 164); }
+      if (S.playing) reel.frame(fNow(), { fast: true });   // the playhead's frame is back on the canvas before it paints
+      const blob = await jpeg(cv, p.poster ? 0.88 : 0.8);
+      if (key !== p.key) continue;   // the film was edited meanwhile: this one is drawn again from its new key
+      if (!p.poster) setThumb(p.m, URL.createObjectURL(blob));
+      if (ex) { p.exact = true; p.rough = false; await putPic(p, key, blob); } else { p.rough = true; await putPic(p, roughKey(key), blob); }
+    }
+    if (!S.playing) { if (FC && !FC.complete) cacheDirty = true; draw(fNow()); }
+  } while (drawPics.again); } finally { drawPics.busy = false; }
+}
+// a camera, place, light or people edit changes the keys of the frames near it: those pictures are drawn again (the new key, a new file)
+const picsAgain = () => { clearTimeout(picsAgain.t); picsAgain.t = setTimeout(() => {
+  const stale = restamp(FJ, PICS, BUILD); if (stale.length) drawPics(stale); }, 120); };
 </script>
 </body></html>

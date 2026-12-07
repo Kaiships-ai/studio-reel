@@ -29,6 +29,14 @@
   "secs": {
    "info": true,
    "unit": " s"
+  },
+  "cache_complete": {
+   "info": true,
+   "unit": ""
+  },
+  "golden_max_delta": {
+   "info": true,
+   "unit": "/255"
   }
  },
  "current": {

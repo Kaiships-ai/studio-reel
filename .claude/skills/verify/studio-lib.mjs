@@ -1,7 +1,7 @@
 // studio-lib.mjs: what every features/studio-*/run.mjs shares: its own studio server (ports 5194-5196 only, never 5180),
 // real Google Chrome (headed, GPU) with the probe from the perf round, the golden-frame compare, and the one-row report.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
-import { start } from '../../../kit/env.mjs'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import { start } from '../../../kit/env.mjs'; import { diffRgba } from './diffpx.mjs'; import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const FILM = 'films/bulls-allout';
@@ -66,16 +66,16 @@ export function probe() {
   const st0 = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (w, off, ...r) { P.audio.push({ perf: performance.now(), ctx: this.context.currentTime, off: off || 0 }); P.actx = this.context; return st0.call(this, w, off, ...r); };
   // the picture the studio shows: the WebGL canvas plus the same-size caption canvases, composited (stills.mjs grab)
-  window.__composite = () => { const gl = window.__reel.stage.renderer.domElement, cs = [...document.querySelectorAll('canvas')].filter(c => c !== gl && c.style.display !== 'none' && c.width === gl.width && c.height === gl.height);   // the visible caption canvas, not the hidden work canvases
-    const c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height; const x = c.getContext('2d'); x.drawImage(gl, 0, 0); for (const k of cs) x.drawImage(k, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
-  // golden: decode a PNG (data url) and count the pixels that differ from the composite or from raw RGBA captured earlier
+  window.__composite = () => { const gl = window.__reel.stage.renderer.domElement, vis = [...document.querySelectorAll('canvas')].filter(c => c !== gl && c.style.display !== 'none' && c.width === gl.width && c.height === gl.height),
+      kept = vis.find(c => c.id !== 'captions'), cs = kept ? [kept] : vis;
+    const c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); if (!kept) x.drawImage(gl, 0, 0); for (const k of cs) x.drawImage(k, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
   window.__diffPx = async (png, raw) => { const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = png; });
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
-    const g = x.getImageData(0, 0, c.width, c.height).data, a = raw ? new Uint8ClampedArray(raw) : window.__composite().data; if (a.length !== g.length) return { size: [c.width, c.height], px: -1 };
-    let n = 0; for (let i = 0; i < g.length; i += 4) if (g[i] !== a[i] || g[i + 1] !== a[i + 1] || g[i + 2] !== a[i + 2] || g[i + 3] !== a[i + 3]) n++; return { size: [c.width, c.height], px: n }; };
+    const g = x.getImageData(0, 0, c.width, c.height).data, a = raw ? new Uint8ClampedArray(raw) : window.__composite().data;
+    return { size: [c.width, c.height], ...window.__diffRgba(g, a) }; };
 }
 export async function page(ctx) {
-  const p = await ctx.newPage(); await p.addInitScript(probe); await p.addInitScript(await seedRandomFn(), 7);
+  const p = await ctx.newPage(); await p.addInitScript(`window.__diffRgba = ${diffRgba.toString()}`); await p.addInitScript(probe); await p.addInitScript(await seedRandomFn(), 7);
   p.on('pageerror', e => console.log('PAGEERROR', e.message)); return p;
 }
 export const pct = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(q / 100 * s.length))].toFixed(2); };
@@ -85,7 +85,7 @@ export const OPENWAIT = () => new Promise(ok => { const t = () => { const c = do
 export async function ready(ctx, port, { settled = false, film = FILM, cached = false } = {}) {
   const p = await page(ctx); await p.goto(url(port, film));
   await p.waitForFunction(() => window.__studio?.playingMs != null && window.__reel, null, { timeout: 120000 });
-  if (settled) { await pausePlay(p); await p.waitForFunction(() => window.__studio.filledMs != null || !window.__reel.fill, null, { timeout: 400000 }); }   // the idle fill runs once the studio is paused
+  if (settled) { await pausePlay(p); await p.waitForFunction(() => window.__studio.cachedMs != null, null, { timeout: 900000 }); }   // the idle frame cache pass runs once the studio is paused
   return p;
 }
 export const isPlaying = p => p.evaluate(() => document.querySelector('[data-a="play"] path')?.getAttribute('d')?.startsWith('M7 4h3'));
@@ -112,10 +112,12 @@ export const goldenPng = (name, f) => 'data:image/png;base64,' + fs.readFileSync
 export async function makeGolden(p, name, frames) {
   fs.mkdirSync(goldenDir(name), { recursive: true }); await pausePlay(p);
   await p.evaluate(() => new Promise(r => { const w = () => document.querySelector('.mc .skel') ? setTimeout(w, 200) : r(); w(); }));
-  let prev = 1;
+  await p.evaluate(() => window.__studio.engineOnly());
+  let prev = 1; const seen = new Map();
   for (const f of frames) {
     const url = await p.evaluate(([a, b]) => { for (let g = a; g <= b; g++) window.__reel.frame(g); const im = window.__composite(), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').putImageData(im, 0, 0); let h = 0; for (let i = 0; i < im.data.length; i += 97) h = (h * 31 + im.data[i]) | 0; window.__lastHash = h; return c.toDataURL('image/png'); }, [prev, f]);
-    console.log('golden f' + f, await p.evaluate(() => window.__lastHash));
+    const hash = await p.evaluate(() => window.__lastHash); console.log('golden f' + f, hash);
+    if (seen.has(hash)) throw new Error(`golden f${f} is the same picture as f${seen.get(hash)}: the composite is not the frame just drawn`); seen.set(hash, f);
     prev = f + 1; fs.writeFileSync(path.join(goldenDir(name), `f${f}.png`), Buffer.from(url.split(',')[1], 'base64'));
   }
 }
