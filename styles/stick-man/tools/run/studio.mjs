@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
 import { applyWorld } from '../../studio/world.js';
 import { splitShot } from '#engine/camedit.js';
-import { markSound } from './mixstale.mjs';
+import { markSound, pythonFor } from './mixstale.mjs';
+import { cachedSfx } from './sfxcache.mjs';
 import { keyLabel, cameraLabel, wordsLabel, peopleLabel, worldLabel } from './studiolabel.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -136,16 +137,10 @@ function putPic(req, res, f) {
   } catch (e) { json(res, 400, { error: String(e.message || e) }); } });
 }
 const SFXDIR = path.join(os.tmpdir(), 'studio-sfx');
-const pixiPython = () => {
-  const roots = [ROOT], g = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8' }); if (!g.status) roots.push(path.dirname(path.resolve(ROOT, g.stdout.trim())));
-  return [process.env.STUDIO_PYTHON, ...roots.flatMap(r => ['default', 'full'].map(e => path.join(r, '.pixi/envs', e, 'bin/python')))].find(p => p && fs.existsSync(p)) || 'python3';
-};
+const pixiPython = () => pythonFor(ROOT);
 async function sfxWav(name) {
   if (!/^[a-z_]+$/.test(name || '')) throw new Error(`bad sound name ${name}`);
-  const f = path.join(SFXDIR, `${name}.wav`); if (fs.existsSync(f)) return f;
-  fs.mkdirSync(SFXDIR, { recursive: true }); const tmp = `${f}.${process.pid}.tmp`;
-  await new Promise((ok, no) => { const p = spawn(pixiPython(), [path.join(ROOT, 'styles/stick-man/tools/run/sfx_preview.py'), name, tmp], { stdio: ['ignore', 'ignore', 'pipe'] }); let e = ''; p.stderr.on('data', d => e += d); p.on('close', c => c ? no(new Error(e.trim().split('\n').pop() || `sfx_preview exit ${c}`)) : ok()); });
-  fs.renameSync(tmp, f); return f;
+  return cachedSfx(SFXDIR, name, tmp => new Promise((ok, no) => { const p = spawn(pixiPython(), [path.join(ROOT, 'styles/stick-man/tools/run/sfx_preview.py'), name, tmp], { stdio: ['ignore', 'ignore', 'pipe'] }); let e = ''; p.stderr.on('data', d => e += d); p.on('close', c => c ? no(new Error(e.trim().split('\n').pop() || `sfx_preview exit ${c}`)) : ok()); }));
 }
 let make = null;
 const maker = async () => (make ||= await import('./studiomake.mjs'));
