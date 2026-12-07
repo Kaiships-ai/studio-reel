@@ -1,0 +1,43 @@
+{
+  "comments": "ee8a6dffc3c0274d",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-ee8a6dffc3c0274d-follow",
+  "findings": [],
+  "keep": [
+    {
+      "file": ".github/workflows/checks.yml",
+      "text": "It holds no write token: the sticky PR comment is ci-comment.yml, on workflow_run from the default branch, from the reports the test steps upload.",
+      "why": "GitHub Actions token model: a pull_request run executes the PR's own workflow, so the comment is written by a separate workflow_run workflow; no symbol in this file can state that."
+    },
+    {
+      "file": ".github/workflows/ci-comment.yml",
+      "text": "It is a separate workflow on workflow_run because a PR's own checks.yml controls what its jobs do: a job of a PR run must never",
+      "why": "GitHub rule that workflow_run workflows run from the default branch while pull_request jobs run PR-controlled code; the file cannot express why it is separate and why reports are text only."
+    },
+    {
+      "file": ".github/workflows/ci-comment.yml",
+      "text": "hold a write token. This file runs from the default branch, so the PR cannot change it or the script it calls. The reports it reads",
+      "why": "GitHub rule that workflow_run workflows run from the default branch while pull_request jobs run PR-controlled code; the file cannot express why it is separate and why reports are text only."
+    },
+    {
+      "file": ".github/workflows/ci-comment.yml",
+      "text": "are the PR's output and are treated as text only; green or red comes from the run's jobs in the API.",
+      "why": "GitHub rule that workflow_run workflows run from the default branch while pull_request jobs run PR-controlled code; the file cannot express why it is separate and why reports are text only."
+    },
+    {
+      "file": "tools/run/cicomment.mjs",
+      "text": "The reports and the step names come from the PR's own code, so they are untrusted text: every one is capped and",
+      "why": "Untrusted-input constraint from GitHub: PR-authored reports and step names must be capped and have @ mentions defused (GitHub notifies on @name); green or red comes from the API."
+    },
+    {
+      "file": "tools/run/cicomment.mjs",
+      "text": "has its @ mentions defused, and green or red comes from the jobs' conclusions in the API, never from a report.",
+      "why": "Untrusted-input constraint from GitHub: PR-authored reports and step names must be capped and have @ mentions defused (GitHub notifies on @name); green or red comes from the API."
+    },
+    {
+      "file": "tools/run/cicomment.mjs",
+      "text": "node tools/run/cicomment.mjs --repo <owner/name> --run <run id> --sha <head sha> --reports <dir> [--pr <n>]   (no --pr: the open PR whose head is the sha)",
+      "why": "CLI usage line: the argument contract of the script entry point, not expressed by a type."
+    }
+  ]
+}
