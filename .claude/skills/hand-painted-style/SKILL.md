@@ -8,7 +8,7 @@ metadata:
   domain: blender
   role: specialist
   triggers: hand painted, hand-painted, painted texture, brushwork, stylized painted
-  related-skills: stylized-style, texture-workflow, materials, lookdev
+  related-skills: none
 ---
 
 # Hand Painted Style

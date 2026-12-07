@@ -8,7 +8,7 @@ metadata:
   domain: blender
   role: specialist
   triggers: export, FBX, GLTF, GLB, OBJ, USD, Alembic, Unity, Unreal, game engine import
-  related-skills: asset-optimization, blender-modeler, materials
+  related-skills: asset-optimization
 ---
 
 # Export Pipeline

@@ -142,10 +142,10 @@ Collision Planning (if game asset)
 
 | Asset Type | Critical Phases | Typical Skills |
 |------------|-----------------|----------------|
-| Hard surface prop | Scale → Silhouette → Bevel → UV → PBR | hard-surface, materials, export-pipeline |
-| Environment modular | Modular planning → Instances → Texel density | environment-artist, geometry-nodes, uv-workflow |
-| Character | Anatomy → Topology → Retopo → Rig | character-artist, retopology, rigging |
-| Creature | Anatomy → Sculpt → Retopo → Rig | creature-artist, sculpting, retopology |
-| Procedural kit | Node design → Variation → Optimization | geometry-nodes, procedural-modeling |
-| Cinematic set | Composition → Lighting → Rendering | lighting, rendering, realistic-style |
-| **Reference image match** | Analysis → Camera → Tiers → Materials → Lighting → Compare | reference-image-match, blender-director, rendering |
+| Hard surface prop | Scale → Silhouette → Bevel → UV → PBR | export-pipeline |
+| Environment modular | Modular planning → Instances → Texel density | - |
+| Character | Anatomy → Topology → Retopo → Rig | - |
+| Creature | Anatomy → Sculpt → Retopo → Rig | sculpting |
+| Procedural kit | Node design → Variation → Optimization | - |
+| Cinematic set | Composition → Lighting → Rendering | - |
+| **Reference image match** | Analysis → Camera → Tiers → Materials → Lighting → Compare | reference-image-match, blender-director |

@@ -1,6 +1,6 @@
 ---
 name: prop-artist
-description: Everyday and hero prop modeling for furniture, tools, household objects, kitbash parts, and readable game props. Use when hard-surface is too sci-fi/mechanical and the asset is a grounded prop.
+description: Everyday and hero prop modeling for furniture, tools, household objects, kitbash parts, and readable game props. Use when the asset is a grounded prop, not sci-fi/mechanical.
 license: MIT
 metadata:
   author: https://github.com/arjun988
@@ -8,7 +8,7 @@ metadata:
   domain: blender
   role: specialist
   triggers: prop, props, furniture, chair, table, bottle, tool, kitbash, household, everyday object, hero prop, set prop
-  related-skills: blender-modeler, hard-surface, materials, uv-workflow, asset-optimization, set-dressing
+  related-skills: asset-optimization
 ---
 
 # Prop Artist
@@ -20,7 +20,7 @@ Grounded, readable props. Silhouette first. Real-world scale. Kitbash-friendly p
 - Furniture, tools, containers, electronics, household objects
 - Hero interactive props and background set dressing pieces
 - Kitbash libraries (handles, brackets, panels, fasteners)
-- When hard-surface sci-fi language would feel wrong
+- When the asset is a grounded prop, not sci-fi/mechanical
 
 ## Design Principles
 
@@ -60,10 +60,8 @@ Reference → Scale blockout → Primary volumes → Secondary forms
 
 ## Handoff
 
-- UVs → `uv-workflow`
-- Look → `materials` / `lookdev`
-- Placement → `set-dressing`
-- Ship → `asset-optimization` → `export-pipeline` or engine export skill
+- UVs, look, placement: do inline
+- Ship → `asset-optimization` → `export-pipeline`
 
 ## Constraints
 

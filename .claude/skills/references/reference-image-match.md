@@ -107,7 +107,6 @@ Extract palette from reference analysis. Limit unique materials (8–12 hero ass
 | Emissive lights | **Per-object** `MAT_LightInst_*` materials only |
 | Decals | Emission or transparent BSDF; white/industrial lettering |
 
-See `realistic-style/references/pbr-values.md` and `materials/references/surface-recipes.md`.
 
 **Never:** animate `Emission Strength` on `MAT_Hull_*` or other multi-user structural materials.
 
@@ -121,7 +120,7 @@ See `realistic-style/references/pbr-values.md` and `materials/references/surface
 | Fill in shadows | Low `LGT_Fill_*` or slight world ambient — avoid pure black crush |
 | Planet / nebula | World shader or `SM_Env_*` placeholder sphere |
 
-Activate **lighting** skill. Match key direction first; tune energy second.
+Match key direction first; tune energy second.
 
 ## Phase 5 — Rendering + Grading Match
 
@@ -136,7 +135,7 @@ Activate **lighting** skill. Match key direction first; tune energy second.
 
 **Playback blur fix:** EEVEE + `taa_samples` 1–8 + motion blur off + no Cycles viewport during animation scrub.
 
-Activate **rendering** skill for pass output and final stills.
+Do pass output and final stills inline.
 
 ## Phase 6 — Screenshot Comparison Loop
 
@@ -165,9 +164,8 @@ After each phase, capture and compare:
 ```
 blender-director
   → reference-image-match (this doc)
-  → [discipline: hard-surface | environment-artist | character-artist]
-  → [style: realistic-style | horror-style | stylized-style | lowpoly-style]
-  → materials → lighting → rendering
+  → [discipline: prop-artist | sculpting]
+  → materials → lighting → rendering (inline)
   → visual-match-checklist → validation-checklist
 ```
 
