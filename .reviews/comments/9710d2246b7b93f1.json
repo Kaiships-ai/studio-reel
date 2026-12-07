@@ -1,0 +1,13 @@
+{
+  "comments": "9710d2246b7b93f1",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-3668cd713d3ee329-rules-one-review",
+  "findings": [],
+  "keep": [
+    {
+      "file": "tools/run/reviewtier.mjs",
+      "text": "guard  code that decides a pass (gates, stations,",
+      "why": "CLI header contract: names what makes a change a guard tier for the people reading the printed tier; the round count line was deleted because ROUNDS states it."
+    }
+  ]
+}

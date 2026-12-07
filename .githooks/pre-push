@@ -2,8 +2,8 @@
 // Dev-only pre-push hook: the checks job of .github/workflows/checks.yml (the fast unit tier, not the heavy legs), run here first,
 // and the golden look check of the heavy legs (test/look-check.mjs) when the push touches a path it reads.
 // Install once per clone: git config core.hooksPath .githooks      Skip once: git push --no-verify
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { noGitEnv, preflightEnv } from '../tools/run/git-env.mjs';
 
 const CI = {
@@ -21,11 +21,25 @@ process.chdir(root);
 const pushes = readFileSync(0, 'utf8').split('\n').filter(Boolean);
 if (pushes.length && pushes.every(l => /^\S+ 0{40,} /.test(l))) process.exit(0);
 
-const exec = (cmd, input, env) => {
-  const [bin, ...args] = cmd.split(' ');
-  const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { encoding: 'utf8', input, env });
-  return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}` };
-};
+const NICE = ['/usr/bin/nice', '/bin/nice'].find(existsSync);
+const children = new Set();
+const exec = (cmd, input, env, low) => new Promise(resolve => {
+  const [bin0, ...args0] = cmd.split(' ');
+  const bin = bin0 === 'node' ? process.execPath : bin0;
+  const [file, args] = low && NICE ? [NICE, ['-n', '10', bin, ...args0]] : [bin, args0];
+  const child = spawn(file, args, { env, detached: true });
+  children.add(child);
+  let out = '';
+  child.stdout.on('data', d => { out += d; });
+  child.stderr.on('data', d => { out += d; });
+  child.on('error', e => { children.delete(child); resolve({ ok: false, out: `${out}${e.message}\n` }); });
+  child.on('close', code => { children.delete(child); resolve({ ok: code === 0, out }); });
+  child.stdin.on('error', () => {});
+  child.stdin.end(input ?? '');
+});
+const killAll = () => { for (const c of children) { try { process.kill(-c.pid, 'SIGTERM'); } catch {} } };
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { killAll(); process.exit(130); });
+for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, () => { killAll(); process.exit(1); });
 
 const diff = spawnSync('git', ['diff', '--name-only', `${BASE}...HEAD`], { encoding: 'utf8' });
 const changed = diff.status === 0 ? diff.stdout.split('\n').filter(Boolean) : null;
@@ -43,9 +57,17 @@ const steps = [
 if (!changed) console.log(`pre-push: ${BASE} not found locally, skipping the coverage check (CI runs it)`);
 
 const t0 = Date.now();
-for (const [name, cmd, input] of steps) {
-  const t = Date.now(), r = exec(cmd, input, name === 'preflight' ? preflightEnv() : noGitEnv());
+const block = (cmd, out) => {
+  console.error(`\n${cmd}\n${out}\npre-push: blocked. Fix it, or push anyway with: git push --no-verify`);
+  killAll();
+  process.exit(1);
+};
+const run = async ([name, cmd, input], env, low) => {
+  const t = Date.now(), r = await exec(cmd, input, env, low);
   console.log(`${r.ok ? '✓' : '✗'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
-  if (!r.ok) { console.error(`\n${cmd}\n${r.out}\npre-push: blocked. Fix it, or push anyway with: git push --no-verify`); process.exit(1); }
-}
+  if (!r.ok) block(cmd, r.out);
+};
+
+await run(steps[0], preflightEnv(), false);
+await Promise.all(steps.slice(1).map(step => run(step, noGitEnv(), true)));
 console.log(`pre-push: all green in ${((Date.now() - t0) / 1000).toFixed(1)}s`);

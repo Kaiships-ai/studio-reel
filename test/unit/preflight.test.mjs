@@ -40,7 +40,7 @@ test('the pre-push hook under git -c core.hooksPath=/abs fails preflight; contro
     mkdirSync(join(box, 'test'));
     const stub = f => `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(f)}, JSON.stringify(Object.keys(process.env).filter(k => k.startsWith('GIT_'))));`;
     writeFileSync(join(box, 'test/tier.mjs'), stub(seen)); writeFileSync(join(box, 'test/look-check.mjs'), stub(seenLook));
-    mkdirSync(join(box, 'styles/stick-man/tools/gates'), { recursive: true }); writeFileSync(join(box, 'styles/stick-man/tools/gates/ledger.mjs'), '');   // the limit ledger step: a stub that passes
+    for (const f of ['styles/stick-man/tools/gates/ledger.mjs', 'tools/lint/run.mjs', 'release/build.mjs', 'tools/typecheck/run.mjs', '.claude/skills/verify/check-coverage.mjs']) { mkdirSync(dirname(join(box, f)), { recursive: true }); writeFileSync(join(box, f), ''); }
     spawnSync('git', ['init', '-q'], { cwd: box, env: clean }); spawnSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: box, env: clean });
     const push = cfg => spawnSync(process.execPath, ['.githooks/pre-push'], { cwd: box, encoding: 'utf8', input: `refs/heads/x ${'1'.repeat(40)} refs/heads/x ${'0'.repeat(40)}\n`,
       env: { ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_DIR: join(box, '.git'), GIT_CONFIG_PARAMETERS: cfg } });
@@ -50,7 +50,7 @@ test('the pre-push hook under git -c core.hooksPath=/abs fails preflight; contro
     assert.match(bad.stderr, /✗ preflight hooks: core.hooksPath is \/Users\/kienbeovl\/Desktop/);
     assert.ok(!existsSync(seen) && !existsSync(seenLook), 'the push stopped before the tests');
     const ok = push("'user.name'='t'");
-    assert.match(ok.stdout, /✓ preflight[^\n]*\n✓ look golden[\s\S]*✓ unit tests/, ok.stdout + ok.stderr);
+    assert.match(ok.stdout, /^(?:(?!✓)[^\n]*\n)*✓ preflight/, ok.stdout + ok.stderr); assert.match(ok.stdout, /✓ look golden/); assert.match(ok.stdout, /✓ unit tests/);
     assert.deepEqual(JSON.parse(readFileSync(seenLook, 'utf8')), [], 'the look check got neither GIT_DIR nor the push\'s git -c config');
     assert.deepEqual(JSON.parse(readFileSync(seen, 'utf8')), [], 'the test step got neither GIT_DIR nor the push\'s git -c config');
   } finally { rmSync(box, { recursive: true, force: true }); }

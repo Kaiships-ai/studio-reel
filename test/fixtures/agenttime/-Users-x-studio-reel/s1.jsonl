@@ -1,0 +1,4 @@
+{"type":"user","timestamp":"2026-12-01T10:00:00Z","message":{"role":"user","content":"start"}}
+{"type":"assistant","timestamp":"2026-12-01T10:01:00Z","message":{"model":"claude-sonnet-5-5","content":[{"type":"text","text":"reading .claude/playbooks/bug-fix.md"}]}}
+{"type":"assistant","timestamp":"2026-12-01T10:02:00Z","message":{"model":"claude-sonnet-5-5","content":[{"type":"tool_use","id":"tu2","name":"Agent","input":{"prompt":"fix it"}}]}}
+{"type":"user","timestamp":"2026-12-01T10:03:00Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu2","content":"done\nagentId: a2 (use SendMessage)"}]}}

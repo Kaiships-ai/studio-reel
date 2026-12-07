@@ -8,7 +8,7 @@ metadata:
   domain: blender
   role: specialist
   triggers: sculpt, dyntopo, multires, brush, wrinkle, damage, organic detail, surface detail, alpha
-  related-skills: retopology, character-artist, creature-artist, blender-modeler
+  related-skills: asset-optimization
 ---
 
 # Sculpting
@@ -102,7 +102,7 @@ Base Mesh → Multires or Dyntopo → Primary Forms → Secondary Detail
 4. Export high-poly for bake handoff
 5. Keep sculpt mesh separate from game mesh
 
-## Handoff to Retopology
+## Before retopology (done inline)
 
 Before retopo handoff provide:
 - Final sculpt at highest multires level
@@ -120,7 +120,7 @@ Before retopo handoff provide:
 - Match detail level to camera distance
 
 ### MUST NOT DO
-- Sculpt lowpoly-style assets
+- Sculpt low-poly assets
 - Skip retopology for animated game characters
 - Subdivide entire mesh to level 6+ uniformly
 - Leave dyntopo mesh as final game asset
@@ -131,4 +131,3 @@ Before retopo handoff provide:
 | Topic | Reference | Load When |
 |-------|-----------|-----------|
 | Brush settings | `references/brush-guide.md` | Detail pass |
-| Bake workflow | `../texture-workflow/SKILL.md` | Game asset handoff |

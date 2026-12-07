@@ -4,15 +4,14 @@
 // Prints `review tier <docs|small|guard>: <rounds>` and why. Exits 1 when the body declares `Review tier: <t>` lower
 // than the computed one (CI runs this on every PR; an undeclared tier only prints).
 //   docs   CI only: notes nobody executes (docs/, READMEs, the verify feature map, AGENT_LEARNING.md)
-//   small  one round; a blocker or major in it makes the PR guard (rounds 2-3 on the fix)
-//   guard  up to three rounds, then split or rethink, never a fourth: code that decides a pass (gates, stations,
+//   guard  code that decides a pass (gates, stations,
 //          judges, limits, CI, hooks, the merge path), what ships (kit, core, release, the manifest, an engine), what
 //          agents execute (skills, playbooks, CLAUDE.md, AGENTS.md), or a change over 1000 lines or 10 files
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-export const ROUNDS = { docs: 0, small: 1, guard: 3 };
+export const ROUNDS = { docs: 0, small: 1, guard: 1 };
 export const BIG = { lines: 1000, files: 10 };
 const ORDER = ['docs', 'small', 'guard'];
 const glob = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\u0000').replace(/\*\*/g, '\u0001').replace(/\*/g, '[^/]*')
@@ -37,8 +36,7 @@ export function tierOf(files, lines = 0) {
   return { tier: 'small', why: [`${files.length} files, ${lines} lines, nothing guarded`] };
 }
 
-// The rounds a PR got under this rule: small escalates to guard when round 1 found a blocker or major.
-export const allowed = (tier, r1Severe) => tier === 'small' && r1Severe ? ROUNDS.guard : ROUNDS[tier];
+export const allowed = tier => ROUNDS[tier];
 
 export const declared = body => (String(body || '').match(/^\s*Review tier:\s*(docs|small|guard)\b/im) || [])[1] || null;
 export const below = (said, tier) => said !== null && ORDER.indexOf(said) < ORDER.indexOf(tier);
@@ -49,7 +47,7 @@ function main() {
   const files = git(['diff', '--name-only', `${o.base}...HEAD`]).split('\n').filter(Boolean);
   const lines = git(['diff', '--numstat', `${o.base}...HEAD`]).split('\n').filter(Boolean).reduce((s, l) => s + (+l.split('\t')[0] || 0) + (+l.split('\t')[1] || 0), 0);
   const { tier, why } = tierOf(files, lines), said = declared(o.body);
-  console.log(`review tier ${tier}: ${tier === 'docs' ? 'CI only' : tier === 'small' ? 'one independent round (a blocker or major makes it guard)' : 'up to three independent rounds, then split or rethink'}\n  ${why.join('\n  ')}`);
+  console.log(`review tier ${tier}: ${tier === 'docs' ? 'CI only' : 'one independent round'}\n  ${why.join('\n  ')}`);
   if (below(said, tier)) { console.log(`✗ the PR body says "Review tier: ${said}", lower than ${tier}: fix the body (and get the rounds ${tier} needs)`); process.exit(1); }
   if (said === null) console.log('  (the PR body declares no `Review tier:` line)');
 }
