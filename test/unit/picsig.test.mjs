@@ -46,3 +46,14 @@ test('an edit of one act restamps only the pictures whose frames it decides, and
   assert.ok(stale.every(p => !p.on && !p.exact && p.key === picKey(fj, p.f)));
   assert.ok(pics.filter(p => !stale.includes(p)).every(p => p.on && p.exact));
 });
+
+test('a picture drawn by other code or assets has another key, so a card is not kept after a set, costume or renderer changes', () => {
+  const k = b => picKey(film(), 40, b);
+  assert.equal(k('a1'), k('a1'));
+  assert.notEqual(k('a1'), k('a2'));
+  assert.notEqual(k('a1').split('-')[0], picKey(film(), 40).split('-')[0]);
+  const pics = [{ f: 40, key: k('a1'), on: true, exact: true, rough: false }];
+  assert.equal(restamp(film(), pics, 'a1').length, 0);
+  assert.equal(restamp(film(), pics, 'a2').length, 1, 'the card is drawn again under its new key');
+  assert.equal(pics[0].exact, false);
+});

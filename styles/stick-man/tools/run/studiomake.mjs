@@ -130,6 +130,7 @@ async function runJob(root, id) {
     // a HEAD not on origin travels as a bundle over origin/main beside the film, so the studio renders the commit it runs
     const pushed = !!sh('git', ['-C', root, 'branch', '-r', '--contains', sha]).trim();
     if (!pushed) sh('git', ['-C', root, 'bundle', 'create', path.join(snap, 'head.bundle'), 'HEAD', '--not', 'origin/main']);
+    (await import('./mixstale.mjs')).rebuildMix(root, src, snap);
     // film.json's sound lane builds the mix when the film has none saved (tools/run/filmmix.mjs); no audio assets = no mix, as before
     if (F.sound && !fs.existsSync(path.join(src, 'audio', 'mix.wav'))) {
       const { mixPlan } = await import('./filmmix.mjs'), p = mixPlan(snap, 'audio/mix.wav');

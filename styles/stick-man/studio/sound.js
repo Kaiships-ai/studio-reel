@@ -20,11 +20,9 @@ export function attachFrame(b, f) { b.f = f; delete b.t; delete b.line; delete b
 export const wordUnder = (WORDS, tt) => WORDS.findIndex(w => tt >= w[1] && tt <= w[2]);
 
 const clips = new Map();
-export function preview(name) {
-  if (!clips.has(name)) clips.set(name, fetch(`/api/sfx?name=${encodeURIComponent(name)}`).then(r => { if (!r.ok) throw new Error(`no sound ${name}`); return r.blob(); }).then(b => URL.createObjectURL(b)));
-  return clips.get(name).then(u => { const a = new Audio(u); return a.play(); });
-}
-export const warm = name => { if (!clips.has(name)) preview(name).catch(() => clips.delete(name)); };
+const clip = name => { if (!clips.has(name)) clips.set(name, fetch(`/api/sfx?name=${encodeURIComponent(name)}`).then(r => { if (!r.ok) throw new Error(`no sound ${name}`); return r.blob(); }).then(b => URL.createObjectURL(b))); return clips.get(name); };
+export const preview = name => clip(name).then(u => new Audio(u).play());
+export const warm = name => { clip(name).catch(() => clips.delete(name)); };
 
 async function save(ctx, act, label, before) {
   const tA = performance.now(), A = ctx.FJ.acts[act];

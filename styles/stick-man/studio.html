@@ -200,8 +200,8 @@ svg{display:block}
 (async () => { try {
   const film = new URLSearchParams(location.search).get('film') || 'films/bulls-allout';
   const some = p => p.then(b => b || Promise.reject());
-  const fromServer = async () => { const { picKey } = await import('./engine/picsig.js'), fj = await (await fetch(`/${film}/film.json`, { cache: 'no-cache' })).json();
-    const r = await fetch(`/api/pic?film=${encodeURIComponent(film)}&key=${picKey(fj, 0)}`); return r.ok ? { blob: await r.blob(), from: 'server' } : null; };
+  const fromServer = async () => { const { picKey } = await import('./engine/picsig.js'), [fj, { tag }] = await Promise.all([fetch(`/${film}/film.json`, { cache: 'no-cache' }).then(r => r.json()), fetch(`/api/tag?film=${encodeURIComponent(film)}`, { cache: 'no-cache' }).then(r => r.json())]);
+    const r = await fetch(`/api/pic?film=${encodeURIComponent(film)}&key=${picKey(fj, 0, tag)}`); return r.ok ? { blob: await r.blob(), from: 'server' } : null; };
   const fromCache = async () => { const tag = (await fetch(`/${film}/film.json`, { method: 'HEAD', cache: 'no-cache' })).headers.get('ETag');
     const hit = tag && await (await caches.open('studio-poster')).match(`/${film}/poster?tag=${encodeURIComponent(tag)}`); return hit ? { blob: await hit.blob(), from: 'cache', tag } : null; };
   const got = await Promise.any([some(fromServer()), some(fromCache())]);
@@ -217,7 +217,7 @@ svg{display:block}
 // film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
-import { frameCacheKey, openFrameCache, dropSig } from './engine/framecache.js';
+import { frameCacheKey, openFrameCache, dropSig, setWordTimes, setTypedCaptions } from './engine/framecache.js';
 import { picKey, roughKey, momentFrame, restamp, picPlan } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
 import { diffExternal } from './studio/external.js';
@@ -261,7 +261,8 @@ const MOM = SB.map((s, i) => { const f0 = s.f0, f1 = i + 1 < SB.length ? SB[i + 
   return { f0, f1, t0: f0 / FPS, t1: f1 / FPS, t: s.title || s.see, r: roleOf(s.purpose), thumb: null }; });
 // the picture store (tools/run/studio.mjs /api/pic): frame 0 and one picture per moment, kept by key (engine/picsig.js). Asked for before
 // the engine exists: whatever the server has is in the cards at once (the engine draws the missing ones, drawPics below)
-const PICS = [{ f: 0, poster: true }, ...MOM.map((m, i) => ({ f: momentFrame(m.f0, m.f1), m: i }))].map(p => ({ ...p, key: picKey(FJ, p.f), on: false, exact: false }));
+const BUILD = (await (await fetch(`/api/tag?film=${encodeURIComponent(FILM)}`, { cache: 'no-cache' })).json()).tag;
+const PICS = [{ f: 0, poster: true }, ...MOM.map((m, i) => ({ f: momentFrame(m.f0, m.f1), m: i }))].map(p => ({ ...p, key: picKey(FJ, p.f, BUILD), on: false, exact: false }));
 const picUrl = key => `/api/pic?film=${encodeURIComponent(FILM)}&key=${key}`;
 const setThumb = (i, url) => { const old = MOM[i].thumb; MOM[i].thumb = url;
   const im = document.querySelector(`.mc[data-m="${i}"] img`), sk = document.querySelector(`.mc[data-m="${i}"] .skel`);
@@ -586,14 +587,14 @@ async function capEdit(patch, label, from) {
   if ('size' in patch) { if (patch.size === 'M') delete C.size; else C.size = patch.size; }
   if ('place' in patch) { if (patch.place === 'center') delete C.place; else C.place = patch.place; }
   if (patch.text) { const T = { ...(C.text || {}) }; for (const [k, v] of Object.entries(patch.text)) { if (v == null || v === '') delete T[k]; else T[k] = v; } if (Object.keys(T).length) C.text = T; else delete C.text; }
-  reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();
+  setTypedCaptions(null); reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow() });
   S.saving = true; S.toast = { label, path: 'acts[0].words.captions', ms: t('toast.ms', { ms: fmtMs(ms) }) }; if (!patch.text) render(); else { renderStage(); renderTL(); }
   try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); undoable(before, snapActs([0]), r.tag); }
   catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
   S.saving = false; renderStage(); clearTimeout(capEdit.tt); capEdit.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
 }
-function capPreview(key, v) { const C = capsOf(), T = { ...(C.text || {}) }; if (v) T[key] = v; else delete T[key]; reel.captions.set({ ...C, text: T }); draw(fNow()); redrawKept(); picsAgain(); }
+function capPreview(key, v) { const C = capsOf(), T = { ...(C.text || {}) }; if (v) T[key] = v; else delete T[key]; const typed = { ...C, text: T }; setTypedCaptions(typed); reel.captions.set(typed); draw(fNow()); redrawKept(); picsAgain(); }
 function capFlush(el) { if (!el._pend) return; clearTimeout(el._tm); const run = el._pend; el._pend = null; run(); }
 document.addEventListener('input', ev => { const el = ev.target; if (el.id !== 'capIn') return; clearTimeout(el._tm);
   const v = el.value.trim(), o = el.dataset.orig, key = el.dataset.key; capPreview(key, v === o ? '' : v);
@@ -628,7 +629,7 @@ function swapWords(rows, voiceRows) {
   const put = (arr, next) => arr.splice(0, arr.length, ...next);
   put(WJ, rows); put(WORDS, rows.map(w => [w.word, w.t0, w.t1, lineNo(w.line)])); LINES.length = 0;
   for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
-  const voice = voiceRows || rows; if (voiceRows && FJ.voice?.words) put(FJ.voice.words, voiceRows);
+  const voice = voiceRows || rows; setWordTimes(voice); if (voiceRows && FJ.voice?.words) put(FJ.voice.words, voiceRows);
   if (reel.words !== FJ.voice?.words) put(reel.words, voice);
   for (const x of SOUNDS) x.t = SOUND.soundT(x.beat, WORDS, FPS, lineNo);
   reel.captions.set(capsOf());
@@ -838,6 +839,6 @@ async function drawPics(scope = null) {
 }
 // a camera, place, light or people edit changes the keys of the frames near it: those pictures are drawn again (the new key, a new file)
 const picsAgain = () => { clearTimeout(picsAgain.t); picsAgain.t = setTimeout(() => {
-  const stale = restamp(FJ, PICS); if (stale.length) drawPics(stale); }, 120); };
+  const stale = restamp(FJ, PICS, BUILD); if (stale.length) drawPics(stale); }, 120); };
 </script>
 </body></html>

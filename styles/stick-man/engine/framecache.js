@@ -21,7 +21,10 @@ const WORLD = ['place', 'light', 'people', 'things', 'effects', 'beats', 'lightB
 // an edit changes an act's tabs in place: dropSig(act) makes its next edSig read them again (studio/people.js commit)
 export const dropSig = a => wsigs.delete(a);
 const wsig = a => { let s = wsigs.get(a); if (!s) { const j = JSON.stringify(WORLD.map(k => a[k] ?? 0)); let h = 5381; for (let i = 0; i < j.length; i++) h = (h * 33 ^ j.charCodeAt(i)) >>> 0; wsigs.set(a, s = h.toString(36)); } return s; };
-export const edSig = (fj, f) => JSON.stringify(fj.acts.map(a => a.frames[0] - 16 <= f && f <= a.frames[1] + 16 ? [a.camera?.edit || 0, wsig(a)] : 0).concat([fj.acts[0]?.words?.captions || 0]));
+let wordTimes = 0, typed = 0;
+export const setWordTimes = rows => { let h = 5381; for (const w of rows || []) h = ((h * 33 ^ Math.round(w.t0 * 1000)) * 33 ^ Math.round(w.t1 * 1000)) >>> 0; wordTimes = h; };
+export const setTypedCaptions = c => { typed = c ? JSON.stringify(c) : 0; };
+export const edSig = (fj, f) => JSON.stringify(fj.acts.map(a => a.frames[0] - 16 <= f && f <= a.frames[1] + 16 ? [a.camera?.edit || 0, wsig(a)] : 0).concat([fj.acts[0]?.words?.captions || 0, wordTimes, typed]));
 
 export async function openFrameCache({ key, fj, F1, host, w, h }) {
   const store = await caches.open(STORE);

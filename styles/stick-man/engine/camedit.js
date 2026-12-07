@@ -64,8 +64,12 @@ export function applyEdits(direct, edit) {
 export function splitShot(A, f) {
   const direct = A.camera?.direct, s = direct && shotsOf(direct).find(x => f > x.f0 && f <= x.f1);
   if (!s) return null;
-  const why = `${s.why} @${f}`, size = A.camera.edit?.[s.why]?.size;
+  const why = `${s.why} @${f}`;
+  if (A.camera.edit?.[s.why]) {
+    const played = applyEdits(direct, A.camera.edit);
+    for (let i = s.i0; i <= s.i1; i++) direct[i] = played[i];
+    delete A.camera.edit[s.why];
+  }
   for (let i = s.i0; i <= s.i1; i++) if (direct[i].at.f >= f) direct[i] = { ...direct[i], why };
-  if (size) A.camera.edit[why] = { size };
   return { from: s.why, why };
 }

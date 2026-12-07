@@ -26,6 +26,7 @@ test('read again: only that line changes, its words sit inside the old span, the
   const mp3 = path.join(root, 'new.mp3'); spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=1.5', mp3]);
   const row = (line, i, word, t0, t1) => ({ line, i, word, t0, t1, est: false }), W = [row('L01', 0, 'one', 0.2, 0.8), row('L02', 0, 'two', 2, 2.6), row('L02', 1, 'three', 2.8, 3.6), row('L03', 0, 'four', 4.5, 5)];
   writeFileSync(path.join(vo, 'words.json'), JSON.stringify(W));
+  mkdirSync(path.join(root, film, 'audio'), { recursive: true }); writeFileSync(path.join(root, film, 'audio/mix.wav'), 'old mix');
   writeFileSync(path.join(vo, 'script.json'), JSON.stringify({ lines: [{ id: 'L02', text: 'two three' }] }));
   writeFileSync(path.join(root, film, 'oneline.json'), JSON.stringify({ format: 'ricksclips' }));
   writeFileSync(path.join(root, film, 'film.json'), JSON.stringify({ acts: [], voice: { words: W } }));
@@ -37,6 +38,7 @@ test('read again: only that line changes, its words sit inside the old span, the
   assert.equal(l2.length, 2); assert.equal(l2[0].t0, 2); assert.equal(l2[1].t1, 3.6);
   assert.deepEqual(JSON.parse(readFileSync(path.join(root, film, 'film.json'), 'utf8')).voice.words, N);
   assert.ok(existsSync(path.join(vo, 'vo.prev.wav')));
+  assert.ok(existsSync(path.join(root, film, 'audio/mix.stale.json')), 'the saved mix is marked out of date, so Make mixes the new reading');
   const dur = f => +spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout;
   assert.ok(Math.abs(dur(path.join(vo, 'vo.wav')) - 6) < 0.05, 'the file keeps its length');
   assert.equal(r.line, 'L02');
