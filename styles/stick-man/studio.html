@@ -303,7 +303,7 @@ const curM = () => Math.max(0, MOM.findLastIndex(m => S.t >= m.t0));
 const fNow = () => Math.min(F1, Math.max(0, Math.floor(S.t * FPS + 1e-6)));
 const keyAt = f => KEYS.findLast(k => k.f <= f) || KEYS[0];
 window.__studio = { bootMs: null, playingMs: null, edits: [] };
-const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderLayer, select });
+const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderTop, renderLayer, select });
 
 let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 // a frame of a place not built yet (the open builds the place under the playhead first, play.js boot `at`) is drawn once it is
@@ -398,12 +398,15 @@ function paneCamera() {
   <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" min="14" max="85" value="${lens}" disabled title="${t('toast.soon')}">
   ${keep(t('cam.keepWhat'), t('cam.goalText', { last: ms != null ? t('cam.goalLast', { ms: fmtMs(ms).replace(/ ms$/, '') }) : '' }))}`;
 }
+  const fo = document.activeElement, kept = fo?.id === 'capIn' ? { v: fo.value, a: fo.selectionStart, b: fo.selectionEnd, w: fo.dataset.w } : null;
 function renderRight() {
   $('tabs').innerHTML = TABN.map(n => `<button class="tab ${S.tab === n ? 'on' : ''}" data-tab="${n}">${ic(n)}${t('tab.' + n)}</button>`).join('');
   const sl = selLabel();
   $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>${t('sel.prefix')} ${sl}</span><button class="x" data-a="desel" title="${t('sel.clear')}">✕</button></div>` : `<div class="selbar none"><i></i>${t('sel.none')}</div>`;
   const who = S.sel?.k === 'person' ? S.sel.p : null;
   const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, wordAtT, chunkOf, caps: capsOf() });
+  if (S.sel?.k === 'sound' && SOUNDS[S.sel.i]) SOUND.warm(SOUNDS[S.sel.i].name);
+  const ci = kept && $('capIn'); if (ci && ci.dataset.w === kept.w) { ci.value = kept.v; ci.focus(); ci.setSelectionRange(kept.a, kept.b); }
   $('pane').innerHTML = S.sel?.k === 'sound' ? paneSound(S, wc()) : S.tab === 'Words' ? paneWords(S, wc()) : S.tab === 'Camera' ? paneCamera() : (S.tab === 'People' || S.tab === 'Things') ? PEOPLE.render(S, PCTX) : ['Light', 'Place', 'Effects'].includes(S.tab) ? paneWorld() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
 }
 // ---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page reloads, the frame cache drops the act's frames ----------
