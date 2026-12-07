@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~9 s)
 // tools/run/mutants.mjs on a toy repository: a test that never checks the boundary or the limit lets those mutants
 // survive, a line no test runs is no-coverage, a test that fails or skips clean is not used, and a run killed midway leaves the gate as it was and no copy behind.
 import test from 'node:test';

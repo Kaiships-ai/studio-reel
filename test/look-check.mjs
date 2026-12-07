@@ -1,23 +1,12 @@
 #!/usr/bin/env node
-// test/look-check.mjs: the golden look check of test/unit/stick-look-golden.test.mjs, run before a push (.githooks/pre-push)
-// so a look that moved with no approval by Kai fails on this machine in seconds, not in CI's heavy leg minutes later.
-// Every way the golden test builds the cases (look-fingerprint.mjs VIAS, each import order), in parallel processes, judged
-// against test/golden/looks.json and approvals.json.
-//   node test/look-check.mjs [--changed -] [--mutate coral]
-// --changed -: the changed paths on stdin, one a line; the check runs only when one is in the golden test's guards in
-// test/heavy.json (or in tier.mjs RUN_ALL); --mutate coral: the control, one palette step on coral
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { GUARDS, select } from './tier.mjs';
+// test/look-check.mjs: the golden look check of test/unit/stick-look-golden.test.mjs, runnable by hand so a look that moved
+// with no approval fails in seconds. Every way the golden test builds the cases (look-fingerprint.mjs VIAS, each import
+// order), in parallel processes, judged against test/golden/looks.json and approvals.json. CI runs it in the merge queue
+// (test/unit/look-check-run.test.mjs).
+//   node test/look-check.mjs [--mutate coral]      --mutate coral: the control, one palette step on coral
+import { pathToFileURL } from 'node:url';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const TEST = 'test/unit/stick-look-golden.test.mjs';
-
-export async function needed(changed) {
-  const guards = JSON.parse(readFileSync(join(ROOT, GUARDS), 'utf8'));
-  return select({ heavy: [TEST], guards, changed })[0]?.why ?? null;
-}
 
 // cast builds only the spec cases, so it is judged against those alone, as the golden test judges it
 export async function check({ mutate = null } = {}) {
@@ -49,9 +38,7 @@ export function report(fails) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const argv = process.argv.slice(2), arg = k => { const i = argv.indexOf(k); return i < 0 ? null : argv[i + 1]; };
   const t0 = performance.now(), secs = () => ((performance.now() - t0) / 1000).toFixed(1);
-  const why = arg('--changed') === '-' ? await needed(readFileSync(0, 'utf8').split('\n').filter(Boolean)) : 'no changed list given';
-  if (!why) { console.log(`look golden: skipped, the change touches no path ${TEST} reads (${secs()} s)`); process.exit(0); }
   const fails = await check({ mutate: arg('--mutate') });
-  if (fails.length) { console.error(`${report(fails)}\n(${secs()} s, run because ${why})`); process.exit(1); }
-  console.log(`look golden: every case matches or carries an approval by Kai (${secs()} s, run because ${why})`);
+  if (fails.length) { console.error(`${report(fails)}\n(${secs()} s)`); process.exit(1); }
+  console.log(`look golden: every case matches or carries an approval by Kai (${secs()} s)`);
 }

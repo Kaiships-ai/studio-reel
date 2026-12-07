@@ -7,35 +7,35 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXIT, guardFixes, judge, remoteSha, stale } from '../../tools/run/ciwait.mjs';
+import { EXIT, judge, remoteSha, stale } from '../../tools/run/ciwait.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REQ = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main;
 const T = Date.parse('2026-12-02T11:40:00Z'), SHA = '11877bb8aa', MIN = 60000;
 const pr = (o = {}) => ({ state: 'OPEN', headRefOid: SHA, baseRefName: 'main', mergeable: 'MERGEABLE', ...o });
-const run = (name, conclusion = 'success', at = '2026-12-02T11:35:00Z') => ({ name, status: conclusion ? 'completed' : 'in_progress', conclusion, started_at: '2026-12-02T11:30:00Z', html_url: `https://x/${encodeURIComponent(name)}` , completed_at: at });
-const wf = (name, status = 'completed', at = '2026-12-02T11:35:00Z') => ({ name, status, created_at: '2026-12-02T11:29:00Z', updated_at: at });
-const checksWf = ['checks', 'mutants', 'heavy (1/4)', 'heavy (2/4)', 'heavy (3/4)', 'heavy (4/4)'];
-// PR #260 at 11:40Z, 02/12: every check of checks.yml green, `changes` (install.yml, paths-filtered) never ran.
+const run = (name, conclusion = 'success', at = '2026-12-02T11:35:00Z') => ({ name, check_suite: { id: 1 }, status: conclusion ? 'completed' : 'in_progress', conclusion, started_at: '2026-12-02T11:30:00Z', html_url: `https://x/${encodeURIComponent(name)}` , completed_at: at });
+const wf = (name, status = 'completed', at = '2026-12-02T11:35:00Z') => ({ name, workflow_id: 7, check_suite_id: 1, status, created_at: '2026-12-02T11:29:00Z', updated_at: at });
+const checksWf = ['checks'];
+// A PR whose checks job is green while the one required check never ran, because its workflow filtered the PR out.
 const pr260 = { pr: pr(), checkRuns: checksWf.map(n => run(n)), statuses: [], runs: [wf('checks')] };
 const at = (now, since = T - 10 * MIN) => ({ now, since, graceMs: 3 * MIN });
 
 test('judge: #260, a required check that never started, stops NEVER_STARTED and names it', () => {
   const v = judge(pr260, REQ, at(T));
   assert.equal(v.stop, 'NEVER_STARTED');
-  assert.match(v.why, /required check `changes` never started/);
+  assert.match(v.why, /required check `gate \(v2\)` never started/);
   assert.equal(judge(pr260, REQ, at(Date.parse('2026-12-02T11:35:30Z'))).stop, null, 'a run that finished seconds ago may still queue a job');
 });
 
 test('judge: green, red, pending, conflict, closed, reruns, no runs', () => {
-  const all = { ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] };
+  const all = { ...pr260, checkRuns: [...pr260.checkRuns, run('gate (v2)')], runs: [wf('checks')] };
   assert.equal(judge(all, REQ, at(T)).stop, 'GREEN');
   assert.equal(judge({ ...all, checkRuns: [...all.checkRuns, run('clean-install (pro)', 'skipped')] }, REQ, at(T)).stop, 'GREEN', 'skipped counts as passed');
-  const red = judge({ ...all, checkRuns: [...all.checkRuns.slice(1), run('checks', 'failure')] }, REQ, at(T));
-  assert.equal(red.stop, 'RED'); assert.match(red.why, /`checks` failed https:\/\/x\/checks/);
-  const rerun = { ...all, checkRuns: [run('checks', 'failure'), { ...run('checks'), started_at: '2026-12-02T11:38:00Z' }, ...all.checkRuns.slice(1)] };
+  const red = judge({ ...all, checkRuns: [run('checks'), run('gate (v2)', 'failure')] }, REQ, at(T));
+  assert.equal(red.stop, 'RED'); assert.match(red.why, /`gate \(v2\)` failed https:\/\/x\/gate%20\(v2\)/);
+  const rerun = { ...all, checkRuns: [run('gate (v2)', 'failure'), { ...run('gate (v2)'), started_at: '2026-12-02T11:38:00Z' }, run('checks')] };
   assert.equal(judge(rerun, REQ, at(T)).stop, 'GREEN', 'the latest run of a name wins');
-  const pend = { ...all, checkRuns: [...all.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress', '2026-12-02T11:39:00Z')] };
+  const pend = { ...all, checkRuns: [run('checks'), run('gate (v2)', null)], runs: [wf('checks', 'in_progress', '2026-12-02T11:39:00Z')] };
   assert.equal(judge(pend, REQ, at(T)).stop, null);
   assert.equal(judge({ ...pend, checkRuns: [...pend.checkRuns, run('x', 'failure')] }, REQ, at(T)).stop, null, 'a failed check that is not required does not stop the wait');
   assert.equal(judge({ ...pr260, pr: pr({ mergeable: 'CONFLICTING' }) }, REQ, at(T)).stop, 'CONFLICT');
@@ -63,31 +63,31 @@ const served = (snap, updated) => ({ 'pr view': snap.pr, 'check-runs': { check_r
 test('control: the CLI on #260 stops NEVER_STARTED (exit 2) within its timeout, the required list from the file', () => {
   const r = cli(served(pr260, '2026-12-02T11:35:00Z'), '--timeout', '0.25');
   assert.equal(r.status, EXIT.NEVER_STARTED, r.stdout + r.stderr);
-  assert.match(r.stdout, /^STOP NEVER_STARTED: required check `changes` never started/);
+  assert.match(r.stdout, /^STOP NEVER_STARTED: required check `gate \(v2\)` never started/);
   assert.ok(r.secs < 10, `took ${r.secs} s`);
 });
 
 test('control: a run that never ends stops TIMEOUT (exit 3) at the hard timeout and says what is pending', () => {
-  const snap = { ...pr260, checkRuns: [...pr260.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress')] };
+  const snap = { ...pr260, checkRuns: [run('checks', null)], runs: [wf('checks', 'in_progress')] };
   const r = cli(served(snap, new Date().toISOString()), '--timeout', '0.02');
   assert.equal(r.status, EXIT.TIMEOUT, r.stdout + r.stderr);
-  assert.match(r.stdout, /^STOP TIMEOUT: 0\.02 min and still waiting on changes \(not started\), checks /);
+  assert.match(r.stdout, /^STOP TIMEOUT: 0\.02 min and still waiting on gate \(v2\) \(not started\)/);
   assert.ok(r.secs < 10, `took ${r.secs} s`);
 });
 
 test('--slice: a call returns PENDING (exit 7) inside its slice; the next call keeps the first call\'s clock', () => {
-  const snap = { ...pr260, checkRuns: [...pr260.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress')] };
+  const snap = { ...pr260, checkRuns: [run('checks', null)], runs: [wf('checks', 'in_progress')] };
   const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), fx = served(snap, new Date().toISOString());
   const a = cliIn(dir, fx, '--slice', '0.03', '--timeout', '5');
   assert.equal(a.status, EXIT.PENDING, a.stdout + a.stderr);
-  assert.match(a.stdout, /^STOP PENDING: waiting on changes \(not started\), checks; call again/);
+  assert.match(a.stdout, /^STOP PENDING: waiting on gate \(v2\) \(not started\); call again/);
   assert.ok(a.secs < 8, `took ${a.secs} s`);
   const b = cliIn(dir, fx, '--slice', '0.03', '--timeout', '0.001');
   assert.equal(b.status, EXIT.TIMEOUT, 'the second call times out on the clock the first call started');
 });
 
 test('--slice: a clock left from an hour ago (a rerun of failed jobs) starts afresh, never an instant TIMEOUT', () => {
-  const snap = { ...pr260, checkRuns: [...pr260.checkRuns.slice(1), run('checks', null)], runs: [wf('checks', 'in_progress')] };
+  const snap = { ...pr260, checkRuns: [run('checks', null)], runs: [wf('checks', 'in_progress')] };
   const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), hour = Date.now() - 60 * MIN;
   writeFileSync(join(dir, `ciwait-Kaiships-ai-studio-reel-260-${SHA}.json`), JSON.stringify({ since: hour, last: hour }));
   const r = cliIn(dir, served(snap, new Date().toISOString()), '--slice', '0.03', '--timeout', '5');
@@ -144,39 +144,8 @@ test('control: install.yml as it was before #266 (paths filter) is caught for `c
   for (const typo of ['nonsense', 'heavy (9/4)', 'heavy (1/5)', 'chec']) assert.deepEqual(unreportable([typo], wfs), [`${typo}: no workflow has this job`], `${typo} is no check any workflow reports`);
 });
 
-test('a heavy leg that failed on a read outside test/heavy.json gives the fix line from its log', () => {
-  const log = `2026-12-05T05:01:02Z ✓ 7.2 s test/unit/stick-touchpoints.test.mjs
-2026-12-05T05:01:09Z ✗ test/unit/stick-touchpoints.test.mjs read outside its guards in test/heavy.json: tools/run. Fix: \`node test/tier.mjs guards test/unit/stick-touchpoints.test.mjs\` and commit test/heavy.json. Before the next push of such a change: \`node test/tier.mjs stale --base origin/main\` (traces the change's heavy files and rewrites test/heavy.json).
-2026-12-05T05:01:09Z ✗ test/unit/other.test.mjs took 500.0 s, over the heavy tier's 480 s a file.`;
-  const [fix, ...rest] = guardFixes(log);
-  assert.deepEqual(rest, []);
-  assert.match(fix, /^test\/unit\/stick-touchpoints\.test\.mjs: Fix: `node test\/tier\.mjs guards test\/unit\/stick-touchpoints\.test\.mjs` and commit test\/heavy\.json\..*stale --base origin\/main/);
-  assert.deepEqual(guardFixes('✗ 1 heavy file(s) failed'), []);
-  assert.deepEqual(guardFixes(`${log.replace(/\n/g, '\r\n')}\r\n${log.split('\n')[1]}\r\n`), [fix], 'a CRLF log gives the same one line');
-
-});
-
-test('control: the CLI on a heavy leg red from a read outside test/heavy.json prints the fix line from the job log', () => {
-  const line = '✗ test/unit/stick-touchpoints.test.mjs read outside its guards in test/heavy.json: tools/run. Fix: `node test/tier.mjs guards test/unit/stick-touchpoints.test.mjs` and commit test/heavy.json.';
-  const checkRuns = pr260.checkRuns.map(r => r.name === 'heavy (2/4)' ? { ...r, id: 4242, conclusion: 'failure' } : r);
-  const r = cli({ ...served({ ...pr260, checkRuns }, '2026-12-02T11:35:00Z'), 'jobs/4242/logs': `2026-12-05T05:01:09Z ${line}\n` });
-  assert.equal(r.status, EXIT.RED, r.stdout + r.stderr);
-  assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed/);
-  assert.match(r.stdout, /test\/unit\/stick-touchpoints\.test\.mjs: Fix: `node test\/tier\.mjs guards test\/unit\/stick-touchpoints\.test\.mjs` and commit test\/heavy\.json\./);
-});
-
-test('control: a heavy leg red whose log fetch fails, or whose log has no fix line, still stops RED (exit 1)', () => {
-  const checkRuns = pr260.checkRuns.map(r => r.name === 'heavy (2/4)' ? { ...r, id: 4242, conclusion: 'failure' } : r);
-  const base = served({ ...pr260, checkRuns }, '2026-12-02T11:35:00Z');
-  for (const fx of [base, { ...base, 'jobs/4242/logs': '2026-12-05T05:01:09Z ✗ 1 heavy file(s) failed\n' }]) {
-    const r = cli(fx);
-    assert.equal(r.status, EXIT.RED, r.stdout + r.stderr);
-    assert.match(r.stdout, /^STOP RED: required check `heavy \(2\/4\)` failed[^\n]*\(PR #260/);
-  }
-});
-
 test('CLI: while GitHub still shows the previous head, --sha makes it wait (PENDING) instead of judging the old head', () => {
-  const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+  const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('gate (v2)')], runs: [wf('checks')] }, '2026-12-02T11:35:00Z');
   const r = cli(fx, '--timeout', '0.02', '--sha', 'cccccccc33');
   assert.equal(r.status, EXIT.TIMEOUT, r.stdout + r.stderr);
   assert.match(r.stdout, /waiting for GitHub to show it/);
@@ -184,7 +153,7 @@ test('CLI: while GitHub still shows the previous head, --sha makes it wait (PEND
 });
 
 test('CLI: a stale head with --slice returns PENDING, not a verdict on the old head', () => {
-  const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+  const fx = served({ ...pr260, checkRuns: [...pr260.checkRuns, run('gate (v2)')], runs: [wf('checks')] }, '2026-12-02T11:35:00Z');
   const r = cli(fx, '--slice', '0.5', '--sha', 'cccccccc33');
   assert.equal(r.status, EXIT.PENDING, r.stdout + r.stderr);
   assert.match(r.stdout, /^STOP PENDING: PR head is 11877bb8, pushed cccccccc/);
@@ -206,7 +175,7 @@ test('stale: only a different sha is stale; a short sha matches by prefix', () =
   assert.equal(stale(SHA, NEW), true);
 });
 
-const green = () => served({ ...pr260, checkRuns: [...pr260.checkRuns, run('changes')], runs: [wf('checks'), wf('install')] }, '2026-12-02T11:35:00Z');
+const green = () => served({ ...pr260, checkRuns: [...pr260.checkRuns, run('gate (v2)')], runs: [wf('checks')] }, '2026-12-02T11:35:00Z');
 const withGit = (fx, out, ...args) => { const dir = mkdtempSync(join(tmpdir(), 'ciwait-')), f = join(dir, 'fx.json'); writeFileSync(f, JSON.stringify(fx));
   return spawnSync(process.execPath, [join(ROOT, 'tools/run/ciwait.mjs'), '260', '--every', '0.2', ...args], { encoding: 'utf8', timeout: 20000,
     env: { ...process.env, CIWAIT_GH: join(ROOT, 'test/fixtures/ciwait/fake-gh.mjs'), CIWAIT_FIXTURE: f, CIWAIT_GIT: fakeGit(dir, out), TMPDIR: dir } }); };
@@ -236,4 +205,22 @@ test('CLI: a closed or conflicting PR stops CLOSED or CONFLICT even when the hea
 test('--sha: lowercased, at least 7 hex chars, else exit 64', () => {
   for (const bad of ['abc', 'zzzzzzzz']) assert.equal(cli(green(), '--sha', bad).status, 64, bad);
   assert.equal(cli(green(), '--sha', SHA.toUpperCase(), '--timeout', '1').status, EXIT.GREEN);
+});
+
+test('judge: an old red gate with a newer queued run for the same sha is PENDING, not RED; once that run ends the verdict stands', () => {
+  const oldRed = { ...pr260, checkRuns: [run('checks'), run('gate (v2)', 'failure')], runs: [wf('checks')] };
+  assert.equal(judge(oldRed, REQ, at(T)).stop, 'RED', 'with no newer run the red is final');
+  const newer = { ...wf('checks', 'queued'), created_at: '2026-12-02T11:39:00Z' };
+  const v = judge({ ...oldRed, runs: [wf('checks'), newer] }, REQ, at(T));
+  assert.equal(v.stop, null);
+  assert.match(v.why, /waiting on gate \(v2\)/);
+  assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, status: 'in_progress' }] }, REQ, at(T)).stop, null);
+  assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, status: 'completed' }] }, REQ, at(T)).stop, 'RED');
+});
+
+test('judge: a newer live run of ANOTHER workflow does not hide a red gate; one of the SAME workflow makes it pending', () => {
+  const oldRed = { ...pr260, checkRuns: [run('checks'), run('gate (v2)', 'failure')], runs: [wf('checks')] };
+  const newer = { ...wf('install', 'in_progress'), created_at: '2026-12-02T11:39:00Z' };
+  assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, workflow_id: 8, check_suite_id: 2 }] }, REQ, at(T)).stop, 'RED', 'a manual install run is another workflow');
+  assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, workflow_id: 7, check_suite_id: 3 }] }, REQ, at(T)).stop, null, 'a rerun of the same workflow replaces it');
 });

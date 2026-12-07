@@ -1,66 +1,29 @@
 # The buyer's path on every OS: build the release zip, unzip it into a clean non-git folder, install with pixi,
-# make a reel (test/clean-install.mjs). Minutes are a monthly budget (macOS counts x10, Windows x2), so:
-#   - the job `changes` is a required check on main, so this workflow starts on every PR (a paths: filter would leave
-#     `changes` unreported and block a PR that touches none of those paths); a PR that changes only docs or content
-#     runs only that cheap Linux job (release/install-needed.mjs decides, no install leg starts);
-#   - unit, lint and release checks run on every PR in checks.yml (~1 min);
-#   - a PR that changes shipped files (kit, core, release, tests ...) runs a tier's clean install on Linux only when its zip differs in more than .md and
-#     LICENSE files, or this file or the test changed (release/install-needed.mjs builds both zips at base and head);
-#   - a PR into a lane/** branch gets the same per-tier selection and never the five machines, label or not;
-#   - all five machines (Linux, Windows pwsh + Git Bash, macOS arm64 + Intel) run only for a v* tag, by hand
-#     (Actions > install > Run workflow), or when the PR gets the label `test-all-os`.
-# A newer push to the same PR cancels the older run.
+# make a reel (test/clean-install.mjs). Minutes are a monthly budget (macOS counts x10, Windows x2), so it never runs on a PR:
+# it runs for a v* tag (the release gate: the tag's run is green on all five machines before a zip goes to Polar) and by hand
+# (Actions > install > Run workflow). The five machines: Linux, Windows pwsh + Git Bash, macOS arm64 + Intel.
+# A newer run of the same ref cancels the older one.
 name: install
 on:
   push:
     tags: ['v*']
-  pull_request:
-    branches: [main, 'lane/**']
-    types: [opened, synchronize, reopened, labeled]
-  merge_group: # `changes` is required, so a merge queue needs it here too (decided against the queue's base)
   workflow_dispatch:
-  schedule:
-    - cron: '0 19 * * *'
 
 concurrency:
-  group: install-${{ github.ref }}${{ github.event_name != 'pull_request' && format('-{0}', github.event_name) || '' }}
+  group: install-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
-  changes:
-    runs-on: ubuntu-24.04
-    outputs:
-      matrix: ${{ steps.m.outputs.matrix }}
-      run: ${{ steps.m.outputs.run }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - id: f
-        shell: bash
-        run: |
-          base=${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-          if [ "${{ github.event_name }}" = schedule ]; then base=$(git rev-list -1 --before='24 hours ago' HEAD); fi
-          if [ -n "$base" ] && git cat-file -e "$base" 2>/dev/null && out=$(node release/install-needed.mjs "$base"); then echo "$out" >> "$GITHUB_OUTPUT"
-          else echo "::warning::no tier decision (base '$base'): the install runs"; printf 'stick=true\n' >> "$GITHUB_OUTPUT"; fi
-      - id: m
-        shell: bash
-        env:
-          PRO: ${{ steps.f.outputs.stick }}
-          FULL: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'test-all-os') && !startsWith(github.base_ref, 'lane/')) }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then PRO=false; fi
-          m=''
-          if [ "$PRO" = true ] || [ "$FULL" = true ]; then m='{"os":"ubuntu-24.04","shell":"bash","tier":"stick"}'; fi
-          if [ "$FULL" = true ]; then m="$m"',{"os":"windows-2025","shell":"pwsh","tier":"stick"},{"os":"windows-2025","shell":"bash","tier":"stick"},{"os":"macos-15","shell":"bash","tier":"stick"},{"os":"macos-15-intel","shell":"bash","tier":"stick"}'; fi
-          echo "matrix={\"include\":[$m]}" >> "$GITHUB_OUTPUT"
-          echo "run=$([ -n "$m" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
   clean-install:
-    needs: [changes]
-    if: needs.changes.outputs.run == 'true'
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+      matrix:
+        include:
+          - { os: ubuntu-24.04, shell: bash, tier: stick }
+          - { os: windows-2025, shell: pwsh, tier: stick }
+          - { os: windows-2025, shell: bash, tier: stick }
+          - { os: macos-15, shell: bash, tier: stick }
+          - { os: macos-15-intel, shell: bash, tier: stick }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:

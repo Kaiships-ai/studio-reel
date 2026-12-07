@@ -57,7 +57,7 @@ timing, voice, music, mix and render. Per-stage seconds, tokens and $ land in `f
   Proof for a staging change: `node tools/run/slicegate.mjs regress --sha <head>` (the fixed bulls plan,
   `test/fixtures/regress/bulls/`, built and rendered on the Pro as a projob at that sha, frames 609-926; blind stills at every
   staged verb's word frame, at least `SLICE.min`, against both golden masters `b1/b.mp4` and `b1/c.mp4`), then a fresh
-  visual-only reviewer per master and `slicegate.mjs verdict`: its line goes in the PR body, and `tools/run/slicecheck.mjs`
+  visual-only reviewer per master and `slicegate.mjs verdict`: its line goes in the PR body, and `tools/run/prbody.mjs`
   (the checks job) fails a PR that changes the pipeline (`PIPELINE`) without it, or whose projob id names a commit not on the
   branch or one after which the pipeline changed.
   Layer off, the build is main's byte for byte.

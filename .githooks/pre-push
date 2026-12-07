@@ -1,13 +1,12 @@
 #!/usr/bin/env node
-// Dev-only pre-push hook: the checks job of .github/workflows/checks.yml (the fast unit tier, not the heavy legs), run here first,
-// and the golden look check of the heavy legs (test/look-check.mjs) when the push touches a path it reads.
+// Dev-only pre-push hook: the quick steps of the checks job of .github/workflows/checks.yml, run here first. Running the tests is CI's job:
+// the checks job runs every fast file on every PR, and the merge queue runs the heavy ones.
 // Install once per clone: git config core.hooksPath .githooks      Skip once: git push --no-verify
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { noGitEnv, preflightEnv } from '../tools/run/git-env.mjs';
 
 const CI = {
-  unit: 'node test/tier.mjs fast',
   release: 'node release/build.mjs --dry-run',
   coverage: 'node .claude/skills/verify/check-coverage.mjs',
   typecheck: 'node tools/typecheck/run.mjs',
@@ -46,9 +45,7 @@ const changed = diff.status === 0 ? diff.stdout.split('\n').filter(Boolean) : nu
 
 const steps = [
   ['preflight', 'node tools/run/preflight.mjs'],
-  ['look golden', `node test/look-check.mjs${changed ? ' --changed -' : ''}`, changed?.join('\n')],
-  ['limit ledger', 'node styles/stick-man/tools/gates/ledger.mjs'],   // a loosened gate limit fails here in a second, before the tier
-  ['unit tests', changed ? `${CI.unit} --base ${BASE}` : CI.unit],
+  ['limit ledger', 'node styles/stick-man/tools/gates/ledger.mjs'],   // a loosened gate limit fails here in a second
   ['release dry-run', CI.release],
   ['typecheck', CI.typecheck],
   ['lint', CI.lint],

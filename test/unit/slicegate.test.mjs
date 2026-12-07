@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { noGitEnv } from '../../tools/run/git-env.mjs';
 import { fileURLToPath } from 'node:url';
 import { moments, narration, verdictLine, writeReceipt, SLICE, LINE, RECEIPT } from '../../tools/run/slicegate.mjs';
-import { slicecheck, touches } from '../../tools/run/slicecheck.mjs';
+import { slicecheck, touches } from '../../tools/run/prbody.mjs';
 import { buildFilm } from '../../styles/stick-man/tools/run/oneline-plan.mjs';
 import { readRecipe } from '../../styles/stick-man/tools/run/recipe.mjs';
 
@@ -106,7 +106,7 @@ test('slicecheck: an X still byte-identical to its Y still fails (control: one p
   assert.match(slicecheck(['styles/stick-man/kit/x.js'], body, fakeGit(), 'origin/main', blobOf(same)), /b\/X1\.jpg and b\/Y1\.jpg are the same picture/);
 });
 
-test('slicecheck CLI: a second honest receipt passes after a first one is on main, though both hold the same golden stills', () => {
+test('prbody CLI (the slice rule): a second honest receipt passes after a first one is on main, though both hold the same golden stills', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slicecli-')), git = a => execFileSync('git', a, { cwd: dir, encoding: 'utf8', env: noGitEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
   const put = (f, b) => { fs.mkdirSync(path.join(dir, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), b); };
   const commit = m => { git(['add', '-A']); git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', m]); return git(['rev-parse', 'HEAD']).trim(); };
@@ -121,7 +121,8 @@ test('slicecheck CLI: a second honest receipt passes after a first one is on mai
     commit('second receipt');
     const line = `Slice gate: projob regress-${head.slice(0, 12)}-2310 · vs b: golden better · vs c: machine better`;
     let out = '', code = 0;
-    try { out = execFileSync('node', [path.join(ROOT, 'tools/run/slicecheck.mjs'), '--base', 'main', '--body', line], { cwd: dir, encoding: 'utf8', env: noGitEnv() }); } catch (e) { code = e.status; out = e.stdout; }
+    const full = `## What changes\n\n| Situation | main | this PR |\n|---|---|---|\n| a camera | x | y |\n\n## Live evidence\n\n| | main | this PR |\n|---|---|---|\n| shot | a | b |\n\nNot covered: nothing\n\n## Tests\n\n| Check | Result |\n|---|---|\n| unit | pass |\n\n${line}\n`;
+    try { out = execFileSync('node', [path.join(ROOT, 'tools/run/prbody.mjs'), '--base', 'main', '--body', full], { cwd: dir, encoding: 'utf8', env: noGitEnv() }); } catch (e) { code = e.status; out = e.stdout; }
     assert.equal(code, 0, out);
     assert.match(out, /slice gate: Slice gate: projob/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -151,8 +152,9 @@ test('slicecheck on a real repository: the verdict holds over a later docs commi
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('checks.yml runs slicecheck on pull requests, with the base and the PR number', () => {
-  const y = fs.readFileSync(path.join(ROOT, '.github/workflows/checks.yml'), 'utf8'), step = y.slice(y.indexOf("- name: 'Slice gate"));
-  assert.ok(y.includes("- name: 'Slice gate"), 'the step exists');
-  assert.match(step.split(/\n\s+- name:/)[0], /if: github\.event_name == 'pull_request'[\s\S]*node tools\/run\/slicecheck\.mjs --base "origin\/\$\{\{ github\.base_ref \}\}" --pr \$\{\{ github\.event\.pull_request\.number \}\}/);
+test('checks.yml runs prbody on pull requests, on the live body, with the base and the PR number', () => {
+  const y = fs.readFileSync(path.join(ROOT, '.github/workflows/checks.yml'), 'utf8'), step = y.slice(y.indexOf("- name: 'PR description"));
+  assert.ok(y.includes("- name: 'PR description"), 'the step exists');
+  assert.match(step.split(/\n\s+- (?:name|uses):/)[0], /if: github\.event_name == 'pull_request'[\s\S]*node tools\/run\/prbody\.mjs --repo "\$\{\{ github\.repository \}\}" --pr \$\{\{ github\.event\.pull_request\.number \}\} --base "origin\/\$\{\{ github\.base_ref \}\}"/);
+  assert.doesNotMatch(step.split(/\n\s+- (?:name|uses):/)[0], /github\.event\.pull_request\.body/, 'the body comes from gh at run time, not from the event payload');
 });

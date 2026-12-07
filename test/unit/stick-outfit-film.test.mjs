@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~10 s)
 // A film's cast is dressed as trunk dressed it (PR #227 review 3 and the hm-ep01 render diff): every string goes to the
 // dresser that takes it as the reel gives it, so whatever trunk drew draws the same figure; a string no dresser takes (a
 // typo) or a preset no job names throws, a film's own layer taken out by its wrapper first; a costume with no catalog throws; the

@@ -8,7 +8,7 @@ import { controls, table, verdictOf, GUARDS, c2waiver, cleanup } from '../contro
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const WAIVER = path.join(ROOT, 'styles/stick-man/tools/gates/lib/waiver.mjs');
 
-test('the cheap guard controls: each guard fails its real past mistake for its named reason and passes the control (C7, C10, C3: node test/controls.mjs)', async () => {
+test('the cheap guard controls: each guard fails its real past mistake for its named reason and passes the control (C7, C3: node test/controls.mjs)', async () => {
   const rows = await controls(GUARDS.filter(g => g.cheap).map(g => g.id));
   assert.deepEqual(rows.map(r => r.id), ['C1', 'C2', 'C2h', 'C6']);
   assert.deepEqual(rows.filter(r => !r.ok).map(r => r.id), [], table(rows));
