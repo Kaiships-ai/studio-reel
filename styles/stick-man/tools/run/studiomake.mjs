@@ -52,13 +52,19 @@ export function makeStatus({ root, id }) {
 }
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
+// the first and last frame of a film, from film.json (untrusted: they go into a shell command on the Pro, so only whole numbers pass)
+export function frameRange(F) {
+  const f0 = F.acts?.[0]?.frames?.[0], f1 = F.acts?.at(-1)?.frames?.[1];
+  if (!Number.isInteger(f0) || !Number.isInteger(f1) || f0 < 0 || f0 > f1) throw new Error(`film.json frames are not a whole-number range: ${JSON.stringify([f0, f1])}`);
+  return [f0, f1];
+}
 // the detached child: send, queue, watch, fetch
 async function runJob(root, id) {
   const s0 = read(root, id), name = path.basename(s0.film), src = path.join(root, s0.film), set = patch => write(root, id, patch);
   try {
     const sha = sh('git', ['-C', root, 'rev-parse', 'HEAD']).trim();
     const F = JSON.parse(fs.readFileSync(path.join(src, 'film.json'), 'utf8'));
-    const f0 = F.acts[0].frames[0], f1 = F.acts.at(-1).frames[1], total = f1 - f0 + 1;
+    const [f0, f1] = frameRange(F), total = f1 - f0 + 1;
     // the snapshot: the film's own module paths point at films/<id>, so this render never reads another job's or the Pro's copy
     const snap = path.join(jobDir(root, id), 'snap'), mine = new RegExp(`/films/${name}/`, 'g'), to = `/films/${id}/`;
     fs.rmSync(snap, { recursive: true, force: true }); fs.mkdirSync(path.join(snap, 'hand'), { recursive: true });
