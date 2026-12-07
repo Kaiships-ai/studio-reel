@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { edit, snap, check } from '../helpers.mjs';
+import { edit, snap, jump, check } from '../helpers.mjs';
 import { diffBuf } from '../pure.mjs';
 
 const MOMENT = [510, 609], FRAMES = [509, 510, 520, 560, 609, 610, 1500];
@@ -9,6 +9,7 @@ const same = s => fs.readFileSync(s.filmJson).equals(s.pristine);
 
 async function part(s, kind) {
   const B = await snap(s, FRAMES, { who: ['you'], name: 'before' });
+  await jump(s, 520);
   const r = await edit(s, { a: 'p-hide', v: kind });
   const A = await snap(s, FRAMES, { who: ['you'], name: 'after' });
   const px = Object.fromEntries(FRAMES.map((f, i) => { const d = diffBuf(B.photos[i].buf, A.photos[i].buf, B.photos[i].w); return [f, { px: d.px, inFrameBefore: pick(B, f), inFrameAfter: pick(A, f) }]; }));
@@ -23,6 +24,7 @@ async function part(s, kind) {
     const was = FRAMES.filter(f => pick(B, f));
     check(s, { name: `Otis out of frame at every frame he was in (${was.join(', ')})`, measured: Object.fromEntries(FRAMES.map(f => [f, pick(A, f)])), bar: 'out of frame everywhere', source: 'spec', ok: was.length > 0 && FRAMES.every(f => pick(A, f) === false) });
   }
+  await jump(s, 520);
   await edit(s, { a: 'p-hide', v: kind });
   check(s, { name: `hide ${kind}, then un-hide: film.json byte-equal to the start`, measured: same(s), bar: 'byte-equal', source: 'spec', ok: same(s) });
 }
