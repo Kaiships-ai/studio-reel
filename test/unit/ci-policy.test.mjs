@@ -72,6 +72,10 @@ test('`gate (v2)` needs checks and heavy, runs always, fails on anything but suc
   assert.equal(y.match(/^ {4}name: gate \(v2\)$/gm).length, 1, 'one job reports that name');
 });
 
+test('the gate runs the comment writer from the default branch, never from the PR checkout (it holds a write token)', () => {
+  assert.match(job(read('checks.yml'), 'gate'), /- uses: actions\/checkout@v4\n {8}with:\n {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}\n/);
+});
+
 test('the one sticky comment is written by the gate, only for a PR from this repository', () => {
   const step = job(read('checks.yml'), 'gate').split(/\n {6}- /).find(s => s.includes('cicomment.mjs'));
   assert.ok(step, 'the gate runs tools/run/cicomment.mjs');
