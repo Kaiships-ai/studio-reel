@@ -1,4 +1,4 @@
-// tier: heavy (~69 s)
+// tier: heavy (~64 s)
 // Every stick-man look this checkout builds matches its golden fingerprint (test/golden/looks.json, locked at C1 before any
 // edit of the appearance path), built by createFigure from its Look as a film's cast is, and again from that Look sent through
 // JSON, and every spec again as a film's act casts it (engine/play.js castFigure), unless Kai approved the change: a row { case, from, to, page, by: 'Kai' } in

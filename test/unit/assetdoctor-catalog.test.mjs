@@ -1,4 +1,4 @@
-// tier: heavy (~42 s)
+// tier: heavy (~76 s)
 // assetdoctor on the whole catalog: what the catalog and props-kit tests pass, the doctor passes (it reads the same
 // functions); a condition no prop reaches would be a check that holds nothing.
 import { test } from 'node:test';

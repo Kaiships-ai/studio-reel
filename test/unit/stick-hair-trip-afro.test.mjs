@@ -1,4 +1,4 @@
-// tier: heavy (~118 s)
+// tier: heavy (~112 s)
 // the hair-in-body tripwire, afro (test/unit/hair-trip.mjs; the stamp, the table and the control are in stick-hair-body.test.mjs)
 import { trip } from './hair-trip.mjs';
 await trip('afro');

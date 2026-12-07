@@ -1,4 +1,4 @@
-// tier: heavy (~387 s)
+// tier: heavy (~57 s)
 // A rigid hair never goes into the body it sits on (Studio 26/11: hair is rigid to the head, so a long style cuts into the shoulders
 // and the chest as the head turns or bends). Every toon style is played through every adult clip of the motion library (test/unit/hair-measure.mjs
 // ADULT_CLIPS, 50) in the coral sweater, and its drawn surface measured against the torso shell and the limbs as drawn on every frame.
@@ -9,7 +9,7 @@
 //   - fails while any hair row's stamp is not today's (the rows are stale: rerun the writer for those rows),
 //   - holds the table to the limit (over it blocked, at or under it pass), and the control (a lock through the back must fail).
 // Split so each heavy file fits test/tier.mjs's 480 s (CI 02/12: 487.9 s as one file): the copy-of-repo stamp control in
-// stick-hair-body-stamp.test.mjs, the restamp control in stick-hair-body-restamp.test.mjs, the live tripwire (hair-trip.mjs: the 10
+// stick-hair-body-stamp{,-b,-c}.test.mjs, the restamp control in stick-hair-body-restamp.test.mjs, the live tripwire (hair-trip.mjs: the 10
 // head-moving clips on 3 shipped styles) in stick-hair-trip-<style>.test.mjs, one style a file.
 //   HAIR_IN_MM  written 26/11 before any style was measured, and never raised: the depth of the hair's surface inside the body's,
 //               mm. As ARM_IN in wardrobe-measure.mjs: under the ink line's own width (2.4 px at 720 wide, ~590 px a metre) the
@@ -61,7 +61,7 @@ test('control: a lock hung through the back fails', async () => {
 });
 // the controls on the stamp and the restamp check run in their own files (one heavy file each stays inside test/tier.mjs's 480 s)
 test('the split hair-in-body files are all there', () => {
-  for (const f of ['stick-hair-body-stamp', 'stick-hair-body-restamp']) assert.ok(fs.existsSync(new URL(`./${f}.test.mjs`, import.meta.url)), f);
+  for (const f of ['stick-hair-body-stamp', 'stick-hair-body-stamp-b', 'stick-hair-body-stamp-c', 'stick-hair-body-restamp']) assert.ok(fs.existsSync(new URL(`./${f}.test.mjs`, import.meta.url)), f);
 });
 // the tripwire (hair-trip.mjs): one style per file, side by side (~1 min each), in stick-hair-trip-<style>.test.mjs
 test('every tripwire style is shipped and has its file', () => {

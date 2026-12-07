@@ -1,4 +1,4 @@
-// tier: heavy (~16 s)
+// tier: heavy (~19 s)
 // The order the part modules load in changes nothing: in 5 shuffled import orders, each in a fresh process, the catalog
 // lists the same parts in the same order and every cast Look and every part's default builds the same fingerprint.
 //   node test/unit/stick-catalog-order.test.mjs --order <module,module,...>   one worker (what the test spawns)

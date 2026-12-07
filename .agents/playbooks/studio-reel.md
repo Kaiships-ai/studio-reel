@@ -27,7 +27,7 @@ Every PR body follows `.github/PULL_REQUEST_TEMPLATE.md`, which overrides the ps
 
 Smoke after a merge, on `main` in a worktree: `node .claude/skills/verify/journeys.mjs --only=<the journeys the PR touches>`; a PR that touches none skips it. A red smoke points at the last merge: fix or revert it before the next one.
 
-A PR that passed alone can still break `main` next to another. The merge queue guards it: it tests each PR on top of `main` and the PRs ahead of it (`merge_group` in `checks.yml`), and there the heavy files run on four legs, which a PR run never does. A PR run is the `checks` job and `gate (v2)`, about two minutes; `gate (v2)` is the only check `main` requires, and it writes the one sticky CI comment on the PR (what failed, the command that reruns it, the slowest files). Enqueue a PR after `ciwait.mjs` says GREEN.
+A PR that passed alone can still break `main` next to another. The merge queue guards it: it tests each PR on top of `main` and the PRs ahead of it (`merge_group` in `checks.yml`), and there the heavy files run on eight legs, which a PR run never does. A PR run is the `checks` job and `gate (v2)`, about two minutes; `gate (v2)` is the only check `main` requires, and it writes the one sticky CI comment on the PR (what failed, the command that reruns it, the slowest files). Enqueue a PR after `ciwait.mjs` says GREEN.
 
 ### Waiting on CI
 

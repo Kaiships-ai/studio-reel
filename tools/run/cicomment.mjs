@@ -70,7 +70,7 @@ export function readReports(dir) {
   return out;
 }
 
-/** The names of jobs that failed and left no report: `checks` writes the fast one, `heavy (n/4)` the heavy leg n/4. */
+/** The names of jobs that failed and left no report: `checks` writes the fast one, `heavy (k/N)` the heavy leg k of N. */
 export function noReportJobs(jobs, reports, skip = /^gate/) {
   return jobs.filter(j => !skip.test(j.name) && j.conclusion === 'failure').filter(j => {
     const leg = /^heavy \((\d+\/\d+)\)$/.exec(j.name)?.[1];

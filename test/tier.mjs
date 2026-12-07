@@ -16,7 +16,7 @@ import { noGitEnv } from '../tools/run/git-env.mjs';
 
 export const FAST = { fileSecs: 15, wallSecs: 120 };
 export const SPEED = { refMs: 190, min: 1, max: 1.6 };
-export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4 };
+export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 8, choices: [4, 8, 10] };
 export const MARK = /^\/\/ tier: heavy(?: \(~(\d+(?:\.\d+)?) s\))?$/m;
 export const UNKNOWN_SECS = 30;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -88,7 +88,7 @@ export function budget(results, { fileSecs, wallSecs }, wall, tier) {
     ? 'Make it faster, or put `// tier: heavy` in its first lines: then it runs in the merge queue instead of on every PR.'
     : 'Split it like the hair writer: a stamped table plus small tripwire tests (the hair rows of .claude/CLAUDE.md).';
   const over = results.filter(r => r.secs > fileSecs).map(r => `${r.file} took ${r.secs.toFixed(1)} s, over the ${tier} tier's ${fileSecs} s a file. ${fix}`);
-  if (wallSecs && wall > wallSecs) over.push(tier === 'fast' ? `the fast tier took ${wall.toFixed(0)} s of wall time, over its ${wallSecs} s. Make the slowest files below faster or move them to the heavy tier.` : `this heavy leg took ${wall.toFixed(0)} s of wall time, over its ${wallSecs} s (the job is cancelled at 10 min). Split the slowest files below, or raise HEAVY.shards and the matrix in checks.yml together.`);
+  if (wallSecs && wall > wallSecs) over.push(tier === 'fast' ? `the fast tier took ${wall.toFixed(0)} s of wall time, over its ${wallSecs} s. Make the slowest files below faster or move them to the heavy tier.` : `this heavy leg took ${wall.toFixed(0)} s of wall time, over its ${wallSecs} s (the job is cancelled at 10 min). Split the slowest files below, or run it by hand with more legs (checks.yml, the legs input), or raise HEAVY.shards and the fallback in checks.yml together.`);
   return over;
 }
 

@@ -2,7 +2,7 @@
 # files slip in), then the `gate (v2)` job, the only check main requires. The slow files run in the merge queue.
 #   checks: the fast unit tier (every fast file; a file over 15 s or the tier over 120 s is a warning that names the slowest),
 #     release, typecheck, lint, pack-guard, the verify feature map and the PR description (tools/run/prbody.mjs).
-#   heavy: every file marked `// tier: heavy`, on four Linux legs, in the merge queue and by hand. Never on a PR.
+#   heavy: every file marked `// tier: heavy`, on eight Linux legs (a by-hand run picks 4, 8 or 10 with `legs`), in the merge queue and by hand. Never on a PR.
 #   gate (v2): fails unless checks and heavy each passed or were skipped (in the queue and by hand heavy must have passed),
 #     and writes the one sticky PR comment (tools/run/cicomment.mjs) from the reports the test steps upload.
 # The weekly mutant run is mutants-weekly.yml; the install tests are install.yml.
@@ -15,6 +15,12 @@ on:
   # The required check must run here too, or the queue waits forever.
   merge_group:
   workflow_dispatch:
+    inputs:
+      legs:
+        description: 'Heavy legs (the merge queue always runs 8)'
+        type: choice
+        options: ['4', '8', '10']
+        default: '8'
 
 concurrency:
   group: checks-${{ github.ref }}${{ github.event_name != 'pull_request' && format('-{0}', github.event_name) || '' }}
@@ -65,14 +71,14 @@ jobs:
           overwrite: true
 
   heavy:
-    name: heavy (${{ matrix.leg }}/4)
+    name: heavy (${{ matrix.leg }}/${{ inputs.legs || '8' }})
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        leg: [1, 2, 3, 4]
+        leg: ${{ fromJSON(inputs.legs == '10' && '[1,2,3,4,5,6,7,8,9,10]' || inputs.legs == '4' && '[1,2,3,4]' || '[1,2,3,4,5,6,7,8]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,7 +88,7 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund --loglevel=error
       - name: Heavy unit tests (this leg's share of every heavy file, packed by the seconds in their markers)
-        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 --report "$RUNNER_TEMP/report-heavy-${{ matrix.leg }}.json"
+        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/${{ inputs.legs || '8' }} --report "$RUNNER_TEMP/report-heavy-${{ matrix.leg }}.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

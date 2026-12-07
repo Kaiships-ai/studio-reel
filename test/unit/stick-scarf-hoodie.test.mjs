@@ -1,4 +1,4 @@
-// tier: heavy (~4 s)
+// tier: heavy (~6 s)
 // A scarf worn with a hoodie lies over the hoodie (Kai 29/11, hoodie + scarf: the drawstrings over the scarf, the scarf cut by
 // the hoodie): no point of the scarf is inside the hoodie's jersey (hood down: nor its collar), and no drawstring hangs in front of a scarf end.
 // The scarf alone is the look:sweater + scarf golden case (stick-look-golden), unchanged.

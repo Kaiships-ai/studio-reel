@@ -1,4 +1,4 @@
-// tier: heavy (~2 s)
+// tier: heavy (~1 s)
 import test from 'node:test';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
