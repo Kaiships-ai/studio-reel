@@ -1,5 +1,3 @@
-// tools/run/prmedia.mjs: pictures reach the pr-media orphan branch of a remote without touching the current checkout, and the
-// printed table points at them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';

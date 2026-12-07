@@ -1,5 +1,3 @@
-// The two unit tiers: the split by marker, the heavy legs packed by the seconds in the markers, the fast tier's time budget
-// and the JSON report the gate job turns into the PR comment.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

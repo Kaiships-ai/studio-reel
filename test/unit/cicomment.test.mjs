@@ -1,4 +1,3 @@
-// The sticky CI comment: what a reader sees for a green run and a red one, and that the upsert edits the one comment instead of adding more.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

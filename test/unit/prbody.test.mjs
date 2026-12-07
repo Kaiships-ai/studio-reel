@@ -1,4 +1,3 @@
-// The PR description check: a good body passes, and each missing part fails with a message that names the section and the fix.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';

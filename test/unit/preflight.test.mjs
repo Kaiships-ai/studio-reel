@@ -32,7 +32,6 @@ test('the relative .githooks passes the CLI; control: the absolute path of F9 fa
   assert.match(bad.stderr, /fix: git config core.hooksPath .githooks/);
 });
 
-// The hook itself, in a temp repo holding the hook, preflight and a stub lint that records the GIT_* it got
 test('the pre-push hook under git -c core.hooksPath=/abs fails preflight; control: without it the tests run with no GIT_*', () => {
   const box = mkdtempSync(join(tmpdir(), 'hook-')), seen = join(box, 'seen.json');
   try {
