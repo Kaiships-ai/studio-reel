@@ -75,10 +75,19 @@ const faceOps = (ctx, act, who, delta, facing) => {
 const probe = (ctx, who) => { const d = JSON.parse(window.__dbg(ctx.fNow())); return { a: d.actors[who], cam: d.camera }; };
 const seen = (ctx, who) => { const k = `${who}|${ctx.fNow()}`; if (ctx.S.pk?.k !== k) ctx.S.pk = { k, ...probe(ctx, who) }; return ctx.S.pk; };
 
-const ground = (ctx, cam, px, py, h) => {
-  const V = cam.position.constructor, o = cam.position, p = new V((px / ctx.size[0]) * 2 - 1, 1 - (py / ctx.size[1]) * 2, 0.5).unproject(cam), dy = p.y - o.y;
-  const k = (h - o.y) / dy;
-  return [o.x + (p.x - o.x) * k, -(o.z + (p.z - o.z) * k)];
+const hitAt = (o, d, h) => { const k = (h - o[1]) / d[1]; return [o[0] + d[0] * k, -(o[2] + d[2] * k)]; };
+export const grabHeight = (o, d, feet) => {
+  const nx = o[0] - feet[0], nz = o[2] + feet[1], nl = Math.hypot(nx, nz) || 1, den = (d[0] * nx + d[2] * nz) / nl;
+  if (Math.abs(den) < 1e-9) return 0;
+  return Math.max(0, o[1] + d[1] * (((feet[0] - o[0]) * nx + (-feet[1] - o[2]) * nz) / nl / den));
+};
+export const dragDelta = (o, d0, d1, feet) => {
+  const h = grabHeight(o, d0, feet), g0 = hitAt(o, d0, h), g1 = hitAt(o, d1, h);
+  return [+(g1[0] - g0[0]).toFixed(3), +(g1[1] - g0[1]).toFixed(3)];
+};
+const rayAt = (ctx, cam, px, py) => {
+  const V = cam.position.constructor, o = cam.position, p = new V((px / ctx.size[0]) * 2 - 1, 1 - (py / ctx.size[1]) * 2, 0.5).unproject(cam);
+  return [[o.x, o.y, o.z], [p.x - o.x, p.y - o.y, p.z - o.z]];
 };
 export function overlay(S, ctx) {
   if (!S.drag || S.tab !== 'People' || !KIT) return '';
@@ -90,9 +99,10 @@ export function overlay(S, ctx) {
 }
 export function dragStart(ev, S, ctx) {
   const el = ev.target.closest('[data-drag]'); if (!el || !S.drag) return false;
-  ev.preventDefault(); const who = el.dataset.drag, fr = document.getElementById('frame').getBoundingClientRect(), { a } = seen(ctx, who), cm = ctx.reel.stage.camera;
-  const px = e => [(e.clientX - fr.left) / fr.width * ctx.size[0], (e.clientY - fr.top) / fr.height * ctx.size[1]], z = a.pos[2] || 0, p0 = px(ev), g0 = ground(ctx, cm, p0[0], p0[1], z);
-  const delta = e => { const p = px(e), g = ground(ctx, cm, p[0], p[1], z); return [+(g[0] - g0[0]).toFixed(3), +(g[1] - g0[1]).toFixed(3), p[0] - p0[0], p[1] - p0[1]]; };
+  ev.preventDefault(); const who = el.dataset.drag, fr = document.getElementById('frame').getBoundingClientRect(); ctx.S.pk = null;
+  const { a } = seen(ctx, who), cm = ctx.reel.stage.camera; cm.updateMatrixWorld(true);
+  const px = e => [(e.clientX - fr.left) / fr.width * ctx.size[0], (e.clientY - fr.top) / fr.height * ctx.size[1]], p0 = px(ev), [o, d0] = rayAt(ctx, cm, p0[0], p0[1]), feet = [a.pos[0], a.pos[1]];
+  const delta = e => { const p = px(e), g = dragDelta(o, d0, rayAt(ctx, cm, p[0], p[1])[1], feet); return [g[0], g[1], p[0] - p0[0], p[1] - p0[1]]; };
   const mv = e => { const d = delta(e); S.dragD = [d[2], d[3]]; ctx.renderStage(); }, up = e => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const d = delta(e); S.dragD = null; S.drag = false;
     if (Math.abs(d[0]) + Math.abs(d[1]) < 0.02) { ctx.render(); return; }
