@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The PR description check: every PR says what changes (main | this PR), what is not covered and what was tested, and a PR that
 // changes how a reel or the studio looks shows main | this PR evidence. Rules, each with the fix in its message:
-//   `## What changes`    a table with a main column and a this PR column (and at least one row)
-//   `Not covered:`       a line, even when it says "nothing"
+//   `## What changes`    (or `## What changed`) a table with a main column and a this PR column (and at least one row)
+//   `Not covered:`       a line (or a `## Not covered` heading), even when it says "nothing"
 //   `## Tests`           a `| Check | Result |` table (and at least one row)
 //   `## Live evidence`   an image or a table, when the diff touches styles/stick-man/, kit/, core/ or a studio UI path
 //   `Slice gate:`        the bulls slice verdict, when the diff touches the stick-man pipeline (tools/run/slicegate.mjs regress)
@@ -109,12 +109,12 @@ const MAIN = /\bmain\b/i, THIS = /\bthis pr\b/i;
 export function checkBody(body, changedFiles, ctx = null) {
   const text = (body || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, ''), missing = [], secs = sections(text);
   const find = title => secs.find(s => s.title.toLowerCase().startsWith(title));
-  const todo = text.split('\n').find(l => /\bTODO\b/.test(l));
+  const todo = text.split('\n').find(l => /^\s*(?:[-*]\s*)?TODO\b/.test(l) || l.trim().startsWith('|') && cells(l).some(c => /^TODO\b/.test(c)));
   if (todo) missing.push(`the body still has a line from the template: "${todo.trim().slice(0, 80)}". Replace every TODO with what is true of this PR, or delete the line`);
-  const changes = find('what changes');
+  const changes = find('what changes') ?? find('what changed');
   if (!changes) missing.push('missing "## What changes": add it with a `| Situation | main | this PR |` table, one row per behaviour that differs');
   else if (!tables(changes.text).some(t => hasCols(t, MAIN, THIS))) missing.push('"## What changes" has no table with a main column and a this PR column and at least one row: use `| Situation | main | this PR |`');
-  if (!/^\s*(?:[-*]\s*)?\**not covered\**\s*:/im.test(text)) missing.push('missing "Not covered:": add a line `Not covered: <what this PR does not check>`, or `Not covered: nothing` when that is true');
+  if (!/^\s*(?:[-*]\s*)?\**not covered\**\s*:/im.test(text) && !find('not covered')) missing.push('missing "Not covered:": add a line `Not covered: <what this PR does not check>`, or `Not covered: nothing` when that is true');
   const tests = find('tests');
   if (!tests) missing.push('missing "## Tests": add it with a `| Check | Result |` table of what you ran');
   else if (!tables(tests.text).some(t => hasCols(t, /^check$/i, /^result$/i))) missing.push('"## Tests" has no `| Check | Result |` table with at least one row');

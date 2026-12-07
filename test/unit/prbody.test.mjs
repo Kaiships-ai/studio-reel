@@ -89,3 +89,10 @@ test('the CLI reads --body-file against the diff of a real repository; exit 1 li
 test('the CLI reads the body of a pull request with gh at run time, not from an event payload', () => {
   assert.match(readFileSync(join(ROOT, 'tools/run/prbody.mjs'), 'utf8'), /execFileSync\('gh', \['api', `repos\/\$\{o\.repo\}\/pulls\/\$\{o\.pr\}`, '--jq', '\.body'\]/);
 });
+
+test('"## What changed" and a "## Not covered" heading are accepted; the word TODO in prose is not a placeholder', () => {
+  const body = good().replace('## What changes', '## What changed').replace(NOT, '## Not covered\n\nthe Windows path\n');
+  assert.deepEqual(checkBody(body, DOCS), { ok: true, missing: [] });
+  assert.equal(checkBody(`${good()}\nThe old TODO list is gone.\n`, DOCS).ok, true, 'prose may name a TODO');
+  assert.equal(checkBody(good().replace('takes 3 s', 'TODO: fill'), DOCS).ok, false, 'a cell that starts with TODO is a placeholder');
+});

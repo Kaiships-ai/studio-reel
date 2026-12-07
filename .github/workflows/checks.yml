@@ -92,7 +92,7 @@ jobs:
   gate:
     name: gate (v2)
     needs: [checks, heavy]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -104,14 +104,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: A folder for the reports, so a run that wrote none still has one
+        run: mkdir -p "${{ runner.temp }}/reports"
       - uses: actions/download-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
+        continue-on-error: true
         with:
           pattern: report-*
           path: ${{ runner.temp }}/reports
           merge-multiple: true
       - name: 'The one sticky PR comment: what failed, how to rerun it, the slowest files, the step timings'
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           CHECKS: ${{ needs.checks.result }}

@@ -58,7 +58,7 @@ test('`gate (v2)` needs checks and heavy, runs always, fails on anything but suc
   const y = read('checks.yml'), gate = job(y, 'gate');
   assert.match(gate, /name: gate \(v2\)\n/);
   assert.match(gate, /needs: \[checks, heavy\]\n/);
-  assert.match(gate, /\n {4}if: always\(\)\n/);
+  assert.match(gate, /\n {4}if: \$\{\{ !cancelled\(\) \}\}\n/, 'a cancelled run (a new push, a body edit) neither goes red nor comments; always() would');
   assert.match(gate, /permissions:\n {6}contents: read\n {6}pull-requests: write\n {6}actions: read\n/);
   assert.match(gate, /ok\(\) \{ \[ "\$1" = success \] \|\| \[ "\$1" = skipped \]; \}/);
   assert.match(gate, /\[ "\$EVENT" != pull_request \] && \[ "\$HEAVY" != success \]/, 'in the queue and by hand a skipped heavy is not a pass');
@@ -69,7 +69,9 @@ test('`gate (v2)` needs checks and heavy, runs always, fails on anything but suc
 test('the one sticky comment is written by the gate, only for a PR from this repository', () => {
   const step = job(read('checks.yml'), 'gate').split(/\n {6}- /).find(s => s.includes('cicomment.mjs'));
   assert.ok(step, 'the gate runs tools/run/cicomment.mjs');
-  assert.match(step, /if: always\(\) && github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(step, /if: \$\{\{ !cancelled\(\) && github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository \}\}/);
+  assert.match(step, /\n {8}continue-on-error: true\n/, 'a failed comment never fails the gate');
+  assert.match(job(read('checks.yml'), 'gate'), /mkdir -p "\$\{\{ runner\.temp \}\}\/reports"[\s\S]*download-artifact@v4/, 'the reports folder exists before the download');
   for (const name of ['report-checks', 'report-heavy-${{ matrix.leg }}']) assert.ok(read('checks.yml').includes(`name: ${name}`), `${name} is uploaded for the gate`);
   assert.match(job(read('checks.yml'), 'gate'), /download-artifact@v4[\s\S]*pattern: report-\*/);
 });

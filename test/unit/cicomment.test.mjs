@@ -1,7 +1,12 @@
 // The sticky CI comment: what a reader sees for a green run and a red one, and that the upsert edits the one comment instead of adding more.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MARKER, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { MARKER, noReportJobs, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
 
 const fast = { tier: 'fast', leg: null, files: 210, wall: 41.2, failed: [], slowest: [{ file: 'test/unit/a.test.mjs', secs: 9.1 }, { file: 'test/unit/b.test.mjs', secs: 7 }] };
 const steps = [{ job: 'checks', name: 'Fast unit tests', secs: 43, conclusion: 'success' }, { job: 'checks', name: 'Lint core', secs: 12.4, conclusion: 'success' }];
@@ -62,4 +67,30 @@ test('stepsOf: each step with its seconds, the gate job and the housekeeping ste
   const r = stepsOf([job('checks', '00:00', '01:50', [st('Set up job', '00:00', '00:02'), st('Lint', '00:10', '00:40'), st('Quick', '00:40', '00:40')]), job('gate (v2)', '01:50', '01:55', [st('x', '01:50', '01:55')])]);
   assert.deepEqual(r.steps, [{ job: 'checks', name: 'Lint', secs: 30, conclusion: 'success' }]);
   assert.equal(r.wall, 110);
+});
+
+test('a missing reports folder is no reports, and a report that does not parse is skipped', () => {
+  assert.deepEqual(readReports(join(tmpdir(), 'cicomment-no-such-dir')), []);
+  const dir = mkdtempSync(join(tmpdir(), 'cicomment-'));
+  try {
+    writeFileSync(join(dir, 'report-fast.json'), JSON.stringify(fast));
+    writeFileSync(join(dir, 'report-torn.json'), '{"tier": "heav');
+    writeFileSync(join(dir, 'report-odd.json'), '{"tier":"x"}');
+    assert.deepEqual(readReports(dir), [fast]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a job that failed with no report is named with the run link; one with a report is not', () => {
+  const jobs = [{ name: 'checks', conclusion: 'success' }, { name: 'heavy (1/4)', conclusion: 'failure' }, { name: 'heavy (2/4)', conclusion: 'failure' }, { name: 'gate (v2)', conclusion: 'failure' }];
+  const noReport = noReportJobs(jobs, [{ ...fast, tier: 'heavy', leg: '2/4' }]);
+  assert.deepEqual(noReport, ['heavy (1/4)']);
+  assert.match(render([], { ...meta, ok: false, noReport }), /- `heavy \(1\/4\)` failed before it wrote a report \(\[run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/9\)\)/);
+});
+
+test('the CLI never fails the gate: a missing reports folder and an unreachable gh end in a warning and exit 0', () => {
+  const script = fileURLToPath(new URL('../../tools/run/cicomment.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [script, '--repo', 'o/r', '--pr', '1', '--run', '2', '--sha', 'abc', '--reports', join(tmpdir(), 'cicomment-none')], { encoding: 'utf8', env: { ...process.env, PATH: '/nonexistent' } });
+  assert.equal(r.status, 0);
+  assert.match(r.stderr, /cicomment: no comment written/);
+  assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 0, 'a usage error warns too');
 });

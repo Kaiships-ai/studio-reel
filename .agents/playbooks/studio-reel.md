@@ -23,7 +23,7 @@ An external surface is any of these: what ships in the zip (`kit.manifest`, `rel
 
 Every PR gets one independent review (`/code-review`) and no more: the builder fixes its findings, then Kai merges (Kai 05/12, 06/12). No second or third round, no replay on old PRs. The reviewer is never the builder and sees only the diff and the PR body. The orchestrator may rerun the reviewer's exact failing case after a fix. A docs-only PR needs CI alone.
 
-Every PR body follows `.github/PULL_REQUEST_TEMPLATE.md`: the problem, `## What changes` with a main and this PR table, `## Live evidence` for a change under `styles/stick-man/`, `kit/` or `core/` (`node tools/run/prmedia.mjs <main.png> <pr.png>` prints the table), `Not covered:` and `## Tests`. `tools/run/prbody.mjs` reads the live body in the `checks` job and names every missing part; editing the body reruns it.
+Every PR body follows `.github/PULL_REQUEST_TEMPLATE.md`, which overrides the pstack `worker.md` PR headings (Why / What changed / Scope ...) in this repo: the problem, `## What changes` with a main and this PR table, `## Live evidence` for a change under `styles/stick-man/`, `kit/` or `core/` (`node tools/run/prmedia.mjs <main.png> <pr.png>` prints the table), `Not covered:` and `## Tests`. `tools/run/prbody.mjs` reads the live body in the `checks` job and names every missing part; editing the body reruns it.
 
 Smoke after a merge, on `main` in a worktree: `node .claude/skills/verify/journeys.mjs --only=<the journeys the PR touches>`; a PR that touches none skips it. A red smoke points at the last merge: fix or revert it before the next one.
 
