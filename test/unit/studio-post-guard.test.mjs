@@ -46,3 +46,8 @@ test('a sibling of the checkout is not inside it, and /api/make?id= is checked',
   assert.equal(inRoot('/a/studio', '/a/studio-old/x.js'), false);
   assert.equal((await req('GET', '/api/make?id=../../x')).status, 400);
 });
+
+test('a malformed URL gets 400 and the server keeps answering', async () => {
+  assert.equal((await req('GET', '/%')).status, 400);
+  assert.equal((await req('GET', '/api/lanes?film=' + film)).status, 200, 'still alive');
+});
