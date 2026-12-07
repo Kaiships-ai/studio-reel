@@ -16,10 +16,11 @@ async function part(s, kind) {
   check(s, { name: `hide ${kind}: what changed in film.json`, measured: r.film.map(c => `${c.op} ${c.path}`).slice(0, 6), bar: 'info', source: 'tester choice', ok: r.film.length > 0 });
   check(s, { name: `hide ${kind}: pixels per frame`, measured: px, bar: 'info', source: 'tester choice', ok: true });
   if (kind === 'moment') {
-    check(s, { name: 'Otis in frame at 509', measured: pick(A, 509), bar: 'in frame', source: 'spec', ok: pick(A, 509) === true });
-    const gone = FRAMES.filter(inM);
-    check(s, { name: `Otis out of frame at ${gone.join(', ')}`, measured: Object.fromEntries(gone.map(f => [f, pick(A, f)])), bar: 'out of frame in 510-609', source: 'spec', ok: gone.every(f => pick(A, f) === false) });
-    check(s, { name: 'Otis in frame at 610', measured: pick(A, 610), bar: 'in frame', source: 'spec', ok: pick(A, 610) === true });
+    // spec: "he disappears exactly at those frames". Frames outside the moment keep what they showed before (in the pristine film he is not in frame at 609-610: the shot is the bull)
+    const outside = FRAMES.filter(f => !inM(f));
+    check(s, { name: `outside the moment (${outside.join(', ')}) he is in frame exactly as before`, measured: Object.fromEntries(outside.map(f => [f, { before: pick(B, f), after: pick(A, f) }])), bar: 'same as before', source: 'spec', ok: outside.every(f => pick(A, f) === pick(B, f)) });
+    const was = FRAMES.filter(f => inM(f) && pick(B, f));
+    check(s, { name: `he was in frame at ${was.join(', ')} before; out of frame after, and out at every frame of 510-609`, measured: Object.fromEntries(FRAMES.filter(inM).map(f => [f, pick(A, f)])), bar: 'out of frame in 510-609', source: 'spec', ok: was.length > 0 && FRAMES.filter(inM).every(f => pick(A, f) === false) });
   } else {
     const was = FRAMES.filter(f => pick(B, f));
     check(s, { name: `Otis out of frame at every frame he was in (${was.join(', ')})`, measured: Object.fromEntries(FRAMES.map(f => [f, pick(A, f)])), bar: 'out of frame everywhere', source: 'spec', ok: was.length > 0 && FRAMES.every(f => pick(A, f) === false) });
@@ -31,5 +32,5 @@ async function part(s, kind) {
 
 export default {
   id: 'E6', o: { at: 520, runs: 3, profile: 'warm', tab: 'People', pick: 'you' },
-  body: async s => { await part(s, 'moment'); await s.reset(); await part(s, 'film'); },
+  body: async s => { await part(s, 'moment'); await part(s, 'film'); },
 };
