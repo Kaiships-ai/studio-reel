@@ -63,7 +63,7 @@ export function applyWorld(F, e) {
     if (e.f < f0 || e.f > f1) throw new Error('frame outside act');
     (A.effects ||= {})[n] = e.fx === 'dust' ? { kind: 'dust', at, f: e.f, R: 1.2, r0: 0.1, r1: 0.4, n: 12, life: 30, seed: e.f % 97 } : { kind: 'smoke', at, size: 0.5, count: 10, color: [0.82, 0.74, 0.62], life: 1.5, rise: 0.25, spread: 1.4 };
     // smoke (kit/fx/physfx.js MAKE.smoke) is drawn from its keyed t0 (engine/verbs_fx.js `fire` -> keyTracks 't0'): without this beat t0 is null and it never shows. dust reads its own f.
-    if (e.fx === 'smoke') (A.beats ||= []).push({ who: n, do: 'fire', f: e.f });
+    if (e.fx === 'smoke' && !(A.beats ||= []).some(b => b.who === n && b.do === 'fire' && b.f === e.f)) A.beats.push({ who: n, do: 'fire', f: e.f });
   } else if (e.kind === 'fxDel') { if (!A.effects?.[e.name]) throw new Error(`no effect ${e.name}`); delete A.effects[e.name]; if (!Object.keys(A.effects).length) delete A.effects; if (A.beats) A.beats = A.beats.filter(b => !(b.who === e.name && b.do === 'fire')); }
   else if (e.kind === 'fxMove') {   // the effect starts d frames later (earlier if d < 0): its f, or from / to and the keys that hold them
     const o = A.effects?.[e.name]; if (!o) throw new Error(`no effect ${e.name}`); const d = Math.round(e.d);
