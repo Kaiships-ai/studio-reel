@@ -17,7 +17,7 @@ async function drag(s) {
   const a = r.bones.you, b = before.you, cam = before.cam;
   const dep = Math.hypot(cam.pos[0] - b.pos[0], cam.pos[1] - b.pos[1]), ppm = 960 / (2 * dep * Math.tan(cam.fov * Math.PI / 360));
   const head = cx(a.head) - cx(b.head), feetL = (a.feet.L[0] - b.feet.L[0]) * ppm, feetR = (a.feet.R[0] - b.feet.R[0]) * ppm, bar = `${DRAG} px +-${TOL}`, within = x => Math.abs(x - DRAG) <= TOL;
-  check(s, { name: 'head moved with the drag', measured: Math.round(head * 10) / 10, bar, source: 'tester choice', ok: within(head) });
+  check(s, { name: 'head moved with the drag', measured: { head: Math.round(head * 10) / 10, edit: r.edit, parked: r.parked, written: r.written, film: r.film.slice(0, 6).map(c => `${c.op} ${c.path}`), bonesBefore: { head: b.head, feet: b.feet }, bonesAfter: { head: a.head, feet: a.feet } }, bar, source: 'tester choice', ok: within(head) });
   check(s, { name: 'feet moved with the drag', measured: [Math.round(feetL * 10) / 10, Math.round(feetR * 10) / 10], bar, source: 'tester choice', ok: within(feetL) && within(feetR) });
   const out = outsideGlobs(r.film, POSE_ONLY);
   check(s, { name: 'film.json changes only his position', measured: out.map(c => `${c.op} ${c.path}`).slice(0, 6), bar: 'only people/cast/you/at and anim/you[f]/pos', source: 'spec', ok: out.length === 0 && r.film.length > 0 });

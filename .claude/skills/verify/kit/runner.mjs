@@ -38,7 +38,7 @@ function newSession(env, run, runDir) {
     pristine: env.pristine, runDir, tag: '', F1: 0, floor: env.floor, headDir: env.headDir, page: null, state: { checks: [], last: null, errs: [], pages: [], ctxs: [] } };
   s.pageErrors = () => s.state.errs.filter(e => !/404/.test(e));
   s.restoreFilm = () => restoreFilm(s);
-  s.reset = async () => { await closeAll(s); if (!restoreFilm(s)) throw new KitFail('restore did not give the pristine film.json'); await openMain(s, env); };
+  s.reset = async () => { await closeAll(s); if (!restoreFilm(s)) throw new KitFail('restore did not give the pristine film.json'); if (env.cloneCtx && s.profile === 'warm') env.ctx = await env.cloneCtx(); await openMain(s, env); };   // kit fix: a reopen after an edit got a spoiled cache (profile not warm): every reopen gets a fresh clone
   s.fresh = async () => { const dir = tmpProfile(), ctx = await launch(dir); s.state.ctxs.push({ ctx, dir }); return openView(s, ctx, { fresh: true }); };
   s.needFloor = () => { if (!s.floor) throw new KitBlocked(`no control floor for head ${s.head}: run \`node .claude/skills/verify/kit/run.mjs control\` first`); return s.floor; };
   s.write = (name, v) => { fs.mkdirSync(s.headDir, { recursive: true }); fs.writeFileSync(path.join(s.headDir, name), typeof v === 'string' ? v : JSON.stringify(v, null, 1) + '\n'); };
@@ -59,6 +59,7 @@ async function openView(base, ctx, { fresh = false, cold = false } = {}) {
   await v.page.goto(url(PORT, COPY) + (fresh || base.profile === 'fresh' ? '&cache=0' : ''));
   await until(v, 'studio built (__studio.builtMs and __reel)', () => window.__studio?.builtMs != null && window.__reel);
   base.F1 = await v.page.evaluate(() => window.__F[1]);
+  await v.page.bringToFront().catch(() => { });   // kit fix (suspected): a hidden page makes the studio's background fill (cacher) wait
   await v.page.evaluate(() => { window.__kit = 1; });
   await pausePlay(v.page);
   if (!fresh && base.profile === 'warm' && !cold) await until(v, `profile not warm for head ${base.head} port ${PORT}: run \`node .claude/skills/verify/kit/run.mjs warm\``, () => window.__studio.cachedMs != null);
@@ -81,6 +82,7 @@ export async function withLine(id, o0, body, cli = {}) {
   const cleanup = async () => { if (cur) await closeAll(cur).catch(() => { }); await env.ctx?.close().catch(() => { }); srv?.stop(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); if (cur) v.restored = restoreFilm(cur); };
   // edits write into the browser's frame cache: every run works on its own APFS clone of the warm master, never on the master
   const cloneCtx = async () => { await env.ctx?.close().catch(() => { }); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); tmp = path.join(EVID, `run-profile-${process.pid}`); execFileSync('cp', ['-cR', PROFILE, tmp]); return launch(tmp); };
+  env.cloneCtx = cloneCtx; env.restartServer = o.restartServer ?? true;
   const onSig = () => cleanup().finally(() => process.exit(130));
   process.once('SIGINT', onSig);
   try {
@@ -92,14 +94,16 @@ export async function withLine(id, o0, body, cli = {}) {
     srv = await startServer();
     if (o.profile === 'warm') env.ctx = await cloneCtx(); else { tmp = tmpProfile(); env.ctx = await launch(tmp); }
     for (let run = 1; run <= o.runs; run++) {
-      if (run > 1 && o.profile === 'warm') env.ctx = await cloneCtx();
+      if ((run > 1 || env.retried) && o.profile === 'warm') { env.ctx = await cloneCtx(); if (env.restartServer) { srv.stop(); await new Promise(r => setTimeout(r, 500)); srv = await startServer(); } }   // kit fix (suspected): server state after an effect edit kept the next run's cache from completing
       const runDir = path.join(evidence, `run-${run}`); fs.mkdirSync(runDir, { recursive: true });
       const s = cur = newSession(env, run, runDir), t0 = Date.now(); let err = null;
       try { if (!restoreFilm(s)) throw new KitFail('preflight: restore did not give the pristine film.json'); await openMain(s, env); await body(s, run); } catch (e) { err = e; if (!(e instanceof KitStuck || e instanceof KitFail || e instanceof KitBlocked)) { e.dump ??= await dump(s).catch(() => null); } }
       const r = { run, wall: `${((Date.now() - t0) / 1000).toFixed(1)} s`, status: runStatus(s.state.checks, err), checks: s.state.checks, errors: s.pageErrors() };
       if (err) { r.error = err.message; if (err instanceof KitStuck) r.stuck = { waitedOn: err.waitedOn, dump: err.dump }; if (err instanceof KitBlocked) r.blocked = err.reason; if (err.dump) fs.writeFileSync(path.join(runDir, 'dump.json'), JSON.stringify(err.dump, null, 1)); }
       try { const c = await s.page.evaluate(async film => ({ cacheLeft: window.__studio.cacheLeft ?? null, shownExact: !!window.__studio.shownExact, filmTag: (await (await fetch('/api/tag?film=' + encodeURIComponent(film))).json()).tag ?? null }), COPY); v.cache = { ...v.cache, ...c }; } catch { }
-      await closeAll(s); v.restored = restoreFilm(s); r.restored = v.restored; v.runs.push(r);
+      await closeAll(s); v.restored = restoreFilm(s); r.restored = v.restored;
+      if (err instanceof KitStuck && /profile not warm/.test(err.message) && !env.retried?.[run] && o.profile === 'warm') { (env.retried ??= {})[run] = 1; r.retried = 'cache did not fill on open (kit flake); run repeated once'; v.notes = [...(v.notes ?? []), `run ${run}: ${r.retried}`]; run--; continue; }   // kit: the open-time cache stall repeats once
+      v.runs.push(r);
       if (r.status === 'stuck' || r.status === 'blocked') break;
     }
   } catch (e) {

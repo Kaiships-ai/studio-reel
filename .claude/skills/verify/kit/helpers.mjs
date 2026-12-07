@@ -9,7 +9,7 @@ export const sel = t => t.sel ?? (t.v == null ? `[data-a="${t.a}"]` : `[data-a="
 export async function dump(s) {
   const d = { studio: null, last: s.state.last, errors: s.pageErrors(), shot: null };
   try {
-    d.studio = await s.page.evaluate(() => { const S = window.__studio; return S && { shownF: S.shownF, shownExact: S.shownExact, cached: S.cached, cachedMs: S.cachedMs, cacheLeft: S.cacheLeft, cacheWhy: S.cacheWhy, nedits: S.edits.length, lastEdit: S.edits.at(-1) ?? null }; });
+    d.studio = await s.page.evaluate(() => { const S = window.__studio; return S && { shownF: S.shownF, shownExact: S.shownExact, hidden: document.hidden, cached: S.cached, cachedMs: S.cachedMs, cacheLeft: S.cacheLeft, cacheWhy: S.cacheWhy, nedits: S.edits.length, lastEdit: S.edits.at(-1) ?? null }; });
     d.shot = path.join(s.runDir, `dump-${Date.now()}.png`); await s.page.screenshot({ path: d.shot, timeout: 5000 });
   } catch (e) { d.dumpError = String(e.message).slice(0, 200); }
   return d;
@@ -75,6 +75,8 @@ const armClock = s => s.page.evaluate(() => {
 export async function edit(s, t, o = {}) {
   const p = s.page, before = filmNow(s), m0 = mtime(s), b0 = fs.readFileSync(s.filmJson);
   const n0 = await p.evaluate(() => window.__studio.edits.length);
+  let parked = null;
+  if (o.rest) { await tryUntil(s, () => window.__reel.parked(window.__studio.shownF), null, 15000); await nap(1000); parked = await p.evaluate(() => window.__reel.parked(window.__studio.shownF)); }   // the user rests ~1 s: the studio parks the frame before the click
   if (o.clock) await armClock(s);
   await press(s, t, o);
   if (!await tryUntil(s, n => window.__studio.edits.length > n, n0, 15000)) await fail(s, `edit: no edit recorded after pressing ${JSON.stringify(t)}`);
@@ -88,7 +90,7 @@ export async function edit(s, t, o = {}) {
     return { ms: l.ms, shownMs: l.shownMs ?? null, kind: l.kind, label: l.label, exact: !!S.shownExact, f: S.shownF, reloaded: !window.__kit,
       playing: !!document.querySelector('[data-a="play"] path')?.getAttribute('d')?.startsWith('M7 4h3'), pxMs: w?.hit ? Math.round(w.hit - w.up) : null }; });
   const d = filmDiffEx(before, filmNow(s)), bones = await bonesAt(s, r.f, o.who ?? null);
-  return { edit: { ms: r.ms, shownMs: r.shownMs, kind: r.kind, label: r.label }, written, film: d.changes, warnings: d.warnings, bones, exactAfterEdit: r.exact, pxMs: o.clock ? r.pxMs : null, reloaded: r.reloaded, playing: r.playing, f: r.f };
+  return { parked, edit: { ms: r.ms, shownMs: r.shownMs, kind: r.kind, label: r.label }, written, film: d.changes, warnings: d.warnings, bones, exactAfterEdit: r.exact, pxMs: o.clock ? r.pxMs : null, reloaded: r.reloaded, playing: r.playing, f: r.f };
 }
 
 const exactNow = s => s.page.evaluate(() => !!window.__studio.shownExact);
