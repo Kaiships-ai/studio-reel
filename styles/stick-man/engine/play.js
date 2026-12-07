@@ -630,7 +630,7 @@ async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
     for (const [n, h] of Object.entries(fxo)) h.apply((k, d) => KT.at(n, k, f, d), f, fenv);
   }
   function update(f, force = null) {
-    sun(); poseAll(f);
+    if (!(X.keepPose && F.f === f)) { sun(); poseAll(f); }
     // motion blur on very fast camera moves only (act look.mblur: { px (threshold, px/frame at 1080 wide), k }): the aim point's
     // travel across the screen since the frame before, smeared along that travel when it passes the threshold
     const MB = R.look?.mblur, pc = MB && DIR && f > F0 ? DIR.at(f - 1, force) : null;
@@ -1125,7 +1125,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   const leave = (q, g) => { for (const A of lastActs) if (A !== q.cur && A !== q.prev) A.settle(g); };
   // one frame played with nothing drawn: the updates a drawn frame makes at g, in its order
   const play1 = g => {
-    X.quick = false; const q = at(g); leave(q, g);
+    X.quick = false; X.keepPose = false; const q = at(g); leave(q, g);
     if (q.prev) { show(q.prev); q.prev.update(g); }
     const sm = !q.prev && q.cur ? q.cur.shotMix(g) : null;
     if (sm) { show(q.cur); q.cur.update(g, sm.i); } else if (!q.prev && q.cur?.ov.loupeAt(g)) { show(q.cur); q.cur.update(g); }
@@ -1147,8 +1147,8 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
       if (run) return true;
     }
   };
-  function frame(f, { fast = false } = {}) {
-    const s = at(f); let ms = 0;
+  function frame(f, { fast = false, camera = false } = {}) {
+    const s = at(f); let ms = 0; X.keepPose = false;
     const seek = last == null || (f !== last + 1 && f !== last);
     if (seek && !fast && chainReaches(f)) {   // prepare played up to here: go on from it, the frames before f are not played twice
       for (let g = run.at + 1; g < f; g++) adv(g);
@@ -1161,6 +1161,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     if (seek) run = null;
     }
     leave(s, f);
+    X.keepPose = camera && f === last;
     X.quick = fast;   // ctx.quick of the effects (buildAct): the drawn frame of a quick draw
     last = f; lastActs = [s.cur, s.prev].filter(Boolean);
     const wp = s.whip ? 0.22 * s.whip * Math.sin(Math.PI * s.u) : 0, wu = s.snap ? +(s.u >= 0.5) : s.whip ? Math.min(1, Math.max(0, (s.u - 0.3) / 0.4)) : s.u;

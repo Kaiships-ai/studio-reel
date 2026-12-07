@@ -220,6 +220,7 @@ import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache, dropSig } from './engine/framecache.js';
 import { picKey, roughKey, momentFrame, restamp } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
+import { diffExternal } from './studio/external.js';
 import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
 import * as WORLDTAB from './studio/world.js';
@@ -321,7 +322,7 @@ let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 let FC = null, cacheDirty = false;
 const cold = () => S.view === 'loading' && !!FC && FC.complete && FC.count() > F1;   // the film plays and scrubs from the kept frames while the engine is still being built
 const probeDraw = (f, s) => window.__probe?.draws.push({ f, s, e: performance.now(), fast: false, kept: true });   // the page's measuring script (verify studio-lib probe)
-function draw(f, fast = false) {
+function draw(f, fast = false, camera = false) {
   if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
     FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; }
   if (!reel) return false;
@@ -330,7 +331,7 @@ function draw(f, fast = false) {
   // exact only when the state it draws from is a straight play's (play.js exact): else the quick picture now, prepare, the exact one after
   // (prepared once per call: a frame still not exact after it is drawn and marked not exact, never prepared again in a loop)
   const exact = reel.exact(f), prep = !fast && !exact && prepDone !== f; if (prep) fast = true;
-  reel.frame(f, { fast }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast && exact;
+  reel.frame(f, { fast, camera }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast && exact;
   if (prep) reel.prepare(f).then(ok => { if (ok && fNow() === f && !S.playing && !S.dragging) { prepDone = f; try { draw(f); } finally { prepDone = -1; } } });
   return true; }
 let prepDone = -1;
@@ -549,7 +550,7 @@ async function apply(changes, label) {
   for (const c of changes) { const A = FJ.acts[c.act]; const E = { ...(A.camera.edit || {}) }; if (c.to) E[c.why] = c.to; else delete E[c.why]; if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit; }
   for (const act of new Set(changes.map(c => c.act))) swapCamera(act);
   const k = changes.find(c => keyAt(fNow()).why === c.why && keyAt(fNow()).act === c.act);
-  draw(fNow()); redrawKept(); picsAgain();
+  draw(fNow(), false, true); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA), rec = { ms, label, at: fNow() }; window.__studio.edits.push(rec);
   S.saving = true; S.toast = { label, path: changes.length === 1 ? `acts[${changes[0].act}].camera.edit["${changes[0].why}"]` : `acts[${[...new Set(changes.map(c => c.act))].join(',')}].camera.edit × ${changes.length}`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
   try { for (const c of changes) { const r = await fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act: c.act, why: c.why, edit: c.to }) }).then(r => r.json()); if (r.error) throw new Error(r.error); rec.saveMs = r.ms; rec.tag = r.tag; }
@@ -569,7 +570,7 @@ async function addKey() {
   const tA = performance.now(), f = fNow(), act = actAt(f), r = splitShot(FJ.acts[act], f);
   if (!r) { S.toast = { label: t('toast.error', { msg: t('cam.keyExists') }), path: '', ms: '' }; renderStage(); clearTimeout(apply.tt); apply.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200); return; }
   buildKeys(); swapCamera(act); S.sel = { k: 'key', ki: KEYS.findIndex(k => k.act === act && k.why === r.why) };
-  UNDO.length = 0; REDO.length = 0; draw(fNow()); redrawKept(); picsAgain();
+  UNDO.length = 0; REDO.length = 0; draw(fNow(), false, true); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label: t('cam.addKey'), at: f });
   S.saving = true; S.toast = { label: t('edit.addKey', { time: fmt(f / FPS) }), path: `acts[${act}].camera.direct`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
   try { const w = await fetch('/api/camkey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act, f }) }).then(r => r.json()); if (w.error) throw new Error(w.error); }
@@ -705,25 +706,30 @@ addEventListener('resize', () => renderLayer());
 
 // ---------- film.json written by anyone else (an agent, another tab): seen in a few ms (tools/run/studio.mjs /api/watch) ----------
 // a camera edit swaps the acts' cameras in place; any other change goes through the same sync as the studio's own edits; only a change to the film's header or an act's timing reloads the page
-const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
-const stripEd = o => { const c = structuredClone(o); delete c.camera?.edit; return c; };
-const withoutEdit = c => { if (!c) return null; const { edit, ...r } = c; return r; };
-const topOf = o => { const c = { ...o }; delete c.acts; return c; };
 async function external() {
   if (rereading) return;
-  const t0 = performance.now(), N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json();
-  if (canon(N) === canon(FJ)) return;   // the studio's own write
-  if (!reel || N.acts.length !== FJ.acts.length || canon(topOf(N)) !== canon(topOf(FJ))) { location.reload(); return; }
-  if (N.acts.some((A, i) => canon(A.words ?? null) !== canon(FJ.acts[i].words ?? null) || canon(withoutEdit(A.camera)) !== canon(withoutEdit(FJ.acts[i].camera)))) { location.reload(); return; }
-  const edited = [], cams = []; N.acts.forEach((A, i) => { if (canon(stripEd(A)) !== canon(stripEd(FJ.acts[i]))) edited.push(i); if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) cams.push(i); });
+  if (external.run) { external.again = true; return; }
+  external.run = true;
+  try { do { external.again = false; await externalOnce(); } while (external.again); } finally { external.run = false; }
+}
+async function externalOnce() {
+  const t0 = performance.now(), txt = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).text();
+  if (txt === externalOnce.txt) return;
+  externalOnce.txt = null;
+  const N = JSON.parse(txt);
+  const D = reel ? diffExternal(N, FJ) : { reload: true };
+  if (D.reload) { location.reload(); return; }
+  const { edited, cams } = D;
+  externalOnce.txt = txt;
+  if (!edited.length && !cams.length) return;
   UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
   for (const i of edited) FJ.acts[i] = N.acts[i];
   for (const i of cams) if (!edited.includes(i)) { if (N.acts[i].camera?.edit) FJ.acts[i].camera.edit = N.acts[i].camera.edit; else delete FJ.acts[i].camera.edit; }
-  if (edited.length) await liveSync(edited);
+  try { if (edited.length) await liveSync(edited); } catch (e) { externalOnce.txt = null; throw e; }
   for (const a of new Set([...cams, ...edited])) swapCamera(a);
-  draw(fNow()); redrawKept(); picsAgain(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts: [...new Set([...cams, ...edited])] };
+  draw(fNow(), false, !edited.length); redrawKept(); picsAgain(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts: [...new Set([...cams, ...edited])] };
 }
-if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external(); live.loadCheck(); live.loadHist(); }; es.addEventListener('lanes', () => live.loadLanes()); }
+if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external().finally(() => { live.loadCheck(); live.loadHist(); }); }; es.addEventListener('lanes', () => live.loadLanes()); }
 live.loadCheck(); live.loadLanes();
 
 // frame 0 as drawn now, kept for the next open of this same film.json (the poster script above); other tags of this film dropped
