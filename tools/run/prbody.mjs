@@ -84,7 +84,6 @@ const sections = body => {
 const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
 const isRule = line => /^\|[\s:|-]+\|?\s*$/.test(line.trim()) && line.includes('-');
 
-/** The markdown tables of a text: each {head: [cells], rows: [[cells]]}. */
 export function tables(text) {
   const lines = text.split('\n'), out = [];
   for (let i = 0; i + 1 < lines.length; i++) {

@@ -3,7 +3,6 @@
 // reruns it, the slowest files and the step timings. Every test step of checks.yml writes a JSON report (test/tier.mjs --report)
 // and uploads it; the gate downloads them all and calls this.
 //   node tools/run/cicomment.mjs --repo <owner/name> --pr <n> --run <run id> --sha <head sha> --reports <dir>   (env CHECKS, HEAVY: the jobs' results)
-// render() is pure; upsert() finds the comment by its marker and edits it, else creates it.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,7 +41,6 @@ export function render(reports, meta) {
   return `${out.join('\n').trimEnd()}\n`;
 }
 
-/** The comment already on the PR with the marker is edited; with none, one is created. gh(args, stdin) returns stdout. */
 export function upsert(body, { repo, pr }, gh) {
   const ids = gh(['api', `repos/${repo}/issues/${pr}/comments?per_page=100`, '--paginate', '--jq', `.[] | select(.body | startswith("${MARKER}")) | .id`]).split('\n').filter(Boolean);
   const input = JSON.stringify({ body });
