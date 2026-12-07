@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { bashFlags, collect, parentMap, render, textOf } from '../../tools/run/agenttime.mjs';
+import { bashFlags, collect, main, parentMap, render, textOf } from '../../tools/run/agenttime.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const run = by => execFileSync('node', [path.join(ROOT, 'tools/run/agenttime.mjs'), '--root', path.join(ROOT, 'test/fixtures/agenttime'), '--since', '2026-01-01', '--until', '2027-01-01', '--by', by], { encoding: 'utf8' });
@@ -123,4 +123,45 @@ test('collect and render time one agent: model vs Bash wait, counts, kind and mo
   assert.match(render(rows, 'model', 'p', null, '2027')[0], /^4 subagents, 3 days → 2027, project p$/);
   assert.equal(render([], 'playbook', 'p').length, 4);
   assert.equal(render(rows, 'playbook', 'p').filter(l => /^ {2}\S/.test(l)).length, 3);
+});
+
+const row = (min, extra = {}) => ({ playbook: 'p', top: 'm', kind: 'code only', min, t0: 0, t1: min * 6e4, push: 0, ci: 0, loops: 0, bashMs: 0, modelMs: 0, ...extra });
+
+test('render p90 keeps rows equal to the median', () => {
+  assert.match(render([row(10), row(10), row(30)], 'kind', 'p')[1], /^median 10 min · p90 10\+ /);
+});
+
+test('collect keeps an agent that starts exactly at since, drops one that starts at until, and 2 loops is not sleep-poll', async () => {
+  const root = tmp(), sub = path.join(root, '-x-studio-reel', 's', 'subagents');
+  mkdirSync(sub, { recursive: true });
+  const file = path.join(sub, 'agent-c1.jsonl');
+  writeFileSync(file, lines(
+    { type: 'user', timestamp: iso(0), message: { content: 'hi' } },
+    bash('l1', 'until a; do sleep 1; done', 1), done('l1', 2),
+    bash('l2', 'while a; do sleep 1; done', 3), done('l2', 4),
+  ));
+  utimesSync(file, new Date(T0), new Date(T0));
+  const at = { root, project: 'studio-reel', since: T0, until: T0 + 1 };
+  const rows = await collect(at);
+  assert.deepEqual(rows.map(r => [r.kind, r.loops]), [['code only', 2]]);
+  assert.equal((await collect({ ...at, until: T0 })).length, 0);
+  assert.equal((await collect({ ...at, since: T0 + 1, until: T0 + 2 })).length, 0);
+});
+
+test('main prints the report, writes json, rejects a bad --by', async () => {
+  const dir = tmp(), out = [], err = [], io = { log: s => out.push(s), error: s => err.push(s) };
+  const argv = ['--root', path.join(ROOT, 'test/fixtures/agenttime'), '--since', '2026-01-01', '--until', '2027-01-01'];
+  assert.equal(await main([...argv, '--by', 'playbook', '--json', path.join(dir, 'r.json')], {}, io), 0);
+  assert.match(out[0], /^3 subagents, 2026-01-01 → 2027-01-01, project studio-reel\n/);
+  assert.equal(JSON.parse(readFileSync(path.join(dir, 'r.json'), 'utf8')).length, 3);
+  assert.equal(await main([...argv, '--by', 'x'], {}, io), 1);
+  assert.deepEqual(err, ['--by must be kind, playbook or model']);
+  assert.equal(out.length, 1);
+  const home = tmp();
+  mkdirSync(path.join(home, 'projects'));
+  assert.equal(await main(['--by', 'model'], { CLAUDE_CONFIG_DIR: home }, io), 0);
+  assert.match(out[1], /^0 subagents, 3 days → now, project studio-reel\n/);
+  mkdirSync(path.join(home, '.claude', 'projects'), { recursive: true });
+  assert.equal(await main([], { HOME: home }, io), 0);
+  assert.match(out[2], /^0 subagents/);
 });

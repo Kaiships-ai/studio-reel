@@ -38,7 +38,7 @@ export const collect = async ({ root, project, since, until }) => {
     for await (const line of readline.createInterface({ input: fs.createReadStream(f) })) {
       let j; try { j = JSON.parse(line); } catch { continue; }
       const ts = Date.parse(j.timestamp || ''); if (!ts) continue;
-      if (j.type === 'user' && r.playbook === null && !r.t0) r.playbook = /^\s*Playbook:\s*([\w-]+)/m.exec(textOf(j.message?.content))?.[1] || ''; if (!r.t0) r.t0 = ts; r.t1 = ts; const m = j.message;
+      if (j.type === 'user' && !r.t0) r.playbook = /^\s*Playbook:\s*([\w-]+)/m.exec(textOf(j.message?.content))?.[1] || ''; if (!r.t0) r.t0 = ts; r.t1 = ts; const m = j.message;
       if (j.type === 'assistant' && m) {
         if (lastRes) { r.modelMs += Math.min(ts - lastRes, 9e5); lastRes = 0; }
         if (m.model && !m.model.includes('synthetic')) r.model[m.model] = (r.model[m.model] || 0) + 1;
@@ -72,11 +72,14 @@ export const render = (rows, by, project, sinceLabel, untilLabel) => {
   return out;
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: o } = parseArgs({ options: { project: { type: 'string', default: 'studio-reel' }, since: { type: 'string' }, until: { type: 'string' }, json: { type: 'string' }, by: { type: 'string', default: 'kind' }, root: { type: 'string' } } });
-  if (!['kind', 'playbook', 'model'].includes(o.by)) { console.error('--by must be kind, playbook or model'); process.exit(1); }
-  const root = o.root || path.join(process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME, '.claude'), 'projects');
+export const main = async (argv, env, io) => {
+  const { values: o } = parseArgs({ args: argv, options: { project: { type: 'string', default: 'studio-reel' }, since: { type: 'string' }, until: { type: 'string' }, json: { type: 'string' }, by: { type: 'string', default: 'kind' }, root: { type: 'string' } } });
+  if (!['kind', 'playbook', 'model'].includes(o.by)) { io.error('--by must be kind, playbook or model'); return 1; }
+  const root = o.root || path.join(env.CLAUDE_CONFIG_DIR || path.join(env.HOME, '.claude'), 'projects');
   const rows = await collect({ root, project: o.project, since: o.since ? Date.parse(o.since) : Date.now() - 3 * 864e5, until: o.until ? Date.parse(o.until) : Date.now() });
-  console.log(render(rows, o.by, o.project, o.since, o.until).join('\n'));
+  io.log(render(rows, o.by, o.project, o.since, o.until).join('\n'));
   if (o.json) fs.writeFileSync(o.json, JSON.stringify(rows, null, 1));
-}
+  return 0;
+};
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2), process.env, console);
