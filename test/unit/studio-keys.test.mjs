@@ -7,12 +7,21 @@ const row = (f, why) => ({ at: { f }, why, cam: { pos: [3, 0, 1], aim: [0, 0, 1]
 const act = () => ({ camera: { edit: { a: { size: 'close' } }, direct: [0, 1, 2, 3, 4].map(f => row(f, 'a')) } });
 
 test('a key added at the playhead splits the shot there and the picture rows stay the same', () => {
-  const A = act(), before = JSON.stringify(A.camera.direct.map(r => r.cam));
+  const A = act(), before = JSON.stringify(A.camera.direct.map(r => r.cam)), played = JSON.stringify(applyEdits(A.camera.direct, A.camera.edit).map(r => r.cam));
   const r = splitShot(A, 3);
   assert.deepEqual(shotsOf(A.camera.direct).map(s => [s.why, s.f0, s.f1]), [['a', 0, 2], ['a @3', 3, 4]]);
-  assert.equal(JSON.stringify(A.camera.direct.map(r => r.cam)), before);
-  assert.deepEqual(A.camera.edit['a @3'], { size: 'close' });
+  assert.equal(JSON.stringify(applyEdits(A.camera.direct, A.camera.edit).map(r => r.cam)), played, 'the picture the film plays does not change');
+  assert.notEqual(JSON.stringify(A.camera.direct.map(r => r.cam)), before, 'the edit is kept in the rows');
   assert.equal(r.why, 'a @3');
+});
+
+test('a key added to a shot with a lens, a size and a move leaves both halves playing the edited camera', () => {
+  const rows = [0, 1, 2, 3, 4, 5].map(f => ({ at: { f }, why: 'a', cam: { pos: [3 + f * 0.1, 0, 1], aim: [0, 0, 1], focus: [0, 0, 1], lens: 30 } }));
+  for (const e of [{ lens: 60 }, { size: 'close', lens: 50 }, { move: 'push_in' }, { move: 'orbit_left', size: 'medium' }, { move: 'lower', lens: 40 }]) {
+    const A = { camera: { edit: { a: e }, direct: rows.map(r => ({ ...r })) } }, played = applyEdits(A.camera.direct, A.camera.edit);
+    splitShot(A, 3);
+    assert.deepEqual(applyEdits(A.camera.direct, A.camera.edit).map(r => r.cam), played.map(r => r.cam), JSON.stringify(e));
+  }
 });
 
 test('no key is added where one already starts or outside a hand camera', () => {
