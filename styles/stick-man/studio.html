@@ -318,8 +318,13 @@ function draw(f, fast = false) {
     if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; } }
   if (!reel) return false;
   FC?.hide(); cacheDirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
-  if (!fast && !reel.exact(f)) { fast = true; reel.prepare(f).then(ok => ok && fNow() === f && !S.playing && !S.dragging && draw(f)); }
-  reel.frame(f, { fast }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast; return true; }
+  // exact only when the state it draws from is a straight play's (play.js exact): else the quick picture now, prepare, the exact one after
+  // (prepared once per call: a frame still not exact after it is drawn and marked not exact, never prepared again in a loop)
+  const exact = reel.exact(f), prep = !fast && !exact && prepDone !== f; if (prep) fast = true;
+  reel.frame(f, { fast }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast && exact;
+  if (prep) reel.prepare(f).then(ok => { if (ok && fNow() === f && !S.playing && !S.dragging) { prepDone = f; try { draw(f); } finally { prepDone = -1; } } });
+  return true; }
+let prepDone = -1;
 // one draw per screen frame however many moves came in it; an exact request (fast = false) is never lowered to a fast one
 function drawSoon(fast) { wantFast &&= fast; if (want != null) return; want = requestAnimationFrame(() => { want = null; const fa = wantFast; wantFast = true; draw(fNow(), fa); }); }
 
