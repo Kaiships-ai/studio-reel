@@ -5,7 +5,7 @@
 // cast, beats and camera; boot() shows the act whose window holds the frame and dissolves between them.
 import * as THREE from 'three';
 import { createStage, B as toThree, lin, PLACE } from './look.js';
-import { bareStick, disposeTree, KAI, TELLER, GUARD, HEAD_C } from './cast.js';
+import { bareStick, KAI, TELLER, GUARD, HEAD_C } from './cast.js';
 import { VERBS, STAND, SIT, REST_ARM, W, DEG, lerp, lerp3, add3, angDiff, toLocal, smoother, hash, handEase } from './verbs.js';
 import { blinkTrack, exprAt, idle, saccade, focusAt, gaze, springs, idleBeats, exprAccent, bodyFollow, LATE, EXPR_LEAD, exprKeyAt, markOwner, MARK_CLEAR, isBodyVerb, autoActing, faceStateAt, visemeTrack, faceChanges, BLINKS, BLINK_GAP, focusEase, blinkAt, isTense, CHEW } from './acting.js';
 import { mixFace, faceParams, designKey, CLENCH, FACE_STYLE } from './faces.js';
@@ -28,6 +28,7 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
+import { disposeTree } from './cast.js';
 import { loadFilm, toAct } from './filmjson.js';
 import { rng, filmRng, withRandom } from './rng.js';
 import { dressWords } from './figure/outfit.js';

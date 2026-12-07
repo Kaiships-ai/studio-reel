@@ -28,7 +28,7 @@ test('a frame replaced by put() drops its decoded picture and an older decode in
   const fj = { acts: [{ frames: [0, 5], camera: { edit: 1 } }] }, host = { appendChild() {} };
   const c = await openFrameCache({ key: 'k', fj, F1: 5, host, w: 2, h: 2 });
   await c.put(1, {}, {}); await c.markComplete();
-  const old = c.wish(1);                       // decode #1 starts, held
+  c.wish(1);                     // decode #1 starts, held
   await new Promise(r => setTimeout(r, 0));
   fj.acts[0].camera.edit = 2;                  // an edit: the frame is drawn again under the new signature
   await c.put(1, {}, {});
