@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { MARKER, noReportJobs, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
+import { MARKER, clean, noReportJobs, okOf, prFor, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
 
 const fast = { tier: 'fast', leg: null, files: 210, wall: 41.2, failed: [], slowest: [{ file: 'test/unit/a.test.mjs', secs: 9.1 }, { file: 'test/unit/b.test.mjs', secs: 7 }] };
 const steps = [{ job: 'checks', name: 'Fast unit tests', secs: 43, conclusion: 'success' }, { job: 'checks', name: 'Lint core', secs: 12.4, conclusion: 'success' }];
@@ -86,9 +86,33 @@ test('a job that failed with no report is named with the run link; one with a re
   assert.match(render([], { ...meta, ok: false, noReport }), /- `heavy \(1\/4\)` failed before it wrote a report \(\[run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/9\)\)/);
 });
 
+test('report text is untrusted: an @ mention is defused, a field is capped, a number field cannot carry markdown', () => {
+  assert.equal(clean('ping @octocat and @org/team'), 'ping @\u200doctocat and @\u200dorg/team');
+  assert.equal(clean('x'.repeat(500)).length, 200);
+  const evil = { ...fast, tier: 'fast @all', failed: [{ file: 'test/unit/@boss.test.mjs', test: `@octocat ${'y'.repeat(900)}`, code: 1 }], slowest: [{ file: '@a', secs: '[x](https://evil)' }] };
+  const md = render([evil], { ...meta, ok: false, steps: [{ job: '@j', name: '@step | a', secs: '1](x)', conclusion: 'failure' }] });
+  assert.ok(!/@[A-Za-z]/.test(md), 'every @ is followed by the joiner');
+  assert.doesNotMatch(md, /evil/, 'a seconds field is a number or 0');
+  assert.ok(md.split('\n').every(l => l.length < 700), 'no line carries a 900 character field');
+});
+
+test('green or red comes from the API job conclusions, never from a report: a clean report on a failed job is red, a failing report on green jobs is green', () => {
+  const j = (name, conclusion) => ({ name, conclusion });
+  assert.equal(okOf([j('checks', 'success'), j('heavy (1/8)', 'skipped'), j('gate (v2)', 'failure')]), true, 'the gate job is not a vote');
+  assert.equal(okOf([j('checks', 'failure'), j('gate (v2)', 'failure')]), false);
+  assert.equal(okOf([j('checks', 'success'), j('heavy (1/8)', 'cancelled')]), false);
+  assert.equal(okOf([]), false, 'no job at all is not green');
+});
+
+test('prFor: the open PR whose head is the sha, never one that merely lists the commit', () => {
+  const gh = out => () => JSON.stringify(out);
+  assert.equal(prFor('o/r', 'abc', gh([{ number: 4, state: 'closed', head: { sha: 'abc' } }, { number: 5, state: 'open', head: { sha: 'abc' } }])), 5);
+  assert.equal(prFor('o/r', 'abc', gh([{ number: 6, state: 'open', head: { sha: 'zzz' } }])), null);
+});
+
 test('the CLI never fails the gate: a missing reports folder and an unreachable gh end in a warning and exit 0', () => {
   const script = fileURLToPath(new URL('../../tools/run/cicomment.mjs', import.meta.url));
-  const r = spawnSync(process.execPath, [script, '--repo', 'o/r', '--pr', '1', '--run', '2', '--sha', 'abc', '--reports', join(tmpdir(), 'cicomment-none')], { encoding: 'utf8', env: { ...process.env, PATH: '/nonexistent' } });
+  const r = spawnSync(process.execPath, [script, '--repo', 'o/r', '--pr', '1', '--run', '2', '--sha', 'abc1234', '--reports', join(tmpdir(), 'cicomment-none')], { encoding: 'utf8', env: { ...process.env, PATH: '/nonexistent' } });
   assert.equal(r.status, 0);
   assert.match(r.stderr, /cicomment: no comment written/);
   assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 0, 'a usage error warns too');
