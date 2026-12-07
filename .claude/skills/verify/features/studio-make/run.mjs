@@ -25,7 +25,9 @@ try {
   } else { await p.click('.modal [data-a="closedlg"]'); await p.waitForTimeout(300); const closed = await p.evaluate(() => !document.querySelector('.modal .dlg')); dlg.closes = closed; await p.screenshot({ path: path.join(out, '2-dialog-closed.png') });
     job = lastJob(); wall = job?.wall_s ?? null; note = job ? `read job ${job.id} (${job.root}), wall ${job.wall_s} s` : 'no finished job found'; }
   await ctx.close(); fs.rmSync(dir, { recursive: true, force: true });
-  const measured = { dialog_ok: btn && dlg.title && dlg.go && dlg.close && (real || dlg.closes) ? 1 : 0, render_720p_wall_s: wall, mode: real ? 'real' : 'smoke (last job)' };
+  // a real render passes only as 'done' with its mp4 on this Mac (a failed one ends fast, inside the wall budget); the smoke reads only finished jobs
+  const rendered = real ? job?.state === 'done' && !!job.mp4 && fs.existsSync(job.mp4) : !!job;
+  const measured = { dialog_ok: btn && dlg.title && dlg.go && dlg.close && (real || dlg.closes) ? 1 : 0, render_done: rendered ? 1 : 0, render_720p_wall_s: rendered ? wall : null, mode: real ? 'real' : 'smoke (last job)' };
   fs.writeFileSync(path.join(out, 'runs.json'), JSON.stringify({ measured, button: btn, dialog: dlg, job, note }, null, 1));
   rc = report(judge(budgetFile, measured), out, { runs: 'runs.json', stills: ['1-make-dialog.png'], note }, { budgetFile, recordCurrent: A.has('--record-current') }) ? 0 : 1; console.log(`note: ${note}`);
 } finally { srv.stop(); }

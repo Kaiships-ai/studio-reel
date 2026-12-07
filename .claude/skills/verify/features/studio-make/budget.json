@@ -6,6 +6,10 @@
    "eq": 1,
    "unit": ""
   },
+  "render_done": {
+   "eq": 1,
+   "unit": ""
+  },
   "render_720p_wall_s": {
    "max": 60,
    "unit": " s"
