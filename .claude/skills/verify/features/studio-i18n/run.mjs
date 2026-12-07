@@ -4,19 +4,20 @@
 // popup; then ?lang=<a copy of en.json with every value upper-cased> must change every UI string; ?lang=<a one-key file> must fall back to en and log once.
 import path from 'node:path'; import fs from 'node:fs'; import os from 'node:os'; import net from 'node:net'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { args, ROOT, FILM, evidenceDir, launch, tmpProfile, unlockMake, judge, report } from '../../studio-lib.mjs';
-import { scanStudio, scanFileVi } from './scan.mjs';
+import { scanStudio, scanFileVi, scanModule } from './scan.mjs';
 const A = args(), here = path.dirname(fileURLToPath(import.meta.url)), budgetFile = path.join(here, 'budget.json');
 const B = JSON.parse(fs.readFileSync(budgetFile, 'utf8')), STUDIO = 'styles/stick-man/studio.html', EN = path.join(ROOT, 'styles/stick-man/locales/en.json');
 const out = evidenceDir('studio-i18n', A.out), measured = {}, detail = {};
 
-const st = scanStudio(path.join(ROOT, STUDIO));
+const MODULES = ['people', 'words', 'world', 'live'].map(n => `styles/stick-man/studio/${n}.js`), st = scanStudio(path.join(ROOT, STUDIO));
+for (const f of MODULES) for (const h of scanModule(path.join(ROOT, f))) st.hardcoded.push({ ...h, file: f });
 measured.hardcoded_ui_strings = st.hardcoded.length;
 let vi = st.vi.reduce((a, x) => a + x.n, 0), allowed = 0;
 for (const [f] of Object.entries(B.allowed_vietnamese || {})) allowed += scanFileVi(path.join(ROOT, f)).reduce((a, x) => a + x.n, 0);
-for (const f of ['styles/stick-man/engine/camedit.js']) if (!(f in (B.allowed_vietnamese || {}))) vi += scanFileVi(path.join(ROOT, f)).reduce((a, x) => a + x.n, 0);
+for (const f of ['styles/stick-man/engine/camedit.js', ...MODULES]) if (!(f in (B.allowed_vietnamese || {}))) vi += scanFileVi(path.join(ROOT, f)).reduce((a, x) => a + x.n, 0);
 measured.vietnamese_chars = vi;
 detail.static = { hardcoded: st.hardcoded, vietnamese: st.vi, allowed_vietnamese_chars: allowed };
-for (const h of st.hardcoded) console.log(`  hardcoded ${STUDIO}:${h.line} [${h.why}] ${h.text}`);
+for (const h of st.hardcoded) console.log(`  hardcoded ${h.file || STUDIO}:${h.line} [${h.why}] ${h.text}`);
 for (const v of st.vi) console.log(`  vietnamese ${STUDIO}:${v.line} ${v.text}`);
 console.log(`static: ${st.hardcoded.length} hard-coded, ${vi} Vietnamese letters (${allowed} more allowed as film.json ids in ${Object.keys(B.allowed_vietnamese || {}).join(', ')})`);
 

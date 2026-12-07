@@ -223,6 +223,7 @@ import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
 import * as WORLDTAB from './studio/world.js';
 import * as PEOPLE from './studio/people.js';
+import { human } from './studio/names.js';
 import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H, migrateEdit } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
@@ -378,7 +379,7 @@ function selLabel() {
   const s = S.sel; if (!s) return null;
   if (s.k === 'key') { const k = KEYS[s.ki]; return t('sel.key', { n: k.n, m: k.m + 1, time: fmt(k.f / FPS) }); }
   if (s.k === 'moment') return `${t('sel.moment', { m: s.m + 1 })} · <span data-raw>${MOM[s.m].t}</span>`;
-  if (s.k === 'person') return `<span data-raw>${t('sel.person', { name: s.p })}</span>`;
+  if (s.k === 'person') return `<span data-raw>${t('sel.person', { name: human(FJ.acts[actAt(fNow())]?.people?.cast?.[s.p]?.spec ?? s.p) })}</span>`;
   if (s.k === 'word') { const w = WORDS[s.w]; return `<span data-raw>${t('sel.word', { w: w[0], n: w[3], time: fmt(w[1]) })}</span>`; }
   if (s.k === 'sound') return `<span data-raw>${t('sel.sound', { name: tx('sound', SOUNDS[s.i].name) })}</span>`;
   return null;

@@ -241,6 +241,7 @@
   "people.loading": "Loading the kit's lists...",
   "people.none": "Nobody in this place.",
   "people.pick": "Who is on screen",
+  "people.cardInfo": "In {n} of {total} acts",
   "people.who": "Person",
   "people.whoNote": "who plays this role",
   "people.outfit": "Outfit",
