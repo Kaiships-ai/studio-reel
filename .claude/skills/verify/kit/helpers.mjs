@@ -76,7 +76,7 @@ export async function edit(s, t, o = {}) {
   const p = s.page, before = filmNow(s), m0 = mtime(s), b0 = fs.readFileSync(s.filmJson);
   const n0 = await p.evaluate(() => window.__studio.edits.length);
   let parked = null;
-  if (o.rest) { await tryUntil(s, () => window.__reel.parked(window.__studio.shownF), null, 15000); await nap(1000); parked = await p.evaluate(() => window.__reel.parked(window.__studio.shownF)); }   // the user rests ~1 s: the studio parks the frame before the click
+  if (o.rest) { await tryUntil(s, () => window.__reel.parked(window.__studio.shownF), null, 15000); await nap(1000); parked = await p.evaluate(() => window.__reel.parked(window.__studio.shownF)); }
   if (o.clock) await armClock(s);
   await press(s, t, o);
   if (!await tryUntil(s, n => window.__studio.edits.length > n, n0, 15000)) await fail(s, `edit: no edit recorded after pressing ${JSON.stringify(t)}`);
@@ -110,7 +110,6 @@ export async function jump(s, f) {
   if (!await tryUntil(s, () => window.__studio.shownExact, null, CAP)) await stuck(s, `frame f${f} never exact`);
 }
 async function reachExact(s, f, force) {
-  // a far frame can take several seconds to prepare, and a new seek drops the run: wait once, jump away and back once, then wait the whole cap
   await seek(s, f);
   if (!force && await tryUntil(s, () => window.__studio.shownExact, null, 5000)) return;
   await seek(s, f > 60 ? f - 45 : Math.min(s.F1, f + 45)); await seek(s, f);

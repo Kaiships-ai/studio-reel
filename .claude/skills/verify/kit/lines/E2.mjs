@@ -10,7 +10,7 @@ export default {
     if (await s.page.evaluate(() => !!document.querySelector('[data-a="mode-camera"]'))) await press(s, { a: 'mode-camera' });
     await press(s, { a: 'key' });
     const r1 = await edit(s, { sel: '[data-a="size"]:not(.on)' }, { rest: true });
-    const r2 = await edit(s, { sel: '[data-a="size"]:not(.on)' }, { rest: true }), shown = (await snap(s, 'here', { asIs: true, name: 'afterEdit' })).photos[0];   // kit fix: the picture is taken after the LAST edit (it was after chip 1, compared with the state after chip 2)
+    const r2 = await edit(s, { sel: '[data-a="size"]:not(.on)' }, { rest: true }), shown = (await snap(s, 'here', { asIs: true, name: 'afterEdit' })).photos[0];
     for (const [i, r] of [r1, r2].entries()) {
       check(s, { name: `size chip ${i + 1}: studio edit time`, measured: { ms: r.edit.ms, shownMs: r.edit.shownMs, parked: r.parked }, bar: `<= ${MAX} ms`, source: 'spec', ok: r.edit.ms <= MAX });
       const units = [...new Set(r.film.map(c => unit(c.path)))];

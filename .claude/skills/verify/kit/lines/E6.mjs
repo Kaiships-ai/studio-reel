@@ -16,7 +16,6 @@ async function part(s, kind) {
   check(s, { name: `hide ${kind}: what changed in film.json`, measured: r.film.map(c => `${c.op} ${c.path}`).slice(0, 6), bar: 'info', source: 'tester choice', ok: r.film.length > 0 });
   check(s, { name: `hide ${kind}: pixels per frame`, measured: px, bar: 'info', source: 'tester choice', ok: true });
   if (kind === 'moment') {
-    // spec: "he disappears exactly at those frames". Frames outside the moment keep what they showed before (in the pristine film he is not in frame at 609-610: the shot is the bull)
     const outside = FRAMES.filter(f => !inM(f));
     check(s, { name: `outside the moment (${outside.join(', ')}) he is in frame exactly as before`, measured: Object.fromEntries(outside.map(f => [f, { before: pick(B, f), after: pick(A, f) }])), bar: 'same as before', source: 'spec', ok: outside.every(f => pick(A, f) === pick(B, f)) });
     const was = FRAMES.filter(f => inM(f) && pick(B, f));

@@ -26,11 +26,10 @@ async function drag(s) {
 async function face(s, to) {
   const r = await edit(s, { a: 'p-face', v: to });
   const b = r.bones;
-  // the bull is not in the engine's actor list: its position is the herobull key of the act under the playhead in film.json (the studio's own rule: last key at or before f, else [4, 4.94])
   const film = JSON.parse(s.pristine.toString()), act = film.acts.find(x => x.frames[0] <= r.f && r.f <= x.frames[1]);
   const ks = Object.values(act.people?.make || {}).find(m => m.kind === 'herobull')?.keys, bullPos = ks?.length ? (ks.findLast(k => k.f <= r.f) || ks[0]).p : [4, 4.94];
   const tgt = to === 'bull' ? bullPos : b.cam.pos;
-  const want = Math.atan2(tgt[0] - b.you.pos[0], -(tgt[1] - b.you.pos[1])) * 180 / Math.PI;   // yaw 0 = looking toward -y (the camera side), as the studio's yawTo
+  const want = Math.atan2(tgt[0] - b.you.pos[0], -(tgt[1] - b.you.pos[1])) * 180 / Math.PI;
   const err = want == null ? null : Math.round(yawErr(b.you.yaw, want) * 10) / 10;
   check(s, { name: `faces the ${to}`, measured: { yaw: b.you.yaw, want, err }, bar: '<= 1 degree', source: 'tester choice', ok: err != null && err <= 1 });
   const out = outsideGlobs(r.film, FACE_ONLY);
