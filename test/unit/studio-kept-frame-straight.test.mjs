@@ -15,7 +15,7 @@ const ROOT = ${JSON.stringify(ROOT)};
 const M = { '#engine/': 'styles/stick-man/engine/', '#kit/': 'styles/stick-man/kit/', '#motion-lib/': 'styles/stick-man/motion-lib/', '#tools/': 'styles/stick-man/tools/' };
 export async function resolve(s, c, next) {
   for (const [k, v] of Object.entries(M)) if (s.startsWith(k)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + v + s.slice(k.length), c);
-  if (/^\\/(styles|films|kit|core)\\//.test(s)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + s.slice(1), c);
+  if (/^\\/(styles|films|kit|core|test)\\//.test(s)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + s.slice(1), c);
   return next(s, c);
 }`));
 
@@ -48,9 +48,9 @@ globalThis.fetch = async u => {
 };
 const { boot } = await import('../../styles/stick-man/engine/play.js');
 
-const FILM = JSON.parse(fs.readFileSync(ROOT + 'films/bulls-allout/film.json'));
+const FILM = JSON.parse(fs.readFileSync(ROOT + 'test/fixtures/film-bulls/film.json'));
 const TARGET = 1054;
-const opts = fj => ({ film: 'films/bulls-allout', fj, at: 0, preview: true, width: 54, height: 96, catalog: () => import('../../styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('../../styles/stick-man/kit/film.js') });
+const opts = fj => ({ film: 'test/fixtures/film-bulls', fj, at: 0, preview: true, width: 54, height: 96, catalog: () => import('../../styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('../../styles/stick-man/kit/film.js') });
 
 const lastGL = async mode => {
   const reel = await boot(opts(structuredClone(FILM)));

@@ -12,7 +12,7 @@ const ROOT = ${JSON.stringify(ROOT)};
 const M = { '#engine/': 'styles/stick-man/engine/', '#kit/': 'styles/stick-man/kit/', '#motion-lib/': 'styles/stick-man/motion-lib/', '#tools/': 'styles/stick-man/tools/' };
 export async function resolve(s, c, next) {
   for (const [k, v] of Object.entries(M)) if (s.startsWith(k)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + v + s.slice(k.length), c);
-  if (/^\\/(styles|films|kit|core)\\//.test(s)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + s.slice(1), c);
+  if (/^\\/(styles|films|kit|core|test)\\//.test(s)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + s.slice(1), c);
   return next(s, c);
 }`));
 
@@ -70,7 +70,7 @@ const snap = (stage, prune = new Set()) => {
   return out;
 };
 
-const FILM = JSON.parse(fs.readFileSync(ROOT + 'films/bulls-allout/film.json'));
+const FILM = JSON.parse(fs.readFileSync(ROOT + 'test/fixtures/film-bulls/film.json'));
 for (const m of FILM.modules) await import(m);
 const { BUILD } = await import('../../styles/stick-man/kit/cast/handprops.js');
 const THREE = await import('three');
@@ -80,7 +80,7 @@ const PLAYHEAD = 520, WHO = 'you', FRAMES = [609, 610, 1500, 700];
 const HIDE = structuredClone(FILM);
 HIDE.acts[1].beats.push({ do: 'set', who: WHO, key: 'show', f: 510, to: 0, dur: 0, studio: 'hide-moment' }, { do: 'set', who: WHO, key: 'show', f: 610, to: 1, dur: 0, studio: 'hide-moment' });
 HIDE.acts[3].beats.push({ do: 'set', who: WHO, key: 'show', f: 1365, to: 0, dur: 0, studio: 'hide-film' });
-const opts = fj => ({ film: 'films/bulls-allout', fj, at: PLAYHEAD, preview: true, width: 54, height: 96, catalog: () => import('../../styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('../../styles/stick-man/kit/film.js') });
+const opts = fj => ({ film: 'test/fixtures/film-bulls', fj, at: PLAYHEAD, preview: true, width: 54, height: 96, catalog: () => import('../../styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('../../styles/stick-man/kit/film.js') });
 
 const hiddenRoots = sc => { const out = new Set(), go = (o, p) => { if (o.userData?.stick && !o.visible) { out.add(p.replace(/^scene\/\d+/, 'scene/*')); return; } if (o.visible) o.children.forEach((c, i) => go(c, p + '/' + i)); }; go(sc, 'scene'); return out; };
 const open = async fj => {

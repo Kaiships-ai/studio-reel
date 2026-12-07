@@ -12,7 +12,7 @@ const ROOT = ${JSON.stringify(ROOT)};
 const M = { '#engine/': 'styles/stick-man/engine/', '#kit/': 'styles/stick-man/kit/', '#motion-lib/': 'styles/stick-man/motion-lib/', '#tools/': 'styles/stick-man/tools/' };
 export async function resolve(s, c, next) {
   for (const [k, v] of Object.entries(M)) if (s.startsWith(k)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + v + s.slice(k.length), c);
-  if (/^\\/(styles|films|kit|core)\\//.test(s)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + s.slice(1), c);
+  if (/^\\/(styles|films|kit|core|test)\\//.test(s)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + s.slice(1), c);
   return next(s, c);
 }`));
 
@@ -69,7 +69,7 @@ const snap = stage => {
   return out;
 };
 
-const FILM = JSON.parse(fs.readFileSync(ROOT + 'films/bulls-allout/film.json'));
+const FILM = JSON.parse(fs.readFileSync(ROOT + 'test/fixtures/film-bulls/film.json'));
 const ACT = 2, PLAYHEAD = 780, FRAMES = [780, 744, 1054];
 const SUNSET = { haze: { color: [1, 0.58, 0.4] }, grade: { sat: 1.69, exp: 1.019 },
   light: { hemi: 0.741, power: 4.32, background: [0.95, 0.5, 0.4], sun: [1, 0.33, 0.101], lit: [1.345, 0.806, 0.441], shade: [0.25, 0.176, 0.504] } };
@@ -78,7 +78,7 @@ const EDITS = [
   F => { const L = F.acts[ACT].light; L.haze = { ...L.haze, ...SUNSET.haze }; L.grade = { ...L.grade, ...SUNSET.grade }; L.light = { ...L.light, ...SUNSET.light }; F.acts[ACT].lightEdit = { preset: 'sunset' }; },
   F => { F.acts[ACT].things.cloth_you.prop = 'bulls/capote'; },
 ];
-const opts = fj => ({ film: 'films/bulls-allout', fj, at: PLAYHEAD, preview: true, width: 54, height: 96, catalog: () => import('../../styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('../../styles/stick-man/kit/film.js') });
+const opts = fj => ({ film: 'test/fixtures/film-bulls', fj, at: PLAYHEAD, preview: true, width: 54, height: 96, catalog: () => import('../../styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('../../styles/stick-man/kit/film.js') });
 
 const open = async fj => {
   const reel = await boot(opts(fj)), grabs = [], r0 = reel.stage.render;

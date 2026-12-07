@@ -12,7 +12,7 @@ const ROOT = ${JSON.stringify(ROOT)};
 const M = { '#engine/': 'styles/stick-man/engine/', '#kit/': 'styles/stick-man/kit/', '#motion-lib/': 'styles/stick-man/motion-lib/', '#tools/': 'styles/stick-man/tools/' };
 export async function resolve(s, c, next) {
   for (const [k, v] of Object.entries(M)) if (s.startsWith(k)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + v + s.slice(k.length), c);
-  if (/^\\/(styles|films|kit|core)\\//.test(s)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + s.slice(1), c);
+  if (/^\\/(styles|films|kit|core|test)\\//.test(s)) return next(${JSON.stringify(pathToFileURL(ROOT).href)} + s.slice(1), c);
   return next(s, c);
 }`));
 
@@ -47,7 +47,7 @@ const { boot } = await import('../../styles/stick-man/engine/play.js');
 
 
 const { applyWorld } = await import('../../styles/stick-man/studio/world.js');
-const FILM = JSON.parse(fs.readFileSync(ROOT + 'films/bulls-allout/film.json'));
+const FILM = JSON.parse(fs.readFileSync(ROOT + 'test/fixtures/film-bulls/film.json'));
 for (const m of FILM.modules) await import(m);
 const { BUILD } = await import('../../styles/stick-man/kit/cast/handprops.js');
 const THREE = await import('three');
@@ -56,7 +56,7 @@ for (const w of ['you', 'p1', 'p2']) for (const sd of ['l', 'r']) BUILD[`clothmk
 
 
 test('after warm(), a light edit and the first frame of every act compile (almost) no new shader program', async () => {
-  const reel = await boot({ film: 'films/bulls-allout', fj: FILM, at: 780, preview: true, width: 54, height: 96, catalog: () => import('../../styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('../../styles/stick-man/kit/film.js') });
+  const reel = await boot({ film: 'test/fixtures/film-bulls', fj: FILM, at: 780, preview: true, width: 54, height: 96, catalog: () => import('../../styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('../../styles/stick-man/kit/film.js') });
   await reel.buildAll(780); reel.frame(780);
   const P = () => reel.stage.renderer.info.programs.length;
   const cold = P();
