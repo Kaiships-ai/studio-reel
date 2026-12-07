@@ -14,7 +14,7 @@ export function watchFilm({ id, reel, film, redraw, log = () => {}, reload = () 
     if (sameFilm(film, next)) return log({ kind: 'same' });
     const d = await applyFilmChange({ reel: await reel(), film, next, redraw });
     log({ ...d, ms: Math.round(performance.now() - t0) });
-    if (d.kind === 'reload') { console.warn(`film.json: reloading the preview (${d.why})`); reload(); }
+    if (d.kind === 'reload') { console.warn(`film.json: reloading the preview (${d.why})`); if (!d.viaIndex) reload(); }
   }).catch(e => { console.error('film.json live apply failed', e); log({ kind: 'error', error: String(e) }); }));
   const es = new EventSource('/api/events');
   es.addEventListener('file-change', m => {

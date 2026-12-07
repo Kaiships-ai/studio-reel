@@ -23,7 +23,7 @@ export function buildHash() {
   const h = createHash('sha256');
   const add = f => h.update(f.slice(STUDIO.length)).update(readFileSync(f));
   for (const f of files(join(VENDOR, 'src'))) add(f);
-  for (const f of [PATCH, INDEX, fileURLToPath(import.meta.url), join(VENDOR, 'package.json')]) add(f);
+  for (const f of [PATCH, INDEX, fileURLToPath(import.meta.url), join(VENDOR, 'package.json'), join(STUDIO, 'package-lock.json')]) add(f);
   return h.digest('hex').slice(0, 16);
 }
 

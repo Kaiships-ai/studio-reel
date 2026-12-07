@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { composeIndex, timeline, wavSeconds, writeProject } from '../../studio/film/compose.mjs';
-import { startServer } from '../../studio/film/server.mjs';
+import { startServer, staticRoute, corsHeaders, parseRange } from '../../studio/film/server.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'studio-film-'));
 const film = { title: 'T', voice: { asset: 'vo/vo.wav' }, acts: [
@@ -78,6 +78,9 @@ test('the server lists the film, serves Studio, the preview and film.json', asyn
   assert.equal((await get('/film/panels/../server.mjs')).status, 404);
   assert.equal((await get(`/api/projects/${name}/thumbnail/index.html`)).status, 404, 'thumbnails are off');
   assert.equal((await get('/films/../package.json')).status, 404);
+  assert.equal((await get('/films/..%2fpackage.json')).status, 404, 'an encoded slash does not climb out of the films root');
+  assert.equal((await get('/studio/film/..%2f..%2fpackage.json')).status, 404);
+  assert.equal((await get('/films/%E0%A4%A')).status, 400, 'a malformed % escape is a 400, not a 500');
   assert.match((await get(`/api/projects/${name}/files/film.json`)).text, /"title\\":\\"T/);
 });
 
@@ -92,7 +95,7 @@ test('film-panels.patch applies to the vendored studio source, and the studio de
   for (const [name, range] of Object.entries(pinned)) if (!name.startsWith('@hyperframes/')) assert.equal(ours[name], range, `${name} in studio/package.json`);
 });
 
-import { diffFilm, patchInPlace } from '../../studio/film/apply.js';
+import { applyFilmChange, diffFilm, patchInPlace } from '../../studio/film/apply.js';
 
 test('a changed act rebuilds in place; top-level keys, act count and act timing reload; an equal film is left alone', () => {
   const base = { title: 'T', voice: { words: [1] }, acts: [{ name: 'a', fps: 30, frames: [0, 9], light: { power: 1 } }, { name: 'b', fps: 30, frames: [10, 19], light: { power: 2 } }] };
@@ -112,4 +115,68 @@ test('patchInPlace keeps the identity of nested objects and arrays', () => {
   patchInPlace(dst, { a: { b: 2, c: [3] }, added: true });
   assert.deepEqual(dst, { a: { b: 2, c: [3] }, added: true });
   assert.ok(dst.a === a && dst.a.c === c);
+});
+
+test('static routes stay inside the root their URL names', () => {
+  const film = '/x/films/bull';
+  assert.equal(staticRoute('/films/..%2f.zz-secret-test', 'bull', film).file, undefined);
+  assert.equal(staticRoute('/films/..%2f.zz-secret-test', 'bull', film).status, 404);
+  assert.equal(staticRoute('/films/bull/film.json', 'bull', film).file, '/x/films/bull/film.json');
+  assert.equal(staticRoute('/films/other/film.json', 'bull', film).status, 404, 'only this film is served');
+  assert.equal(staticRoute('/styles/..%2fpackage.json', 'bull', film).status, 404);
+  assert.equal(staticRoute('/node_modules/%2e%2e/package.json', 'bull', film).status, 404);
+  assert.equal(staticRoute('/styles/%E0%A4%A', 'bull', film).status, 400);
+  assert.equal(staticRoute('/api/projects/b.l/preview/styles/a.js', 'bull', film), null, 'a dot in the id is not a wildcard');
+});
+
+test('CORS answers only the preview frame (origin null) and the studio itself', () => {
+  const own = ['http://127.0.0.1:5180'];
+  assert.equal(corsHeaders('https://evil.example', own)['Access-Control-Allow-Origin'], undefined);
+  assert.equal(corsHeaders(undefined, own)['Access-Control-Allow-Origin'], undefined);
+  assert.equal(corsHeaders('null', own)['Access-Control-Allow-Origin'], 'null');
+  assert.equal(corsHeaders('http://127.0.0.1:5180', own)['Access-Control-Allow-Origin'], 'http://127.0.0.1:5180');
+});
+
+test('Range requests answer 206 with the slice', async () => {
+  assert.deepEqual(parseRange('bytes=10-19', 100), { start: 10, end: 19 });
+  assert.deepEqual(parseRange('bytes=90-', 100), { start: 90, end: 99 });
+  assert.deepEqual(parseRange('bytes=-10', 100), { start: 90, end: 99 });
+  assert.equal(parseRange('bytes=100-', 100).unsatisfiable, true);
+  const s = await startServer(dir, { port: 0, build: false });
+  after(() => s.close());
+  const base = s.url.split('#')[0], name = s.url.split('#project/')[1];
+  const r = await fetch(`${base}films/${name}/vo/vo.wav`, { headers: { Range: 'bytes=0-43' } });
+  assert.equal(r.status, 206);
+  assert.equal((await r.arrayBuffer()).byteLength, 44);
+  const foreign = await fetch(`${base}api/projects`, { headers: { Origin: 'https://evil.example' } });
+  assert.equal(foreign.headers.get('access-control-allow-origin'), null);
+});
+
+test('an act-structure edit rewrites index.html while the server runs, and the page does not reload a second time', async () => {
+  const copy = mkdtempSync(join(tmpdir(), 'studio-film-live-'));
+  cpSync(dir, copy, { recursive: true });
+  const s = await startServer(copy, { port: 0, build: false });
+  after(() => { s.close(); rmSync(copy, { recursive: true, force: true }); });
+  const before = readFileSync(join(copy, 'index.html'), 'utf8');
+  const f = JSON.parse(readFileSync(join(copy, 'film.json'), 'utf8'));
+  f.acts[2].frames = [210, 359];
+  writeFileSync(join(copy, 'film.json'), JSON.stringify(f));
+  for (let i = 0; i < 40 && readFileSync(join(copy, 'index.html'), 'utf8') === before; i++) await new Promise(r => setTimeout(r, 100));
+  assert.match(readFileSync(join(copy, 'index.html'), 'utf8'), /data-duration="12"/);
+  const d = diffFilm(film, f);
+  assert.equal(d.viaIndex, true, 'the index.html write reloads the preview; live.js must not reload as well');
+  assert.equal(diffFilm({ ...f, title: 'a', acts: f.acts }, { ...f, title: 'b', acts: f.acts }).viaIndex, undefined, 'a top-level edit leaves index.html alone, so live.js reloads itself');
+});
+
+test('applyFilmChange rolls the film back when the rebuild throws, so the same edit is applied again', async () => {
+  const mk = p => ({ title: 'T', acts: [{ name: 'a', fps: 30, frames: [0, 9], light: { power: p } }] });
+  const film = mk(1), next = mk(2);
+  await assert.rejects(applyFilmChange({ reel: { rebuild: async () => { throw new Error('boom'); } }, film, next, redraw: async () => {} }), /boom/);
+  assert.equal(film.acts[0].light.power, 1);
+  assert.equal(diffFilm(film, next).kind, 'acts');
+});
+
+test('an act name with a quote does not break the clip attribute', () => {
+  const html = composeIndex({ acts: [{ name: 'say "hi" <b>', fps: 30, frames: [0, 29] }] }, { dir, filmRel: 'films/x', name: 'x' });
+  assert.equal(attrs(html, 'act1')['data-label'], 'Act 1 say &quot;hi&quot; &lt;b&gt;');
 });

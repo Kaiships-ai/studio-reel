@@ -19,6 +19,7 @@ const HF_JSON = {
   media: { autoProxy: true },
 };
 
+const esc = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const sec = n => +n.toFixed(4);
 
 export function wavSeconds(file) {
@@ -56,10 +57,10 @@ export function composeIndex(film, { dir, filmRel, name = basename(dir) }) {
 function page(film, { dir, filmRel, name }) {
   const t = timeline(film);
   const clips = t.clips.map(c =>
-    `  <div id="${c.id}" class="clip" data-start="${c.start}" data-duration="${c.duration}" data-track-index="2" data-label="${c.label}"></div>`).join('\n');
+    `  <div id="${c.id}" class="clip" data-start="${c.start}" data-duration="${c.duration}" data-track-index="2" data-label="${esc(c.label)}"></div>`).join('\n');
   const vo = film.voice?.asset;
   const voDur = vo && existsSync(join(dir, vo)) ? sec(wavSeconds(join(dir, vo))) : 0;
-  const audio = voDur ? `\n  <audio id="vo" src="${vo}" data-start="0" data-duration="${voDur}" data-track-index="1"></audio>` : '';
+  const audio = voDur ? `\n  <audio id="vo" src="${esc(vo)}" data-start="0" data-duration="${voDur}" data-track-index="1"></audio>` : '';
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <!-- kaiships-film: -->
@@ -72,7 +73,7 @@ html,body{margin:0;padding:0;background:#000}
 .clip{position:absolute;width:0;height:0}
 </style></head>
 <body>
-<div id="root" data-composition-id="${name}" data-start="0" data-duration="${t.duration}" data-fps="${t.fps}" data-width="1080" data-height="1920">
+<div id="root" data-composition-id="${esc(name)}" data-start="0" data-duration="${t.duration}" data-fps="${t.fps}" data-width="1080" data-height="1920">
   <canvas id="out" width="1080" height="1920"></canvas>
 ${clips}${audio}
 </div>

@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, readFileSync, statSync, watch } from 'node:fs';
 import http from 'node:http';
-import { basename, dirname, extname, join, normalize, resolve, sep } from 'node:path';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -22,8 +22,23 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.hdr': 'application/octet-stream' };
 const WATCHED = /^(film\.json|index\.html|meta\.json|hyperframes\.json|compositions\/.+|vo\/.+|assets\/.+)$/;
 
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const inside = (base, f) => f === base || f.startsWith(base + sep);
+const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// The preview frame is sandboxed without allow-same-origin, so its requests carry Origin "null".
+export function corsHeaders(origin, ownOrigins) {
+  if (!origin || (origin !== 'null' && !ownOrigins.includes(origin))) return {};
+  return { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Range' };
+}
+
+export function parseRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  let start = m[1] === '' ? size - Math.min(+m[2], size) : +m[1];
+  const end = m[1] === '' || m[2] === '' ? size - 1 : Math.min(+m[2], size - 1);
+  if (start > end || start >= size) return { unsatisfiable: true };
+  return { start, end };
+}
 
 function projectWatcher(dir) {
   const listeners = new Set(), last = new Map();
@@ -98,23 +113,30 @@ async function buildApp(dir) {
   return { app, watcher, id, histories };
 }
 
-function sendFile(res, file, headers = {}) {
-  const st = statSync(file);
-  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache', ...CORS, ...headers });
-  createReadStream(file).pipe(res);
+function sendFile(req, res, file, cors) {
+  const st = statSync(file), head = { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes', ...cors };
+  const range = parseRange(req.headers.range, st.size);
+  if (range?.unsatisfiable) return res.writeHead(416, { 'Content-Range': `bytes */${st.size}`, ...cors }).end();
+  if (range) res.writeHead(206, { ...head, 'Content-Range': `bytes ${range.start}-${range.end}/${st.size}`, 'Content-Length': range.end - range.start + 1 });
+  else res.writeHead(200, { ...head, 'Content-Length': st.size });
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(file, range).pipe(res);
 }
 
 // HF's preview maps root-relative URLs under /api/projects/<id>/preview[/~token].
-function staticRoute(path, id) {
-  const u = path.replace(new RegExp(`^/api/projects/${id}/preview(?:/~[^/]+)?(?=/)`), '');
-  if (u.startsWith('/film/panels/')) {
-    const panel = normalize(join(PANELS, u.slice('/film/panels/'.length)));
-    return inside(PANELS, panel) ? panel : null;
-  }
-  const first = u.split('/')[1];
-  if (!REEL_ROOTS.includes(first) && !u.startsWith('/studio/film/')) return null;
-  const file = normalize(join(ROOT, u));
-  return inside(ROOT, file) ? file : null;
+// `raw` is the still-encoded pathname: decode first, then resolve, then require the file to stay inside the one static root its URL names.
+export function staticRoute(raw, id, filmDir) {
+  let path;
+  try { path = decodeURIComponent(raw); } catch { return { status: 400 }; }
+  if (path.includes('\u0000')) return { status: 400 };
+  const u = path.replace(new RegExp(`^/api/projects/${escapeRegExp(id)}/preview(?:/~[^/]+)?(?=/)`), '');
+  const within = (base, rel) => { const file = resolve(base, `.${rel}`); return inside(base, file) ? { file } : { status: 404 }; };
+  if (u.startsWith('/film/panels/')) return within(PANELS, u.slice('/film/panels'.length));
+  if (u.startsWith('/studio/film/')) return within(HERE, u.slice('/studio/film'.length));
+  const [, first, ...rest] = u.split('/');
+  if (first === 'films') return rest[0] === basename(filmDir) ? within(filmDir, `/${rest.slice(1).join('/')}`) : { status: 404 };
+  if (!REEL_ROOTS.includes(first)) return null;
+  return within(join(ROOT, first), u.slice(first.length + 1));
 }
 
 export async function startServer(dir, { port = 5180, host = '127.0.0.1', build = true } = {}) {
@@ -123,26 +145,36 @@ export async function startServer(dir, { port = 5180, host = '127.0.0.1', build 
   if (build && !isBuilt()) { console.error('building the studio app (the patch, vendored source or build script changed)...'); await buildStudio(); }
   writeProject(dir);
   const { app, watcher, id, histories } = await buildApp(dir);
+  watcher.addListener(path => {
+    if (path !== 'film.json') return;
+    try { writeProject(dir); } catch (e) { console.warn(`[studio] film.json changed but index.html was not refreshed: ${e.message}`); }
+  });
   const shell = (existsSync(join(STUDIO_DIST, 'index.html')) ? readFileSync(join(STUDIO_DIST, 'index.html'), 'utf8') : '<html><head><title>HyperFrames Studio (not built)</title></head></html>')
     .replace('<head>', '<head><script>try{localStorage.setItem("hyperframes-studio:telemetryDisabled","1")}catch(e){}</script>');
+  const ownOrigins = [];
   const server = http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url, 'http://x'), path = decodeURIComponent(url.pathname);
-      if (req.method === 'OPTIONS') return res.writeHead(204, CORS).end();
+      const rawPath = new URL(req.url, 'http://x').pathname, cors = corsHeaders(req.headers.origin, ownOrigins);
+      let path;
+      try { path = decodeURIComponent(rawPath); } catch { return res.writeHead(400).end('bad request: malformed % escape in the URL'); }
+      if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
       if (path === '/' || path === '/index.html') { res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' }); return res.end(shell); }
       if (path.startsWith(`/api/projects/${id}/thumbnail/`)) return res.writeHead(404).end();
-      const file = staticRoute(path, id);
-      if (file) return existsSync(file) && statSync(file).isFile() ? sendFile(res, file) : res.writeHead(404).end();
-      const asset = /^\/(assets|icons)\//.test(path) || path === '/favicon.svg' ? normalize(join(STUDIO_DIST, path)) : null;
-      if (asset) return inside(STUDIO_DIST, asset) && existsSync(asset) ? sendFile(res, asset) : res.writeHead(404).end();
+      const hit = staticRoute(rawPath, id, dir);
+      if (hit?.status) return res.writeHead(hit.status, cors).end();
+      if (hit) return existsSync(hit.file) && statSync(hit.file).isFile() ? sendFile(req, res, hit.file, cors) : res.writeHead(404, cors).end();
+      const asset = /^\/(assets|icons)\//.test(path) || path === '/favicon.svg' ? resolve(STUDIO_DIST, `.${path}`) : null;
+      if (asset) return inside(STUDIO_DIST, asset) && existsSync(asset) && statSync(asset).isFile() ? sendFile(req, res, asset, cors) : res.writeHead(404).end();
       const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : Readable.toWeb(req);
       const r = await app.fetch(new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, body, duplex: 'half' }));
-      res.writeHead(r.status, { ...Object.fromEntries(r.headers), ...(path.startsWith('/api/') ? CORS : {}) });
+      res.writeHead(r.status, { ...Object.fromEntries(r.headers), ...(path.startsWith('/api/') ? cors : {}) });
       if (r.body) Readable.fromWeb(r.body).on('error', () => res.end()).pipe(res); else res.end();
       res.on('close', () => r.body?.cancel().catch(() => {}));
     } catch (e) { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(String(e.message)); }
   });
   await new Promise((ok, no) => server.once('error', no).listen(port, host, ok));
+  const at = server.address().port;
+  ownOrigins.push(`http://127.0.0.1:${at}`, `http://localhost:${at}`, `http://${host}:${at}`);
   return { server, url: `http://${host}:${server.address().port}/#project/${id}`, close: async () => { watcher.close(); server.closeAllConnections(); server.close(); await histories.closeAll().catch(() => {}); } };
 }
 
