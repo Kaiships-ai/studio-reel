@@ -75,10 +75,11 @@ export function toReels(F) {
 }
 
 // in the page: run the film's code and register its people, then the reels (play.js boot)
-export async function loadFilm(F) {
+// kit: () => import of kit/film.js, handed in by the page (the engine does not import the kit)
+export async function loadFilm(F, kit) {
   for (const m of F.modules || []) await import(m);
   if (F.people) {
-    const { person, toonHair } = await import('#kit/film.js');
+    const { person, toonHair } = await kit();
     for (const [name, p] of Object.entries(F.people)) person({ name, ...p, ...(p.hair ? { hair: p.hair.map(h => toonHair(...h.toonHair)) } : {}) });
   }
   return toReels(F);

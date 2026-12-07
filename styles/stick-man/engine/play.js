@@ -978,9 +978,9 @@ async function reels(film) {
 // when a frame needs them or buildAll() runs (the studio's open). A render leaves it out: every place is built first
 // preview: a live preview (the studio): the GPU is not waited for each frame and the faces' gate numbers are not read back
 // (look.js render, faces.js measure); the pixels are the same
-export async function boot({ film, width, height, catalog = null, fj = null, at: firstAt = null, preview = false }) {
+export async function boot({ film, width, height, catalog = null, kit = null, fj = null, at: firstAt = null, preview = false }) {
   const FJ = fj ?? await getJSON(`/${film}/film.json`);
-  const { R1, R2 } = FJ ? await loadFilm(FJ) : await reels(film);
+  const { R1, R2 } = FJ ? await loadFilm(FJ, kit) : await reels(film);
   if (catalog && (typeof catalog !== 'function' || needsCatalog([R1, ...(R2?.acts || [])]))) HOOKS.catalog = await loadCatalog(catalog, filmRng(film).fork('catalog'));
   const words = FJ?.voice?.words || (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
   if (!words) throw new Error(`no words.json in ${film}/vo or ${film}`);

@@ -624,7 +624,7 @@ const fcOpen = (Q.get('cache') === '0' ? Promise.reject('?cache=0') : frameCache
   .then(c => { FC = c; window.__studio.cached = FC.count(); if (cold()) { draw(0); window.__studio.coldMs = Math.round(performance.now() - T0); renderTop(); renderStage();
     loadAudio().then(() => { window.__studio.audioMs ??= Math.round(performance.now() - T0); if (cold() && !S.playing && S.t === 0 && !S.touched) play(); }); } }).catch(e => console.warn('frame cache off', e));
 // only the place under the playhead is built before the first frame; the others are built right after, in film order from it
-reel = window.__reel = await boot({ film: FILM, fj: FJ, at: 0, preview: true, width: 540, height: 960, catalog: () => import('./kit/cast/catalog.js').then(m => m.CATALOG) });
+reel = window.__reel = await boot({ film: FILM, fj: FJ, at: 0, preview: true, width: 540, height: 960, catalog: () => import('./kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('./kit/film.js') });
 const host = $('canvases'); host.appendChild(reel.stage.renderer.domElement); host.appendChild(reel.captions.canvas);
 for (const c of [reel.stage.renderer.domElement, reel.captions.canvas]) c.removeAttribute('style');
 await fcOpen;
