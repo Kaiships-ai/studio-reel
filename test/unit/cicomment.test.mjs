@@ -1,0 +1,65 @@
+// The sticky CI comment: what a reader sees for a green run and a red one, and that the upsert edits the one comment instead of adding more.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MARKER, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
+
+const fast = { tier: 'fast', leg: null, files: 210, wall: 41.2, failed: [], slowest: [{ file: 'test/unit/a.test.mjs', secs: 9.1 }, { file: 'test/unit/b.test.mjs', secs: 7 }] };
+const steps = [{ job: 'checks', name: 'Fast unit tests', secs: 43, conclusion: 'success' }, { job: 'checks', name: 'Lint core', secs: 12.4, conclusion: 'success' }];
+const meta = { ok: true, sha: '0123456789abcdef', wall: 112, runUrl: 'https://github.com/o/r/actions/runs/9', steps };
+
+test('a green run: the marker first, the tick, the wall time, the short sha, the slowest files and the step timings in a details block', () => {
+  const md = render([fast], meta);
+  assert.ok(md.startsWith(`${MARKER}\n`), 'the marker is the first line');
+  assert.match(md, /^## ✅ CI green · 1m 52s · `0123456` · \[run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/9\)$/m);
+  assert.doesNotMatch(md, /Failed/);
+  assert.match(md, /\| `a\.test\.mjs` \| 9\.1 \| fast \|\n\| `b\.test\.mjs` \| 7 \| fast \|/);
+  assert.match(md, /<details><summary>Step timings<\/summary>[\s\S]*\| checks \| Lint core \| 12s \|[\s\S]*<\/details>/);
+});
+
+test('a red run names each failed test and the command that reruns its file, and marks the failed step', () => {
+  const red = { ...fast, tier: 'heavy', leg: '2/4', failed: [{ file: 'test/unit/stick-fits.test.mjs', test: 'a hem `pops` | on turn', code: 1 }] };
+  const md = render([fast, red], { ...meta, ok: false, steps: [...steps, { job: 'checks', name: 'Typecheck core/', secs: 5, conclusion: 'failure' }] });
+  assert.match(md, /^## ❌ CI red/m);
+  assert.match(md, /- `test\/unit\/stick-fits\.test\.mjs` \(heavy 2\/4\): `a hem 'pops' \| on turn`\n {2}rerun: `node --test test\/unit\/stick-fits\.test\.mjs`/);
+  assert.match(md, /### Failed steps\n\n- `Typecheck core\/` \(checks\)/);
+  assert.match(md, /\| checks \| Typecheck core\/ ❌ \| 5\.0s \|/);
+});
+
+test('a red run with no report at all says so instead of showing nothing', () => {
+  assert.match(render([], { ...meta, ok: false, steps: [] }), /A job failed before it wrote a report/);
+});
+
+test('the slowest list is the five slowest across every report', () => {
+  const many = { ...fast, slowest: [1, 2, 3, 4, 5].map(n => ({ file: `test/unit/f${n}.test.mjs`, secs: n })) };
+  const heavy = { ...many, tier: 'heavy', slowest: [{ file: 'test/unit/big.test.mjs', secs: 300 }] };
+  const rows = render([many, heavy], meta).split('### Slowest files')[1].split('<details>')[0].split('\n').filter(l => l.startsWith('| `'));
+  assert.equal(rows.length, 5);
+  assert.match(rows[0], /big\.test\.mjs/);
+  assert.doesNotMatch(rows.join(''), /f1\.test/);
+});
+
+test('secs reads like a person: seconds under a minute, minutes and seconds above', () => {
+  assert.deepEqual([4.04, 12.4, 59.6, 60, 112, 605].map(secs), ['4.0s', '12s', '60s', '1m 00s', '1m 52s', '10m 05s']);
+});
+
+const fakeGh = (existing = []) => { const calls = []; return { calls, gh: (args, input) => { calls.push({ args, input }); return args.includes('PATCH') || args.includes('POST') ? '' : existing.join('\n'); } }; };
+
+test('upsert edits the comment that carries the marker, and creates one only when there is none', () => {
+  const had = fakeGh(['77']), r = upsert('body', { repo: 'o/r', pr: '5' }, had.gh);
+  assert.deepEqual(r, { action: 'edited', id: '77' });
+  assert.equal(had.calls.length, 2);
+  assert.match(had.calls[0].args.join(' '), /repos\/o\/r\/issues\/5\/comments.*select\(\.body \| startswith\("<!-- studio-ci-bot -->"\)\)/);
+  assert.deepEqual(had.calls[1].args.slice(0, 4), ['api', '--method', 'PATCH', 'repos/o/r/issues/comments/77']);
+  assert.deepEqual(JSON.parse(had.calls[1].input), { body: 'body' });
+  const none = fakeGh([]);
+  assert.deepEqual(upsert('b', { repo: 'o/r', pr: '5' }, none.gh), { action: 'created' });
+  assert.deepEqual(none.calls[1].args.slice(0, 4), ['api', '--method', 'POST', 'repos/o/r/issues/5/comments']);
+});
+
+test('stepsOf: each step with its seconds, the gate job and the housekeeping steps left out, the wall from the first start to the last end', () => {
+  const job = (name, start, end, st) => ({ name, started_at: `2026-12-07T10:${start}Z`, completed_at: `2026-12-07T10:${end}Z`, steps: st });
+  const st = (name, a, b, conclusion = 'success') => ({ name, started_at: `2026-12-07T10:${a}Z`, completed_at: `2026-12-07T10:${b}Z`, conclusion });
+  const r = stepsOf([job('checks', '00:00', '01:50', [st('Set up job', '00:00', '00:02'), st('Lint', '00:10', '00:40'), st('Quick', '00:40', '00:40')]), job('gate (v2)', '01:50', '01:55', [st('x', '01:50', '01:55')])]);
+  assert.deepEqual(r.steps, [{ job: 'checks', name: 'Lint', secs: 30, conclusion: 'success' }]);
+  assert.equal(r.wall, 110);
+});
