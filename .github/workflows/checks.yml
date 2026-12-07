@@ -22,8 +22,11 @@ on:
         options: ['4', '8', '10']
         default: '8'
 
+# An edit by a bot, or one that leaves the body as it was (a title edit), runs in its own group: it cannot cancel the run that
+# is testing the push (a Greptile body edit did, and the cancelled gate read as red). It still runs in full, never skipped: a
+# skipped `gate (v2)` counts as a pass and would hide a red one. A human body edit shares the push group and reruns the check.
 concurrency:
-  group: checks-${{ github.ref }}${{ github.event_name != 'pull_request' && format('-{0}', github.event_name) || '' }}
+  group: checks-${{ github.ref }}${{ github.event_name != 'pull_request' && format('-{0}', github.event_name) || '' }}${{ (github.event.action == 'edited' && (github.event.sender.type == 'Bot' || !github.event.changes.body)) && '-edit' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

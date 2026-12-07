@@ -29,6 +29,14 @@ test('a PR runs checks.yml only: its `checks` job and `gate (v2)`, on Linux; hea
   assert.match(y, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'a newer push cancels the older PR run');
 });
 
+test('a bot edit or an edit that leaves the body alone runs in its own concurrency group, so it never cancels the push run, and is never skipped', () => {
+  const y = read('checks.yml'), group = y.match(/\n {2}group: (.*)\n/)[1];
+  assert.ok(group.includes("github.event.action == 'edited' && (github.event.sender.type == 'Bot' || !github.event.changes.body)) && '-edit'"), 'the edit group');
+  assert.ok(!group.includes('edited') || group.indexOf("'-edit'") > group.indexOf('github.ref'), 'it extends the push group');
+  assert.doesNotMatch(y, /github\.event\.action != 'edited'/, 'no job is skipped for an edit: a skipped gate (v2) would pass over a red one');
+  assert.doesNotMatch(job(y, 'gate'), /\n {4}if:.*edited/);
+});
+
 test('`checks` runs every fast file and the whole check list, once each, with no pick by diff', () => {
   const checks = job(read('checks.yml'), 'checks');
   assert.equal(checks.match(/node test\/tier\.mjs fast/g).length, 1, 'one fast-tier step');
