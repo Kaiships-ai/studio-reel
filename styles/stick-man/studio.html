@@ -774,7 +774,7 @@ requestAnimationFrame(() => setTimeout(async () => {
 const redrawKept = () => { if (cacher.idle) { cacher.idle = false; cacher.next = 0; requestIdleCallback(cacher); } };
 const await_ = p => p.catch(e => console.warn(e));
 const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 500); return; }
-  if (document.hidden || S.playing || S.dragging || reel.busy() || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
+  if (document.hidden || S.playing || S.dragging || reel.busy() || reel.preparing() || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
   // the frames are drawn straight from the first one, no other draw between: a jump or a place drawn elsewhere (a live draw, a
   // moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again
   if (cacheDirty) { cacher.next = 0; cacheDirty = false; }
@@ -783,7 +783,7 @@ const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 
   if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
   if (!reel.has(f)) { window.__studio.cacheWhy = { f, has: false }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
   if (!reel.exact(f)) { if (cacher.tried === f) { window.__studio.cacheWhy = { f, has: true, exact: false }; cacher.tried = -1; setTimeout(() => requestIdleCallback(cacher), 500); return; }
-    cacher.tried = f; reel.prepare(f).then(() => setTimeout(() => requestIdleCallback(cacher), 0)); return; }
+    cacher.tried = f; reel.prepare(f, true).then(ok => { if (!ok) cacher.tried = -1; setTimeout(() => requestIdleCallback(cacher), ok ? 0 : 300); }); return; }
   cacher.tried = -1;
   if (FC.shown === -1) FC.freeze(reel.stage.renderer.domElement, reel.captions.canvas);
   const t1 = performance.now(); reel.frame(f, { fast: false }); cacher.next = f + 1; if (!FC.complete || !FC.has(f)) FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
