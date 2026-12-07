@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, openSync, readFileSync, readSync, closeSync, sta
 import { basename, dirname, join, relative } from 'node:path';
 
 const ROOT = join(dirname(new URL(import.meta.url).pathname), '..', '..');
-const SIGN = /<!-- kaiships-film-acts:([0-9a-f]{12}) -->/;
+const SIGN = /<!-- kaiships-film:([0-9a-f]{12}) -->/;
 const IMPORT_MAP = {
   three: '/node_modules/three/build/three.module.js',
   'three/addons/': '/node_modules/three/examples/jsm/',
@@ -53,10 +53,13 @@ export function timeline(film) {
   return { fps, last, duration: sec((last + 1) / fps), clips };
 }
 
-export const actsSignature = film => createHash('sha256').update(JSON.stringify(timeline(film))).digest('hex').slice(0, 12);
-
 /** index.html for one film. `dir` is the film folder (for the voice file); `filmRel` its path under the repo root. */
 export function composeIndex(film, { dir, filmRel, name = basename(dir) }) {
+  const html = page(film, { dir, filmRel, name });
+  return html.replace('<!-- kaiships-film: -->', `<!-- kaiships-film:${createHash('sha256').update(html).digest('hex').slice(0, 12)} -->`);
+}
+
+function page(film, { dir, filmRel, name }) {
   const t = timeline(film);
   const clips = t.clips.map(c =>
     `  <div id="${c.id}" class="clip" data-start="${c.start}" data-duration="${c.duration}" data-track-index="2" data-label="${c.label}"></div>`).join('\n');
@@ -65,7 +68,7 @@ export function composeIndex(film, { dir, filmRel, name = basename(dir) }) {
   const audio = voDur ? `\n  <audio id="vo" src="${vo}" data-start="0" data-duration="${voDur}" data-track-index="1"></audio>` : '';
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<!-- kaiships-film-acts:${actsSignature(film)} -->
+<!-- kaiships-film: -->
 <script type="importmap">${JSON.stringify({ imports: IMPORT_MAP })}</script>
 <style>
 @font-face { font-family: 'InterReel'; src: url('/styles/stick-man/fonts/Inter.ttf') format('truetype'); font-weight: 100 900; }
@@ -94,8 +97,9 @@ export function writeProject(dir, root = ROOT) {
   const name = basename(dir), wrote = [];
   const put = (f, text) => { writeFileSync(join(dir, f), text); wrote.push(f); };
   const index = join(dir, 'index.html');
+  const html = composeIndex(film, { dir, filmRel: relative(root, dir), name });
   const have = existsSync(index) ? readFileSync(index, 'utf8').match(SIGN)?.[1] : null;
-  if (have !== actsSignature(film)) put('index.html', composeIndex(film, { dir, filmRel: relative(root, dir), name }));
+  if (have !== html.match(SIGN)[1]) put('index.html', html);
   if (!existsSync(join(dir, 'hyperframes.json'))) put('hyperframes.json', `${JSON.stringify(HF_JSON, null, 2)}\n`);
   if (!existsSync(join(dir, 'meta.json'))) { mkdirSync(dir, { recursive: true }); put('meta.json', `${JSON.stringify({ id: name, name: film.title ?? name })}\n`); }
   return wrote;

@@ -4,8 +4,9 @@
 import { applyFilmChange, sameFilm } from './apply.js';
 
 export async function loadFilm(id) {
-  const j = await (await fetch(`/api/projects/${id}/files/film.json`, { cache: 'no-store' })).json();
-  return JSON.parse(j.content);
+  const url = `/api/projects/${id}/files/film.json`, r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`loadFilm: GET ${url} answered ${r.status}`);
+  return JSON.parse((await r.json()).content);
 }
 
 /** `film`: the object the reel booted with (patched in place). `redraw`: repaint the current frame exactly. `log`: sink for the event record. */

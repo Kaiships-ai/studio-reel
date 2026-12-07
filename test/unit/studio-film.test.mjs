@@ -50,6 +50,16 @@ test('the project is written once, and index.html again only when the act list c
   assert.match(readFileSync(index, 'utf8'), /last: 329 /);
 });
 
+test('a copied film folder gets its own index.html, not the original one', () => {
+  const copy = join(dir, '..', `${dir.split('/').pop()}-copy`);
+  cpSync(dir, copy, { recursive: true });
+  after(() => rmSync(copy, { recursive: true, force: true }));
+  assert.deepEqual(writeProject(copy), ['index.html']);
+  const html = readFileSync(join(copy, 'index.html'), 'utf8');
+  assert.ok(html.includes(`name: ${JSON.stringify(copy.split('/').pop())}`));
+  assert.ok(!html.includes(`name: ${JSON.stringify(dir.split('/').pop())}`));
+});
+
 test('the server lists the film, serves Studio, the preview and film.json', async () => {
   const s = await startServer(dir, { port: 0, build: false });
   after(() => s.close());
