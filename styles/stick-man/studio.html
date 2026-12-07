@@ -245,6 +245,7 @@ const tx = (prefix, id) => has(`${prefix}.${id}`) ? t(`${prefix}.${id}`) : id;
 const FJR = await fetch(`/${FILM}/film.json`, { cache: 'no-cache' }), FJ = await FJR.json();   // revalidated: tools/run/studio.mjs tags it
 const WJ = await (await fetch(`/${FILM}/vo/words.json`)).json();
 const FPS = FJ.acts[0].fps || 30, F1 = FJ.acts.at(-1).frames[1], DUR = (F1 + 1) / FPS;
+const SIZES = ['1080p', '720p', '480p', '360p'];
 const lineNo = s => Number(String(s).replace(/\D/g, ''));
 const WORDS = WJ.map(w => [w.word, w.t0, w.t1, lineNo(w.line)]);
 const LINES = []; for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
@@ -434,8 +435,8 @@ function renderLayer() {
   const R = sel => document.querySelector(sel)?.getBoundingClientRect() || { left: 0 };
   if (S.pop === 'help') { const r = R('[data-a="help"]'); h = `<div class="pop" style="left:${Math.min(r.left - 200, innerWidth - 370)}px"><h4>${t('help.title')}</h4><div class="sub">${t('help.sub')}</div>${[['selectK', 'selectV'], ['saveK', 'saveV'], ['keysK', 'keysV']].map(([k, v]) => [t('help.' + k), t('help.' + v)]).map(x => `<div class="hi"><span class="tm" style="width:62px;color:var(--acc)">${x[0]}</span><div>${x[1]}</div></div>`).join('')}</div>`; }
   if (S.dlg === 'make') h += `<div class="modal"><div class="dlg"><button class="x" data-a="closedlg">✕</button><h3>${t('top.make')}</h3><div class="gh" style="margin-top:0">${t('dlg.quality')}</div>
-   ${[[t('dlg.q0'), t('dlg.q0d')], [t('dlg.q1'), t('toast.soon')], [t('dlg.q2'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}
-   <div class="gh">${t('dlg.part')}</div><div class="grid2">${[[t('dlg.whole'), fmt(DUR)], [t('dlg.thisMoment'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}</div>
+   ${SIZES.map(k => `<button class="opt ${S.mq === k ? 'on' : ''}" data-a="q" data-v="${k}"><b>${t('dlg.q.' + k)}</b><p>${t('dlg.q.' + k + 'd')}</p></button>`).join('')}
+   <div class="gh">${t('dlg.part')}</div><div class="grid2">${[[t('dlg.whole'), fmt(DUR)], [t('dlg.thisMoment'), MOM.length ? fmt(MOM[curM()].t1 - MOM[curM()].t0) : t('toast.soon')]].map((o, i) => `<button class="opt ${(S.wh || 0) === i ? 'on' : ''}" ${i && !MOM.length ? 'disabled style="opacity:.45"' : `data-a="wh" data-v="${i}"`}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}</div>
    <div class="foot"><button class="btn" data-a="closedlg">${t('dlg.close')}</button><button class="btn y" data-a="go">${t('top.make')}</button></div></div></div>`;
   const lp = { hist: 'hist', note: 'note', check: 'check' }[S.pop]; if (lp) h += live.pop(R(`[data-a="${lp}"]`));
   $('layer').innerHTML = h;
@@ -534,9 +535,13 @@ document.addEventListener('input', ev => { const el = ev.target; if (el.id !== '
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
 const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); picsAgain(); }, S };
 PEOPLE.loadKit().then(() => render());
+const SIZE_KEY = 'studio.make.size';
+S.mq = (() => { try { const k = localStorage.getItem(SIZE_KEY); return SIZES.includes(k) ? k : '720p'; } catch { return '720p'; } })();
 async function go() {
+  const m = MOM[curM()], range = S.wh === 1 && m ? [m.f0, m.f1 - 1] : null;
+  try { localStorage.setItem(SIZE_KEY, S.mq); } catch { }
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
-  const r = await fetch('/api/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM }) }).then(r => r.json()).catch(e => ({ error: e.message }));
+  const r = await fetch('/api/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, size: S.mq, range }) }).then(r => r.json()).catch(e => ({ error: e.message }));
   if (r.error) { S.job = { state: 'failed', error: r.error }; render(); return; }
   const poll = async () => { const j = await fetch(`/api/make?id=${encodeURIComponent(r.id)}`).then(r => r.json()).catch(e => ({ state: 'failed', error: e.message }));
     S.job = { ...j, id: r.id }; window.__studio.job = S.job; renderTop(); renderStage(); if (!['done', 'failed'].includes(j.state)) setTimeout(poll, 2000); };
@@ -568,8 +573,10 @@ document.addEventListener('click', ev => {
     case 'fxdel': world({ kind: 'fxDel', act: actAt(fNow()), name: val }, t('tab.Effects')); break;
     case 'fxmove': world({ kind: 'fxMove', act: actAt(fNow()), name: val.split('|')[0], d: +val.split('|')[1] }, t('tab.Effects')); break;
     case 'help': S.pop = S.pop === 'help' ? null : 'help'; renderLayer(); break;
-    case 'make': if (S.job && !['done', 'failed'].includes(S.job.state)) { S.showJob = true; renderStage(); } else { S.dlg = 'make'; renderLayer(); } break;
+    case 'make': if (S.job && !['done', 'failed'].includes(S.job.state)) { S.showJob = true; renderStage(); } else { S.dlg = 'make'; S.wh = 0; renderLayer(); } break;
     case 'closedlg': S.dlg = null; renderLayer(); break;
+    case 'q': S.mq = val; renderLayer(); break;
+    case 'wh': S.wh = +val; renderLayer(); break;
     case 'go': go(); break;
     case 'closeov': S.showJob = false; if (['done', 'failed'].includes(S.job?.state)) S.job = null; render(); break;
     case 'mode-select': S.mode = 'select'; renderTools(); break; case 'mode-camera': S.mode = 'camera'; S.tab = 'Camera'; render(); break;
