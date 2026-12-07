@@ -7,6 +7,7 @@
 //   GET  /api/places                          the worlds and place modules the Place tab offers
 //   POST /api/people { film, ops }           ops [{ act, path: ['people','cast',who,'costume'] | ['things',id] ..., value }] (value null removes), written whole like /api/edit
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
+//   GET|PUT /api/pic?film=<f>&key=<k>        the picture store: films/<f>/.studio/pics/<k>.jpg (404 when missing; PUT takes a jpeg body); key = <sig>-<frame> (engine/picsig.js)
 //   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
 //   GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs
 //   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
@@ -65,7 +66,7 @@ function writePeople({ film, ops }) {
 }
 
 function buildTag(film) {
-  const h = crypto.createHash('sha1'), skip = /(^|\/)(studio\.html|locales|tools\/run|bench|docs|renders|review|refs|status\.json|DECISIONS\.json|LEDGER\.md|film\.json|history|history\.jsonl|lanes|node_modules|\.git)(\/|$)/;
+  const h = crypto.createHash('sha1'), skip = /(^|\/)(studio\.html|locales|tools\/run|bench|docs|renders|review|refs|\.studio|status\.json|DECISIONS\.json|LEDGER\.md|film\.json|history|history\.jsonl|lanes|node_modules|\.git)(\/|$)/;
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const f = path.join(d, e.name), rel = path.relative(ROOT, f);
     if (skip.test(rel) || e.name.endsWith('.md')) continue; if (e.isDirectory()) walk(f); else { const st = fs.statSync(f, { bigint: true }); h.update(`${rel}\0${st.size}\0${st.mtimeNs}\n`); } } };
   for (const d of ['styles/stick-man', 'kit', film]) walk(path.join(ROOT, d));
@@ -85,6 +86,26 @@ function places() {
   const K = path.join(ROOT, 'styles/stick-man/kit'), W = fs.readFileSync(path.join(K, 'templates/worlds.js'), 'utf8');
   const worlds = [...W.matchAll(/^  (\w+): \{ time:/gm)].map(m => m[1]), dir = path.join(K, 'sets/places');
   return { worlds, places: fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => { const id = f.slice(0, -3), m = /export const PLACE = (\{.*\});/.exec(fs.readFileSync(path.join(dir, f), 'utf8')); return { id, name: m ? JSON.parse(m[1]).name : id, place: m ? JSON.parse(m[1]) : {} }; }) };
+}
+// the picture store: the frame-0 still and the moment pictures the page drew exactly, kept by key beside the film (never read by the build tag)
+const PICKEY = /^[0-9a-z]{3,16}-\d{1,6}$/, PICMAX = 2e6;
+const picFile = (film, key) => { if (!live.filmOk(film) || !PICKEY.test(key || '')) throw new Error('bad film or key'); return path.join(ROOT, film, '.studio', 'pics', `${key}.jpg`); };
+function servePic(req, res, f) {
+  if (!fs.existsSync(f)) { res.writeHead(404).end(); return; }
+  const tag = tagOf(fs.statSync(f, { bigint: true })), head = { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-cache', ETag: tag };
+  if (req.headers['if-none-match'] === tag) { res.writeHead(304, head).end(); return; }
+  res.writeHead(200, head); fs.createReadStream(f).pipe(res);
+}
+function putPic(req, res, f) {
+  const o = req.headers.origin;
+  if (!/^image\/jpeg\b/.test(req.headers['content-type'] || '') || (o !== undefined && ![`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`].includes(o))) return json(res, 403, { error: 'PUT needs Content-Type: image/jpeg from the studio page' });
+  const parts = []; let n = 0;
+  req.on('data', d => { n += d.length; if (n <= PICMAX) parts.push(d); });
+  req.on('end', () => { try {
+    const b = Buffer.concat(parts);
+    if (n > PICMAX || b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return json(res, 400, { error: 'not a jpeg, or over 2 MB' });
+    fs.mkdirSync(path.dirname(f), { recursive: true }); const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, b); fs.renameSync(tmp, f); json(res, 200, { bytes: b.length });
+  } catch (e) { json(res, 400, { error: String(e.message || e) }); } });
 }
 let make = null;
 const maker = async () => (make ||= await import('./studiomake.mjs'));
@@ -122,6 +143,7 @@ const server = http.createServer(async (req, res) => {
       const w = fs.watch(path.join(ROOT, film), (ev, name) => { if (name === 'film.json') res.write(`data: ${Date.now()}\n\n`); });
       fs.mkdirSync(path.join(ROOT, film, 'lanes'), { recursive: true }); const wl = fs.watch(path.join(ROOT, film, 'lanes'), () => res.write(`event: lanes\ndata: ${Date.now()}\n\n`)); req.on('close', () => { w.close(); wl.close(); }); return;
     }
+    if (u === '/api/pic' && (req.method === 'GET' || req.method === 'PUT')) { const f = picFile(U.searchParams.get('film'), U.searchParams.get('key')); return req.method === 'PUT' ? putPic(req, res, f) : servePic(req, res, f); }
     if (u === '/api/tag') { const film = U.searchParams.get('film'); filmFile(film); return json(res, 200, { tag: buildTag(film) }); }
     if (u === '/api/edit' && req.method === 'POST') return json(res, 200, writeEdit(await body(req)));
     if (u === '/api/history') return json(res, 200, live.history(ROOT, U.searchParams.get('film')));

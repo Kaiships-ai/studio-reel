@@ -194,14 +194,20 @@ svg{display:block}
 <script>
 // the picture the engine drew of frame 0 the last time this film.json (its ETag) was open, shown at once while the engine
 // loads and builds (the module below); the engine's own canvas replaces it. A film.json changed since has another tag: no picture
+// Two places are asked at once, the first picture wins: the server's picture store (films/<name>/.studio/pics, keyed by a hash of the
+// film's inputs, engine/picsig.js: it survives a fresh browser) and this browser's Cache Storage
 (async () => { try {
   const film = new URLSearchParams(location.search).get('film') || 'films/bulls-allout';
-  const tag = (await fetch(`/${film}/film.json`, { method: 'HEAD', cache: 'no-cache' })).headers.get('ETag');
-  const hit = tag && await (await caches.open('studio-poster')).match(`/${film}/poster?tag=${encodeURIComponent(tag)}`);
-  if (!hit || document.querySelector('#canvases canvas')) return;
-  const img = new Image(); img.id = 'poster'; img.src = URL.createObjectURL(await hit.blob()); await img.decode();
+  const some = p => p.then(b => b || Promise.reject());
+  const fromServer = async () => { const { picKey } = await import('./engine/picsig.js'), fj = await (await fetch(`/${film}/film.json`, { cache: 'no-cache' })).json();
+    const r = await fetch(`/api/pic?film=${encodeURIComponent(film)}&key=${picKey(fj, 0)}`); return r.ok ? { blob: await r.blob(), from: 'server' } : null; };
+  const fromCache = async () => { const tag = (await fetch(`/${film}/film.json`, { method: 'HEAD', cache: 'no-cache' })).headers.get('ETag');
+    const hit = tag && await (await caches.open('studio-poster')).match(`/${film}/poster?tag=${encodeURIComponent(tag)}`); return hit ? { blob: await hit.blob(), from: 'cache', tag } : null; };
+  const got = await Promise.any([some(fromServer()), some(fromCache())]);
   if (document.querySelector('#canvases canvas')) return;
-  document.getElementById('canvases').appendChild(img); window.__poster = { ms: Math.round(performance.now()), tag };
+  const img = new Image(); img.id = 'poster'; img.src = URL.createObjectURL(got.blob); await img.decode();
+  if (document.querySelector('#canvases canvas')) return;
+  document.getElementById('canvases').appendChild(img); window.__poster = { ms: Math.round(performance.now()), tag: got.tag, from: got.from };
 } catch { } })();
 </script>
 <script type="module">
@@ -211,6 +217,7 @@ svg{display:block}
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache } from './engine/framecache.js';
+import { picKey, momentFrame } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
 import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
@@ -246,6 +253,17 @@ const SB = FJ.storyboard?.shots || [];
 const roleOf = p => { const id = String(p).split(':')[0]; return has(`role.${id}`) ? t(`role.${id}`) : (p || ''); };
 const MOM = SB.map((s, i) => { const f0 = s.f0, f1 = i + 1 < SB.length ? SB[i + 1].f0 : F1 + 1;
   return { f0, f1, t0: f0 / FPS, t1: f1 / FPS, t: s.title || s.see, r: roleOf(s.purpose), thumb: null }; });
+// the picture store (tools/run/studio.mjs /api/pic): frame 0 and one picture per moment, kept by key (engine/picsig.js). Asked for before
+// the engine exists: whatever the server has is in the cards at once (the engine draws the missing ones, drawPics below)
+const PICS = [{ f: 0, poster: true }, ...MOM.map((m, i) => ({ f: momentFrame(m.f0, m.f1), m: i }))].map(p => ({ ...p, key: picKey(FJ, p.f), on: false, exact: false }));
+const picUrl = key => `/api/pic?film=${encodeURIComponent(FILM)}&key=${key}`;
+const setThumb = (i, url) => { MOM[i].thumb = url;
+  const sk = document.querySelector(`.mc[data-m="${i}"] .skel`); if (sk) sk.outerHTML = `<img src="${url}" alt="">`;
+  const mo = document.querySelector(`.mo[data-m="${i}"]`); if (mo) { mo.style.background = ''; mo.style.backgroundImage = `url(${url})`; } };
+const thumbsOpen = Promise.all(PICS.map(async p => { try {
+  if (p.poster) { p.on = window.__poster?.from === 'server'; return; }
+  const r = await fetch(picUrl(p.key)); if (!r.ok) return; p.on = p.exact = true; setThumb(p.m, URL.createObjectURL(await r.blob()));
+} catch { } }));
 const ACTS = FJ.acts.map(a => a.frames);
 const actAt = f => Math.max(0, ACTS.findIndex(([a, b]) => f >= a && f <= b));
 // camera keys: one per shot of the hand camera (engine/camedit.js shotsOf), in film order
@@ -462,7 +480,7 @@ async function apply(changes, label) {
   for (const c of changes) { const A = FJ.acts[c.act]; const E = { ...(A.camera.edit || {}) }; if (c.to) E[c.why] = c.to; else delete E[c.why]; if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit; }
   for (const act of new Set(changes.map(c => c.act))) swapCamera(act);
   const k = changes.find(c => keyAt(fNow()).why === c.why && keyAt(fNow()).act === c.act);
-  draw(fNow()); redrawKept();
+  draw(fNow()); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA), rec = { ms, label, at: fNow() }; window.__studio.edits.push(rec);
   S.saving = true; S.toast = { label, path: changes.length === 1 ? `acts[${changes[0].act}].camera.edit["${changes[0].why}"]` : `acts[${[...new Set(changes.map(c => c.act))].join(',')}].camera.edit × ${changes.length}`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
   try { for (const c of changes) { const r = await fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act: c.act, why: c.why, edit: c.to }) }).then(r => r.json()); if (r.error) throw new Error(r.error); rec.saveMs = r.ms; rec.tag = r.tag; }
@@ -487,7 +505,7 @@ async function capEdit(patch, label, from) {
   if ('size' in patch) { if (patch.size === 'M') delete C.size; else C.size = patch.size; }
   if ('place' in patch) { if (patch.place === 'center') delete C.place; else C.place = patch.place; }
   if (patch.text) { const T = { ...(C.text || {}) }; for (const [k, v] of Object.entries(patch.text)) { if (v == null || v === '') delete T[k]; else T[k] = v; } if (Object.keys(T).length) C.text = T; else delete C.text; }
-  reel.captions.set(C); draw(fNow()); redrawKept();
+  reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow() });
   S.saving = true; S.toast = { label, path: 'acts[0].words.captions', ms: t('toast.ms', { ms: fmtMs(ms) }) }; if (!patch.text) render(); else { renderStage(); renderTL(); }
   try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); keepHistory(r.tag); }
@@ -498,7 +516,7 @@ document.addEventListener('input', ev => { const el = ev.target; if (el.id !== '
   el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
 
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
-const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); }, S };
+const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); picsAgain(); }, S };
 PEOPLE.loadKit().then(() => render());
 async function go() {
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
@@ -582,7 +600,7 @@ async function external() {
   const acts = []; N.acts.forEach((A, i) => { if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) { if (A.camera?.edit) FJ.acts[i].camera.edit = A.camera.edit; else delete FJ.acts[i].camera.edit; acts.push(i); } });
   UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
   for (const a of acts) swapCamera(a);
-  draw(fNow()); redrawKept(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
+  draw(fNow()); redrawKept(); picsAgain(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
 }
 if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external(); live.loadCheck(); live.loadHist(); }; es.addEventListener('lanes', () => live.loadLanes()); }
 live.loadCheck(); live.loadLanes();
@@ -613,13 +631,14 @@ render(); if (!FC?.has(0)) { draw(0); keepPoster(); } else draw(fNow());
 requestAnimationFrame(() => setTimeout(async () => {
   if (!abuf) await loadAudio(); window.__studio.audioMs ??= Math.round(performance.now() - T0);
   await reel.buildAll(fNow()); window.__studio.builtMs = Math.round(performance.now() - T0);
+  await thumbsOpen; await drawPics(true); window.__studio.picsMs = Math.round(performance.now() - T0);
   if (!S.playing && S.t === 0 && !S.touched) play();
   requestIdleCallback(filler);
 }));
 // the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows
 // the frame a render has (play.js fill); never while the film plays or the playhead is dragged
 const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestIdleCallback(filler), 400); return; }
-  if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); requestIdleCallback(cacher); return; }
+  if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); drawPics(); requestIdleCallback(cacher); return; }
   requestIdleCallback(filler); };
 // every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
 // the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds
@@ -632,23 +651,43 @@ const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 
   // moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again
   if (cacheDirty) { cacher.next = 0; cacheDirty = false; }
   const f = cacher.next ?? 0; window.__studio.cacheLeft = F1 + 1 - FC.count();
-  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; requestIdleCallback(thumbs); return; }
+  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; drawPics(); return; }
   if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
   if (!reel.has(f) || !reel.exact(f)) { window.__studio.cacheWhy = { f, has: reel.has(f), exact: reel.exact(f) }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
   if (FC.shown === -1) FC.freeze(reel.stage.renderer.domElement, reel.captions.canvas);
   const t1 = performance.now(); reel.frame(f, { fast: false }); cacher.next = f + 1; if (!FC.complete || !FC.has(f)) FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
   // about a quarter of one core: after a frame that took d ms, wait 3 d (and nothing while the tab is hidden), so the studio stays light to use
   setTimeout(() => requestIdleCallback(cacher), 3 * (performance.now() - t1)); };
-// moment pictures: drawn by the engine while nothing plays, one at a time, then the frame under the playhead again
-// (in idle time only: never while the film plays or the playhead is dragged; the picture goes into its card and its timeline block in place))
-const thumbs = () => { const i = MOM.findIndex(m => !m.thumb); if (i < 0) return; cacheDirty = false;
-  const M = MOM[i], f = Math.min(M.f1 - 1, M.f0 + Math.min(60, Math.floor((M.f1 - M.f0) / 2)));
-  if (S.playing || S.dragging || !reel.has(f) || !reel.has(fNow())) { setTimeout(() => requestIdleCallback(thumbs), 1000); return; }
-  const cv = document.createElement('canvas'); cv.width = 92; cv.height = 164;
-  reel.frame(f); cv.getContext('2d').drawImage(reel.stage.renderer.domElement, 0, 0, 92, 164); M.thumb = cv.toDataURL('image/jpeg', 0.8);
-  draw(fNow());
-  const sk = document.querySelector(`.mc[data-m="${i}"] .skel`); if (sk) sk.outerHTML = `<img src="${M.thumb}" alt="">`;
-  const mo = document.querySelector(`.mo[data-m="${i}"]`); if (mo) { mo.style.background = ''; mo.style.backgroundImage = `url(${M.thumb})`; }
-  requestIdleCallback(thumbs, { timeout: 2000 }); };   // started once the fill is done (a jump is cheap then)
+// the pictures the server does not have yet, drawn by the engine as soon as the acts are built (not waiting for an idle: autoplay never
+// gives one), the playhead's act first, one at a time with the page free between. Each is exactly what the canvas shows at that frame:
+// the moment pictures without captions, the frame-0 still with them. One is sent to the server only when the frame was drawn exact
+// (reel.exact); an inexact one is shown now and drawn again once the fill has run. Not while the playhead is dragged or, unless first, the film plays.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const putPic = (p, blob) => fetch(picUrl(p.key), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).then(r => { if (r.ok) p.on = true; }, () => { });
+const jpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+async function drawPics(first) {
+  if (drawPics.busy) { drawPics.again = true; return; } drawPics.busy = true;
+  try { do { drawPics.again = false;
+    const a0 = actAt(fNow()), todo = PICS.filter(p => !p.on && !p.exact).sort((x, y) => (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
+    for (const p of todo) {
+      while (S.dragging || (S.playing && !first)) await sleep(500);
+      if (!reel.has(p.f) || !reel.has(fNow())) continue;
+      const ex = reel.exact(p.f), gl = reel.stage.renderer.domElement, cv = document.createElement('canvas'), x = cv.getContext('2d'), key = p.key;
+      reel.frame(p.f);
+      if (p.poster) { cv.width = gl.width; cv.height = gl.height; x.drawImage(gl, 0, 0); x.drawImage(reel.captions.canvas, 0, 0, cv.width, cv.height); }
+      else { cv.width = 92; cv.height = 164; x.drawImage(gl, 0, 0, 92, 164); }
+      const blob = await jpeg(cv, p.poster ? 0.88 : 0.8);
+      if (key !== p.key) continue;   // the film was edited meanwhile: this one is drawn again from its new key
+      if (!p.poster) setThumb(p.m, URL.createObjectURL(blob));
+      if (ex) { p.exact = true; await putPic(p, blob); }
+      await sleep(0);
+    }
+    if (FC && !FC.complete) cacheDirty = true; draw(fNow());
+  } while (drawPics.again); } finally { drawPics.busy = false; }
+}
+// a camera, place, light or people edit changes the keys of the frames near it: those pictures are drawn again (the new key, a new file)
+const picsAgain = () => { clearTimeout(picsAgain.t); picsAgain.t = setTimeout(() => { let n = 0;
+  for (const p of PICS) { const k = picKey(FJ, p.f); if (k !== p.key) { p.key = k; p.on = p.exact = false; n++; } }
+  if (n) drawPics(); }, 400); };
 </script>
 </body></html>
