@@ -110,7 +110,7 @@ function serveFile(req, res, u) {
 const server = http.createServer(async (req, res) => {
   const U = new URL(req.url, 'http://x'), u = decodeURIComponent(U.pathname);
   try {
-    if (req.method === 'POST') {   // another web page must not be able to write films or start a render: JSON only, and only from the studio's own origin
+    if (req.method === 'POST') {
       const o = req.headers.origin, mine = [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`];
       if (!/^application\/json\b/.test(req.headers['content-type'] || '') || (o !== undefined && !mine.includes(o))) return json(res, 403, { error: 'POST needs Content-Type: application/json from the studio page' });
     }
