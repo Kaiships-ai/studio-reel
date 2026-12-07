@@ -97,7 +97,6 @@ export function tables(text) {
   return out;
 }
 
-/** Drops HTML comments, but not one inside a code span or a fence, and never one that runs over a heading: a `<!--` in a code span must not eat the sections up to a later `-->`. */
 export function stripComments(text) {
   const fence = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n\1[`~]*[ \t]*(?=\n|$)|$)/gm;
   const plain = seg => seg.split(/(?=^#{1,6}[ \t])/m).map(b => b.replace(/(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|<!--[\s\S]*?-->/g, m => m.startsWith('<!--') ? '' : m)).join('');

@@ -45,7 +45,6 @@ export function render(reports, meta) {
 
 export const okOf = (jobs, skip = /^gate/) => { const real = jobs.filter(j => !skip.test(j.name)); return real.length > 0 && real.every(j => j.conclusion === 'success' || j.conclusion === 'skipped'); };
 
-/** The newest finished checks run of the head that was not cancelled: whichever writer runs, it publishes this one, so a stale writer never leaves an old comment. */
 export const newestEligible = runs => runs
   .filter(r => r.status === 'completed' && r.conclusion !== 'cancelled')
   .reduce((best, r) => { const k = x => [Date.parse(x.run_started_at) || 0, +x.id]; const [t, id] = k(r), [bt, bid] = best ? k(best) : [-1, -1]; return t > bt || (t === bt && id > bid) ? r : best; }, null);
@@ -93,7 +92,6 @@ export function noReportJobs(jobs, reports, skip = /^gate/) {
 
 const ghCli = (args, input) => execFileSync('gh', args, { input, encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 26 });
 
-/** Publish the newest eligible run of the sha. `reports(runId)` gives the folder of that run's report files: the triggering run's own, or a download of the newer one. */
 export function publish({ repo, sha, pr }, gh, reports) {
   const runs = JSON.parse(gh(['api', `repos/${repo}/actions/workflows/checks.yml/runs?head_sha=${sha}&event=pull_request&per_page=100`])).workflow_runs ?? [];
   const run = newestEligible(runs);
