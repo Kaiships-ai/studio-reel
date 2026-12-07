@@ -1,4 +1,4 @@
-// tier: heavy (~25 s)
+// tier: heavy (~20 s)
 // The restamp check (hair-stamp.mjs restampCheck, run by fits.mjs --restamp before it rewrites stamps), proven: a row as stored
 // passes, a row whose number was changed is named. Split out of stick-hair-body.test.mjs so each file fits test/tier.mjs's 480 s.
 import test from 'node:test';

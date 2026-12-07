@@ -1,4 +1,4 @@
-// tier: heavy (~10 s)
+// tier: heavy (~9 s)
 // Render by purpose (styles/stick-man/tools/render/): tiers, the segment cache, the render lock and the Mac Pro job.
 import test from 'node:test';
 import assert from 'node:assert/strict';

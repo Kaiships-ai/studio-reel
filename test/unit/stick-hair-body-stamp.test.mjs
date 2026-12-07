@@ -1,4 +1,4 @@
-// tier: heavy (~147 s)
+// tier: heavy (~283 s)
 // The hair rows' stamp (hair-stamp.mjs), proven on a copy of the repo: a style's geometry or a clip's keys move the stamp of their
 // rows only, the limit, the torso's triangles and the verdict code every row, a renamed function or a comment none. Split out of
 // stick-hair-body.test.mjs (which checks every row's stamp against today's) so each file fits test/tier.mjs's 480 s.

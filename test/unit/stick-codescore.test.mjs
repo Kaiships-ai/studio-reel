@@ -1,4 +1,4 @@
-// tier: heavy (~28 s)
+// tier: heavy (~23 s)
 // The stick-man appearance path's codebase scorecard (styles/stick-man/tools/run/codescore.mjs) is no worse at this head than
 // the card recorded in test/golden/codescore.json, and meets the C7 targets: 1 garment list, no HOOKS.costume writer, no file
 // outside engine/ that imports or calls makeStick (or its engine name bareStick), no engine module that exports makeStick, 17

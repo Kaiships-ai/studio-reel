@@ -1,4 +1,4 @@
-// tier: heavy (~110 s)
+// tier: heavy (~97 s)
 // The part contract, generated from the catalog (kit/cast/catalog.js): for every part and every param, each value the
 // param can take at its edges (its default, min and max, each enum value, two swatches), fig.apply on a posed figure gives
 // what a fresh createFigure build of that Look gives after the same pose: the same fingerprint and the same worn shell. Then
