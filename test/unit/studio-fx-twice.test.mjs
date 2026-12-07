@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { applyWorld } from '../../styles/stick-man/studio/world.js';
 
-const F0 = JSON.parse(readFileSync(new URL('../../films/bulls-allout/film.json', import.meta.url)));
+const F0 = JSON.parse(readFileSync(new URL('../fixtures/film-two-acts.json', import.meta.url)));
 
 test('adding the same effect twice on one frame leaves one effect and one fire beat', () => {
   for (const fx of ['dust', 'smoke']) {

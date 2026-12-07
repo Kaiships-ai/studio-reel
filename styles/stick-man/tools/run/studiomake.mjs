@@ -54,8 +54,8 @@ export const cacheDir = name => {
 export const syncArgs = (snap, name) => ['-azc', '--delete', '--exclude', 'take.mp3', '-e', ['ssh', ...SSH_OPTS].join(' '),
   '--rsync-path', `mkdir -p ${PRO.repo}/${cacheDir(name)} && rsync`, `${snap}/`, `${PRO.host}:${PRO.repo}/${cacheDir(name)}/`];
 export const stageCommand = (name, id) => {
-  const sed = `sed -i '' 's#/films/${String(name).replace(/\./g, '\\.')}/#/films/${id}/#g'`, dir = `films/${id}`;
-  return `rm -rf ${dir} && { cp -cRp ${cacheDir(name)} ${dir} 2>/dev/null || { rm -rf ${dir}; cp -Rp ${cacheDir(name)} ${dir}; }; } && ${sed} ${dir}/film.json && find ${dir}/hand -name '*.js' -exec ${sed} {} +`;
+  const sed = `sed -i.sedbak 's#/films/${String(name).replace(/\./g, '\\.')}/#/films/${id}/#g'`, dir = `films/${id}`;
+  return `rm -rf ${dir} && { cp -cRp ${cacheDir(name)} ${dir} 2>/dev/null || { rm -rf ${dir}; cp -Rp ${cacheDir(name)} ${dir}; }; } && ${sed} ${dir}/film.json && find ${dir}/hand -name '*.js' -exec ${sed} {} + && find ${dir} -name '*.sedbak' -delete`;
 };
 const lockSend = async (root, name) => {
   const dir = path.join(root, 'films', '_make', `.send-${name}.lock`);

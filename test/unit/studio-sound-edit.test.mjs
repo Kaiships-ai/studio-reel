@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { soundRows, soundT, attachWord, attachFrame, wordUnder, NAMES } from '../../styles/stick-man/studio/sound.js';
@@ -46,7 +46,7 @@ before(async () => {
 after(() => { srv.kill(); rmSync(path.join(ROOT, srv.film), { recursive: true, force: true }); });
 const get = u => new Promise((ok, no) => http.get({ host: '127.0.0.1', port: PORT, path: u }, res => { const c = []; res.on('data', d => c.push(d)); res.on('end', () => ok({ status: res.statusCode, type: res.headers['content-type'], body: Buffer.concat(c) })); }).on('error', no));
 
-const hasNumpy = process.env.STUDIO_PYTHON || spawnSync('python3', ['-c', 'import numpy']).status === 0 || spawnSync('git', ['-C', ROOT, 'rev-parse', '--git-common-dir']).stdout.toString().includes('.git');
+const hasNumpy = process.env.STUDIO_PYTHON || spawnSync('python3', ['-c', 'import numpy']).status === 0 || ['default', 'full'].some(e => existsSync(path.join(ROOT, '.pixi/envs', e, 'bin/python')));
 test('Preview: the bank sound comes back as a wav, a name outside the bank is refused', { skip: !hasNumpy && 'no python with numpy on this machine' }, async () => {
   const r = await get('/api/sfx?name=ting');
   assert.equal(r.status, 200); assert.equal(r.type, 'audio/wav'); assert.equal(r.body.subarray(0, 4).toString(), 'RIFF');

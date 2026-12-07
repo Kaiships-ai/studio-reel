@@ -5,7 +5,7 @@ import { applyWorld } from '../../styles/stick-man/studio/world.js';
 import { applyEdits } from '../../styles/stick-man/engine/camedit.js';
 import { projUV } from '../../styles/stick-man/engine/camproj.js';
 
-const F0 = JSON.parse(readFileSync(new URL('../../films/bulls-allout/film.json', import.meta.url)));
+const F0 = JSON.parse(readFileSync(new URL('../fixtures/film-two-acts.json', import.meta.url)));
 
 test('an effect added at a frame sits inside that frame\'s shot, whoever is selected', () => {
   const A0 = F0.acts[0], rows = applyEdits(A0.camera.direct, A0.camera.edit), names = Object.keys(A0.people.cast);

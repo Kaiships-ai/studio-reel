@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { diffFilm } from '../../styles/stick-man/engine/dirty.js';
 
-const F = JSON.parse(readFileSync(new URL('../../films/bulls-allout/film.json', import.meta.url)));
+const F = JSON.parse(readFileSync(new URL('../fixtures/film-two-acts.json', import.meta.url)));
 const edit = fn => { const g = structuredClone(F); fn(g); return diffFilm(F, g); };
 const who = Object.keys(F.acts[0].people.cast)[0];
 
