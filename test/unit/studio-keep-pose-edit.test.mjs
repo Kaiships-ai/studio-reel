@@ -110,3 +110,12 @@ for (const [kind, edit] of Object.entries(EDITS)) test(`a ${kind} edit at the pl
   assert.equal(firstDiff(A.scene, B.scene), null, 'the scene graph, lights, materials and cloth geometry');
   assert.equal(firstDiff(bag(A.gl), bag(B.gl)), null, 'every GL uniform, state change and draw (a buffer upload of unchanged data is skipped: the scene graph above holds the geometry)');
 });
+
+test('redrawing the same held frame twice keeps it held', async () => {
+  const o = await open(FILM);
+  await o.reel.prepare(PLAYHEAD); o.reel.frame(PLAYHEAD);
+  assert.ok(o.reel.parked(PLAYHEAD), 'the first draw holds the frame');
+  o.reel.frame(PLAYHEAD, { camera: true });
+  o.reel.frame(PLAYHEAD, { camera: true });
+  assert.ok(o.reel.parked(PLAYHEAD), 'the second redraw of the same frame still holds it');
+});
