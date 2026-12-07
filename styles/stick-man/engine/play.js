@@ -1206,7 +1206,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   //   place, anything else       act k is built again WHOLE beside the live one (double buffer) and swapped in one step
   //   an act not on screen       dropped, built when a frame needs it
   // The old act and every node dropped are disposed. While a sync runs busy() is true: the studio draws nothing and the old frame
-  // stays up. After a rebuild the film is not straight-played any more (fillAt), the next exact frame prepares again.
+  // stays up. After a rebuild the film is not straight-played any more, the next exact frame prepares again.
   // Answers { reload: true } when only a fresh open can show the edit (the film's header, an act's timing, its words or direct camera)
   const norm = a => { const { words, camera, ...r } = a; return structuredClone(r); };
   const top0 = (({ acts: _, ...r }) => structuredClone(r))(FJ || {});

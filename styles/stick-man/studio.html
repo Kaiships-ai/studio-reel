@@ -419,7 +419,6 @@ async function liveSync(acts) {
   if (r.reload) { location.reload(); return r; }
   if (!r.superseded) { draw(fNow()); redrawKept(); picsAgain(); }
   r.ms = Math.round(performance.now() - t0); r.kind = r.built?.length ? 'swap' : r.nodes?.length ? 'nodes' : r.info?.length ? 'inplace' : 'none';
-  if (r.built?.length || r.nodes?.length) requestIdleCallback(filler);
   return r;
 }
 async function adopt(acts) { const N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json(); for (const a of acts) FJ.acts[a] = N.acts[a]; }
