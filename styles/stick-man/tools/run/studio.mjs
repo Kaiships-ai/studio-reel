@@ -15,7 +15,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
 import { applyWorld } from '../../studio/world.js';
-import { splitShot } from '../../engine/camedit.js';
+import { splitShot } from '#engine/camedit.js';
 import { keyLabel, cameraLabel, wordsLabel, peopleLabel, worldLabel } from './studiolabel.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
