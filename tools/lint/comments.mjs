@@ -111,7 +111,8 @@ function reports(root) {
   }
   return { out, problems };
 }
-const liveCheck = (k, root) => k.check == null || (!/^~/.test(String(k.check)) && !pointerProblems([k.check], root).length);
+const checkProblems = (check, root) => { try { return pointerProblems([check], root); } catch (e) { return [`${check} cannot be read: ${e.code || e.message}`]; } };
+const liveCheck = (k, root) => k.check == null || (!/^~/.test(String(k.check)) && !checkProblems(k.check, root).length);
 const sound = (id, r, k, text, root) => r.comments === id && r.by === SICKO && typeof r.session === 'string' && !!r.session && Array.isArray(r.findings) && !r.findings.length
   && typeof k.why === 'string' && !!k.why.trim() && k.why.trim() !== text && liveCheck(k, root);
 const judgedBy = (all, c, root) => {
@@ -165,7 +166,7 @@ export function check(root, base) {
     else if (k.why.trim() === c.text) out.push(`${at}: the keep row's why restates the comment`);
     if (k.check != null) {
       if (/^~/.test(String(k.check))) out.push(`${at}: check ${k.check} must live in this repo`);
-      else out.push(...pointerProblems([k.check], root).map(p => `${at}: check ${p}`));
+      else out.push(...checkProblems(k.check, root).map(p => `${at}: check ${p}`));
     }
   }
   return { id, problems: out };

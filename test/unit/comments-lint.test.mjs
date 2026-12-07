@@ -292,3 +292,16 @@ test('comments: a report whose keep row has a dead check is not sound, so a late
   assert.equal(r.code, 1, 'no valid report covers it');
   assert.match(r.out, /check /);
 });
+
+test('comments: a report whose check points at a folder is not sound and does not stop a later valid report', () => {
+  const d = repo();
+  commit(d, { 'kit/b.mjs': WHY });
+  const [[f, body]] = Object.entries(report(d));
+  const good = JSON.parse(body), dir = { ...good, comments: '0000000000000000', keep: good.keep.map(k => ({ ...k, check: 'kit#missing' })) };
+  commit(d, { [f]: body, '.reviews/comments/0000000000000000.json': JSON.stringify(dir) });
+  assert.equal(lint(d).code, 0, 'the valid report covers the line');
+  commit(d, { [f]: JSON.stringify({ ...good, keep: dir.keep }) });
+  const r = lint(d);
+  assert.equal(r.code, 1, 'no valid report covers it');
+  assert.match(r.out, /check /);
+});
