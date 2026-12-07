@@ -11,7 +11,7 @@
 //   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
 //   GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs
 //   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import os from 'node:os';
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
 import { applyWorld } from '../../studio/world.js';
@@ -107,6 +107,18 @@ function putPic(req, res, f) {
     fs.mkdirSync(path.dirname(f), { recursive: true }); const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, b); fs.renameSync(tmp, f); json(res, 200, { bytes: b.length });
   } catch (e) { json(res, 400, { error: String(e.message || e) }); } });
 }
+const SFXDIR = path.join(os.tmpdir(), 'studio-sfx');
+const pixiPython = () => {
+  const roots = [ROOT], g = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8' }); if (!g.status) roots.push(path.dirname(path.resolve(ROOT, g.stdout.trim())));
+  return [process.env.STUDIO_PYTHON, ...roots.flatMap(r => ['default', 'full'].map(e => path.join(r, '.pixi/envs', e, 'bin/python')))].find(p => p && fs.existsSync(p)) || 'python3';
+};
+async function sfxWav(name) {
+  if (!/^[a-z_]+$/.test(name || '')) throw new Error(`bad sound name ${name}`);
+  const f = path.join(SFXDIR, `${name}.wav`); if (fs.existsSync(f)) return f;
+  fs.mkdirSync(SFXDIR, { recursive: true }); const tmp = `${f}.${process.pid}.tmp`;
+  await new Promise((ok, no) => { const p = spawn(pixiPython(), [path.join(ROOT, 'styles/stick-man/tools/run/sfx_preview.py'), name, tmp], { stdio: ['ignore', 'ignore', 'pipe'] }); let e = ''; p.stderr.on('data', d => e += d); p.on('close', c => c ? no(new Error(e.trim().split('\n').pop() || `sfx_preview exit ${c}`)) : ok()); });
+  fs.renameSync(tmp, f); return f;
+}
 let make = null;
 const maker = async () => (make ||= await import('./studiomake.mjs'));
 const body = req => new Promise((ok, no) => { let s = ''; req.on('data', d => s += d); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } }); });
@@ -157,6 +169,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/world' && req.method === 'POST') return json(res, 200, writeWorld(await body(req)));
     if (u === '/api/places') return json(res, 200, places());
     if (u === '/api/people' && req.method === 'POST') return json(res, 200, writePeople(await body(req)));
+    if (u === '/api/sfx') { const f = await sfxWav(U.searchParams.get('name')); res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'max-age=3600' }); fs.createReadStream(f).pipe(res); return; }
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
     res.on('finish', () => { if (res.statusCode === 404) console.error(`404 ${u}`); });
     serveFile(req, res, u);

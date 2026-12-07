@@ -21,10 +21,13 @@ export function paneWords(S, c) {   // c: { t, WORDS, WJ, LINES, caps, wordAtT, 
   ${c.keep(c.t('words.keepWhat'), c.t('words.goal'))}`;
 }
 
-export function paneSound(S, c) {   // read-only: the cue's name, time, word and strength
+export function paneSound(S, c) {
   const x = c.SOUNDS[S.sel.i]; if (!x) return '';
   return `<div class="gh" style="margin-top:14px">${c.t('snd.title')} <small>${c.fmt(x.t)}</small></div>
-  <div class="prow on"><b data-raw>${esc(c.tx('sound', x.name))}</b></div>
-  <p class="note">${c.t('snd.on', { word: `<b data-raw>${esc(x.on || '–')}</b>`, time: c.fmt(x.t) })}${x.strength != null ? ' · ' + c.t('snd.strength', { n: x.strength }) : ''}</p>
-  <p class="note">${c.t('snd.readonly')}</p>${c.keep(c.t('snd.keepWhat'), c.t('toast.soon'))}`;
+  const chip = (act, v, on, label, raw) => `<button class="ch ${on ? 'on' : ''}" data-a="${act}" data-v="${v}" ${raw ? 'data-raw' : ''}>${label}</button>`, under = (x.strength ?? 0.5) <= 0.4;
+  <div class="chips">${c.NAMES.map(n => chip('s-name', n, n === x.name, esc(c.tx('sound', n)), true)).join('')}</div>
+  <div class="gh">${c.t('snd.putOn')}</div><div class="chips">${x.on ? chip('s-at', 'word', true, c.t('snd.onWord', { word: esc(x.on) }), true) : ''}${chip('s-at', 'cur', !x.on, c.t('snd.atFrame'))}</div>
+  <div class="gh">${c.t('snd.volume')}</div><div class="chips">${chip('s-vol', 'under', under, c.t('snd.vol.under'))}${chip('s-vol', 'equal', !under, c.t('snd.vol.equal'))}</div>
+  <p class="note">${c.t('snd.note')}</p>
+  <div class="chips" style="margin-top:12px"><button class="ch" data-a="s-play">▶ ${c.t('snd.preview')}</button></div>${c.keep(c.t('snd.keepWhat'), c.t('snd.goal'))}`;
 }
