@@ -59,6 +59,8 @@ CHANGELOG.md
 packs/
 # P1 b1a: the rick 0-60 s remix, a hand-directed reel used to measure where the kit falls short (never shipped)
 films/rick-remix/
+# the film studio (HyperFrames Studio vendored + our server and panels): dev only, never in the zip
+studio/
 
 [ship]
 README.md

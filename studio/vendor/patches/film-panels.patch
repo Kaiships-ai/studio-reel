@@ -1,0 +1,229 @@
+diff -ruN a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx	2026-12-08 02:08:28
++++ b/src/App.tsx	2026-12-08 02:08:36
+@@ -62,6 +62,7 @@
+ import { readStudioUrlStateFromWindow, resolveMasterCompositionPath } from "./utils/studioUrlState";
+ import { useActiveComposition } from "./hooks/useActiveComposition";
+ import { requestPreviewReload } from "./player/previewReloading";
++import { ExtraPanels, emitHistoryApplied, useFilmHost } from "./extraPanels/host";
+ const getTimelineSelectionSet = () => usePlayerStore.getState().selectedElementIds;
+ 
+ export interface StudioAppProps {
+@@ -271,6 +272,7 @@
+     onResetKeyframes: () => resetKeyframesRef.current(),
+     onDeleteSelectedKeyframes: () => deleteSelectedKeyframesRef.current(),
+     onAfterUndoRedo: (restore) => {
++      emitHistoryApplied(restore);
+       invalidateGsapCacheRef.current();
+       timelineEditing.restoreLiveLanes(restore);
+     },
+@@ -500,6 +502,23 @@
+     },
+     projectId,
+   );
++  const filmHost = useFilmHost({
++    projectId,
++    readFile: fileManager.readProjectFile,
++    writeFile: fileManager.writeProjectFile,
++    recordEdit: editHistory.recordEdit,
++    reloadPreview,
++    showToast,
++  });
++  const allPanels = useMemo(
++    () => (
++      <>
++        {panels}
++        <ExtraPanels host={filmHost} />
++      </>
++    ),
++    [panels, filmHost],
++  );
+   if (resolving || waitingForServer || !projectId)
+     return <StudioSplash waiting={waitingForServer} />;
+   return (
+@@ -540,7 +559,7 @@
+                 <EditorShell
+                   readOnlyPreview={readOnlyPreview}
+                   readOnlyPreviewReason={readOnlyPreviewReason}
+-                  panels={panels}
++                  panels={allPanels}
+                   timelineToolbar={timelineToolbar}
+                   renderClipContent={renderClipContent}
+                   handleTimelineElementDelete={timelineEditing.handleTimelineElementDelete}
+diff -ruN a/src/components/dock/dockLayout.ts b/src/components/dock/dockLayout.ts
+--- a/src/components/dock/dockLayout.ts	2026-12-08 02:08:28
++++ b/src/components/dock/dockLayout.ts	2026-12-08 02:08:28
+@@ -1,4 +1,5 @@
+ import type { Direction, DockviewApi } from "dockview-react";
++import { panels as filmPanels } from "../../extraPanels/filmPanels";
+ import { DOCK_PANEL_COMPONENT } from "./dockLayoutSchema";
+ import { PANEL_DEFINITIONS, PANEL_IDS, isPanelId, type PanelId } from "./panelRegistry";
+ 
+@@ -84,6 +85,17 @@
+   });
+ }
+ 
++/** Our film tabs get a column of their own, right of HF's inspector: eleven tabs in one group clip. */
++function addFilmColumn(api: DockviewApi, panels: readonly PanelId[], besideId: PanelId | undefined) {
++  const ids = filmPanels.map((p) => p.id as PanelId).filter((id) => panels.includes(id));
++  const [first, ...rest] = ids;
++  if (!first) return undefined;
++  addRegisteredPanel(api, first, { referencePanel: besideId ?? "preview", direction: "right" });
++  for (const id of rest) addRegisteredPanel(api, id, { referencePanel: first, direction: "within" });
++  api.getPanel(first)?.api.setActive();
++  return first;
++}
++
+ function addSideColumn(
+   api: DockviewApi,
+   ids: readonly PanelId[],
+@@ -111,8 +123,10 @@
+   addRegisteredPanel(api, "timeline", { referencePanel: "preview", direction: "below" });
+   const left = addSideColumn(api, DEFAULT_LEFT, panels, "left");
+   const right = addSideColumn(api, DEFAULT_RIGHT, panels, "right");
++  const film = addFilmColumn(api, panels, right);
+   applySideMinimums(api, viewportWidth);
+   if (left) api.getPanel(left)?.group.api.setSize({ width: widths.left });
+   if (right) api.getPanel(right)?.group.api.setSize({ width: widths.right });
++  if (film) api.getPanel(film)?.group.api.setSize({ width: widths.right });
+   api.getPanel("timeline")?.group.api.setSize({ height: DEFAULT_TIMELINE_H });
+ }
+diff -ruN a/src/components/dock/panelRegistry.ts b/src/components/dock/panelRegistry.ts
+--- a/src/components/dock/panelRegistry.ts	2026-12-08 02:08:28
++++ b/src/components/dock/panelRegistry.ts	2026-12-08 02:08:28
+@@ -1,6 +1,7 @@
+ import type { Direction } from "dockview-react";
++import { panels as filmPanels } from "../../extraPanels/filmPanels";
+ 
+-export const PANEL_IDS = [
++const BASE_PANEL_IDS = [
+   "preview",
+   "timeline",
+   "compositions",
+@@ -14,6 +15,10 @@
+   "slideshow",
+   "motionBlur",
+ ] as const;
++export const PANEL_IDS = [
++  ...BASE_PANEL_IDS,
++  ...filmPanels.map((p) => p.id),
++] as unknown as typeof BASE_PANEL_IDS;
+ 
+ export type PanelId = (typeof PANEL_IDS)[number];
+ export type PanelZone = "left" | "center" | "right";
+@@ -27,7 +32,7 @@
+   keepMounted?: true;
+ }
+ 
+-export const PANEL_DEFINITIONS = {
++const BASE_DEFINITIONS = {
+   preview: {
+     title: "Preview",
+     zone: "center",
+@@ -62,7 +67,13 @@
+     zone: "right",
+     reopen: { near: "design", direction: "within" },
+   },
+-} as const satisfies Record<PanelId, PanelDefinition>;
++} as const satisfies Record<(typeof BASE_PANEL_IDS)[number], PanelDefinition>;
++export const PANEL_DEFINITIONS = {
++  ...BASE_DEFINITIONS,
++  ...Object.fromEntries(
++    filmPanels.map((p) => [p.id, { title: p.title, zone: "right", reopen: { near: "design", direction: "within" } }]),
++  ),
++} as typeof BASE_DEFINITIONS;
+ 
+ export function isPanelId(value: unknown): value is PanelId {
+   return typeof value === "string" && (PANEL_IDS as readonly string[]).includes(value);
+diff -ruN a/src/extraPanels/filmPanels.ts b/src/extraPanels/filmPanels.ts
+--- a/src/extraPanels/filmPanels.ts	1970-01-01 08:00:00
++++ b/src/extraPanels/filmPanels.ts	2026-12-08 02:09:05
+@@ -0,0 +1,22 @@
++// Our film panels, loaded at RUNTIME from the film server (studio/film/panels/index.js): a panel edit needs no rebuild.
++// Top-level await: the dock's panel ids must be known before the registry module finishes loading.
++export interface FilmPanel {
++  id: string;
++  title: string;
++  mount: (el: HTMLElement, host: unknown) => void | (() => void);
++}
++
++// A variable, not a literal: the bundler must leave this URL alone (the film server serves it).
++const PANELS_URL = "/film/panels/index.js";
++
++async function load(): Promise<FilmPanel[]> {
++  try {
++    const mod = await import(/* @vite-ignore */ PANELS_URL);
++    return Array.isArray(mod.panels) ? mod.panels : [];
++  } catch (error) {
++    console.error("film panels failed to load", error);
++    return [];
++  }
++}
++
++export const panels: readonly FilmPanel[] = await load();
+diff -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
+--- a/src/extraPanels/host.tsx	1970-01-01 08:00:00
++++ b/src/extraPanels/host.tsx	2026-12-08 02:08:36
+@@ -0,0 +1,62 @@
++// Our film panels in HF's dock. Panels are loaded at runtime (filmPanels.ts); this file is the only seam.
++import { useEffect, useMemo, useRef, type ReactNode } from "react";
++import { Dock } from "../components/dock/Dock";
++import { saveProjectFilesWithHistory, type RecordEditInput } from "../utils/studioFileHistory";
++import { panels as filmPanels, type FilmPanel } from "./filmPanels";
++
++const listeners = new Set<(paths: string[]) => void>();
++/** App.tsx calls this from onAfterUndoRedo: Z / Shift+Z rewrote these files on disk. */
++export function emitHistoryApplied(restore: { paths?: string[] }) {
++  for (const l of listeners) l(restore.paths ?? []);
++}
++
++interface HostDeps {
++  projectId: string | null;
++  readFile: (path: string) => Promise<string>;
++  writeFile: (path: string, content: string, expected?: string) => Promise<void>;
++  recordEdit: (entry: RecordEditInput) => Promise<void>;
++  reloadPreview: () => void;
++  showToast: (message: string, tone?: "error" | "info") => void;
++}
++
++export function useFilmHost(deps: HostDeps) {
++  const ref = useRef(deps);
++  ref.current = deps;
++  return useMemo(
++    () => ({
++      get projectId() { return ref.current.projectId; },
++      readFile: (p: string) => ref.current.readFile(p),
++      /** One undoable edit: read each file, build the new text, PUT it (HF's etag save), recordEdit. */
++      edit: (label: string, files: Record<string, (before: string) => string>, opts: { coalesceKey?: string } = {}) =>
++        saveProjectFilesWithHistory({
++          projectId: ref.current.projectId!, label, files, coalesceKey: opts.coalesceKey,
++          readFile: ref.current.readFile, writeFile: ref.current.writeFile, recordEdit: ref.current.recordEdit,
++        }),
++      reloadPreview: () => ref.current.reloadPreview(),
++      toast: (m: string, tone?: "error" | "info") => ref.current.showToast(m, tone),
++      onFilesRestored(cb: (paths: string[]) => void) { listeners.add(cb); return () => void listeners.delete(cb); },
++    }),
++    [],
++  );
++}
++
++function PanelBody({ def, host }: { def: FilmPanel; host: ReturnType<typeof useFilmHost> }) {
++  const el = useRef<HTMLDivElement>(null);
++  useEffect(() => {
++    const dispose = def.mount(el.current!, host);
++    return () => dispose?.();
++  }, [def, host, host.projectId]);
++  return <div ref={el} className="h-full w-full overflow-auto" />;
++}
++
++export function ExtraPanels({ host }: { host: ReturnType<typeof useFilmHost> }): ReactNode {
++  return (
++    <>
++      {filmPanels.map((def) => (
++        <Dock.Panel key={def.id} id={def.id}>
++          <PanelBody def={def} host={host} />
++        </Dock.Panel>
++      ))}
++    </>
++  );
++}

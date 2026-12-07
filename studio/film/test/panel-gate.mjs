@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// Panel-host gate (a verify journey, needs headless Chrome; the orchestrator runs it, never a builder):
+//   node studio/film/test/panel-gate.mjs --port 5196
+// Starts the film server on a COPY of the bull film (films/panel-gate-<pid>, removed at the end), registers a test panel with ?panelgate=1, then checks the host.edit
+// contract on disk: write acts[0].light.light.power, Z undoes it, Shift+Z redoes it. Exit 0 = pass.
+import { cpSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { startServer } from '../server.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const args = process.argv.slice(2);
+const port = args.includes('--port') ? +args[args.indexOf('--port') + 1] : 5196;
+const copy = join(ROOT, 'films', `panel-gate-${process.pid}`); // inside films/ (git-ignored): the composition imports /films/<name>/
+cpSync(join(ROOT, 'films/bulls-allout'), copy, { recursive: true });
+const filmJson = join(copy, 'film.json'), power = () => JSON.parse(readFileSync(filmJson, 'utf8')).acts[0].light.light.power;
+
+const TEST_PANEL = `export const panels = [{ id: 'gate', title: 'Gate', mount(el, host) {
+  el.innerHTML = '<input id="g-power" type="number" step="0.1"><button id="g-set">set</button><button id="g-bump">bump</button>';
+  const q = s => el.querySelector(s);
+  const load = async () => { q('#g-power').value = JSON.parse(await host.readFile('film.json')).acts[0].light.light.power; };
+  const set = fn => host.edit('Gate: light power', { 'film.json': before => { const f = JSON.parse(before); f.acts[0].light.light.power = fn(f.acts[0].light.light.power); return JSON.stringify(f); } }).then(load);
+  q('#g-set').onclick = () => set(() => 3);
+  q('#g-bump').onclick = () => set(v => Math.round((v + 0.5) * 100) / 100);
+  const off = host.onFilesRestored(paths => { if (paths.includes('film.json')) load(); });
+  load();
+  return () => off();
+} }];`;
+
+const checks = [], check = (name, ok, got) => { checks.push({ name, ok, got }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ` (got ${JSON.stringify(got)})`}`); };
+const s = await startServer(copy, { port, build: true });
+const b = await chromium.launch({ channel: 'chrome', headless: true });
+try {
+  const pg = await (await b.newContext({ viewport: { width: 1800, height: 1000 } })).newPage();
+  const errors = [];
+  pg.on('pageerror', e => errors.push(String(e).slice(0, 200)));
+  await pg.route(/posthog/, r => r.abort());
+  // The test panel replaces the (empty) product list for this page only.
+  await pg.route('**/film/panels/index.js', r => r.fulfill({ contentType: 'text/javascript', body: TEST_PANEL }));
+  await pg.goto(s.url);
+  await pg.waitForSelector('.hf-dock-tab-label', { timeout: 60000 });
+  const tab = pg.locator('.hf-dock-tab-label', { hasText: 'Gate' });
+  check('the Gate tab is in the dock', await tab.count() === 1, await tab.count());
+  await tab.first().click({ timeout: 5000 }).then(() => check('the Gate tab is clickable (own column, not clipped)', true), e => check('the Gate tab is clickable (own column, not clipped)', false, String(e).slice(0, 120)));
+  await pg.waitForSelector('#g-power', { timeout: 10000 });
+  const start = power();
+  check('the panel reads film.json through the host', Number(await pg.inputValue('#g-power')) === start, await pg.inputValue('#g-power'));
+  await pg.click('#g-set'); await pg.waitForTimeout(1500);
+  check('edit writes film.json on disk (3)', power() === 3, power());
+  await pg.click('#g-bump'); await pg.waitForTimeout(1500);
+  check('second edit (3.5)', power() === 3.5, power());
+  await pg.mouse.click(900, 500); // focus off the inputs
+  await pg.keyboard.press('Meta+z'); await pg.waitForTimeout(2000);
+  check('Z undoes the last edit on disk (3)', power() === 3, power());
+  check('the panel redraws after Z', Number(await pg.inputValue('#g-power')) === 3, await pg.inputValue('#g-power'));
+  await pg.keyboard.press('Meta+z'); await pg.waitForTimeout(2000);
+  check('Z again restores the start value', power() === start, power());
+  await pg.keyboard.press('Meta+Shift+z'); await pg.waitForTimeout(2000);
+  check('Shift+Z redoes (3)', power() === 3, power());
+  check('no page errors', errors.length === 0, errors);
+} catch (e) { check('gate ran to the end', false, String(e).slice(0, 300)); }
+finally { await b.close(); s.close(); rmSync(copy, { recursive: true, force: true }); }
+process.exit(checks.every(c => c.ok) ? 0 : 1);

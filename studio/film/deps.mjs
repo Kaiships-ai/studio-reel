@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const studio = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-export function ensureDeps() {
-  if (existsSync(join(studio, 'node_modules/@hyperframes/studio-server/package.json'))) return;
-  const r = spawnSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: studio, stdio: ['ignore', 'ignore', 'inherit'] });
+/** `dev`: also the build tools (vite, react, tailwind); the server alone needs only the runtime deps. */
+export function ensureDeps({ dev = false } = {}) {
+  const have = dev ? 'node_modules/vite/package.json' : 'node_modules/@hyperframes/studio-server/package.json';
+  if (existsSync(join(studio, have))) return;
+  const r = spawnSync('npm', ['ci', ...(dev ? [] : ['--omit=dev']), '--no-audit', '--no-fund', '--loglevel=error'], { cwd: studio, stdio: ['ignore', 'ignore', 'inherit'] });
   if (r.status !== 0) process.exit(r.status ?? 1);
 }

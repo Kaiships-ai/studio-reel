@@ -8,10 +8,44 @@
     "vendor/hyperframes/core",
     "vendor/hyperframes/lint",
     "vendor/hyperframes/parsers",
+    "vendor/hyperframes/player",
+    "vendor/hyperframes/sdk",
+    "vendor/hyperframes/shader-transitions",
     "vendor/hyperframes/share",
     "vendor/hyperframes/studio-server"
   ],
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.7.0",
+    "@codemirror/autocomplete": "^6.20.1",
+    "@codemirror/commands": "^6.10.3",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.9",
+    "@codemirror/lang-javascript": "^6.2.2",
+    "@codemirror/lang-markdown": "^6.3.4",
+    "@codemirror/language": "^6.12.2",
+    "@codemirror/search": "^6.6.0",
+    "@codemirror/state": "^6.6.0",
+    "@codemirror/view": "6.40.0",
+    "@lezer/highlight": "^1.2.3",
+    "@mcp-b/global": "^6.1.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@tanstack/react-virtual": "^3.14.13",
+    "acorn": "^8.17.0",
+    "cn": "0.2.4",
+    "dockview-react": "8.3.1",
+    "gsap": "^3.13.0",
+    "mediabunny": "^1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "4.7.0",
+    "tailwindcss": "4.3.5",
+    "vite": "6.4.6"
   }
 }

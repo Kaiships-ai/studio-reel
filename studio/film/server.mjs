@@ -11,13 +11,14 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { writeProject } from './compose.mjs';
+import { buildStudio, DIST as STUDIO_DIST, isBuilt } from './build.mjs';
 import { ensureDeps } from './deps.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
 const require = createRequire(join(ROOT, 'studio/package.json'));
 const VENDOR = join(ROOT, 'studio/vendor/hyperframes');
-const STUDIO_DIST = join(VENDOR, 'studio/dist');
+const PANELS = join(HERE, 'panels');
 const RUNTIME = join(VENDOR, 'core/dist/hyperframe.runtime.iife.js');
 const REEL_ROOTS = ['styles', 'node_modules', 'kit', 'core', 'films'];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css',
@@ -98,17 +99,24 @@ function sendFile(res, file, headers = {}) {
  * project's absolute URLs with /api/projects/<id>/preview: strip it for these folders. */
 function staticRoute(path, id) {
   const u = path.replace(new RegExp(`^/api/projects/${id}/preview(?=/)`), '');
+  if (u.startsWith('/film/panels/')) {
+    const panel = normalize(join(PANELS, u.slice('/film/panels/'.length)));
+    return inside(PANELS, panel) ? panel : null;
+  }
   const first = u.split('/')[1];
   if (!REEL_ROOTS.includes(first) && !u.startsWith('/studio/film/')) return null;
   const file = normalize(join(ROOT, u));
   return inside(ROOT, file) ? file : null;
 }
 
-export async function startServer(dir, { port = 5180, host = '127.0.0.1' } = {}) {
-  ensureDeps();
+/** `build: false` (unit tests): serve whatever studio/dist holds, never build. */
+export async function startServer(dir, { port = 5180, host = '127.0.0.1', build = true } = {}) {
+  if (build) ensureDeps({ dev: !isBuilt() });
+  else ensureDeps();
+  if (build && !isBuilt()) { console.error('building the studio app (the patch, vendored source or build script changed)...'); await buildStudio(); }
   writeProject(dir);
   const { app, watcher, id } = await buildApp(dir);
-  const shell = readFileSync(join(STUDIO_DIST, 'index.html'), 'utf8')
+  const shell = (existsSync(join(STUDIO_DIST, 'index.html')) ? readFileSync(join(STUDIO_DIST, 'index.html'), 'utf8') : '<html><head><title>HyperFrames Studio (not built)</title></head></html>')
     .replace('<head>', '<head><script>try{localStorage.setItem("hyperframes-studio:telemetryDisabled","1")}catch(e){}</script>');
   const server = http.createServer(async (req, res) => {
     try {

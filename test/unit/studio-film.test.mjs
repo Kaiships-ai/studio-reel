@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { cpSync } from 'node:fs';
 import { composeIndex, timeline, wavSeconds, writeProject } from '../../studio/film/compose.mjs';
 import { startServer } from '../../studio/film/server.mjs';
 
@@ -49,7 +51,7 @@ test('the project is written once, and index.html again only when the act list c
 });
 
 test('the server lists the film, serves Studio, the preview and film.json', async () => {
-  const s = await startServer(dir, { port: 0 });
+  const s = await startServer(dir, { port: 0, build: false });
   after(() => s.close());
   const base = s.url.split('#')[0], name = s.url.split('#project/')[1];
   const get = async p => { const r = await fetch(base + p.slice(1)); return { status: r.status, text: await r.text() }; };
@@ -62,7 +64,20 @@ test('the server lists the film, serves Studio, the preview and film.json', asyn
   assert.equal((await get('/styles/stick-man/engine/play.js')).status, 200);
   assert.equal((await get(`/api/projects/${name}/preview/styles/stick-man/engine/play.js`)).status, 200, 'the preview prefix is stripped for the reel folders');
   assert.equal((await get('/studio/film/composition.js')).status, 200);
+  assert.match((await get('/film/panels/index.js')).text, /export const panels = \[\]/, 'the panel list is served at runtime');
+  assert.equal((await get('/film/panels/../server.mjs')).status, 404);
   assert.equal((await get(`/api/projects/${name}/thumbnail/index.html`)).status, 404, 'thumbnails are off');
   assert.equal((await get('/films/../package.json')).status, 404);
   assert.match((await get(`/api/projects/${name}/files/film.json`)).text, /"title\\":\\"T/);
+});
+
+test('film-panels.patch applies to the vendored studio source, and the studio dependencies match what the vendored package pins', () => {
+  const studio = join(process.cwd(), 'studio'), tmp = mkdtempSync(join(tmpdir(), 'studio-patch-'));
+  after(() => rmSync(tmp, { recursive: true, force: true }));
+  cpSync(join(studio, 'vendor/hyperframes/studio/src'), join(tmp, 'src'), { recursive: true });
+  const r = spawnSync('patch', ['-p1', '--dry-run', '-i', join(studio, 'vendor/patches/film-panels.patch')], { cwd: tmp, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const pinned = JSON.parse(readFileSync(join(studio, 'vendor/hyperframes/studio/package.json'), 'utf8')).dependencies;
+  const ours = JSON.parse(readFileSync(join(studio, 'package.json'), 'utf8')).dependencies;
+  for (const [name, range] of Object.entries(pinned)) if (!name.startsWith('@hyperframes/')) assert.equal(ours[name], range, `${name} in studio/package.json`);
 });

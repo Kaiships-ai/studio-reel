@@ -29,3 +29,21 @@ node studio/vendor/fetch.mjs 0.10.16           # download, unpack, print the new
 ```
 
 Paste the new sha256 values and version above, then run `node --test test/unit/studio-film.test.mjs`.
+
+## Film panels patch (our tabs in HF's dock)
+
+`studio/vendor/patches/film-panels.patch` applies to a COPY of `studio/src` at build time (`studio/film/build.mjs`; the vendored
+folders stay byte-identical). One line per file:
+
+| File (in studio/src) | What it changes and why |
+|---|---|
+| `extraPanels/filmPanels.ts` (new) | Loads the panel list at runtime, `import('/film/panels/index.js')`, served by our server from `studio/film/panels/`. A panel edit needs no rebuild. |
+| `extraPanels/host.tsx` (new) | The one seam: the `host` object each panel gets (`readFile`, `edit` = HF's etag save + `recordEdit`, `onFilesRestored`, `reloadPreview`, `toast`) and the dock `<Panel>` for each tab. |
+| `App.tsx` | Builds the host from HF's file manager and edit history, renders our panels next to HF's, and tells panels when Z / Shift+Z rewrote files (`onAfterUndoRedo`). |
+| `components/dock/panelRegistry.ts` | HF's panel id list is closed; our ids are appended so the dock accepts them. |
+| `components/dock/dockLayout.ts` | Our tabs get their own column right of HF's inspector (eleven tabs in HF's right group clip). |
+
+Panel API (plain JS in `studio/film/panels/index.js`): `export const panels = [{ id, title, mount(el, host) { ...; return dispose } }]`.
+Write `film.json` only through `host.edit(label, { 'film.json': before => after })`; panels never PUT directly.
+Upgrade: `node studio/vendor/fetch.mjs <version>`, then `node --test test/unit/studio-film.test.mjs` (the patch must still apply);
+fix hunks if not, then run `node studio/film/test/panel-gate.mjs --port 5196`. The patch was written against 0.10.15.

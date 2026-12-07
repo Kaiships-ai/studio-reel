@@ -99,3 +99,7 @@ dist/
 
 # vendored HyperFrames ships its built dist/ (unedited, see studio/vendor/hyperframes/README.md)
 !/studio/vendor/hyperframes/*/dist/
+
+# film studio: built app and its scratch copy
+/studio/dist/
+/studio/.build/
