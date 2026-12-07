@@ -76,16 +76,6 @@ export function requiredFor(repo, base, call = gh) {
   return { required: [], from: `none (${base} requires nothing: every check that runs counts)` };
 }
 
-export function guardFixes(log) {
-  return [...new Set([...log.replace(/\r/g, '').matchAll(/✗ (test\/unit\/\S+) read outside its guards in test\/heavy\.json: [^\n]*?(Fix: [^\n]*)/g)].map(m => `${m[1]}: ${m[2]}`))];
-}
-
-function logOf(repo, id, bin = process.env.CIWAIT_GH) {
-  const [cmd, pre] = bin ? [process.execPath, [bin]] : ['gh', []];
-  const r = spawnSync(cmd, [...pre, 'api', `repos/${repo}/actions/jobs/${id}/logs`], { encoding: 'utf8', timeout: CALL_MS, maxBuffer: 1 << 26 });
-  return r.status === 0 ? r.stdout : '';
-}
-
 export function remoteSha(repo, branch, bin = process.env.CIWAIT_GIT) {
   const [cmd, pre] = bin ? [process.execPath, [bin]] : ['git', []];
   const r = spawnSync(cmd, [...pre, 'ls-remote', `https://github.com/${repo}.git`, `refs/heads/${branch}`], { encoding: 'utf8', timeout: CALL_MS });
@@ -144,10 +134,6 @@ async function main() {
       errors = 0; touch();
       const v = stale(snap.pr.headRefOid, want) ? { stop: null, why: `PR head is ${snap.pr.headRefOid.slice(0, 8)}, pushed ${want.slice(0, 8)}: waiting for GitHub to show it` }
         : judge(snap, required.required, { now: Date.now(), since, graceMs });
-      if (v.stop === 'RED') {
-        const fixes = [...checksOf(snap)].filter(([name, c]) => c.state === 'fail' && /^heavy/.test(name) && c.id).flatMap(([, c]) => guardFixes(logOf(o.repo, c.id)));
-        if (fixes.length) v.why += `\n${fixes.join('\n')}`;
-      }
       if (v.stop) stop(v.stop, v.why, { sha, required_from: required.from });
       if (v.why !== said) console.error(`${new Date().toISOString().slice(11, 19)} ${v.why}`), said = v.why;
       if (Date.now() >= deadline) stop('TIMEOUT', `${o.timeout} min and still ${v.why}`, { sha, required_from: required.from });

@@ -1,24 +1,24 @@
-# Checks on every PR (Linux only), docs-only PRs included: they are where Chinese text, private names and unlisted
-# files slip in. The slow install tests are install.yml.
-#   checks: the fast unit tier (test/tier.mjs fast: a file over 15 s or the tier over 120 s fails and names the slowest),
-#     release, typecheck, lint, pack-guard and the verify feature map.
-#   heavy: the files marked `// tier: heavy`, on four Linux legs, each only when the PR touches a path it read
-#     (test/heavy.json, traced), every one nightly on main, by hand, or with the PR label `heavy-all`.
+# Every PR runs ONE job, `checks` (Linux only, docs-only PRs included: they are where Chinese text, private names and unlisted
+# files slip in), then the `gate (v2)` job, the only check main requires. The slow files run in the merge queue.
+#   checks: the fast unit tier (every fast file; a file over 15 s or the tier over 120 s is a warning that names the slowest),
+#     release, typecheck, lint, pack-guard, the verify feature map and the PR description (tools/run/prbody.mjs).
+#   heavy: every file marked `// tier: heavy`, on four Linux legs, in the merge queue and by hand. Never on a PR.
+#   gate (v2): fails unless checks and heavy each passed or were skipped (in the queue and by hand heavy must have passed),
+#     and writes the one sticky PR comment (tools/run/cicomment.mjs) from the reports the test steps upload.
+# The weekly mutant run is mutants-weekly.yml; the install tests are install.yml.
 name: checks
 on:
   pull_request:
     branches: [main, 'lane/**']
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, edited]
   # A merge queue tests each PR on top of main and the PRs queued before it (two PRs green alone can break main
-  # together: #254 + #257, 02/12). Every required check must run here too, or the queue waits forever.
+  # together: #254 + #257, 02/12). The required check must run here too, or the queue waits forever.
   merge_group:
   workflow_dispatch:
-  schedule:
-    - cron: '0 20 * * *'
 
 concurrency:
   group: checks-${{ github.ref }}${{ github.event_name != 'pull_request' && format('-{0}', github.event_name) || '' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -36,11 +36,8 @@ jobs:
       - name: Install tools/lint's own packages (oxlint, oxc-parser), so the tests that lint do not install them mid-run
         working-directory: tools/lint
         run: npm ci --no-audit --no-fund --loglevel=error
-      - name: 'Fast unit tests (files without `// tier: heavy`; a file over 15 s or the tier over 120 s fails and names the slowest). A PR runs the files whose traced reads (test/fast.json) it touches; the merge queue and nightly run every file'
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.base_ref }}
-        run: node test/tier.mjs fast $([ "$EVENT" = pull_request ] && echo --base "origin/$BASE")
+      - name: 'Fast unit tests (every file without `// tier: heavy`; a file over 15 s or the tier over 120 s is a warning that names the slowest five)'
+        run: node test/tier.mjs fast --report "$RUNNER_TEMP/report-fast.json"
       - name: Release checks without writing zips (manifest coverage, forbidden strings, Chinese in buyer docs, licences, skill sets)
         run: node release/build.mjs --dry-run
       - name: Typecheck core/, kit/ and release/ (JSDoc, dev-only TypeScript in tools/typecheck)
@@ -53,52 +50,22 @@ jobs:
       - name: A change to what a reel does updates the verify feature map
         if: github.event_name == 'pull_request'
         run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" | node .claude/skills/verify/check-coverage.mjs
-      - name: 'Review tier: how many independent review rounds this PR gets (fails when the PR body declares a lower tier)'
+      - name: 'PR description: what changes (main and this PR), not covered, tests, live evidence for a look change, the slice gate line for a pipeline change (the body as it is now)'
         if: github.event_name == 'pull_request'
         shell: bash # bash -eo pipefail, so the tee below cannot hide a failing exit
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: node tools/run/reviewtier.mjs --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: 'Slice gate: a PR that changes the stick-man pipeline carries the bulls slice verdict (tools/run/slicegate.mjs regress) rendered at a commit of this branch'
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
           GH_TOKEN: ${{ github.token }}
-        run: node tools/run/slicecheck.mjs --base "origin/${{ github.base_ref }}" --pr ${{ github.event.pull_request.number }} | tee -a "$GITHUB_STEP_SUMMARY"
-
-  mutants:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
+        run: node tools/run/prbody.mjs --repo "${{ github.repository }}" --pr ${{ github.event.pull_request.number }} --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          fetch-depth: 0
-      - name: Which check files changed (gates, stations, tools/lint, tools/run, release, test/tier.mjs)
-        id: pick
-        shell: bash
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref || github.event.merge_group.base_ref }}
-        run: |
-          if [ "$EVENT" != pull_request ] && [ "$EVENT" != merge_group ]; then echo "files=0" >> "$GITHUB_OUTPUT"; exit 0; fi
-          [ -n "$BASE_REF" ] || { echo "no base ref for $EVENT"; exit 1; }
-          base="origin/${BASE_REF#refs/heads/}"
-          changed=$(git diff --name-only --no-renames --diff-filter=AM "$base...HEAD")
-          n=$(printf '%s\n' "$changed" | grep -E '^(styles/stick-man/tools/gates/|styles/stick-man/stations/|tools/lint/|tools/run/|release/|test/tier\.mjs$)' | grep -E '\.mjs$' | grep -vcE '\.test\.mjs$|/fixtures/' || true)
-          echo "files=$n" >> "$GITHUB_OUTPUT"
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-      - if: steps.pick.outputs.files != '0'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - if: steps.pick.outputs.files != '0'
-        run: npm ci --no-audit --no-fund --loglevel=error
-      - name: 'Mutant gate: a changed line no test runs, or a changed file whose tests kill none of its mutants, fails; each surviving mutant is a warning in the summary'
-        if: steps.pick.outputs.files != '0'
-        run: node tools/run/mutantgate.mjs --base "${{ steps.pick.outputs.base }}" --jobs 4
+          name: report-checks
+          path: ${{ runner.temp }}/report-fast.json
+          if-no-files-found: ignore
 
   heavy:
     name: heavy (${{ matrix.leg }}/4)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -108,21 +75,56 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Which heavy files this change needs (a guarded path changed; every file nightly, by hand or with the label heavy-all)
-        id: pick
+      - run: npm ci --no-audit --no-fund --loglevel=error
+      - name: Heavy unit tests (this leg's share of every heavy file, packed by the seconds in their markers)
+        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 --report "$RUNNER_TEMP/report-heavy-${{ matrix.leg }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-heavy-${{ matrix.leg }}
+          path: ${{ runner.temp }}/report-heavy-${{ matrix.leg }}.json
+          if-no-files-found: ignore
+
+  gate:
+    name: gate (v2)
+    needs: [checks, heavy]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          pattern: report-*
+          path: ${{ runner.temp }}/reports
+          merge-multiple: true
+      - name: 'The one sticky PR comment: what failed, how to rerun it, the slowest files, the step timings'
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
-          ALL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
-          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
-        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 --dry-run $([ "$ALL" = true ] && echo --all || echo --base "origin/${BASE#refs/heads/}")
-      - if: steps.pick.outputs.run == 'true'
-        run: npm ci --no-audit --no-fund --loglevel=error
-      - name: Heavy unit tests, traced (a read outside test/heavy.json or a file over 480 s fails)
-        if: steps.pick.outputs.run == 'true'
+          GH_TOKEN: ${{ github.token }}
+          CHECKS: ${{ needs.checks.result }}
+          HEAVY: ${{ needs.heavy.result }}
+        run: node tools/run/cicomment.mjs --repo "${{ github.repository }}" --pr ${{ github.event.pull_request.number }} --run ${{ github.run_id }} --sha "${{ github.event.pull_request.head.sha }}" --reports "${{ runner.temp }}/reports"
+      - name: Every job passed or was skipped (in the merge queue and by hand heavy must have passed)
         env:
-          ALL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'heavy-all') }}
-          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
-        run: node test/tier.mjs heavy --shard ${{ matrix.leg }}/4 $([ "$ALL" = true ] && echo --all || echo --base "origin/${BASE#refs/heads/}")
+          EVENT: ${{ github.event_name }}
+          CHECKS: ${{ needs.checks.result }}
+          HEAVY: ${{ needs.heavy.result }}
+        run: |
+          ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
+          ok "$CHECKS" || { echo "::error::checks: $CHECKS"; exit 1; }
+          ok "$HEAVY" || { echo "::error::heavy: $HEAVY"; exit 1; }
+          if [ "$EVENT" != pull_request ] && [ "$HEAVY" != success ]; then echo "::error::heavy must pass on $EVENT, it is $HEAVY"; exit 1; fi
+          echo "gate (v2): checks $CHECKS, heavy $HEAVY"

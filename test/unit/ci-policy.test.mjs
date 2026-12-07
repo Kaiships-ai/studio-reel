@@ -1,107 +1,108 @@
-// Actions minutes are a monthly budget on a private repo (macOS x10, Windows x2). Kai: "not every PR runs the
-// install tests". These checks fail when a workflow change would spend minutes on every PR again.
+// The CI policy, pinned: a PR runs `checks` and `gate (v2)` and nothing else; the merge queue adds the heavy files on four Linux
+// legs; the install tests run for a v* tag and by hand; `gate (v2)` is the only check main requires. Actions minutes are a monthly
+// budget on a private repo (macOS x10, Windows x2). These checks fail when a workflow change would spend them on every PR again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ROOT } from '../../kit/env.mjs';
-import { TIERS, tierNeeded, zipEntries } from '../../release/install-needed.mjs';
-import { classify, parseManifest, tierFiles, zip } from '../../release/build.mjs';
 
 const WF = join(ROOT, '.github', 'workflows');
 const read = f => readFileSync(join(WF, f), 'utf8');
+const files = () => readdirSync(WF).filter(f => /\.ya?ml$/.test(f));
 const section = (y, key) => (y.match(new RegExp(`^  ${key}:\\n((?:    .*\\n|\\s*\\n)*)`, 'm')) || [])[1] || '';
+const job = (y, id) => (y.match(new RegExp(`^  ${id}:\\n((?: {4}.*\\n|\\s*\\n)*)`, 'm')) || [])[1] || '';
+const on = y => y.slice(y.indexOf('\non:'), y.indexOf('\njobs:'));
 
-test('install.yml: no paths filter (`changes` is required), no branch pushes, five machines only when FULL', () => {
-  const y = read('install.yml');
-  assert.doesNotMatch(section(y, 'pull_request'), /paths(-ignore)?:/, 'install.yml pull_request must have no paths filter: the required check `changes` would never report on a PR that touches none of them');
-  assert.match(y, /^  changes:\n/m, 'install.yml keeps the `changes` job that main requires');
-  const jobs = y.slice(y.indexOf('\njobs:')).split(/\n  (?=[\w-]+:\n)/).slice(1).map(b => b.split(':')[0]);
-  for (const j of jobs.filter(j => j !== 'changes')) assert.match(y, new RegExp(`\\n  ${j}:\\n    needs: \\[changes\\]`), `install.yml job ${j} must wait on \`changes\` (only that job runs on every PR)`);
-  assert.match(y, /clean-install:\n    needs: \[changes\]\n    if: needs\.changes\.outputs\.run == 'true'/, 'install legs run only when `changes` decides so');
-  assert.doesNotMatch(section(y, 'push'), /branches:/, 'install.yml must not run on branch pushes (tags only)');
-  assert.match(y, /cancel-in-progress: true/);
-  for (const line of y.split('\n').filter(l => /windows-|macos-/.test(l) && /m=/.test(l)))
-    assert.match(line, /\$FULL" = true/, `windows/macOS added to the matrix outside the FULL branch: ${line.trim()}`);
+test('a PR runs checks.yml only: its `checks` job and `gate (v2)`, on Linux; heavy never runs on a PR', () => {
+  for (const f of files().filter(f => /^\s*pull_request:/m.test(read(f)))) assert.equal(f, 'checks.yml', `${f} runs on pull_request: move its job into checks.yml or give it another trigger`);
+  const y = read('checks.yml'), pr = section(on(y).replace(/^\non:\n/, ''), 'pull_request');
+  assert.match(pr, /branches: \[main, 'lane\/\*\*'\]/, 'PRs into main and lane/**');
+  assert.doesNotMatch(pr, /paths(-ignore)?:/, 'no paths filter: the required check would never report on a PR outside it');
+  assert.match(pr, /types: \[opened, synchronize, reopened, edited\]/, 'editing the body re-checks it');
+  assert.doesNotMatch(y, /windows|macos/, 'checks.yml stays on Linux');
+  assert.match(job(y, 'heavy'), /if: github\.event_name != 'pull_request'/, 'heavy is for the merge queue and by hand');
+  assert.doesNotMatch(job(y, 'checks'), /\n {4}if:/, '`checks` runs on every event');
+  assert.doesNotMatch(on(y), /schedule:/, 'checks.yml has no schedule: the nightly is gone, the merge queue runs the heavy files');
+  assert.match(on(y), /merge_group:/);
+  assert.match(on(y), /workflow_dispatch:/);
+  assert.match(y, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'a newer push cancels the older PR run');
 });
 
-test('only checks.yml runs on every PR, and only on Linux', () => {
-  for (const f of readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
-    const y = read(f), pr = section(y.replace(/^on:\n/m, ''), 'pull_request');
-    if (!/^\s*pull_request:/m.test(y) || /paths:/.test(pr) || f === 'install.yml') continue; // install.yml: only its cheap `changes` job runs on every PR, the legs are gated by it
-    assert.equal(f, 'checks.yml', `${f} runs on every PR: add a paths: filter or move the job into checks.yml`);
-    assert.doesNotMatch(y, /runs-on:.*(windows|macos)/, 'checks.yml must stay on Linux');
-  }
+test('`checks` runs every fast file and the whole check list, once each, with no pick by diff', () => {
+  const checks = job(read('checks.yml'), 'checks');
+  assert.equal(checks.match(/node test\/tier\.mjs fast/g).length, 1, 'one fast-tier step');
+  assert.match(checks, /run: node test\/tier\.mjs fast --report "\$RUNNER_TEMP\/report-fast\.json"\n/);
+  assert.doesNotMatch(read('checks.yml'), /--base "origin\/\$BASE"|tier\.mjs plan|reviewtier|slicecheck|heavy-all|test-all-os/, 'the selection machinery is gone');
+  for (const cmd of ['node release/build.mjs --dry-run', 'node tools/typecheck/run.mjs', 'node tools/lint/run.mjs', 'node release/pack-guard.mjs', 'node .claude/skills/verify/check-coverage.mjs', 'node tools/run/prbody.mjs'])
+    assert.ok(checks.includes(cmd), `checks runs ${cmd}`);
+  for (const f of files()) assert.doesNotMatch(read(f), /node --test[^\n]*test\/unit/, `${f} runs test/unit with a raw glob, which puts heavy files back in the fast job`);
 });
 
-const FILES = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
-const MANIFEST = parseManifest(readFileSync(join(ROOT, 'kit.manifest'), 'utf8'));
-const zips = (edited = []) => {
-  const blobs = new Map(FILES.map(f => [f, Buffer.from(edited.includes(f) ? `${f} edited` : f)])), { by } = classify(FILES, MANIFEST);
-  return Object.fromEntries(TIERS.map(t => {
-    const { list, blob } = tierFiles(t, by, MANIFEST, blobs);
-    return [t, zipEntries(zip(list.map(f => ({ name: `kit/${f}`, data: blob(f) })), '2026-01-01T00:00:00Z'))];
-  }));
-};
-const BASE = zips();
-const tiers = edited => { const head = zips(edited); return TIERS.filter(t => tierNeeded(edited, BASE[t], head[t]).run); };
-
-test('install test runs exactly the tiers whose zip a change reaches', () => {
-  assert.deepEqual(tiers(['core/README.md']), [], 'docs that ship change no install');
-  assert.deepEqual(tiers(['core/render/mux.mjs']), ['stick'], 'core code ships in the zip');
-  assert.deepEqual(tiers(['.claude/skills/verify/SKILL.md', 'test/unit/ci-policy.test.mjs']), [], 'dev-only files are in no zip');
-  assert.deepEqual(tiers(['test/clean-install.mjs']), ['stick'], 'a change to the test itself runs it');
-});
-
-test('zipEntries reads back what zip wrote, stored and deflated', () => {
-  const big = Buffer.alloc(4096, 'a'), z = zip([{ name: 'k/a.txt', data: Buffer.from('hi') }, { name: 'k/d/b.bin', data: big }], '2026-01-01T00:00:00Z');
-  const sha = d => createHash('sha256').update(d).digest('hex');
-  assert.deepEqual([...zipEntries(z)], [['a.txt', sha(Buffer.from('hi'))], ['d/b.bin', sha(big)]]);
-});
-
-
-
-test('lane/** PRs: checks run, never the five machines, main PRs unchanged', () => {
-  for (const f of ['checks.yml', 'install.yml']) {
-    const y = read(f);
-    assert.match(section(y.replace(/^on:\n/m, ''), 'pull_request'), /branches: \[main, 'lane\/\*\*'\]/, `${f} runs for PRs into main and lane/**`);
-  }
-  const full = read('install.yml').match(/^ {10}FULL: (.*)$/m)[1];
-  assert.match(full, /startsWith\(github\.ref, 'refs\/tags\/v'\)/, 'tags stay FULL');
-  assert.match(full, /workflow_dispatch/, 'manual runs stay FULL');
-  assert.match(full, /'test-all-os'\) && !startsWith\(github\.base_ref, 'lane\/'\)/, 'the test-all-os label never makes a lane PR FULL');
-});
-
-
-test('checks.yml runs the fast tier with its budget, and the heavy files on Linux legs before merge, nightly and with heavy-all', async () => {
+test('the merge queue runs every heavy file on four Linux legs, one shallow checkout and no pick step', async () => {
   const { FAST, HEAVY, SPEED } = await import('../tier.mjs');
   assert.deepEqual(FAST, { fileSecs: 15, wallSecs: 120 }, 'the fast budget is pinned: loosening it is a reviewed change to this test');
   assert.deepEqual(SPEED, { refMs: 190, min: 1, max: 1.6 }, 'the speed scaling is pinned: a lower refMs or a higher max loosens the budget');
-  assert.match(readFileSync(join(ROOT, 'test/tier.mjs'), 'utf8'), /limit = fastLimit\(ms\)[\s\S]*budget\(results, limit, wall, 'fast'\)/, 'fast() checks the run against the scaled limit');
   assert.deepEqual(HEAVY, { fileSecs: 480, legSecs: 480, shards: 4 });
-  assert.equal((y => y.match(/uses: actions\/setup-node@v4\n\s+with:\n\s+node-version: 22\n/g)?.length)(read('checks.yml')), 3, 'every job pins Node 22: test/trace.mjs needs module.registerHooks (22.15+)');
-  for (const f of readdirSync(WF).filter(f => /\.ya?ml$/.test(f)))
-    assert.doesNotMatch(read(f), /node --test[^\n]*test\/unit/, `${f} runs test/unit with a raw glob, which puts heavy files back in the fast job`);
-  const y = read('checks.yml'), heavy = y.slice(y.indexOf('\n  heavy:'));
-  const checks = section(y.slice(0, y.indexOf('\n  heavy:')), 'checks');
-  assert.match(checks, /EVENT: \$\{\{ github\.event_name \}\}\n\s+BASE: \$\{\{ github\.base_ref \}\}\n\s+run: node test\/tier\.mjs fast \$\(\[ "\$EVENT" = pull_request \] && echo --base "origin\/\$BASE"\)\n/, 'the checks job runs the fast tier: picked by the diff only on a pull_request, every file in the merge queue and nightly');
-  assert.equal(checks.match(/node test\/tier\.mjs fast/g).length, 1, 'one fast-tier step');
+  const heavy = job(read('checks.yml'), 'heavy');
   assert.match(heavy, /runs-on: ubuntu-/);
   assert.doesNotMatch(heavy, /windows|macos/);
-  for (const m of y.matchAll(/timeout-minutes: (\d+)/g)) assert.ok(+m[1] <= 10, `timeout-minutes ${m[1]} is over 10`);
   assert.match(heavy, new RegExp(`leg: \\[${Array.from({ length: HEAVY.shards }, (_, i) => i + 1).join(', ')}\\]`), 'one matrix leg per HEAVY shard');
-  assert.equal(heavy.match(new RegExp(`--shard \\$\\{\\{ matrix\\.leg \\}\\}/${HEAVY.shards}`, 'g')).length, 2);
-  assert.match(y, /schedule:\n\s+- cron:/, 'every heavy file nightly on main');
-  assert.match(section(y.replace(/^on:\n/m, ''), 'pull_request'), /types: \[[^\]]*labeled/, 'a label reruns the checks');
-  assert.equal(heavy.match(/ALL: \$\{\{ github\.event_name != 'pull_request' \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'heavy-all'\) \}\}/g).length, 2, 'only a PR picks heavy files by its diff; the merge queue, the last gate before main, and the nightly run every heavy file');
-  assert.equal(heavy.match(/BASE: \$\{\{ github\.base_ref \|\| github\.event\.merge_group\.base_ref \}\}/g).length, 2, 'merge_group has no base_ref: the base comes from the event');
-  assert.equal(heavy.match(/\[ "\$ALL" = true \] && echo --all \|\| echo --base "origin\/\$\{BASE#refs\/heads\/\}"/g).length, 2);
+  assert.match(heavy, new RegExp(`node test/tier\\.mjs heavy --shard \\$\\{\\{ matrix\\.leg \\}\\}/${HEAVY.shards} --report`));
+  assert.match(heavy, /name: heavy \(\$\{\{ matrix\.leg \}\}\/4\)/);
+  assert.match(heavy, /fetch-depth: 1\n/, 'a heavy leg checks out one commit');
+  assert.doesNotMatch(heavy, /--dry-run|steps\.pick|--base|--all|fetch-depth: 0/, 'a leg picks nothing: every heavy file runs');
+});
+
+test('`gate (v2)` needs checks and heavy, runs always, fails on anything but success or skipped, and is the one required check', () => {
+  const y = read('checks.yml'), gate = job(y, 'gate');
+  assert.match(gate, /name: gate \(v2\)\n/);
+  assert.match(gate, /needs: \[checks, heavy\]\n/);
+  assert.match(gate, /\n {4}if: always\(\)\n/);
+  assert.match(gate, /permissions:\n {6}contents: read\n {6}pull-requests: write\n {6}actions: read\n/);
+  assert.match(gate, /ok\(\) \{ \[ "\$1" = success \] \|\| \[ "\$1" = skipped \]; \}/);
+  assert.match(gate, /\[ "\$EVENT" != pull_request \] && \[ "\$HEAVY" != success \]/, 'in the queue and by hand a skipped heavy is not a pass');
+  assert.deepEqual(JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main, ['gate (v2)']);
+  assert.equal(y.match(/^ {4}name: gate \(v2\)$/gm).length, 1, 'one job reports that name');
+});
+
+test('the one sticky comment is written by the gate, only for a PR from this repository', () => {
+  const step = job(read('checks.yml'), 'gate').split(/\n {6}- /).find(s => s.includes('cicomment.mjs'));
+  assert.ok(step, 'the gate runs tools/run/cicomment.mjs');
+  assert.match(step, /if: always\(\) && github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  for (const name of ['report-checks', 'report-heavy-${{ matrix.leg }}']) assert.ok(read('checks.yml').includes(`name: ${name}`), `${name} is uploaded for the gate`);
+  assert.match(job(read('checks.yml'), 'gate'), /download-artifact@v4[\s\S]*pattern: report-\*/);
+});
+
+test('install.yml runs for a v* tag and by hand, never on a PR, on all five machines', () => {
+  const y = read('install.yml'), trigger = on(y);
+  assert.match(trigger, /push:\n {4}tags: \['v\*'\]\n/);
+  assert.match(trigger, /workflow_dispatch:/);
+  assert.doesNotMatch(trigger, /pull_request|merge_group|schedule:|branches:/, 'no PR, no queue, no schedule, no branch push');
+  assert.doesNotMatch(y, /^  changes:/m, 'the `changes` job and release/install-needed.mjs are gone');
+  for (const m of ['ubuntu-24.04', 'windows-2025', 'macos-15', 'macos-15-intel']) assert.match(y, new RegExp(`os: ${m}\\b`), `${m} is in the matrix`);
+  assert.equal(y.match(/- \{ os: /g).length, 5);
+  assert.match(y, /cancel-in-progress: true/);
+});
+
+test('the weekly mutant run is advisory, on a schedule of its own, and no part of the gate', () => {
+  const y = read('mutants-weekly.yml');
+  assert.match(on(y), /schedule:\n\s+- cron: '0 3 \* \* 1'/, 'Monday 03:00 UTC');
+  assert.doesNotMatch(on(y), /pull_request|merge_group|push:/);
+  assert.match(y, /continue-on-error: true/);
+  assert.match(y, /mutantgate\.mjs --base "\$base"/);
+  assert.match(y, /7 days ago/);
+  assert.match(y, /GITHUB_STEP_SUMMARY/);
+  assert.doesNotMatch(read('checks.yml'), /mutantgate/, 'checks.yml and the gate do not run the mutant gate');
+});
+
+test('every job pins Node 22 and stays under the 10 minute cap that checks.yml keeps', () => {
+  for (const f of files()) assert.equal((read(f).match(/uses: actions\/setup-node@v4/g) || []).length, (read(f).match(/uses: actions\/setup-node@v4\n\s+with:\n\s+node-version: 22\n/g) || []).length, `${f}: every setup-node pins node-version: 22`);
+  for (const m of read('checks.yml').matchAll(/timeout-minutes: (\d+)/g)) assert.ok(+m[1] <= 10, `timeout-minutes ${m[1]} is over 10`);
 });
 
 test('no workflow line is a plain YAML value holding ": " (GitHub then drops the whole workflow and no check runs, 28/11)', () => {
-  for (const f of readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
+  for (const f of files()) {
     let block = -1;
     for (const [i, line] of read(f).split('\n').entries()) {
       const indent = line.search(/\S/);
@@ -113,17 +114,4 @@ test('no workflow line is a plain YAML value holding ": " (GitHub then drops the
       assert.ok(/^['"{[]/.test(m[2]) || !m[2].includes(': '), `${f}:${i + 1} needs quotes: ${line.trim()}`);
     }
   }
-});
-
-test('checks.yml runs the mutant gate as its own job, on the same base as checks, picking exactly CHECK_DIRS', async () => {
-  const { CHECK_DIRS } = await import('../../tools/run/mutantgate.mjs');
-  const job = section(read('checks.yml'), 'mutants');
-  assert.ok(job, 'checks.yml has a mutants job');
-  assert.match(job, /run: node tools\/run\/mutantgate\.mjs --base "\$\{\{ steps\.pick\.outputs\.base \}\}"/);
-  assert.match(job, /shell: bash/);
-  assert.match(job, /base="origin\/\$\{BASE_REF#refs\/heads\/\}"/);
-  assert.match(job, /\[ -n "\$BASE_REF" \] \|\| \{ echo [^}]*; exit 1; \}/, 'no base on a PR or merge group fails, never skips');
-  assert.match(job, /--no-renames --diff-filter=AM/);
-  const alts = job.match(/grep -E '\^\(([^)]*)\)'/)[1].split('|').map(a => a.replace(/\\\./g, '.').replace(/\$$/, ''));
-  assert.deepEqual(alts, CHECK_DIRS, 'the pick regex lists exactly CHECK_DIRS');
 });

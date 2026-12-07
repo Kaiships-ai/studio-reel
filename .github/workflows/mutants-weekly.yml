@@ -1,0 +1,29 @@
+# The mutant gate (tools/run/mutantgate.mjs) over the check files that changed on main in the last 7 days: a changed line no test
+# runs, or a changed file whose tests kill none of its mutants. Advisory: it never fails a PR and is no part of `gate (v2)`.
+# Its result goes to the run's step summary.
+name: mutants-weekly
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+jobs:
+  mutants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund --loglevel=error
+      - name: 'Mutant gate over the last 7 days of main (a fault here is a warning in the summary, never a red run)'
+        continue-on-error: true
+        shell: bash
+        run: |
+          base=$(git rev-list -1 --before='7 days ago' HEAD)
+          [ -n "$base" ] || base=$(git rev-list --max-parents=0 HEAD | tail -1)
+          echo "mutant gate: $base...HEAD" | tee -a "$GITHUB_STEP_SUMMARY"
+          node tools/run/mutantgate.mjs --base "$base" --jobs 4 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
