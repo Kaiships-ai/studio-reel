@@ -224,3 +224,38 @@ test('judge: a newer live run of ANOTHER workflow does not hide a red gate; one 
   assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, workflow_id: 8, check_suite_id: 2 }] }, REQ, at(T)).stop, 'RED', 'a manual install run is another workflow');
   assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, workflow_id: 7, check_suite_id: 3 }] }, REQ, at(T)).stop, null, 'a rerun of the same workflow replaces it');
 });
+
+test('judge: a gate cancelled because a newer run started (started_at stamped after the new run was created) is pending, then follows the new run', () => {
+  const old = { ...wf('checks'), created_at: '2026-12-02T11:30:00Z' };
+  const newer = { ...wf('checks', 'in_progress'), check_suite_id: 3, created_at: '2026-12-02T11:31:00Z' };
+  const cancelled = { ...run('gate (v2)', 'cancelled'), started_at: '2026-12-02T11:32:00Z' };
+  const snap = { ...pr260, checkRuns: [run('checks'), cancelled], runs: [old, newer] };
+  const v = judge(snap, REQ, at(T));
+  assert.equal(v.stop, null, 'the new run is live: pending, not RED');
+  assert.match(v.why, /waiting on gate \(v2\)/);
+  const gate3 = { ...run('gate (v2)'), check_suite: { id: 3 }, started_at: '2026-12-02T11:31:30Z' };
+  const done = { ...snap, runs: [old, { ...newer, status: 'completed' }], checkRuns: [run('checks'), gate3, cancelled] };
+  assert.equal(judge(done, REQ, at(T)).stop, 'GREEN', 'ordered by run, not by started_at: the new run green wins over the cancelled check');
+  assert.equal(judge({ ...snap, runs: [old] }, REQ, at(T)).stop, 'RED', 'a cancelled gate with no newer run is RED');
+});
+
+test('judge: a re-run of failed jobs (same created_at, run_attempt 2 started later) makes the old red gate pending', () => {
+  const first = { ...wf('checks'), created_at: '2026-12-02T11:30:00Z', run_started_at: '2026-12-02T11:30:00Z', run_attempt: 1 };
+  const red = { ...pr260, checkRuns: [run('checks'), run('gate (v2)', 'failure')], runs: [first] };
+  assert.equal(judge(red, REQ, at(T)).stop, 'RED');
+  const again = { ...first, status: 'in_progress', run_attempt: 2, run_started_at: '2026-12-02T11:36:00Z' };
+  assert.equal(judge({ ...red, runs: [again] }, REQ, at(T)).stop, null, 'attempt 2 is live: pending');
+  assert.equal(judge({ ...red, runs: [{ ...again, status: 'completed' }] }, REQ, at(T)).stop, 'RED', 'once it ends the verdict stands');
+});
+
+test('judge: a red pull_request gate is not replaced by a newer workflow_dispatch run of checks on the same sha (it skips the PR-only steps)', () => {
+  const prRun = { ...wf('checks'), event: 'pull_request', created_at: '2026-12-02T11:30:00Z' };
+  const byHand = { ...wf('checks'), event: 'workflow_dispatch', check_suite_id: 3, created_at: '2026-12-02T11:36:00Z' };
+  const gate3 = { ...run('gate (v2)'), check_suite: { id: 3 }, started_at: '2026-12-02T11:36:30Z' };
+  const snap = { ...pr260, checkRuns: [run('checks'), run('gate (v2)', 'failure'), gate3], runs: [prRun, byHand] };
+  assert.equal(judge(snap, REQ, at(T)).stop, 'RED', 'the newer green dispatch gate does not win');
+  const live = { ...snap, checkRuns: [run('checks'), run('gate (v2)', 'failure')], runs: [prRun, { ...byHand, status: 'in_progress' }] };
+  assert.equal(judge(live, REQ, at(T)).stop, 'RED', 'a live dispatch run does not make the red pull_request gate pending');
+  const rerun = { ...prRun, check_suite_id: 4, created_at: '2026-12-02T11:37:00Z', status: 'in_progress' };
+  assert.equal(judge({ ...snap, runs: [prRun, byHand, rerun] }, REQ, at(T)).stop, null, 'a newer pull_request run still replaces it');
+});

@@ -154,14 +154,32 @@ test('comments: a keep row with a dead check pointer fails', () => {
   }
 });
 
-test('comments: a stale report, judged for other comment lines, fails', () => {
+test('comments: a report judged for other lines no longer blocks; the line nobody judged fails with its file and text', () => {
   const d = repo();
   commit(d, { 'kit/b.mjs': WHY });
   commit(d, report(d));
   commit(d, { 'kit/b.mjs': `${WHY}// and a second line nobody judged\n` });
   const r = lint(d);
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /stale: \.reviews\/comments\/\w+\.json judged other comment lines/);
+  assert.match(r.out, /missing: 1 new comment line/);
+  assert.match(r.out, /kit\/b\.mjs:3: "and a second line nobody judged"/);
+  assert.doesNotMatch(r.out, /one global scope/, 'the judged line is not named');
+});
+
+test('comments: a branch whose added lines are a subset of an existing report passes, as main moves on', () => {
+  const d = repo();
+  commit(d, { 'kit/b.mjs': `${WHY}// a second line\n`, 'kit/c.mjs': 'export const c = 1;\n// third line\n' });
+  commit(d, report(d));
+  assert.equal(lint(d).code, 0);
+  git(d, 'branch', '-f', 'main', 'work');
+  git(d, 'checkout', '-q', 'main');
+  commit(d, { 'kit/m.mjs': 'export const m = 1;\n' });
+  git(d, 'checkout', '-q', 'work');
+  git(d, 'merge', '-q', '--no-edit', 'main');
+  commit(d, { 'kit/d.mjs': 'export const dd = 1;\n' });
+  const r = lint(d);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(pending(d).keep.length, 0);
 });
 
 test('comments: an open sicko finding, a missing why, a restated why or an uncommitted report fails', () => {
@@ -245,4 +263,19 @@ test('comments: a merge_group run reads its base from the event, not the stale o
   assert.equal(fixed.code, 0, fixed.out);
   const pr = go({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event });
   assert.equal(pr.code, 1, 'a pull_request run keeps origin/main');
+});
+
+test('comments: two reports keep the same line and the earlier one is broken: the sound later one covers it', () => {
+  const d = repo();
+  commit(d, { 'kit/b.mjs': WHY });
+  const [[f, body]] = Object.entries(report(d));
+  const sound = JSON.parse(body);
+  const broken = { ...sound, comments: '0000000000000000', findings: ['something is a workaround'], session: '' };
+  commit(d, { [f]: body, '.reviews/comments/0000000000000000.json': JSON.stringify(broken) });
+  const r = lint(d);
+  assert.equal(r.code, 0, r.out);
+  commit(d, { [f]: JSON.stringify({ ...sound, findings: ['open'] }) });
+  const bad = lint(d);
+  assert.equal(bad.code, 1, 'with every report broken the line still fails');
+  assert.match(bad.out, /finding|needs by/);
 });

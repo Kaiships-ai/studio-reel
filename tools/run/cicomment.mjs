@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// The one sticky PR comment the `gate (v2)` job writes when CI finishes: green or red, how long, what failed with the command that
-// reruns it, the slowest files and the step timings. Every test step of checks.yml writes a JSON report (test/tier.mjs --report)
-// and uploads it; the gate downloads them all and calls this.
-//   node tools/run/cicomment.mjs --repo <owner/name> --pr <n> --run <run id> --sha <head sha> --reports <dir>   (env CHECKS, HEAVY: the jobs' results)
+// The reports and the step names come from the PR's own code, so they are untrusted text: every one is capped and
+// has its @ mentions defused, and green or red comes from the jobs' conclusions in the API, never from a report.
+//   node tools/run/cicomment.mjs --repo <owner/name> --run <run id> --sha <head sha> --reports <dir> [--pr <n>]   (no --pr: the open PR whose head is the sha)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,8 +11,10 @@ import { parseArgs } from 'node:util';
 export const MARKER = '<!-- studio-ci-bot -->';
 
 export const secs = s => s >= 60 ? `${Math.floor(s / 60)}m ${String(Math.round(s % 60)).padStart(2, '0')}s` : `${(+s).toFixed(s < 10 ? 1 : 0)}s`;
-const code = s => `\`${String(s).replace(/`/g, "'").replace(/\s+/g, ' ').slice(0, 200)}\``;
-const cell = s => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+export const clean = (s, max = 200) => String(s).replace(/\s+/g, ' ').slice(0, max).replace(/@/g, '@\u200d');
+const code = s => `\`${clean(s).replace(/`/g, "'")}\``;
+const cell = s => clean(s).replace(/\|/g, '\\|');
+const num = n => (Number.isFinite(+n) ? +n : 0);
 
 /**
  * @param {{ tier: string, leg?: string | null, wall: number, failed: { file: string, test: string | null, code: number }[], slowest: { file: string, secs: number }[] }[]} reports
@@ -25,21 +26,28 @@ export function render(reports, meta) {
   const failed = reports.flatMap(r => r.failed.map(f => ({ ...f, where: r.leg ? `${r.tier} ${r.leg}` : r.tier })));
   if (failed.length) {
     out.push('### Failed tests', '');
-    for (const f of failed) out.push(`- ${code(f.file)} (${f.where})${f.test ? `: ${code(f.test)}` : ''}`, `  rerun: ${code(`node --test ${f.file}`)}`);
+    for (const f of failed) out.push(`- ${code(f.file)} (${clean(f.where, 60)})${f.test ? `: ${code(f.test)}` : ''}`, `  rerun: ${code(`node --test ${f.file}`)}`);
     out.push('');
   }
   const others = failedSteps.filter(s => !/unit tests/i.test(s.name));
-  if (others.length) { out.push('### Failed steps', '', ...others.map(s => `- ${code(s.name)} (${s.job})`), ''); }
+  if (others.length) { out.push('### Failed steps', '', ...others.map(s => `- ${code(s.name)} (${clean(s.job, 60)})`), ''); }
   if (meta.noReport?.length) out.push(...meta.noReport.map(j => `- ${code(j)} failed before it wrote a report${meta.runUrl ? ` ([run](${meta.runUrl}))` : ''}`), '');
   else if (!meta.ok && !failed.length && !others.length) out.push('A job failed before it wrote a report: open the run.', '');
   const slow = reports.flatMap(r => r.slowest.map(s => ({ ...s, tier: r.tier }))).sort((a, b) => b.secs - a.secs).slice(0, 5);
-  if (slow.length) out.push('### Slowest files', '', '| File | Seconds | Tier |', '|---|---|---|', ...slow.map(s => `| ${code(s.file.replace(/^test\/unit\//, ''))} | ${s.secs} | ${s.tier} |`), '');
+  if (slow.length) out.push('### Slowest files', '', '| File | Seconds | Tier |', '|---|---|---|', ...slow.map(s => `| ${code(String(s.file).replace(/^test\/unit\//, ''))} | ${num(s.secs)} | ${cell(s.tier)} |`), '');
   if (meta.steps?.length) {
     out.push('<details><summary>Step timings</summary>', '', '| Job | Step | Time |', '|---|---|---|');
-    for (const s of meta.steps) out.push(`| ${cell(s.job)} | ${cell(s.name)}${s.conclusion === 'failure' ? ' ❌' : ''} | ${secs(s.secs)} |`);
+    for (const s of meta.steps) out.push(`| ${cell(s.job)} | ${cell(s.name)}${s.conclusion === 'failure' ? ' ❌' : ''} | ${secs(num(s.secs))} |`);
     out.push('', '</details>', '');
   }
   return `${out.join('\n').trimEnd()}\n`;
+}
+
+export const okOf = (jobs, skip = /^gate/) => { const real = jobs.filter(j => !skip.test(j.name)); return real.length > 0 && real.every(j => j.conclusion === 'success' || j.conclusion === 'skipped'); };
+
+export function prFor(repo, sha, gh) {
+  const prs = JSON.parse(gh(['api', `repos/${repo}/commits/${sha}/pulls`]) || '[]');
+  return prs.find(p => p.state === 'open' && p.head?.sha === sha)?.number ?? null;
 }
 
 export function upsert(body, { repo, pr }, gh) {
@@ -82,12 +90,13 @@ const ghCli = (args, input) => execFileSync('gh', args, { input, encoding: 'utf8
 
 function main() {
   const { values: o } = parseArgs({ options: { repo: { type: 'string' }, pr: { type: 'string' }, run: { type: 'string' }, sha: { type: 'string' }, reports: { type: 'string' } } });
-  if (!o.repo || !/^\d+$/.test(o.pr || '') || !/^\d+$/.test(o.run || '') || !o.sha || !o.reports) throw new Error('usage: node tools/run/cicomment.mjs --repo <owner/name> --pr <n> --run <id> --sha <sha> --reports <dir>');
+  if (!o.repo || (o.pr && !/^\d+$/.test(o.pr)) || !/^\d+$/.test(o.run || '') || !/^[0-9a-f]{7,40}$/.test(o.sha || '') || !o.reports) throw new Error('usage: node tools/run/cicomment.mjs --repo <owner/name> --run <id> --sha <sha> --reports <dir> [--pr <n>]');
+  const pr = o.pr || prFor(o.repo, o.sha, ghCli);
+  if (!pr) throw new Error(`no open PR has head ${o.sha}`);
   const reports = readReports(o.reports);
   const jobs = JSON.parse(ghCli(['api', `repos/${o.repo}/actions/runs/${o.run}/jobs?per_page=100`])).jobs;
-  const { steps, wall } = stepsOf(jobs), pass = r => r === 'success' || r === 'skipped';
-  const ok = pass(process.env.CHECKS) && pass(process.env.HEAVY) && !reports.some(r => r.failed.length);
-  const r = upsert(render(reports, { ok, sha: o.sha, wall, steps, noReport: noReportJobs(jobs, reports), runUrl: `https://github.com/${o.repo}/actions/runs/${o.run}` }), { repo: o.repo, pr: o.pr }, ghCli);
+  const { steps, wall } = stepsOf(jobs);
+  const r = upsert(render(reports, { ok: okOf(jobs), sha: o.sha, wall, steps, noReport: noReportJobs(jobs, reports), runUrl: `https://github.com/${o.repo}/actions/runs/${o.run}` }), { repo: o.repo, pr }, ghCli);
   console.log(`cicomment: ${r.action} the PR comment`);
 }
 

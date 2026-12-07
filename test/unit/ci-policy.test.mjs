@@ -29,6 +29,14 @@ test('a PR runs checks.yml only: its `checks` job and `gate (v2)`, on Linux; hea
   assert.match(y, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'a newer push cancels the older PR run');
 });
 
+test('a bot edit or an edit that leaves the body alone runs in its own concurrency group, so it never cancels the push run, and is never skipped', () => {
+  const y = read('checks.yml'), group = y.match(/\n {2}group: (.*)\n/)[1];
+  assert.ok(group.includes("github.event.action == 'edited' && (github.event.sender.type == 'Bot' || !github.event.changes.body)) && '-edit'"), 'the edit group');
+  assert.ok(!group.includes('edited') || group.indexOf("'-edit'") > group.indexOf('github.ref'), 'it extends the push group');
+  assert.doesNotMatch(y, /github\.event\.action != 'edited'/, 'no job is skipped for an edit: a skipped gate (v2) would pass over a red one');
+  assert.doesNotMatch(job(y, 'gate'), /\n {4}if:.*edited/);
+});
+
 test('`checks` runs every fast file and the whole check list, once each, with no pick by diff', () => {
   const checks = job(read('checks.yml'), 'checks');
   assert.equal(checks.match(/node test\/tier\.mjs fast/g).length, 1, 'one fast-tier step');
@@ -65,21 +73,33 @@ test('`gate (v2)` needs checks and heavy, runs always, fails on anything but suc
   assert.match(gate, /name: gate \(v2\)\n/);
   assert.match(gate, /needs: \[checks, heavy\]\n/);
   assert.match(gate, /\n {4}if: \$\{\{ !cancelled\(\) \}\}\n/, 'a cancelled run (a new push, a body edit) neither goes red nor comments; always() would');
-  assert.match(gate, /permissions:\n {6}contents: read\n {6}pull-requests: write\n {6}actions: read\n/);
+  assert.match(gate, /permissions:\n {6}contents: read\n {4}steps:/, 'the gate reads contents and nothing else');
   assert.match(gate, /ok\(\) \{ \[ "\$1" = success \] \|\| \[ "\$1" = skipped \]; \}/);
   assert.match(gate, /\[ "\$EVENT" != pull_request \] && \[ "\$HEAVY" != success \]/, 'in the queue and by hand a skipped heavy is not a pass');
   assert.deepEqual(JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main, ['gate (v2)']);
   assert.equal(y.match(/^ {4}name: gate \(v2\)$/gm).length, 1, 'one job reports that name');
 });
 
-test('the one sticky comment is written by the gate, only for a PR from this repository', () => {
-  const step = job(read('checks.yml'), 'gate').split(/\n {6}- /).find(s => s.includes('cicomment.mjs'));
-  assert.ok(step, 'the gate runs tools/run/cicomment.mjs');
-  assert.match(step, /if: \$\{\{ !cancelled\(\) && github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository \}\}/);
-  assert.match(step, /\n {8}continue-on-error: true\n/, 'a failed comment never fails the gate');
-  assert.match(job(read('checks.yml'), 'gate'), /mkdir -p "\$\{\{ runner\.temp \}\}\/reports"[\s\S]*download-artifact@v4/, 'the reports folder exists before the download');
-  for (const name of ['report-checks', 'report-heavy-${{ matrix.leg }}']) assert.ok(read('checks.yml').includes(`name: ${name}`), `${name} is uploaded for the gate`);
-  assert.match(job(read('checks.yml'), 'gate'), /download-artifact@v4[\s\S]*pattern: report-\*/);
+test('no job of checks.yml holds a write token: a PR controls that file, so a write permission there is a PR with write access', () => {
+  const y = read('checks.yml');
+  assert.doesNotMatch(y, /: write\b/, 'no permission is write');
+  assert.doesNotMatch(y, /cicomment|pull-requests/, 'the comment writer is not in checks.yml');
+  assert.doesNotMatch(job(y, 'gate'), /actions\/checkout|setup-node/, 'the gate runs no script, so it checks out nothing');
+});
+
+test('the one sticky comment is ci-comment.yml: on workflow_run only, from the default branch, for a finished pull_request run of this repository', () => {
+  const y = read('ci-comment.yml');
+  assert.match(on(y), /workflow_run:\n {4}workflows: \[checks\]\n {4}types: \[completed\]\n/);
+  assert.doesNotMatch(on(y), /pull_request|push:|workflow_dispatch|merge_group|schedule:/, 'workflow_run is the only trigger');
+  const j = job(y, 'comment');
+  assert.match(j, /if: \$\{\{ github\.event\.workflow_run\.event == 'pull_request' && github\.event\.workflow_run\.conclusion != 'cancelled' && github\.event\.workflow_run\.head_repository\.full_name == github\.repository \}\}/);
+  assert.match(j, /permissions:\n {6}contents: read\n {6}pull-requests: write\n {6}actions: read\n/);
+  assert.match(j, /actions\/checkout@v4\n {8}with:\n {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}\n/, 'the script is the default branch\'s');
+  assert.match(j, /mkdir -p "\$\{\{ runner\.temp \}\}\/reports"[\s\S]*download-artifact@v4/, 'the reports folder exists before the download');
+  assert.match(j, /download-artifact@v4[\s\S]*pattern: report-\*[\s\S]*run-id: \$\{\{ github\.event\.workflow_run\.id \}\}/, 'the reports of that run');
+  assert.match(j, /node tools\/run\/cicomment\.mjs .*--run \$\{\{ github\.event\.workflow_run\.id \}\} --sha "\$\{\{ github\.event\.workflow_run\.head_sha \}\}"/);
+  assert.doesNotMatch(j, /github\.event\.workflow_run\.head_branch|\bpull_requests\b/, 'the PR comes from the sha through the API, not from text the PR names');
+  for (const name of ['report-checks', 'report-heavy-${{ matrix.leg }}']) assert.ok(read('checks.yml').includes(`name: ${name}`), `${name} is uploaded for the comment`);
 });
 
 test('install.yml runs for a v* tag and by hand, never on a PR, on all five machines', () => {

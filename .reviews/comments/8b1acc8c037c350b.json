@@ -1,0 +1,48 @@
+{
+  "comments": "8b1acc8c037c350b",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-8b1acc8c037c350b-ci-followups",
+  "findings": [],
+  "keep": [
+    {
+      "file": ".github/workflows/checks.yml",
+      "text": "An edit by a bot, or one that leaves the body as it was (a title edit), runs in its own group: it cannot cancel the run that",
+      "why": "GitHub Actions concurrency semantics: a skipped required check counts as passing, and bot edits would cancel the push run; the group expression cannot say this."
+    },
+    {
+      "file": ".github/workflows/checks.yml",
+      "text": "is testing the push (a Greptile body edit did, and the cancelled gate read as red). It still runs in full, never skipped: a",
+      "why": "Continuation of the concurrency-group rationale: why the edit run is never skipped."
+    },
+    {
+      "file": ".github/workflows/checks.yml",
+      "text": "skipped `gate (v2)` counts as a pass and would hide a red one. A human body edit shares the push group and reruns the check.",
+      "why": "Continuation: a human body edit shares the push group by design of the expression below."
+    },
+    {
+      "file": "test/unit/stick-motionlib-bodies.test.mjs",
+      "text": "tier: heavy (~52 s)",
+      "why": "Machine-read tier marker with the CI seconds, parsed by test/tier.mjs."
+    },
+    {
+      "file": "test/unit/stick-motionlib-bodies2.test.mjs",
+      "text": "tier: heavy (~52 s)",
+      "why": "Machine-read tier marker with the CI seconds, parsed by test/tier.mjs."
+    },
+    {
+      "file": "tools/run/ciwait.mjs",
+      "text": "A re-run of failed jobs is another attempt of the same run: created_at stays, run_started_at moves.",
+      "why": "GitHub API behavior on re-runs: which timestamp moves, which the code must read."
+    },
+    {
+      "file": "tools/run/ciwait.mjs",
+      "text": "One check per name, the check of the newest workflow RUN wins (a rerun replaces a failure). A check is ordered by its run's",
+      "why": "GitHub API behavior: cancelled checks get started_at at cancel time, so ordering must use the run created_at."
+    },
+    {
+      "file": "tools/run/ciwait.mjs",
+      "text": "created_at, not its own started_at: GitHub stamps a cancelled check's started_at at cancel time, after the newer run was created.",
+      "why": "Continuation of the check-ordering rule: the GitHub timestamp quirk behind it."
+    }
+  ]
+}
