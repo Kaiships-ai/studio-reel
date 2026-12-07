@@ -284,7 +284,7 @@ const DEFAULT_PERSON = 'Otis';
 // ---------- state ----------
 const S = { view: 'loading', t: 0, tab: 'People', mode: 'select', sel: { k: 'person', p: DEFAULT_PERSON }, guides: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
 // undo / redo outlive a reload while film.json is the file this page last wrote (its ETag); a film.json written by anyone
-// else since (an agent, another tab) drops them
+// otherwise since (an agent, another tab) drops them.
 const HIST = `studio-history:${FILM}`, UNDO = [], REDO = [];
 try { const h = JSON.parse(localStorage.getItem(HIST) || 'null'); if (h && h.tag === FJR.headers.get('ETag')) { UNDO.push(...h.undo); REDO.push(...h.redo); } else localStorage.removeItem(HIST); } catch { }
 const keepHistory = tag => { try { localStorage.setItem(HIST, JSON.stringify({ tag, undo: UNDO.slice(-200), redo: REDO.slice(-200) })); } catch { } };

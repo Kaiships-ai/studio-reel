@@ -1,6 +1,6 @@
 // film.json's sound lane and voice: one-time import from a film's hand/layer.py CUES + vo/words.json.
 //   node styles/stick-man/tools/run/filmsound.mjs films/<name>    writes film.json.sound and film.json.voice (frames, dB, asset ids)
-// After this the film's mix is built from film.json alone (tools/run/filmmix.mjs); layer.py is no longer the source.
+// The film's mix is then built from film.json alone (tools/run/filmmix.mjs).
 import fs from 'node:fs'; import path from 'node:path';
 const dir = process.argv[2]; if (!dir) { console.error('usage: filmsound.mjs films/<name>'); process.exit(2); }
 const at = f => path.join(dir, f), FJ = at('film.json'), F = JSON.parse(fs.readFileSync(FJ, 'utf8'));

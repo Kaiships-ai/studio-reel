@@ -20,7 +20,7 @@ export const dropSig = a => wsigs.delete(a);
 const wsig = a => { let s = wsigs.get(a); if (!s) { const j = JSON.stringify(WORLD.map(k => a[k] ?? 0)); let h = 5381; for (let i = 0; i < j.length; i++) h = (h * 33 ^ j.charCodeAt(i)) >>> 0; wsigs.set(a, s = h.toString(36)); } return s; };
 export const edSig = (fj, f) => JSON.stringify(fj.acts.map(a => a.frames[0] - 16 <= f && f <= a.frames[1] + 16 ? [a.camera?.edit || 0, wsig(a)] : 0).concat([fj.acts[0]?.words?.captions || 0]));
 
-export async function openFrameCache({ film, key, fj, F1, host, w, h }) {
+export async function openFrameCache({ key, fj, F1, host, w, h }) {
   const store = await caches.open(STORE);
   for (const k of await store.keys()) if (!k.url.includes(`/${key}/`)) await store.delete(k);   // another build or film.json: dropped
   const url = f => new URL(`/__frames/${key}/${f}.img`, location.href).href;

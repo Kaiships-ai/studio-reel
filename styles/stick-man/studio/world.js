@@ -1,7 +1,7 @@
 // Place, Light and Effects tabs of the studio (prototype panels): pure edits of one act of film.json (applyWorld, also run by
 // tools/run/studio.mjs POST /api/world) and the three panels (render). Nothing here touches the DOM but the html it returns.
-// acts[i].place = the set (kit/sets/worlds.js: a world of kit/templates/worlds.js, or a place module of kit/sets/places/);
-// acts[i].light = look / light / grade / haze, written from acts[i].lightBase + acts[i].lightEdit { preset, night };
+// acts[i].place = the set (kit/sets/worlds.js: a world of kit/templates/worlds.js, or a place module of kit/sets/places/.
+// acts[i].light = look / light / grade / haze, written from acts[i].lightBase + acts[i].lightEdit { preset, night }.
 // acts[i].effects = the kit effects of the moment (kit/fx kinds).
 export const LIGHTS = [   // [id, tint of the sun, lit, shade, background, haze colour, power k, exp k, sat k]
   ['sun',    [1, 0.95, 0.8],  [1.15, 1.02, 0.85], [0.6, 0.55, 0.78], null, null,           1.3, 1.05, 1.1],

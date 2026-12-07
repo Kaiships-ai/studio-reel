@@ -20,9 +20,8 @@
 //                                                         the studio's edit per shot over direct (engine/camedit.js)
 //     words:   { lines, captions, overlays, title },     captions, titles drawn over the picture
 //     beats:   [...],                                    moments pinned to a word or a frame (faces, marks, sounds, verbs)
-//     other:   { ... },                                  act keys no tab holds yet, passed to the engine as they are
+//     other:   act keys no tab holds yet, passed to the engine as they are
 //   }]
-// }
 
 import { applyEdits } from './camedit.js';
 

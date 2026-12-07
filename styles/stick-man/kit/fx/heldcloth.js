@@ -74,7 +74,7 @@ MAKE.heldCloth = (stage, o, ctx) => {
   // every frame's state is kept: f -> { S, A, B, exact } (off: the cloth was not held that frame). A chain starts flat (warmed)
   // where nothing was kept the frame before and steps on from the frame before otherwise. exact: the chain started where a
   // straight play from the film's start starts it (ctx.fresh(f): the act was off screen the frame before, or the cloth was
-  // let go), so the state is the one a straight play (a render) has. A seek or a scrub starts a chain that is not exact;
+  // released). Then the state is the one a straight play (a render) has. A seek or a scrub starts a chain that is not exact.
   // needs(f) names the first frame the engine plays (undrawn) for an exact state at f, null when it has one
   const memo = new Map(); let lastS = null;
   const needs = f => {

@@ -16,14 +16,14 @@ export const whoNow = (S, ctx) => { const a = ctx.actAt(ctx.fNow()), c = cast(ct
 const wordNow = ctx => { const T = ctx.S.t; let i = ctx.WORDS.findLastIndex(w => w[1] <= T + 1e-6); return ctx.WORDS[Math.max(0, i)]; };
 
 export function render(S, ctx) {
-  ctx.S = S; const { t, chips } = ctx, K = KIT, a = ctx.actAt(ctx.fNow());
+  ctx.S = S; const { t } = ctx, K = KIT, a = ctx.actAt(ctx.fNow());
   if (!K) return `<p class="hint">${t('people.loading')}</p>`;
   if (S.tab === 'Things') return things(S, ctx, a);
   const c = cast(ctx, a), who = whoNow(S, ctx);
   if (!who) return `<p class="hint">${t('people.none')}</p>`;
   const spec = c[who].spec, cos = c[who].costume ? c[who].costume[0] : null, w = wordNow(ctx), f = Math.round(w[1] * ctx.FPS), cur = actingAt(ctx, a, who, f);
   const names = Object.keys(c).map(k => `<button class="ch ${k === who ? 'on' : ''}" data-a="p-pick" data-v="${k}" data-raw>${c[k].spec}</button>`).join('');
-  const tile = (arr, on, act, empty) => `<div class="grid2">${arr.map(o => `<button class="tile ${o === on ? 'on' : ''}" data-a="${act}" data-v="${o}"><div class="nm" data-raw>${o ? label(o) : t('people.outfitNone')}</div><div class="sb">${o === on ? t('people.current') : '&nbsp;'}</div></button>`).join('')}</div>`;
+  const tile = (arr, on, act) => `<div class="grid2">${arr.map(o => `<button class="tile ${o === on ? 'on' : ''}" data-a="${act}" data-v="${o}"><div class="nm" data-raw>${o ? label(o) : t('people.outfitNone')}</div><div class="sb">${o === on ? t('people.current') : '&nbsp;'}</div></button>`).join('')}</div>`;
   return `<div class="gh">${t('people.pick')}</div><div class="chips">${names}</div>
   <div class="gh">${t('people.who')} <small>${t('people.whoNote')}</small></div><div class="chips">${K.specs.map(n => `<button class="ch ${n === spec ? 'on' : ''}" data-a="p-spec" data-v="${n}" data-raw>${n}</button>`).join('')}</div>
   <div class="gh">${t('people.outfit')} <small>${t('people.outfitNote')}</small></div>${tile(['', ...K.outfits], cos || '', 'p-outfit')}

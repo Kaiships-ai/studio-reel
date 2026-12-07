@@ -26,6 +26,6 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const p = mixPlan(dir, r.includes('--out') ? r[r.indexOf('--out') + 1] : undefined);
   if (r.includes('--dry')) {
     console.log('cue\tframe\tsec\tdB\tpan\tlane\tasset'); for (const c of p.cues) console.log(`${c.id}\t${c.f}\t${(c.f / 30).toFixed(2)}\t${c.vol}\t${c.pan}\t${c.lane}\t${c.asset}`);
-    console.log(`\nmissing assets (${p.missing.length}): ${[...new Set(p.missing)].join(' ') || 'none'}\n\nffmpeg ${p.argv.map(a => /[\s;\[\]'()]/.test(a) ? `'${a}'` : a).join(' ')}`);
+    console.log(`\nmissing assets (${p.missing.length}): ${[...new Set(p.missing)].join(' ') || 'none'}\n\nffmpeg ${p.argv.map(a => /[\s;[\]'()]/.test(a) ? `'${a}'` : a).join(' ')}`);
   } else { if (p.missing.length) { console.error(`missing: ${[...new Set(p.missing)].join(' ')}`); process.exit(3); } process.exit(spawnSync('ffmpeg', p.argv, { stdio: 'inherit' }).status); }
 }
