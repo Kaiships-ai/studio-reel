@@ -1,0 +1,17 @@
+{
+  "name": "kaiships-studio-film",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dev-only film studio: HyperFrames Studio (vendored, unedited) served over a reel's own folders. Never shipped.",
+  "workspaces": [
+    "vendor/hyperframes/core",
+    "vendor/hyperframes/lint",
+    "vendor/hyperframes/parsers",
+    "vendor/hyperframes/share",
+    "vendor/hyperframes/studio-server"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
+}

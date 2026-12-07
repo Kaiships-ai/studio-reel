@@ -1,0 +1,65 @@
+{
+  "name": "@hyperframes/sdk",
+  "version": "0.10.15",
+  "description": "Headless, framework-neutral HyperFrames composition editing engine",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygen-com/hyperframes",
+    "directory": "packages/sdk"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./adapters/memory": {
+      "import": "./dist/adapters/memory.js",
+      "types": "./dist/adapters/memory.d.ts"
+    },
+    "./adapters/fs": {
+      "import": "./dist/adapters/fs.js",
+      "types": "./dist/adapters/fs.d.ts"
+    },
+    "./adapters/headless": {
+      "import": "./dist/adapters/headless.js",
+      "types": "./dist/adapters/headless.d.ts"
+    },
+    "./adapters/iframe": {
+      "import": "./dist/adapters/iframe.js",
+      "types": "./dist/adapters/iframe.d.ts"
+    },
+    "./editing": {
+      "import": "./dist/editing/affordances.js",
+      "types": "./dist/editing/affordances.d.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "linkedom": "^0.18.12",
+    "@hyperframes/core": "0.10.15",
+    "@hyperframes/parsers": "0.10.15"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.10",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.0.0",
+    "vitest": "^4.1.12"
+  },
+  "scripts": {
+    "build": "tsc && node ../../scripts/rewrite-relative-import-extensions.mjs dist",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "typecheck:examples": "tsc --noEmit -p tsconfig.check.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts"
+}

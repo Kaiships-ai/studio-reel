@@ -96,3 +96,6 @@ dist/
 
 # API keys stay on this machine
 .env
+
+# vendored HyperFrames ships its built dist/ (unedited, see studio/vendor/hyperframes/README.md)
+!/studio/vendor/hyperframes/*/dist/

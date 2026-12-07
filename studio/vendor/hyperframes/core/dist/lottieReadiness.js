@@ -1,0 +1,36 @@
+/**
+ * Whether a registered Lottie animation has finished loading its JSON source.
+ *
+ * Handles both supported player shapes:
+ * - `lottie-web` exposes a boolean `isLoaded` property on `AnimationItem`.
+ * - `@dotlottie/player-component` doesn't have `isLoaded`; readiness is
+ *   inferred from `totalFrames > 0` after manifest/animation JSON parsing.
+ */
+export function isLottieAnimationLoaded(anim) {
+    if (typeof anim !== "object" || anim === null)
+        return true;
+    const maybe = anim;
+    if (maybe.isLoaded === true)
+        return true;
+    if (typeof maybe.totalFrames === "number" && maybe.totalFrames > 0)
+        return true;
+    return false;
+}
+const MEDIA_HAVE_FUTURE_DATA = 3;
+const MEDIA_NETWORK_NO_SOURCE = 3;
+function isDeferredPreload(media) {
+    const preload = media.getAttribute("preload")?.toLowerCase();
+    return preload === "none" || preload === "metadata";
+}
+/** Whether a preview still waits on a `<video>`/`<audio>` that cannot play through, or a Lottie still loading. */
+export function previewAssetsUnloaded(doc, lotties) {
+    for (const el of doc.querySelectorAll("video, audio")) {
+        const media = el;
+        if (!media.error &&
+            !isDeferredPreload(media) &&
+            media.networkState !== MEDIA_NETWORK_NO_SOURCE &&
+            media.readyState < MEDIA_HAVE_FUTURE_DATA)
+            return true;
+    }
+    return (lotties ?? []).some((anim) => !isLottieAnimationLoaded(anim));
+}

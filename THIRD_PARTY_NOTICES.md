@@ -100,3 +100,8 @@ used inside three of them:
 - `satellite-briefing`: NASA Black Marble 2016 (Suomi NPP VIIRS) via NASA GIBS, free to reuse with credit (credited in the image).
 - `microscope`: CMU-1.svs, OpenSlide test data (Carnegie Mellon University), CC0 1.0.
 - `briefing-board`: "Ring Light 25280737679.jpg" (Serhan Meewisse) and "Laptop and a mug (Unsplash).jpg" (Ryan Riggins), Wikimedia Commons, CC0 1.0.
+
+## HyperFrames (Apache-2.0)
+
+The dev-only film studio (`studio/`, never shipped in the zip) serves HeyGen's HyperFrames Studio, unedited, from
+`studio/vendor/hyperframes/` (`@hyperframes/*` 0.10.15 from npm). Each package keeps its own licence file there.
