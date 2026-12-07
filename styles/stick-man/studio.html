@@ -224,7 +224,7 @@ import { chunkWords } from './engine/captions.js';
 import * as WORLDTAB from './studio/world.js';
 import * as PEOPLE from './studio/people.js';
 import { human } from './studio/names.js';
-import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H, migrateEdit } from './engine/camedit.js';
+import { applyEdits, shotsOf, splitShot, MOVES, BETWEEN, SIZE_H, LENS_MIN, LENS_MAX, migrateEdit } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
 const $ = id => document.getElementById(id);
@@ -270,8 +270,12 @@ const thumbsOpen = Promise.all(PICS.map(async p => { try {
 const ACTS = FJ.acts.map(a => a.frames);
 const actAt = f => Math.max(0, ACTS.findIndex(([a, b]) => f >= a && f <= b));
 // camera keys: one per shot of the hand camera (engine/camedit.js shotsOf), in film order
-const KEYS = FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s => ({ f: s.f0, f1: s.f1, act, why: s.why })));
-KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
+const KEYS = [];
+function buildKeys() {
+  KEYS.length = 0; KEYS.push(...FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s => ({ f: s.f0, f1: s.f1, act, why: s.why }))));
+  KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
+}
+buildKeys();
 const editOf = k => migrateEdit(FJ.acts[k.act].camera?.edit?.[k.why]) || {};
 const SIZES = Object.keys(SIZE_H);
 // the Sound lane: acts[].sound when a film has it, else the sound beats
@@ -294,7 +298,7 @@ const fmtPct = p => t('unit.pct', { n: NF0.format(p) });
 const pct = t => (t / DUR * 100) + '%';
 const DEFAULT_PERSON = 'Otis';
 
-const S = { view: 'loading', t: 0, tab: 'People', mode: 'select', sel: { k: 'person', p: DEFAULT_PERSON }, guides: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
+const S = { view: 'loading', t: 0, tab: 'People', mode: 'select', sel: { k: 'person', p: DEFAULT_PERSON }, guides: false, fast: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
 // undo / redo outlive a reload while film.json is the file this page last wrote (its ETag); a film.json written by anyone
 // otherwise since (an agent, another tab) drops them.
 const HIST = `studio-history:${FILM}`, UNDO = [], REDO = [];
@@ -353,7 +357,7 @@ function renderLeft() {
 function renderTools() {
   $('tools').innerHTML = `<div class="seg"><button class="${S.mode === 'select' ? 'on' : ''}" data-a="mode-select">${sv('hand')} ${t('tools.select')}</button><button class="${S.mode === 'camera' ? 'on' : ''}" data-a="mode-camera">${sv('cam')} ${t('tools.camera')}</button></div>
   <div class="pl"><button data-a="prevm" style="color:var(--mut)">${sv('prev')}</button><button class="pbtn" data-a="play">${sv(S.playing ? 'pause' : 'play', 16)}</button><button data-a="nextm" style="color:var(--mut)">${sv('next')}</button><span class="time" id="time">${fmt(S.t)} / ${fmt(DUR)}</span></div>
-  <button class="tog ${S.guides ? 'on' : ''}" data-a="guides">${t('tools.guides')}</button><button class="tog" data-a="soon" data-v="${t('tools.quick')}">${t('tools.quick')}</button>`;
+  <button class="tog ${S.guides ? 'on' : ''}" data-a="guides">${t('tools.guides')}</button><button class="tog ${S.fast ? 'on' : ''}" data-a="fast">${t('tools.quick')}</button>`;
 }
 function renderStage() {
   const j = S.job; let ov = '';
@@ -393,11 +397,11 @@ function paneCamera() {
   const lens = (() => { const k = keyAt(fNow()), d = applyEdits(FJ.acts[k.act].camera.direct, FJ.acts[k.act].camera.edit), r = d.find(x => x.at.f === fNow()); return r ? Math.round(r.cam.lens) : 26; })();
   const ms = window.__studio.edits.at(-1)?.ms;
   return `<p class="hint">${t('cam.hint')}</p>
-  <div class="gh">${t('cam.keys', { m: m + 1 })}</div><div class="chips">${ks.map(k => `<button class="kchip ${sk === KEYS.indexOf(k) ? 'on' : ''}" data-a="key" data-v="${KEYS.indexOf(k)}">${t('cam.keyChip', { n: k.n, time: fmt(k.f / FPS) })}</button>`).join('')}<button class="kchip" data-a="soon" data-v="${t('cam.addKey')}">${t('cam.addKey')}</button></div>
+  <div class="gh">${t('cam.keys', { m: m + 1 })}</div><div class="chips">${ks.map(k => `<button class="kchip ${sk === KEYS.indexOf(k) ? 'on' : ''}" data-a="key" data-v="${KEYS.indexOf(k)}">${t('cam.keyChip', { n: k.n, time: fmt(k.f / FPS) })}</button>`).join('')}<button class="kchip" data-a="addkey">${t('cam.addKey')}</button></div>
   <div class="gh">${t('cam.between')} ${first ? `<small>${t('cam.betweenFirst')}</small>` : ''}</div>${chips(BETWEEN, common(T, 'between') || BETWEEN[0], 'between', 'between', first ? [BETWEEN[1]] : [])}
   <div class="gh">${t('cam.size')}</div>${chips(SIZES, common(T, 'size'), 'size', 'size')}
   <div class="gh">${sk != null ? t('cam.moveKey', { n: KEYS[sk].n }) : t('cam.moveMoment')}</div><div class="grid2">${MOVES.map(o => `<button class="ch ${common(T, 'move') === o ? 'on' : ''}" data-a="move" data-v="${o}">${t('move.' + o)}</button>`).join('')}</div>
-  <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" min="14" max="85" value="${lens}" disabled title="${t('toast.soon')}">
+  <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" id="lensRng" min="${LENS_MIN}" max="${LENS_MAX}" value="${lens}">
   ${keep(t('cam.keepWhat'), t('cam.goalText', { last: ms != null ? t('cam.goalLast', { ms: fmtMs(ms).replace(/ ms$/, '') }) : '' }))}`;
 }
 function renderRight() {
@@ -515,6 +519,17 @@ function edit(field, val, label) {
   if (changes.every(c => JSON.stringify(c.to) === JSON.stringify(c.from))) return;   // the same value again (a double click): nothing to save or undo
   UNDO.push(changes); REDO.length = 0; apply(changes, label);
 }
+async function addKey() {
+  const tA = performance.now(), f = fNow(), act = actAt(f), r = splitShot(FJ.acts[act], f);
+  if (!r) { S.toast = { label: t('toast.error', { msg: t('cam.keyExists') }), path: '', ms: '' }; renderStage(); clearTimeout(apply.tt); apply.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200); return; }
+  buildKeys(); swapCamera(act); S.sel = { k: 'key', ki: KEYS.findIndex(k => k.act === act && k.why === r.why) };
+  UNDO.length = 0; REDO.length = 0; draw(fNow()); redrawKept(); picsAgain();
+  const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label: t('cam.addKey'), at: f });
+  S.saving = true; S.toast = { label: t('edit.addKey', { time: fmt(f / FPS) }), path: `acts[${act}].camera.direct`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
+  try { const w = await fetch('/api/camkey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act, f }) }).then(r => r.json()); if (w.error) throw new Error(w.error); }
+  catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
+  S.saving = false; render(); clearTimeout(apply.tt); apply.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+}
 function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
 function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); apply(c, t('edit.redo')); }
 
@@ -547,7 +562,7 @@ async function go() {
 }
 
 const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
-document.addEventListener('change', ev => { if (ev.target.id === 'nightRng') { const act = actAt(fNow()); world({ kind: 'light', act, all: S.lightAll, preset: FJ.acts[act].lightEdit?.preset || null, night: +ev.target.value / 100 }, t('tab.Light')); } });
+document.addEventListener('change', ev => { if (ev.target.id === 'lensRng') edit('lens', +ev.target.value, t('edit.lens', { v: NF0.format(+ev.target.value) })); if (ev.target.id === 'nightRng') { const act = actAt(fNow()); world({ kind: 'light', act, all: S.lightAll, preset: FJ.acts[act].lightEdit?.preset || null, night: +ev.target.value / 100 }, t('tab.Light')); } });
 document.addEventListener('click', ev => {
   S.touched = true; const tg = ev.target, A = tg.closest('[data-a]'), a = A?.dataset.a, val = A?.dataset.v;
   if (S.view === 'loading' && !tg.closest('.tabs') && !(cold() && (a === 'play' || a === 'prevm' || a === 'nextm' || tg.closest('[data-m]') || tg.closest('.kd')))) return;
@@ -580,6 +595,8 @@ document.addEventListener('click', ev => {
     case 'prevm': seek(MOM[Math.max(0, S.t - MOM[m].t0 > 0.5 ? m : m - 1)].t0 + 0.02); break;
     case 'nextm': seek(MOM[Math.min(MOM.length - 1, m + 1)].t0 + 0.02); break;
     case 'guides': S.guides = !S.guides; renderTools(); renderStage(); break;
+    case 'fast': S.fast = !S.fast; $('canvases').style.filter = S.fast ? 'saturate(.4) contrast(.9)' : ''; renderTools(); break;
+    case 'addkey': addKey(); break;
     case 'cap-size': capEdit({ size: val }, t('edit.capSize', { v: t('words.sizeOpt.' + val) })); break;
     case 'cap-place': capEdit({ place: val }, t('edit.capPlace', { v: t('words.place.' + val) })); break;
     case 'desel': S.sel = null; render(); break;

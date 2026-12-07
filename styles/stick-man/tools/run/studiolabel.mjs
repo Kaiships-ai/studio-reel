@@ -6,6 +6,7 @@ export function cameraLabel(F, act, why, edit) {
   const row = F.acts[act]?.camera?.direct?.find(r => r.why === why), parts = Object.entries(edit || {}).filter(([, v]) => v != null).map(([k, v]) => `${k} ${String(v).replace(/_/g, ' ')}`);
   return `Camera · shot ${why} (${act1(act)}) · ${parts.length ? parts.join(', ') : 'back to the film\'s own camera'} · ${at(F, act, row?.at?.f)}`;
 }
+export const keyLabel = (F, act, f) => `Camera · key added (${act1(act)}) · ${at(F, act, f)}`;
 export function wordsLabel(F, { size, place, text }, wordT) {
   const parts = [size !== undefined && `caption size ${size ?? 'M'}`, place !== undefined && `caption place ${place ?? 'center'}`,
     ...Object.entries(text || {}).map(([k, v]) => `word ${k.replace(/^L(\d+):(\d+)$/, 'line $1 #$2')} ${v == null || v === '' ? 'back to the voice\'s word' : `now "${String(v).slice(0, 40)}"`}`)].filter(Boolean);

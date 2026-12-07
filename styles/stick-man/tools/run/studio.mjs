@@ -15,7 +15,8 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
 import { applyWorld } from '../../studio/world.js';
-import { cameraLabel, wordsLabel, peopleLabel, worldLabel } from './studiolabel.mjs';
+import { splitShot } from '../../engine/camedit.js';
+import { keyLabel, cameraLabel, wordsLabel, peopleLabel, worldLabel } from './studiolabel.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
@@ -36,8 +37,15 @@ function writeEdit({ film, act, why, edit }) {
   return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.edit["${why}"]`, edit: E[why] ?? null, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
+function writeKey({ film, act, f }) {
+  const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')); if (!F.acts[act]?.camera?.direct) throw new Error(`no hand camera in act ${act}`);
+  const r = splitShot(F.acts[act], f); if (!r) throw new Error(`a camera key already starts at frame ${f}`);
+  live.writeFilm(ROOT, film, F, keyLabel(F, act, f));
+  return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.direct`, why: r.why, tag: tagOf(fs.statSync(file, { bigint: true })) };
+}
+
 // the Words tab: film.json acts[0].words.captions (size, place) and its text overrides { '<line>:<i>': 'text' }; null removes a key
-const SIZES = ['S', 'M', 'L'], PLACES = ['center', 'bottom'];
+const SIZES = ['S', 'M', 'L'], PLACES = ['center', 'bottom', 'follow'];
 const wordTimes = film => { const f = path.join(ROOT, film, 'vo/words.json'); if (!fs.existsSync(f)) return {};
   try { return Object.fromEntries(JSON.parse(fs.readFileSync(f, 'utf8')).map(w => [`L${+String(w.line).slice(1)}:${w.i}`, w.t0])); } catch { return {}; } };
 function writeWords({ film, size, place, text }) {
@@ -149,6 +157,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/pic' && (req.method === 'GET' || req.method === 'PUT')) { const f = picFile(U.searchParams.get('film'), U.searchParams.get('key')); return req.method === 'PUT' ? putPic(req, res, f) : servePic(req, res, f); }
     if (u === '/api/tag') { const film = U.searchParams.get('film'); filmFile(film); return json(res, 200, { tag: buildTag(film) }); }
     if (u === '/api/edit' && req.method === 'POST') return json(res, 200, writeEdit(await body(req)));
+    if (u === '/api/camkey' && req.method === 'POST') return json(res, 200, writeKey(await body(req)));
     if (u === '/api/history') return json(res, 200, live.history(ROOT, U.searchParams.get('film')));
     if (u === '/api/restore' && req.method === 'POST') { const b = await body(req); return json(res, 200, live.restore(ROOT, b.film, b.id)); }
     if (u === '/api/check' && req.method === 'POST') { const b = await body(req); return json(res, 200, await live.check(ROOT, b.film)); }

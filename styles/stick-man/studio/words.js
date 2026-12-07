@@ -9,7 +9,7 @@ export const wordOf = (S, wordAtT) => S.sel?.k === 'word' ? S.sel.w : wordAtT(S.
 
 export function paneWords(S, c) {   // c: { t, WORDS, WJ, LINES, caps, wordAtT, fmt, keep, chunkOf }
   const wi = wordOf(S, c.wordAtT), w = c.WORDS[wi], key = `${c.WJ[wi].line}:${c.WJ[wi].i}`, shown = c.caps.text?.[key] ?? w[0], ch = c.chunkOf(wi);
-  const row = (act, arr, cur, lab) => `<div class="chips">${arr.map(o => `<button class="ch ${o === cur ? 'on' : ''}" data-a="${act}" data-v="${o}" ${o === 'follow' ? 'disabled style="opacity:.4" title="' + c.t('toast.soon') + '"' : ''}>${c.t(`${lab}.${o}`)}</button>`).join('')}</div>`;
+  const row = (act, arr, cur, lab) => `<div class="chips">${arr.map(o => `<button class="ch ${o === cur ? 'on' : ''}" data-a="${act}" data-v="${o}">${c.t(`${lab}.${o}`)}</button>`).join('')}</div>`;
   return `<p class="hint">${c.t('words.hint')}</p>
   <div class="gh">${c.t('words.onScreen')} <small data-raw>${c.t('words.shownAs', { word: esc(w[0]), time: c.fmt(w[1]) })}</small></div>
   <input class="inp" id="capIn" value="${esc(shown)}" data-w="${wi}" data-key="${key}" data-orig="${esc(w[0])}">

@@ -9,13 +9,13 @@ Click Check in the top bar.
 ## Walk it like a user
 
 1. Click Run Check. Look: it finishes in about 3 s with a count.
-2. Click a red row's "Go there →". Look: the playhead moves to that place.
+2. Click a red row's "Go there →". Look: the playhead moves to that place and the frame gets a red border with the row's text; it goes away on the next click, seek or play.
 3. Make any edit, reopen Check. Look: it says stale.
 4. Look at Make the video: disabled while any row is red.
 
 ## Try to break it
 
-- Stop the server mid-run: the client has no timeout, so "Running…" stays forever (live.js:31).
+- Stop the server mid-run: the client gives up after 100 s and shows "Check did not finish" with Run Check enabled again.
 - Click Run Check twice.
 - Close the popup mid-run.
 - Click a WARN row: nothing should happen.

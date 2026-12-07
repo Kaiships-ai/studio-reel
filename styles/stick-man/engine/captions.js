@@ -30,14 +30,14 @@ export function chunkWords(words, lines, mode = 'chunk', text = {}) {
 
 // film.json acts[0].words.captions = { mode, size?, place?, text? } (the studio's Words tab writes them; the voice and the words.json timing never change)
 //   size  'S' | 'M' | 'L'        the caption's size, M the measured reference
-//   place 'center' | 'bottom'    where the caption sits ('center' is the reference's 70 % of the height)
+//   place 'center' | 'bottom' | 'follow'    where the caption sits ('center' is the reference's 70 % of the height; 'follow' sits under the lead's head)
 //   text  { '<line>:<i>': 'caption text' }  a word shown as other text; the voice still says the original word
 export const CAP_SIZE = { S: 0.8, M: 1, L: 1.25 }, CAP_PLACE = { center: 0.70, bottom: 0.84 };
 export function createCaptions({ words, lines, fps, width, height, font = 'InterReel', mode = 'chunk', style = {} }) {
-  let chunks = [], sizeK = 1, py = CAP_PLACE.center;
+  let chunks = [], sizeK = 1, py = CAP_PLACE.center, place = 'center', head = null;
   // a chunk stays up until the next one starts, unless the voice pauses for more than 0.6 s
   function set(st = {}) {
-    sizeK = CAP_SIZE[st.size] ?? 1; py = CAP_PLACE[st.place] ?? CAP_PLACE.center;
+    sizeK = CAP_SIZE[st.size] ?? 1; py = CAP_PLACE[st.place] ?? CAP_PLACE.center; place = st.place ?? 'center';
     chunks = chunkWords(words, lines, mode, st.text || {});
     chunks.forEach((c, i) => { const nx = chunks[i + 1]; c.until = nx && nx.t0 - c.t1 < 0.6 ? nx.t0 : c.t1 + 0.35; });
     return chunks;
@@ -45,6 +45,7 @@ export function createCaptions({ words, lines, fps, width, height, font = 'Inter
   set(style);
   const cv = document.createElement('canvas'); cv.width = width; cv.height = height; cv.id = 'captions';
   const g = cv.getContext('2d'), k = width / 1080;
+  const spot = tw => { const w = Math.min(tw, 940 * k); return place === 'follow' && head ? [Math.min(width - w / 2 - 30 * k, Math.max(w / 2 + 30 * k, head[0])), Math.min(height * 0.9, Math.max(height * 0.12, head[1] + height * 0.09))] : [width / 2, height * py]; };
   const chunkAt = f => { const t = f / fps; for (const c of chunks) if (t >= c.t0 && t < c.until) return c; return null; };
   function draw(f) {
     g.clearRect(0, 0, width, height);
@@ -55,7 +56,7 @@ export function createCaptions({ words, lines, fps, width, height, font = 'Inter
     let size = CAP.size * sizeK * k;
     g.font = `${CAP.weight} ${size}px ${font}`; g.letterSpacing = `${CAP.track * k}px`;
     const w = g.measureText(c.text).width; if (w > 940 * k) { size *= 940 * k / w; g.font = `${CAP.weight} ${size}px ${font}`; }
-    g.save(); g.translate(width / 2, height * py); g.scale(pop, pop);
+    const [cx, cy] = spot(w); g.save(); g.translate(cx, cy); g.scale(pop, pop);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.miterLimit = 2;
     g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 1.5 * k; g.shadowOffsetX = 3 * k; g.shadowOffsetY = 5 * k;
     g.lineWidth = 2 * CAP.stroke * k; g.strokeStyle = '#000'; g.strokeText(c.text, 0, 0);
@@ -68,8 +69,8 @@ export function createCaptions({ words, lines, fps, width, height, font = 'Inter
     const c = chunkAt(f); if (!c) return null;
     g.save(); let size = CAP.size * sizeK * k; g.font = `${CAP.weight} ${size}px ${font}`; g.letterSpacing = `${CAP.track * k}px`;
     let w = g.measureText(c.text).width; if (w > 940 * k) { size *= 940 * k / w; w = 940 * k; } g.restore();
-    const pad = (2 * CAP.stroke + 5) * k, y = height * py;
-    return { text: c.text, box: [(width - w) / 2 - pad, y - 0.62 * size - pad, (width + w) / 2 + pad, y + 0.62 * size + pad].map((v, i) => +(v / (i % 2 ? height : width)).toFixed(4)) };
+    const pad = (2 * CAP.stroke + 5) * k, [cx, y] = spot(w);
+    return { text: c.text, box: [cx - w / 2 - pad, y - 0.62 * size - pad, cx + w / 2 + pad, y + 0.62 * size + pad].map((v, i) => +(v / (i % 2 ? height : width)).toFixed(4)) };
   }
-  return { canvas: cv, get chunks() { return chunks; }, set, draw, chunkAt, boxAt };
+  return { canvas: cv, get chunks() { return chunks; }, get place() { return place; }, follow: p => { head = p; }, set, draw, chunkAt, boxAt };
 }
