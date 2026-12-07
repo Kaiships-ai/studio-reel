@@ -206,3 +206,14 @@ test('--sha: lowercased, at least 7 hex chars, else exit 64', () => {
   for (const bad of ['abc', 'zzzzzzzz']) assert.equal(cli(green(), '--sha', bad).status, 64, bad);
   assert.equal(cli(green(), '--sha', SHA.toUpperCase(), '--timeout', '1').status, EXIT.GREEN);
 });
+
+test('judge: an old red gate with a newer queued run for the same sha is PENDING, not RED; once that run ends the verdict stands', () => {
+  const oldRed = { ...pr260, checkRuns: [run('checks'), run('gate (v2)', 'failure')], runs: [wf('checks')] };
+  assert.equal(judge(oldRed, REQ, at(T)).stop, 'RED', 'with no newer run the red is final');
+  const newer = { ...wf('checks', 'queued'), created_at: '2026-12-02T11:39:00Z' };
+  const v = judge({ ...oldRed, runs: [wf('checks'), newer] }, REQ, at(T));
+  assert.equal(v.stop, null);
+  assert.match(v.why, /waiting on gate \(v2\)/);
+  assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, status: 'in_progress' }] }, REQ, at(T)).stop, null);
+  assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, status: 'completed' }] }, REQ, at(T)).stop, 'RED');
+});

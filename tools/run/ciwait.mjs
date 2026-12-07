@@ -28,7 +28,7 @@ const min = ms => `${(ms / 60000).toFixed(1)} min`;
 export function checksOf({ checkRuns = [], statuses = [] }) {
   const out = new Map();
   for (const r of [...checkRuns].sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))))
-    out.set(r.name, { id: r.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
+    out.set(r.name, { id: r.id, startedAt: Date.parse(r.started_at) || 0, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
   for (const s of statuses) if (!out.has(s.context)) out.set(s.context, { state: s.state === 'success' ? 'pass' : s.state === 'pending' ? 'pending' : 'fail', url: s.target_url });
   return out;
 }
@@ -40,14 +40,18 @@ export function judge(snap, required, { now, since, graceMs }) {
   if (pr.mergeable === 'CONFLICTING') return { stop: 'CONFLICT', why: `PR conflicts with ${pr.baseRefName}: GitHub runs no pull_request CI on it; merge ${pr.baseRefName} in and push` };
   const checks = checksOf(snap);
   if (!required.length) required = [...checks.keys()];
-  const req = required.map(name => ({ name, ...(checks.get(name) || { state: 'missing' }) }));
+  // A newer workflow run for this sha that is still queued or running will replace an older check of the same name (a body edit
+  // or a rerun starts a new run while the old red gate stays on the sha): that check is pending, not decided.
+  const live = runs.filter(r => r.status !== 'completed');
+  const replaced = c => c.state !== 'missing' && live.some(r => (Date.parse(r.created_at) || 0) > c.startedAt);
+  const req = required.map(name => { const c = { name, ...(checks.get(name) || { state: 'missing' }) }; return replaced(c) ? { ...c, state: 'pending' } : c; });
   const failed = req.filter(c => c.state === 'fail');
   if (failed.length) return { stop: 'RED', why: failed.map(c => `required check \`${c.name}\` failed ${c.url || ''}`.trim()).join('; ') };
   const others = [...checks].filter(([n, c]) => !required.includes(n) && c.state === 'fail').map(([n]) => n);
   const note = others.length ? ` (not required, failed: ${others.join(', ')})` : '';
   if (req.length && req.every(c => c.state === 'pass')) return { stop: 'GREEN', why: `${req.length}/${req.length} required checks passed on ${sha}${note}` };
   const missing = req.filter(c => c.state === 'missing').map(c => `\`${c.name}\``);
-  const live = runs.filter(r => r.status !== 'completed'), last = Math.max(0, ...runs.map(r => Date.parse(r.updated_at) || 0));
+  const last = Math.max(0, ...runs.map(r => Date.parse(r.updated_at) || 0));
   if (missing.length && runs.length && !live.length && now - last > SETTLE_MS)
     return { stop: 'NEVER_STARTED', why: `required check ${missing.join(', ')} never started: every workflow run for ${sha} finished (${[...new Set(runs.map(r => r.name))].join(', ')}) and none made it; a paths: filter or a workflow that does not run on this event?` };
   if (!runs.length && now - since > graceMs)
