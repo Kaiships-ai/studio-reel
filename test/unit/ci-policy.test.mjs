@@ -39,17 +39,23 @@ test('`checks` runs every fast file and the whole check list, once each, with no
   for (const f of files()) assert.doesNotMatch(read(f), /node --test[^\n]*test\/unit/, `${f} runs test/unit with a raw glob, which puts heavy files back in the fast job`);
 });
 
-test('the merge queue runs every heavy file on four Linux legs, one shallow checkout and no pick step', async () => {
+test('the merge queue runs every heavy file on four Linux legs (by hand: 4, 8 or 10), one shallow checkout and no pick step', async () => {
   const { FAST, HEAVY, SPEED } = await import('../tier.mjs');
   assert.deepEqual(FAST, { fileSecs: 15, wallSecs: 120 }, 'the fast budget is pinned: loosening it is a reviewed change to this test');
   assert.deepEqual(SPEED, { refMs: 190, min: 1, max: 1.6 }, 'the speed scaling is pinned: a lower refMs or a higher max loosens the budget');
-  assert.deepEqual(HEAVY, { fileSecs: 480, legSecs: 480, shards: 4 });
+  assert.deepEqual(HEAVY, { fileSecs: 480, legSecs: 480, shards: 4, choices: [4, 8, 10] });
   const heavy = job(read('checks.yml'), 'heavy');
   assert.match(heavy, /runs-on: ubuntu-/);
   assert.doesNotMatch(heavy, /windows|macos/);
-  assert.match(heavy, new RegExp(`leg: \\[${Array.from({ length: HEAVY.shards }, (_, i) => i + 1).join(', ')}\\]`), 'one matrix leg per HEAVY shard');
-  assert.match(heavy, new RegExp(`node test/tier\\.mjs heavy --shard \\$\\{\\{ matrix\\.leg \\}\\}/${HEAVY.shards} --report`));
-  assert.match(heavy, /name: heavy \(\$\{\{ matrix\.leg \}\}\/4\)/);
+  const legs = n => '[' + Array.from({ length: n }, (_, i) => i + 1).join(',') + ']';
+  const matrix = HEAVY.choices.filter(n => n !== HEAVY.shards).reverse().map(n => `inputs.legs == '${n}' && '${legs(n)}'`).concat(`'${legs(HEAVY.shards)}'`).join(' || ');
+  assert.ok(heavy.includes(`leg: ${'$'}{{ fromJSON(${matrix}) }}`), 'the matrix has one leg per choice of the legs input, HEAVY.shards (the merge queue, which has no input) when none');
+  assert.ok(heavy.includes("--shard ${{ matrix.leg }}/${{ inputs.legs || '" + HEAVY.shards + "' }} --report"), 'tier.mjs packs for the same N as the matrix');
+  assert.ok(heavy.includes("name: heavy (${{ matrix.leg }}/${{ inputs.legs || '" + HEAVY.shards + "' }})"), 'the job name carries k/N, which cicomment reads');
+  const input = on(read('checks.yml')).match(/workflow_dispatch:\n {4}inputs:\n {6}legs:\n((?: {8}.*\n)+)/)?.[1] ?? '';
+  assert.match(input, /type: choice\n/);
+  assert.ok(input.includes(`options: [${HEAVY.choices.map(n => `'${n}'`).join(', ')}]`), 'the choices are 4, 8, 10');
+  assert.ok(input.includes(`default: '${HEAVY.shards}'`), 'the default is HEAVY.shards');
   assert.match(heavy, /fetch-depth: 1\n/, 'a heavy leg checks out one commit');
   assert.doesNotMatch(heavy, /--dry-run|steps\.pick|--base|--all|fetch-depth: 0/, 'a leg picks nothing: every heavy file runs');
 });
