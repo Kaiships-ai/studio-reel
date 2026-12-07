@@ -1,11 +1,11 @@
 # Studio: Make the video
 
-You press Make the video: a dialog asks for the quality, you confirm, and a panel shows the Mac Pro rendering the 720p video with its steps; when it is done you get the mp4. The smoke run (default) opens the dialog, checks its title, its Make and close buttons, closes it, and reads the wall time of the newest finished studiomake job (`films/_make/*/state.json`, this checkout or a sibling worktree). It starts no render. `--real` clicks Make, waits for the job (up to 40 min) and times it (uses the Mac Pro through tools/run/studiomake.mjs, 720p only; run it in the background).
+You press Make the video: a dialog asks for the quality, you confirm, and a panel shows the Mac Pro rendering the 720p video with its steps; when it is done you get the mp4. The smoke run (default) opens the dialog, checks its title, its Make and close buttons, closes it, and reads the wall time of the newest finished studiomake job (`films/_make/*/state.json`, this checkout or a sibling worktree). It renders nothing itself: the time it reports is the last finished job's. Make is disabled until Check is green (the server refuses it, tools/run/studio.mjs:133); the run runs Check first to unlock it; on a film whose Check is red the button stays locked (seen 07/12 on the bull film: 4 red script-stage rows). `--real` clicks Make, waits for the job (up to 40 min, run.mjs:22; the server itself gives up after 45 min, studiomake.mjs:13) and times it (uses the Mac Pro through tools/run/studiomake.mjs, 720p only; run it in the background).
 
 ## Budget (budget.json)
 
 - the dialog works (button, dialog, Make, close)
-- <= 60 s wall for the 720p render
+- <= 240 s wall for the 720p render (Kai 07/12, contract artifact Q8ZD1ME1CBDapAApMjYAop, choice 2B: "ok let stick with this spec")
 
 ## Run it
 

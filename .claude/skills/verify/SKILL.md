@@ -41,6 +41,9 @@ The studio (`styles/stick-man/studio.html` + `engine/`) is proved by the `studio
 - **Health check:** `curl -sI http://127.0.0.1:5194/styles/stick-man/studio.html` answers 200 with an ETag; in the page `window.__studio.playingMs` is a number when the film can play.
 - **Drive:** `node .claude/skills/verify/features/studio-<name>/run.mjs` (or `journeys.mjs --only=studio-<name>`). Real Google Chrome, headed, GPU; one at a time (they measure frames, a second Chrome on the GPU spoils the numbers). Each prints `feature | budget | measured | pass/FAIL` and `ROW ...` lines; exit 1 on a missed budget. Shared code: `studio-lib.mjs`.
 - **Cleanup:** the run stops its server, deletes its temp Chrome profile and (camera) its film copy. The evidence (`films/verify-evidence/studio-<name>/<timestamp>/`: result.json, runs.json, traces, stills) stays. A change to the studio page or engine must change a file in a `studio-*` folder (`check-coverage.mjs`).
+- **Manual walk (like a user):** the 10 folders marked "manual walk" in `features/README.md` have a README and no run.mjs. Open a COPY of the film (`cp -R films/bulls-allout films/<copy>`, delete it after), start the server on 5194-5196 with the copy, and drive a headed browser with real mouse clicks.
+- Driving gotcha: a click by element ref on a chip outside the visible pane can do nothing (no POST). Scroll the chip into view and press the real mouse at its centre (`mouse move x y; mouse down; mouse up`).
+- Report each bug as one row: what I did -> what I saw -> what I expected. Never walk Kai's own film.
 
 ## Proof page
 

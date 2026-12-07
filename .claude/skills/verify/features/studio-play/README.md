@@ -2,6 +2,8 @@
 
 You press Space at 0:00 and watch the film with sound to the end (67 s). Every frame appears in turn and the picture stays with the voice. The run plays it, counts the film frames the studio never drew, samples every 250 ms the frame of the audio clock (the reference) against the frame on screen, and compares the frames drawn at 4 golden positions with `golden/` at 0 px.
 
+The studio autoplays when it opens untouched (studio.html:604, :616), so the run pauses it first and then presses Space at 0:00.
+
 ## Budget (budget.json)
 
 - 0 dropped frames over the whole film

@@ -11,7 +11,8 @@
    "unit": ""
   },
   "render_720p_wall_s": {
-   "max": 60,
+   "max": 240,
+   "note": "Kai 07/12 contract choice 2B (artifact Q8ZD1ME1CBDapAApMjYAop, Q8): 720p export target <= 240 s; was 60",
    "unit": " s"
   },
   "mode": {
