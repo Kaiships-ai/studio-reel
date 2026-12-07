@@ -21,7 +21,7 @@ const Q = new URLSearchParams(location.search), film = Q.get('film');
 const WHO = Q.get('who') === '1';   // &who=1: name the meshes whose backs are seen (debug)
 const BIG = 3;   // a built thing this big (m) is set: its back seen is a set edge; smaller (a prop, a plant, a figure's cloth) is not, class 5
 const FADE = 0.85, NEAR = 6, LOW_DEG = 3, CELL = 1;
-const reel = await boot({ film, width: innerWidth, height: innerHeight, catalog: () => import('/styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG) });
+const reel = await boot({ film, width: innerWidth, height: innerHeight, catalog: () => import('/styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('/styles/stick-man/kit/film.js') });
 document.body.appendChild(reel.stage.renderer.domElement);
 const { renderer, scene, camera } = reel.stage, W = innerWidth, H = innerHeight;
 const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: true });

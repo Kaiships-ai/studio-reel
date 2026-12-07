@@ -1,0 +1,1699 @@
+{
+  "comments": "611b5e9b058d4326",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-611b5e9b058d4326-b5",
+  "findings": [],
+  "mustKill": [
+    "styles/stick-man/engine/play.js rebuild: defs[k].make is a boot-time copy of film.json that rebuild must patch back; read make from FJ.acts[k] so no copy can go stale.",
+    "styles/stick-man/studio/world.js applyWorld place branch: A.place.setModule must be rewritten by hand or the old builder keeps drawing; derive the builder from the place/world kind instead of a separate field.",
+    "styles/stick-man/tools/run/filmjson.mjs readReel: regex-parses imports and runs the header through new Function with bound names; import the reel module through the reel_load hook instead.",
+    "styles/stick-man/tools/run/studio.mjs buildTag: hashes the inputs a cached frame is drawn from; rename (e.g. frameInputsTag) and name the skip list so the deleted prose is not needed."
+  ],
+  "keep": [
+    {
+      "file": ".claude/skills/verify/features/studio-camera/run.mjs",
+      "text": "studio-camera: click a camera chip (Cỡ cảnh) on a COPY of the film like a user, undo it, then write the copy's film.json from outside.",
+      "why": "Verify journey contract: what this feature run proves and its pass rule; the steps alone do not state the claim."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-camera/run.mjs",
+      "text": "node .claude/skills/verify/features/studio-camera/run.mjs [--out <dir>] [--record-current]",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-camera/run.mjs",
+      "text": "Always starts its own server (the copy lives in this checkout's films/); the real films/bulls-allout/film.json is never opened for writing.",
+      "why": "Safety guarantee: the real film.json is never written, only a copy; not visible from the server call."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-camera/run.mjs",
+      "text": "a camera key selected: its edits go to this shot",
+      "why": "Why a key is selected first: edits then target that one shot, a studio rule the click code does not explain."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-camera/run.mjs",
+      "text": "undo both clicks, then the file is back to the copy's film.json",
+      "why": "Assertion the step makes: undo restores the copy byte for byte."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-camera/run.mjs",
+      "text": "an external write (what an agent does): film.json gets the first chip's edit; time until the picture changes with no page reload",
+      "why": "What the measured time means (external agent write, no reload); the timing code does not name it."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "studio-i18n: the studio shows English only, every visible string comes from locales/<lang>.json, and another language is one file.",
+      "why": "Verify journey contract: what this feature run proves and its pass rule; the steps alone do not state the claim."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "node .claude/skills/verify/features/studio-i18n/run.mjs [--static-only] [--port N] [--out <dir>]",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "static: scan.mjs over studio.html (text outside t(), Vietnamese letters). live: real Chrome walks the 7 tabs, the Make dialog and the help",
+      "why": "Verify journey contract: what this feature run proves and its pass rule; the steps alone do not state the claim."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "popup; then ?lang=<a copy of en.json with every value upper-cased> must change every UI string; ?lang=<a one-key file> must fall back to en and log once.",
+      "why": "Verify journey contract: what this feature run proves and its pass rule; the steps alone do not state the claim."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "every value upper-cased outside {vars} and <tags>",
+      "why": "Transform rule of the fake locale: placeholders and tags must stay intact or the page breaks; the regex does not say why."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "every tab, the Make dialog, the help popup: the visible strings of each view",
+      "why": "Which views are walked and why: coverage of every visible string."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "park it paused (a first click may start or stop the auto-play)",
+      "why": "Non-obvious: the first click may toggle autoplay, so the page is parked paused before reading text."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "1. en: no Vietnamese in the UI, opens on People with Otis",
+      "why": "Assertion of step 1: no Vietnamese, default tab People with Otis."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "2. zz: every non-film string changes (it must equal its own upper-case, and en's must not)",
+      "why": "Pass rule of step 2: every non-film string must change."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "a lower-case letter left = text the locale did not supply",
+      "why": "How a leftover lower-case letter is read: text the locale did not supply."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/run.mjs",
+      "text": "3. a locale with one key: the others fall back to en and the page says so once, never a raw key",
+      "why": "Pass rule of step 3: missing keys fall back to en with one log, never a raw key."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "The static half of studio-i18n: finds UI text that is not read from the locale (t('key')) and Vietnamese letters, in the studio's own files.",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "A tokenizer walks the module script (strings, template literals with nested ${}, comments, regex literals); it does not guess from lines.",
+      "why": "Design choice: a real tokenizer, not line regexes; explains why the walker exists."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "an ${expression} inside a template literal",
+      "why": "Token kind meaning: an ${} expression inside a template."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "-> { strings: [{ text, kind: 'str'|'tpl', line }], comments: [{ text, line }] }; the text of a template has PH where an expression was",
+      "why": "Return shape of the tokenizer (strings/comments, PH marker); no type expresses it."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "prev: the last significant char (to tell a regex from a division)",
+      "why": "Why prev is tracked: to tell a regex literal from a division, a JS grammar ambiguity."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "after the opening backtick; returns when the closing one is read",
+      "why": "Entry/exit contract of the template reader (after the backtick, returns at the closing one)."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "until the matching } when brace > 0, else to the end",
+      "why": "Termination rule for the nested ${} scan."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "UI text hiding in one string: a text node of an HTML template, a title=/placeholder=/alt= attribute, or a plain phrase",
+      "why": "The three kinds of hidden UI text this predicate detects."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "a tag is one cut, its attributes do not count as text",
+      "why": "Rule: a tag counts as one cut, its attributes are not text."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "a phrase of two words in a plain string or a template: UI text unless it is a selector, a path or a mime type",
+      "why": "Heuristic and its exceptions (selector, path, mime) for plain phrases."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "1. the static page: no text node, no title=/placeholder=/alt= outside <script>, <style>",
+      "why": "Check 1 scope: static markup outside script/style."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "2. every <script type=module> and classic script: strings",
+      "why": "Check 2 scope: every module and classic script."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "a one-word string given straight to a screen sink (soon('Foo'), label: 'Foo', .textContent = 'Foo')",
+      "why": "Which one-word strings count: those passed straight to a screen sink."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-i18n/scan.mjs",
+      "text": "3. Vietnamese letters anywhere in the file, comments included (film data is read from film.json, never written here)",
+      "why": "Check 3 scope and why comments are included: film data never lives in this file."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-make/run.mjs",
+      "text": "studio-make: the \"Make the video\" button and its 720p render on the Mac Pro.",
+      "why": "Verify journey contract: what this feature run proves and its pass rule; the steps alone do not state the claim."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-make/run.mjs",
+      "text": "node .claude/skills/verify/features/studio-make/run.mjs [--port N] [--out <dir>] [--record-current]   smoke: no render is started",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-make/run.mjs",
+      "text": "node .../studio-make/run.mjs --real                                                                    POST /api/make and wait (uses the Mac Pro, 720p only; run it in the background)",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-make/run.mjs",
+      "text": "the newest finished studiomake job (state.json) in this checkout or a sibling worktree",
+      "why": "Where the evidence comes from: newest finished studiomake state.json, possibly in a sibling worktree."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-open/run.mjs",
+      "text": "studio-open: open the studio on a film. Cold = a fresh Chrome profile; warm = close the tab and open it again in the same profile.",
+      "why": "Verify journey contract: what this feature run proves and its pass rule; the steps alone do not state the claim."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-open/run.mjs",
+      "text": "node .claude/skills/verify/features/studio-open/run.mjs [--port N] [--out <dir>] [--record-current]",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-open/run.mjs",
+      "text": "the first frame on screen: the poster (a picture of the first frame, shown from the browser's cache) when there is one, else the live canvas",
+      "why": "Definition of \"first frame on screen\" (poster vs live canvas) the measurement uses."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-play/run.mjs",
+      "text": "studio-play: press play at 0:00 and let the film run (default the whole 67 s); count film frames never drawn and the picture/audio drift;",
+      "why": "Verify journey contract: what this feature run proves and its pass rule; the steps alone do not state the claim."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-play/run.mjs",
+      "text": "the frames drawn during play at the golden positions are compared with golden/ at 0 px.",
+      "why": "Pass rule: frames drawn during play equal golden at 0 px."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-play/run.mjs",
+      "text": "node .claude/skills/verify/features/studio-play/run.mjs [--port N] [--out <dir>] [--secs 67] [--record-current] [--make-golden]",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-play/run.mjs",
+      "text": "4 of the 8 perf-round frames: keeps golden/ small",
+      "why": "Why only 4 of 8 frames: keeps golden/ small."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-play/run.mjs",
+      "text": "back to 0",
+      "why": "Intent of the click at x+1: seek back to frame 0."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-play/run.mjs",
+      "text": "the golden frames the studio drew during play, each compared with its golden PNG",
+      "why": "What the compared frames are: those the studio drew during play."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-play/run.mjs",
+      "text": "drift in frames: the frame the audio clock is in (floor(heard*30)) minus the frame on screen; 0 = the picture shows the frame the audio is at",
+      "why": "Definition and sign of the drift metric; the arithmetic does not name it."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-scrub/run.mjs",
+      "text": "studio-scrub: drag the playhead back and forth over the whole film for 10 s, then jump to 8 frames and compare each with golden/ at 0 px.",
+      "why": "Verify journey contract: what this feature run proves and its pass rule; the steps alone do not state the claim."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-scrub/run.mjs",
+      "text": "node .claude/skills/verify/features/studio-scrub/run.mjs [--port N] [--out <dir>] [--secs 10] [--record-current] [--make-golden]",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": ".claude/skills/verify/features/studio-scrub/run.mjs",
+      "text": "jump to each golden frame like a user and compare the picture the studio shows with golden/ at 0 px",
+      "why": "Assertion: jump like a user, compare with golden at 0 px."
+    },
+    {
+      "file": ".claude/skills/verify/journeys.mjs",
+      "text": "A feature folder with a run.mjs (features/studio-open/run.mjs ...) is a journey of its own: --only=studio-open runs it, its ROW lines",
+      "why": "Journey contract for feature folders: --only name, ROW lines as steps, evidence path."
+    },
+    {
+      "file": ".claude/skills/verify/journeys.mjs",
+      "text": "are the steps (a missed budget is a FAIL with the real number), and its evidence goes to <evidence>/<name>/.",
+      "why": "Budget rule: a missed budget is a FAIL with the real number."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "studio-lib.mjs: what every features/studio-*/run.mjs shares: its own studio server (ports 5194-5196 only, never 5180),",
+      "why": "Module purpose and its hard limit: own server on ports 5194-5196, never 5180 (Kai's studio)."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "real Google Chrome (headed, GPU) with the probe from the perf round, the golden-frame compare, and the one-row report.",
+      "why": "What the shared lib provides: headed GPU Chrome, probe, golden compare, report."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "invariant 1 of the perf round: jump frame = straight-play frame = 0 px",
+      "why": "The invariant the golden compare enforces: jump frame = straight-play frame = 0 px."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "the browser profile that keeps the studio's frame cache (Cache Storage, engine/framecache.js) between runs: scrub and play measure",
+      "why": "Why a persistent profile: it keeps the studio frame cache between runs."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "a studio whose frames are kept; the first run after a change to the studio's code builds them again (minutes), later runs reuse them",
+      "why": "Cost note: the first run after a studio change rebuilds the cache for minutes."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "in every page: rAF batches, long tasks, pointer moves, reel.frame calls (copied from measure.mjs probe, fps box dropped)",
+      "why": "What the injected probe records (rAF, long tasks, pointer, reel.frame)."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "the picture the studio shows: the WebGL canvas plus the same-size caption canvases, composited (stills.mjs grab)",
+      "why": "What \"the picture\" means: WebGL canvas composited with the caption canvases."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "the visible caption canvas, not the hidden work canvases",
+      "why": "Which canvas is read: the visible one, not hidden work canvases."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "golden: decode a PNG (data url) and count the pixels that differ from the composite or from raw RGBA captured earlier",
+      "why": "Compare semantics: decode PNG and count differing pixels."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "open a studio tab and wait until the engine canvas is composited (OPENWAIT of measure.mjs); returns the times",
+      "why": "Wait condition of open and what it returns."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "the idle fill runs once the studio is paused",
+      "why": "Why it waits for pause: the idle fill only runs when paused."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "the voice lane",
+      "why": "Names the target of the magic y offset: the voice lane row."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "the golden: straight play (reel.frame 1..f in order, no seeks, the idle fill done) of the studio's own engine, composited, saved as PNG",
+      "why": "Definition of a golden frame: straight play of the engine, composited."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "jump the playhead to exactly frame f the way a user does: click the track near it, then step with the arrow keys; waits for the exact picture",
+      "why": "How the jump is made (track click then arrow keys) and that it waits for the exact picture."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "metrics: [{ name, unit, measured, max?|min?|eq?, note? }]; the budget comes from budget.json next to run.mjs",
+      "why": "Shape of metrics rows and where budgets come from (budget.json)."
+    },
+    {
+      "file": ".claude/skills/verify/studio-lib.mjs",
+      "text": "the film length in seconds, from the \"0:00 / 1:07\" time label",
+      "why": "Source of the film length: the time label text."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "Camera edits a studio makes on a hand camera (film.json act.camera.direct, one row per frame, rows grouped into shots by",
+      "why": "Design of camera edits: rows kept as made, an edit per shot applied at play; the reason edits never stack."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "`why`): film.json keeps the rows as they were made and an `edit` per shot; the engine plays the rows with the edits applied",
+      "why": "Continues the camera-edit design note."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "(filmjson.js toAct). An edit is a value, not a change of the rows, so picking twice never stacks and removing it gives the",
+      "why": "Why an edit is a value, not a change: picking twice never stacks, removal restores."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "film's own camera back (camtry applyPick works the same way: base + pick).",
+      "why": "Points at the twin design (camtry applyPick) so both stay the same."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "act.camera.edit = { '<why>': { size?, move?, between? } }",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "size     shot size, the frame height at the focus point: 'wide' (full body and room) | 'medium' (waist up) | 'close' (head",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "and shoulders) | 'face' (the face); the whole shot moves along its own lines of sight, its motion kept",
+      "why": "Semantics of a size edit: the shot moves along its lines of sight, motion kept."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "move     one move over the whole shot: 'push_in' (push in) | 'pull_out' (pull out) | 'orbit_left' / 'orbit_right' (orbit",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "round the focus) | 'lower' (the camera sinks, the aim stays: a low angle) | 'hold' (still: the first frame held)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "between  how the shot comes in from the shot before it in the same act: 'cut' (a cut, the film's own) | 'fly' (one",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "continuous flight over the shot's first FLY frames)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "m of frame height at the focus",
+      "why": "Unit of the table values: metres of frame height at the focus."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "read alias: films edited before the ids went ASCII stored these names; the reader maps them to the ids",
+      "why": "Why the alias exists: films saved before ids went ASCII."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "frame height (m) a row sees at its focus: 36 mm tall sensor (look.js setCamera)",
+      "why": "Where the 36 mm sensor height comes from (look.js setCamera)."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "the shots of a direct list: [{ why, i0, i1 (row indices, inclusive), f0, f1 }] in frame order",
+      "why": "Return shape of shotsOf (inclusive row indices, frames)."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "the rows with every shot's edit applied (a new list; rows of unedited shots are the same objects)",
+      "why": "Identity guarantee: rows of unedited shots are the same objects."
+    },
+    {
+      "file": "styles/stick-man/engine/camedit.js",
+      "text": "a flight in from the shot before (same act only: the first shot of an act comes from another place)",
+      "why": "Why a fly only joins shots of the same act."
+    },
+    {
+      "file": "styles/stick-man/engine/captions.js",
+      "text": "film.json acts[0].words.captions = { mode, size?, place?, text? } (the studio's Words tab writes them; the voice and the words.json timing never change)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/captions.js",
+      "text": "size  'S' | 'M' | 'L'        the caption's size, M the measured reference",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/captions.js",
+      "text": "place 'center' | 'bottom'    where the caption sits ('center' is the reference's 70 % of the height)",
+      "why": "Meaning of center: the reference's 70% of the height."
+    },
+    {
+      "file": "styles/stick-man/engine/captions.js",
+      "text": "text  { '<line>:<i>': 'caption text' }  a word shown as other text; the voice still says the original word",
+      "why": "Override semantics: shown text changes, the voice still says the original word."
+    },
+    {
+      "file": "styles/stick-man/engine/faces.js",
+      "text": "one pixel read back where a measure reads it all: the browser rasters this canvas as it does when measuring (the same pixels)",
+      "why": "Why a single pixel is read back: forces the same raster as a full measure, so pixels match."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "film.json: a whole film in one file, grouped by what a studio edits, so each tab reads and writes its own part. boot()",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "plays it directly (play.js); tools/run/filmjson.mjs makes one from a film's reel.js / reel2.js.",
+      "why": "Who reads and who writes film.json (play.js, filmjson.mjs)."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "film.json {",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "film: 'film/1',                     the shape's version",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "modules: ['/styles/...js', ...],    code the film needs, imported in this order before anything is built: kit effects and a",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "film's own asset kinds (a hero creature, its sky); the kinds `make` entries name",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "people: { NAME: { body, outfit, clips, girth?, hair: [{ toonHair: [style, colour, patch?] }] } }   kit/film.js person()",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "cuts: [0, 151, ...],                the frames where a line starts (reel.js CUTS, the timing gates read it)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "storyboard: { lines: [...] },       the shot plan per line (storyboard.json)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "acts: [{                            one place each, in film order; the first act also carries the film's header (fps, look)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "name, frames: [a, b], fps,",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "place:   { set, setModule, setOpts, make },        make = { <id>: { kind, ... } } of the kinds KIND_TAB puts there",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "light:   { light, look, grade, haze, make },        the sky and the production look are `make` entries here",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "people:  { cast, anim, style, talkMix, headMarks, glasses, make },   cast = who stands where, anim = their acting keys,",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "make = creatures (a bull is not a stick figure)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "things:  { <id>: { kind, ... } },                  props held, dropped, opened",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "effects: { <id>: { kind, ... } },                  dust, smoke, speed lines, explainer graphics, colour passes",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "camera:  { show, direct, directDrift, shots, edit }, how the act comes in (cut, dissolve, whip), the camera per frame,",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "the studio's edit per shot over direct (engine/camedit.js)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "words:   { lines, captions, overlays, title },     captions, titles drawn over the picture",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "beats:   [...],                                    moments pinned to a word or a frame (faces, marks, sounds, verbs)",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "other:   act keys no tab holds yet, passed to the engine as they are",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "}]",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "an act key -> the tab that holds it (name, frames, fps, beats stay at the act's top level; anything else goes to `other`)",
+      "why": "Routing rule: which act keys stay top level and that the rest go to other."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "a `make` kind -> its tab (a kind not listed is a thing)",
+      "why": "Default rule: an unlisted make kind is a thing."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "one act as the engine reads it (reel.js, or an entry of reel2.js acts)",
+      "why": "Input shape: one act as the engine reads it."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "built in tab order (the bull film: same pixels as its own order)",
+      "why": "Ordering constraint: tab order keeps the bull film pixel-identical."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "an engine act -> its film.json act",
+      "why": "Direction of the converter."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "film.json -> the two reel objects boot() builds: R1 (the first act, which also holds the film's header) and R2 (the rest)",
+      "why": "Output contract: R1 holds the header, R2 the rest."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "in the page: run the film's code and register its people, then the reels (play.js boot)",
+      "why": "Order of boot steps in the page."
+    },
+    {
+      "file": "styles/stick-man/engine/filmjson.js",
+      "text": "kit: () => import of kit/film.js, handed in by the page (the engine does not import the kit)",
+      "why": "Boundary: the engine never imports the kit; the caller hands it in."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "The studio's frame cache: every frame of the film drawn once, exactly (reel.frame, not fast), in idle time, and kept as two",
+      "why": "Cache design: frames drawn exactly once in idle time and kept as lossless PNG."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "lossless PNG (the 3D picture and the caption layer composited, as the studio's own composite draws them: a caption layer alone",
+      "why": "Why the caption layer is composited, not stored alone: semi-transparent pixels do not survive PNG."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "is not kept: its semi-transparent pixels do not survive a PNG round trip). Playing and scrubbing then blit a decoded frame onto a",
+      "why": "Continues: the PNG alpha loss that forces compositing."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "canvas laid over the engine's (lossless: the round trip is checked frame by frame against a straight play, verify studio-play).",
+      "why": "Lossless claim and where it is checked (verify studio-play)."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "Persisted in Cache Storage under a key made of the build of the code + film files (server /api/tag), the film.json without",
+      "why": "Cache key composition: build tag, film.json without edits, per-frame edits."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "its camera edits, and per frame the camera edits of the act around it: a changed file never yields an old frame.",
+      "why": "The guarantee that key gives: a changed file never yields an old frame."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "each act's own signature (edSig) holds its camera edits and its place / light / effects",
+      "why": "What edSig covers."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "a frame's signature: the camera edits of every act whose window (+- 16 f for a dissolve) holds it",
+      "why": "Window of a frame signature (+-16 f for dissolves)."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "an edit changes an act's tabs in place: dropSig(act) makes its next edSig read them again (studio/people.js commit)",
+      "why": "Invalidation contract: dropSig after an in-place edit (studio/people.js)."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "another build or film.json: dropped",
+      "why": "Eviction rule: another build or film.json is dropped."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "f -> sig of the stored frame; f -> {gl, cap}; f -> {gl, cap} bitmaps; f -> decode promise",
+      "why": "What each map holds."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "complete: a straight pass drew every frame once",
+      "why": "Meaning of complete."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "frames f.. decoded ahead of the playhead (a play, a drag)",
+      "why": "Meaning of the decode-ahead window."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "the frame on screen if it is decoded (true); else asks for it and returns false (the caller keeps what it shows or draws live)",
+      "why": "Return contract of show: true if decoded, else request and false."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "show f as soon as it is decoded, however long that takes; one wish at a time (a drag asks 60 a second)",
+      "why": "Policy: one pending wish at a time because a drag asks 60 per second."
+    },
+    {
+      "file": "styles/stick-man/engine/framecache.js",
+      "text": "the engine's two canvases as drawn at f, just now: kept in memory at once, then written to Cache Storage",
+      "why": "Order: kept in memory first, then written to Cache Storage."
+    },
+    {
+      "file": "styles/stick-man/engine/look.js",
+      "text": "the stage this returns (render reads api.preview)",
+      "why": "What api holds and who reads preview."
+    },
+    {
+      "file": "styles/stick-man/engine/look.js",
+      "text": "the time a frame takes on the GPU too: wait for it (a render's per-frame ms). A live preview (stage.preview, the studio)",
+      "why": "Why a render waits for the GPU per frame and a live preview does not."
+    },
+    {
+      "file": "styles/stick-man/engine/look.js",
+      "text": "does not wait: the GPU draws while the page goes on",
+      "why": "Continues the preview no-wait rule."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "fresh(f): a straight play did not draw this act the frame before f (an effect with a memory starts it there)",
+      "why": "Definition of fresh(f) for effects with memory."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "a preview reads no face back (faces.js measure)",
+      "why": "Why preview skips face read-back (faces.js measure)."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "a new hand camera for this act, the rest of it kept (the studio's camera edits: engine/camedit.js, no rebuild)",
+      "why": "Swap semantics: new hand camera, rest kept, no rebuild."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the act's effects at frame f with nothing drawn (play.js frame: an act leaving the screen leaves the stage as a straight",
+      "why": "Why an act leaving the screen is settled: matches a straight play."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "play would, e.g. a grade an effect ramps on the shared post pass)",
+      "why": "Example of the shared-post-pass effect that needs it."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the first frame to play (undrawn) before f for every effect's memory to be what a straight play leaves at f, or null",
+      "why": "Return contract of the preroll start."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "another place joined the scene (boot builds from the playhead): an effect that reaches past its own place sees it too",
+      "why": "Edge case: lazily built places joining the scene."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the frames a seek plays (undrawn) before the frame it lands on (boot frame: what reads the frame before starts the same)",
+      "why": "Meaning of the seek preroll frames."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "a film plays from its film.json when it has one (engine/filmjson.js), else from reel.js (+ reel2.js)",
+      "why": "Source precedence: film.json over reel.js."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "fj: the film.json the caller already read (the studio: one read, the engine and the panels see the same file)",
+      "why": "Option fj: one read shared by engine and panels."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "at: a frame; only the places on screen at it (and the PREROLL frames before it) are built before boot returns, the others",
+      "why": "Option at: lazy build semantics."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "when a frame needs them or buildAll() runs (the studio's open). A render leaves it out: every place is built first",
+      "why": "Render path builds everything first."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "preview: a live preview (the studio): the GPU is not waited for each frame and the faces' gate numbers are not read back",
+      "why": "Option preview: no GPU wait, no gate read-back."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "(look.js render, faces.js measure); the pixels are the same",
+      "why": "Claim the pixels stay the same."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "places are built one at a time (buildAct takes the scene's new children as its own), in film order unless a frame asks",
+      "why": "Why places build one at a time (buildAct claims new scene children)."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "for one first; each with its drawn overlays (engine/overlays.js), over the picture on the captions canvas",
+      "why": "Overlays per place drawn on the captions canvas."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "a live preview builds each place with Math.random drawing from the film's own stream for that place (engine/rng.js), so",
+      "why": "Determinism: per-place seeded random stream in preview."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the random detail is the same in every session whatever order the places are built in (the studio's kept frames, studio-frames)",
+      "why": "Why it matters: kept frames identical across sessions."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the places on screen at f, by index: cur, and prev during a dissolve or whip",
+      "why": "Meaning of cur/prev."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "every place a frame draws or prerolls; has(f): all built, need(f): built when it resolves",
+      "why": "Meaning of has/need."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "whether a straight play draws act R at f (as cur or prev): the start of an effect's memory (buildAct fresh)",
+      "why": "Definition used for effect memory start."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the rest after the place at f, in film order from it (the next place the playhead reaches comes first), a yield between two",
+      "why": "Build order of the rest and the yield between places."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "a frame gives the same picture however it was reached (the studio seeks, a render plays straight through):",
+      "why": "The determinism invariant of frame()."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "- the act that was on screen before, when another one is now, settles its effects at f first (bull vision's grey lives",
+      "why": "Rule 1: settle the previous act's effects."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "on the shared grade pass and only its own act's effect lifts it)",
+      "why": "Example: bull vision grey on the shared grade pass."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "- a seek (f is not the frame after the last one) plays the PREROLL frames before f with nothing drawn, so whatever reads",
+      "why": "Rule 2: seek plays PREROLL frames undrawn."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "the frame before (a hose limb's follow-through, a cloth) starts from the same frames whichever frame came last",
+      "why": "Why: limbs and cloth read the frame before."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "- the same frame again (a studio edit redraws it) plays nothing first",
+      "why": "Rule 3: same frame again plays nothing first."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "fast (a live preview that drops frames while it plays): no preroll; the frame it stops on is drawn again without it",
+      "why": "fast mode drops preroll and redraws on stop."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "one frame played with nothing drawn: what a straight play updates at g, in its order (a place not built yet is skipped)",
+      "why": "Meaning of an undrawn step."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "fill(ms): plays the film straight (undrawn) from where it stopped, for about ms, so every memory frame a later seek",
+      "why": "fill(ms) contract and purpose."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "needs is exact (the studio, in idle time); true when it reached the end. The next frame drawn plays its preroll first",
+      "why": "Return value and side effect of fill."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free",
+      "why": "prepare(f) contract: slices of ~8 ms, page free between."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "between them, so a jump far from anything played costs no long task; false when a later prepare took over",
+      "why": "Return false when superseded."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "an exact frame: an effect memory (a held cloth) not yet straight from its start plays from there first",
+      "why": "Why an exact frame replays the effect memory from its start."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "ctx.quick of the effects (buildAct): the drawn frame of a quick draw",
+      "why": "Meaning of ctx.quick."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera",
+      "why": "Why these are exposed: the studio draws frames itself and swaps cameras."
+    },
+    {
+      "file": "styles/stick-man/engine/play.js",
+      "text": "rebuild(ks, now): the studio changed the cast or acting of acts ks in film.json (defs share its objects): drop those places, build `now` again",
+      "why": "rebuild contract: drop and rebuild the named acts."
+    },
+    {
+      "file": "styles/stick-man/kit/cast/hair.js",
+      "text": "a style's shape built once per page and worn by every figure of that style (a film's 5 places dressed the same hair 5 times:",
+      "why": "Why the hair shape is cached per style: measured 5.1 s of a 7.2 s open."
+    },
+    {
+      "file": "styles/stick-man/kit/cast/hair.js",
+      "text": "5.1 s of the studio's 7.2 s open). Its geometries carry userData.cached like the part cache's (engine/figure/cache.js): a",
+      "why": "Ownership rule: cached geometries carry userData.cached."
+    },
+    {
+      "file": "styles/stick-man/kit/cast/hair.js",
+      "text": "figure copies one before it writes it (cast.js ownGeometry) and never disposes it",
+      "why": "Copy-before-write and never-dispose rule for shared geometry."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/handsky.js",
+      "text": "Kit sky: a painted dome, a sun with rays, sculpted cumulus and birds, all riding the lens",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/handsky.js",
+      "text": "(their group follows the camera, so they read as infinitely far; all of it sits inside the 80 m far plane).",
+      "why": "Why the group follows the camera: reads as infinitely far, inside the 80 m far plane."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/handsky.js",
+      "text": "make.sky = { kind: 'handsky', dome: { zenith, mid, horizon, glow, glowAz, glowW, wisps }, sun: { az, el, r, ... } | null,",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/handsky.js",
+      "text": "clouds: [{ az, el, w, h, n, seed }], cloudLit, cloudShade, cloudRim, birds: { at, n, ... } | null, from, to }",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/handsky.js",
+      "text": "az: degrees round from +y (into the set), + toward +x; el: degrees above the horizon. Sizes are metres at 70 m.",
+      "why": "Units and axes of az/el and sizes."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/handsky.js",
+      "text": "inside the stage camera's 80 m far plane",
+      "why": "Constraint: stays inside the camera far plane."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/handsky.js",
+      "text": "one cumulus: a flat-bottomed heap of sculpted puffs, the biggest in the middle, lit from the sun's side",
+      "why": "Shape and lighting of one cumulus."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/handsky.js",
+      "text": "the dome rides the lens on its own",
+      "why": "Why the dome is handled separately: it rides the lens."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/heldcloth.js",
+      "text": "every frame's state is kept: f -> { S, A, B, exact } (off: the cloth was not held that frame). A chain starts flat (warmed)",
+      "why": "State model of held cloth per frame."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/heldcloth.js",
+      "text": "where nothing was kept the frame before and steps on from the frame before otherwise. exact: the chain started where a",
+      "why": "Exactness rule of a chain."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/heldcloth.js",
+      "text": "straight play from the film's start starts it (ctx.fresh(f): the act was off screen the frame before, or the cloth was",
+      "why": "When a chain is exact (ctx.fresh)."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/heldcloth.js",
+      "text": "released). Then the state is the one a straight play (a render) has. A seek or a scrub starts a chain that is not exact.",
+      "why": "Consequence: seek/scrub chains are not exact."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/heldcloth.js",
+      "text": "needs(f) names the first frame the engine plays (undrawn) for an exact state at f, null when it has one",
+      "why": "needs(f) contract."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/heldcloth.js",
+      "text": "a quick frame (ctx.quick: a scrub, a playback that dropped frames) with no frame before goes on from the last state",
+      "why": "Quick-frame fallback rule."
+    },
+    {
+      "file": "styles/stick-man/kit/fx/heldcloth.js",
+      "text": "drawn, one step: not exact, as cheap as a straight frame (a flat start warms 30 steps)",
+      "why": "Cost trade-off: one step, not exact, versus 30 warm steps."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the engine canvases in the frame (studio.html)",
+      "why": "Which canvases sit in the frame."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the picture the engine drew of frame 0 the last time this film.json (its ETag) was open, shown at once while the engine",
+      "why": "Poster design: frame 0 shown at once, keyed by film.json ETag."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "loads and builds (the module below); the engine's own canvas replaces it. A film.json changed since has another tag: no picture",
+      "why": "Invalidation: a changed film.json has another tag, so no poster."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "The studio, laid out as its approved prototype (~/.claude/orchestrate/dream-studio/studio/proto): the real engine plays the",
+      "why": "Where the approved design lives (prototype path)."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "film from its film.json in the centre, the timeline and the moments come from the same file, the Camera tab writes",
+      "why": "Page architecture: engine plays film.json, the Camera tab writes it through studio.mjs."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.",
+      "why": "Continues: the writer is the server that opened the page."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.",
+      "why": "i18n rule: all UI strings through t(); film data stays raw."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "t('key', { var }): the locale's text, else en's (logged once), else the key itself (logged once)",
+      "why": "t() fallback chain and logging."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "a label for a film-data id (a role, a sound name): the locale's word when it has one, else the film's own text",
+      "why": "Label rule for film-data ids."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "revalidated: tools/run/studio.mjs tags it",
+      "why": "Why no-cache: studio.mjs tags it with an ETag."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "a role of the storyboard (hook, story, ...) is UI text; anything else the film says stays as written",
+      "why": "Which storyboard roles count as UI text."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "camera keys: one per shot of the hand camera (engine/camedit.js shotsOf), in film order",
+      "why": "Source and order of camera keys."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the Sound lane: acts[].sound when a film has it, else the sound beats",
+      "why": "Source precedence of the Sound lane."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "undo / redo outlive a reload while film.json is the file this page last wrote (its ETag); a film.json written by anyone",
+      "why": "Undo lifetime rule tied to the ETag."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "otherwise since (an agent, another tab) drops them.",
+      "why": "Continues: an external write drops undo."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "a frame of a place not built yet (the open builds the place under the playhead first, play.js boot `at`) is drawn once it is",
+      "why": "Lazy place build: the frame draws once built."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "an exact frame far from anything played (play.js exact / prepare) shows the quick picture now and the exact one once its",
+      "why": "Exact-frame strategy: quick now, exact later."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "memory is played, in slices with the page free between them",
+      "why": "Continues: in slices, page free between."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "FC (engine/framecache.js): a frame drawn and kept already is blitted (about 0.5 ms), not drawn; a playing film draws the one not decoded yet",
+      "why": "Frame cache fast path and its cost (~0.5 ms)."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the film plays and scrubs from the kept frames while the engine is still being built",
+      "why": "Plays from kept frames while the engine builds."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the page's measuring script (verify studio-lib probe)",
+      "why": "Hook used by verify studio-lib probe; looks unused from here."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "one draw per screen frame however many moves came in it; an exact request (fast = false) is never lowered to a fast one",
+      "why": "Coalescing rule: one draw per screen frame; exact is never lowered."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the values of a camera edit are what film.json stores (engine/camedit.js); the label of each comes from the locale by its id",
+      "why": "Values are film.json ids; labels come from the locale."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the shots an edit goes to: the selected key's, else every shot of the moment under the playhead",
+      "why": "Target of an edit: selected key, else every shot of the moment."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page reloads, the frame cache drops the act's frames ----------",
+      "why": "Write path and side effects: /api/world, reload, frame cache drop."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the moving parts while playing or scrubbing, without redrawing the panels",
+      "why": "What is updated during play/scrub, and what is not."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the caption box follows the word under the playhead (its key is that word's line:i)",
+      "why": "Caption box key format line:i."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the moment under the playhead lit on the rail and the timeline in place (a rebuild of both is 400+ nodes per change)",
+      "why": "Why in place: a rebuild is 400+ nodes per change."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the film's time while playing: the voice the listener hears now when the audio runs (the frames follow the audio clock,",
+      "why": "Clock choice: audio clock while audio runs, so frames never drift."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "so they never drift from the voice), else the page's clock",
+      "why": "Continues the clock choice."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the same value again (a double click): nothing to save or undo",
+      "why": "Double click guard: nothing to save or undo."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "---------- captions: film.json acts[0].words.captions on disk, the live captions redrawn in place (no undo yet) ----------",
+      "why": "Write path of captions and that they have no undo."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws",
+      "why": "Lazy load of kit lists for People/Things."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the playhead: press anywhere on the timeline (not on a key, a moment, a word or a sound) and drag",
+      "why": "Hit rule for the playhead drag."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "---------- film.json written by anyone else (an agent, another tab): seen in a few ms (tools/run/studio.mjs /api/watch) ----------",
+      "why": "External write path and latency (/api/watch)."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "only camera edits changed: the acts' cameras are swapped in place and the frame redrawn; anything else: the page reloads",
+      "why": "Policy: camera-only changes swap in place, else reload."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the studio's own write",
+      "why": "Why equality returns: it is the studio's own write echoed back."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "frame 0 as drawn now, kept for the next open of this same film.json (the poster script above); other tags of this film dropped",
+      "why": "Poster refresh rule and dropping other tags."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the voice loads while the places are built",
+      "why": "Concurrency: voice loads while places build."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the kept frames first (Cache Storage): a film opened before shows frame 0 now and plays at once, the engine builds behind it",
+      "why": "Open order: kept frames first."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "only the place under the playhead is built before the first frame; the others are built right after, in film order from it",
+      "why": "Build order on open."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows",
+      "why": "Why the idle fill runs: cloth state then matches a render."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the frame a render has (play.js fill); never while the film plays or the playhead is dragged",
+      "why": "When it must never run."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,",
+      "why": "Frame cache fill policy."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds",
+      "why": "Continues the policy."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "edited frames are drawn again in the background (a straight pass; only the frames whose edit changed are kept again)",
+      "why": "Re-draw of edited frames in the background."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "the frames are drawn straight from the first one, no other draw between: a jump or a place drawn elsewhere (a live draw, a",
+      "why": "Why the pass must be straight: only it gives render frames."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again",
+      "why": "Continues and the complete-set skip."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "about a quarter of one core: after a frame that took d ms, wait 3 d (and nothing while the tab is hidden), so the studio stays light to use",
+      "why": "Throttle: about a quarter core, nothing while hidden."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "moment pictures: drawn by the engine while nothing plays, one at a time, then the frame under the playhead again",
+      "why": "Moment pictures policy."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "(in idle time only: never while the film plays or the playhead is dragged; the picture goes into its card and its timeline block in place))",
+      "why": "When they never run."
+    },
+    {
+      "file": "styles/stick-man/studio.html",
+      "text": "started once the fill is done (a jump is cheap then)",
+      "why": "Starts after the fill so jumps are cheap."
+    },
+    {
+      "file": "styles/stick-man/studio/live.js",
+      "text": "Check, Feedback (Góp ý) and History panels of the studio. studio.html registers them: live.pop(S) draws the open one, live.act(a, el) answers a click.",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/studio/live.js",
+      "text": "All state is in the page's S (S.check, S.hist, S.lanes, S.fb); the server (tools/run/studiolive.mjs) holds the truth.",
+      "why": "State ownership: page S holds view state, the server holds the truth."
+    },
+    {
+      "file": "styles/stick-man/studio/live.js",
+      "text": "film.json changed: the page reloads (external)",
+      "why": "Side effect: restore rewrites film.json and the watcher reloads the page."
+    },
+    {
+      "file": "styles/stick-man/studio/people.js",
+      "text": "The People and Things tabs (the approved prototype's panels): who plays the role, Outfit (whole film), Acting at the selected",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/studio/people.js",
+      "text": "word, Position; and the act's Things. Every choice comes from the kit (catalog specs, wardrobe palettes, motion-lib clips, prop",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/studio/people.js",
+      "text": "catalog). Edits mutate the shared FJ in place (the engine's act definitions share its objects), rebuild the act, and POST",
+      "why": "Mutation contract: edits mutate the shared FJ that engine act defs share."
+    },
+    {
+      "file": "styles/stick-man/studio/people.js",
+      "text": "/api/people (tools/run/studio.mjs). ctx = { FJ, FILM, FPS, t, tx, WORDS, fNow, actAt, reel, after, toast, render, chips }.",
+      "why": "ctx shape passed in by studio.html."
+    },
+    {
+      "file": "styles/stick-man/studio/people.js",
+      "text": "the act's kept frames are stale: edSig differs, they are drawn again",
+      "why": "Invalidation: edSig differs so kept frames are redrawn."
+    },
+    {
+      "file": "styles/stick-man/studio/words.js",
+      "text": "The Words tab and the Sound pane of the studio (prototype: Words panel, Words/Voice/Sound lanes).",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/studio/words.js",
+      "text": "Pure markup from the studio's state; the studio wires the clicks (data-a=\"cap-size\" | \"cap-place\", #capIn) and posts /api/words.",
+      "why": "Click wiring contract (data-a values, #capIn) and endpoint."
+    },
+    {
+      "file": "styles/stick-man/studio/words.js",
+      "text": "Data: film.json acts[0].words.captions { mode, size?, place?, text? } (engine/captions.js); the voice and words.json never change here.",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/studio/words.js",
+      "text": "the word under the selection, else under the playhead",
+      "why": "Selection precedence for the word."
+    },
+    {
+      "file": "styles/stick-man/studio/words.js",
+      "text": "c: { t, WORDS, WJ, LINES, caps, wordAtT, fmt, keep, chunkOf }",
+      "why": "ctx shape."
+    },
+    {
+      "file": "styles/stick-man/studio/words.js",
+      "text": "read-only: the cue's name, time, word and strength",
+      "why": "Which fields are read-only."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "Place, Light and Effects tabs of the studio (prototype panels): pure edits of one act of film.json (applyWorld, also run by",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "tools/run/studio.mjs POST /api/world) and the three panels (render). Nothing here touches the DOM but the html it returns.",
+      "why": "Purity rule: no DOM access, only returned html."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "acts[i].place = the set (kit/sets/worlds.js: a world of kit/templates/worlds.js, or a place module of kit/sets/places/.",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "acts[i].light = look / light / grade / haze, written from acts[i].lightBase + acts[i].lightEdit { preset, night }.",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "acts[i].effects = the kit effects of the moment (kit/fx kinds).",
+      "why": "Data contract of film.json / the options object (field names, allowed values, units); no type or schema in the repo expresses it."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "[id, tint of the sun, lit, shade, background, haze colour, power k, exp k, sat k]",
+      "why": "Column meanings of a LIGHTS row."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "time of day = a light preset",
+      "why": "Mapping: time of day is a light preset."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "kit/fx kinds an effect can be added as; speedlines / cones / vision are kept, timed and removed",
+      "why": "Which effect kinds can be added and which are only kept."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "base light + one preset (row of LIGHTS) at strength k (0..1)",
+      "why": "Blend contract: base + one preset at strength k."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "write the light of act A from its base: lightBase (the light as the film first had it) + lightEdit",
+      "why": "Write rule: light derived from lightBase + lightEdit."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "where a new effect starts: at the selected person's feet, else the middle of the people on the stage (cast.at = [x, y] metres, effects.at = [x, y, z])",
+      "why": "Placement rule and coordinate shapes of cast.at vs effects.at."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "smoke (kit/fx/physfx.js MAKE.smoke) is drawn from its keyed t0 (engine/verbs_fx.js `fire` -> keyTracks 't0'): without this beat t0 is null and it never shows. dust reads its own f.",
+      "why": "Engine fact: smoke needs a keyed t0 beat or it never shows; dust reads f."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "the effect starts d frames later (earlier if d < 0): its f, or from / to and the keys that hold them",
+      "why": "Shift semantics of d."
+    },
+    {
+      "file": "styles/stick-man/studio/world.js",
+      "text": "ctx: { t, FJ, act, moms (moment numbers of the act), PL: { worlds: [], places: [{ id, name }] }, fmt, FPS, f }",
+      "why": "ctx shape."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmjson.mjs",
+      "text": "film.json, the one file a film plays from (shape: engine/filmjson.js).",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmjson.mjs",
+      "text": "node styles/stick-man/tools/run/filmjson.mjs from films/<name>    reel.js + reel2.js + storyboard.json -> film.json, then checks",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmjson.mjs",
+      "text": "that film.json gives back the same reels",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmjson.mjs",
+      "text": "node styles/stick-man/tools/run/filmjson.mjs reels films/<name>   film.json -> reel.js + reel2.js + storyboard.json (for tools",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmjson.mjs",
+      "text": "that still read the reels)",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmjson.mjs",
+      "text": "the sound lane and the voice come from filmsound.mjs, not from the reels: a rebuild keeps them",
+      "why": "Why a rebuild keeps sound and voice: they come from filmsound.mjs."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmjson.mjs",
+      "text": "the check: film.json gives back each reel's data, key for key (act keys and make ids in any order, everything else in order)",
+      "why": "Round-trip check rule: key order freedom where allowed."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmjson.mjs",
+      "text": "reels: film.json -> the reel modules (the same head on both: reel.js runs it first, reel2.js again, as oneline writes them)",
+      "why": "Why the same head goes on both reels."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmmix.mjs",
+      "text": "The film's mix, built from film.json.sound + film.json.voice.",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmmix.mjs",
+      "text": "node styles/stick-man/tools/run/filmmix.mjs films/<name> [--out audio/mix.wav] [--dry]",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmmix.mjs",
+      "text": "--dry prints the cue list and the ffmpeg command and runs nothing. Missing audio assets are listed; no audio is made up.",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmmix.mjs",
+      "text": "duck windows: word spans (+pad) merged",
+      "why": "Duck window rule."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmmix.mjs",
+      "text": "pan -1 left .. 1 right",
+      "why": "Pan range."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmmix.mjs",
+      "text": "vol = dB against the voice (layer.py); the mixer takes it as dB on the effect's own level, the master loudnorm sets the rest",
+      "why": "dB reference and who applies the rest (loudnorm)."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmsound.mjs",
+      "text": "film.json's sound lane and voice: one-time import from a film's hand/layer.py CUES + vo/words.json.",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmsound.mjs",
+      "text": "node styles/stick-man/tools/run/filmsound.mjs films/<name>    writes film.json.sound and film.json.voice (frames, dB, asset ids)",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/filmsound.mjs",
+      "text": "The film's mix is then built from film.json alone (tools/run/filmmix.mjs).",
+      "why": "Downstream: the mix is built from film.json alone."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "The studio on this Mac: node styles/stick-man/tools/run/studio.mjs [films/<name>] [--port 5180] [--no-open]",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "serves the checkout, opens studio.html on the film in the browser, and is the only writer of the film's film.json.",
+      "why": "Single-writer rule: this server is the only writer of film.json."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "POST /api/edit { film, act, why, edit }  film.json acts[act].camera.edit[why] = edit (null removes it), written whole",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "(tmp + rename); answers { ms, path, edit, tag (film.json's ETag) }",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "POST /api/words { film, size?, place?, text? }  film.json acts[0].words.captions (the Words tab); answers { ms, path, captions, tag }",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "POST /api/world { film, act, kind, ... } a Place / Light / Effects edit of one act (studio/world.js applyWorld), written whole; answers { ms, tag }",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "GET  /api/places                          the worlds and place modules the Place tab offers",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "POST /api/people { film, ops }           ops [{ act, path: ['people','cast',who,'costume'] | ['things',id] ..., value }] (value null removes), written whole like /api/edit",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac",
+      "why": "HTTP API contract of the studio server: route, request body and answer shape that studio.html and agents rely on; the handler code does not list them in one place."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "a file's version: its size and mtime in ns (the ETag below; /api/edit answers film.json's new one)",
+      "why": "ETag definition: size + mtime ns."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "the Words tab: film.json acts[0].words.captions (size, place) and its text overrides { '<line>:<i>': 'text' }; null removes a key",
+      "why": "Words API semantics; null removes a key."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "People and Things edits: acts[act].people.{cast,anim}.<who>... and acts[act].things.<id>..., one path per op",
+      "why": "Paths a People/Things op may touch."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "an acting-key list edit is a minimal insert / remove: a key the client sends that is a subset of a stored key of the same frame",
+      "why": "Merge rule for acting keys: minimal insert/remove keeping stored fields."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "is the stored key itself (its pos / yaw / spine and the rest stay), only a new or changed key is the client's",
+      "why": "Continues the merge rule."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "the Place tab's list: the worlds of kit/templates/worlds.js and the place modules of kit/sets/places/ (their exported PLACE)",
+      "why": "Source of the Place list."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "every file is revalidated on every load (no-cache) against its size and mtime in ns: an unchanged file is a 304 with no",
+      "why": "Caching policy: no-cache revalidation, 304 on unchanged."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "body, so a second open reads the browser's cache; a film.json the studio or an agent wrote has a new tag and is sent again",
+      "why": "Consequence for a second open and for edited film.json."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "DNS rebinding: a page on another domain pointed at 127.0.0.1 is same-origin to the browser but sends its own Host; refuse every request (files and GET APIs too) not addressed to this server",
+      "why": "Browser platform rule: same-origin is keyed on the host name, so a rebound DNS name reaching 127.0.0.1 is only told apart by its Host header (Vite docs server.allowedHosts, webpack-dev-server allowedHosts); live.hostOk enforces it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "server-sent events: a message each time the film's film.json is written (by this server, an agent, anyone)",
+      "why": "SSE semantics: fires on any writer."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiolive.mjs",
+      "text": "Check, Feedback and History for the studio (B5 loop). Used by studio.mjs; lane.mjs reads the same lane files.",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiolive.mjs",
+      "text": "writeFilm(root, film, F, what)  the one way film.json is written: the version it replaces goes to <film>/history/<id>.json + history.jsonl",
+      "why": "Single write path and history layout."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiolive.mjs",
+      "text": "history / restore               the list of those versions; restore writes one back (as a new edit, so a restore can be undone)",
+      "why": "Restore is a new edit so it can be undone."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiolive.mjs",
+      "text": "check / checkState              runs the film's existing gates (--json 1), keeps review/check.json; green only while film.json is the file it ran on",
+      "why": "Check semantics: green only while film.json is unchanged."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiolive.mjs",
+      "text": "feedback / lanes                one sentence for one stage (1-9) appended to <film>/lanes/<stage>.jsonl; every lane read back",
+      "why": "Feedback lane file layout."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiolive.mjs",
+      "text": "keep the file's own indent: one edit is a small diff, not a whole-file rewrite",
+      "why": "Why the indent is kept: small diffs."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiolive.mjs",
+      "text": "each entry: one edit. Its \"go back here\" = the film as it was right AFTER that edit = the version the NEXT edit replaced (the newest entry is the film now: now=true, nothing to restore)",
+      "why": "History entry semantics (state after an edit)."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiolive.mjs",
+      "text": "the gates Check runs: those that read the film itself (no render; voidgate judges its cached measure, never opens a browser). A gate that cannot measure shows as amber, never red.",
+      "why": "Which gates Check runs and amber vs red rule."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "The studio's \"Make the video\": the film as it is now (film.json, hand/*.js, vo/, bible/, audio/) goes to the Mac Pro as",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "films/<id>, one projob gpu job renders it at 720x1280 there, and the mp4 comes back to <root>/films/<film>/renders/<id>-720p.mp4.",
+      "why": "Where the job and its output live."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "A job's state is one file, <root>/films/_make/<id>/state.json, written at every step, so a restarted server reads it again.",
+      "why": "Restart safety: state.json at every step."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "node styles/stick-man/tools/run/studiomake.mjs start films/<name>    prints the id; the work goes on in a detached child",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "node styles/stick-man/tools/run/studiomake.mjs status <id>           the state as JSON",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "The Pro renders the root's HEAD commit (fetched from origin, or sent as a git bundle when it is not pushed); the film's own",
+      "why": "Which commit the Pro renders and the bundle fallback."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "files travel with the job.",
+      "why": "The film files travel with the job."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "the first and last frame of a film, from film.json (untrusted: they go into a shell command on the Pro, so only whole numbers pass)",
+      "why": "OpenSSH rule: ssh joins the remote command into one string that the remote user shell runs with -c (ssh(1) DESCRIPTION, OpenSSH session.c do_child), and f0/f1 are interpolated into the ssh(...) string at studiomake.mjs line 88."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "the detached child: send, queue, watch, fetch",
+      "why": "Steps of the detached child."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "the snapshot: the film's own module paths point at films/<id>, so this render never reads another job's or the Pro's copy",
+      "why": "Isolation: module paths point at films/<id>."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "a HEAD not on origin travels as a bundle over origin/main beside the film, so the studio renders the commit it runs",
+      "why": "Why a bundle: renders the exact commit the studio runs."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "film.json's sound lane builds the mix when the film has none saved (tools/run/filmmix.mjs); no audio assets = no mix, as before",
+      "why": "Mix fallback rule and no-assets behavior."
+    },
+    {
+      "file": "tools/run/lane.mjs",
+      "text": "A stage's agent reads and closes the feedback sent to it (the studio's Feedback button writes films/<film>/lanes/<stage>.jsonl):",
+      "why": "Module purpose and boundaries (what it owns, who calls it); no single symbol in the file states it."
+    },
+    {
+      "file": "tools/run/lane.mjs",
+      "text": "node tools/run/lane.mjs <film> <stage>          every item of that stage's lane (open first)",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "tools/run/lane.mjs",
+      "text": "node tools/run/lane.mjs <film> <stage> --next   the oldest open item, marked \"taken\" so no second agent takes it",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    },
+    {
+      "file": "tools/run/lane.mjs",
+      "text": "node tools/run/lane.mjs <film> <stage> --done <id>   close an item (status \"done\")",
+      "why": "CLI usage line: the commands and flags a caller types; the argv parsing does not document them."
+    }
+  ]
+}

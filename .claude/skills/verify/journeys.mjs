@@ -5,6 +5,7 @@
 // In a worktree the evidence is also copied to ~/.claude/orchestrate/proof/evidence/<branch>/<run-id>/.
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, hostname, tmpdir } from 'node:os';
+import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { run } from '../../../kit/env.mjs';
 import { facts, journeyChecks, problems } from '../../../tools/run/preflight.mjs';
@@ -12,7 +13,7 @@ import { blankFrames, ffmpegArgs, verdict } from '../../../tools/run/picturechec
 
 const argv = process.argv.slice(2), pos = argv.filter(a => !a.startsWith('--'));
 const flag = k => argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
-const USAGE = 'usage: node .claude/skills/verify/journeys.mjs [run-id] [--only=setup,stick-sample]';
+const USAGE = 'usage: node .claude/skills/verify/journeys.mjs [run-id] [--only=setup,stick-sample,studio-open,...]';
 const unknown = argv.filter(a => a.startsWith('-') && !a.startsWith('--only='));
 if (unknown.length) { console.error(unknown.some(a => a === '--help' || a === '-h') ? USAGE : `✗ unknown flag ${unknown.join(' ')}\n${USAGE}`); process.exit(unknown.every(a => a === '--help' || a === '-h') ? 0 : 2); }
 const RUN = pos[0] || new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -78,6 +79,18 @@ const JOURNEYS = {
   },
 };
 
+// A feature folder with a run.mjs (features/studio-open/run.mjs ...) is a journey of its own: --only=studio-open runs it, its ROW lines
+// are the steps (a missed budget is a FAIL with the real number), and its evidence goes to <evidence>/<name>/.
+const FEATURES = resolve('.claude/skills/verify/features');
+for (const d of existsSync(FEATURES) ? readdirSync(FEATURES) : []) {
+  if (!existsSync(join(FEATURES, d, 'run.mjs'))) continue;
+  JOURNEYS[d] = async () => {
+    const r = node(join(FEATURES, d, 'run.mjs'), '--out', join(EV, d));
+    const rows = r.out.split('\n').filter(l => l.startsWith('ROW '));
+    if (!rows.length) await step('run.mjs printed its ROW lines', () => { throw new Error(`exit ${r.code}, no ROW line`); });
+    for (const l of rows) { const [, , metric, budget, measured, pass] = l.split(' '); await step(`${metric} budget ${budget}, measured ${measured}`, () => { if (pass !== 'pass') throw new Error(`measured ${measured}, budget ${budget}`); }); }
+  };
+}
 const only = flag('only')?.split(','), order = Object.keys(JOURNEYS).filter(j => !only || only.includes(j));
 for (feature of order) { console.log(`--- ${feature}`); log(`\n=== ${feature}`); await JOURNEYS[feature](); }
 

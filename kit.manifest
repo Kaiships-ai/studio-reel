@@ -184,6 +184,8 @@ styles/stick-man/tools/run/voice.py
 styles/stick-man/tools/run/align.py
 styles/stick-man/tools/run/numwords.py
 styles/stick-man/tools/run/mix.py
+styles/stick-man/tools/run/filmsound.mjs
+styles/stick-man/tools/run/filmmix.mjs
 styles/stick-man/tools/run/sound.py
 styles/stick-man/tools/run/sound_dsp.py
 styles/stick-man/tools/run/sound_lib.py
@@ -201,8 +203,10 @@ styles/stick-man/engine/play.js :: bareStick, KAI, TELLER :: bareStick, TELLER
 styles/stick-man/engine/play.js :: SPECS = \{ KAI, TELLER :: SPECS = { TELLER
 styles/stick-man/engine/play.js :: q\.who === 'kai' \|\| :: 
 # the hug pose comes from a CC0 capture
-styles/stick-man/engine/play.js :: \(await import\('#kit/acting/director\.js'\)\)\.createDirector\( :: noHandCamera(
+styles/stick-man/engine/play.js :: \(await import\('#kit/acting/director\.js'\)\)\.createDirector :: noHandCamera
 styles/stick-man/engine/play.js :: (import \{ planShots \} from '\./shotplan\.js';) :: $1\nconst noHandCamera = () => { throw new Error('reel.js "direct" (hand-placed cameras) is not in this kit: the auto camera plans every line; steer it with storyboard "role" or "shot"'); };
+# the pack ships no kit/film.js: a film.json with people is a studio film
+styles/stick-man/reel.html :: , kit: \(\) => import\('\./kit/film\.js'\) :: 
 styles/stick-man/faces.html :: the default s2\n// \(engine/facestyles/s2\.js\), or \?style=kit for every kit expression \(engine/faces\.js\)\. :: every kit expression\n// (engine/faces.js).
 styles/stick-man/faces.html :: node styles/stick-man/tools/render/shot\.mjs --page styles/stick-man/faces\.html[^\n]* :: node styles/stick-man/tools/pack/render.mjs --page faces --out faces.jpg
 styles/stick-man/tools/run/sound_dsp.py :: from the kai-reel-3d listicle score :: from a listicle score

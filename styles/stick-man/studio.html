@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaiships Studio</title><link rel="icon" href="data:,">
+<style>
+@font-face { font-family: 'InterReel'; src: url('fonts/Inter.ttf') format('truetype'); font-weight: 100 900; }
+:root{--chrome:#0A1330;--panel:#0D1632;--stage:#080D22;--card:#101C42;--line:#2B3F78;--fg:#fff;--mut:#B7C6EC;--dim:#7d8db8;--acc:#FFD21F;--ink:#0A0A0A;--green:#2FD08A;--red:#FF5A5F;--amber:#F2B53A;--blue:#4A5FD0;
+--f:"Montserrat",-apple-system,"Segoe UI",Inter,system-ui,sans-serif;--mono:ui-monospace,"JetBrains Mono","SF Mono",Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--chrome);color:var(--fg);font-family:var(--f);font-size:13px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit;color:var(--fg)}
+svg{display:block}
+.app{display:grid;grid-template-rows:57px 1fr 205px;grid-template-columns:228px 1fr 345px;height:100vh;min-height:640px}
+.top{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:0 14px 0 18px;border-bottom:1px solid var(--line);background:var(--chrome);position:relative;z-index:30}
+.brand{font-weight:900;letter-spacing:.2px;font-size:15px;white-space:nowrap}.brand b{color:var(--acc)}
+.ftitle{font-weight:700;font-size:14px;margin-left:12px;white-space:nowrap}
+.save{flex:1;text-align:center;font-weight:700;color:var(--green);font-size:13px;white-space:nowrap}
+.save.busy{color:var(--mut)}.save.off{color:var(--dim)}
+.tb{display:flex;align-items:center;gap:7px;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-weight:700;font-size:13.5px;white-space:nowrap;background:var(--panel)}
+.tb:hover{border-color:#4560a8}.tb.ic{padding:0 9px;border:0;background:none;color:var(--mut)}.tb.ic:disabled{opacity:.35}
+.tb.chk{color:var(--green)}.tb.chk.bad{color:#fff;background:#5b1d2a;border-color:var(--red)}
+.tb.chk .n{background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:11.5px}
+.make{display:flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:10px;background:var(--acc);color:var(--ink);font-weight:800;font-size:14px;white-space:nowrap;position:relative;overflow:hidden}
+.make .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--ink);opacity:.5}
+.left{grid-row:2;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--chrome)}
+.lh{display:flex;justify-content:space-between;padding:16px 14px 10px;font-weight:800;font-size:13.5px}.lh span{color:var(--mut);font-family:var(--mono);font-weight:600;font-size:12px}
+.mlist{overflow:auto;padding:0 10px 10px;flex:1}
+.mc{display:flex;gap:10px;padding:8px;border:1px solid transparent;border-radius:12px;cursor:pointer;position:relative;margin-bottom:6px}
+.mc:hover{background:#0f1b40}.mc.on{border-color:var(--acc);background:#0f1b40}
+.mc img{width:46px;height:82px;object-fit:cover;border-radius:6px;flex:none;background:#1a2550}
+.mc .t{font-weight:700;font-size:13px;line-height:1.25}.mc .r{color:var(--mut);font-size:12px;margin-top:3px}.mc .s{color:var(--mut);font-family:var(--mono);font-size:11px;position:absolute;bottom:9px;left:64px}
+.mc .dots{position:absolute;right:8px;top:6px;color:var(--mut);display:none}.mc.on .dots{display:block}
+.mc .bad{position:absolute;right:8px;bottom:8px;width:8px;height:8px;border-radius:99px;background:var(--red)}
+.mid{grid-row:2;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--stage)}
+.tools{display:flex;align-items:center;gap:10px;padding:12px 14px 6px;height:58px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{height:36px;padding:0 14px;font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px}
+.seg button.on{background:#1b2348;color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);border-radius:10px}
+.pl{display:flex;align-items:center;gap:14px;margin:0 auto}
+.pbtn{width:40px;height:40px;border-radius:99px;background:var(--acc);color:var(--ink);display:grid;place-items:center}
+.time{font-family:var(--mono);font-size:13px;color:var(--mut);min-width:118px}
+.tog{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);font-weight:700;background:var(--panel)}
+.tog.on{color:var(--acc);border-color:var(--acc);background:#1b2348}
+.proto{display:flex;align-items:center;gap:5px;margin:0 14px;padding:4px 6px 4px 10px;border:1px dashed #3a4c86;border-radius:9px;font-size:11px;color:var(--mut);flex-wrap:nowrap;white-space:nowrap}
+.proto .lab{font-family:var(--mono);font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px}
+.proto .st{padding:2px 7px;border-radius:99px;border:1px solid var(--line);font-weight:700;font-size:11.5px;color:var(--mut)}
+.proto .st.on{background:var(--acc);color:var(--ink);border-color:var(--acc)}
+.proto .sp{flex:1}
+.proto .wb{padding:3px 10px;border-radius:99px;font-weight:800;font-size:11.5px;border:1px solid var(--line)}
+.proto .wb.play{background:var(--acc);color:var(--ink);border-color:var(--acc)}
+.dotsw{display:flex;gap:3px;align-items:center}.dotsw i{width:6px;height:6px;border-radius:99px;background:#2d3c70;cursor:pointer}.dotsw i.on{background:var(--acc);width:16px}
+.stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:10px 0 12px;min-height:0}
+.frame{height:100%;aspect-ratio:9/16;position:relative;border-radius:14px;overflow:hidden;background:#141c38;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.cam{position:absolute;inset:0;transition:transform .55s cubic-bezier(.2,.7,.2,1),filter .35s}
+.cam img.pic,.cam .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background-size:400% 100%;background-repeat:no-repeat}
+.tint{position:absolute;inset:0;pointer-events:none;transition:background .35s;mix-blend-mode:soft-light}
+.guides{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 33.2%,rgba(255,255,255,.18) 33.3%,transparent 33.5%,transparent 66.5%,rgba(255,255,255,.18) 66.6%,transparent 66.8%),linear-gradient(transparent 33.2%,rgba(255,255,255,.18) 33.3%,transparent 33.5%,transparent 66.5%,rgba(255,255,255,.18) 66.6%,transparent 66.8%)}
+.pbox{position:absolute;border:2px solid transparent;border-radius:6px;cursor:pointer}
+.pbox:hover{border-color:rgba(255,210,31,.55)}
+.pbox.on{border-color:var(--acc)}
+.pbox .tag{position:absolute;left:-2px;top:-24px;background:var(--acc);color:var(--ink);font-weight:800;font-size:11.5px;padding:3px 8px;border-radius:6px;white-space:nowrap;display:none}
+.pbox.on .tag{display:block}
+.pbox.drag{cursor:grab;border-style:dashed}
+.ghost{position:absolute;border:2px dashed var(--acc);border-radius:6px;pointer-events:none;background:rgba(255,210,31,.08)}
+.ghost::after{content:attr(data-l);position:absolute;bottom:-22px;left:0;font-size:11px;font-weight:800;color:var(--acc);white-space:nowrap}
+.tintp{position:absolute;pointer-events:none;mix-blend-mode:color;border-radius:30% 30% 20% 20%}
+.held{position:absolute;pointer-events:none;width:38%;height:22%;transition:opacity .3s}
+.prop{position:absolute;pointer-events:none}
+.fx{position:absolute;inset:0;pointer-events:none}
+.fx.dust{background:radial-gradient(circle at 30% 85%,rgba(230,200,150,.75),transparent 22%),radial-gradient(circle at 60% 90%,rgba(220,190,140,.7),transparent 25%),radial-gradient(circle at 80% 80%,rgba(240,210,160,.55),transparent 18%);animation:dust 1.6s ease-out infinite}
+@keyframes dust{0%{opacity:0;transform:translateY(10%) scale(.9)}40%{opacity:1}100%{opacity:0;transform:translateY(-6%) scale(1.15)}}
+.fx.speed{background:repeating-linear-gradient(100deg,transparent 0 22px,rgba(255,255,255,.35) 23px 25px,transparent 26px 60px);mask:linear-gradient(90deg,#000,transparent 45%,transparent 55%,#000);animation:sp .4s linear infinite}
+@keyframes sp{to{background-position:60px 0}}
+.fx.spark{background:radial-gradient(circle at 45% 55%,rgba(255,220,90,.95) 0 2px,transparent 3px),radial-gradient(circle at 55% 48%,rgba(255,180,60,.95) 0 2px,transparent 3px),radial-gradient(circle at 50% 62%,rgba(255,240,150,.9) 0 2px,transparent 3px);animation:dust .9s infinite}
+.shake{animation:shake .25s 4}
+@keyframes shake{25%{transform:translate(-4px,2px)}50%{transform:translate(3px,-3px)}75%{transform:translate(-2px,3px)}}
+.wiggle{animation:wig .5s 3}
+@keyframes wig{30%{transform:translateX(-10px) rotate(-6deg)}70%{transform:translateX(6px) rotate(4deg)}}
+.chipf{position:absolute;left:10px;top:10px;background:rgba(5,10,26,.78);border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:11px;font-weight:700;color:var(--mut);pointer-events:none}
+.redbox{position:absolute;border:2px solid var(--red);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
+.redbox span{position:absolute;top:-24px;left:-2px;background:var(--red);color:#fff;font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center;background:rgba(5,10,26,.82);backdrop-filter:blur(2px)}
+.ov h3{font-size:15px;font-weight:900;letter-spacing:.4px}.ov p{color:var(--mut);font-size:12.5px;line-height:1.45}
+.prog{width:80%;height:8px;border-radius:99px;background:#1d2a58;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
+.prog.g i{background:var(--green)}
+.steps{width:86%;text-align:left;font-size:12px;color:var(--mut);display:grid;gap:5px}.steps div::before{content:"○ ";color:var(--dim)}.steps .d::before{content:"✓ ";color:var(--green)}.steps .a{color:#fff}.steps .a::before{content:"● ";color:var(--acc)}
+.mp4{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;width:90%;font-family:var(--mono);font-size:12px;text-align:left}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.btn{height:36px;padding:0 16px;border-radius:99px;font-weight:800;font-size:13px;border:1px solid var(--line);background:#152150}
+.btn.y{background:var(--acc);color:var(--ink);border-color:var(--acc)}.btn.r{border-color:var(--red);color:#fff;background:#4a1622}
+.skel{background:linear-gradient(90deg,#141f47 0%,#1d2a5c 50%,#141f47 100%);background-size:200% 100%;animation:sk 1.2s infinite linear;border-radius:8px}
+@keyframes sk{to{background-position:-200% 0}}
+.empty{border:2px dashed #2e3f78;background:#0b1330}
+.empty input{width:88%;height:40px;border-radius:10px;border:1px solid var(--line);background:#0D1632;padding:0 12px}
+.guide{position:absolute;left:18px;bottom:16px;width:min(250px,calc(50% - 190px));background:#0D1632;border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.guide .n{font-family:var(--mono);font-size:10.5px;color:var(--acc);letter-spacing:.6px}.guide h4{font-size:15px;font-weight:900;margin:6px 0}.guide p{font-size:12.5px;color:var(--mut);line-height:1.45}
+.toast{position:absolute;right:18px;bottom:16px;width:min(250px,calc(50% - 190px));background:#0D1632;border:1px solid #1f6b4d;border-radius:12px;padding:10px 12px;font-size:12px;opacity:0;transform:translateY(8px);transition:.25s}
+.toast.on{opacity:1;transform:none}.toast b{color:var(--green)}.toast code{display:block;font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-top:5px;word-break:break-all}
+.right{grid-row:2;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;justify-content:space-between;padding:12px 8px 0;border-bottom:1px solid var(--line)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--mut);padding:0 4px 9px;border-bottom:3px solid transparent}
+.tab svg{width:17px;height:17px}.tab.on{color:var(--acc);border-bottom-color:var(--acc)}
+.selbar{display:flex;align-items:center;gap:8px;margin:12px 16px 0;padding:8px 10px;border-radius:10px;background:#16224f;border:1px solid var(--line);font-size:12.5px}
+.selbar i{width:8px;height:8px;border-radius:99px;background:var(--acc);flex:none}.selbar b{font-weight:800}.selbar .x{margin-left:auto;color:var(--mut);font-size:14px}
+.selbar.none{background:none;border-style:dashed;color:var(--mut)}.selbar.none i{background:var(--dim)}
+.pane{overflow:auto;padding:4px 16px 18px;flex:1}
+.hint{color:var(--mut);font-size:12.5px;line-height:1.45;margin:12px 0 2px}
+.gh{color:#8fa6ff;font-weight:800;font-size:12.5px;margin:16px 0 8px;display:flex;justify-content:space-between;align-items:baseline}.gh small{color:var(--dim);font-weight:600;font-size:11px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.ch{height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--line);font-weight:700;font-size:12.5px;background:#0f1a40}
+.ch:hover{border-color:#4560a8}.ch.on{border-color:var(--acc);color:var(--acc);background:#1b2348}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid2 .ch{width:100%}
+.tile{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);text-align:left;cursor:pointer}
+.tile.on{box-shadow:0 0 0 2px var(--acc)}
+.tile .im{height:88px;background-size:cover;background-position:center 35%}
+.tile .nm{font-weight:800;font-size:12.5px;padding:7px 9px 0}.tile .sb{color:var(--mut);font-size:11px;padding:2px 9px 8px}
+.sw{height:56px;display:grid;place-items:center}
+.pcard{display:flex;gap:12px;align-items:center;margin-top:12px}
+.pcard .av{width:58px;height:58px;border-radius:12px;background:#1b2a5e;display:grid;place-items:center;font-weight:900;font-size:22px;color:#c9d6ff}
+.pcard b{font-size:16px;font-weight:900}.pcard p{color:var(--mut);font-size:12px;margin-top:3px}
+.prow{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:10px;cursor:pointer}.prow:hover{background:#16224f}
+.prow .av{width:34px;height:34px;border-radius:8px;background:#e8ecff;color:#0D1632;display:grid;place-items:center;font-weight:900}
+.prow b{font-weight:800}.prow p{color:var(--mut);font-size:11.5px}.prow .eye{margin-left:auto;color:var(--mut)}
+.note{color:var(--mut);font-size:11.5px;margin-top:7px;line-height:1.4}.note b{color:var(--fg)}
+.lnk{color:#8fa6ff;font-weight:800;font-size:12.5px;display:block;margin:10px auto 0;text-align:center}
+.inp{width:100%;min-height:38px;border-radius:9px;border:1px solid var(--line);background:#0a1434;padding:8px 10px;font-size:13px;resize:vertical}
+.rng{width:100%;accent-color:var(--acc)}
+.keep{margin-top:16px;padding:10px 12px;border-radius:10px;background:#0a1434;border:1px solid var(--line);font-size:11.5px;color:var(--mut);line-height:1.5}.keep b{color:#dfe6ff}
+.kchip{height:30px;padding:0 10px;border-radius:99px;border:1px solid var(--line);font-family:var(--mono);font-size:11.5px;font-weight:700}.kchip.on{background:var(--acc);color:var(--ink);border-color:var(--acc)}
+.pop{position:absolute;top:52px;z-index:40;width:360px;background:#0D1632;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);padding:14px 16px 16px}
+.pop h4{font-size:15px;font-weight:900;margin-bottom:4px}.pop .sub{color:var(--mut);font-size:12px;margin-bottom:10px}
+.ci{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;border:1px solid var(--line);margin-top:7px;cursor:pointer;background:#0f1a40}
+.ci:hover{border-color:#4560a8}.ci .d{width:10px;height:10px;border-radius:99px;margin-top:4px;flex:none}
+.ci b{font-weight:800;font-size:12.5px}.ci p{color:var(--mut);font-size:11.5px;margin-top:2px}.ci .go{margin-left:auto;color:#8fa6ff;font-weight:800;font-size:11.5px;white-space:nowrap}
+.hi{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #1a2754;font-size:12.5px}.hi .tm{font-family:var(--mono);color:var(--dim);font-size:11px;width:40px;flex:none}.hi code{display:block;font-family:var(--mono);color:var(--dim);font-size:10.5px;margin-top:2px}.hi .bk{margin-left:auto;color:#8fa6ff;font-weight:800;font-size:11.5px;white-space:nowrap}
+.kh{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.kh .ch{height:auto;padding:7px 8px;text-align:left;font-size:11.5px;line-height:1.3}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(3,6,18,.62);display:grid;place-items:center}
+.dlg{width:560px;max-width:94vw;background:#0D1632;border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+.dlg h3{font-size:19px;font-weight:900;margin-bottom:14px}.dlg .x{float:right;color:var(--mut);font-size:18px}
+.opt{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-top:8px;background:var(--card)}
+.opt.on{box-shadow:0 0 0 2px var(--acc)}.opt b{font-weight:800;font-size:14px}.opt p{color:var(--mut);font-size:12px;margin-top:2px}
+.dlg .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.tl{grid-column:1/4;grid-row:3;border-top:1px solid var(--line);background:var(--chrome);display:grid;grid-template-columns:78px 1fr;overflow:hidden;position:relative}
+.tlab{border-right:1px solid var(--line);padding-top:0}
+.tlab div{height:var(--h);display:flex;align-items:center;padding-left:12px;font-weight:700;font-size:12px;color:#dfe6ff}
+.tlab .zr{height:24px;gap:10px;color:var(--mut);font-size:14px;padding-left:10px}
+.trk{position:relative;margin-right:16px;margin-left:4px}
+.ruler{height:24px;position:relative;border-bottom:1px solid #1a2754}
+.ruler span{position:absolute;top:5px;font-family:var(--mono);font-size:11px;color:var(--mut);padding-left:5px;border-left:1px solid #2b3f78;height:19px}
+.lane{position:relative;height:var(--h)}
+.lw{position:absolute;top:4px;bottom:4px;border-radius:6px;background:#18265a;border:1px solid #2a3c7a;overflow:hidden;cursor:pointer}
+.lw .lt{position:absolute;left:5px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:12px;font-weight:600;color:#dfe6ff;pointer-events:none}
+.lw .w{position:absolute;top:0;bottom:0}.lw .w:hover{background:rgba(255,210,31,.18)}.lw .w.on{background:rgba(255,210,31,.45);box-shadow:inset 0 0 0 1px var(--acc)}
+.lw .mk{position:absolute;top:0;width:3px;bottom:0;background:var(--green);pointer-events:none}.lw .mk.fx{background:#ff8bd0}
+.mo{position:absolute;top:3px;bottom:3px;border-radius:6px;background-size:cover;background-position:center 30%;border:1px solid #2a3c7a;cursor:pointer;overflow:hidden}
+.mo span{position:absolute;left:3px;bottom:2px;font-size:10.5px;font-weight:800;text-shadow:0 1px 2px #000;white-space:nowrap}
+.mo.on{border:2px solid var(--acc)}.mo.bad{border:2px solid var(--red)}
+.kd{position:absolute;top:50%;width:11px;height:11px;background:var(--blue);transform:translate(-50%,-50%) rotate(45deg);border-radius:2px;cursor:pointer}
+.kd:hover,.kd.on{background:var(--acc)}.kd.on{width:14px;height:14px}
+.kline{position:absolute;top:50%;height:2px;background:#2f428f;transform:translateY(-50%)}.kline.fly{background:repeating-linear-gradient(90deg,var(--acc) 0 4px,transparent 4px 8px)}
+.wave{position:absolute;inset:3px 0;display:flex;align-items:center;gap:1px}.wave i{flex:1;background:var(--blue);border-radius:1px;min-width:1px}
+.snd{position:absolute;top:4px;bottom:4px;border-radius:6px;background:#2b2160;border:1px solid #6d55d8;font-size:11px;font-weight:700;padding:0 5px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;cursor:pointer;color:#ded5ff}
+.snd.on{border-color:var(--acc);background:#463a12;color:#fff}.snd.low{opacity:.75}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:#ff4d57;pointer-events:none;z-index:5}.ph::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top:8px solid #ff4d57}
+.tlempty{position:absolute;inset:24px 0 0;display:grid;place-items:center;color:var(--dim);font-size:12.5px}
+@media (max-width:760px){
+ .app{display:flex;flex-direction:column;height:auto}
+ .top{flex-wrap:wrap;height:auto;padding:8px 10px;gap:6px}.save{order:3;flex-basis:100%;text-align:left}.ftitle{margin-left:4px}
+ .left{order:3;border:0}.mlist{display:flex;overflow-x:auto;gap:6px}.mc{flex:0 0 200px}
+ .mid{order:1;min-height:640px}.tools{flex-wrap:wrap;height:auto}.pl{margin:0}
+ .proto{flex-wrap:wrap}.guide,.toast{position:static;width:auto;margin:8px 14px}.stage{flex-direction:column;height:560px;flex:none}
+ .right{order:2;border:0;max-height:none}.pane{overflow:visible}
+ .tl{order:4;height:205px;overflow-x:auto}.tl>*{min-width:0}.trk{min-width:900px}
+ .pop{left:8px!important;right:8px!important;width:auto}
+}
+/* the engine canvases in the frame (studio.html) */
+#canvases,#frameov{position:absolute;inset:0}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov{pointer-events:auto}
+.ch:disabled{cursor:default}
+.prow{margin:12px 0 0;padding:10px 12px;border:1.5px solid var(--acc);border-radius:8px;background:rgba(255,210,31,.08);font-weight:800;font-size:13px}
+</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","#engine/":"/styles/stick-man/engine/","#kit/":"/styles/stick-man/kit/","#motion-lib/":"/styles/stick-man/motion-lib/","#tools/":"/styles/stick-man/tools/"}}</script>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top" id="top"></header>
+  <aside class="left"><div class="lh"><b id="lh-t"></b> <span id="dur"></span></div><div class="mlist" id="mlist"></div></aside>
+  <main class="mid">
+    <div class="tools" id="tools"></div>
+    <div class="stage" id="stage"><div class="frame" id="frame"><div id="canvases"></div><div id="frameov"></div></div><div class="toast" id="toast"></div></div>
+  </main>
+  <aside class="right"><nav class="tabs" id="tabs"></nav><div id="selbar"></div><div class="pane" id="pane"></div></aside>
+  <section class="tl" id="tl"></section>
+</div>
+<div id="layer"></div>
+<script>
+// the picture the engine drew of frame 0 the last time this film.json (its ETag) was open, shown at once while the engine
+// loads and builds (the module below); the engine's own canvas replaces it. A film.json changed since has another tag: no picture
+(async () => { try {
+  const film = new URLSearchParams(location.search).get('film') || 'films/bulls-allout';
+  const tag = (await fetch(`/${film}/film.json`, { method: 'HEAD', cache: 'no-cache' })).headers.get('ETag');
+  const hit = tag && await (await caches.open('studio-poster')).match(`/${film}/poster?tag=${encodeURIComponent(tag)}`);
+  if (!hit || document.querySelector('#canvases canvas')) return;
+  const img = new Image(); img.id = 'poster'; img.src = URL.createObjectURL(await hit.blob()); await img.decode();
+  if (document.querySelector('#canvases canvas')) return;
+  document.getElementById('canvases').appendChild(img); window.__poster = { ms: Math.round(performance.now()), tag };
+} catch { } })();
+</script>
+<script type="module">
+// The studio, laid out as its approved prototype (~/.claude/orchestrate/dream-studio/studio/proto): the real engine plays the
+// film from its film.json in the centre, the timeline and the moments come from the same file, the Camera tab writes
+// film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.
+// Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
+import { boot } from './engine/play.js';
+import { frameCacheKey, openFrameCache } from './engine/framecache.js';
+import { createLive } from './studio/live.js';
+import { paneWords, paneSound, wordOf } from './studio/words.js';
+import { chunkWords } from './engine/captions.js';
+import * as WORLDTAB from './studio/world.js';
+import * as PEOPLE from './studio/people.js';
+import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H, migrateEdit } from './engine/camedit.js';
+
+const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
+const $ = id => document.getElementById(id);
+const LANG = /^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(Q.get('lang') || '') ? Q.get('lang') : 'en';
+const loadLocale = async code => { const r = await fetch(`./locales/${code}.json`); if (!r.ok) throw new Error(`locales/${code}.json: ${r.status}`); return r.json(); };
+const EN = await loadLocale('en');
+const L = LANG === 'en' ? EN : await loadLocale(LANG).catch(e => { console.warn('studio i18n:', e.message, '- using en'); return EN; });
+const LOC = L._locale || LANG, warned = new Set();
+document.documentElement.lang = LOC.split('-')[0]; document.title = L['app.title'] || EN['app.title'];
+const NF1 = new Intl.NumberFormat(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), NF0 = new Intl.NumberFormat(LOC, { maximumFractionDigits: 0 });
+const has = key => key in L || key in EN;
+// t('key', { var }): the locale's text, else en's (logged once), else the key itself (logged once)
+function t(key, vars) {
+  let v = L[key]; if (v == null) { if (!warned.has(key)) { warned.add(key); console.warn(`studio i18n: missing key "${key}" in ${LANG}`); } v = EN[key] ?? key; }
+  return vars ? v.replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m) : v;
+}
+// a label for a film-data id (a role, a sound name): the locale's word when it has one, else the film's own text
+const tx = (prefix, id) => has(`${prefix}.${id}`) ? t(`${prefix}.${id}`) : id;
+const FJR = await fetch(`/${FILM}/film.json`, { cache: 'no-cache' }), FJ = await FJR.json();   // revalidated: tools/run/studio.mjs tags it
+const WJ = await (await fetch(`/${FILM}/vo/words.json`)).json();
+const FPS = FJ.acts[0].fps || 30, F1 = FJ.acts.at(-1).frames[1], DUR = (F1 + 1) / FPS;
+const lineNo = s => Number(String(s).replace(/\D/g, ''));
+const WORDS = WJ.map(w => [w.word, w.t0, w.t1, lineNo(w.line)]);
+const LINES = []; for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
+const SB = FJ.storyboard?.shots || [];
+// a role of the storyboard (hook, story, ...) is UI text; anything else the film says stays as written
+const roleOf = p => { const id = String(p).split(':')[0]; return has(`role.${id}`) ? t(`role.${id}`) : (p || ''); };
+const MOM = SB.map((s, i) => { const f0 = s.f0, f1 = i + 1 < SB.length ? SB[i + 1].f0 : F1 + 1;
+  return { f0, f1, t0: f0 / FPS, t1: f1 / FPS, t: s.title || s.see, r: roleOf(s.purpose), thumb: null }; });
+const ACTS = FJ.acts.map(a => a.frames);
+const actAt = f => Math.max(0, ACTS.findIndex(([a, b]) => f >= a && f <= b));
+// camera keys: one per shot of the hand camera (engine/camedit.js shotsOf), in film order
+const KEYS = FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s => ({ f: s.f0, f1: s.f1, act, why: s.why })));
+KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
+const editOf = k => migrateEdit(FJ.acts[k.act].camera?.edit?.[k.why]) || {};
+const SIZES = Object.keys(SIZE_H);
+// the Sound lane: acts[].sound when a film has it, else the sound beats
+const SOUNDS = FJ.acts.flatMap(A => (A.sound?.length ? A.sound : (A.beats || []).filter(b => b.do === 'sound')).map(b => {
+  const w = typeof b.f === 'number' || !b.on ? null : WORDS.find(x => x[3] === lineNo(b.line) && x[0] === b.on);
+  return { name: b.name || b.sound, on: b.on, strength: b.strength, t: typeof b.f === 'number' ? b.f / FPS : typeof b.t === 'number' ? b.t : (w ? w[1] : 0) + (b.offset || 0) / FPS };
+}));
+const capsOf = () => FJ.acts[0].words?.captions || {};
+const wordAtT = tt => { let best = 0, bd = 1e9; WORDS.forEach((w, i) => { const d = tt < w[1] ? w[1] - tt : tt > w[2] ? tt - w[2] : 0; if (d < bd) { bd = d; best = i; } }); return best; };
+const chunkOf = wi => { const c = chunkWords(WJ, [...new Set(WJ.map(w => w.line))], 'word', capsOf().text || {}).find(c => c.words.includes(WJ[wi])); return c || { words: [WJ[wi]], text: WJ[wi].word }; };
+const TABN = ['Camera', 'People', 'Things', 'Light', 'Place', 'Effects', 'Words'];
+const ICON = { Camera: '<path d="M3 7h11v10H3zM14 10l6-3v10l-6-3"/>', People: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>', Things: '<path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/>', Light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', Place: '<path d="M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>', Effects: '<path d="M12 2l2 7 7 3-7 3-2 7-2-7-7-3 7-3z"/>', Words: '<path d="M5 5h14M12 5v15M9 20h6"/>' };
+const ic = (n, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[n] || n}</svg>`;
+const SV = { home: '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>', undo: '<path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/>', redo: '<path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="M5 12l5 5 9-10"/>', q: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 115 .5c0 2-2.5 2-2.5 4M12 17h.01"/>', up: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', note: '<path d="M4 5h16v11H9l-5 4z"/>', hand: '<path d="M8 13V5a1.5 1.5 0 013 0v6M11 11V4a1.5 1.5 0 013 0v7M14 11V6a1.5 1.5 0 013 0v8c0 4-3 7-6 7s-5-2-7-5l-1-2a1.5 1.5 0 012.5-1.5L8 15"/>', cam: '<path d="M3 7h11v10H3zM14 10l6-3v10l-6-3"/>', prev: '<path d="M6 5v14M19 5l-10 7 10 7z"/>', next: '<path d="M18 5v14M5 5l10 7-10 7z"/>', play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', pause: '<path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor"/>' };
+const sv = (n, s = 16) => ic(SV[n], s);
+const fmt = x => { x = Math.max(0, x); const m = Math.floor(x / 60), s = x - m * 60; return m + ':' + (s < 9.95 ? '0' : '') + NF1.format(s); };
+const fmtS = s => t('unit.s', { n: NF1.format(s) });
+const fmtMs = ms => t('unit.ms', { n: NF0.format(ms) });
+const fmtPct = p => t('unit.pct', { n: NF0.format(p) });
+const pct = t => (t / DUR * 100) + '%';
+const DEFAULT_PERSON = 'Otis';
+
+const S = { view: 'loading', t: 0, tab: 'People', mode: 'select', sel: { k: 'person', p: DEFAULT_PERSON }, guides: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
+// undo / redo outlive a reload while film.json is the file this page last wrote (its ETag); a film.json written by anyone
+// otherwise since (an agent, another tab) drops them.
+const HIST = `studio-history:${FILM}`, UNDO = [], REDO = [];
+try { const h = JSON.parse(localStorage.getItem(HIST) || 'null'); if (h && h.tag === FJR.headers.get('ETag')) { UNDO.push(...h.undo); REDO.push(...h.redo); } else localStorage.removeItem(HIST); } catch { }
+const keepHistory = tag => { try { localStorage.setItem(HIST, JSON.stringify({ tag, undo: UNDO.slice(-200), redo: REDO.slice(-200) })); } catch { } };
+const curM = () => Math.max(0, MOM.findLastIndex(m => S.t >= m.t0));
+const fNow = () => Math.min(F1, Math.max(0, Math.floor(S.t * FPS + 1e-6)));
+const keyAt = f => KEYS.findLast(k => k.f <= f) || KEYS[0];
+window.__studio = { bootMs: null, playingMs: null, edits: [] };
+const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderLayer, select });
+
+let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
+// a frame of a place not built yet (the open builds the place under the playhead first, play.js boot `at`) is drawn once it is
+// an exact frame far from anything played (play.js exact / prepare) shows the quick picture now and the exact one once its
+// memory is played, in slices with the page free between them
+// FC (engine/framecache.js): a frame drawn and kept already is blitted (about 0.5 ms), not drawn; a playing film draws the one not decoded yet
+let FC = null, cacheDirty = false;
+const cold = () => S.view === 'loading' && !!FC && FC.complete && FC.count() > F1;   // the film plays and scrubs from the kept frames while the engine is still being built
+const probeDraw = (f, s) => window.__probe?.draws.push({ f, s, e: performance.now(), fast: false, kept: true });   // the page's measuring script (verify studio-lib probe)
+function draw(f, fast = false) {
+  if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
+    if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; } }
+  if (!reel) return false;
+  FC?.hide(); cacheDirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
+  if (!fast && !reel.exact(f)) { fast = true; reel.prepare(f).then(ok => ok && fNow() === f && !S.playing && !S.dragging && draw(f)); }
+  reel.frame(f, { fast }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast; return true; }
+// one draw per screen frame however many moves came in it; an exact request (fast = false) is never lowered to a fast one
+function drawSoon(fast) { wantFast &&= fast; if (want != null) return; want = requestAnimationFrame(() => { want = null; const fa = wantFast; wantFast = true; draw(fNow(), fa); }); }
+
+function renderTop() {
+  const save = S.view === 'loading' ? `<span class="save busy">${t('top.opening')}</span>` : S.saving ? `<span class="save busy">${t('top.saving')}</span>` : `<span class="save">${t('top.saved')}</span>`;
+  const j = S.job, mk = j && !['done', 'failed'].includes(j.state) ? `<button class="make" data-a="make">${sv('up')} ${t('top.rendering', { pct: fmtPct(j.pct || 0) })}<i class="bar" style="width:${j.pct || 0}%"></i></button>` : `<button class="make" data-a="make" ${S.view === 'loading' || !S.check.green ? `disabled style="opacity:.45" title="${t('live.make.locked')}"` : ''}>${sv('up')} ${t('top.make')}</button>`;
+  $('top').innerHTML = `<span style="color:var(--mut)">${sv('home', 18)}</span><span class="brand">${t('brand')}</span><span class="ftitle" data-raw>${FJ.title || FILM.split('/').pop()}</span>${save}
+  <button class="tb ic" data-a="undo" title="${t('top.undo')}" ${UNDO.length ? '' : 'disabled'}>${sv('undo', 18)}</button><button class="tb ic" data-a="redo" title="${t('top.redo')}" ${REDO.length ? '' : 'disabled'}>${sv('redo', 18)}</button>
+  <button class="tb" data-a="hist">${sv('clock')} ${t('top.history')}</button><button class="tb" data-a="note">${sv('note')} ${t('top.feedback')}</button>
+  <button class="tb chk ${S.check.ran && !S.check.stale && !S.check.green ? 'bad' : ''}" data-a="check">${sv('check')} ${t('top.check')}${S.check.ran && !S.check.stale && !S.check.green ? ` <span class="n">${S.check.rows.filter(x => x.lvl === 'FAIL').length}</span>` : ''}</button>
+  <button class="tb ic" data-a="help" title="${t('top.help')}">${sv('q', 19)}</button>${mk}`;
+}
+function renderLeft() {
+  $('lh-t').textContent = t('moments'); $('dur').textContent = fmt(DUR);
+  const cm = curM();
+  $('mlist').innerHTML = MOM.map((m, i) => `<div class="mc ${i === cm ? 'on' : ''}" data-m="${i}">${m.thumb ? `<img src="${m.thumb}" alt="">` : '<div class="skel" style="width:46px;height:82px;flex:none"></div>'}<div><div class="t" data-raw>${i + 1}. ${m.t}</div><div class="r">${m.r}</div></div><span class="s">${fmtS(m.t1 - m.t0)}</span><span class="dots">···</span></div>`).join('');
+  const ml = $('mlist'), on = ml.querySelector('.mc.on');
+  if (on && renderLeft.m !== cm) { renderLeft.m = cm; const top = on.offsetTop - ml.offsetTop; if (top < ml.scrollTop || top + on.offsetHeight > ml.scrollTop + ml.clientHeight) ml.scrollTop = top - ml.clientHeight / 2 + on.offsetHeight / 2; }
+}
+function renderTools() {
+  $('tools').innerHTML = `<div class="seg"><button class="${S.mode === 'select' ? 'on' : ''}" data-a="mode-select">${sv('hand')} ${t('tools.select')}</button><button class="${S.mode === 'camera' ? 'on' : ''}" data-a="mode-camera">${sv('cam')} ${t('tools.camera')}</button></div>
+  <div class="pl"><button data-a="prevm" style="color:var(--mut)">${sv('prev')}</button><button class="pbtn" data-a="play">${sv(S.playing ? 'pause' : 'play', 16)}</button><button data-a="nextm" style="color:var(--mut)">${sv('next')}</button><span class="time" id="time">${fmt(S.t)} / ${fmt(DUR)}</span></div>
+  <button class="tog ${S.guides ? 'on' : ''}" data-a="guides">${t('tools.guides')}</button><button class="tog" data-a="soon" data-v="${t('tools.quick')}">${t('tools.quick')}</button>`;
+}
+function renderStage() {
+  const j = S.job; let ov = '';
+  if (S.view === 'loading' && !cold()) ov = `<div class="ov" style="background:rgba(5,10,26,.55)"><h3>${t('ov.loading.title')}</h3><div class="prog"><i style="width:${Math.min(95, (performance.now() - T0) / 80)}%"></i></div><p>${t('ov.loading.info', { moments: MOM.length, places: ACTS.length })}<br>${t('ov.loading.goal', { s: 5 })}</p></div>`;
+  else if (j && S.showJob) {
+    const fr = j.frames || [0, F1 + 1], p = j.pct || 0, st = j.state;
+    if (st === 'done') ov = `<div class="ov"><h3 style="color:var(--green)">${t('ov.done.title')}</h3><div class="prog g"><i style="width:100%"></i></div><div class="mp4"><span data-raw>${(j.mp4 || '').split('/').pop()}</span><br><span style="color:var(--mut)">${t('ov.done.meta', { dur: fmt(DUR), wall: fmt(j.wall_s || 0) })}</span><br><span data-raw style="color:var(--dim);font-size:10.5px;word-break:break-all">${j.mp4 || ''}</span></div><div class="row"><a class="btn y" style="display:grid;place-items:center" href="${mp4Url(j.mp4)}" target="_blank">${t('ov.done.watch')}</a><a class="btn" style="display:grid;place-items:center" href="${mp4Url(j.mp4)}" download>${t('ov.done.download')}</a></div><button class="lnk" data-a="closeov">${t('ov.back')}</button></div>`;
+    else if (st === 'failed') ov = `<div class="ov"><h3 style="color:var(--red)">${t('ov.failed.title')}</h3><div class="prog"><i style="width:${p}%;background:var(--red)"></i></div><p><span data-raw>${j.error || j.line || ''}</span><br>${t('ov.failed.safe')}</p><div class="row"><button class="btn y" data-a="go">${t('ov.retry')}</button></div><button class="lnk" data-a="closeov">${t('ov.back')}</button></div>`;
+    else { const k = st === 'sending' || st === 'queued' ? 0 : st === 'running' ? (p < 92 ? 1 : 2) : 3, c = i => i < k ? 'd' : i === k ? 'a' : '';
+      ov = `<div class="ov"><h3>${t('ov.run.title')}</h3><div class="prog"><i style="width:${p}%"></i></div><p>${t('ov.run.info', { pct: fmtPct(p), a: fr[0], b: fr[1], wall: fmt(j.wall_s || 0) })}</p><div class="steps">${[0, 1, 2, 3].map(i => `<div class="${c(i)}">${t('ov.run.step' + i)}</div>`).join('')}</div><p style="font-size:11.5px">${t('ov.run.note')}</p><button class="lnk" data-a="closeov">${t('ov.hide')}</button></div>`; }
+  }
+  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + ov;
+  const tt = S.toast;
+  $('toast').className = 'toast' + (tt ? ' on' : '');
+  $('toast').innerHTML = tt ? (tt.soon ? `<b style="color:var(--acc)">${tt.label}</b><br>${t('toast.soon')}` : `<b>${t('toast.saved')}</b><span style="color:var(--mut)"> · ${tt.ms}</span><br>${tt.label}<code data-raw>${tt.path}</code>`) : '';
+}
+const mp4Url = p => p ? '/' + p.slice(p.indexOf('films/')) : '#';
+// the values of a camera edit are what film.json stores (engine/camedit.js); the label of each comes from the locale by its id
+const chips = (arr, cur, act, lab, dis = []) => `<div class="chips">${arr.map(o => `<button class="ch ${o === cur ? 'on' : ''}" data-a="${act}" data-v="${o}" ${dis.includes(o) ? 'disabled style="opacity:.4"' : ''}>${t(`${lab}.${o}`)}</button>`).join('')}</div>`;
+const keep = (k, sp) => `<div class="keep"><b>${t('cam.keep')}</b> ${k}<br><b>${t('cam.goal')}</b> ${sp}</div>`;
+function selLabel() {
+  const s = S.sel; if (!s) return null;
+  if (s.k === 'key') { const k = KEYS[s.ki]; return t('sel.key', { n: k.n, m: k.m + 1, time: fmt(k.f / FPS) }); }
+  if (s.k === 'moment') return `${t('sel.moment', { m: s.m + 1 })} · <span data-raw>${MOM[s.m].t}</span>`;
+  if (s.k === 'person') return `<span data-raw>${t('sel.person', { name: s.p })}</span>`;
+  if (s.k === 'word') { const w = WORDS[s.w]; return `<span data-raw>${t('sel.word', { w: w[0], n: w[3], time: fmt(w[1]) })}</span>`; }
+  if (s.k === 'sound') return `<span data-raw>${t('sel.sound', { name: tx('sound', SOUNDS[s.i].name) })}</span>`;
+  return null;
+}
+// the shots an edit goes to: the selected key's, else every shot of the moment under the playhead
+const targets = () => S.sel?.k === 'key' ? [KEYS[S.sel.ki]] : KEYS.filter(k => k.m === curM());
+const common = (ks, n) => { const v = ks.map(k => editOf(k)[n] ?? null); return v.every(x => x === v[0]) ? v[0] : null; };
+function paneCamera() {
+  const m = curM(), ks = KEYS.filter(k => k.m === m), T = targets(), sk = S.sel?.k === 'key' ? S.sel.ki : null;
+  const first = T.every(k => !KEYS[KEYS.indexOf(k) - 1] || KEYS[KEYS.indexOf(k) - 1].act !== k.act);
+  const lens = (() => { const k = keyAt(fNow()), d = applyEdits(FJ.acts[k.act].camera.direct, FJ.acts[k.act].camera.edit), r = d.find(x => x.at.f === fNow()); return r ? Math.round(r.cam.lens) : 26; })();
+  const ms = window.__studio.edits.at(-1)?.ms;
+  return `<p class="hint">${t('cam.hint')}</p>
+  <div class="gh">${t('cam.keys', { m: m + 1 })}</div><div class="chips">${ks.map(k => `<button class="kchip ${sk === KEYS.indexOf(k) ? 'on' : ''}" data-a="key" data-v="${KEYS.indexOf(k)}">${t('cam.keyChip', { n: k.n, time: fmt(k.f / FPS) })}</button>`).join('')}<button class="kchip" data-a="soon" data-v="${t('cam.addKey')}">${t('cam.addKey')}</button></div>
+  <div class="gh">${t('cam.between')} ${first ? `<small>${t('cam.betweenFirst')}</small>` : ''}</div>${chips(BETWEEN, common(T, 'between') || BETWEEN[0], 'between', 'between', first ? [BETWEEN[1]] : [])}
+  <div class="gh">${t('cam.size')}</div>${chips(SIZES, common(T, 'size'), 'size', 'size')}
+  <div class="gh">${sk != null ? t('cam.moveKey', { n: KEYS[sk].n }) : t('cam.moveMoment')}</div><div class="grid2">${MOVES.map(o => `<button class="ch ${common(T, 'move') === o ? 'on' : ''}" data-a="move" data-v="${o}">${t('move.' + o)}</button>`).join('')}</div>
+  <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" min="14" max="85" value="${lens}" disabled title="${t('toast.soon')}">
+  ${keep(t('cam.keepWhat'), t('cam.goalText', { last: ms != null ? t('cam.goalLast', { ms: fmtMs(ms).replace(/ ms$/, '') }) : '' }))}`;
+}
+function renderRight() {
+  $('tabs').innerHTML = TABN.map(n => `<button class="tab ${S.tab === n ? 'on' : ''}" data-tab="${n}">${ic(n)}${t('tab.' + n)}</button>`).join('');
+  const sl = selLabel();
+  $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>${t('sel.prefix')} ${sl}</span><button class="x" data-a="desel" title="${t('sel.clear')}">✕</button></div>` : `<div class="selbar none"><i></i>${t('sel.none')}</div>`;
+  const who = S.sel?.k === 'person' ? S.sel.p : null;
+  const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, wordAtT, chunkOf, caps: capsOf() });
+  $('pane').innerHTML = S.sel?.k === 'sound' ? paneSound(S, wc()) : S.tab === 'Words' ? paneWords(S, wc()) : S.tab === 'Camera' ? paneCamera() : (S.tab === 'People' || S.tab === 'Things') ? PEOPLE.render(S, PCTX) : ['Light', 'Place', 'Effects'].includes(S.tab) ? paneWorld() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
+}
+// ---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page reloads, the frame cache drops the act's frames ----------
+let PL = { worlds: [], places: [] }; fetch('/api/places').then(r => r.json()).then(p => { PL = p; if (['Place'].includes(S.tab)) renderRight(); }).catch(() => { });
+const paneWorld = () => { const act = actAt(fNow()); return WORLDTAB.render(S.tab, { t, FJ, act, all: S.lightAll, f: fNow(), FPS, fmt, PL, moms: MOM.map((m, i) => actAt(m.f0) === act ? i + 1 : 0).filter(Boolean) }); };
+async function world(e, label) {
+  S.saving = true; S.toast = { label, path: `acts[${e.act}]`, ms: '' }; render();
+  try { const r = await fetch('/api/world', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...e }) }).then(r => r.json()); if (r.error) throw new Error(r.error); location.reload(); }
+  catch (er) { S.saving = false; S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; render(); }
+}
+let WAVE = Array.from({ length: 420 }, (_, i) => { const t = i / 420 * DUR; return WORDS.some(w => t >= w[1] - 0.05 && t <= w[2] + 0.05) ? 30 : 4; });
+function renderTL() {
+  const H = { w: 30, m: 42, c: 24, v: 30, s: 28 }, s = S.sel || {};
+  const labs = `<div class="tlab"><div class="zr" style="--h:24px">− ＋</div><div style="--h:${H.w}px">${t('tl.words')}</div><div style="--h:${H.m}px">${t('tl.moments')}</div><div style="--h:${H.c}px">${t('tl.camera')}</div><div style="--h:${H.v}px">${t('tl.voice')}</div><div style="--h:${H.s}px">${t('tl.sound')}</div></div>`;
+  const ruler = `<div class="ruler">${Array.from({ length: Math.ceil(DUR / 5) }, (_, i) => `<span style="left:${pct(i * 5)}">${i < 12 ? t('unit.s0', { n: i * 5 }) : fmt(i * 5).slice(0, 4)}</span>`).join('')}</div>`;
+  const lines = LINES.map((LN, l) => { if (!LN) return ''; const ws = WORDS.map((w, i) => [w, i]).filter(([w]) => w[3] === l), a = ws[0][0][1], b = ws.at(-1)[0][2], d = b - a;
+    return `<div class="lw" style="left:${pct(a)};width:${d / DUR * 100}%"><span class="lt" data-raw>${LN}</span>${ws.map(([w, i]) => `<i class="w ${s.k === 'word' && s.w === i ? 'on' : ''}" data-w="${i}" style="left:${(w[1] - a) / d * 100}%;width:${Math.max(0.6, (w[2] - w[1]) / d * 100)}%"></i>`).join('')}</div>`; }).join('');
+  const cm = curM();
+  const moms = MOM.map((m, i) => `<div class="mo ${i === cm ? 'on' : ''}" data-m="${i}" style="left:${pct(m.t0)};width:calc(${(m.t1 - m.t0) / DUR * 100}% - 3px);${m.thumb ? `background-image:url(${m.thumb})` : 'background:#141f47'}"><span data-raw>${i + 1} ${m.t}</span></div>`).join('');
+  const keys = KEYS.map((k, i) => { const nx = KEYS[i + 1], fly = nx && nx.act === k.act && editOf(nx).between === BETWEEN[1];
+    return `${nx && nx.act === k.act ? `<i class="kline ${fly ? 'fly' : ''}" style="left:${pct(k.f / FPS)};width:${(nx.f - k.f) / FPS / DUR * 100}%"></i>` : ''}<i class="kd ${s.k === 'key' && s.ki === i ? 'on' : ''}" data-k="${i}" data-raw style="left:${pct(k.f / FPS)}" title="${k.why}"></i>`; }).join('');
+  const wave = `<div class="wave">${WAVE.map(h => `<i style="height:${h}%"></i>`).join('')}</div>`;
+  const snd = SOUNDS.map((x, i) => `<div class="snd low ${s.k === 'sound' && s.i === i ? 'on' : ''}" data-snd="${i}" style="left:${pct(x.t)};min-width:34px">${tx('sound', x.name)}</div>`).join('');
+  $('tl').innerHTML = labs + `<div class="trk" id="trk">${ruler}<div class="lane" style="--h:${H.w}px">${lines}</div><div class="lane" style="--h:${H.m}px">${moms}</div><div class="lane" style="--h:${H.c}px">${keys}</div><div class="lane" style="--h:${H.v}px">${wave}</div><div class="lane" style="--h:${H.s}px">${snd}</div><i class="ph" id="ph" style="left:${pct(S.t)}"></i></div>`;
+}
+function renderLayer() {
+  let h = '';
+  const R = sel => document.querySelector(sel)?.getBoundingClientRect() || { left: 0 };
+  if (S.pop === 'help') { const r = R('[data-a="help"]'); h = `<div class="pop" style="left:${Math.min(r.left - 200, innerWidth - 370)}px"><h4>${t('help.title')}</h4><div class="sub">${t('help.sub')}</div>${[['selectK', 'selectV'], ['saveK', 'saveV'], ['keysK', 'keysV']].map(([k, v]) => [t('help.' + k), t('help.' + v)]).map(x => `<div class="hi"><span class="tm" style="width:62px;color:var(--acc)">${x[0]}</span><div>${x[1]}</div></div>`).join('')}</div>`; }
+  if (S.dlg === 'make') h += `<div class="modal"><div class="dlg"><button class="x" data-a="closedlg">✕</button><h3>${t('top.make')}</h3><div class="gh" style="margin-top:0">${t('dlg.quality')}</div>
+   ${[[t('dlg.q0'), t('dlg.q0d')], [t('dlg.q1'), t('toast.soon')], [t('dlg.q2'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}
+   <div class="gh">${t('dlg.part')}</div><div class="grid2">${[[t('dlg.whole'), fmt(DUR)], [t('dlg.thisMoment'), t('toast.soon')]].map((o, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${i ? 'disabled style="opacity:.45"' : ''}><b>${o[0]}</b><p>${o[1]}</p></button>`).join('')}</div>
+   <div class="foot"><button class="btn" data-a="closedlg">${t('dlg.close')}</button><button class="btn y" data-a="go">${t('top.make')}</button></div></div></div>`;
+  const lp = { hist: 'hist', note: 'note', check: 'check' }[S.pop]; if (lp) h += live.pop(R(`[data-a="${lp}"]`));
+  $('layer').innerHTML = h;
+}
+function render() { renderTop(); renderLeft(); renderTools(); renderStage(); renderRight(); renderTL(); renderLayer(); }
+// the moving parts while playing or scrubbing, without redrawing the panels
+function tickUI() {
+  const tm = $('time'); if (tm) tm.textContent = fmt(S.t) + ' / ' + fmt(DUR);
+  const ph = $('ph'); if (ph) ph.style.left = pct(S.t);
+  const m = curM(); if (m !== tickUI.m) { tickUI.m = m; markMoment(m); if (S.tab === 'Camera' && !S.playing && !S.dragging) renderRight(); }
+  if (S.tab === 'Words' && S.sel?.k !== 'word' && !S.dragging && document.activeElement?.id !== 'capIn') { const wi = wordAtT(S.t); if (wi !== tickUI.w) { tickUI.w = wi; renderRight(); } }   // the caption box follows the word under the playhead (its key is that word's line:i)
+}
+// the moment under the playhead lit on the rail and the timeline in place (a rebuild of both is 400+ nodes per change)
+function markMoment(m) {
+  for (const el of document.querySelectorAll('.mc.on,.mo.on')) el.classList.remove('on');
+  for (const el of document.querySelectorAll(`.mc[data-m="${m}"],.mo[data-m="${m}"]`)) el.classList.add('on');
+  const ml = $('mlist'), on = ml.querySelector('.mc.on');
+  if (on) { renderLeft.m = m; const top = on.offsetTop - ml.offsetTop; if (top < ml.scrollTop || top + on.offsetHeight > ml.scrollTop + ml.clientHeight) ml.scrollTop = top - ml.clientHeight / 2 + on.offsetHeight / 2; }
+}
+
+let actx = null, abuf = null, src = null, raf = null, clock0 = 0, t0 = 0;
+let audioP = null;
+const loadAudio = () => audioP ||= loadAudio1();
+async function loadAudio1() {
+  actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn);
+  const ch = abuf.getChannelData(0), n = 420, step = Math.floor(ch.length / n), pk = [];
+  for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 16) m = Math.max(m, Math.abs(ch[j])); pk.push(m); }
+  const top = Math.max(...pk) || 1; WAVE = pk.map(x => Math.max(4, Math.round(x / top * 100))); renderTL();
+}
+// the film's time while playing: the voice the listener hears now when the audio runs (the frames follow the audio clock,
+// so they never drift from the voice), else the page's clock
+let a0 = 0;
+function heard() {
+  if (src && actx.state === 'running') { const o = actx.getOutputTimestamp(), c = o.contextTime + Math.max(0, performance.now() - o.performanceTime) / 1000;
+    return t0 + Math.max(0, c - a0); }
+  return t0 + (performance.now() - clock0) / 1000;
+}
+function play() {
+  if (S.t >= DUR - 0.05) S.t = 0;
+  S.playing = true; clock0 = performance.now(); t0 = S.t;
+  if (actx && abuf) { actx.resume(); src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); a0 = actx.currentTime; src.start(a0, S.t); }
+  const tick = () => { if (!S.playing) return; S.t = heard();
+    if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { if (draw(f, true)) window.__studio.playingMs ??= Math.round(performance.now() - T0); } tickUI(); raf = requestAnimationFrame(tick); };
+  raf = requestAnimationFrame(tick); renderTools();
+}
+window.__studio.seek = (f, fast = false) => seek((f + 0.01) / FPS, fast); window.__studio.clock = () => ({ heard: S.playing ? heard() : null, shownF: shown, running: actx?.state });
+function pause() { S.playing = false; cancelAnimationFrame(raf); try { src?.stop(); } catch { } src = null; draw(fNow()); renderTools(); tickUI(); }
+function seek(t, fast = false) { S.t = Math.min(DUR - 1 / FPS, Math.max(0, t)); if (S.playing) { pause(); } drawSoon(fast); tickUI(); }
+function select(sel, tab) { S.sel = sel; if (tab) S.tab = tab; S.pop = null; render(); }
+
+function swapCamera(act) { const A = FJ.acts[act]; reel.acts[act].setDirect(applyEdits(A.camera.direct, A.camera.edit)); }
+async function apply(changes, label) {
+  const tA = performance.now();
+  for (const c of changes) { const A = FJ.acts[c.act]; const E = { ...(A.camera.edit || {}) }; if (c.to) E[c.why] = c.to; else delete E[c.why]; if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit; }
+  for (const act of new Set(changes.map(c => c.act))) swapCamera(act);
+  const k = changes.find(c => keyAt(fNow()).why === c.why && keyAt(fNow()).act === c.act);
+  draw(fNow()); redrawKept();
+  const ms = Math.round(performance.now() - tA), rec = { ms, label, at: fNow() }; window.__studio.edits.push(rec);
+  S.saving = true; S.toast = { label, path: changes.length === 1 ? `acts[${changes[0].act}].camera.edit["${changes[0].why}"]` : `acts[${[...new Set(changes.map(c => c.act))].join(',')}].camera.edit × ${changes.length}`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; render();
+  try { for (const c of changes) { const r = await fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, act: c.act, why: c.why, edit: c.to }) }).then(r => r.json()); if (r.error) throw new Error(r.error); rec.saveMs = r.ms; rec.tag = r.tag; }
+    keepHistory(rec.tag); }
+  catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
+  rec.savedMs = Math.round(performance.now() - tA); S.saving = false; render();
+  clearTimeout(apply.tt); apply.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+  return k;
+}
+function edit(field, val, label) {
+  const ks = targets(), changes = ks.map(k => { const from = migrateEdit(FJ.acts[k.act].camera.edit?.[k.why]) || null, to = { ...(from || {}), [field]: val };
+    if (val == null) delete to[field]; return { act: k.act, why: k.why, from, to: Object.keys(to).length ? to : null }; });
+  if (changes.every(c => JSON.stringify(c.to) === JSON.stringify(c.from))) return;   // the same value again (a double click): nothing to save or undo
+  UNDO.push(changes); REDO.length = 0; apply(changes, label);
+}
+function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
+function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); apply(c, t('edit.redo')); }
+
+// ---------- captions: film.json acts[0].words.captions on disk, the live captions redrawn in place (no undo yet) ----------
+async function capEdit(patch, label, from) {
+  const tA = performance.now(), W = (FJ.acts[0].words ||= {}), C = (W.captions ||= {});
+  if ('size' in patch) { if (patch.size === 'M') delete C.size; else C.size = patch.size; }
+  if ('place' in patch) { if (patch.place === 'center') delete C.place; else C.place = patch.place; }
+  if (patch.text) { const T = { ...(C.text || {}) }; for (const [k, v] of Object.entries(patch.text)) { if (v == null || v === '') delete T[k]; else T[k] = v; } if (Object.keys(T).length) C.text = T; else delete C.text; }
+  reel.captions.set(C); draw(fNow()); redrawKept();
+  const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow() });
+  S.saving = true; S.toast = { label, path: 'acts[0].words.captions', ms: t('toast.ms', { ms: fmtMs(ms) }) }; if (!patch.text) render(); else { renderStage(); renderTL(); }
+  try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); keepHistory(r.tag); }
+  catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
+  S.saving = false; renderStage(); clearTimeout(capEdit.tt); capEdit.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+}
+document.addEventListener('input', ev => { const el = ev.target; if (el.id !== 'capIn') return; clearTimeout(el._tm);
+  el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
+
+// the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
+const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); }, S };
+PEOPLE.loadKit().then(() => render());
+async function go() {
+  S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
+  const r = await fetch('/api/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM }) }).then(r => r.json()).catch(e => ({ error: e.message }));
+  if (r.error) { S.job = { state: 'failed', error: r.error }; render(); return; }
+  const poll = async () => { const j = await fetch(`/api/make?id=${encodeURIComponent(r.id)}`).then(r => r.json()).catch(e => ({ state: 'failed', error: e.message }));
+    S.job = { ...j, id: r.id }; window.__studio.job = S.job; renderTop(); renderStage(); if (!['done', 'failed'].includes(j.state)) setTimeout(poll, 2000); };
+  poll();
+}
+
+const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
+document.addEventListener('change', ev => { if (ev.target.id === 'nightRng') { const act = actAt(fNow()); world({ kind: 'light', act, all: S.lightAll, preset: FJ.acts[act].lightEdit?.preset || null, night: +ev.target.value / 100 }, t('tab.Light')); } });
+document.addEventListener('click', ev => {
+  S.touched = true; const tg = ev.target, A = tg.closest('[data-a]'), a = A?.dataset.a, val = A?.dataset.v;
+  if (S.view === 'loading' && !tg.closest('.tabs') && !(cold() && (a === 'play' || a === 'prevm' || a === 'nextm' || tg.closest('[data-m]') || tg.closest('.kd')))) return;
+  const tb = tg.closest('[data-tab]'); if (tb) { S.tab = tb.dataset.tab; render(); return; }
+  const mc = tg.closest('[data-m]'); if (mc && !a) { const m = +mc.dataset.m; seek(MOM[m].t0 + 0.02); select({ k: 'moment', m }); return; }
+  const kd = tg.closest('.kd'); if (kd) { const i = +kd.dataset.k; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); return; }
+  const wd = tg.closest('i[data-w]'); if (wd) { const i = +wd.dataset.w; seek(WORDS[i][1] + 0.01); select({ k: 'word', w: i }, 'Words'); return; }
+  const sd = tg.closest('[data-snd]'); if (sd) { const i = +sd.dataset.snd; seek(SOUNDS[i].t + 0.01); select({ k: 'sound', i }, 'Words'); return; }
+  if (tg.closest('.lw') && !tg.closest('[data-a]')) return;
+  if (!a) { if (S.pop && !tg.closest('.pop')) { S.pop = null; renderLayer(); } return; }
+  const m = curM();
+  switch (a) {
+    case 'p-pick': case 'p-spec': case 'p-outfit': case 'p-act': case 'p-move': case 't-swap': case 't-hide': PEOPLE.handle(a, val, S, PCTX); break;
+    case 'undo': undo(); break; case 'redo': redo(); break;
+    case 'soon': soon(val); break;
+    case 'hist': case 'note': case 'check': S.pop = S.pop === a ? null : a; live.open(a); renderLayer(); break;
+    case 'lscope': S.lightAll = val === '1'; renderRight(); break;
+    case 'light': world({ kind: 'light', act: actAt(fNow()), all: S.lightAll, preset: val || null, night: FJ.acts[actAt(fNow())].lightEdit?.night || 0 }, t('tab.Light')); break;
+    case 'place': world({ kind: 'place', act: actAt(fNow()), place: val.startsWith('w:') ? { world: val.slice(2) } : { id: val.slice(2) } }, t('tab.Place')); break;
+    case 'fxadd': world({ kind: 'fxAdd', act: actAt(fNow()), fx: val, f: fNow(), who: S.sel?.k === 'person' ? S.sel.p : null }, t('tab.Effects')); break;
+    case 'fxdel': world({ kind: 'fxDel', act: actAt(fNow()), name: val }, t('tab.Effects')); break;
+    case 'fxmove': world({ kind: 'fxMove', act: actAt(fNow()), name: val.split('|')[0], d: +val.split('|')[1] }, t('tab.Effects')); break;
+    case 'help': S.pop = S.pop === 'help' ? null : 'help'; renderLayer(); break;
+    case 'make': if (S.job && !['done', 'failed'].includes(S.job.state)) { S.showJob = true; renderStage(); } else { S.dlg = 'make'; renderLayer(); } break;
+    case 'closedlg': S.dlg = null; renderLayer(); break;
+    case 'go': go(); break;
+    case 'closeov': S.showJob = false; if (['done', 'failed'].includes(S.job?.state)) S.job = null; render(); break;
+    case 'mode-select': S.mode = 'select'; renderTools(); break; case 'mode-camera': S.mode = 'camera'; S.tab = 'Camera'; render(); break;
+    case 'play': S.playing ? pause() : play(); break;
+    case 'prevm': seek(MOM[Math.max(0, S.t - MOM[m].t0 > 0.5 ? m : m - 1)].t0 + 0.02); break;
+    case 'nextm': seek(MOM[Math.min(MOM.length - 1, m + 1)].t0 + 0.02); break;
+    case 'guides': S.guides = !S.guides; renderTools(); renderStage(); break;
+    case 'cap-size': capEdit({ size: val }, t('edit.capSize', { v: t('words.sizeOpt.' + val) })); break;
+    case 'cap-place': capEdit({ place: val }, t('edit.capPlace', { v: t('words.place.' + val) })); break;
+    case 'desel': S.sel = null; render(); break;
+    case 'key': { const i = +val; seek(KEYS[i].f / FPS + 0.01); select({ k: 'key', ki: i }, 'Camera'); break; }
+    case 'between': edit('between', val === BETWEEN[0] ? null : val, t('edit.between', { v: t('between.' + val) })); break;
+    case 'size': edit('size', val, S.sel?.k === 'key' ? t('edit.sizeKey', { v: t('size.' + val), n: KEYS[S.sel.ki].n }) : t('edit.sizeMoment', { v: t('size.' + val), m: m + 1 })); break;
+    case 'restore': case 'runcheck': case 'gocheck': case 'fbstage': case 'fbsend': live.act(a, val); break;
+    case 'move': edit('move', val, S.sel?.k === 'key' ? t('edit.moveKey', { v: t('move.' + val), n: KEYS[S.sel.ki].n }) : t('edit.moveMoment', { v: t('move.' + val), m: m + 1 })); break;
+  }
+});
+// the playhead: press anywhere on the timeline (not on a key, a moment, a word or a sound) and drag
+document.addEventListener('pointerdown', ev => {
+  const trk = ev.target.closest('#trk'); if (!trk || (S.view === 'loading' && !cold()) || ev.target.closest('.kd,.mo,.w,.snd')) return;
+  ev.preventDefault(); const r = trk.getBoundingClientRect(), at = e => (e.clientX - r.left) / r.width * DUR;
+  if (S.playing) pause();
+  S.dragging = S.touched = true; seek(at(ev), true);
+  const mv = e => seek(at(e), true), up = e => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); S.dragging = false; seek(at(e)); if (S.tab === 'Camera') renderRight(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+document.addEventListener('keydown', ev => {
+  if (ev.target.matches('input,textarea') || (S.view === 'loading' && !cold())) return; S.touched = true;
+  if (ev.code === 'Space') { ev.preventDefault(); S.playing ? pause() : play(); }
+  if (ev.key === 'z' && !ev.shiftKey) undo(); if (ev.key === 'Z') redo();
+  if (ev.key === 'ArrowRight') seek(S.t + 1 / FPS); if (ev.key === 'ArrowLeft') seek(S.t - 1 / FPS);
+  if (ev.key === 'Escape') { S.pop = null; S.dlg = null; renderLayer(); }
+});
+addEventListener('resize', () => renderLayer());
+
+// ---------- film.json written by anyone else (an agent, another tab): seen in a few ms (tools/run/studio.mjs /api/watch) ----------
+// only camera edits changed: the acts' cameras are swapped in place and the frame redrawn; anything else: the page reloads
+const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
+const stripEd = o => { const c = structuredClone(o); for (const a of c.acts) if (a.camera) delete a.camera.edit; return c; };
+async function external() {
+  const t0 = performance.now(), N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json();
+  if (canon(N) === canon(FJ)) return;   // the studio's own write
+  if (!reel || canon(stripEd(N)) !== canon(stripEd(FJ))) { location.reload(); return; }
+  const acts = []; N.acts.forEach((A, i) => { if (canon(A.camera?.edit ?? null) !== canon(FJ.acts[i].camera?.edit ?? null)) { if (A.camera?.edit) FJ.acts[i].camera.edit = A.camera.edit; else delete FJ.acts[i].camera.edit; acts.push(i); } });
+  UNDO.length = 0; REDO.length = 0; try { localStorage.removeItem(HIST); } catch { }
+  for (const a of acts) swapCamera(a);
+  draw(fNow()); redrawKept(); render(); window.__studio.external = { ms: Math.round(performance.now() - t0), acts };
+}
+if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external(); live.loadCheck(); live.loadHist(); }; es.addEventListener('lanes', () => live.loadLanes()); }
+live.loadCheck(); live.loadLanes();
+
+// frame 0 as drawn now, kept for the next open of this same film.json (the poster script above); other tags of this film dropped
+async function keepPoster() { try {
+  const gl = reel.stage.renderer.domElement, c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height;
+  const x = c.getContext('2d'); x.drawImage(gl, 0, 0); x.drawImage(reel.captions.canvas, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png')), cache = await caches.open('studio-poster'), key = `/${FILM}/poster?tag=${encodeURIComponent(FJR.headers.get('ETag'))}`;
+  for (const k of await cache.keys()) if (new URL(k.url).pathname === `/${FILM}/poster` && k.url !== new URL(key, location.href).href) await cache.delete(k);
+  await cache.put(key, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+} catch { } }
+render();
+const loadTick = setInterval(() => S.view === 'loading' && renderStage(), 250);
+const audioIn = fetch(`/${FILM}/vo/vo.wav`).then(r => r.arrayBuffer());   // the voice loads while the places are built
+// the kept frames first (Cache Storage): a film opened before shows frame 0 now and plays at once, the engine builds behind it
+const fcOpen = (Q.get('cache') === '0' ? Promise.reject('?cache=0') : frameCacheKey(FILM, FJ)).then(key => openFrameCache({ film: FILM, key, fj: FJ, F1, host: $('canvases'), w: 540, h: 960 }))
+  .then(c => { FC = c; window.__studio.cached = FC.count(); if (cold()) { draw(0); window.__studio.coldMs = Math.round(performance.now() - T0); renderTop(); renderStage();
+    loadAudio().then(() => { window.__studio.audioMs ??= Math.round(performance.now() - T0); if (cold() && !S.playing && S.t === 0 && !S.touched) play(); }); } }).catch(e => console.warn('frame cache off', e));
+// only the place under the playhead is built before the first frame; the others are built right after, in film order from it
+reel = window.__reel = await boot({ film: FILM, fj: FJ, at: 0, preview: true, width: 540, height: 960, catalog: () => import('./kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('./kit/film.js') });
+const host = $('canvases'); host.appendChild(reel.stage.renderer.domElement); host.appendChild(reel.captions.canvas);
+for (const c of [reel.stage.renderer.domElement, reel.captions.canvas]) c.removeAttribute('style');
+await fcOpen;
+clearInterval(loadTick); S.view = 'edit'; window.__studio.bootMs = Math.round(performance.now() - T0);
+document.getElementById('poster')?.remove();
+render(); if (!FC?.has(0)) { draw(0); keepPoster(); } else draw(fNow());
+requestAnimationFrame(() => setTimeout(async () => {
+  if (!abuf) await loadAudio(); window.__studio.audioMs ??= Math.round(performance.now() - T0);
+  await reel.buildAll(fNow()); window.__studio.builtMs = Math.round(performance.now() - T0);
+  if (!S.playing && S.t === 0 && !S.touched) play();
+  requestIdleCallback(filler);
+}));
+// the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows
+// the frame a render has (play.js fill); never while the film plays or the playhead is dragged
+const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestIdleCallback(filler), 400); return; }
+  if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); requestIdleCallback(cacher); return; }
+  requestIdleCallback(filler); };
+// every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
+// the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds
+// edited frames are drawn again in the background (a straight pass; only the frames whose edit changed are kept again)
+const redrawKept = () => { if (cacher.idle) { cacher.idle = false; cacher.next = 0; requestIdleCallback(cacher); } };
+const await_ = p => p.catch(e => console.warn(e));
+const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 500); return; }
+  if (document.hidden || S.playing || S.dragging || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
+  // the frames are drawn straight from the first one, no other draw between: a jump or a place drawn elsewhere (a live draw, a
+  // moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again
+  if (cacheDirty) { cacher.next = 0; cacheDirty = false; }
+  const f = cacher.next ?? 0; window.__studio.cacheLeft = F1 + 1 - FC.count();
+  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; requestIdleCallback(thumbs); return; }
+  if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
+  if (!reel.has(f) || !reel.exact(f)) { window.__studio.cacheWhy = { f, has: reel.has(f), exact: reel.exact(f) }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
+  if (FC.shown === -1) FC.freeze(reel.stage.renderer.domElement, reel.captions.canvas);
+  const t1 = performance.now(); reel.frame(f, { fast: false }); cacher.next = f + 1; if (!FC.complete || !FC.has(f)) FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
+  // about a quarter of one core: after a frame that took d ms, wait 3 d (and nothing while the tab is hidden), so the studio stays light to use
+  setTimeout(() => requestIdleCallback(cacher), 3 * (performance.now() - t1)); };
+// moment pictures: drawn by the engine while nothing plays, one at a time, then the frame under the playhead again
+// (in idle time only: never while the film plays or the playhead is dragged; the picture goes into its card and its timeline block in place))
+const thumbs = () => { const i = MOM.findIndex(m => !m.thumb); if (i < 0) return; cacheDirty = false;
+  const M = MOM[i], f = Math.min(M.f1 - 1, M.f0 + Math.min(60, Math.floor((M.f1 - M.f0) / 2)));
+  if (S.playing || S.dragging || !reel.has(f) || !reel.has(fNow())) { setTimeout(() => requestIdleCallback(thumbs), 1000); return; }
+  const cv = document.createElement('canvas'); cv.width = 92; cv.height = 164;
+  reel.frame(f); cv.getContext('2d').drawImage(reel.stage.renderer.domElement, 0, 0, 92, 164); M.thumb = cv.toDataURL('image/jpeg', 0.8);
+  draw(fNow());
+  const sk = document.querySelector(`.mc[data-m="${i}"] .skel`); if (sk) sk.outerHTML = `<img src="${M.thumb}" alt="">`;
+  const mo = document.querySelector(`.mo[data-m="${i}"]`); if (mo) { mo.style.background = ''; mo.style.backgroundImage = `url(${M.thumb})`; }
+  requestIdleCallback(thumbs, { timeout: 2000 }); };   // started once the fill is done (a jump is cheap then)
+</script>
+</body></html>

@@ -1,0 +1,54 @@
+{
+ "feature": "studio-play",
+ "film": "films/bulls-allout",
+ "budget": {
+  "dropped_frames": {
+   "max": 0,
+   "unit": ""
+  },
+  "max_av_drift_frames": {
+   "max": 0,
+   "unit": ""
+  },
+  "golden_px_diff_total": {
+   "eq": 0,
+   "unit": " px"
+  },
+  "dropped_pct": {
+   "info": true,
+   "unit": " %"
+  },
+  "draw_p95_ms": {
+   "info": true,
+   "unit": " ms"
+  },
+  "frames": {
+   "info": true,
+   "unit": ""
+  },
+  "secs": {
+   "info": true,
+   "unit": " s"
+  }
+ },
+ "current": {
+  "from_RESULT_md_start_of_round": {
+   "source": "~/.claude/orchestrate/dream-studio/studio/perf/RESULT.md",
+   "dropped_pct": "20 % over 70 s (14 % over 20 s)",
+   "av_drift": "+0.7 ms after 70 s (audio clock is the reference)",
+   "draw_p50_ms": "19-25",
+   "draw_p95_ms": "42-50"
+  },
+  "measured_on_branch": {
+   "when": "2026-12-06T12:18:51.310Z",
+   "branch": "KineBeo/studio-x100",
+   "dropped_frames": 704,
+   "max_av_drift_frames": 5,
+   "golden_px_diff_total": 2060754,
+   "dropped_pct": 35.04,
+   "draw_p95_ms": 65.4,
+   "frames": 2009,
+   "secs": 67
+  }
+ }
+}

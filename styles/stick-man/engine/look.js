@@ -528,6 +528,7 @@ export function createStage({ width, height, faceInk = false, exposure = 0.88, i
   composer.addPass(new OutputPass());
   composer.addPass(gradePass);
 
+  let api = null;   // the stage this returns (render reads api.preview)
   const one = new Uint8Array(4), SHOULDER_WARNED = new WeakSet(), ROLL_WARNED = new WeakSet(), ROLL0 = { knee: rollPass.uniforms.uRollK.value, ceil: rollPass.uniforms.uRollC.value };
   function render(o = {}) {
     const t0 = performance.now();
@@ -561,9 +562,11 @@ export function createStage({ width, height, faceInk = false, exposure = 0.88, i
     if (faceInk) swap(maskOf, mrt, new THREE.Color(0, 0, 0));
     mixPass.uniforms.tB.value = bloomComposer.readBuffer.texture;
     composer.render();
-    gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+    // the time a frame takes on the GPU too: wait for it (a render's per-frame ms). A live preview (stage.preview, the studio)
+    // does not wait: the GPU draws while the page goes on
+    if (!api?.preview) { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); }
     return performance.now() - t0;
   }
-  return { THREE, renderer, scene, camera, sun, hemi, fill, px, setSun, addBounce, setCamera, setDof, prop, glow, render, grab,
-    sky, passes: { ink: inkPass, grade: gradePass, dof: dofPass, air: airPass, shafts: shaftPass, hot: hotPass, ao: stage.ao || null } };
+  return api = { THREE, renderer, scene, camera, sun, hemi, fill, px, setSun, addBounce, setCamera, setDof, prop, glow, render, grab,
+    sky, preview: false, passes: { ink: inkPass, grade: gradePass, dof: dofPass, air: airPass, shafts: shaftPass, hot: hotPass, ao: stage.ao || null } };
 }

@@ -69,7 +69,7 @@ const film = Q.get('film');
 if (Q.get('q')) setQuality(Q.get('q'));   // &q=proof (tools/render/shot.mjs --tier proof): the cheap 480p look, engine/look.js QUALITY
 if (!film) { document.body.textContent = 'usage: reel.html?film=films/<slug>'; throw new Error('reel.html needs ?film=films/<slug>'); }
 // the kit's catalog loads after the film's modules, and only for a cast that needs it (engine/play.js loadCatalog, needsCatalog)
-const reel = await boot({ film, width, height, catalog: () => import('./kit/cast/catalog.js').then(m => m.CATALOG) });
+const reel = await boot({ film, width, height, catalog: () => import('./kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('./kit/film.js') });
 view.appendChild(reel.stage.renderer.domElement); view.appendChild(reel.captions.canvas);
 if (!capture) {
   const audio = new Audio(reel.audio), bar = document.getElementById('scrub');

@@ -1,0 +1,60 @@
+{
+ "feature": "studio-scrub",
+ "film": "films/bulls-allout",
+ "budget": {
+  "move_to_frame_p95_ms": {
+   "max": 2,
+   "unit": " ms"
+  },
+  "tasks_over_16ms": {
+   "max": 0,
+   "unit": ""
+  },
+  "release_frame_exact": {
+   "eq": 1,
+   "unit": ""
+  },
+  "golden_px_diff_total": {
+   "eq": 0,
+   "unit": " px"
+  },
+  "move_to_frame_p50_ms": {
+   "info": true,
+   "unit": " ms"
+  },
+  "longest_task_ms": {
+   "info": true,
+   "unit": " ms"
+  },
+  "draw_p95_ms": {
+   "info": true,
+   "unit": " ms"
+  },
+  "moves": {
+   "info": true,
+   "unit": ""
+  }
+ },
+ "current": {
+  "from_RESULT_md_start_of_round": {
+   "source": "~/.claude/orchestrate/dream-studio/studio/perf/RESULT.md",
+   "move_to_frame_p95_ms": "38-48 (p50 18-21)",
+   "longest_task_ms": "138-268",
+   "tasks_over_50ms": "6-9 in 10 s",
+   "release_frame": "exact (after the fill)",
+   "golden_px_diff_total": 0
+  },
+  "measured_on_branch": {
+   "when": "2026-12-06T12:12:37.751Z",
+   "branch": "KineBeo/studio-x100",
+   "move_to_frame_p95_ms": 112.1,
+   "tasks_over_16ms": 112,
+   "release_frame_exact": 1,
+   "golden_px_diff_total": 4117613,
+   "move_to_frame_p50_ms": 45.1,
+   "longest_task_ms": 311.6,
+   "draw_p95_ms": 113.7,
+   "moves": 109
+  }
+ }
+}

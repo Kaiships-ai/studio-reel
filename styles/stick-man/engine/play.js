@@ -28,6 +28,8 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
+import { disposeTree } from './cast.js';
+import { loadFilm, toAct } from './filmjson.js';
 import { rng, filmRng, withRandom } from './rng.js';
 import { dressWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
@@ -47,7 +49,7 @@ const toB = v => [v.x, -v.z, v.y];
 const PROP_IN_MAX = 1.5, PROP_IN_GRACE = 0.02;   // m: a prop this long or longer is a set piece; this far in is touching
 const normNoHyphen = w => w.toLowerCase().replace(/[^a-z0-9']/g, '');
 
-async function getJSON(url) { try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } }
+async function getJSON(url) { try { const r = await fetch(url); if (!r.ok) return null; try { return await r.json(); } catch (e) { console.warn(`${url} exists but is not valid JSON (${e.message}); ignoring it`); return null; } } catch { return null; } }
 
 export function resolveBeatFrame(b, words, fps) {
   if (typeof b.f === 'number') return b.f;
@@ -186,7 +188,8 @@ async function buildAct(R, X) {
   const onBody = a => a && a.head && a.fwd == null && (a.up ?? 0) <= -0.3 ? { ...a, fwd: 0.2 } : a;
   for (const [name, o0] of Object.entries(R.make || {})) {
     const o = ['flow', 'rays'].includes(o0.kind) ? { ...o0, at: onBody(o0.at), hit: onBody(o0.hit) } : o0;
-    fxo[name] = MAKE[o.kind](stage, { ...o, name }, { props, group, fps, point });
+    // fresh(f): a straight play did not draw this act the frame before f (an effect with a memory starts it there)
+    fxo[name] = MAKE[o.kind](stage, { ...o, name }, { props, group, fps, point, fresh: f => !X.drawn?.(R, f - 1), quick: () => !!X.quick });
   }
   const rest = {}, offs = {}, impacts = {};
   for (const [n, o] of Object.entries(props)) if (o.userData?.rest) rest[n] = { ...o.userData.rest };
@@ -531,7 +534,7 @@ async function buildAct(R, X) {
       const hd = Math.hypot(...head.map((x, i) => x - camPos[i])) || 1;
       mix.F.hpx = Math.round(0.94 * W / (2 * hd * Math.tan(stage.camera.fov * Math.PI / 360)) * 1920);
     }
-    const P = { expr: e, state, mix, blink, look: gH[0] + sc[0] + (cur.prop ? 0 : a.idleLook || 0), look_v: gH[1] + sc[1], t: f, age: f - ek.f, cam: camPos };
+    const P = { expr: e, state, mix, blink, look: gH[0] + sc[0] + (cur.prop ? 0 : a.idleLook || 0), look_v: gH[1] + sc[1], t: f, age: f - ek.f, cam: camPos, measure: !stage.preview };   // a preview reads no face back (faces.js measure)
     a.S.face(P); a.face = P; a.lastExpr = e;
     // the numbers the face QA reads (tools/gates/faults.mjs faceFaults): the drawn face (before the blink), its target, the change
     const F_ = mix.F, T_ = faceParams(state.b), r4 = x => +(+x).toFixed(4), c = state.change;
@@ -557,8 +560,12 @@ async function buildAct(R, X) {
     zMax: R.zMax ?? SET.CAMERA_ZMAX, actors: actors.map(a => a.name) });
   // compile sees the real scene at each shot change (everything is a pure function of the frame)
   // act.direct: hand-directed camera (kit/acting/director.js): every shot names its intent, cuts are cuts, a move has a trigger
-  const DIR = R.direct ? (await import('#kit/acting/director.js')).createDirector(R.direct, { frameOf, aspect: width / height, F1, dofAuto: R.look?.dofAuto ?? X.dofAuto, drift: R.directDrift ?? X.directDrift ?? 0,
-    anchor: (n, f) => { if (F.f !== f) poseAll(f); return anchor(n, f, livePos); } }) : null;
+  const dirOpts = { frameOf, aspect: width / height, F1, dofAuto: R.look?.dofAuto ?? X.dofAuto, drift: R.directDrift ?? X.directDrift ?? 0,
+    anchor: (n, f) => { if (F.f !== f) poseAll(f); return anchor(n, f, livePos); } };
+  const mkDir = R.direct ? (await import('#kit/acting/director.js')).createDirector : null;
+  let DIR = R.direct ? mkDir(R.direct, dirOpts) : null;
+  // a new hand camera for this act, the rest of it kept (the studio's camera edits: engine/camedit.js, no rebuild)
+  const setDirect = direct => { R.direct = direct; DIR = mkDir(direct, dirOpts); };
   // a whoosh under every camera travel (act `travelWhoosh`, strength 0..1; off by default): the reference has an SFX on
   // almost every visible action, camera rushes included (15.6 hits / 10 s, REF_SPEC.md rail)
   if (DIR && (R.travelWhoosh ?? X.travelWhoosh)) for (const S of DIR.shots) if (S.i > 0 && S.cut !== 'dissolve' && S.cut !== 'cut' && (S.n ?? 16) > 4)
@@ -898,12 +905,22 @@ async function buildAct(R, X) {
     const shotCut = DIR ? DIR.cutAt(f) : (cam.shotIndex !== i0 && shots[cam.shotIndex].glide === 0) || !!camera.mixAt(shots, f);
     return { cam: f === F0 ? 0 : +camPx.toFixed(3), camPeak: f === F0 ? 0 : +camPeak.toFixed(3), feet, shotCut };
   };
-  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
+  // the act's effects at frame f with nothing drawn (play.js frame: an act leaving the screen leaves the stage as a straight
+  // play would, e.g. a grade an effect ramps on the shared post pass)
+  const settle = f => { for (const [n, h] of Object.entries(fxo)) h.apply((k, d) => KT.at(n, k, f, d), f, fenv); };
+  // the first frame to play (undrawn) before f for every effect's memory to be what a straight play leaves at f, or null
+  // another place joined the scene (boot builds from the playhead): an effect that reaches past its own place sees it too
+  const placed = () => { for (const h of Object.values(fxo)) h.placed?.(); };
+  const exactFrom = f => { let a = null; for (const h of Object.values(fxo)) { const g = h.needs?.(f); if (g != null) a = a == null ? g : Math.min(a, g); } return a; };
+  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
     impact: f => KT.at('screen', 'impact', f, 0) || 0, shotMix: f => DIR ? DIR.mixAt(f) : camera.mixAt(shots, f) };
 }
 
 // storyboard lines the reel data does not shoot get planned shots (shotplan.js): each line goes to the act on screen at
 // its first word, with that act's cast, the line's fx / props (the one fired first first) and its key word
+// the frames a seek plays (undrawn) before the frame it lands on (boot frame: what reads the frame before starts the same)
+const PREROLL = 2;
+
 function autoShots(defs, SB, words, fps, F1, ids) {
   if (!SB?.lines) return;
   const fr = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps), E = Object.fromEntries(SB.lines.map(e => [e.id, e]));
@@ -949,18 +966,30 @@ export const needsCatalog = acts => acts.some(d => Object.values(d.cast || {}).s
 
 // catalog: what the kit's dresser puts a cast's costume on from (HOOKS.catalog, loadCatalog above), a function loaded only
 // when the film's cast needs it
-export async function boot({ film, width, height, catalog = null }) {
+// a film plays from its film.json when it has one (engine/filmjson.js), else from reel.js (+ reel2.js)
+async function reels(film) {
   const R1 = (await import(`/${film}/reel.js`)).default;
   let R2 = null;
   try { R2 = (await import(`/${film}/reel2.js`)).default; } catch (e) { if (e instanceof SyntaxError || !/fetch|module|404/i.test(String(e))) throw e; }
+  return { R1, R2 };
+}
+
+// fj: the film.json the caller already read (the studio: one read, the engine and the panels see the same file)
+// at: a frame; only the places on screen at it (and the PREROLL frames before it) are built before boot returns, the others
+// when a frame needs them or buildAll() runs (the studio's open). A render leaves it out: every place is built first
+// preview: a live preview (the studio): the GPU is not waited for each frame and the faces' gate numbers are not read back
+// (look.js render, faces.js measure); the pixels are the same
+export async function boot({ film, width, height, catalog = null, kit = null, fj = null, at: firstAt = null, preview = false }) {
+  const FJ = fj ?? await getJSON(`/${film}/film.json`);
+  const { R1, R2 } = FJ ? await loadFilm(FJ, kit) : await reels(film);
   if (catalog && (typeof catalog !== 'function' || needsCatalog([R1, ...(R2?.acts || [])]))) HOOKS.catalog = await loadCatalog(catalog, filmRng(film).fork('catalog'));
-  const words = (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
+  const words = FJ?.voice?.words || (await getJSON(`/${film}/vo/words.json`)) || (await getJSON(`/${film}/words.json`));
   if (!words) throw new Error(`no words.json in ${film}/vo or ${film}`);
   const fps = R1.fps || 30, F0 = R1.frames[0], F1 = R2 ? R2.frames[1] : R1.frames[1];
   // the film's face style (reel.js faceStyle, engine/facestyles/index.js; left out = s2): set before any figure or the stage is built
   await useFaceStyle(R1.faceStyle);
   useHeadMarks(R1.headMarks);   // the film's head-mark set (reel.js headMarks: 'bold'; left out = the marks as they always were)
-  const stage = createStage({ width, height, faceInk: !!FACE_STYLE.name, ...(R1.look || {}) });
+  const stage = createStage({ width, height, faceInk: !!FACE_STYLE.name, ...(R1.look || {}) }); stage.preview = preview;
   // ?ablate=<source> (kit/look/ablate.js; tools/gates/blame.mjs): every render with that one light source dimmed, to find
   // what blows a region; ?ablate=list prints the lights it can name
   const ABL = new URLSearchParams(globalThis.location?.search || '').get('ablate');
@@ -968,7 +997,7 @@ export async function boot({ film, width, height, catalog = null }) {
     stage.render = (o = {}) => { if (!lights) { lights = frameLights(stage.scene); for (const l of listLights(stage.scene)) console.warn(`[kit] ablate ${l}`); }
       const u = ablate(stage, ABL, o.grade, lights); try { return r0({ ...o, grade: u.grade }); } finally { u.undo(); } }; }
   try { await document.fonts.load('900 100px InterReel'); } catch { /* falls back to the system sans */ }
-  const cap = createCaptions({ words, lines: [...R1.lines, ...(R2?.lines || [])], fps, width, height, mode: R1.captions?.mode });
+  const cap = createCaptions({ words, lines: [...R1.lines, ...(R2?.lines || [])], fps, width, height, mode: R1.captions?.mode, style: R1.captions });
   // ?sil=1 (the silhouette test, P1 A1 r1): every figure flat black on white, nothing else drawn, no post and no captions, so a
   // viewer names each person's role from its shape alone (body, height, hat, garment). A diagnostic: no film sets it
   if (new URLSearchParams(globalThis.location?.search || '').get('sil') === '1') { const ink = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide }), white = new THREE.Color(1, 1, 1);
@@ -981,29 +1010,77 @@ export async function boot({ film, width, height, catalog = null }) {
   const X = { stage, words, fps, F0, F1, width, height, cap, glasses: R1.glasses, directDrift: R1.directDrift, travelWhoosh: R1.travelWhoosh }, bg0 = stage.scene.background;
   const defs = [{ ...R1, name: R1.name || 'lobby', show: R1.show || [{ from: R1.frames[0] }] }, ...(R2?.acts || [])];
   for (const am of R2?.amend || []) { const d = defs.find(x => x.name === am.act); d.shots = [...d.shots, ...(am.shots || [])]; d.beats = [...d.beats, ...(am.beats || [])]; }
-  autoShots(defs, await getJSON(`/${film}/storyboard.json`), words, fps, F1, [...R1.lines, ...(R2?.lines || [])]);
+  autoShots(defs, FJ ? FJ.storyboard : await getJSON(`/${film}/storyboard.json`), words, fps, F1, [...R1.lines, ...(R2?.lines || [])]);
   // each act's on-screen windows (auto-acting fills them): from each `show` to the next act's
   const fr0 = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);
   const starts = defs.flatMap((d, k) => d.show.map(w => [fr0(w.from), k])).sort((x, y) => x[0] - y[0]);
   defs.forEach((d, k) => { d.win = starts.map(([a], i) => [a, i + 1 < starts.length ? starts[i + 1][0] : F1 + 1]).filter((_, i) => starts[i][1] === k); });
-  const acts = [];
-  for (const d of defs) acts.push(await buildAct(d, X));
-  // drawn overlays (engine/overlays.js): each act's `overlays` list, over the picture on the captions canvas
-  acts.forEach((A, k) => { A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); });
+  // places are built one at a time (buildAct takes the scene's new children as its own), in film order unless a frame asks
+  // for one first; each with its drawn overlays (engine/overlays.js), over the picture on the captions canvas
+  const acts = defs.map(() => null), building = [];
+  let chain = Promise.resolve();
+  const build = k => building[k] ||= (chain = chain.then(async () => {
+    // a live preview builds each place with Math.random drawing from the film's own stream for that place (engine/rng.js), so
+    // the random detail is the same in every session whatever order the places are built in (the studio's kept frames, studio-frames)
+    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X)) : buildAct(defs[k], X)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); acts[k] = A;
+    for (const B of acts) if (B && B !== A) B.placed(); return A; }));
   const capG = cap.canvas.getContext('2d');
   // windows: act k is on screen from its `from`; a dissolve of n frames is centred on that frame
   const fr = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);
   // place changes dissolve (the reference cross-dissolves, median ~9 f, almost never hard-cuts)
   // `whip: n` instead of `dissolve`: an n-frame whip pan (a horizontal smear peaking mid-transition, then the cross-fade)
   // `snap: true` with a whip: the place switches in one frame at the smear's peak, never a cross-fade (no frame holds two places)
-  const wins = acts.flatMap((A, k) => defs[k].show.map(w => ({ A, a: fr(w.from), whip: w.whip ? (w.dir ?? 1) : 0, snap: !!(w.whip && w.snap), n: w.whip ?? w.dissolve ?? (A === acts[0] && w.from === F0 ? 0 : 9) }))).sort((x, y) => x.a - y.a);
-  const at = f => {
-    for (let k = 1; k < wins.length; k++) { const w = wins[k], h = w.n / 2; if (w.n && f >= w.a - h && f < w.a + h) return { cur: w.A, prev: wins[k - 1].A, u: (f - (w.a - h) + 0.5) / w.n, whip: w.whip, snap: w.snap }; }
-    let k = 0; while (k + 1 < wins.length && wins[k + 1].a <= f) k++; return { cur: wins[k].A };
+  const wins = defs.flatMap((d, k) => d.show.map(w => ({ k, a: fr(w.from), whip: w.whip ? (w.dir ?? 1) : 0, snap: !!(w.whip && w.snap), n: w.whip ?? w.dissolve ?? (k === 0 && w.from === F0 ? 0 : 9) }))).sort((x, y) => x.a - y.a);
+  // the places on screen at f, by index: cur, and prev during a dissolve or whip
+  const atK = f => {
+    for (let k = 1; k < wins.length; k++) { const w = wins[k], h = w.n / 2; if (w.n && f >= w.a - h && f < w.a + h) return { cur: w.k, prev: wins[k - 1].k, u: (f - (w.a - h) + 0.5) / w.n, whip: w.whip, snap: w.snap }; }
+    let k = 0; while (k + 1 < wins.length && wins[k + 1].a <= f) k++; return { cur: wins[k].k };
   };
-  const show = A => { for (const x of acts) x.group.visible = x === A; stage.scene.background = A.background ?? bg0; stage.scene.fog = A.fog || null; };
-  function frame(f) {
+  const at = f => { const s = atK(f); return { ...s, cur: acts[s.cur], prev: s.prev == null ? undefined : acts[s.prev] }; };
+  // every place a frame draws or prerolls; has(f): all built, need(f): built when it resolves
+  const placesFor = f => { const out = new Set(); for (let g = Math.max(F0, f - PREROLL); g <= f; g++) { const s = atK(g); out.add(s.cur); if (s.prev != null) out.add(s.prev); } return [...out]; };
+  const has = f => placesFor(f).every(k => acts[k]);
+  // whether a straight play draws act R at f (as cur or prev): the start of an effect's memory (buildAct fresh)
+  X.drawn = (R, f) => { if (f < F0) return false; const k = defs.indexOf(R), s = atK(f); return s.cur === k || s.prev === k; };
+  const need = f => Promise.all(placesFor(f).map(build));
+  // the rest after the place at f, in film order from it (the next place the playhead reaches comes first), a yield between two
+  const buildAll = async (f = F0) => { const k0 = atK(f).cur; for (const k of [...defs.keys()].sort((a, b) => ((a - k0 + defs.length) % defs.length) - ((b - k0 + defs.length) % defs.length))) { if (!acts[k]) { await new Promise(r => setTimeout(r)); await build(k); } } };
+  if (firstAt == null) for (const k of defs.keys()) await build(k); else await need(firstAt);
+  const show = A => { for (const x of acts) if (x) x.group.visible = x === A; stage.scene.background = A.background ?? bg0; stage.scene.fog = A.fog || null; };
+  // a frame gives the same picture however it was reached (the studio seeks, a render plays straight through):
+  // - the act that was on screen before, when another one is now, settles its effects at f first (bull vision's grey lives
+  //   on the shared grade pass and only its own act's effect lifts it)
+  // - a seek (f is not the frame after the last one) plays the PREROLL frames before f with nothing drawn, so whatever reads
+  //   the frame before (a hose limb's follow-through, a cloth) starts from the same frames whichever frame came last
+  // - the same frame again (a studio edit redraws it) plays nothing first
+  // fast (a live preview that drops frames while it plays): no preroll; the frame it stops on is drawn again without it
+  let last = null, lastActs = [];
+  // one frame played with nothing drawn: what a straight play updates at g, in its order (a place not built yet is skipped)
+  const play1 = g => { X.quick = false; const q = at(g); if (q.prev) { show(q.prev); q.prev.update(g); } if (q.cur) { show(q.cur); q.cur.update(g); } };
+  // fill(ms): plays the film straight (undrawn) from where it stopped, for about ms, so every memory frame a later seek
+  // needs is exact (the studio, in idle time); true when it reached the end. The next frame drawn plays its preroll first
+  let fillAt = F0;
+  const fill = ms => { const t = performance.now(); while (fillAt <= F1 && performance.now() - t < ms) { if (!has(fillAt)) return false; play1(fillAt++); } last = null; return fillAt > F1; };
+  // prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free
+  // between them, so a jump far from anything played costs no long task; false when a later prepare took over
+  let prep = 0;
+  const prepare = async f => {
+    const id = ++prep, s = at(f), from = Math.min(...[s.cur, s.prev].filter(Boolean).map(A => A.exactFrom(f) ?? Infinity));
+    for (let g = Math.max(F0, from); g < f - PREROLL;) { const t = performance.now(); while (g < f - PREROLL && performance.now() - t < 8) play1(g++);
+      last = null; await new Promise(r => setTimeout(r)); if (id !== prep) return false; }
+    return true;
+  };
+  function frame(f, { fast = false } = {}) {
     const s = at(f); let ms = 0;
+    for (const A of lastActs) if (A !== s.cur && A !== s.prev) A.settle(f);
+    const seek = last == null || (f !== last + 1 && f !== last);
+    if (seek && !fast) {   // an exact frame: an effect memory (a held cloth) not yet straight from its start plays from there first
+      const from = Math.min(...[s.cur, s.prev].filter(Boolean).map(A => A.exactFrom(f) ?? Infinity));
+      for (let g = Math.max(F0, from); g < f - PREROLL; g++) play1(g);
+    }
+    if (seek && (!fast || last == null)) for (let g = Math.max(F0, f - PREROLL); g < f; g++) play1(g);
+    X.quick = fast;   // ctx.quick of the effects (buildAct): the drawn frame of a quick draw
+    last = f; lastActs = [s.cur, s.prev].filter(Boolean);
     const wp = s.whip ? 0.22 * s.whip * Math.sin(Math.PI * s.u) : 0, wu = s.snap ? +(s.u >= 0.5) : s.whip ? Math.min(1, Math.max(0, (s.u - 0.3) / 0.4)) : s.u;
     if (s.prev) { show(s.prev); s.prev.update(f); ms += stage.render({ flash: s.prev.flash(f), grade: s.prev.grade, whip: wp }); stage.grab(); }
     const sm = s.prev ? null : s.cur.shotMix(f);                   // a shot dissolve inside the act: the outgoing camera first
@@ -1020,13 +1097,13 @@ export async function boot({ film, width, height, catalog = null }) {
   window.__dbg = f => {
     const s = at(f); show(s.cur); const out = s.cur.dbg(f); out.act = s.cur.name; out.mix = s.prev ? +s.u.toFixed(2) : null;
     const cb = cap.boxAt(f); out.text = [...s.cur.ov.boxes(f, capG), ...(cb ? [{ kind: 'caption', ...cb }] : [])];
-    for (const A of acts) for (const a of A.actors) if (!out.actors[a.name]) out.actors[a.name] = { blink: 0, head: [0, 0, 0, 0], inFrame: false, verb: [] };
+    for (const A of acts) if (A) for (const a of A.actors) if (!out.actors[a.name]) out.actors[a.name] = { blink: 0, head: [0, 0, 0, 0], inFrame: false, verb: [] };
     return JSON.stringify(out);
   };
   // sound from the picture: every act's cues while that act is on screen, renamed to the sound bank
   window.__cues = () => {
     const out = []; let step = 0;
-    for (const A of acts) for (const q of A.cues) {
+    for (const A of acts) if (A) for (const q of A.cues) {
       const s = at(q.fr); if (s.cur !== A && s.prev !== A) continue;
       if (q.fr > F1 - 2) continue;
       let name = SOUND[q.name] || q.name;
@@ -1039,7 +1116,17 @@ export async function boot({ film, width, height, catalog = null }) {
   window.__T_END = (F1 + 1) / fps;
   window.__F = [F0, F1];
   window.__frame = f => frame(f);
-  frame(F0);
+  frame(firstAt ?? F0);
   window.__ready = true;
-  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav` };
+  // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
+  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, fill, prepare, exact: f => { const s = at(f); return [s.cur, s.prev].every(A => !A || A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL); },
+    // rebuild(ks, now): the studio changed the cast or acting of acts ks in film.json (defs share its objects): drop those places, build `now` again
+    rebuild: async (ks, now) => {
+      for (const k of ks) {
+        if (acts[k]) { stage.scene.remove(acts[k].group); disposeTree(acts[k].group); acts[k] = null; } building[k] = null;
+        if (FJ?.acts[k]) { const m = toAct(FJ.acts[k]).make; if (m) defs[k].make = m; else delete defs[k].make; }
+      }
+      if (now != null) await build(now);
+    },
+    acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }

@@ -1,0 +1,36 @@
+{
+ "feature": "studio-make",
+ "film": "films/bulls-allout",
+ "budget": {
+  "dialog_ok": {
+   "eq": 1,
+   "unit": ""
+  },
+  "render_done": {
+   "eq": 1,
+   "unit": ""
+  },
+  "render_720p_wall_s": {
+   "max": 60,
+   "unit": " s"
+  },
+  "mode": {
+   "info": true,
+   "unit": ""
+  }
+ },
+ "current": {
+  "from_RESULT_md_start_of_round": {
+   "source": "~/.claude/orchestrate/dream-studio/studio/perf/RESULT.md + films/_make/make-261206-172924-8f/state.json",
+   "render_720p_wall_s": 398,
+   "note": "started 1796552964105, ended 1796553362875 ms; 2018 frames, 51.2 MB mp4"
+  },
+  "measured_on_branch": {
+   "when": "2026-12-06T12:13:18.489Z",
+   "branch": "KineBeo/studio-x100",
+   "dialog_ok": 1,
+   "render_720p_wall_s": 399,
+   "mode": "smoke (last job)"
+  }
+ }
+}
