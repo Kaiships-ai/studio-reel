@@ -1137,11 +1137,19 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   };
   // prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free
   // between them, so a jump far from anything played costs no long task; false when a later prepare took over
-  let prep = 0;
+  // who owns the preparer: `prep` is the id of the latest prepare, `fg` the id of the foreground one in flight (0 = none). A foreground
+  // prepare (the frame under the playhead, a jump) takes over from any other; a background one (the studio's cache fill, bg = true) never
+  // takes over from a foreground one: it returns false at once and the fill asks again later, so the foreground always finishes
+  let prep = 0, fg = 0;
   // it plays undrawn from the first frame of the places on screen at f (not only from where a held cloth needs), so the state is a straight play's;
   // the run keeps what it played, so a later prepare (or a seek just after) goes on from there; another frame played in between drops the run and it starts again
-  const prepare = async f => {
-    const id = ++prep, as = onScreen(f), from = Math.max(F0, Math.min(...as.map(A => Math.min(originOf(A), A.exactFrom(f) ?? Infinity))));
+  const prepare = async (f, bg = false) => {
+    if (bg && fg) return false;
+    const id = ++prep; if (!bg) fg = id;
+    try { return await prepare1(f, id); } finally { if (fg === id) fg = 0; }
+  };
+  const prepare1 = async (f, id) => {
+    const as = onScreen(f), from = Math.max(F0, Math.min(...as.map(A => Math.min(originOf(A), A.exactFrom(f) ?? Infinity))));
     if (!Number.isFinite(from)) return true;
     for (;;) {
       if (!(run && run.start <= from && run.at >= from - 1 && run.at <= f - PREROLL - 1)) run = { start: from, at: from - 1 };
@@ -1286,6 +1294,6 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   window.__ready = true;
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
   return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, prepare, exact: f => onScreen(f).every(A => A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL) && chainReaches(f),
-    sync, busy: () => nbusy > 0, settled: () => refilling,
+    sync, busy: () => nbusy > 0, preparing: () => fg !== 0, settled: () => refilling,
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }
