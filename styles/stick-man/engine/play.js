@@ -1111,24 +1111,24 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   // - the same frame again (a studio edit redraws it) plays nothing first
   // fast (a live preview that drops frames while it plays): no preroll; the frame it stops on is drawn again without it
   let last = null, lastActs = [];
-  // the exactness rule (one place): whether the state a frame draws from equals a straight play from the film's start. Two ways to
-  // hold: the fill has played the film straight past f (fillAt), or `run`, the frames start..at played undrawn one after the
-  // other (prepare, or a drawn exact frame), began at or before the first frame of every act on screen at f (acts build fresh and
-  // their state starts at their first drawn frame) and reaches the PREROLL frames before f. Any frame played out of that order
-  // (a fast draw, a jump, the fill) drops the run.
+  // exactness (one rule): `run`, frames played one after the other (prepare, a drawn frame) from before every act on screen
+  // at f, ends the frame before f at the latest within PREROLL of it; any other order drops the run
   let run = null;
   const firstDrawn = new Map();
   const originOf = A => { if (!firstDrawn.has(A)) { let g = F0; while (g <= F1 && !X.drawn(A.R, g)) g++; firstDrawn.set(A, g); } return firstDrawn.get(A); };
   const onScreen = f => { const s = at(f); return [s.cur, s.prev].filter(Boolean); };
-  const chainReaches = f => !!run && run.at >= f - PREROLL - 1 && run.at <= f && onScreen(f).every(A => run.start <= originOf(A));
-  const straight = f => fillAt > f || chainReaches(f);
+  const chainReaches = f => !!run && run.at >= f - PREROLL - 1 && run.at < f && onScreen(f).every(A => run.start <= originOf(A));
   const adv = g => { play1(g); if (run && run.at === g - 1) run.at = g; else run = null; };
-  // one frame played with nothing drawn: what a straight play updates at g, in its order (a place not built yet is skipped)
-  const play1 = g => { X.quick = false; const q = at(g); if (q.prev) { show(q.prev); q.prev.update(g); } if (q.cur) { show(q.cur); q.cur.update(g); } };
-  // fill(ms): plays the film straight (undrawn) from where it stopped, for about ms, so every memory frame a later seek
-  // needs is exact (the studio, in idle time); true when it reached the end. The next frame drawn plays its preroll first
-  let fillAt = F0;
-  const fill = ms => { run = null; if (nbusy) return false; const t = performance.now(); while (fillAt <= F1 && performance.now() - t < ms) { if (!has(fillAt)) return false; play1(fillAt++); } last = null; return fillAt > F1; };
+  const leave = (q, g) => { for (const A of lastActs) if (A !== q.cur && A !== q.prev) A.settle(g); };
+  // one frame played with nothing drawn: the updates a drawn frame makes at g, in its order
+  const play1 = g => {
+    X.quick = false; const q = at(g); leave(q, g);
+    if (q.prev) { show(q.prev); q.prev.update(g); }
+    const sm = !q.prev && q.cur ? q.cur.shotMix(g) : null;
+    if (sm) { show(q.cur); q.cur.update(g, sm.i); } else if (!q.prev && q.cur?.ov.loupeAt(g)) { show(q.cur); q.cur.update(g); }
+    if (q.cur) { show(q.cur); q.cur.update(g); }
+    lastActs = [q.cur, q.prev].filter(Boolean);
+  };
   // prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free
   // between them, so a jump far from anything played costs no long task; false when a later prepare took over
   let prep = 0;
@@ -1146,7 +1146,6 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   };
   function frame(f, { fast = false } = {}) {
     const s = at(f); let ms = 0;
-    for (const A of lastActs) if (A !== s.cur && A !== s.prev) A.settle(f);
     const seek = last == null || (f !== last + 1 && f !== last);
     if (seek && !fast && chainReaches(f)) {   // prepare played up to here: go on from it, the frames before f are not played twice
       for (let g = run.at + 1; g < f; g++) adv(g);
@@ -1158,6 +1157,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     if (seek && (!fast || last == null)) for (let g = Math.max(F0, f - PREROLL); g < f; g++) play1(g);
     if (seek) run = null;
     }
+    leave(s, f);
     X.quick = fast;   // ctx.quick of the effects (buildAct): the drawn frame of a quick draw
     last = f; lastActs = [s.cur, s.prev].filter(Boolean);
     const wp = s.whip ? 0.22 * s.whip * Math.sin(Math.PI * s.u) : 0, wu = s.snap ? +(s.u >= 0.5) : s.whip ? Math.min(1, Math.max(0, (s.u - 0.3) / 0.4)) : s.u;
@@ -1170,7 +1170,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
       ms += stage.render({ grade: s.cur.grade }); s.cur.ov.grabLoupe(stage.renderer.domElement); }
     show(s.cur); s.cur.update(f); ms += stage.render({ prev: s.prev ? 1 - wu : sm ? 1 - sm.u : 0, flash: s.cur.flash(f), grade: s.cur.grade, whip: wp || sw, impact: s.cur.impact(f), blur: wp || sw ? null : s.cur.blur(), t: f / fps });
     cap.draw(f); s.cur.ov.draw(capG, f);
-    run = run && (run.at === f - 1 || run.at === f) ? { start: run.start, at: f } : null;   // the frame drawn is the next one of a run, else the run ends
+    run = run && run.at === f - 1 ? { start: run.start, at: f } : null;   // the frame drawn is the next one of a run, else the run ends
     return ms;
   }
   window.__motion = f => { const s = at(f), p = at(Math.max(F0, f - 1)); show(s.cur); const m = s.cur.motion(f); return { ...m, cut: !!s.prev || p.cur !== s.cur || !!p.prev || s.cur.flash(f) > 0.3 || m.shotCut }; };   // dissolves, act cuts, flash cuts, shot cuts
@@ -1214,7 +1214,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   const timeOf = ds => JSON.stringify(ds.map(d => [d.name, d.frames, d.fps, d.show, d.lines, d.faceStyle, d.headMarks, d.glasses, d.directDrift, d.travelWhoosh, d.look]));
   let timing = timeOf(defs), gen = 0, nbusy = 0, queue = Promise.resolve();
   const tick = () => new Promise(r => setTimeout(r));
-  const reseat = () => { for (const B of acts) if (B) B.placed(); prep++; last = null; lastActs = []; run = null; fillAt = F0; };
+  const reseat = () => { for (const B of acts) if (B) B.placed(); prep++; last = null; lastActs = []; run = null; };
   const patchDef = (k, nd) => { for (const key of new Set([...Object.keys(defs[k]), ...Object.keys(nd)])) { if (key in nd) defs[k][key] = nd[key]; else delete defs[k][key]; } };
   const dropAct = k => { const old = acts[k]; acts[k] = null; building[k] = null; old?.dispose(); };
   const doSync = async (FJn, f, id) => {
@@ -1267,7 +1267,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   frame(firstAt ?? F0);
   window.__ready = true;
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
-  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, fill, prepare, exact: f => onScreen(f).every(A => A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL) && straight(f),
+  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, prepare, exact: f => onScreen(f).every(A => A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL) && chainReaches(f),
     // sync(F, f): film.json F was edited, see above; busy(): a sync is running (draw nothing)
     sync, busy: () => nbusy > 0,
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
