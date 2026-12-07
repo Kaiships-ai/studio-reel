@@ -5,6 +5,8 @@
 //   POST /api/words { film, size?, place?, text? }  film.json acts[0].words.captions (the Words tab); answers { ms, path, captions, tag }
 //   POST /api/world { film, act, kind, ... } a Place / Light / Effects edit of one act (studio/world.js applyWorld), written whole; answers { ms, tag }
 //   GET  /api/places                          the worlds and place modules the Place tab offers
+//   POST /api/acts { film, acts: { <i>: act } }  puts those acts back whole (undo / redo / a rolled-back edit); answers { ms, prev, tag }
+//   every write route (/api/world, /api/people, /api/acts) answers prev: { <i>: the act as it was } for the acts it wrote
 //   POST /api/people { film, ops }           ops [{ act, path: ['people','cast',who,'costume'] | ['things',id] ..., value }] (value null removes), written whole like /api/edit
 //   POST /api/make { film }                  a 720p render on the Mac Pro (studiomake.mjs, projob); answers { id }
 //   GET|PUT /api/pic?film=<f>&key=<k>        the picture store: films/<f>/.studio/pics/<k>.jpg (404 when missing; PUT takes a jpeg body); key = <sig>-<frame> (engine/picsig.js)
@@ -54,7 +56,7 @@ function writeWords({ film, size, place, text }) {
 const subset = (a, b) => a && typeof a === 'object' ? b && typeof b === 'object' && Object.keys(a).every(k => subset(a[k], b[k])) : a === b;
 const keepKeys = (old, next) => Array.isArray(old) ? next.map(k => old.find(q => q.f === k.f && subset(k, q)) ?? k) : next;
 function writePeople({ film, ops }) {
-  const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), prev = snapActs(F, ops.map(o => o.act));
   for (const { act, path: P, value } of ops) {
     const A = F.acts[act]; if (!A) throw new Error(`no act ${act}`);
     if (!((P[0] === 'people' && ['cast', 'anim'].includes(P[1]) && P.length >= 3) || (P[0] === 'things' && P.length >= 2)) || P.some(x => typeof x !== 'string' || /^(__proto__|constructor|prototype)$/.test(x))) throw new Error(`path not allowed: ${P.join('.')}`);
@@ -62,7 +64,18 @@ function writePeople({ film, ops }) {
     if (value == null) delete o[P.at(-1)]; else o[P.at(-1)] = P[1] === 'anim' && Array.isArray(value) ? keepKeys(o[P.at(-1)], value) : value;
   }
   live.writeFilm(ROOT, film, F, `people ${[...new Set(ops.map(o => o.path.slice(0, 3).join('.')))].join(', ').slice(0, 60)}`);
-  return { ms: +(performance.now() - t0).toFixed(1), ops: ops.length, tag: tagOf(fs.statSync(file, { bigint: true })) };
+  return { ms: +(performance.now() - t0).toFixed(1), ops: ops.length, prev, tag: tagOf(fs.statSync(file, { bigint: true })) };
+}
+
+const snapActs = (F, list) => Object.fromEntries([...new Set(list)].filter(i => F.acts[i]).map(i => [i, structuredClone(F.acts[i])]));
+function writeActs({ film, acts }) {
+  const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), ids = Object.keys(acts || {});
+  if (!ids.length) throw new Error('no acts');
+  for (const i of ids) if (!/^\d+$/.test(i) || !F.acts[i] || !acts[i] || typeof acts[i] !== 'object' || !Array.isArray(acts[i].frames)) throw new Error(`act ${i} cannot be put back`);
+  const prev = snapActs(F, ids);
+  for (const i of ids) F.acts[i] = acts[i];
+  live.writeFilm(ROOT, film, F, `put back acts ${ids.join(', ')}`);
+  return { ms: +(performance.now() - t0).toFixed(1), prev, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
 function buildTag(film) {
@@ -77,9 +90,10 @@ function writeWorld(e) {
   if (e.kind === 'place') { const P = places(), p = e.place || {};
     if (p.world) { if (!P.worlds.includes(p.world)) throw new Error(`no world ${p.world}`); }
     else { const m = P.places.find(x => x.id === p.id); if (!m) throw new Error(`no place ${p.id}`); e.place = { id: m.id, place: m.place }; } }
+  const prev = snapActs(F, e.all && e.kind === 'light' ? F.acts.map((_, i) => i) : [e.act]);
   const act = applyWorld(F, e);
   live.writeFilm(ROOT, film, F, `${{ light: 'light ' + (e.preset || (e.night > 0 ? 'night ' + e.night : 'reset')), place: 'place ' + (e.place?.id || e.place?.world || ''), fxAdd: `add ${e.fx} at frame ${e.f}`, fxDel: `remove ${e.name}`, fxMove: `move ${e.name} by ${e.d} frames` }[e.kind] || e.kind}${e.all ? ' (whole film)' : ''}`);
-  return { ms: +(performance.now() - t0).toFixed(1), act, tag: tagOf(fs.statSync(file, { bigint: true })) };
+  return { ms: +(performance.now() - t0).toFixed(1), act, prev, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 // the Place tab's list: the worlds of kit/templates/worlds.js and the place modules of kit/sets/places/ (their exported PLACE)
 function places() {
@@ -156,6 +170,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/words' && req.method === 'POST') return json(res, 200, writeWords(await body(req)));
     if (u === '/api/world' && req.method === 'POST') return json(res, 200, writeWorld(await body(req)));
     if (u === '/api/places') return json(res, 200, places());
+    if (u === '/api/acts' && req.method === 'POST') return json(res, 200, writeActs(await body(req)));
     if (u === '/api/people' && req.method === 'POST') return json(res, 200, writePeople(await body(req)));
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
     res.on('finish', () => { if (res.statusCode === 404) console.error(`404 ${u}`); });

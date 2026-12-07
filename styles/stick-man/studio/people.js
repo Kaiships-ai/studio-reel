@@ -1,7 +1,7 @@
 // The People and Things tabs (the approved prototype's panels): who plays the role, Outfit (whole film), Acting at the selected
 // word, Position; and the act's Things. Every choice comes from the kit (catalog specs, wardrobe palettes, motion-lib clips, prop
 // catalog). Edits mutate the shared FJ in place (the engine's act definitions share its objects), rebuild the act, and POST
-// /api/people (tools/run/studio.mjs). ctx = { FJ, FILM, FPS, t, tx, WORDS, fNow, actAt, reel, sync, toast, render, chips }.
+// /api/people (tools/run/studio.mjs). ctx = { FJ, FILM, FPS, t, tx, WORDS, fNow, actAt, reel, sync, snap, rollback, undoable, toast, render, chips }.
 let KIT = null;
 export async function loadKit() {
   if (KIT) return KIT;
@@ -37,14 +37,20 @@ function things(S, ctx, a) {
 }
 const actingAt = (ctx, a, who, f) => (ctx.FJ.acts[a].people.anim?.[who] || []).find(k => k.f === f && k.clip && k.studio !== undefined)?.clip ?? null;
 
-async function commit(ctx, ops, acts, label) {
+async function commit(ctx, ops, acts, label, before) {
   const tA = performance.now(); ctx.S.toast = { label, path: ops[0].path.join('.'), ms: '' }; ctx.S.saving = true; ctx.renderStage();
   const post = fetch('/api/people', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: ctx.FILM, ops: ops.map(o => ({ act: o.act, path: o.path, value: o.value ?? null })) }) }).then(r => r.json()).catch(e => ({ error: e.message }));
-  const sy = await ctx.sync(acts);   // the acts are built again beside the live ones and swapped in (engine/play.js sync); the playhead stays
-  const ms = Math.round(performance.now() - tA); ctx.S.toast = { label, path: ops[0].path.join('.'), ms: ctx.t('toast.ms', { ms: ctx.fmtMs(ms) }) }; ctx.S.saving = true; ctx.render();
-  window.__studio.edits.push({ ms, label, at: ctx.fNow(), kind: sy.kind, built: sy.built, info: sy.info, buildMs: sy.ms });
-  const r = await post;
-  if (r.error) ctx.S.toast = { label: ctx.t('toast.error', { msg: r.error }), path: '', ms: '' };
+  let sy = {}, err = null;
+  try { sy = await ctx.sync(acts); } catch (e) { err = e.message; }
+  const r = await post; err ||= r.error;
+  if (err) {
+    try { await ctx.rollback(before, !r.error); } catch (e) { console.warn('rollback failed', e); }
+    ctx.S.toast = { label: ctx.t('toast.error', { msg: err }), path: '', ms: '' };
+  } else {
+    const ms = Math.round(performance.now() - tA); ctx.S.toast = { label, path: ops[0].path.join('.'), ms: ctx.t('toast.ms', { ms: ctx.fmtMs(ms) }) };
+    window.__studio.edits.push({ ms, label, at: ctx.fNow(), kind: sy.kind, built: sy.built, nodes: sy.nodes, info: sy.info, buildMs: sy.ms });
+    ctx.undoable(before, ctx.snap(acts), r.tag);
+  }
   ctx.S.saving = false; ctx.render(); clearTimeout(commit.tt); commit.tt = setTimeout(() => { ctx.S.toast = null; ctx.renderStage(); }, 3200);
 }
 const set = (ctx, act, path, value) => { let o = ctx.FJ.acts[act]; for (const k of path.slice(0, -1)) o = o[k] ??= {}; if (value == null) delete o[path.at(-1)]; else o[path.at(-1)] = value; return { act, path, value }; };
@@ -52,20 +58,21 @@ const set = (ctx, act, path, value) => { let o = ctx.FJ.acts[act]; for (const k 
 export function handle(a, val, S, ctx) {
   ctx.S = S; const who = whoNow(S, ctx), act = ctx.actAt(ctx.fNow());
   const acts = ctx.FJ.acts.map((_, i) => i).filter(i => cast(ctx, i)[who]);
+  if (a === 'p-pick') { S.sel = { k: 'person', p: val }; ctx.render(); return true; }
+  const before = ctx.snap(a === 'p-spec' || a === 'p-outfit' ? acts : [act]);
   switch (a) {
-    case 'p-pick': S.sel = { k: 'person', p: val }; ctx.render(); return true;
-    case 'p-spec': commit(ctx, acts.map(i => set(ctx, i, ['people', 'cast', who, 'spec'], val)), acts, ctx.t('people.edit.spec', { v: val })); return true;
-    case 'p-outfit': commit(ctx, acts.map(i => set(ctx, i, ['people', 'cast', who, 'costume'], val ? [val] : null)), acts, ctx.t('people.edit.outfit', { v: val ? label(val) : ctx.t('people.outfitNone') })); return true;
+    case 'p-spec': commit(ctx, acts.map(i => set(ctx, i, ['people', 'cast', who, 'spec'], val)), acts, ctx.t('people.edit.spec', { v: val }), before); return true;
+    case 'p-outfit': commit(ctx, acts.map(i => set(ctx, i, ['people', 'cast', who, 'costume'], val ? [val] : null)), acts, ctx.t('people.edit.outfit', { v: val ? label(val) : ctx.t('people.outfitNone') }), before); return true;
     case 'p-act': {
       const w = wordNow(ctx), f = Math.round(w[1] * ctx.FPS), ks = (ctx.FJ.acts[act].people.anim[who] ||= []), i = ks.findIndex(k => k.f === f && k.clip && k.studio !== undefined);
       const next = ks.filter((_, j) => j !== i); if (val) next.push({ f, clip: val, body: 'adult', takeover: 4, studio: 'acting' }); next.sort((x, y) => x.f - y.f);
-      commit(ctx, [set(ctx, act, ['people', 'anim', who], next)], [act], ctx.t('people.edit.acting', { v: val ? label(val) : ctx.t('people.actingDefault'), word: w[0] })); return true; }
+      commit(ctx, [set(ctx, act, ['people', 'anim', who], next)], [act], ctx.t('people.edit.acting', { v: val ? label(val) : ctx.t('people.actingDefault'), word: w[0] }), before); return true; }
     case 'p-move': {
       const [x, y] = val.split(',').map(Number), d = [x * 0.3, y * 0.3], sh = p => [+(p[0] + d[0]).toFixed(3), +(p[1] + d[1]).toFixed(3), ...p.slice(2)];
       const c = { ...cast(ctx, act)[who], at: sh(cast(ctx, act)[who].at) }, anim = (ctx.FJ.acts[act].people.anim?.[who] || []).map(k => k.pos ? { ...k, pos: sh(k.pos) } : k);
-      commit(ctx, [set(ctx, act, ['people', 'cast', who], c), ...(anim.length ? [set(ctx, act, ['people', 'anim', who], anim)] : [])], [act], ctx.t('people.edit.move', { v: `${x * 0.3 || y * 0.3} m` })); return true; }
-    case 't-swap': { const [id, p] = val.split('|'), v = { ...ctx.FJ.acts[act].things[id], prop: p }; commit(ctx, [set(ctx, act, ['things', id], v)], [act], ctx.t('things.edit.swap', { v: label(p) })); return true; }
-    case 't-hide': commit(ctx, [set(ctx, act, ['things', val], null)], [act], ctx.t('things.edit.hide', { v: val })); return true;
+      commit(ctx, [set(ctx, act, ['people', 'cast', who], c), ...(anim.length ? [set(ctx, act, ['people', 'anim', who], anim)] : [])], [act], ctx.t('people.edit.move', { v: `${x * 0.3 || y * 0.3} m` }), before); return true; }
+    case 't-swap': { const [id, p] = val.split('|'), v = { ...ctx.FJ.acts[act].things[id], prop: p }; commit(ctx, [set(ctx, act, ['things', id], v)], [act], ctx.t('things.edit.swap', { v: label(p) }), before); return true; }
+    case 't-hide': commit(ctx, [set(ctx, act, ['things', val], null)], [act], ctx.t('things.edit.hide', { v: val }), before); return true;
   }
   return false;
 }

@@ -3,6 +3,8 @@
 // acts[i].place = the set (kit/sets/worlds.js: a world of kit/templates/worlds.js, or a place module of kit/sets/places/.
 // acts[i].light = look / light / grade / haze, written from acts[i].lightBase + acts[i].lightEdit { preset, night }.
 // acts[i].effects = the kit effects of the moment (kit/fx kinds).
+import { applyEdits } from '../engine/camedit.js';
+import { projUV } from '../engine/camproj.js';
 export const LIGHTS = [   // [id, tint of the sun, lit, shade, background, haze colour, power k, exp k, sat k]
   ['sun',    [1, 0.95, 0.8],  [1.15, 1.02, 0.85], [0.6, 0.55, 0.78], null, null,           1.3, 1.05, 1.1],
   ['warm',   [1, 0.8, 0.5],   [1.14, 0.96, 0.76], [0.55, 0.5, 0.74], [0.9, 0.72, 0.55], [1, 0.8, 0.58], 1, 1, 1.1],
@@ -33,10 +35,15 @@ export function setLight(A, { preset, night }) {
   A.light = r3(L.light); A.lightEdit = { ...(preset ? { preset } : {}), ...(night > 0 ? { night } : {}) };
   if (!preset && !(night > 0)) { A.light = A.lightBase.light; delete A.lightBase; delete A.lightEdit; }
 }
-// where a new effect starts: at the selected person's feet, else the middle of the people on the stage (cast.at = [x, y] metres, effects.at = [x, y, z])
-function fxAt(A, who) {
-  const cast = A.people?.cast || {}, p = cast[who]?.at, all = Object.values(cast).map(c => c.at).filter(Boolean);
-  if (p) return [p[0], p[1], 0.05];
+// where a new effect starts at frame f: at the selected person's feet when the shot has them in frame, else under the
+// shot's focus (the subject the camera holds); on the floor, or at the person's chest or the focus height when the floor is below the frame; with no hand camera, the middle of the people on the stage (cast.at = [x, y] metres, effects.at = [x, y, z])
+const inFrame = (cam, p) => { const uv = cam && projUV(cam, p, 9 / 16); return !!uv && uv[0] > 0.08 && uv[0] < 0.92 && uv[1] > 0.08 && uv[1] < 0.92; };
+function fxAt(A, who, f) {
+  const cast = A.people?.cast || {}, p = cast[who]?.at, all = Object.values(cast).map(c => c.at).filter(Boolean), rows = A.camera?.direct?.length ? applyEdits(A.camera.direct, A.camera.edit) : null;
+  const row = rows && rows.reduce((b, r) => Math.abs(r.at.f - f) < Math.abs(b.at.f - f) ? r : b), cam = row?.cam;
+  const low = (x, y, z) => !cam || inFrame(cam, [x, y, 0.05]) ? [x, y, 0.05] : [x, y, z];
+  if (p && (!cam || inFrame(cam, [p[0], p[1], 1]))) return low(p[0], p[1], 1);
+  if (cam?.focus) return low(+cam.focus[0].toFixed(2), +cam.focus[1].toFixed(2), +cam.focus[2].toFixed(2));
   if (!all.length) return [0, 0, 0.05];
   return [+(all.reduce((s, a) => s + a[0], 0) / all.length).toFixed(2), +(all.reduce((s, a) => s + a[1], 0) / all.length).toFixed(2), 0.05];
 }
@@ -51,7 +58,7 @@ export function applyWorld(F, e) {
     else A.place.setOpts = { world: p.world }, A.place.set = `world-${p.world}`;
   } else if (e.kind === 'fxAdd') {
     if (!FX_KINDS.includes(e.fx)) throw new Error(`effect kind ${e.fx}`);
-    const n = `${e.fx}_${e.f}`, [f0, f1] = A.frames, at = fxAt(A, e.who);
+    const n = `${e.fx}_${e.f}`, [f0, f1] = A.frames, at = fxAt(A, e.who, e.f);
     if (e.f < f0 || e.f > f1) throw new Error('frame outside act');
     (A.effects ||= {})[n] = e.fx === 'dust' ? { kind: 'dust', at, f: e.f, R: 1.2, r0: 0.1, r1: 0.4, n: 12, life: 30, seed: e.f % 97 } : { kind: 'smoke', at, size: 0.5, count: 10, color: [0.82, 0.74, 0.62], life: 1.5, rise: 0.25, spread: 1.4 };
     // smoke (kit/fx/physfx.js MAKE.smoke) is drawn from its keyed t0 (engine/verbs_fx.js `fire` -> keyTracks 't0'): without this beat t0 is null and it never shows. dust reads its own f.

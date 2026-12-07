@@ -28,8 +28,9 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
-import { loadFilm, toReels, toAct } from './filmjson.js';
+import { loadFilm, toReels } from './filmjson.js';
 import { diffFilm } from './dirty.js';
+import { projUV } from './camproj.js';
 import { rng, filmRng, withRandom, withRandomSync } from './rng.js';
 import { dressWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
@@ -71,15 +72,6 @@ export const HOOKS = {
     dressWords(S, list, HOOKS.catalog, o);
   },
 };
-// where a Blender point lands on screen (0..1, y down) for a { pos, aim, lens } camera; null behind it
-function projUV(c, p, aspect) {
-  const f = c.aim.map((x, i) => x - c.pos[i]), fl = Math.hypot(...f); if (!fl) return null; const F = f.map(x => x / fl);
-  let R = [F[1], -F[0], 0]; const rl = Math.hypot(...R) || 1; R = R.map(x => x / rl); const U = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
-  const v = p.map((x, i) => x - c.pos[i]), z = v[0] * F[0] + v[1] * F[1] + v[2] * F[2]; if (z <= 0.01) return null;
-  const tv = 18 / c.lens, th = tv * aspect;
-  return [0.5 + 0.5 * (v[0] * R[0] + v[1] * R[1] + v[2] * R[2]) / z / th, 0.5 - 0.5 * (v[0] * U[0] + v[1] * U[1] + v[2] * U[2]) / z / tv];
-}
-
 const ZERO_KEY = /^(head_|shrug|x_|f[LR][xyz]$)/;
 function mixObj(a, b, w) {
   if (w >= 1 || a == null) return b; if (w <= 0 || b == null) return a;
@@ -220,7 +212,6 @@ async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
   if (!R.setModule) throw new Error(`act ${R.set || ''} has no setModule (SETS.md)`);
   const SET = await import(R.setModule);
   const B = prev ? prev.base : await buildBase(R, X, SET, rand);
-  // the nodes this build still lacks, in make order and cast order; the ones the film.json no longer has are dropped
   for (const [name, o] of Object.entries(R.make || {})) if (!B.fxo[name]) B.makeNode(name, o);
   for (const name of [...B.nodes.keys()]) if (!R.make?.[name]) B.dropNode(name);
   for (const [name, c] of Object.entries(R.cast)) if (!B.figs.has(name)) B.makeFig(name, c);
@@ -229,7 +220,7 @@ async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
   const { group, props, solids, restOn, point, fxo } = B;
   const L0 = stage.light0;
   const sun = () => {
-    stage.setSun(B.LT?.sunDir || SET.SUN_DIR, R.sun?.center || SET.SUN_CENTER, R.sun?.half || SET.SUN_HALF);   // light.sunDir: a lower, warmer key per act
+    stage.setSun(B.LT?.sunDir || SET.SUN_DIR, R.sun?.center || SET.SUN_CENTER, R.sun?.half || SET.SUN_HALF);
     stage.sun.color.copy(B.LT?.sun ? lin(...B.LT.sun) : L0.sun); stage.sun.intensity = B.LT?.power ?? L0.si;
     stage.hemi.color.copy(B.LT?.sky ? lin(...B.LT.sky) : L0.sky); stage.hemi.groundColor.copy(B.LT?.ground ? lin(...B.LT.ground) : L0.gr); stage.hemi.intensity = B.LT?.hemi ?? L0.hi;
     stage.fill.color.copy(B.LT?.fill ? lin(...B.LT.fill) : L0.fill); stage.fill.intensity = B.LT?.fillPower ?? L0.fi;

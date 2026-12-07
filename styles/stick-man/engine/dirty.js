@@ -53,10 +53,3 @@ export function diffFilm(a, b) {
   });
   return out;
 }
-
-// the keys of an engine act (filmjson.js toAct) each kind of node reads again; play.js reconcile copies them into the act's definition
-export const DEF_KEYS = {
-  info: LIGHT,
-  nodes: ['cast', 'anim', 'make', 'beats'],
-  act: ['light', 'grade', 'haze', 'look', 'set', 'setModule', 'setOpts', 'cast', 'anim', 'make', 'beats', 'style', 'talkMix', 'headMarks', 'glasses', 'lines', 'overlays', 'title', 'captions'],
-};

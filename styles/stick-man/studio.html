@@ -425,21 +425,36 @@ async function liveSync(acts) {
   return r;
 }
 async function adopt(acts) { const N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json(); for (const a of acts) FJ.acts[a] = N.acts[a]; }
+const snapActs = acts => Object.fromEntries(acts.map(a => [a, structuredClone(FJ.acts[a])]));
+const putActs = snap => fetch('/api/acts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, acts: snap }) }).then(r => r.json()).then(r => { if (r.error) throw new Error(r.error); return r; });
+async function setActs(snap) { const acts = Object.keys(snap).map(Number); for (const a of acts) FJ.acts[a] = structuredClone(snap[a]); const r = await liveSync(acts); for (const a of acts) if (FJ.acts[a].camera?.direct) swapCamera(a); return r; }
+async function rollback(before, onDisk) { const w = onDisk ? putActs(before).catch(() => { }) : null; await setActs(before); await w; }
+function undoable(before, after, tag) { UNDO.push({ acts: { before, after } }); REDO.length = 0; keepHistory(tag); render(); }
+async function stepActs(snap, label) {
+  const tA = performance.now(); S.saving = true; S.toast = { label, path: `acts[${Object.keys(snap).join(',')}]`, ms: '' }; render();
+  try { const put = putActs(snap), r = await setActs(snap), ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow(), kind: r.kind, built: r.built, nodes: r.nodes, info: r.info, buildMs: r.ms });
+    S.toast = { label, path: `acts[${Object.keys(snap).join(',')}]`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; renderStage(); keepHistory((await put).tag); }
+  catch (er) { S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; }
+  S.saving = false; render(); clearTimeout(stepActs.tt); stepActs.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
+}
 async function world(e, label) {
-  const tA = performance.now(), acts = e.all && e.kind === 'light' ? FJ.acts.map((_, i) => i) : [e.act];
+  const tA = performance.now(), acts = e.all && e.kind === 'light' ? FJ.acts.map((_, i) => i) : [e.act], before = snapActs(acts);
   S.saving = true; S.toast = { label, path: `acts[${e.act}]`, ms: '' }; render();
   const post = () => fetch('/api/world', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...e }) }).then(r => r.json()).then(r => { if (r.error) throw new Error(r.error); return r; });
+  let saved = null, wrote = false, rec = null;
   try {
     const m = e.kind === 'place' && e.place.id ? PL.places.find(x => x.id === e.place.id) : null;
-    let saved;
-    if (e.kind === 'place' && e.place.id && !m) { saved = await post(); await adopt(acts); }
-    else { WORLDTAB.applyWorld(FJ, m ? { ...e, place: { id: m.id, place: m.place } } : e); saved = post(); saved.catch(() => { }); }
-    const r = await liveSync(acts), ms = Math.round(performance.now() - tA), rec = { ms, label, at: fNow(), kind: r.kind, built: r.built, info: r.info, buildMs: r.ms };
+    if (e.kind === 'place' && e.place.id && !m) { saved = post(); await saved; wrote = true; await adopt(acts); }
+    else { WORLDTAB.applyWorld(FJ, m ? { ...e, place: { id: m.id, place: m.place } } : e); saved = post(); saved.then(() => { wrote = true; }, () => { }); }
+    const r = await liveSync(acts), ms = Math.round(performance.now() - tA); rec = { ms, label, at: fNow(), kind: r.kind, built: r.built, nodes: r.nodes, info: r.info, buildMs: r.ms };
     window.__studio.edits.push(rec); S.toast = { label, path: `acts[${e.act}]`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; renderStage();
-    try { await saved; } catch (er) { await adopt(acts); await liveSync(acts); throw er; }
-    rec.savedMs = Math.round(performance.now() - tA); S.saving = false; render();
+    const w = await saved; rec.savedMs = Math.round(performance.now() - tA); undoable(before, snapActs(acts), w.tag);
+    S.saving = false; render();
     clearTimeout(world.tt); world.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
-  } catch (er) { S.saving = false; S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; render(); }
+  } catch (er) {
+    await saved?.catch(() => { }); try { await rollback(before, wrote); } catch (e2) { console.warn('rollback failed', e2); }
+    S.saving = false; S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; render();
+  }
 }
 let WAVE = Array.from({ length: 420 }, (_, i) => { const t = i / 420 * DUR; return WORDS.some(w => t >= w[1] - 0.05 && t <= w[2] + 0.05) ? 30 : 4; });
 function renderTL() {
@@ -539,8 +554,8 @@ function edit(field, val, label) {
   if (changes.every(c => JSON.stringify(c.to) === JSON.stringify(c.from))) return;   // the same value again (a double click): nothing to save or undo
   UNDO.push(changes); REDO.length = 0; apply(changes, label);
 }
-function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
-function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); apply(c, t('edit.redo')); }
+function undo() { const c = UNDO.pop(); if (!c) return; REDO.push(c); if (!Array.isArray(c)) { stepActs(c.acts.before, t('edit.undo')); return; } apply(c.map(x => ({ ...x, to: x.from })), t('edit.undo')); }
+function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); if (!Array.isArray(c)) { stepActs(c.acts.after, t('edit.redo')); return; } apply(c, t('edit.redo')); }
 
 // ---------- captions: film.json acts[0].words.captions on disk, the live captions redrawn in place (no undo yet) ----------
 async function capEdit(patch, label, from) {
@@ -559,7 +574,7 @@ document.addEventListener('input', ev => { const el = ev.target; if (el.id !== '
   el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
 
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
-const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), sync: liveSync, S };
+const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), sync: liveSync, snap: snapActs, rollback, undoable, S };
 PEOPLE.loadKit().then(() => render());
 async function go() {
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
@@ -591,7 +606,7 @@ document.addEventListener('click', ev => {
     case 'lscope': S.lightAll = val === '1'; renderRight(); break;
     case 'light': world({ kind: 'light', act: actAt(fNow()), all: S.lightAll, preset: val || null, night: FJ.acts[actAt(fNow())].lightEdit?.night || 0 }, t('tab.Light')); break;
     case 'place': world({ kind: 'place', act: actAt(fNow()), place: val.startsWith('w:') ? { world: val.slice(2) } : { id: val.slice(2) } }, t('tab.Place')); break;
-    case 'fxadd': world({ kind: 'fxAdd', act: actAt(fNow()), fx: val, f: fNow(), who: S.sel?.k === 'person' ? S.sel.p : null }, t('tab.Effects')); break;
+    case 'fxadd': world({ kind: 'fxAdd', act: actAt(fNow()), fx: val, f: Math.round(WORDS[S.sel?.k === 'word' ? S.sel.w : wordAtT(S.t)][1] * FPS), who: S.sel?.k === 'person' ? S.sel.p : null }, t('tab.Effects')); break;
     case 'fxdel': world({ kind: 'fxDel', act: actAt(fNow()), name: val }, t('tab.Effects')); break;
     case 'fxmove': world({ kind: 'fxMove', act: actAt(fNow()), name: val.split('|')[0], d: +val.split('|')[1] }, t('tab.Effects')); break;
     case 'help': S.pop = S.pop === 'help' ? null : 'help'; renderLayer(); break;

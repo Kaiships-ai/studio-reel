@@ -27,7 +27,7 @@ Open the studio on a COPY of the film (see "Manual walk" in the Studio section o
 
 - styles/stick-man/studio/people.js:52 (handle), :41 (commit), :32 ("Drag on stage" stub)
 - POST /api/people, tools/run/studio.mjs:137 (writePeople)
-- rebuild in place: reel.rebuild, people.js:42-43
+- live edit: ctx.sync (studio.html liveSync) -> reel.sync (engine/play.js doSync); a server error rolls the acts back (ctx.rollback), Z undoes it (ctx.undoable)
 
 ## Last walked
 
