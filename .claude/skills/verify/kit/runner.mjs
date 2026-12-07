@@ -1,4 +1,4 @@
-import fs from 'node:fs'; import path from 'node:path'; import net from 'node:net';
+import fs from 'node:fs'; import path from 'node:path'; import net from 'node:net'; import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { ROOT, FILM, stamp, launch, tmpProfile, page, url, pausePlay } from '../studio-lib.mjs';
 import { start } from '../../../../kit/env.mjs';
@@ -11,7 +11,8 @@ export const EVID = path.join(ROOT, 'films/verify-evidence/lines');
 const PROFILE = path.join(EVID, 'profile'), PROFILE_JSON = path.join(EVID, 'profile.json');
 const rel = p => path.relative(ROOT, p);
 
-export const gitHead = () => execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+// the key is the tree hash of the code the studio serves, not HEAD: a kit-only commit keeps the warm profile and the control floor
+export const gitHead = () => crypto.createHash('sha1').update(execFileSync('git', ['rev-parse', 'HEAD:core', 'HEAD:kit', 'HEAD:styles'], { cwd: ROOT, encoding: 'utf8' })).digest('hex').slice(0, 8);
 const busy = port => new Promise(ok => { const c = net.connect(port, '127.0.0.1'); c.on('connect', () => { c.destroy(); ok(true); }); c.on('error', () => ok(false)); });
 const chromes = () => { try { return execFileSync('pgrep', ['-f', 'Google Chrome'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length; } catch { return 0; } };
 const holder = port => { try { return execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).split('\n')[1]?.split(/\s+/).slice(0, 2).join(' pid ') ?? 'unknown'; } catch { return 'unknown'; } };
