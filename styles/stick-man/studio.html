@@ -218,7 +218,7 @@ svg{display:block}
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache, dropSig } from './engine/framecache.js';
-import { picKey, roughKey, momentFrame, restamp } from './engine/picsig.js';
+import { picKey, roughKey, momentFrame, restamp, picPlan } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
 import { diffExternal } from './studio/external.js';
 import { paneWords, paneSound, wordOf } from './studio/words.js';
@@ -807,20 +807,22 @@ const proxier = async dl => { if (!FC) { setTimeout(() => requestIdleCallback(pr
 const sleep = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 const putPic = (p, key, blob) => fetch(picUrl(key), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).then(r => { if (r.ok) p.on = true; }, () => { });
 const jpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
-const ready = async p => { for (;;) {
+const ready = async (p, quick) => { for (;;) {
   while (S.dragging || reel.busy()) await sleep(100);
   await nextFrame();
   if (reel.busy()) continue;
   if (!reel.has(p.f) || !reel.has(fNow())) return false;
-  if (!S.playing && !reel.exact(p.f)) { await reel.prepare(p.f); if (reel.busy()) continue; }
+  if (!S.playing && !quick && !reel.exact(p.f)) { await reel.prepare(p.f); if (reel.busy()) continue; }
   return reel.has(p.f) && reel.has(fNow());
 } };
-async function drawPics() {
+async function drawPics(scope = null) {
+  if (scope) drawPics.scope = new Set([...(drawPics.scope || []), ...scope]); else drawPics.full = true;
   if (drawPics.busy) { drawPics.again = true; return; } drawPics.busy = true;
   try { do { drawPics.again = false;
-    const a0 = actAt(fNow()), m0 = MOM.findLastIndex(m => m.f0 <= fNow()), todo = PICS.filter(p => !p.exact && (!p.on || p.rough)).sort((x, y) => (x.m === m0 ? 0 : 1) - (y.m === m0 ? 0 : 1) || (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
+    const sc = drawPics.full ? null : drawPics.scope; drawPics.full = false; drawPics.scope = null;
+    const todo = picPlan(PICS, { m0: MOM.findLastIndex(m => m.f0 <= fNow()), a0: actAt(fNow()), actAt, scope: sc });
     for (const p of todo) {
-      if (!await ready(p)) continue;
+      if (!await ready(p, !!sc)) continue;
       const ex = reel.exact(p.f), gl = reel.stage.renderer.domElement, cv = document.createElement('canvas'), x = cv.getContext('2d'), key = p.key;
       reel.frame(p.f, { fast: !ex });
       if (p.poster) { cv.width = gl.width; cv.height = gl.height; x.drawImage(gl, 0, 0); x.drawImage(reel.captions.canvas, 0, 0, cv.width, cv.height); }
@@ -836,6 +838,6 @@ async function drawPics() {
 }
 // a camera, place, light or people edit changes the keys of the frames near it: those pictures are drawn again (the new key, a new file)
 const picsAgain = () => { clearTimeout(picsAgain.t); picsAgain.t = setTimeout(() => {
-  if (restamp(FJ, PICS).length) drawPics(); }, 400); };
+  const stale = restamp(FJ, PICS); if (stale.length) drawPics(stale); }, 120); };
 </script>
 </body></html>
