@@ -264,3 +264,18 @@ test('comments: a merge_group run reads its base from the event, not the stale o
   const pr = go({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event });
   assert.equal(pr.code, 1, 'a pull_request run keeps origin/main');
 });
+
+test('comments: two reports keep the same line and the earlier one is broken: the sound later one covers it', () => {
+  const d = repo();
+  commit(d, { 'kit/b.mjs': WHY });
+  const [[f, body]] = Object.entries(report(d));
+  const sound = JSON.parse(body);
+  const broken = { ...sound, comments: '0000000000000000', findings: ['something is a workaround'], session: '' };
+  commit(d, { [f]: body, '.reviews/comments/0000000000000000.json': JSON.stringify(broken) });
+  const r = lint(d);
+  assert.equal(r.code, 0, r.out);
+  commit(d, { [f]: JSON.stringify({ ...sound, findings: ['open'] }) });
+  const bad = lint(d);
+  assert.equal(bad.code, 1, 'with every report broken the line still fails');
+  assert.match(bad.out, /finding|needs by/);
+});

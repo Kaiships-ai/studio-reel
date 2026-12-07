@@ -111,7 +111,13 @@ function reports(root) {
   }
   return { out, problems };
 }
-const judgedBy = (all, c) => { for (const [id, r] of all) { const k = (r.keep || []).find(k => k.file === c.file && k.text === c.text); if (k) return { id, r, k }; } return null; };
+const sound = (id, r, k, text) => r.comments === id && r.by === SICKO && typeof r.session === 'string' && !!r.session && Array.isArray(r.findings) && !r.findings.length
+  && typeof k.why === 'string' && !!k.why.trim() && k.why.trim() !== text;
+// Several reports may keep the same file and text: the line is covered if any sound one does, so a broken older report cannot fail it.
+const judgedBy = (all, c) => {
+  const hits = [...all].flatMap(([id, r]) => (r.keep || []).filter(k => k.file === c.file && k.text === c.text).map(k => ({ id, r, k })));
+  return hits.find(h => sound(h.id, h.r, h.k, c.text)) ?? hits[0] ?? null;
+};
 
 export function newComments(root, base) {
   const lines = [], bad = [];
