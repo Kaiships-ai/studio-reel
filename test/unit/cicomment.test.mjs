@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { MARKER, clean, isNewest, noReportJobs, okOf, prFor, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
+import { MARKER, clean, newestEligible, noReportJobs, okOf, prFor, publish, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
 
 const fast = { tier: 'fast', leg: null, files: 210, wall: 41.2, failed: [], slowest: [{ file: 'test/unit/a.test.mjs', secs: 9.1 }, { file: 'test/unit/b.test.mjs', secs: 7 }] };
 const steps = [{ job: 'checks', name: 'Fast unit tests', secs: 43, conclusion: 'success' }, { job: 'checks', name: 'Lint core', secs: 12.4, conclusion: 'success' }];
@@ -118,11 +118,37 @@ test('the CLI never fails the gate: a missing reports folder and an unreachable 
   assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 0, 'a usage error warns too');
 });
 
-test('only the newest checks run of a head writes: an older run is skipped', () => {
-  const runs = [{ id: 10, run_started_at: '2026-12-07T10:00:00Z' }, { id: 11, run_started_at: '2026-12-07T10:05:00Z' }];
-  assert.equal(isNewest(runs, '11'), true);
-  assert.equal(isNewest(runs, '10'), false, 'an older run does not write');
-  assert.equal(isNewest([{ id: 5, run_started_at: 'x' }], '5'), true, 'a lone run writes');
+const done = (id, at, extra = {}) => ({ id, run_started_at: at, status: 'completed', conclusion: 'success', ...extra });
+
+test('the comment shows the newest finished, not cancelled, run: an in-flight or cancelled one is passed over', () => {
+  const runs = [done(10, '2026-12-07T10:00:00Z'), done(11, '2026-12-07T10:05:00Z'), done(12, '2026-12-07T10:09:00Z', { conclusion: 'cancelled' }), done(13, '2026-12-07T10:10:00Z', { status: 'in_progress', conclusion: null })];
+  assert.equal(newestEligible(runs).id, 11);
+  assert.equal(newestEligible([done(5, 'x')]).id, 5, 'a lone run writes');
+  assert.equal(newestEligible([]), null);
+});
+
+test('an older run triggers the writer while a newer finished run exists: the comment shows the newer run, and a pipe in a file name stays in its cell', () => {
+  const runs = [done(10, '2026-12-07T10:00:00Z'), done(11, '2026-12-07T10:05:00Z')];
+  const job = { name: 'checks', conclusion: 'success', started_at: '2026-12-07T10:00:00Z', completed_at: '2026-12-07T10:01:00Z', steps: [] };
+  const posted = [], asked = [];
+  const gh = (args, input) => {
+    const url = args.find(a => a.startsWith('repos/')) ?? '';
+    if (url.includes('/runs?')) return JSON.stringify({ workflow_runs: runs });
+    if (url.includes('/runs/11/jobs')) return JSON.stringify({ jobs: [job] });
+    if (url.includes('/comments?')) return '';
+    if (args.includes('POST')) { posted.push(JSON.parse(input).body); return ''; }
+    throw new Error(`unexpected gh ${args.join(' ')}`);
+  };
+  const dir = mkdtempSync(join(tmpdir(), 'cicomment-newer-'));
+  try {
+    writeFileSync(join(dir, 'r.json'), JSON.stringify({ ...fast, slowest: [{ file: 'test/unit/a|b.test.mjs', secs: 3 }] }));
+    const r = publish({ repo: 'o/r', sha: '0123456789abcdef', pr: 7 }, gh, id => { asked.push(id); return dir; });
+    assert.deepEqual(asked, ['11'], 'the reports come from the newer run, not the one that triggered');
+    assert.equal(r.run, '11');
+    assert.match(posted[0], /actions\/runs\/11\)/);
+    const row = posted[0].split('\n').find(l => l.includes('b.test.mjs'));
+    assert.match(row, /^\| `a\\\|b\.test\.mjs` \| 3 \| `fast` \|$/, 'the pipe is escaped, the row keeps three cells');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('no link, image or HTML can come from report data: every report field renders inside a code span', () => {

@@ -34,7 +34,7 @@ export function render(reports, meta) {
   if (meta.noReport?.length) out.push(...meta.noReport.map(j => `- ${code(j)} failed before it wrote a report${meta.runUrl ? ` ([run](${meta.runUrl}))` : ''}`), '');
   else if (!meta.ok && !failed.length && !others.length) out.push('A job failed before it wrote a report: open the run.', '');
   const slow = reports.flatMap(r => r.slowest.map(s => ({ ...s, tier: r.tier }))).sort((a, b) => b.secs - a.secs).slice(0, 5);
-  if (slow.length) out.push('### Slowest files', '', '| File | Seconds | Tier |', '|---|---|---|', ...slow.map(s => `| ${code(String(s.file).replace(/^test\/unit\//, ''))} | ${num(s.secs)} | ${cell(s.tier)} |`), '');
+  if (slow.length) out.push('### Slowest files', '', '| File | Seconds | Tier |', '|---|---|---|', ...slow.map(s => `| ${cell(String(s.file).replace(/^test\/unit\//, ''))} | ${num(s.secs)} | ${cell(s.tier)} |`), '');
   if (meta.steps?.length) {
     out.push('<details><summary>Step timings</summary>', '', '| Job | Step | Time |', '|---|---|---|');
     for (const s of meta.steps) out.push(`| ${cell(s.job)} | ${cell(s.name)}${s.conclusion === 'failure' ? ' ❌' : ''} | ${secs(num(s.secs))} |`);
@@ -45,11 +45,10 @@ export function render(reports, meta) {
 
 export const okOf = (jobs, skip = /^gate/) => { const real = jobs.filter(j => !skip.test(j.name)); return real.length > 0 && real.every(j => j.conclusion === 'success' || j.conclusion === 'skipped'); };
 
-export const isNewest = (runs, run) => {
-  const key = r => [Date.parse(r.run_started_at) || 0, +r.id];
-  const [t, id] = key(runs.find(r => String(r.id) === String(run)) ?? { id: 0 });
-  return !runs.some(r => { const [t2, id2] = key(r); return t2 > t || (t2 === t && id2 > id); });
-};
+/** The newest finished checks run of the head that was not cancelled: whichever writer runs, it publishes this one, so a stale writer never leaves an old comment. */
+export const newestEligible = runs => runs
+  .filter(r => r.status === 'completed' && r.conclusion !== 'cancelled')
+  .reduce((best, r) => { const k = x => [Date.parse(x.run_started_at) || 0, +x.id]; const [t, id] = k(r), [bt, bid] = best ? k(best) : [-1, -1]; return t > bt || (t === bt && id > bid) ? r : best; }, null);
 
 export function prFor(repo, sha, gh) {
   const prs = JSON.parse(gh(['api', `repos/${repo}/commits/${sha}/pulls`]) || '[]');
@@ -78,7 +77,7 @@ export function stepsOf(jobs, skip = /^gate/) {
 export function readReports(dir) {
   if (!existsSync(dir)) return [];
   const out = [];
-  for (const f of readdirSync(dir).filter(f => f.endsWith('.json'))) {
+  for (const f of readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.json'))) {
     try { const r = JSON.parse(readFileSync(join(dir, f), 'utf8')); if (r && Array.isArray(r.failed) && Array.isArray(r.slowest)) out.push(r); } catch {}
   }
   return out;
@@ -94,18 +93,29 @@ export function noReportJobs(jobs, reports, skip = /^gate/) {
 
 const ghCli = (args, input) => execFileSync('gh', args, { input, encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 26 });
 
+/** Publish the newest eligible run of the sha. `reports(runId)` gives the folder of that run's report files: the triggering run's own, or a download of the newer one. */
+export function publish({ repo, sha, pr }, gh, reports) {
+  const runs = JSON.parse(gh(['api', `repos/${repo}/actions/workflows/checks.yml/runs?head_sha=${sha}&event=pull_request&per_page=100`])).workflow_runs ?? [];
+  const run = newestEligible(runs);
+  if (!run) return { action: 'none' };
+  const jobs = JSON.parse(gh(['api', `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`])).jobs;
+  const rs = readReports(reports(String(run.id)));
+  const { steps, wall } = stepsOf(jobs);
+  return { run: String(run.id), ...upsert(render(rs, { ok: okOf(jobs), sha, wall, steps, noReport: noReportJobs(jobs, rs), runUrl: `https://github.com/${repo}/actions/runs/${run.id}` }), { repo, pr }, gh) };
+}
+
 function main() {
   const { values: o } = parseArgs({ options: { repo: { type: 'string' }, pr: { type: 'string' }, run: { type: 'string' }, sha: { type: 'string' }, reports: { type: 'string' } } });
   if (!o.repo || (o.pr && !/^\d+$/.test(o.pr)) || !/^\d+$/.test(o.run || '') || !/^[0-9a-f]{7,40}$/.test(o.sha || '') || !o.reports) throw new Error('usage: node tools/run/cicomment.mjs --repo <owner/name> --run <id> --sha <sha> --reports <dir> [--pr <n>]');
   const pr = o.pr || prFor(o.repo, o.sha, ghCli);
   if (!pr) throw new Error(`no open PR has head ${o.sha}`);
-  const runs = JSON.parse(ghCli(['api', `repos/${o.repo}/actions/workflows/checks.yml/runs?head_sha=${o.sha}&event=pull_request&per_page=100`])).workflow_runs ?? [];
-  if (!runs.some(r => String(r.id) === o.run) || !isNewest(runs, o.run)) { console.log(`cicomment: run ${o.run} is not the newest checks run of ${o.sha}; a newer one writes the comment`); return; }
-  const reports = readReports(o.reports);
-  const jobs = JSON.parse(ghCli(['api', `repos/${o.repo}/actions/runs/${o.run}/jobs?per_page=100`])).jobs;
-  const { steps, wall } = stepsOf(jobs);
-  const r = upsert(render(reports, { ok: okOf(jobs), sha: o.sha, wall, steps, noReport: noReportJobs(jobs, reports), runUrl: `https://github.com/${o.repo}/actions/runs/${o.run}` }), { repo: o.repo, pr }, ghCli);
-  console.log(`cicomment: ${r.action} the PR comment`);
+  const other = join(o.reports, 'newer');
+  const r = publish({ repo: o.repo, sha: o.sha, pr }, ghCli, id => {
+    if (id === o.run) return o.reports;
+    ghCli(['run', 'download', id, '--repo', o.repo, '--pattern', 'report-*', '--dir', other]);
+    return other;
+  });
+  console.log(r.action === 'none' ? 'cicomment: no finished checks run to publish' : `cicomment: ${r.action} the PR comment (run ${r.run}${r.run === o.run ? '' : `, newer than ${o.run}`})`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
