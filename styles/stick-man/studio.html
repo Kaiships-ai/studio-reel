@@ -763,6 +763,7 @@ render(); if (!FC?.has(0)) { draw(0); keepPoster(); } else draw(fNow());
 requestAnimationFrame(() => setTimeout(async () => {
   if (!abuf) await loadAudio(); window.__studio.audioMs ??= Math.round(performance.now() - T0);
   await reel.buildAll(fNow()); window.__studio.builtMs = Math.round(performance.now() - T0);
+  if (!reel.busy() && !S.playing) { const t = performance.now(); reel.warm(); window.__studio.warmMs = Math.round(performance.now() - t); }   // every act's shader programs compiled now: the first edit's redraw compiles nothing (E1)
   await thumbsOpen;
   if (!S.playing && S.t === 0 && !S.touched) play();
   drawPics().then(() => { window.__studio.picsMs = Math.round(performance.now() - T0); });
