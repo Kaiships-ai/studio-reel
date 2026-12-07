@@ -61,6 +61,9 @@ export function probe() {
       if (P.draws.length > 40000) P.draws.splice(0, 20000);
       if (P.want && P.want.includes(f) && !P.captured[f]) P.captured[f] = { fast: !!o?.fast, px: window.__composite().data }; } }; };
   setInterval(hook, 50);
+  // the cached path (FC.show / FC.wish in studio.html) draws no reel.frame: it pushes a kept draw once the picture is on screen, so capture the displayed composite there
+  const push0 = P.draws.push.bind(P.draws);
+  P.draws.push = (...ds) => { for (const d of ds) if (d.kept && P.want && P.want.includes(d.f) && !P.captured[d.f]) P.captured[d.f] = { fast: false, cached: true, px: window.__composite().data }; return push0(...ds); };
   const st0 = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (w, off, ...r) { P.audio.push({ perf: performance.now(), ctx: this.context.currentTime, off: off || 0 }); P.actx = this.context; return st0.call(this, w, off, ...r); };
   // the picture the studio shows: the WebGL canvas plus the same-size caption canvases, composited (stills.mjs grab)
