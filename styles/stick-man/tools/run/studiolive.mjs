@@ -58,10 +58,25 @@ export function checkState(root, film) {
   return { ran: true, stale, green: c.green && !stale, t: c.t, rows: c.rows };
 }
 
+// one writer at a time per lane file, across processes (the studio's feedback, lane.mjs --next / --done): a lock dir made with mkdir (atomic), a stale one (a crashed writer) broken after 10 s
+export function withLane(file, fn) {
+  const lock = file + '.lock', t0 = Date.now(); fs.mkdirSync(path.dirname(file), { recursive: true });
+  for (;;) {
+    try { fs.mkdirSync(lock); break; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10000) fs.rmSync(lock, { recursive: true, force: true }); } catch {}
+      if (Date.now() - t0 > 15000) throw new Error(`lane ${file} is locked`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+  try { return fn(); } finally { fs.rmSync(lock, { recursive: true, force: true }); }
+}
 export function feedback(root, film, { stage, frame, selection, text }) {
   const s = Number(stage); if (!(s >= 1 && s <= 9)) throw new Error('stage must be 1-9'); if (!String(text || '').trim()) throw new Error('empty text');
   const f = path.join(dir(root, film), 'lanes', `${s}.jsonl`); fs.mkdirSync(path.dirname(f), { recursive: true });
-  const n = readJsonl(f).length + 1, item = { id: `${s}-${n}`, t: Date.now(), stage: s, frame: frame ?? null, selection: selection ?? null, text: String(text).trim(), status: 'open' };
-  fs.appendFileSync(f, JSON.stringify(item) + '\n'); return item;
+  return withLane(f, () => {
+    const n = readJsonl(f).length + 1, item = { id: `${s}-${n}`, t: Date.now(), stage: s, frame: frame ?? null, selection: selection ?? null, text: String(text).trim(), status: 'open' };
+    fs.appendFileSync(f, JSON.stringify(item) + '\n'); return item;
+  });
 }
 export const lanes = (root, film) => { const d = path.join(dir(root, film), 'lanes'); return fs.existsSync(d) ? fs.readdirSync(d).filter(n => n.endsWith('.jsonl')).flatMap(n => readJsonl(path.join(d, n))).sort((a, b) => b.t - a.t) : []; };
