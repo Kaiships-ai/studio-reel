@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { MARKER, clean, noReportJobs, okOf, prFor, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
+import { MARKER, clean, isNewest, noReportJobs, okOf, prFor, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
 
 const fast = { tier: 'fast', leg: null, files: 210, wall: 41.2, failed: [], slowest: [{ file: 'test/unit/a.test.mjs', secs: 9.1 }, { file: 'test/unit/b.test.mjs', secs: 7 }] };
 const steps = [{ job: 'checks', name: 'Fast unit tests', secs: 43, conclusion: 'success' }, { job: 'checks', name: 'Lint core', secs: 12.4, conclusion: 'success' }];
@@ -16,17 +16,17 @@ test('a green run: the marker first, the tick, the wall time, the short sha, the
   assert.ok(md.startsWith(`${MARKER}\n`), 'the marker is the first line');
   assert.match(md, /^## ✅ CI green · 1m 52s · `0123456` · \[run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/9\)$/m);
   assert.doesNotMatch(md, /Failed/);
-  assert.match(md, /\| `a\.test\.mjs` \| 9\.1 \| fast \|\n\| `b\.test\.mjs` \| 7 \| fast \|/);
-  assert.match(md, /<details><summary>Step timings<\/summary>[\s\S]*\| checks \| Lint core \| 12s \|[\s\S]*<\/details>/);
+  assert.match(md, /\| `a\.test\.mjs` \| 9\.1 \| `fast` \|\n\| `b\.test\.mjs` \| 7 \| `fast` \|/);
+  assert.match(md, /<details><summary>Step timings<\/summary>[\s\S]*\| `checks` \| `Lint core` \| 12s \|[\s\S]*<\/details>/);
 });
 
 test('a red run names each failed test and the command that reruns its file, and marks the failed step', () => {
   const red = { ...fast, tier: 'heavy', leg: '2/4', failed: [{ file: 'test/unit/stick-fits.test.mjs', test: 'a hem `pops` | on turn', code: 1 }] };
   const md = render([fast, red], { ...meta, ok: false, steps: [...steps, { job: 'checks', name: 'Typecheck core/', secs: 5, conclusion: 'failure' }] });
   assert.match(md, /^## ❌ CI red/m);
-  assert.match(md, /- `test\/unit\/stick-fits\.test\.mjs` \(heavy 2\/4\): `a hem 'pops' \| on turn`\n {2}rerun: `node --test test\/unit\/stick-fits\.test\.mjs`/);
-  assert.match(md, /### Failed steps\n\n- `Typecheck core\/` \(checks\)/);
-  assert.match(md, /\| checks \| Typecheck core\/ ❌ \| 5\.0s \|/);
+  assert.match(md, /- `test\/unit\/stick-fits\.test\.mjs` \(`heavy 2\/4`\): `a hem 'pops' \| on turn`\n {2}rerun: `node --test test\/unit\/stick-fits\.test\.mjs`/);
+  assert.match(md, /### Failed steps\n\n- `Typecheck core\/` \(`checks`\)/);
+  assert.match(md, /\| `checks` \| `Typecheck core\/` ❌ \| 5\.0s \|/);
 });
 
 test('a red run with no report at all says so instead of showing nothing', () => {
@@ -116,4 +116,18 @@ test('the CLI never fails the gate: a missing reports folder and an unreachable 
   assert.equal(r.status, 0);
   assert.match(r.stderr, /cicomment: no comment written/);
   assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 0, 'a usage error warns too');
+});
+
+test('only the newest checks run of a head writes: an older run is skipped', () => {
+  const runs = [{ id: 10, run_started_at: '2026-12-07T10:00:00Z' }, { id: 11, run_started_at: '2026-12-07T10:05:00Z' }];
+  assert.equal(isNewest(runs, '11'), true);
+  assert.equal(isNewest(runs, '10'), false, 'an older run does not write');
+  assert.equal(isNewest([{ id: 5, run_started_at: 'x' }], '5'), true, 'a lone run writes');
+});
+
+test('no link, image or HTML can come from report data: every report field renders inside a code span', () => {
+  const evil = '[click](https://evil.example) ![i](https://evil.example/p.png) <!-- x --> <b>';
+  const md = render([{ ...fast, tier: evil, leg: evil, failed: [{ file: evil, test: evil, code: 1 }], slowest: [{ file: evil, secs: 1 }] }], { ...meta, ok: false, steps: [{ job: evil, name: evil, secs: 3, conclusion: 'failure' }] });
+  const outside = md.replace(/`[^`\n]*`/g, '').replace(/\[run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/9\)/g, '');
+  assert.doesNotMatch(outside.replace(/<\/?details>|<summary>|<\/summary>|<!-- studio-ci-bot -->/g, ''), /[[\]!<>]/, 'nothing but our own markup stays outside a code span');
 });

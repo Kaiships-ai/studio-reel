@@ -279,3 +279,16 @@ test('comments: two reports keep the same line and the earlier one is broken: th
   assert.equal(bad.code, 1, 'with every report broken the line still fails');
   assert.match(bad.out, /finding|needs by/);
 });
+
+test('comments: a report whose keep row has a dead check is not sound, so a later valid report wins; alone it still fails', () => {
+  const d = repo();
+  commit(d, { 'kit/b.mjs': WHY });
+  const [[f, body]] = Object.entries(report(d));
+  const good = JSON.parse(body), dead = { ...good, comments: '0000000000000000', keep: good.keep.map(k => ({ ...k, check: 'kit/a.mjs#gone' })) };
+  commit(d, { [f]: body, '.reviews/comments/0000000000000000.json': JSON.stringify(dead) });
+  assert.equal(lint(d).code, 0, 'the valid report covers the line');
+  commit(d, { [f]: JSON.stringify({ ...good, keep: dead.keep }) });
+  const r = lint(d);
+  assert.equal(r.code, 1, 'no valid report covers it');
+  assert.match(r.out, /check /);
+});

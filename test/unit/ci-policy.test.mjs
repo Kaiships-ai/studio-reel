@@ -93,12 +93,13 @@ test('the one sticky comment is ci-comment.yml: on workflow_run only, from the d
   assert.doesNotMatch(on(y), /pull_request|push:|workflow_dispatch|merge_group|schedule:/, 'workflow_run is the only trigger');
   const j = job(y, 'comment');
   assert.match(j, /if: \$\{\{ github\.event\.workflow_run\.event == 'pull_request' && github\.event\.workflow_run\.conclusion != 'cancelled' && github\.event\.workflow_run\.head_repository\.full_name == github\.repository \}\}/);
+  assert.match(j, /concurrency:\n {6}group: ci-comment-\$\{\{ github\.event\.workflow_run\.pull_requests\[0\]\.number \|\| github\.event\.workflow_run\.head_sha \}\}\n {6}cancel-in-progress: false\n/, 'one comment writer per PR at a time');
   assert.match(j, /permissions:\n {6}contents: read\n {6}pull-requests: write\n {6}actions: read\n/);
   assert.match(j, /actions\/checkout@v4\n {8}with:\n {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}\n/, 'the script is the default branch\'s');
   assert.match(j, /mkdir -p "\$\{\{ runner\.temp \}\}\/reports"[\s\S]*download-artifact@v4/, 'the reports folder exists before the download');
   assert.match(j, /download-artifact@v4[\s\S]*pattern: report-\*[\s\S]*run-id: \$\{\{ github\.event\.workflow_run\.id \}\}/, 'the reports of that run');
   assert.match(j, /node tools\/run\/cicomment\.mjs .*--run \$\{\{ github\.event\.workflow_run\.id \}\} --sha "\$\{\{ github\.event\.workflow_run\.head_sha \}\}"/);
-  assert.doesNotMatch(j, /github\.event\.workflow_run\.head_branch|\bpull_requests\b/, 'the PR comes from the sha through the API, not from text the PR names');
+  assert.doesNotMatch(j, /github\.event\.workflow_run\.head_branch/, 'the PR comes from the sha through the API, not from text the PR names');
   for (const name of ['report-checks', 'report-heavy-${{ matrix.leg }}']) assert.ok(read('checks.yml').includes(`name: ${name}`), `${name} is uploaded for the comment`);
 });
 

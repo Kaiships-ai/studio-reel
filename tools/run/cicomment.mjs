@@ -13,7 +13,7 @@ export const MARKER = '<!-- studio-ci-bot -->';
 export const secs = s => s >= 60 ? `${Math.floor(s / 60)}m ${String(Math.round(s % 60)).padStart(2, '0')}s` : `${(+s).toFixed(s < 10 ? 1 : 0)}s`;
 export const clean = (s, max = 200) => String(s).replace(/\s+/g, ' ').slice(0, max).replace(/@/g, '@\u200d');
 const code = s => `\`${clean(s).replace(/`/g, "'")}\``;
-const cell = s => clean(s).replace(/\|/g, '\\|');
+const cell = s => code(s).replace(/\|/g, '\\|');
 const num = n => (Number.isFinite(+n) ? +n : 0);
 
 /**
@@ -26,11 +26,11 @@ export function render(reports, meta) {
   const failed = reports.flatMap(r => r.failed.map(f => ({ ...f, where: r.leg ? `${r.tier} ${r.leg}` : r.tier })));
   if (failed.length) {
     out.push('### Failed tests', '');
-    for (const f of failed) out.push(`- ${code(f.file)} (${clean(f.where, 60)})${f.test ? `: ${code(f.test)}` : ''}`, `  rerun: ${code(`node --test ${f.file}`)}`);
+    for (const f of failed) out.push(`- ${code(f.file)} (${code(f.where)})${f.test ? `: ${code(f.test)}` : ''}`, `  rerun: ${code(`node --test ${f.file}`)}`);
     out.push('');
   }
   const others = failedSteps.filter(s => !/unit tests/i.test(s.name));
-  if (others.length) { out.push('### Failed steps', '', ...others.map(s => `- ${code(s.name)} (${clean(s.job, 60)})`), ''); }
+  if (others.length) { out.push('### Failed steps', '', ...others.map(s => `- ${code(s.name)} (${code(s.job)})`), ''); }
   if (meta.noReport?.length) out.push(...meta.noReport.map(j => `- ${code(j)} failed before it wrote a report${meta.runUrl ? ` ([run](${meta.runUrl}))` : ''}`), '');
   else if (!meta.ok && !failed.length && !others.length) out.push('A job failed before it wrote a report: open the run.', '');
   const slow = reports.flatMap(r => r.slowest.map(s => ({ ...s, tier: r.tier }))).sort((a, b) => b.secs - a.secs).slice(0, 5);
@@ -44,6 +44,12 @@ export function render(reports, meta) {
 }
 
 export const okOf = (jobs, skip = /^gate/) => { const real = jobs.filter(j => !skip.test(j.name)); return real.length > 0 && real.every(j => j.conclusion === 'success' || j.conclusion === 'skipped'); };
+
+export const isNewest = (runs, run) => {
+  const key = r => [Date.parse(r.run_started_at) || 0, +r.id];
+  const [t, id] = key(runs.find(r => String(r.id) === String(run)) ?? { id: 0 });
+  return !runs.some(r => { const [t2, id2] = key(r); return t2 > t || (t2 === t && id2 > id); });
+};
 
 export function prFor(repo, sha, gh) {
   const prs = JSON.parse(gh(['api', `repos/${repo}/commits/${sha}/pulls`]) || '[]');
@@ -93,6 +99,8 @@ function main() {
   if (!o.repo || (o.pr && !/^\d+$/.test(o.pr)) || !/^\d+$/.test(o.run || '') || !/^[0-9a-f]{7,40}$/.test(o.sha || '') || !o.reports) throw new Error('usage: node tools/run/cicomment.mjs --repo <owner/name> --run <id> --sha <sha> --reports <dir> [--pr <n>]');
   const pr = o.pr || prFor(o.repo, o.sha, ghCli);
   if (!pr) throw new Error(`no open PR has head ${o.sha}`);
+  const runs = JSON.parse(ghCli(['api', `repos/${o.repo}/actions/workflows/checks.yml/runs?head_sha=${o.sha}&event=pull_request&per_page=100`])).workflow_runs ?? [];
+  if (!runs.some(r => String(r.id) === o.run) || !isNewest(runs, o.run)) { console.log(`cicomment: run ${o.run} is not the newest checks run of ${o.sha}; a newer one writes the comment`); return; }
   const reports = readReports(o.reports);
   const jobs = JSON.parse(ghCli(['api', `repos/${o.repo}/actions/runs/${o.run}/jobs?per_page=100`])).jobs;
   const { steps, wall } = stepsOf(jobs);
