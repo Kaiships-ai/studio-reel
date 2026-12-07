@@ -8,7 +8,7 @@ metadata:
   domain: blender
   role: specialist
   triggers: optimize, optimization, polycount, LOD, cleanup, performance, game ready, validate, triangle count
-  related-skills: export-pipeline, blender-modeler, uv-workflow
+  related-skills: export-pipeline
 ---
 
 # Asset Optimization

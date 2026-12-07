@@ -66,9 +66,7 @@ Copy and fill this **before any Blender MCP operations** when a reference image 
 
 ### 9. Active Skills
 1. blender-director
-2. [discipline skill]
-3. [style skill]
-4. materials → lighting → rendering
+2. [discipline skill: prop-artist / sculpting, if any]
 
 ### 10. MCP Phase Plan
 1. Audit scene + baseline screenshot
