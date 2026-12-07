@@ -1276,7 +1276,9 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     }
     return out;
   };
-  const sync = (FJn, f) => { const id = ++gen; nbusy++; const run_ = queue.then(() => id === gen ? doSync(FJn, f, id) : { superseded: true }).finally(() => nbusy--); queue = run_.catch(() => {}); return run_; };
+  let refilling = Promise.resolve();
+  const refill = f => { if (!nbusy) refilling = buildAll(f).catch(() => {}); };
+  const sync = (FJn, f) => { const id = ++gen; nbusy++; const run_ = queue.then(() => id === gen ? doSync(FJn, f, id) : { superseded: true }).finally(() => nbusy--); queue = run_.catch(() => {}); run_.then(r => r.dropped?.length && refill(f), () => {}); return run_; };
   window.__T_END = (F1 + 1) / fps;
   window.__F = [F0, F1];
   window.__frame = f => frame(f);
@@ -1284,6 +1286,6 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   window.__ready = true;
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
   return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, prepare, exact: f => onScreen(f).every(A => A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL) && chainReaches(f),
-    sync, busy: () => nbusy > 0,
+    sync, busy: () => nbusy > 0, settled: () => refilling,
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }
