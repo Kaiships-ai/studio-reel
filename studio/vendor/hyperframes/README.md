@@ -39,9 +39,10 @@ folders stay byte-identical). One line per file:
 |---|---|
 | `extraPanels/filmPanels.ts` (new) | Loads the panel list at runtime, `import('/film/panels/index.js')`, served by our server from `studio/film/panels/`. A panel edit needs no rebuild. |
 | `extraPanels/host.tsx` (new) | The one seam: the `host` object each panel gets (`readFile`, `edit` = HF's etag save + `recordEdit`, `onFilesRestored`, `reloadPreview`, `toast`) and the dock `<Panel>` for each tab. |
+| `extraPanels/previewApi.ts` (new) | The preview half of `host`, through HF's own stores: `frame()`, `seek(frame)` (`requestSeek` on the player store), `onFrame(cb)` (`liveTime`), `selection()` / `onSelect(cb)` (`selectedElementId` + the clip's `data-*`), `preview()` (the live iframe's window, for kit imports), `onPointer(cb)` (canvas pointer events in film pixels). Contract: `studio/film/panels/index.js`. |
 | `App.tsx` | Builds the host from HF's file manager and edit history, renders our panels next to HF's, and tells panels when Z / Shift+Z rewrote files (`onAfterUndoRedo`). |
-| `components/dock/panelRegistry.ts` | HF's panel id list is closed; our ids are appended so the dock accepts them. |
-| `components/dock/dockLayout.ts` | Our tabs get their own column right of HF's inspector (eleven tabs in HF's right group clip). |
+| `components/dock/panelRegistry.ts` | HF's panel id list is closed; our ids are appended so the dock accepts them, with each panel's `zone` (default right). |
+| `components/dock/dockLayout.ts` | Our tabs get their own column right of HF's inspector (eleven tabs in HF's right group clip); a `zone: 'left'` panel docks as its own column beside HF's left group. |
 
 Panel API (plain JS in `studio/film/panels/index.js`): `export const panels = [{ id, title, mount(el, host) { ...; return dispose } }]`.
 Write `film.json` only through `host.edit(label, { 'film.json': before => after })`; panels never PUT directly.

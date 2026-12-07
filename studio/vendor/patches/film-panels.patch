@@ -1,6 +1,6 @@
-diff -ruN a/src/App.tsx b/src/App.tsx
---- a/src/App.tsx	2026-12-08 02:08:28
-+++ b/src/App.tsx	2026-12-08 02:08:36
+diff --color -ruN a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx	2026-12-08 02:30:18
++++ b/src/App.tsx	2026-12-08 02:30:19
 @@ -62,6 +62,7 @@
  import { readStudioUrlStateFromWindow, resolveMasterCompositionPath } from "./utils/studioUrlState";
  import { useActiveComposition } from "./hooks/useActiveComposition";
@@ -50,25 +50,30 @@ diff -ruN a/src/App.tsx b/src/App.tsx
                    timelineToolbar={timelineToolbar}
                    renderClipContent={renderClipContent}
                    handleTimelineElementDelete={timelineEditing.handleTimelineElementDelete}
-diff -ruN a/src/components/dock/dockLayout.ts b/src/components/dock/dockLayout.ts
---- a/src/components/dock/dockLayout.ts	2026-12-08 02:08:28
-+++ b/src/components/dock/dockLayout.ts	2026-12-08 02:08:28
+diff --color -ruN a/src/components/dock/dockLayout.ts b/src/components/dock/dockLayout.ts
+--- a/src/components/dock/dockLayout.ts	2026-12-08 02:30:19
++++ b/src/components/dock/dockLayout.ts	2026-12-08 02:30:25
 @@ -1,4 +1,5 @@
  import type { Direction, DockviewApi } from "dockview-react";
 +import { panels as filmPanels } from "../../extraPanels/filmPanels";
  import { DOCK_PANEL_COMPONENT } from "./dockLayoutSchema";
  import { PANEL_DEFINITIONS, PANEL_IDS, isPanelId, type PanelId } from "./panelRegistry";
  
-@@ -84,6 +85,17 @@
+@@ -84,6 +85,22 @@
    });
  }
  
-+/** Our film tabs get a column of their own, right of HF's inspector: eleven tabs in one group clip. */
-+function addFilmColumn(api: DockviewApi, panels: readonly PanelId[], besideId: PanelId | undefined) {
-+  const ids = filmPanels.map((p) => p.id as PanelId).filter((id) => panels.includes(id));
++/** Our film tabs get a column of their own (eleven tabs in one group clip): `zone: "left"` beside HF's left group, else right of the inspector. */
++function addFilmColumn(
++  api: DockviewApi,
++  panels: readonly PanelId[],
++  besideId: PanelId | undefined,
++  zone: "left" | "right",
++) {
++  const ids = filmPanels.filter((p) => (p.zone ?? "right") === zone).map((p) => p.id as PanelId).filter((id) => panels.includes(id));
 +  const [first, ...rest] = ids;
 +  if (!first) return undefined;
-+  addRegisteredPanel(api, first, { referencePanel: besideId ?? "preview", direction: "right" });
++  addRegisteredPanel(api, first, { referencePanel: besideId ?? "preview", direction: zone === "left" && !besideId ? "left" : "right" });
 +  for (const id of rest) addRegisteredPanel(api, id, { referencePanel: first, direction: "within" });
 +  api.getPanel(first)?.api.setActive();
 +  return first;
@@ -77,20 +82,22 @@ diff -ruN a/src/components/dock/dockLayout.ts b/src/components/dock/dockLayout.t
  function addSideColumn(
    api: DockviewApi,
    ids: readonly PanelId[],
-@@ -111,8 +123,10 @@
+@@ -111,8 +128,12 @@
    addRegisteredPanel(api, "timeline", { referencePanel: "preview", direction: "below" });
    const left = addSideColumn(api, DEFAULT_LEFT, panels, "left");
    const right = addSideColumn(api, DEFAULT_RIGHT, panels, "right");
-+  const film = addFilmColumn(api, panels, right);
++  const filmLeft = addFilmColumn(api, panels, left, "left");
++  const film = addFilmColumn(api, panels, right, "right");
    applySideMinimums(api, viewportWidth);
    if (left) api.getPanel(left)?.group.api.setSize({ width: widths.left });
    if (right) api.getPanel(right)?.group.api.setSize({ width: widths.right });
++  if (filmLeft) api.getPanel(filmLeft)?.group.api.setSize({ width: widths.left });
 +  if (film) api.getPanel(film)?.group.api.setSize({ width: widths.right });
    api.getPanel("timeline")?.group.api.setSize({ height: DEFAULT_TIMELINE_H });
  }
-diff -ruN a/src/components/dock/panelRegistry.ts b/src/components/dock/panelRegistry.ts
---- a/src/components/dock/panelRegistry.ts	2026-12-08 02:08:28
-+++ b/src/components/dock/panelRegistry.ts	2026-12-08 02:08:28
+diff --color -ruN a/src/components/dock/panelRegistry.ts b/src/components/dock/panelRegistry.ts
+--- a/src/components/dock/panelRegistry.ts	2026-12-08 02:30:19
++++ b/src/components/dock/panelRegistry.ts	2026-12-08 02:30:25
 @@ -1,6 +1,7 @@
  import type { Direction } from "dockview-react";
 +import { panels as filmPanels } from "../../extraPanels/filmPanels";
@@ -129,21 +136,22 @@ diff -ruN a/src/components/dock/panelRegistry.ts b/src/components/dock/panelRegi
 +export const PANEL_DEFINITIONS = {
 +  ...BASE_DEFINITIONS,
 +  ...Object.fromEntries(
-+    filmPanels.map((p) => [p.id, { title: p.title, zone: "right", reopen: { near: "design", direction: "within" } }]),
++    filmPanels.map((p) => [p.id, { title: p.title, zone: p.zone ?? "right", reopen: { near: "design", direction: "within" } }]),
 +  ),
 +} as typeof BASE_DEFINITIONS;
  
  export function isPanelId(value: unknown): value is PanelId {
    return typeof value === "string" && (PANEL_IDS as readonly string[]).includes(value);
-diff -ruN a/src/extraPanels/filmPanels.ts b/src/extraPanels/filmPanels.ts
+diff --color -ruN a/src/extraPanels/filmPanels.ts b/src/extraPanels/filmPanels.ts
 --- a/src/extraPanels/filmPanels.ts	1970-01-01 08:00:00
-+++ b/src/extraPanels/filmPanels.ts	2026-12-08 02:09:05
-@@ -0,0 +1,22 @@
++++ b/src/extraPanels/filmPanels.ts	2026-12-08 02:30:25
+@@ -0,0 +1,23 @@
 +// Our film panels, loaded at RUNTIME from the film server (studio/film/panels/index.js): a panel edit needs no rebuild.
 +// Top-level await: the dock's panel ids must be known before the registry module finishes loading.
 +export interface FilmPanel {
 +  id: string;
 +  title: string;
++  zone?: "left" | "right";
 +  mount: (el: HTMLElement, host: unknown) => void | (() => void);
 +}
 +
@@ -161,15 +169,16 @@ diff -ruN a/src/extraPanels/filmPanels.ts b/src/extraPanels/filmPanels.ts
 +}
 +
 +export const panels: readonly FilmPanel[] = await load();
-diff -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
+diff --color -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
 --- a/src/extraPanels/host.tsx	1970-01-01 08:00:00
-+++ b/src/extraPanels/host.tsx	2026-12-08 02:08:36
-@@ -0,0 +1,62 @@
++++ b/src/extraPanels/host.tsx	2026-12-08 02:30:41
+@@ -0,0 +1,64 @@
 +// Our film panels in HF's dock. Panels are loaded at runtime (filmPanels.ts); this file is the only seam.
 +import { useEffect, useMemo, useRef, type ReactNode } from "react";
 +import { Dock } from "../components/dock/Dock";
 +import { saveProjectFilesWithHistory, type RecordEditInput } from "../utils/studioFileHistory";
 +import { panels as filmPanels, type FilmPanel } from "./filmPanels";
++import { previewApi } from "./previewApi";
 +
 +const listeners = new Set<(paths: string[]) => void>();
 +/** App.tsx calls this from onAfterUndoRedo: Z / Shift+Z rewrote these files on disk. */
@@ -191,6 +200,7 @@ diff -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
 +  ref.current = deps;
 +  return useMemo(
 +    () => ({
++      ...previewApi,
 +      get projectId() { return ref.current.projectId; },
 +      readFile: (p: string) => ref.current.readFile(p),
 +      /** One undoable edit: read each file, build the new text, PUT it (HF's etag save), recordEdit. */
@@ -227,3 +237,123 @@ diff -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
 +    </>
 +  );
 +}
+diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.ts
+--- a/src/extraPanels/previewApi.ts	1970-01-01 08:00:00
++++ b/src/extraPanels/previewApi.ts	2026-12-08 02:30:44
+@@ -0,0 +1,116 @@
++// The preview half of the film host: playhead, selection and pointer, all through HF's own stores.
++import { liveTime, usePlayerStore } from "../player";
++import { usePreviewIframeStore } from "../player/store/previewIframeStore";
++
++const FALLBACK_FPS = 30;
++const frameOf = (seconds: number, fps: number) => Math.floor(seconds * fps + 1e-6);
++
++function previewWindow(): (Window & { __film?: { fps?: number } }) | null {
++  const iframe = usePreviewIframeStore.getState().iframe;
++  try {
++    return iframe?.contentWindow?.document ? (iframe.contentWindow as Window & { __film?: { fps?: number } }) : null;
++  } catch {
++    return null;
++  }
++}
++const fpsNow = () => previewWindow()?.__film?.fps ?? FALLBACK_FPS;
++
++export interface FilmSelection {
++  id: string;
++  domId: string | undefined;
++  label: string | undefined;
++  start: number;
++  duration: number;
++  track: number;
++  data: Record<string, string>;
++}
++
++function selection(): FilmSelection | null {
++  const { selectedElementId, elements } = usePlayerStore.getState();
++  const el = selectedElementId ? elements.find((e) => (e.key ?? e.id) === selectedElementId) : undefined;
++  if (!el) return null;
++  const node = el.domId ? previewWindow()?.document.getElementById(el.domId) : null;
++  const data: Record<string, string> = {};
++  for (const name of node?.getAttributeNames() ?? []) if (name.startsWith("data-")) data[name] = node!.getAttribute(name)!;
++  return { id: el.key ?? el.id, domId: el.domId, label: el.label, start: el.start, duration: el.duration, track: el.track, data };
++}
++
++export type PointerCb = (e: { type: "down" | "move" | "up"; x: number; y: number; shift: boolean }) => boolean | void;
++
++/** Film pixels (canvas.width x canvas.height) from a pointer event of the parent page or of the preview document. */
++function toFilmPixels(e: PointerEvent): { x: number; y: number; onCanvas: boolean } | null {
++  const iframe = usePreviewIframeStore.getState().iframe;
++  const win = previewWindow();
++  const canvas = win?.document.querySelector("canvas");
++  if (!iframe || !win || !canvas) return null;
++  const inside = (e.view as Window | null) === win;
++  const scale = iframe.getBoundingClientRect().width / win.innerWidth || 1;
++  const box = iframe.getBoundingClientRect();
++  const px = inside ? e.clientX : (e.clientX - box.left) / scale;
++  const py = inside ? e.clientY : (e.clientY - box.top) / scale;
++  const r = canvas.getBoundingClientRect();
++  const x = ((px - r.left) / r.width) * canvas.width, y = ((py - r.top) / r.height) * canvas.height;
++  return { x, y, onCanvas: x >= 0 && y >= 0 && x <= canvas.width && y <= canvas.height };
++}
++
++function onPointer(cb: PointerCb) {
++  let dragging = false;
++  const handle = (type: "down" | "move" | "up") => (e: Event) => {
++    const ev = e as PointerEvent;
++    const p = toFilmPixels(ev);
++    if (!p) return;
++    if (type === "down" && !p.onCanvas) return;
++    if (type === "move" && !dragging && !p.onCanvas) return;
++    if (type === "down") dragging = true;
++    if (cb({ type, x: p.x, y: p.y, shift: ev.shiftKey }) === true) {
++      ev.stopPropagation();
++      ev.preventDefault();
++    }
++    if (type === "up") dragging = false;
++  };
++  const down = handle("down"), move = handle("move"), up = handle("up");
++  const attach = (t: EventTarget) => {
++    t.addEventListener("pointerdown", down, true);
++    t.addEventListener("pointermove", move, true);
++    t.addEventListener("pointerup", up, true);
++    return () => {
++      t.removeEventListener("pointerdown", down, true);
++      t.removeEventListener("pointermove", move, true);
++      t.removeEventListener("pointerup", up, true);
++    };
++  };
++  const offs = [attach(document)];
++  let attachedDoc: Document | null = null;
++  const sync = () => {
++    const d = previewWindow()?.document ?? null;
++    if (d === attachedDoc) return;
++    offs[1]?.();
++    attachedDoc = d;
++    offs[1] = d ? attach(d) : () => {};
++  };
++  sync();
++  const timer = setInterval(sync, 500);
++  return () => {
++    clearInterval(timer);
++    offs.forEach((off) => off?.());
++  };
++}
++
++export const previewApi = {
++  frame: () => frameOf(liveTime.latest(), fpsNow()),
++  seek: (frame: number) => usePlayerStore.getState().requestSeek(Math.max(0, frame) / fpsNow()),
++  onFrame(cb: (frame: number) => void) {
++    let last = previewApi.frame();
++    return liveTime.subscribe((t) => {
++      const f = frameOf(t, fpsNow());
++      if (f !== last) cb((last = f));
++    });
++  },
++  selection,
++  onSelect: (cb: (s: FilmSelection | null) => void) =>
++    usePlayerStore.subscribe((s, prev) => {
++      if (s.selectedElementId !== prev.selectedElementId) cb(selection());
++    }),
++  preview: previewWindow,
++  onPointer,
++};

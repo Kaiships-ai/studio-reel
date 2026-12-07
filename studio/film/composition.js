@@ -3,7 +3,7 @@ import { loadFilm, watchFilm } from './live.js';
 
 export function mount({ film, name, fps, last }) {
   const out = document.getElementById('out'), ctx = out.getContext('2d', { alpha: false });
-  const S = window.__film = { want: 0, drawn: -1, bootMs: null, error: null, t0: performance.now() };
+  const S = window.__film = { fps, want: 0, drawn: -1, bootMs: null, error: null, t0: performance.now() };
   let reel = null, fj = null;
   const ready = (async () => {
     fj = await loadFilm(name);

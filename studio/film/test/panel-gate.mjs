@@ -13,16 +13,17 @@ cpSync(join(ROOT, 'films/bulls-allout'), copy, { recursive: true });
 const filmJson = join(copy, 'film.json'), power = () => JSON.parse(readFileSync(filmJson, 'utf8')).acts[0].light.light.power;
 
 const TEST_PANEL = `export const panels = [{ id: 'gate', title: 'Gate', mount(el, host) {
-  el.innerHTML = '<input id="g-power" type="number" step="0.1"><button id="g-set">set</button><button id="g-bump">bump</button>';
+  el.innerHTML = '<input id="g-power" type="number" step="0.1"><button id="g-set">set</button><button id="g-bump">bump</button><button id="g-seek">seek</button>';
   const q = s => el.querySelector(s);
   const load = async () => { q('#g-power').value = JSON.parse(await host.readFile('film.json')).acts[0].light.light.power; };
   const set = fn => host.edit('Gate: light power', { 'film.json': before => { const f = JSON.parse(before); f.acts[0].light.light.power = fn(f.acts[0].light.light.power); return JSON.stringify(f); } }).then(load);
   q('#g-set').onclick = () => set(() => 3);
   q('#g-bump').onclick = () => set(v => Math.round((v + 0.5) * 100) / 100);
+  q('#g-seek').onclick = () => { host.seek(300); window.__gateFrame = host.frame(); };
   const off = host.onFilesRestored(paths => { if (paths.includes('film.json')) load(); });
   load();
   return () => off();
-} }];`;
+} }, { id: 'gate-left', title: 'GateLeft', zone: 'left', mount(el) { el.innerHTML = '<p id="gl">left</p>'; } }];`;
 
 const checks = [], check = (name, ok, got) => { checks.push({ name, ok, got }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ` (got ${JSON.stringify(got)})`}`); };
 const s = await startServer(copy, { port, build: true });
@@ -39,8 +40,17 @@ try {
   check('the Gate tab is in the dock', await tab.count() === 1, await tab.count());
   await tab.first().click({ timeout: 5000 }).then(() => check('the Gate tab is clickable (own column, not clipped)', true), e => check('the Gate tab is clickable (own column, not clipped)', false, String(e).slice(0, 120)));
   await pg.waitForSelector('#g-power', { timeout: 10000 });
+  const leftTab = pg.locator('.hf-dock-tab-label', { hasText: 'GateLeft' });
+  await leftTab.first().click({ timeout: 5000 }).catch(() => {});
+  const leftBox = await pg.locator('#gl').boundingBox(), compBox = await pg.locator('.hf-dock-tab-label', { hasText: 'Compositions' }).first().boundingBox();
+  check('the left-zone panel renders in the left group (left of the preview, with Compositions)', !!leftBox && !!compBox && leftBox.x < 900 && Math.abs(leftBox.x - compBox.x) < 500, { leftBox, compBox });
+  await tab.first().click();
   const start = power();
   check('the panel reads film.json through the host', Number(await pg.inputValue('#g-power')) === start, await pg.inputValue('#g-power'));
+  await pg.click('#g-seek'); await pg.waitForTimeout(1500);
+  check('host.seek(300) then host.frame() === 300', await pg.evaluate(() => window.__gateFrame) === 300, await pg.evaluate(() => window.__gateFrame));
+  const want = await pg.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { try { if (f.contentWindow.__film) return f.contentWindow.__film.want; } catch {} } return null; });
+  check("the preview's __film.want === 300", want === 300, want);
   await pg.click('#g-set'); await pg.waitForTimeout(1500);
   check('edit writes film.json on disk (3)', power() === 3, power());
   await pg.click('#g-bump'); await pg.waitForTimeout(1500);
