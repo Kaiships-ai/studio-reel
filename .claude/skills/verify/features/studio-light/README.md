@@ -26,7 +26,7 @@ Open the studio on a COPY of the film (see "Manual walk" in the Studio section o
 ## Source
 
 - styles/stick-man/studio/world.js:28-35
-- studio.html:531 -> world() studio.html:383 -> POST /api/world (writeWorld, tools/run/studio.mjs:47, applyWorld)
+- studio.html:531 -> world() studio.html:383 -> POST /api/world (writeWorld, tools/run/studio.mjs:74, applyWorld)
 - writes acts[i].light, lightBase, lightEdit
 
 ## Last walked

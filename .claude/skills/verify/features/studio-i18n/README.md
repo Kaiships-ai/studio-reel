@@ -17,7 +17,7 @@ Without `--port` it starts its own studio on 5197-5199 (not 5194-5196 like the o
 
 ## Walk it like a user
 
-1. Open the studio with `?lang=zz` (a copy of en.json with values upper-cased, served by a route). Look at every tab, the Make dialog and Help. Bug: any lower-case word.
+1. The studio ships only `locales/en.json`: `zz` and `xx` exist only inside `run.mjs` (temp files served by a Playwright route, run.mjs:52-56). By hand: run `node .claude/skills/verify/features/studio-i18n/run.mjs`, or serve your own upper-cased copy at `/locales/zz.json` and open `?lang=zz`. Look at every tab, the Make dialog and Help. Bug: any lower-case word.
 2. Open with `?lang=xx` (one key). Look: that label changes, the rest stay English, the console warns once per missing key.
 
 ## Known drift (07/12/2026)

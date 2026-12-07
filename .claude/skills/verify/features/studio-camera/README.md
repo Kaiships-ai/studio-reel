@@ -10,8 +10,8 @@ You click the Camera tab, pick a camera key on the timeline, and click a size ch
 
 ## Also true when you walk it by hand
 
-- An outside edit of film.json that is not a camera edit (a people, words or light edit by an agent) reloads the whole page (studio.html:579).
-- An outside camera edit swaps the picture in place and clears Undo and Redo (studio.html:582): Undo is disabled after it.
+- An outside edit of film.json that is not a camera edit (a people, words or light edit by an agent) reloads the whole page (studio.html:581).
+- An outside camera edit swaps the picture in place and clears Undo and Redo (studio.html:583): Undo is disabled after it.
 
 ## Run it
 

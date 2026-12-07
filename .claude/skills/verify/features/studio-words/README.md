@@ -24,7 +24,7 @@ Open the studio on a COPY of the film (see "Manual walk" in the Studio section o
 
 ## Source
 
-- studio.html:484-499 capEdit -> POST /api/words (writeWords, tools/run/studio.mjs:38)
+- studio.html:484-499 capEdit -> POST /api/words (writeWords, tools/run/studio.mjs:39)
 - writes acts[0].words.captions.text['L<line>:<i>'], size, place; redraw via reel.captions.set
 - Sound pane: paneSound, styles/stick-man/studio/words.js:24 (no route)
 
