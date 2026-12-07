@@ -72,7 +72,9 @@ export function probe() {
   window.__diffPx = async (png, raw) => { const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = png; });
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
     const g = x.getImageData(0, 0, c.width, c.height).data, a = raw ? new Uint8ClampedArray(raw) : window.__composite().data; if (a.length !== g.length) return { size: [c.width, c.height], px: -1 };
-    let n = 0; for (let i = 0; i < g.length; i += 4) if (g[i] !== a[i] || g[i + 1] !== a[i + 1] || g[i + 2] !== a[i + 2] || g[i + 3] !== a[i + 3]) n++; return { size: [c.width, c.height], px: n }; };
+    let n = 0, max = 0, sum = 0; for (let i = 0; i < g.length; i += 4) { const d = Math.max(Math.abs(g[i] - a[i]), Math.abs(g[i + 1] - a[i + 1]), Math.abs(g[i + 2] - a[i + 2]), Math.abs(g[i + 3] - a[i + 3])); if (d) { n++; sum += d; if (d > max) max = d; } }
+    // px = pixels that differ; maxDelta = the largest channel step (1-3 = a rounding or blend difference, large = content); of = pixels in the frame; meanDelta over the differing ones
+    return { size: [c.width, c.height], px: n, of: g.length / 4, maxDelta: max, meanDelta: n ? +(sum / n).toFixed(2) : 0 }; };
 }
 export async function page(ctx) {
   const p = await ctx.newPage(); await p.addInitScript(probe); await p.addInitScript(await seedRandomFn(), 7);
