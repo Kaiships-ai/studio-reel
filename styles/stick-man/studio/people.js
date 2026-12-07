@@ -28,7 +28,9 @@ export function render(S, ctx) {
   <div class="gh">${t('people.outfit')} <small>${t('people.outfitNote')}</small></div>${tile(['', ...K.outfits], cos || '', 'p-outfit')}
   <div class="gh">${t('people.acting', { word: w[0] })} <small>${ctx.fmt(w[1])}</small></div><div class="chips">${K.clips.map(n => `<button class="ch ${cur === n ? 'on' : ''}" data-a="p-act" data-v="${n}" data-raw>${label(n)}</button>`).join('')}<button class="ch" data-a="p-act" data-v="">${t('people.actingDefault')}</button></div>
   <p class="note">${t('people.actingNote')}</p>
-  <div class="gh">${t('people.position')} <small>${t('people.positionNote')}</small></div><div class="chips">${[['←', -1, 0], ['→', 1, 0], ['↑', 0, -1], ['↓', 0, 1]].map(([g, x, y]) => `<button class="ch" data-a="p-move" data-v="${x},${y}">${g}</button>`).join('')}<button class="ch" data-a="soon" data-v="${t('people.drag')}">${t('people.drag')}</button></div>`;
+  <div class="gh">${t('people.position')} <small>${t('people.positionNote')}</small></div><div class="chips"><button class="ch ${S.drag ? 'on' : ''}" data-a="p-drag">✥ ${t('people.drag')}</button>${[['bull', 'people.faceBull'], ['camera', 'people.faceCamera']].map(([k, key]) => `<button class="ch ${c[who].facing === k ? 'on' : ''}" data-a="p-face" data-v="${k}">${t(key)}</button>`).join('')}</div>
+  <div class="chips">${[['←', -1, 0], ['→', 1, 0], ['↑', 0, -1], ['↓', 0, 1]].map(([g, x, y]) => `<button class="ch" data-a="p-move" data-v="${x},${y}">${g}</button>`).join('')}</div>
+  <div class="gh">${t('people.hide')}</div><div class="chips">${[['moment', 'people.hideMoment'], ['film', 'people.hideFilm']].map(([k, key]) => `<button class="ch ${hidden(ctx, who) === k ? 'on' : ''}" data-a="p-hide" data-v="${k}">${t(key)}</button>`).join('')}</div>`;
 }
 function things(S, ctx, a) {
   const { t } = ctx, K = KIT, T = ctx.FJ.acts[a].things || {};
@@ -36,6 +38,68 @@ function things(S, ctx, a) {
   return `<p class="hint">${t('things.hint')}</p>${rows || `<p class="hint">${t('things.none')}</p>`}<p class="note">${t('things.positionSoon')}</p>`;
 }
 const actingAt = (ctx, a, who, f) => (ctx.FJ.acts[a].people.anim?.[who] || []).find(k => k.f === f && k.clip && k.studio !== undefined)?.clip ?? null;
+
+const DEG = 180 / Math.PI, wrap = a => ((a + 540) % 360) - 180;
+const hideBeats = (ctx, act) => (ctx.FJ.acts[act].beats || []).filter(b => b.studio === 'hide-moment' || b.studio === 'hide-film');
+export function hidden(ctx, who) {
+  const m = ctx.moment(), bs = [...ctx.FJ.acts.keys()].flatMap(a => hideBeats(ctx, a).filter(b => b.who === who));
+  return bs.some(b => b.studio === 'hide-film') ? 'film' : bs.some(b => b.to === 0 && b.f >= m.f0 && b.f < m.f1) ? 'moment' : null;
+}
+export const hideOps = (ctx, who, scope) => {
+  const m = ctx.moment(), ops = [];
+  ctx.FJ.acts.forEach((A, a) => {
+    if (!cast(ctx, a)[who]) return;
+    const keep = (A.beats || []).filter(b => !(b.who === who && (b.studio === 'hide-film' || (scope !== 'film' && b.studio === 'hide-moment' && b.f >= m.f0 && b.f < m.f1)))), [a0, a1] = A.frames, add = [];
+    if (scope === 'film') add.push({ do: 'set', who, key: 'show', f: a0, to: 0, dur: 0, studio: 'hide-film' });
+    else if (scope === 'moment' && m.f0 <= a1 && m.f1 > a0) {
+      add.push({ do: 'set', who, key: 'show', f: Math.max(m.f0, a0), to: 0, dur: 0, studio: 'hide-moment' });
+      if (m.f1 <= a1) add.push({ do: 'set', who, key: 'show', f: m.f1, to: 1, dur: 0, studio: 'hide-moment' });
+    }
+    if (add.length || keep.length !== (A.beats || []).length) ops.push({ a, beats: [...keep, ...add] });
+  });
+  return ops;
+};
+const moveOps = (ctx, act, who, d) => {
+  const sh = p => [+(p[0] + d[0]).toFixed(3), +(p[1] + d[1]).toFixed(3), ...p.slice(2)];
+  const c = { ...cast(ctx, act)[who], at: sh(cast(ctx, act)[who].at) }, anim = (ctx.FJ.acts[act].people.anim?.[who] || []).map(k => k.pos ? { ...k, pos: sh(k.pos) } : k);
+  return [set(ctx, act, ['people', 'cast', who], c), ...(anim.length ? [set(ctx, act, ['people', 'anim', who], anim)] : [])];
+};
+export const yawTo = (from, to) => +(Math.atan2(to[0] - from[0], -(to[1] - from[1])) * DEG).toFixed(2);
+export const bullAt = (A, f) => { const ks = Object.values(A.people?.make || {}).find(m => m.kind === 'herobull')?.keys; if (!ks?.length) return [4, 4.94]; return (ks.findLast(k => k.f <= f) || ks[0]).p; };
+const faceOps = (ctx, act, who, delta, facing) => {
+  const c = { ...cast(ctx, act)[who], yaw: wrap((cast(ctx, act)[who].yaw || 0) + delta), facing }, anim = (ctx.FJ.acts[act].people.anim?.[who] || []).map(k => k.yaw != null ? { ...k, yaw: wrap(k.yaw + delta) } : k);
+  return [set(ctx, act, ['people', 'cast', who], c), ...(anim.length ? [set(ctx, act, ['people', 'anim', who], anim)] : [])];
+};
+const probe = (ctx, who) => { const d = JSON.parse(window.__dbg(ctx.fNow())); return { a: d.actors[who], cam: d.camera }; };
+const seen = (ctx, who) => { const k = `${who}|${ctx.fNow()}`; if (ctx.S.pk?.k !== k) ctx.S.pk = { k, ...probe(ctx, who) }; return ctx.S.pk; };
+
+const ground = (ctx, cam, px, py, h) => {
+  const V = cam.position.constructor, o = cam.position, p = new V((px / ctx.size[0]) * 2 - 1, 1 - (py / ctx.size[1]) * 2, 0.5).unproject(cam), dy = p.y - o.y;
+  const k = (h - o.y) / dy;
+  return [o.x + (p.x - o.x) * k, -(o.z + (p.z - o.z) * k)];
+};
+export function overlay(S, ctx) {
+  if (!S.drag || S.tab !== 'People' || !KIT) return '';
+  const who = whoNow(S, ctx); if (!who) return '';
+  const { a } = seen(ctx, who); if (!a?.inFrame) return '';
+  const [w, h] = ctx.size, cx = (a.head[0] + a.head[2]) / 2, hw = (a.head[2] - a.head[0]) * 0.9, y0 = a.head[1], y1 = y0 + a.figH * h;
+  const dx = S.dragD?.[0] || 0, dy = S.dragD?.[1] || 0, box = (l, tp) => `left:${(l - hw) / w * 100}%;top:${tp / h * 100}%;width:${hw * 2 / w * 100}%;height:${(y1 - y0) / h * 100}%`;
+  return `<div class="pbox on drag" data-drag="${who}" style="${box(cx, y0)}"><span class="tag" data-raw>${who}</span></div>${S.dragD ? `<div class="ghost" style="${box(cx + dx, y0 + dy)}"></div>` : ''}`;
+}
+export function dragStart(ev, S, ctx) {
+  const el = ev.target.closest('[data-drag]'); if (!el || !S.drag) return false;
+  ev.preventDefault(); const who = el.dataset.drag, fr = document.getElementById('frame').getBoundingClientRect(), { a } = seen(ctx, who), cm = ctx.reel.stage.camera;
+  const px = e => [(e.clientX - fr.left) / fr.width * ctx.size[0], (e.clientY - fr.top) / fr.height * ctx.size[1]], z = a.pos[2] || 0, p0 = px(ev), g0 = ground(ctx, cm, p0[0], p0[1], z);
+  const delta = e => { const p = px(e), g = ground(ctx, cm, p[0], p[1], z); return [+(g[0] - g0[0]).toFixed(3), +(g[1] - g0[1]).toFixed(3), p[0] - p0[0], p[1] - p0[1]]; };
+  const mv = e => { const d = delta(e); S.dragD = [d[2], d[3]]; ctx.renderStage(); }, up = e => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const d = delta(e); S.dragD = null; S.drag = false;
+    if (Math.abs(d[0]) + Math.abs(d[1]) < 0.02) { ctx.render(); return; }
+    const act = ctx.actAt(ctx.fNow()), acts = [act];
+    const before = ctx.snap(acts);
+    commit(ctx, moveOps(ctx, act, who, [d[0], d[1]]), acts, ctx.t('people.edit.drag', { v: `${Math.hypot(d[0], d[1]).toFixed(2)} m` }), before);
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); return true;
+}
 
 async function commit(ctx, ops, acts, label, before) {
   const tA = performance.now(); ctx.S.toast = { label, path: ops[0].path.join('.'), ms: '' }; ctx.S.saving = true; ctx.renderStage();
@@ -53,7 +117,7 @@ async function commit(ctx, ops, acts, label, before) {
   }
   ctx.S.saving = false; ctx.render(); clearTimeout(commit.tt); commit.tt = setTimeout(() => { ctx.S.toast = null; ctx.renderStage(); }, 3200);
 }
-const set = (ctx, act, path, value) => { let o = ctx.FJ.acts[act]; for (const k of path.slice(0, -1)) o = o[k] ??= {}; if (value == null) delete o[path.at(-1)]; else o[path.at(-1)] = value; return { act, path, value }; };
+const set = (ctx, act, path, value) => { let o = ctx.FJ.acts[act]; for (const k of path.slice(0, -1)) o = o[k] ??= {}; const k = path.at(-1); if (value == null) delete o[k]; else if (Array.isArray(o[k]) && Array.isArray(value)) o[k].splice(0, o[k].length, ...value); else o[k] = value; return { act, path, value }; };
 
 export function handle(a, val, S, ctx) {
   ctx.S = S; const who = whoNow(S, ctx), act = ctx.actAt(ctx.fNow());
@@ -67,10 +131,14 @@ export function handle(a, val, S, ctx) {
       const w = wordNow(ctx), f = Math.round(w[1] * ctx.FPS), ks = (ctx.FJ.acts[act].people.anim[who] ||= []), i = ks.findIndex(k => k.f === f && k.clip && k.studio !== undefined);
       const next = ks.filter((_, j) => j !== i); if (val) next.push({ f, clip: val, body: 'adult', takeover: 4, studio: 'acting' }); next.sort((x, y) => x.f - y.f);
       commit(ctx, [set(ctx, act, ['people', 'anim', who], next)], [act], ctx.t('people.edit.acting', { v: val ? label(val) : ctx.t('people.actingDefault'), word: w[0] }), before); return true; }
-    case 'p-move': {
-      const [x, y] = val.split(',').map(Number), d = [x * 0.3, y * 0.3], sh = p => [+(p[0] + d[0]).toFixed(3), +(p[1] + d[1]).toFixed(3), ...p.slice(2)];
-      const c = { ...cast(ctx, act)[who], at: sh(cast(ctx, act)[who].at) }, anim = (ctx.FJ.acts[act].people.anim?.[who] || []).map(k => k.pos ? { ...k, pos: sh(k.pos) } : k);
-      commit(ctx, [set(ctx, act, ['people', 'cast', who], c), ...(anim.length ? [set(ctx, act, ['people', 'anim', who], anim)] : [])], [act], ctx.t('people.edit.move', { v: `${x * 0.3 || y * 0.3} m` }), before); return true; }
+    case 'p-move': { const [x, y] = val.split(',').map(Number); commit(ctx, moveOps(ctx, act, who, [x * 0.3, y * 0.3]), [act], ctx.t('people.edit.move', { v: `${x * 0.3 || y * 0.3} m` }), before); return true; }
+    case 'p-drag': S.drag = !S.drag; S.dragD = null; S.pk = null; ctx.render(); ctx.renderStage(); return true;
+    case 'p-face': {
+      const { a, cam } = probe(ctx, who), to = val === 'bull' ? bullAt(ctx.FJ.acts[act], ctx.fNow()) : [cam.pos[0], cam.pos[1]], delta = wrap(yawTo(a.pos, to) - a.yaw);
+      commit(ctx, faceOps(ctx, act, who, delta, val), [act], ctx.t('people.edit.face', { v: ctx.t(val === 'bull' ? 'people.faceBull' : 'people.faceCamera') }), before); return true; }
+    case 'p-hide': {
+      const scope = hidden(ctx, who) === val ? null : val, ops = hideOps(ctx, who, scope), hacts = ops.map(o => o.a), hbefore = ctx.snap(hacts);
+      commit(ctx, ops.map(o => set(ctx, o.a, ['beats'], o.beats)), hacts, ctx.t(scope ? 'people.edit.hide' : 'people.edit.show', { v: ctx.t(val === 'film' ? 'people.hideFilm' : 'people.hideMoment') }), hbefore); return true; }
     case 't-swap': { const [id, p] = val.split('|'), v = { ...ctx.FJ.acts[act].things[id], prop: p }; commit(ctx, [set(ctx, act, ['things', id], v)], [act], ctx.t('things.edit.swap', { v: label(p) }), before); return true; }
     case 't-hide': commit(ctx, [set(ctx, act, ['things', val], null)], [act], ctx.t('things.edit.hide', { v: val }), before); return true;
   }

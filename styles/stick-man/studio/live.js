@@ -4,10 +4,10 @@ export const STAGES = ['Script', 'Voice', 'Grey draft', 'People', 'Place + thing
 const CIRC = '①②③④⑤⑥⑦⑧⑨', esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json());
 export function createLive(c) {
-  const { S, FILM, t, fmt, FPS, fNow, seek, render, renderLayer } = c;
+  const { S, FILM, t, fmt, FPS, fNow, seek, render, renderTop, renderLayer } = c;
   S.check = { ran: false, green: false }; S.hist = []; S.lanes = []; S.fb = { stage: 6, text: '', sent: null };
   const live = {
-    async loadCheck() { S.check = await fetch(`/api/check?film=${FILM}`).then(r => r.json()); render(); },
+    async loadCheck() { S.check = await fetch(`/api/check?film=${FILM}`).then(r => r.json()); renderTop(); if (S.pop === 'check') renderLayer(); },
     async loadLanes() { S.lanes = await fetch(`/api/lanes?film=${FILM}`).then(r => r.json()); if (S.pop === 'note') renderLayer(); },
     async loadHist() { S.hist = await fetch(`/api/history?film=${FILM}`).then(r => r.json()); if (S.pop === 'hist') renderLayer(); },
     pop(r) {

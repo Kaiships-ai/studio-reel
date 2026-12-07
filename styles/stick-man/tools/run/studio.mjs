@@ -13,7 +13,7 @@
 //   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
 //   GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs
 //   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import os from 'node:os';
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
 import { applyWorld } from '../../studio/world.js';
@@ -59,7 +59,7 @@ function writePeople({ film, ops }) {
   const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), prev = snapActs(F, ops.map(o => o.act));
   for (const { act, path: P, value } of ops) {
     const A = F.acts[act]; if (!A) throw new Error(`no act ${act}`);
-    if (!((P[0] === 'people' && ['cast', 'anim'].includes(P[1]) && P.length >= 3) || (P[0] === 'things' && P.length >= 2)) || P.some(x => typeof x !== 'string' || /^(__proto__|constructor|prototype)$/.test(x))) throw new Error(`path not allowed: ${P.join('.')}`);
+    if (!((P[0] === 'people' && ['cast', 'anim'].includes(P[1]) && P.length >= 3) || (P[0] === 'things' && P.length >= 2) || (P[0] === 'beats' && P.length === 1 && Array.isArray(value))) || P.some(x => typeof x !== 'string' || /^(__proto__|constructor|prototype)$/.test(x))) throw new Error(`path not allowed: ${P.join('.')}`);
     let o = A; for (const k of P.slice(0, -1)) o = o[k] ??= {};
     if (value == null) delete o[P.at(-1)]; else o[P.at(-1)] = P[1] === 'anim' && Array.isArray(value) ? keepKeys(o[P.at(-1)], value) : value;
   }
@@ -121,6 +121,18 @@ function putPic(req, res, f) {
     fs.mkdirSync(path.dirname(f), { recursive: true }); const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, b); fs.renameSync(tmp, f); json(res, 200, { bytes: b.length });
   } catch (e) { json(res, 400, { error: String(e.message || e) }); } });
 }
+const SFXDIR = path.join(os.tmpdir(), 'studio-sfx');
+const pixiPython = () => {
+  const roots = [ROOT], g = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8' }); if (!g.status) roots.push(path.dirname(path.resolve(ROOT, g.stdout.trim())));
+  return [process.env.STUDIO_PYTHON, ...roots.flatMap(r => ['default', 'full'].map(e => path.join(r, '.pixi/envs', e, 'bin/python')))].find(p => p && fs.existsSync(p)) || 'python3';
+};
+async function sfxWav(name) {
+  if (!/^[a-z_]+$/.test(name || '')) throw new Error(`bad sound name ${name}`);
+  const f = path.join(SFXDIR, `${name}.wav`); if (fs.existsSync(f)) return f;
+  fs.mkdirSync(SFXDIR, { recursive: true }); const tmp = `${f}.${process.pid}.tmp`;
+  await new Promise((ok, no) => { const p = spawn(pixiPython(), [path.join(ROOT, 'styles/stick-man/tools/run/sfx_preview.py'), name, tmp], { stdio: ['ignore', 'ignore', 'pipe'] }); let e = ''; p.stderr.on('data', d => e += d); p.on('close', c => c ? no(new Error(e.trim().split('\n').pop() || `sfx_preview exit ${c}`)) : ok()); });
+  fs.renameSync(tmp, f); return f;
+}
 let make = null;
 const maker = async () => (make ||= await import('./studiomake.mjs'));
 const body = req => new Promise((ok, no) => { let s = ''; req.on('data', d => s += d); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } }); });
@@ -169,8 +181,10 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); if (!live.checkState(ROOT, film).green) throw new Error('Check is not green: run Check and fix the red rows first'); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
     if (u === '/api/words' && req.method === 'POST') return json(res, 200, writeWords(await body(req)));
     if (u === '/api/world' && req.method === 'POST') return json(res, 200, writeWorld(await body(req)));
+    if (u === '/api/reread' && req.method === 'POST') { const b = await body(req); filmFile(b.film); const r = await (await import('./studioreread.mjs')).reread({ root: ROOT, film: b.film, line: b.line }); return json(res, 200, { ...r, tag: buildTag(b.film) }); }
     if (u === '/api/places') return json(res, 200, places());
     if (u === '/api/acts' && req.method === 'POST') return json(res, 200, writeActs(await body(req)));
+    if (u === '/api/sfx') { const f = await sfxWav(U.searchParams.get('name')); res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'max-age=3600' }); fs.createReadStream(f).pipe(res); return; }
     if (u === '/api/people' && req.method === 'POST') return json(res, 200, writePeople(await body(req)));
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
     res.on('finish', () => { if (res.statusCode === 404) console.error(`404 ${u}`); });

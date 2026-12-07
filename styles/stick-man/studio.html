@@ -174,7 +174,7 @@ svg{display:block}
  .pop{left:8px!important;right:8px!important;width:auto}
 }
 /* the engine canvases in the frame (studio.html) */
-#canvases,#frameov{position:absolute;inset:0}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov{pointer-events:auto}
+#canvases,#frameov{position:absolute;inset:0}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov,#frameov .pbox{pointer-events:auto}
 .ch:disabled{cursor:default}
 .prow{margin:12px 0 0;padding:10px 12px;border:1.5px solid var(--acc);border-radius:8px;background:rgba(255,210,31,.08);font-weight:800;font-size:13px}
 </style>
@@ -224,6 +224,8 @@ import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
 import * as WORLDTAB from './studio/world.js';
 import * as PEOPLE from './studio/people.js';
+import * as SOUND from './studio/sound.js';
+import { soundRows } from './studio/sound.js';
 import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H, migrateEdit } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
@@ -275,10 +277,7 @@ KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter
 const editOf = k => migrateEdit(FJ.acts[k.act].camera?.edit?.[k.why]) || {};
 const SIZES = Object.keys(SIZE_H);
 // the Sound lane: acts[].sound when a film has it, else the sound beats
-const SOUNDS = FJ.acts.flatMap(A => (A.sound?.length ? A.sound : (A.beats || []).filter(b => b.do === 'sound')).map(b => {
-  const w = typeof b.f === 'number' || !b.on ? null : WORDS.find(x => x[3] === lineNo(b.line) && x[0] === b.on);
-  return { name: b.name || b.sound, on: b.on, strength: b.strength, t: typeof b.f === 'number' ? b.f / FPS : typeof b.t === 'number' ? b.t : (w ? w[1] : 0) + (b.offset || 0) / FPS };
-}));
+const SOUNDS = soundRows(FJ, WORDS, FPS, lineNo);
 const capsOf = () => FJ.acts[0].words?.captions || {};
 const wordAtT = tt => { let best = 0, bd = 1e9; WORDS.forEach((w, i) => { const d = tt < w[1] ? w[1] - tt : tt > w[2] ? tt - w[2] : 0; if (d < bd) { bd = d; best = i; } }); return best; };
 const chunkOf = wi => { const c = chunkWords(WJ, [...new Set(WJ.map(w => w.line))], 'word', capsOf().text || {}).find(c => c.words.includes(WJ[wi])); return c || { words: [WJ[wi]], text: WJ[wi].word }; };
@@ -304,7 +303,7 @@ const curM = () => Math.max(0, MOM.findLastIndex(m => S.t >= m.t0));
 const fNow = () => Math.min(F1, Math.max(0, Math.floor(S.t * FPS + 1e-6)));
 const keyAt = f => KEYS.findLast(k => k.f <= f) || KEYS[0];
 window.__studio = { bootMs: null, playingMs: null, edits: [] };
-const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderLayer, select });
+const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderTop, renderLayer, select });
 
 let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 // a frame of a place not built yet (the open builds the place under the playhead first, play.js boot `at`) is drawn once it is
@@ -365,7 +364,7 @@ function renderStage() {
     else { const k = st === 'sending' || st === 'queued' ? 0 : st === 'running' ? (p < 92 ? 1 : 2) : 3, c = i => i < k ? 'd' : i === k ? 'a' : '';
       ov = `<div class="ov"><h3>${t('ov.run.title')}</h3><div class="prog"><i style="width:${p}%"></i></div><p>${t('ov.run.info', { pct: fmtPct(p), a: fr[0], b: fr[1], wall: fmt(j.wall_s || 0) })}</p><div class="steps">${[0, 1, 2, 3].map(i => `<div class="${c(i)}">${t('ov.run.step' + i)}</div>`).join('')}</div><p style="font-size:11.5px">${t('ov.run.note')}</p><button class="lnk" data-a="closeov">${t('ov.hide')}</button></div>`; }
   }
-  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + (S.updating ? `<div class="upd">${t('live.updating')}</div>` : '') + ov;
+  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + PEOPLE.overlay(S, PCTX) + (S.updating ? `<div class="upd">${t('live.updating')}</div>` : '') + ov;
   const tt = S.toast;
   $('toast').className = 'toast' + (tt ? ' on' : '');
   $('toast').innerHTML = tt ? (tt.soon ? `<b style="color:var(--acc)">${tt.label}</b><br>${t('toast.soon')}` : `<b>${t('toast.saved')}</b><span style="color:var(--mut)"> · ${tt.ms}</span><br>${tt.label}<code data-raw>${tt.path}</code>`) : '';
@@ -400,12 +399,15 @@ function paneCamera() {
   ${keep(t('cam.keepWhat'), t('cam.goalText', { last: ms != null ? t('cam.goalLast', { ms: fmtMs(ms).replace(/ ms$/, '') }) : '' }))}`;
 }
 function renderRight() {
+  const fo = document.activeElement, kept = fo?.id === 'capIn' ? { v: fo.value, a: fo.selectionStart, b: fo.selectionEnd, w: fo.dataset.w } : null;
   $('tabs').innerHTML = TABN.map(n => `<button class="tab ${S.tab === n ? 'on' : ''}" data-tab="${n}">${ic(n)}${t('tab.' + n)}</button>`).join('');
   const sl = selLabel();
   $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>${t('sel.prefix')} ${sl}</span><button class="x" data-a="desel" title="${t('sel.clear')}">✕</button></div>` : `<div class="selbar none"><i></i>${t('sel.none')}</div>`;
   const who = S.sel?.k === 'person' ? S.sel.p : null;
-  const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, wordAtT, chunkOf, caps: capsOf() });
+  const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, NAMES: SOUND.NAMES, voiceMsg: S.voiceMsg, wordAtT, chunkOf, caps: capsOf() });
   $('pane').innerHTML = S.sel?.k === 'sound' ? paneSound(S, wc()) : S.tab === 'Words' ? paneWords(S, wc()) : S.tab === 'Camera' ? paneCamera() : (S.tab === 'People' || S.tab === 'Things') ? PEOPLE.render(S, PCTX) : ['Light', 'Place', 'Effects'].includes(S.tab) ? paneWorld() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
+  if (S.sel?.k === 'sound' && SOUNDS[S.sel.i]) SOUND.warm(SOUNDS[S.sel.i].name);
+  const ci = kept && $('capIn'); if (ci && ci.dataset.w === kept.w) { ci.value = kept.v; ci.focus(); ci.setSelectionRange(kept.a, kept.b); }
 }
 // ---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page shows it through a sync, no reload ----------
 let PL = { worlds: [], places: [] }; fetch('/api/places').then(r => r.json()).then(p => { PL = p; if (['Place'].includes(S.tab)) renderRight(); }).catch(() => { });
@@ -499,10 +501,12 @@ let actx = null, abuf = null, src = null, raf = null, clock0 = 0, t0 = 0;
 let audioP = null;
 const loadAudio = () => audioP ||= loadAudio1();
 async function loadAudio1() {
-  actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn);
+  actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn); waveOf(); renderTL();
+}
+function waveOf() {
   const ch = abuf.getChannelData(0), n = 420, step = Math.floor(ch.length / n), pk = [];
   for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 16) m = Math.max(m, Math.abs(ch[j])); pk.push(m); }
-  const top = Math.max(...pk) || 1; WAVE = pk.map(x => Math.max(4, Math.round(x / top * 100))); renderTL();
+  const top = Math.max(...pk) || 1; WAVE = pk.map(x => Math.max(4, Math.round(x / top * 100)));
 }
 // the film's time while playing: the voice the listener hears now when the audio runs (the frames follow the audio clock,
 // so they never drift from the voice), else the page's clock
@@ -571,7 +575,9 @@ document.addEventListener('input', ev => { const el = ev.target; if (el.id !== '
   el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
 
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
-const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), sync: liveSync, snap: snapActs, rollback, undoable, S };
+const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, size: [540, 960], moment: () => MOM[curM()], render: () => render(), renderStage: () => renderStage(), sync: liveSync, snap: snapActs, rollback, undoable, S };
+const SCTX = { S, FJ, FILM, FPS, WORDS, WJ, SOUNDS, t, tx, fmtMs, fNow, lineNo, renderStage: () => renderStage(),
+  paint() { const i = S.sel?.k === 'sound' ? S.sel.i : -1, x = SOUNDS[i], el = document.querySelector(`.snd[data-snd="${i}"]`); if (el && x) { el.style.left = pct(x.t); el.textContent = tx('sound', x.name); } renderRight(); renderStage(); } };
 PEOPLE.loadKit().then(() => render());
 async function go() {
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
@@ -582,6 +588,27 @@ async function go() {
   poll();
 }
 
+let rereading = false;
+async function swapVoice(url) {
+  await loadAudio(); const buf = await actx.decodeAudioData(await fetch(url).then(r => r.arrayBuffer())); abuf = buf; waveOf();
+  if (S.playing && src) { const cur = heard(); try { src.stop(); } catch { } src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); a0 = actx.currentTime; t0 = cur; src.start(a0, cur); }
+}
+function swapWords(rows, voiceRows) {
+  const put = (arr, next) => arr.splice(0, arr.length, ...next);
+  put(WJ, rows); put(WORDS, rows.map(w => [w.word, w.t0, w.t1, lineNo(w.line)])); LINES.length = 0;
+  for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
+  const voice = voiceRows || rows; if (voiceRows && FJ.voice?.words) put(FJ.voice.words, voiceRows);
+  if (reel.words !== FJ.voice?.words) put(reel.words, voice);
+  for (const x of SOUNDS) x.t = SOUND.soundT(x.beat, WORDS, FPS, lineNo);
+  reel.captions.set(capsOf());
+}
+async function reread(line) {
+  const n = lineNo(line), tA = performance.now(); S.voiceMsg = { busy: true, text: t('words.rereading', { n }) }; rereading = true; renderRight();
+  const r = await fetch('/api/reread', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, line }) }).then(r => r.json()).catch(e => ({ error: e.message }));
+  try { if (!r.error) { swapWords(r.wordRows, r.voiceWords); await swapVoice(r.url); keepHistory(r.tag); draw(fNow()); redrawKept(); picsAgain(); renderTL(); } }
+  catch (e) { r.error = e.message; } finally { rereading = false; }
+  S.voiceMsg = r.error ? { text: t('toast.error', { msg: r.error }) } : { text: t('words.reread.done', { n, s: fmtS((performance.now() - tA) / 1000) }) }; window.__studio.reread = { ms: Math.round(performance.now() - tA), line }; renderStage(); renderRight();
+}
 const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
 document.addEventListener('change', ev => { if (ev.target.id === 'nightRng') { const act = actAt(fNow()); world({ kind: 'light', act, all: S.lightAll, preset: FJ.acts[act].lightEdit?.preset || null, night: +ev.target.value / 100 }, t('tab.Light')); } });
 document.addEventListener('click', ev => {
@@ -596,7 +623,9 @@ document.addEventListener('click', ev => {
   if (!a) { if (S.pop && !tg.closest('.pop')) { S.pop = null; renderLayer(); } return; }
   const m = curM();
   switch (a) {
-    case 'p-pick': case 'p-spec': case 'p-outfit': case 'p-act': case 'p-move': case 't-swap': case 't-hide': PEOPLE.handle(a, val, S, PCTX); break;
+    case 'reread': reread(val); break;
+    case 's-name': case 's-at': case 's-vol': case 's-play': SOUND.handle(a, val, S, SCTX); break;
+    case 'p-pick': case 'p-spec': case 'p-outfit': case 'p-act': case 'p-move': case 'p-drag': case 'p-face': case 'p-hide': case 't-swap': case 't-hide': PEOPLE.handle(a, val, S, PCTX); break;
     case 'undo': undo(); break; case 'redo': redo(); break;
     case 'soon': soon(val); break;
     case 'hist': case 'note': case 'check': S.pop = S.pop === a ? null : a; live.open(a); renderLayer(); break;
@@ -628,6 +657,7 @@ document.addEventListener('click', ev => {
 });
 // the playhead: press anywhere on the timeline (not on a key, a moment, a word or a sound) and drag
 document.addEventListener('pointerdown', ev => {
+  if (PEOPLE.dragStart(ev, S, PCTX)) return;
   const trk = ev.target.closest('#trk'); if (!trk || (S.view === 'loading' && !cold()) || ev.target.closest('.kd,.mo,.w,.snd')) return;
   ev.preventDefault(); const r = trk.getBoundingClientRect(), at = e => (e.clientX - r.left) / r.width * DUR;
   if (S.playing) pause();
@@ -651,6 +681,7 @@ const stripEd = o => { const c = structuredClone(o); delete c.camera?.edit; retu
 const withoutEdit = c => { if (!c) return null; const { edit, ...r } = c; return r; };
 const topOf = o => { const c = { ...o }; delete c.acts; return c; };
 async function external() {
+  if (rereading) return;
   const t0 = performance.now(), N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json();
   if (canon(N) === canon(FJ)) return;   // the studio's own write
   if (!reel || N.acts.length !== FJ.acts.length || canon(topOf(N)) !== canon(topOf(FJ))) { location.reload(); return; }
