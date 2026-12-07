@@ -14,7 +14,7 @@ export default {
       const word = await wordAt(s, f), before = (await snap(s, [f + 8])).photos[0];
       await jump(s, f);
       const r = await edit(s, { a: 'fxadd', v: kind }, { clock: true });
-      const added = r.film.filter(c => c.op === 'add' && /\/effects\/[^/]+$/.test(c.path)), at = added.map(c => c.to?.f);
+      const added = r.film.filter(c => c.op === 'add' && /\/effects\/[^/]+$/.test(c.path)), at = added.map(c => c.to?.f ?? c.to?.from ?? null);   // the studio reads an effect time from f, else from
       const after = (await snap(s, [f + 8])).photos[0], d = diffBuf(before.buf, after.buf, before.w);
       check(s, { name: `+${kind} at f${f}: picture changes`, measured: r.pxMs, bar: `<= ${MAX} ms from the pointer up`, source: 'spec', ok: r.pxMs != null && r.pxMs <= MAX });
       check(s, { name: `+${kind} at f${f}: studio edit time`, measured: r.edit.ms, bar: `<= ${MAX} ms`, source: 'spec', ok: r.edit.ms <= MAX });
