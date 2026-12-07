@@ -65,7 +65,7 @@ export const render = (rows, by, project, sinceLabel, untilLabel) => {
   out.push(`median ${med(all).toFixed(0)} min · p90 ${med(all.filter(x => x >= med(all))).toFixed(0)}+ · wall ${h(wall)} · model ${h(sum(rows.map(r => r.modelMs)))} · waiting on Bash ${h(sum(rows.map(r => r.bashMs)))}`);
   const groups = {}; for (const r of rows) (groups[r.group] ||= []).push(r);
   const order = by === 'kind' ? ['code only', 'push+CI', 'sleep-poll'] : Object.keys(groups).sort();
-  for (const k of order) { const g = groups[k] || []; if (!g.length && by !== 'kind') continue; out.push(`  ${k.padEnd(12)} n=${String(g.length).padStart(3)}  median ${med(g.map(r => r.min)).toFixed(0)} min  sum ${h(sum(g.map(r => r.t1 - r.t0)))}  pushes ${sum(g.map(r => r.push))}  ciwait ${sum(g.map(r => r.ci))}  loops ${sum(g.map(r => r.loops))}`); }
+  for (const k of order) { const g = groups[k] || []; out.push(`  ${k.padEnd(12)} n=${String(g.length).padStart(3)}  median ${med(g.map(r => r.min)).toFixed(0)} min  sum ${h(sum(g.map(r => r.t1 - r.t0)))}  pushes ${sum(g.map(r => r.push))}  ciwait ${sum(g.map(r => r.ci))}  loops ${sum(g.map(r => r.loops))}`); }
   out.push(`sleep-poll loops ${sum(rows.map(r => r.loops))} · subagent pushes ${sum(rows.map(r => r.push))} · subagent ciwait calls ${sum(rows.map(r => r.ci))}`);
   const mix = {}; for (const r of rows) (mix[r.top] ||= []).push(r.min);
   out.push('models: ' + Object.entries(mix).map(([k, v]) => `${k} n=${v.length} median ${med(v).toFixed(0)} min`).join(' · '));
