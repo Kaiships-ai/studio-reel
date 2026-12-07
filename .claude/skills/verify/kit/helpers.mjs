@@ -84,9 +84,6 @@ export async function edit(s, t, o = {}) {
   await p.evaluate(() => { window.__kitStable = { h: null, t: 0 }; });
   await until(s, 'picture stable after the edit', () => { const W = window.__kitStable, d = window.__composite().data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0;
     if (window.__reel.busy() || h !== W.h) { W.h = h; W.t = performance.now(); return false; } return performance.now() - W.t >= 300; }, null);
-  // the studio keeps the edited frames again in a straight background pass; any seek restarts it (cacheDirty), so let it finish before the line moves the playhead
-  await nap(1500);
-  await until(s, 'background fill of the edited frames (cacheLeft 0)', () => window.__studio.cacheLeft === 0, null, { cap: 60000 });
   const r = await p.evaluate(() => { const S = window.__studio, l = S.edits.at(-1), w = window.__w;
     return { ms: l.ms, shownMs: l.shownMs ?? null, kind: l.kind, label: l.label, exact: !!S.shownExact, f: S.shownF, reloaded: !window.__kit,
       playing: !!document.querySelector('[data-a="play"] path')?.getAttribute('d')?.startsWith('M7 4h3'), pxMs: w?.hit ? Math.round(w.hit - w.up) : null }; });
