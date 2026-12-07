@@ -316,7 +316,6 @@ const probeDraw = (f, s) => window.__probe?.draws.push({ f, s, e: performance.no
 function draw(f, fast = false) {
   if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
     if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; }
-    // playing and the kept frame is not decoded yet: keep the picture on screen (a live draw costs 40 ms and would drop more), ask for it and count the hold
     window.__studio.held = (window.__studio.held || 0) + 1; FC.near(f); return false; }
   if (!reel) return false;
   FC?.hide(); cacheDirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
@@ -650,13 +649,8 @@ requestAnimationFrame(() => setTimeout(async () => {
   await thumbsOpen;
   if (!S.playing && S.t === 0 && !S.touched) play();
   drawPics().then(() => { window.__studio.picsMs = Math.round(performance.now() - T0); });
-  requestIdleCallback(filler);
+  requestIdleCallback(cacher);
 }));
-// the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows
-// the frame a render has (play.js fill); never while the film plays or the playhead is dragged
-const filler = dl => { if (S.playing || S.dragging) { setTimeout(() => requestIdleCallback(filler), 400); return; }
-  if (reel.fill(Math.max(4, Math.min(12, dl.timeRemaining())))) { window.__studio.filledMs = Math.round(performance.now() - T0); if (!S.playing) draw(fNow()); drawPics(); requestIdleCallback(cacher); return; }
-  requestIdleCallback(filler); };
 // every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
 // the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds
 // edited frames are drawn again in the background (a straight pass; only the frames whose edit changed are kept again)
@@ -670,7 +664,10 @@ const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 
   const f = cacher.next ?? 0; window.__studio.cacheLeft = F1 + 1 - FC.count();
   if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; drawPics(); requestIdleCallback(proxier); return; }
   if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
-  if (!reel.has(f) || !reel.exact(f)) { window.__studio.cacheWhy = { f, has: reel.has(f), exact: reel.exact(f) }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
+  if (!reel.has(f)) { window.__studio.cacheWhy = { f, has: false }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
+  if (!reel.exact(f)) { if (cacher.tried === f) { window.__studio.cacheWhy = { f, has: true, exact: false }; cacher.tried = -1; setTimeout(() => requestIdleCallback(cacher), 500); return; }
+    cacher.tried = f; reel.prepare(f).then(() => setTimeout(() => requestIdleCallback(cacher), 0)); return; }
+  cacher.tried = -1;
   if (FC.shown === -1) FC.freeze(reel.stage.renderer.domElement, reel.captions.canvas);
   const t1 = performance.now(); reel.frame(f, { fast: false }); cacher.next = f + 1; if (!FC.complete || !FC.has(f)) FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
   // about a quarter of one core: after a frame that took d ms, wait 3 d (and nothing while the tab is hidden), so the studio stays light to use
@@ -689,11 +686,12 @@ const jpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
 async function drawPics() {
   if (drawPics.busy) { drawPics.again = true; return; } drawPics.busy = true;
   try { do { drawPics.again = false;
-    const a0 = actAt(fNow()), todo = PICS.filter(p => !p.exact && (!p.on || p.rough && reel.exact(p.f))).sort((x, y) => (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
+    const a0 = actAt(fNow()), todo = PICS.filter(p => !p.exact && (!p.on || p.rough)).sort((x, y) => (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
     for (const p of todo) {
       while (S.dragging) await sleep(500);
       await nextFrame();
       if (!reel.has(p.f) || !reel.has(fNow())) continue;
+      if (!S.playing && !reel.exact(p.f)) await reel.prepare(p.f);
       const ex = reel.exact(p.f), gl = reel.stage.renderer.domElement, cv = document.createElement('canvas'), x = cv.getContext('2d'), key = p.key;
       reel.frame(p.f, { fast: !ex });
       if (p.poster) { cv.width = gl.width; cv.height = gl.height; x.drawImage(gl, 0, 0); x.drawImage(reel.captions.canvas, 0, 0, cv.width, cv.height); }
