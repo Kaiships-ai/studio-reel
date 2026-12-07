@@ -36,7 +36,7 @@ export async function reread({ root, film, line, key = elevenKey(root), fetch })
       `[0:a]atrim=0:${a},asetpts=PTS-STARTPTS[h];[1:a]aresample=48000,atrim=${fit.n0}:${fit.n1},asetpts=PTS-STARTPTS,atempo=${fit.r}[m];[0:a]atrim=${b},asetpts=PTS-STARTPTS[t];[h][m][t]concat=n=3:v=0:a=1`, '-ac', '1', '-ar', '48000', out]);
     fs.copyFileSync(path.join(vo, 'vo.wav'), path.join(vo, 'vo.prev.wav')); fs.renameSync(out, path.join(vo, 'vo.wav'));
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-  markVoice(dir);   // a saved audio/mix.wav still has the old reading in it: Make mixes again
+  markVoice(dir);
   const next = words.map(w => w.line === line ? fit.rows[rows.indexOf(w)] : w);
   fs.writeFileSync(path.join(vo, 'words.json'), JSON.stringify(next, null, 0));
   const F = readJson(path.join(dir, 'film.json'));

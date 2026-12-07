@@ -1,5 +1,3 @@
-// The Sound tab's preview wavs, made once each in a folder. Two tabs asking for the same sound at once share the one pending
-// request, and the file is made under a name of its own then renamed, so a reader never gets a half-written wav.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 const pending = new Map();
 export function cachedSfx(dir, name, make) {

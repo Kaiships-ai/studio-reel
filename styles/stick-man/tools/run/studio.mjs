@@ -13,7 +13,7 @@
 //   GET  /api/watch?film=<f>                 server-sent events: a message each time that film's film.json is written
 //   GET  /api/history, POST /api/restore, POST|GET /api/check, POST /api/feedback, GET /api/lanes   see studiolive.mjs
 //   GET  /api/make?id=<id>                   that render's state, progress and, when done, the mp4 on this Mac
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import os from 'node:os';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import os from 'node:os';
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
 import { applyWorld } from '../../studio/world.js';

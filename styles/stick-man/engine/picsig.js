@@ -1,7 +1,6 @@
 // The key of a picture the studio keeps on the server (films/<name>/.studio/pics/<key>.jpg): `<sig>-<frame>`. The sig is a short
 // hash of what decides that frame's picture: the acts whose window (+- 16 f for a dissolve) holds it, as film.json has them (camera
-// edits, place, light, people, effects), the frame rate and the caption settings, and `build`: the code and film assets that draw it
-// (the studio server's /api/tag, tools/run/studio.mjs buildTag). A film edited in any of those, or drawn by other code, has another key, so
+// edits, place, light, people, effects), the frame rate and the caption settings. A film edited in any of those has another key, so
 // a picture drawn from the old one is never found. No browser API here: the poster script, the page and the unit test share it.
 const DISSOLVE = 16;
 const h53 = s => { let a = 0xdeadbeef, b = 0x41c6ce57;   // cyrb53, two 32-bit lanes kept as 53 bits

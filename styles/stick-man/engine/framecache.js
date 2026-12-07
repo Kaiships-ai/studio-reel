@@ -21,8 +21,6 @@ const WORLD = ['place', 'light', 'people', 'things', 'effects', 'beats', 'lightB
 // an edit changes an act's tabs in place: dropSig(act) makes its next edSig read them again (studio/people.js commit)
 export const dropSig = a => wsigs.delete(a);
 const wsig = a => { let s = wsigs.get(a); if (!s) { const j = JSON.stringify(WORLD.map(k => a[k] ?? 0)); let h = 5381; for (let i = 0; i < j.length; i++) h = (h * 33 ^ j.charCodeAt(i)) >>> 0; wsigs.set(a, s = h.toString(36)); } return s; };
-// what the captions say and when the words come are drawn into every frame too: a line read again (word times) and a caption being typed
-// (not saved yet, so not in fj) each change the signature, so a kept frame from before is never shown for them
 let wordTimes = 0, typed = 0;
 export const setWordTimes = rows => { let h = 5381; for (const w of rows || []) h = ((h * 33 ^ Math.round(w.t0 * 1000)) * 33 ^ Math.round(w.t1 * 1000)) >>> 0; wordTimes = h; };
 export const setTypedCaptions = c => { typed = c ? JSON.stringify(c) : 0; };

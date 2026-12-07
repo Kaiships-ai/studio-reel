@@ -261,7 +261,7 @@ const MOM = SB.map((s, i) => { const f0 = s.f0, f1 = i + 1 < SB.length ? SB[i + 
   return { f0, f1, t0: f0 / FPS, t1: f1 / FPS, t: s.title || s.see, r: roleOf(s.purpose), thumb: null }; });
 // the picture store (tools/run/studio.mjs /api/pic): frame 0 and one picture per moment, kept by key (engine/picsig.js). Asked for before
 // the engine exists: whatever the server has is in the cards at once (the engine draws the missing ones, drawPics below)
-const BUILD = (await (await fetch(`/api/tag?film=${encodeURIComponent(FILM)}`, { cache: 'no-cache' })).json()).tag;   // the code and assets that draw a picture: part of its key
+const BUILD = (await (await fetch(`/api/tag?film=${encodeURIComponent(FILM)}`, { cache: 'no-cache' })).json()).tag;
 const PICS = [{ f: 0, poster: true }, ...MOM.map((m, i) => ({ f: momentFrame(m.f0, m.f1), m: i }))].map(p => ({ ...p, key: picKey(FJ, p.f, BUILD), on: false, exact: false }));
 const picUrl = key => `/api/pic?film=${encodeURIComponent(FILM)}&key=${key}`;
 const setThumb = (i, url) => { const old = MOM[i].thumb; MOM[i].thumb = url;
@@ -587,7 +587,7 @@ async function capEdit(patch, label, from) {
   if ('size' in patch) { if (patch.size === 'M') delete C.size; else C.size = patch.size; }
   if ('place' in patch) { if (patch.place === 'center') delete C.place; else C.place = patch.place; }
   if (patch.text) { const T = { ...(C.text || {}) }; for (const [k, v] of Object.entries(patch.text)) { if (v == null || v === '') delete T[k]; else T[k] = v; } if (Object.keys(T).length) C.text = T; else delete C.text; }
-  setTypedCaptions(null); reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();   // FJ holds the text now: no typed-only signature
+  setTypedCaptions(null); reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow() });
   S.saving = true; S.toast = { label, path: 'acts[0].words.captions', ms: t('toast.ms', { ms: fmtMs(ms) }) }; if (!patch.text) render(); else { renderStage(); renderTL(); }
   try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); undoable(before, snapActs([0]), r.tag); }

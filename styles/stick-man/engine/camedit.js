@@ -61,9 +61,6 @@ export function applyEdits(direct, edit) {
   return rows;
 }
 
-// A new key splits the shot in two. What an edit does depends on the shot's own first row and length (size reads the first row, a move
-// measures its progress over the whole shot), so a copied edit would play another picture in both halves. The shot is therefore cut as
-// it plays: the edited rows are kept as the rows of both halves and the shot's edit is spent (picking again edits the halves).
 export function splitShot(A, f) {
   const direct = A.camera?.direct, s = direct && shotsOf(direct).find(x => f > x.f0 && f <= x.f1);
   if (!s) return null;
