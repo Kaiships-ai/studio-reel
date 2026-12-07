@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
 import { applyWorld } from '../../studio/world.js';
 import { splitShot } from '#engine/camedit.js';
+import { markSound } from './mixstale.mjs';
 import { keyLabel, cameraLabel, wordsLabel, peopleLabel, worldLabel } from './studiolabel.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -66,11 +67,13 @@ function writeWords({ film, size, place, text }) {
 // is the stored key itself (its pos / yaw / spine and the rest stay), only a new or changed key is the client's
 const subset = (a, b) => a && typeof a === 'object' ? b && typeof b === 'object' && Object.keys(a).every(k => subset(a[k], b[k])) : a === b;
 const keepKeys = (old, next) => Array.isArray(old) ? next.map(k => old.find(q => q.f === k.f && subset(k, q)) ?? k) : next;
+const readWords = film => { const f = path.join(ROOT, film, 'vo', 'words.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []; };
 function writePeople({ film, ops }) {
   const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), prev = snapActs(F, ops.map(o => o.act));
   for (const { act, path: P, value } of ops) {
     const A = F.acts[act]; if (!A) throw new Error(`no act ${act}`);
     if (!((P[0] === 'people' && ['cast', 'anim'].includes(P[1]) && P.length >= 3) || (P[0] === 'things' && P.length >= 2) || (P[0] === 'beats' && P.length === 1 && Array.isArray(value))) || P.some(x => typeof x !== 'string' || /^(__proto__|constructor|prototype)$/.test(x))) throw new Error(`path not allowed: ${P.join('.')}`);
+    if (P[0] === 'beats') markSound(path.join(ROOT, film), { beats: A.beats, words: readWords(film) }, { beats: value });
     let o = A; for (const k of P.slice(0, -1)) o = o[k] ??= {};
     if (value == null) delete o[P.at(-1)]; else o[P.at(-1)] = P[1] === 'anim' && Array.isArray(value) ? keepKeys(o[P.at(-1)], value) : value;
   }
