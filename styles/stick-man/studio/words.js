@@ -24,8 +24,8 @@ export function paneWords(S, c) {   // c: { t, WORDS, WJ, LINES, caps, wordAtT, 
 
 export function paneSound(S, c) {
   const x = c.SOUNDS[S.sel.i]; if (!x) return '';
-  return `<div class="gh" style="margin-top:14px">${c.t('snd.title')} <small>${c.fmt(x.t)}</small></div>
   const chip = (act, v, on, label, raw) => `<button class="ch ${on ? 'on' : ''}" data-a="${act}" data-v="${v}" ${raw ? 'data-raw' : ''}>${label}</button>`, under = (x.strength ?? 0.5) <= 0.4;
+  return `<div class="gh" style="margin-top:14px">${c.t('snd.title')} <small>${c.fmt(x.t)}</small></div>
   <div class="chips">${c.NAMES.map(n => chip('s-name', n, n === x.name, esc(c.tx('sound', n)), true)).join('')}</div>
   <div class="gh">${c.t('snd.putOn')}</div><div class="chips">${x.on ? chip('s-at', 'word', true, c.t('snd.onWord', { word: esc(x.on) }), true) : ''}${chip('s-at', 'cur', !x.on, c.t('snd.atFrame'))}</div>
   <div class="gh">${c.t('snd.volume')}</div><div class="chips">${chip('s-vol', 'under', under, c.t('snd.vol.under'))}${chip('s-vol', 'equal', !under, c.t('snd.vol.equal'))}</div>

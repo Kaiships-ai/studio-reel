@@ -270,13 +270,6 @@
   "people.edit.outfit": "Outfit: {v}",
   "people.edit.acting": "Acting: {v} at \"{word}\"",
   "people.edit.move": "Moved {v}",
-  "things.hint": "The props held in this place. Swap one for another kit prop, or hide it.",
-  "things.none": "No props in this place.",
-  "things.hide": "Hide",
-  "things.positionSoon": "Moving a prop on stage: coming soon.",
-  "things.edit.swap": "Prop: {v}",
-  "things.edit.hide": "Hid {v}"
-}
   "people.faceBull": "Face the bull",
   "people.faceCamera": "Face the camera",
   "people.hide": "Hide",
@@ -286,3 +279,10 @@
   "people.edit.face": "Turned to: {v}",
   "people.edit.hide": "Hidden: {v}",
   "people.edit.show": "Shown again: {v}",
+  "things.hint": "The props held in this place. Swap one for another kit prop, or hide it.",
+  "things.none": "No props in this place.",
+  "things.hide": "Hide",
+  "things.positionSoon": "Moving a prop on stage: coming soon.",
+  "things.edit.swap": "Prop: {v}",
+  "things.edit.hide": "Hid {v}"
+}

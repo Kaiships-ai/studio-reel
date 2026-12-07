@@ -397,16 +397,16 @@ function paneCamera() {
   <div class="gh">${t('cam.lens')} <small>${t('unit.mm', { n: NF0.format(lens) })}</small></div><input class="rng" type="range" min="14" max="85" value="${lens}" disabled title="${t('toast.soon')}">
   ${keep(t('cam.keepWhat'), t('cam.goalText', { last: ms != null ? t('cam.goalLast', { ms: fmtMs(ms).replace(/ ms$/, '') }) : '' }))}`;
 }
-  const fo = document.activeElement, kept = fo?.id === 'capIn' ? { v: fo.value, a: fo.selectionStart, b: fo.selectionEnd, w: fo.dataset.w } : null;
 function renderRight() {
+  const fo = document.activeElement, kept = fo?.id === 'capIn' ? { v: fo.value, a: fo.selectionStart, b: fo.selectionEnd, w: fo.dataset.w } : null;
   $('tabs').innerHTML = TABN.map(n => `<button class="tab ${S.tab === n ? 'on' : ''}" data-tab="${n}">${ic(n)}${t('tab.' + n)}</button>`).join('');
   const sl = selLabel();
   $('selbar').innerHTML = sl ? `<div class="selbar"><i></i><span>${t('sel.prefix')} ${sl}</span><button class="x" data-a="desel" title="${t('sel.clear')}">✕</button></div>` : `<div class="selbar none"><i></i>${t('sel.none')}</div>`;
   const who = S.sel?.k === 'person' ? S.sel.p : null;
   const wc = () => ({ t, tx, fmt, keep, WORDS, WJ, LINES, SOUNDS, NAMES: SOUND.NAMES, voiceMsg: S.voiceMsg, wordAtT, chunkOf, caps: capsOf() });
+  $('pane').innerHTML = S.sel?.k === 'sound' ? paneSound(S, wc()) : S.tab === 'Words' ? paneWords(S, wc()) : S.tab === 'Camera' ? paneCamera() : (S.tab === 'People' || S.tab === 'Things') ? PEOPLE.render(S, PCTX) : ['Light', 'Place', 'Effects'].includes(S.tab) ? paneWorld() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
   if (S.sel?.k === 'sound' && SOUNDS[S.sel.i]) SOUND.warm(SOUNDS[S.sel.i].name);
   const ci = kept && $('capIn'); if (ci && ci.dataset.w === kept.w) { ci.value = kept.v; ci.focus(); ci.setSelectionRange(kept.a, kept.b); }
-  $('pane').innerHTML = S.sel?.k === 'sound' ? paneSound(S, wc()) : S.tab === 'Words' ? paneWords(S, wc()) : S.tab === 'Camera' ? paneCamera() : (S.tab === 'People' || S.tab === 'Things') ? PEOPLE.render(S, PCTX) : ['Light', 'Place', 'Effects'].includes(S.tab) ? paneWorld() : `<p class="hint">${t('pane.soon', { tab: t('tab.' + S.tab) })}</p>${S.tab === 'People' && who ? `<div class="prow on" data-raw>${who}</div>` : ''}`;
 }
 // ---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page reloads, the frame cache drops the act's frames ----------
 let PL = { worlds: [], places: [] }; fetch('/api/places').then(r => r.json()).then(p => { PL = p; if (['Place'].includes(S.tab)) renderRight(); }).catch(() => { });
@@ -600,9 +600,9 @@ document.addEventListener('click', ev => {
 });
 // the playhead: press anywhere on the timeline (not on a key, a moment, a word or a sound) and drag
 document.addEventListener('pointerdown', ev => {
+  if (PEOPLE.dragStart(ev, S, PCTX)) return;
   const trk = ev.target.closest('#trk'); if (!trk || (S.view === 'loading' && !cold()) || ev.target.closest('.kd,.mo,.w,.snd')) return;
   ev.preventDefault(); const r = trk.getBoundingClientRect(), at = e => (e.clientX - r.left) / r.width * DUR;
-  if (PEOPLE.dragStart(ev, S, PCTX)) return;
   if (S.playing) pause();
   S.dragging = S.touched = true; seek(at(ev), true); proxyDraw();
   const mv = e => { seek(at(e), true); proxyDraw(); }, up = e => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); S.dragging = false; seek(at(e)); if (S.tab === 'Camera') renderRight(); };
