@@ -1023,9 +1023,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X)) : buildAct(defs[k], X)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); return A; };
   const place = (k, A) => { acts[k] = A; for (const B of acts) if (B && B !== A) B.placed(); return A; };
   const build = k => building[k] ||= (chain = chain.then(async () => place(k, await construct(k))));
-  // what disposeTree does not reach: a light's shadow map and a kit's environment map are render targets
   const disposeGpu = group => group.traverse(o => { if (o.isLight) { o.shadow?.map?.dispose(); o.dispose?.(); } o.userData?.env?.userData.rt?.dispose(); });
-  // replace(k): the new place built beside the old (the old stays on screen), then swapped in one step, the old let go of
   const replace = k => { const p = chain.then(async () => {
     const A = await construct(k), old = acts[k];
     place(k, A); building[k] = Promise.resolve(A);
