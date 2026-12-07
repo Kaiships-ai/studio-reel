@@ -3,7 +3,6 @@ export const sameFilm = (a, b) => canon(a) === canon(b);
 
 const TIMELINE_KEYS = ['name', 'fps', 'frames'];
 
-// What compose.mjs bakes into index.html. The server rewrites index.html when these change, and that write reloads the preview on its own.
 const indexInputs = f => ({ voice: f.voice?.asset ?? null, acts: (f.acts ?? []).map(a => TIMELINE_KEYS.map(k => a[k])) });
 
 export function diffFilm(prev, next) {

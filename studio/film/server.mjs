@@ -25,7 +25,6 @@ const WATCHED = /^(film\.json|index\.html|meta\.json|hyperframes\.json|compositi
 const inside = (base, f) => f === base || f.startsWith(base + sep);
 const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// The preview frame is sandboxed without allow-same-origin, so its requests carry Origin "null".
 export function corsHeaders(origin, ownOrigins) {
   if (!origin || (origin !== 'null' && !ownOrigins.includes(origin))) return {};
   return { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Range' };
@@ -124,7 +123,6 @@ function sendFile(req, res, file, cors) {
 }
 
 // HF's preview maps root-relative URLs under /api/projects/<id>/preview[/~token].
-// `raw` is the still-encoded pathname: decode first, then resolve, then require the file to stay inside the one static root its URL names.
 export function staticRoute(raw, id, filmDir) {
   let path;
   try { path = decodeURIComponent(raw); } catch { return { status: 400 }; }
