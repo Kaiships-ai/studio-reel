@@ -53,3 +53,19 @@ export function diffFilm(a, b) {
   });
   return out;
 }
+
+const STANDALONE_FX = new Set(['dust', 'smoke']);
+const isFire = (b, names) => b?.do === 'fire' && names.includes(b.who);
+export function fxOnlyNames(a, b, ds) {
+  const names = [];
+  for (const d of ds) {
+    if (d.node === 'beats') continue;
+    const m = /^fx:(.+)$/.exec(d.node); if (!m) return null;
+    const x = a.effects?.[m[1]], y = b.effects?.[m[1]];
+    if ([x, y].some(o => o && !STANDALONE_FX.has(o.kind))) return null;
+    names.push(m[1]);
+  }
+  if (!names.length) return null;
+  const rest = A => (A.beats || []).filter(o => !isFire(o, names));
+  return eq(rest(a), rest(b)) ? names : null;
+}

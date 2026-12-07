@@ -193,6 +193,7 @@ export function keyTracks(fps) {
   const tr = (who, key) => ((T[who] ||= {})[key] ||= { base: [], add: [] });
   return {
     T,
+    drop(who, key) { if (T[who]) delete T[who][key]; },
     add(b) {
       const who = b.who, at = b.at, cues = [];
       if (b.do === 'set') {

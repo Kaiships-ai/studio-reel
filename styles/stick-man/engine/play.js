@@ -29,7 +29,7 @@ import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
 import { loadFilm, toReels } from './filmjson.js';
-import { diffFilm } from './dirty.js';
+import { diffFilm, fxOnlyNames } from './dirty.js';
 import { projUV } from './camproj.js';
 import { rng, filmRng, withRandom, withRandomSync } from './rng.js';
 import { dressWords } from './figure/outfit.js';
@@ -950,9 +950,16 @@ async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
   const placed = () => { for (const h of Object.values(fxo)) h.placed?.(); };
   const exactFrom = f => { let a = null; for (const h of Object.values(fxo)) { const g = h.needs?.(f); if (g != null) a = a == null ? g : Math.min(a, g); } return a; };
   const dispose = () => { for (const h of Object.values(fxo)) h.dispose?.(); disposeTree(group); stage.scene.remove(group); };
+  const editFx = names => {
+    for (const n of names) { B.dropNode(n); KT.drop(n, 't0'); }
+    for (const n of names) if (R.make?.[n]) B.makeNode(n, R.make[n]);
+    for (const b of R.beats) if (b.do === 'fire' && names.includes(b.who)) KT.add({ ...b, at: frameOf(b) });
+    B.order = { make: Object.keys(R.make || {}), cast: Object.keys(R.cast) }; B.reorder();
+    return names.filter(n => B.nodes.get(n)?.leaky);
+  };
   const A = { name: R.name || R.set, R, base: B, dispose, grade: { ...(R.grade || {}) }, group, get background() { return B.background; }, get fog() { return B.fog; },
     relight: nd => { if (nd) for (const k of ['light', 'grade', 'haze']) { if (nd[k] === undefined) delete R[k]; else R[k] = nd[k]; } B.relight(R); A.grade = { ...(R.grade || {}) }; },
-    update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
+    editFx, update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
     impact: f => KT.at('screen', 'impact', f, 0) || 0, shotMix: f => DIR ? DIR.mixAt(f) : camera.mixAt(shots, f) };
   return A;
 }
@@ -1230,7 +1237,16 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
         snap(); out.info.push(k); continue;
       }
       if (!acts[k] || !on.has(k)) { defs[k] = nd[k]; kOf.set(nd[k], k); dropAct(k); snap(); out.dropped.push(k); continue; }
-      const B = acts[k].base, ids = ds.filter(d => /^(cast|thing|fx):/.test(d.node)).map(d => d.node.split(':')), figs = ids.filter(([t]) => t === 'cast').map(x => x[1]);
+      const B = acts[k].base;
+      if (!stale.has(k)) {
+        const names = fxOnlyNames(builtFrom[k], norm(FJn.acts[k]), ds);
+        if (names && !names.some(n => B.nodes.get(n)?.leaky)) {
+          patchDef(k, nd[k]);
+          if (!acts[k].editFx(names).length) { reseat(); snap(); out.nodes.push(...names.map(n => ({ act: k, node: `fx:${n}` }))); out.ms[k] = Math.round(performance.now() - t0); continue; }
+          for (const n of names) B.dropNode(n);
+        }
+      }
+      const ids = ds.filter(d => /^(cast|thing|fx):/.test(d.node)).map(d => d.node.split(':')), figs = ids.filter(([t]) => t === 'cast').map(x => x[1]);
       const fx = new Set([...ids.filter(([t]) => t !== 'cast').map(x => x[1]), ...[...B.nodes.keys()].filter(n => typeof B.fxo[n]?.needs === 'function')]);
       const whole = stale.has(k) || ds.some(d => d.node === 'act' || d.node === 'set') || [...fx].some(n => B.nodes.get(n)?.leaky);
       if (whole) {

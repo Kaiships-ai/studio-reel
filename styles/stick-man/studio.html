@@ -425,7 +425,7 @@ async function liveSync(acts) {
   const t0 = performance.now(); let r;
   try { r = await reel.sync(FJ, fNow()); } finally { if (!--nsync) { S.updating = false; renderStage(); } }
   if (r.reload) { location.reload(); return r; }
-  if (!r.superseded) { draw(fNow()); redrawKept(); picsAgain(); }
+  if (!r.superseded) { draw(fNow()); r.drawnAt = performance.now(); redrawKept(); picsAgain(); }
   r.ms = Math.round(performance.now() - t0); r.kind = r.built?.length ? 'swap' : r.nodes?.length ? 'nodes' : r.info?.length ? 'inplace' : 'none';
   return r;
 }
@@ -444,14 +444,14 @@ async function stepActs(snap, label) {
 }
 async function world(e, label) {
   const tA = performance.now(), acts = e.all && e.kind === 'light' ? FJ.acts.map((_, i) => i) : [e.act], before = snapActs(acts);
-  S.saving = true; S.toast = { label, path: `acts[${e.act}]`, ms: '' }; render();
+  S.saving = true; S.toast = { label, path: `acts[${e.act}]`, ms: '' }; setTimeout(() => S.saving && render());
   const post = () => fetch('/api/world', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...e }) }).then(r => r.json()).then(r => { if (r.error) throw new Error(r.error); return r; });
   let saved = null, wrote = false, rec = null;
   try {
     const m = e.kind === 'place' && e.place.id ? PL.places.find(x => x.id === e.place.id) : null;
     if (e.kind === 'place' && e.place.id && !m) { saved = post(); await saved; wrote = true; await adopt(acts); }
     else { WORLDTAB.applyWorld(FJ, m ? { ...e, place: { id: m.id, place: m.place } } : e); saved = post(); saved.then(() => { wrote = true; }, () => { }); }
-    const r = await liveSync(acts), ms = Math.round(performance.now() - tA); rec = { ms, label, at: fNow(), kind: r.kind, built: r.built, nodes: r.nodes, info: r.info, buildMs: r.ms };
+    const r = await liveSync(acts), ms = Math.round(performance.now() - tA); rec = { ms, label, at: fNow(), kind: r.kind, built: r.built, nodes: r.nodes, info: r.info, buildMs: r.ms, shownMs: r.drawnAt ? Math.round(r.drawnAt - tA) : null };
     window.__studio.edits.push(rec); S.toast = { label, path: `acts[${e.act}]`, ms: t('toast.ms', { ms: fmtMs(ms) }) }; renderStage();
     const w = await saved; rec.savedMs = Math.round(performance.now() - tA); undoable(before, snapActs(acts), w.tag);
     S.saving = false; render();
