@@ -1056,36 +1056,36 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   // fast (a live preview that drops frames while it plays): no preroll; the frame it stops on is drawn again without it
   let last = null, lastActs = [];
   // the exactness rule (one place): whether the state a frame draws from equals a straight play from the film's start. Two ways to
-  // hold: the fill has played the film straight past f (fillAt), or `chain`, the frames start..at played undrawn one after the
+  // hold: the fill has played the film straight past f (fillAt), or `run`, the frames start..at played undrawn one after the
   // other (prepare, or a drawn exact frame), began at or before the first frame of every act on screen at f (acts build fresh and
   // their state starts at their first drawn frame) and reaches the PREROLL frames before f. Any frame played out of that order
-  // (a fast draw, a jump, the fill) drops the chain.
-  let chain = null;
+  // (a fast draw, a jump, the fill) drops the run.
+  let run = null;
   const firstDrawn = new Map();
   const originOf = A => { if (!firstDrawn.has(A)) { let g = F0; while (g <= F1 && !X.drawn(A.R, g)) g++; firstDrawn.set(A, g); } return firstDrawn.get(A); };
   const onScreen = f => { const s = at(f); return [s.cur, s.prev].filter(Boolean); };
-  const chainReaches = f => !!chain && chain.at >= f - PREROLL - 1 && chain.at <= f && onScreen(f).every(A => chain.start <= originOf(A));
+  const chainReaches = f => !!run && run.at >= f - PREROLL - 1 && run.at <= f && onScreen(f).every(A => run.start <= originOf(A));
   const straight = f => fillAt > f || chainReaches(f);
-  const adv = g => { play1(g); if (chain && chain.at === g - 1) chain.at = g; else chain = null; };
+  const adv = g => { play1(g); if (run && run.at === g - 1) run.at = g; else run = null; };
   // one frame played with nothing drawn: what a straight play updates at g, in its order (a place not built yet is skipped)
   const play1 = g => { X.quick = false; const q = at(g); if (q.prev) { show(q.prev); q.prev.update(g); } if (q.cur) { show(q.cur); q.cur.update(g); } };
   // fill(ms): plays the film straight (undrawn) from where it stopped, for about ms, so every memory frame a later seek
   // needs is exact (the studio, in idle time); true when it reached the end. The next frame drawn plays its preroll first
   let fillAt = F0;
-  const fill = ms => { chain = null; const t = performance.now(); while (fillAt <= F1 && performance.now() - t < ms) { if (!has(fillAt)) return false; play1(fillAt++); } last = null; return fillAt > F1; };
+  const fill = ms => { run = null; const t = performance.now(); while (fillAt <= F1 && performance.now() - t < ms) { if (!has(fillAt)) return false; play1(fillAt++); } last = null; return fillAt > F1; };
   // prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free
   // between them, so a jump far from anything played costs no long task; false when a later prepare took over
   let prep = 0;
   // it plays undrawn from the first frame of the places on screen at f (not only from where a held cloth needs), so the state is a straight play's;
-  // the chain keeps what it played, so a later prepare (or a seek just after) goes on from there; another frame played in between drops the chain and it starts again
+  // the run keeps what it played, so a later prepare (or a seek just after) goes on from there; another frame played in between drops the run and it starts again
   const prepare = async f => {
     const id = ++prep, as = onScreen(f), from = Math.max(F0, Math.min(...as.map(A => Math.min(originOf(A), A.exactFrom(f) ?? Infinity))));
     if (!Number.isFinite(from)) return true;
     for (;;) {
-      if (!(chain && chain.start <= from && chain.at >= from - 1 && chain.at <= f - PREROLL - 1)) chain = { start: from, at: from - 1 };
-      while (chain && chain.at < f - PREROLL - 1) { const t = performance.now(); while (chain && chain.at < f - PREROLL - 1 && performance.now() - t < 8) adv(chain.at + 1);
+      if (!(run && run.start <= from && run.at >= from - 1 && run.at <= f - PREROLL - 1)) run = { start: from, at: from - 1 };
+      while (run && run.at < f - PREROLL - 1) { const t = performance.now(); while (run && run.at < f - PREROLL - 1 && performance.now() - t < 8) adv(run.at + 1);
         last = null; await new Promise(r => setTimeout(r)); if (id !== prep) return false; }
-      if (chain) return true;
+      if (run) return true;
     }
   };
   function frame(f, { fast = false } = {}) {
@@ -1093,14 +1093,14 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     for (const A of lastActs) if (A !== s.cur && A !== s.prev) A.settle(f);
     const seek = last == null || (f !== last + 1 && f !== last);
     if (seek && !fast && chainReaches(f)) {   // prepare played up to here: go on from it, the frames before f are not played twice
-      for (let g = chain.at + 1; g < f; g++) adv(g);
+      for (let g = run.at + 1; g < f; g++) adv(g);
     } else {
     if (seek && !fast) {   // an exact frame: an effect memory (a held cloth) not yet straight from its start plays from there first
       const from = Math.min(...[s.cur, s.prev].filter(Boolean).map(A => A.exactFrom(f) ?? Infinity));
       for (let g = Math.max(F0, from); g < f - PREROLL; g++) play1(g);
     }
     if (seek && (!fast || last == null)) for (let g = Math.max(F0, f - PREROLL); g < f; g++) play1(g);
-    if (seek) chain = null;
+    if (seek) run = null;
     }
     X.quick = fast;   // ctx.quick of the effects (buildAct): the drawn frame of a quick draw
     last = f; lastActs = [s.cur, s.prev].filter(Boolean);
@@ -1114,7 +1114,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
       ms += stage.render({ grade: s.cur.grade }); s.cur.ov.grabLoupe(stage.renderer.domElement); }
     show(s.cur); s.cur.update(f); ms += stage.render({ prev: s.prev ? 1 - wu : sm ? 1 - sm.u : 0, flash: s.cur.flash(f), grade: s.cur.grade, whip: wp || sw, impact: s.cur.impact(f), blur: wp || sw ? null : s.cur.blur(), t: f / fps });
     cap.draw(f); s.cur.ov.draw(capG, f);
-    chain = chain && (chain.at === f - 1 || chain.at === f) ? { start: chain.start, at: f } : null;   // the frame drawn is the next one of a chain, else the chain ends
+    run = run && (run.at === f - 1 || run.at === f) ? { start: run.start, at: f } : null;   // the frame drawn is the next one of a run, else the run ends
     return ms;
   }
   window.__motion = f => { const s = at(f), p = at(Math.max(F0, f - 1)); show(s.cur); const m = s.cur.motion(f); return { ...m, cut: !!s.prev || p.cur !== s.cur || !!p.prev || s.cur.flash(f) > 0.3 || m.shotCut }; };   // dissolves, act cuts, flash cuts, shot cuts

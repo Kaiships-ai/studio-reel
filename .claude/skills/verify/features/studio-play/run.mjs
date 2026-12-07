@@ -13,9 +13,9 @@ try {
   await p.mouse.click(box.x + 1, box.y); await p.waitForTimeout(500);   // back to 0
   const stop = await traceStart(ctx, p, path.join(out, 'play.trace.json'));
   await p.evaluate(w => { const P = window.__probe; P.want = w; P.mark = performance.now(); P.drift = []; performance.mark('play-start');
-    P.sampler = setInterval(() => { const c = window.__studio.clock(); if (c.heard != null && window.__studio.shownF != null) P.drift.push({ t: performance.now(), heard: c.heard, shownF: c.shownF }); }, 250); }, PLAY_GOLDEN);
+    window.__studio.tickHook = () => { const c = window.__studio.clock(); if (c.heard != null && c.shownF != null) P.drift.push({ t: performance.now(), heard: c.heard, shownF: c.shownF }); }; }, PLAY_GOLDEN);   // sampled in the studio's own tick, after its draw: the frame on screen against the audio clock it was chosen from
   await p.keyboard.press('Space'); await p.waitForTimeout(secs * 1000);
-  const R = await p.evaluate(() => { clearInterval(window.__probe.sampler); performance.mark('play-end'); const P = window.__probe, m0 = P.mark, draws = P.draws.filter(d => d.s > m0), fs_ = draws.map(d => d.f), f0 = fs_[0], f1 = fs_.at(-1), uniq = new Set(fs_).size;
+  const R = await p.evaluate(() => { window.__studio.tickHook = null; performance.mark('play-end'); const P = window.__probe, m0 = P.mark, draws = P.draws.filter(d => d.s > m0), fs_ = draws.map(d => d.f), f0 = fs_[0], f1 = fs_.at(-1), uniq = new Set(fs_).size;
     return { f0, f1, uniq, expected: f1 - f0 + 1, drawMs: draws.map(d => d.e - d.s), fastShare: draws.filter(d => d.fast).length / Math.max(1, draws.length), drift: P.drift, cacheComplete: window.__studio.cachedMs != null, ended: !document.querySelector('[data-a="play"] path')?.getAttribute('d')?.startsWith('M7 4h3') }; });
   await p.keyboard.press('Space').catch(() => { });
   const T = await stop(); await p.screenshot({ path: path.join(out, 'end.png') });
