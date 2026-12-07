@@ -51,3 +51,15 @@ test('a malformed URL gets 400 and the server keeps answering', async () => {
   assert.equal((await req('GET', '/%')).status, 400);
   assert.equal((await req('GET', '/api/lanes?film=' + film)).status, 200, 'still alive');
 });
+
+test('a request whose Host is not 127.0.0.1 / localhost:<port> is refused (DNS rebinding), files and GET APIs included', async () => {
+  for (const host of ['evil.example', `evil.example:${PORT}`, '127.0.0.1', `127.0.0.1:${PORT + 1}`]) {
+    for (const url of ['/.env', '/package.json', '/api/history?film=' + film, '/api/lanes?film=' + film, '/api/check?film=' + film, '/api/places']) {
+      const r = await req('GET', url, { headers: { host } });
+      assert.equal(r.status, 403, `${host} ${url}`);
+    }
+    assert.equal((await post('/api/feedback', { film, stage: 1, text: 'x' }, { host })).status, 403, `${host} POST`);
+  }
+  assert.equal((await req('GET', '/package.json', { headers: { host: `localhost:${PORT}` } })).status, 200);
+  assert.equal((await req('GET', '/package.json')).status, 200);
+});

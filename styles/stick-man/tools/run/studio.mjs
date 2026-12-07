@@ -110,6 +110,8 @@ function serveFile(req, res, u) {
 const server = http.createServer(async (req, res) => {
   try {
     const U = new URL(req.url, 'http://x'), u = decodeURIComponent(U.pathname);
+    // DNS rebinding: a page on another domain pointed at 127.0.0.1 is same-origin to the browser but sends its own Host; refuse every request (files and GET APIs too) not addressed to this server
+    if (!live.hostOk(req.headers.host, PORT)) return json(res, 403, { error: 'bad Host: the studio answers only 127.0.0.1 or localhost' });
     if (req.method === 'POST') {
       const o = req.headers.origin, mine = [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`];
       if (!/^application\/json\b/.test(req.headers['content-type'] || '') || (o !== undefined && !mine.includes(o))) return json(res, 403, { error: 'POST needs Content-Type: application/json from the studio page' });

@@ -6,6 +6,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawn } from 'node:child_process';
 export const STAGES = ['Script', 'Voice', 'Grey draft', 'People', 'Place + things', 'Light + effects', 'Camera', 'Check', 'Make the video'];
 export const inRoot = (root, f) => f === root || f.startsWith(root + path.sep);
+export const hostOk = (host, port) => host === `127.0.0.1:${port}` || host === `localhost:${port}`;
 export const filmOk = film => /^films\/(?!\.)[\w.-]+$/.test(film);
 const dir = (root, film) => { if (!filmOk(film)) throw new Error(`bad film ${film}`); return path.join(root, film); };
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
