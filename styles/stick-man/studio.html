@@ -533,9 +533,10 @@ async function play() {
   clock0 = performance.now(); t0 = S.t;
   if (actx && abuf) { actx.resume(); src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); a0 = actx.currentTime; src.start(a0, S.t); }
   const tick = () => { if (!S.playing) return; S.t = heard(); if (FC?.complete) FC.near(fNow());   // keeps AHEAD frames decoding
-    if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { if (draw(f, true)) window.__studio.playingMs ??= Math.round(performance.now() - T0); } window.__studio.tickHook?.(); tickUI(); raf = requestAnimationFrame(tick); };
+    if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { if (draw(f, true)) window.__studio.playingMs ??= Math.round(performance.now() - T0); } window.__studio.tickHook?.(S.t); tickUI(); raf = requestAnimationFrame(tick); };
   raf = requestAnimationFrame(tick);
 }
+window.__studio.engineOnly = () => FC?.hide();
 window.__studio.seek = (f, fast = false) => seek((f + 0.01) / FPS, fast); window.__studio.clock = () => ({ heard: S.playing ? heard() : null, shownF: shown, running: actx?.state });
 function pause() { S.playing = false; playId++; cancelAnimationFrame(raf); try { src?.stop(); } catch { } src = null; draw(fNow()); renderTools(); tickUI(); }
 function seek(t, fast = false) { if (S.checkRed) { S.checkRed = null; renderStage(); } S.t = Math.min(DUR - 1 / FPS, Math.max(0, t)); if (S.playing) { pause(); } drawSoon(fast); tickUI(); }
