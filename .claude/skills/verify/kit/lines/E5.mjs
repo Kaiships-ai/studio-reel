@@ -1,4 +1,5 @@
 import { press, edit, snap, check } from '../helpers.mjs';
+import fs from 'node:fs';
 import { outsideGlobs } from '../pure.mjs';
 
 const cx = b => (b[0] + b[2]) / 2;
@@ -12,6 +13,7 @@ async function drag(s) {
   const before = one(await snap(s, 'here', { who: ['you'] }));
   await press(s, { a: 'p-drag' });
   const r = await edit(s, { person: 'you', at: 0.4 }, { expect: '.pbox', drag: { by: [DRAG, 0], steps: 8 } });
+  check(s, { name: 'press: top element under the finger, and where pointerdown landed', measured: { top: s.state.last.top, downTarget: s.state.last.downTarget, at: [s.state.last.x, s.state.last.y] }, bar: '.pbox or a child', source: 'tester choice', ok: s.state.last.hit });
   const a = r.bones.you, b = before.you, cam = before.cam;
   const dep = Math.hypot(cam.pos[0] - b.pos[0], cam.pos[1] - b.pos[1]), ppm = 960 / (2 * dep * Math.tan(cam.fov * Math.PI / 360));
   const head = cx(a.head) - cx(b.head), feetL = (a.feet.L[0] - b.feet.L[0]) * ppm, feetR = (a.feet.R[0] - b.feet.R[0]) * ppm, bar = `${DRAG} px +-${TOL}`, within = x => Math.abs(x - DRAG) <= TOL;
@@ -23,8 +25,12 @@ async function drag(s) {
 }
 async function face(s, to) {
   const r = await edit(s, { a: 'p-face', v: to });
-  const b = r.bones, bullKey = Object.keys(b).find(k => /bull/i.test(k)), tgt = to === 'bull' ? b[bullKey]?.pos : b.cam.pos;
-  const want = tgt ? Math.atan2(tgt[0] - b.you.pos[0], tgt[1] - b.you.pos[1]) * 180 / Math.PI : null;
+  const b = r.bones;
+  // the bull is not in the engine's actor list: its position is the herobull key of the act under the playhead in film.json (the studio's own rule: last key at or before f, else [4, 4.94])
+  const film = JSON.parse(s.pristine.toString()), act = film.acts.find(x => x.frames[0] <= r.f && r.f <= x.frames[1]);
+  const ks = Object.values(act.people?.make || {}).find(m => m.kind === 'herobull')?.keys, bullPos = ks?.length ? (ks.findLast(k => k.f <= r.f) || ks[0]).p : [4, 4.94];
+  const tgt = to === 'bull' ? bullPos : b.cam.pos;
+  const want = Math.atan2(tgt[0] - b.you.pos[0], -(tgt[1] - b.you.pos[1])) * 180 / Math.PI;   // yaw 0 = looking toward -y (the camera side), as the studio's yawTo
   const err = want == null ? null : Math.round(yawErr(b.you.yaw, want) * 10) / 10;
   check(s, { name: `faces the ${to}`, measured: { yaw: b.you.yaw, want, err }, bar: '<= 1 degree', source: 'tester choice', ok: err != null && err <= 1 });
   const out = outsideGlobs(r.film, FACE_ONLY);
