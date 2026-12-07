@@ -39,7 +39,6 @@ export function parseRange(header, size) {
   return { start, end };
 }
 
-// film.json is drawn by the live path (live.js), never by an iframe reload: an undo or a restore writes it with no receipt, and HF would reload the frame under the panels.
 export const reloadsPreview = (path, affects) => path !== 'film.json' && affects;
 
 function projectWatcher(dir) {
