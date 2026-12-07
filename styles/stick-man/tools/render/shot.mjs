@@ -105,7 +105,9 @@ async function openPage(first) {
   await q.goto(url); await q.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
   return q;
 }
-const p = await openPage(true), extraPages = [];
+const early = A.mp4 && REEL ? Math.max(1, Math.min(Number(A.workers || 1), frames.length || 1)) : 1;
+const extra = Array.from({ length: early - 1 }, () => openPage(false));
+const p = await openPage(true), extraPages = await Promise.all(extra);
 step('build');
 if (A.frames === 'all') { const [a, b] = await p.evaluate(() => window.__F); frames = Array.from({ length: b - a + 1 }, (_, i) => a + i); }
 const shot = file => p.screenshot(/\.png$/i.test(file) ? { path: file } : { path: file, type: 'jpeg', quality: 92 });
