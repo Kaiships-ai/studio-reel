@@ -8,8 +8,8 @@ import { resolve } from 'node:path';
 const COVERED = /^(kit\/|core\/(job|preset)\.mjs$|core\/render\/|core\/tts\/|core\/audio\/)/;
 const FEATURE = /^\.claude\/skills\/verify\/features\/(?!README\.md$).+\.md$/;
 
-// the studio (the page and its engine) is proved by the studio-* feature folders: a change to it changes one of them
-const STUDIO = /^styles\/stick-man\/(studio\.html$|engine\/)/;
+// the studio (the page, its engine and its tab modules) is proved by the studio-* feature folders: a change to it changes one of them
+const STUDIO = /^styles\/stick-man\/(studio\.html$|engine\/|studio\/)/;
 const STUDIO_FEATURE = /^\.claude\/skills\/verify\/features\/studio-[\w-]+\/.+/;
 
 export function uncovered(paths) {
