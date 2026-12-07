@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Put main | this PR pictures where a PR body can show them: commit them to the orphan branch `pr-media` and print the markdown
 // table `| main | this PR |` of their raw.githubusercontent.com URLs, for the "## Live evidence" section (tools/run/prbody.mjs).
-//   node tools/run/prmedia.mjs [--dry-run] [--remote origin] [--repo owner/name] <main.png> <pr.png> [<main2.png> <pr2.png> ...]
+//   node tools/run/prmedia.mjs [--dry-run] [--remote origin] [--repo owner/name] <main.png> <pr.png> [more pairs]
 // The commit is built with git plumbing on a temporary index, so the current checkout, index and branch are never touched. The
 // same pictures give the same paths, so a rerun adds nothing. --dry-run builds the commit and prints the table without pushing.
 import { execFileSync } from 'node:child_process';

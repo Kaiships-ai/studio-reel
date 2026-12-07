@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // test/tier.mjs: the unit tests in two tiers. A file whose first lines hold `// tier: heavy` is heavy (`// tier: heavy (~390 s)`
 // when it also says its seconds); every other test/unit/*.test.mjs is fast. Every run runs every file of its tier.
-//   node test/tier.mjs fast [--report FILE]                       every fast file, timed (a PR, the merge queue, pre-push)
+//   node test/tier.mjs fast [--report FILE]                       every fast file, timed (every PR, the merge queue)
 //   node test/tier.mjs heavy --shard k/n [--report FILE] [--dry-run]   this leg's share of every heavy file (the merge queue)
 //   gh run view <id> --log | node test/tier.mjs times             write each heavy file's seconds from that run's legs into its marker
 // --report writes {tier, leg, failed: [{file, test, code}], slowest, wall} as JSON, which the gate job turns into one PR comment.
