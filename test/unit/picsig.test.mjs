@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { picKey, momentFrame } from '../../styles/stick-man/engine/picsig.js';
+import { picKey, roughKey, momentFrame } from '../../styles/stick-man/engine/picsig.js';
 
 const film = () => ({ acts: [{ frames: [0, 99], fps: 30, camera: { direct: [{ why: 'a' }] }, place: { id: 'bar' } }, { frames: [100, 199], camera: {}, place: { id: 'street' } }] });
 
@@ -29,4 +29,10 @@ test('a moment picture is a second in, or the middle of a short moment', () => {
   assert.equal(momentFrame(0, 300), 60);
   assert.equal(momentFrame(100, 120), 110);
   assert.equal(momentFrame(100, 101), 100);
+});
+
+test('a rough picture has its own key, still shaped <sig>-<frame>, never equal to the exact one', () => {
+  const k = picKey(film(), 40);
+  assert.notEqual(roughKey(k), k);
+  assert.match(roughKey(k), /^[0-9a-z]{3,16}-40$/);
 });

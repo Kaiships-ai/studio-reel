@@ -9,5 +9,7 @@ const h53 = s => { let a = 0xdeadbeef, b = 0x41c6ce57;   // cyrb53, two 32-bit l
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
 export const picSig = (fj, f) => h53(JSON.stringify([fj.acts.map((a, i) => a.frames[0] - DISSOLVE <= f && f <= a.frames[1] + DISSOLVE ? [i, a] : 0), fj.acts[0]?.fps || 30, fj.acts[0]?.words?.captions || 0]));
 export const picKey = (fj, f) => `${picSig(fj, f)}-${f}`;
+// a picture drawn before the fill passed its frame (not exact; it does not show at card size) is kept under this key, and replaced under its own
+export const roughKey = key => key.replace('-', 'x-');
 // the frame a moment's picture shows: a second into the moment, or its middle when it is shorter
 export const momentFrame = (f0, f1) => Math.min(f1 - 1, f0 + Math.min(60, Math.floor((f1 - f0) / 2)));

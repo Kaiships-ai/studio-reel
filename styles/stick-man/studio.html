@@ -217,7 +217,7 @@ svg{display:block}
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache } from './engine/framecache.js';
-import { picKey, momentFrame } from './engine/picsig.js';
+import { picKey, roughKey, momentFrame } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
 import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
@@ -262,7 +262,9 @@ const setThumb = (i, url) => { MOM[i].thumb = url;
   const mo = document.querySelector(`.mo[data-m="${i}"]`); if (mo) { mo.style.background = ''; mo.style.backgroundImage = `url(${url})`; } };
 const thumbsOpen = Promise.all(PICS.map(async p => { try {
   if (p.poster) { p.on = window.__poster?.from === 'server'; return; }
-  const r = await fetch(picUrl(p.key)); if (!r.ok) return; p.on = p.exact = true; setThumb(p.m, URL.createObjectURL(await r.blob()));
+  let r = await fetch(picUrl(p.key)); p.on = true; p.exact = r.ok;   // an exact one is final; a rough one (drawn before the fill) is shown and drawn again after it
+  if (!r.ok) { r = await fetch(picUrl(roughKey(p.key))); if (!r.ok) { p.on = false; return; } p.rough = true; }
+  setThumb(p.m, URL.createObjectURL(await r.blob()));
 } catch { } }));
 const ACTS = FJ.acts.map(a => a.frames);
 const actAt = f => Math.max(0, ACTS.findIndex(([a, b]) => f >= a && f <= b));
@@ -631,8 +633,9 @@ render(); if (!FC?.has(0)) { draw(0); keepPoster(); } else draw(fNow());
 requestAnimationFrame(() => setTimeout(async () => {
   if (!abuf) await loadAudio(); window.__studio.audioMs ??= Math.round(performance.now() - T0);
   await reel.buildAll(fNow()); window.__studio.builtMs = Math.round(performance.now() - T0);
-  await thumbsOpen; await drawPics(true); window.__studio.picsMs = Math.round(performance.now() - T0);
+  await thumbsOpen;
   if (!S.playing && S.t === 0 && !S.touched) play();
+  drawPics().then(() => { window.__studio.picsMs = Math.round(performance.now() - T0); });
   requestIdleCallback(filler);
 }));
 // the film played straight (undrawn) in idle time, once: every held cloth's state is then the render's, so any jump shows
@@ -658,36 +661,38 @@ const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 
   const t1 = performance.now(); reel.frame(f, { fast: false }); cacher.next = f + 1; if (!FC.complete || !FC.has(f)) FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
   // about a quarter of one core: after a frame that took d ms, wait 3 d (and nothing while the tab is hidden), so the studio stays light to use
   setTimeout(() => requestIdleCallback(cacher), 3 * (performance.now() - t1)); };
-// the pictures the server does not have yet, drawn by the engine as soon as the acts are built (not waiting for an idle: autoplay never
-// gives one), the playhead's act first, one at a time with the page free between. Each is exactly what the canvas shows at that frame:
-// the moment pictures without captions, the frame-0 still with them. One is sent to the server only when the frame was drawn exact
-// (reel.exact); an inexact one is shown now and drawn again once the fill has run. Not while the playhead is dragged or, unless first, the film plays.
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const putPic = (p, blob) => fetch(picUrl(p.key), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).then(r => { if (r.ok) p.on = true; }, () => { });
+// the pictures the server does not have yet (or only has rough), drawn after autoplay has started: one per animation frame, the playhead's act
+// first, each a quick draw (no preroll) while the film plays, so the time to playable does not grow. Each is exactly what the canvas shows
+// at that frame: the moment pictures without captions, the frame-0 still with them. A picture drawn before the fill has passed its frame
+// (reel.exact false) is rough: at 46x82 px it does not show, it is shown and sent to the server under roughKey; once the fill has run it is
+// drawn again exact and sent under its own key. Not while the playhead is dragged.
+const sleep = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+const putPic = (p, key, blob) => fetch(picUrl(key), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).then(r => { if (r.ok) p.on = true; }, () => { });
 const jpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
-async function drawPics(first) {
+async function drawPics() {
   if (drawPics.busy) { drawPics.again = true; return; } drawPics.busy = true;
   try { do { drawPics.again = false;
-    const a0 = actAt(fNow()), todo = PICS.filter(p => !p.on && !p.exact).sort((x, y) => (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
+    const a0 = actAt(fNow()), todo = PICS.filter(p => !p.exact && (!p.on || p.rough && reel.exact(p.f))).sort((x, y) => (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
     for (const p of todo) {
-      while (S.dragging || (S.playing && !first)) await sleep(500);
+      while (S.dragging) await sleep(500);
+      await nextFrame();
       if (!reel.has(p.f) || !reel.has(fNow())) continue;
       const ex = reel.exact(p.f), gl = reel.stage.renderer.domElement, cv = document.createElement('canvas'), x = cv.getContext('2d'), key = p.key;
-      reel.frame(p.f);
+      reel.frame(p.f, { fast: !ex });
       if (p.poster) { cv.width = gl.width; cv.height = gl.height; x.drawImage(gl, 0, 0); x.drawImage(reel.captions.canvas, 0, 0, cv.width, cv.height); }
       else { cv.width = 92; cv.height = 164; x.drawImage(gl, 0, 0, 92, 164); }
+      if (S.playing) reel.frame(fNow(), { fast: true });   // the playhead's frame is back on the canvas before it paints
       const blob = await jpeg(cv, p.poster ? 0.88 : 0.8);
       if (key !== p.key) continue;   // the film was edited meanwhile: this one is drawn again from its new key
       if (!p.poster) setThumb(p.m, URL.createObjectURL(blob));
-      if (ex) { p.exact = true; await putPic(p, blob); }
-      await sleep(0);
+      if (ex) { p.exact = true; p.rough = false; await putPic(p, key, blob); } else { p.rough = true; await putPic(p, roughKey(key), blob); }
     }
-    if (FC && !FC.complete) cacheDirty = true; draw(fNow());
+    if (!S.playing) { if (FC && !FC.complete) cacheDirty = true; draw(fNow()); }
   } while (drawPics.again); } finally { drawPics.busy = false; }
 }
 // a camera, place, light or people edit changes the keys of the frames near it: those pictures are drawn again (the new key, a new file)
 const picsAgain = () => { clearTimeout(picsAgain.t); picsAgain.t = setTimeout(() => { let n = 0;
-  for (const p of PICS) { const k = picKey(FJ, p.f); if (k !== p.key) { p.key = k; p.on = p.exact = false; n++; } }
+  for (const p of PICS) { const k = picKey(FJ, p.f); if (k !== p.key) { p.key = k; p.on = p.exact = p.rough = false; n++; } }
   if (n) drawPics(); }, 400); };
 </script>
 </body></html>
