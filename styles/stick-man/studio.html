@@ -217,7 +217,7 @@ svg{display:block}
 // film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
-import { frameCacheKey, openFrameCache, dropSig } from './engine/framecache.js';
+import { frameCacheKey, openFrameCache, dropSig, setWordTimes } from './engine/framecache.js';
 import { picKey, roughKey, momentFrame, restamp, picPlan } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
 import { diffExternal } from './studio/external.js';
@@ -628,7 +628,7 @@ function swapWords(rows, voiceRows) {
   const put = (arr, next) => arr.splice(0, arr.length, ...next);
   put(WJ, rows); put(WORDS, rows.map(w => [w.word, w.t0, w.t1, lineNo(w.line)])); LINES.length = 0;
   for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
-  const voice = voiceRows || rows; if (voiceRows && FJ.voice?.words) put(FJ.voice.words, voiceRows);
+  const voice = voiceRows || rows; setWordTimes(voice); if (voiceRows && FJ.voice?.words) put(FJ.voice.words, voiceRows);
   if (reel.words !== FJ.voice?.words) put(reel.words, voice);
   for (const x of SOUNDS) x.t = SOUND.soundT(x.beat, WORDS, FPS, lineNo);
   reel.captions.set(capsOf());
