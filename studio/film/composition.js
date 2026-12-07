@@ -5,7 +5,7 @@ export function mount({ film, name, fps, last }) {
   const out = document.getElementById('out'), ctx = out.getContext('2d', { alpha: false });
   const S = window.__film = { fps, want: 0, drawn: -1, bootMs: null, error: null, t0: performance.now() };
   let reel = null, fj = null, built = null;
-  const allBuilt = () => (built ||= reel.buildAll(S.want));   // every act, as the studio's open does: a later act can register a hand kind an earlier act poses
+  const allBuilt = () => (built ||= reel.buildAll(S.want));
   const ready = (async () => {
     fj = await loadFilm(name);
     const { boot } = await import('/styles/stick-man/engine/play.js');
