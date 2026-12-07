@@ -31,8 +31,11 @@ export async function applyFilmChange({ reel, film, next, redraw }) {
   const before = d.rebuild.map(i => structuredClone(film.acts[i]));
   try {
     for (const i of d.rebuild) patchInPlace(film.acts[i], next.acts[i]);
+    const t0 = performance.now();
     await reel.rebuild(d.rebuild, null);
+    const t1 = performance.now();
     await redraw();
+    d.rebuildMs = Math.round(t1 - t0); d.redrawMs = Math.round(performance.now() - t1);
   } catch (e) {
     d.rebuild.forEach((i, n) => patchInPlace(film.acts[i], before[n]));
     throw e;

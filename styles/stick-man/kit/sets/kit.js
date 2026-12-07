@@ -83,6 +83,8 @@ export function envMap(renderer, { top = [0.55, 0.62, 0.75], mid = [0.75, 0.72, 
     const d = B(...q.dir).normalize(); m.position.copy(d).multiplyScalar(8); m.lookAt(0, 0, 0); sc.add(m);
   }
   const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(sc, 0.03); pm.dispose();
+  sc.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+  rt.texture.userData.rt = rt;   // whoever lets the map go disposes its target too (engine/play.js disposeGpu)
   return rt.texture;
 }
 
@@ -90,7 +92,7 @@ export function envMap(renderer, { top = [0.55, 0.62, 0.75], mid = [0.75, 0.72, 
 export function createKit(stage, { env = {}, envK = 1.0 } = {}) {
   if (!rectInit) { RectAreaLightUniformsLib.init(); rectInit = true; }
   const root = new THREE.Group(); root.userData.noInk = true; stage.scene.add(root);
-  const ENV = envMap(stage.renderer, env);
+  const ENV = envMap(stage.renderer, env); root.userData.env = ENV;
   const props = {};
   const mats = {};
   const K = {

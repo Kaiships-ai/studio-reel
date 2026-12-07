@@ -4,6 +4,7 @@ import { loadFilm, watchFilm } from './live.js';
 export function mount({ film, name, fps, last }) {
   const out = document.getElementById('out'), ctx = out.getContext('2d', { alpha: false });
   const S = window.__film = { fps, want: 0, drawn: -1, bootMs: null, error: null, t0: performance.now() };
+  S.gpu = () => { const m = reel?.stage.renderer.info.memory; return { textures: m?.textures ?? 0, geometries: m?.geometries ?? 0 }; };
   let reel = null, fj = null, built = null;
   const allBuilt = () => (built ||= reel.buildAll(S.want));
   const ready = (async () => {
@@ -33,8 +34,11 @@ export function mount({ film, name, fps, last }) {
     reel.frame(f); blit();
     S.drawn = f;
   }
+  const tellFrame = () => window.parent?.postMessage({ type: 'film-frame', name, f: S.want }, '*');
+  window.addEventListener('message', e => { if (e.data?.type === 'film-where') tellFrame(); });
   window.addEventListener('hf-seek', e => {
     S.want = Math.max(0, Math.min(last, Math.floor(e.detail.time * fps + 1e-6)));
+    tellFrame();
     e.detail.waitUntil?.(show(S.want));
   });
   window.__hf = window.__hf || {};

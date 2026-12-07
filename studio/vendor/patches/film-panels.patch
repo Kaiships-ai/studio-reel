@@ -1,6 +1,6 @@
 diff --color -ruN a/src/App.tsx b/src/App.tsx
---- a/src/App.tsx	2026-12-08 02:30:18
-+++ b/src/App.tsx	2026-12-08 02:30:19
+--- a/src/App.tsx	2026-12-08 05:57:06
++++ b/src/App.tsx	2026-12-08 05:57:07
 @@ -62,6 +62,7 @@
  import { readStudioUrlStateFromWindow, resolveMasterCompositionPath } from "./utils/studioUrlState";
  import { useActiveComposition } from "./hooks/useActiveComposition";
@@ -51,8 +51,8 @@ diff --color -ruN a/src/App.tsx b/src/App.tsx
                    renderClipContent={renderClipContent}
                    handleTimelineElementDelete={timelineEditing.handleTimelineElementDelete}
 diff --color -ruN a/src/components/dock/dockLayout.ts b/src/components/dock/dockLayout.ts
---- a/src/components/dock/dockLayout.ts	2026-12-08 02:30:19
-+++ b/src/components/dock/dockLayout.ts	2026-12-08 02:30:25
+--- a/src/components/dock/dockLayout.ts	2026-12-08 05:57:07
++++ b/src/components/dock/dockLayout.ts	2026-12-08 05:57:07
 @@ -1,4 +1,5 @@
  import type { Direction, DockviewApi } from "dockview-react";
 +import { panels as filmPanels } from "../../extraPanels/filmPanels";
@@ -96,8 +96,8 @@ diff --color -ruN a/src/components/dock/dockLayout.ts b/src/components/dock/dock
    api.getPanel("timeline")?.group.api.setSize({ height: DEFAULT_TIMELINE_H });
  }
 diff --color -ruN a/src/components/dock/panelRegistry.ts b/src/components/dock/panelRegistry.ts
---- a/src/components/dock/panelRegistry.ts	2026-12-08 02:30:19
-+++ b/src/components/dock/panelRegistry.ts	2026-12-08 02:30:25
+--- a/src/components/dock/panelRegistry.ts	2026-12-08 05:57:07
++++ b/src/components/dock/panelRegistry.ts	2026-12-08 05:57:07
 @@ -1,6 +1,7 @@
  import type { Direction } from "dockview-react";
 +import { panels as filmPanels } from "../../extraPanels/filmPanels";
@@ -144,7 +144,7 @@ diff --color -ruN a/src/components/dock/panelRegistry.ts b/src/components/dock/p
    return typeof value === "string" && (PANEL_IDS as readonly string[]).includes(value);
 diff --color -ruN a/src/extraPanels/filmPanels.ts b/src/extraPanels/filmPanels.ts
 --- a/src/extraPanels/filmPanels.ts	1970-01-01 08:00:00
-+++ b/src/extraPanels/filmPanels.ts	2026-12-08 02:30:25
++++ b/src/extraPanels/filmPanels.ts	2026-12-08 05:57:07
 @@ -0,0 +1,23 @@
 +// Our film panels, loaded at RUNTIME from the film server (studio/film/panels/index.js): a panel edit needs no rebuild.
 +// Top-level await: the dock's panel ids must be known before the registry module finishes loading.
@@ -171,7 +171,7 @@ diff --color -ruN a/src/extraPanels/filmPanels.ts b/src/extraPanels/filmPanels.t
 +export const panels: readonly FilmPanel[] = await load();
 diff --color -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
 --- a/src/extraPanels/host.tsx	1970-01-01 08:00:00
-+++ b/src/extraPanels/host.tsx	2026-12-08 02:30:41
++++ b/src/extraPanels/host.tsx	2026-12-08 05:57:07
 @@ -0,0 +1,64 @@
 +// Our film panels in HF's dock. Panels are loaded at runtime (filmPanels.ts); this file is the only seam.
 +import { useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -239,8 +239,8 @@ diff --color -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
 +}
 diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.ts
 --- a/src/extraPanels/previewApi.ts	1970-01-01 08:00:00
-+++ b/src/extraPanels/previewApi.ts	2026-12-08 02:30:44
-@@ -0,0 +1,116 @@
++++ b/src/extraPanels/previewApi.ts	2026-12-08 05:57:14
+@@ -0,0 +1,146 @@
 +// The preview half of the film host: playhead, selection and pointer, all through HF's own stores.
 +import { liveTime, usePlayerStore } from "../player";
 +import { usePreviewIframeStore } from "../player/store/previewIframeStore";
@@ -339,15 +339,45 @@ diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.t
 +  };
 +}
 +
++// The frame the preview drew. HF's player store does not follow a seek of the player element, so the film
++// composition says which frame it shows (`film-frame`, from its own iframe); HF's store is the fallback before the first message.
++let told: { from: Window; f: number } | null = null;
++const frameSubs = new Set<(f: number) => void>();
++if (typeof window !== "undefined") {
++  window.addEventListener("message", (e) => {
++    const d = e.data as { type?: string; f?: unknown } | null;
++    if (d?.type !== "film-frame" || typeof d.f !== "number") return;
++    const from = previewWindow();
++    if (!from || e.source !== from) return;
++    const changed = told?.from !== from || told.f !== d.f;
++    told = { from, f: d.f };
++    if (changed) for (const cb of frameSubs) cb(d.f);
++  });
++}
++function frameNow(): number {
++  const w = previewWindow();
++  if (w && told?.from === w) return told.f;
++  w?.postMessage({ type: "film-where" }, "*");
++  return frameOf(liveTime.latest(), fpsNow());
++}
++
 +export const previewApi = {
-+  frame: () => frameOf(liveTime.latest(), fpsNow()),
++  frame: frameNow,
 +  seek: (frame: number) => usePlayerStore.getState().requestSeek(Math.max(0, frame) / fpsNow()),
 +  onFrame(cb: (frame: number) => void) {
-+    let last = previewApi.frame();
-+    return liveTime.subscribe((t) => {
-+      const f = frameOf(t, fpsNow());
++    let last = frameNow();
++    const emit = (f: number) => {
 +      if (f !== last) cb((last = f));
++    };
++    frameSubs.add(emit);
++    const off = liveTime.subscribe((t) => {
++      const w = previewWindow();
++      if (!w || told?.from !== w) emit(frameOf(t, fpsNow()));
 +    });
++    return () => {
++      frameSubs.delete(emit);
++      off();
++    };
 +  },
 +  selection,
 +  onSelect: (cb: (s: FilmSelection | null) => void) =>

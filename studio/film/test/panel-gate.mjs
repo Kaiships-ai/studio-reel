@@ -14,6 +14,7 @@ const filmJson = join(copy, 'film.json'), power = () => JSON.parse(readFileSync(
 
 const TEST_PANEL = `export const panels = [{ id: 'gate', title: 'Gate', mount(el, host) {
   el.innerHTML = '<input id="g-power" type="number" step="0.1"><button id="g-set">set</button><button id="g-bump">bump</button><button id="g-seek">seek</button>';
+  window.__gateHost = host;
   const q = s => el.querySelector(s);
   const load = async () => { q('#g-power').value = JSON.parse(await host.readFile('film.json')).acts[0].light.light.power; };
   const set = fn => host.edit('Gate: light power', { 'film.json': before => { const f = JSON.parse(before); f.acts[0].light.light.power = fn(f.acts[0].light.light.power); return JSON.stringify(f); } }).then(load);
@@ -56,6 +57,15 @@ try {
   const film = () => Promise.all(pg.frames().map(f => f.evaluate(() => window.__film && { want: window.__film.want, drawn: window.__film.drawn, error: window.__film.error }).catch(() => null))).then(r => r.find(Boolean));
   let st = null; for (let i = 0; i < 300; i++) { st = await film(); if (st?.drawn === 300) break; await pg.waitForTimeout(100); }
   check('frame 300 is drawn (act 1 poses a hand kind that act 2 registers)', st?.drawn === 300 && !st.error, st);
+  const fpsOf = await Promise.all(pg.frames().map(f => f.evaluate(() => window.__film?.fps).catch(() => undefined))).then(r => r.find(Boolean) ?? 30);
+  const t900 = await pg.evaluate(async fps => { const find = r => r.querySelector('hyperframes-player') || [...r.querySelectorAll('*')].map(e => e.shadowRoot && find(e.shadowRoot)).find(Boolean);
+    const player = find(document); player.seek(900 / fps); const t0 = performance.now();
+    while (performance.now() - t0 < 500) { if (window.__gateHost.frame() === 900) return Math.round(performance.now() - t0); await new Promise(r => setTimeout(r, 10)); }
+    return -window.__gateHost.frame(); }, fpsOf);
+  check('seek the player element to frame 900: host.frame() === 900 within 500 ms', t900 >= 0, t900 < 0 ? `host.frame() was ${-t900}` : t900);
+  console.log(`  host.frame() followed the seek in ${t900} ms`);
+  await pg.evaluate(() => { const find = r => r.querySelector('hyperframes-player') || [...r.querySelectorAll('*')].map(e => e.shadowRoot && find(e.shadowRoot)).find(Boolean); find(document).seek(0); });
+  for (let i = 0; i < 100 && (await film())?.drawn !== 0; i++) await pg.waitForTimeout(100);
   await pg.click('#g-set'); await pg.waitForTimeout(1500);
   check('edit writes film.json on disk (3)', power() === 3, power());
   await pg.click('#g-bump'); await pg.waitForTimeout(1500);
@@ -69,6 +79,18 @@ try {
   await pg.keyboard.press('Meta+Shift+z'); await pg.waitForTimeout(2000);
   check('Shift+Z redoes (3)', power() === 3, power());
   st = await film();
+  const applies = () => Promise.all(pg.frames().map(f => f.evaluate(() => window.__film?.applies).catch(() => null))).then(r => r.find(Boolean) ?? []);
+  const gpu = () => Promise.all(pg.frames().map(f => f.evaluate(() => window.__film?.gpu?.()).catch(() => null))).then(r => r.find(Boolean));
+  const edit = async () => { const n = (await applies()).length; await pg.click('#g-bump'); for (let i = 0; i < 100 && (await applies()).length === n; i++) await pg.waitForTimeout(100); };
+  await edit();
+  const g0 = await gpu();
+  for (let i = 0; i < 10; i++) await edit();
+  const g1 = await gpu(), last = (await applies()).filter(a => a.kind === 'acts').slice(-10);
+  check('10 light edits: the GPU textures and geometries do not grow', g1.textures === g0.textures && g1.geometries === g0.geometries, { before: g0, after: g1 });
+  console.log(`  gpu after 10 edits: textures ${g0.textures} -> ${g1.textures}, geometries ${g0.geometries} -> ${g1.geometries}`);
+  const med = k => last.map(a => a[k]).sort((a, b) => a - b)[Math.floor(last.length / 2)];
+  check('an edit redraws without waiting on a cold build (redraw median under 300 ms)', last.length > 0 && med('redrawMs') < 300, last.map(a => [a.rebuildMs, a.redrawMs]));
+  console.log(`  per edit (median of ${last.length}): rebuild ${med('rebuildMs')} ms, redraw ${med('redrawMs')} ms, total ${med('ms')} ms`);
   check('every edit was applied live (no apply error)', !st?.error && !consoleErrors.length, { st, consoleErrors });
   check('no page errors', errors.length === 0, errors);
 } catch (e) { check('gate ran to the end', false, String(e).slice(0, 300)); }

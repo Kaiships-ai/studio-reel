@@ -1019,11 +1019,18 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   // for one first; each with its drawn overlays (engine/overlays.js), over the picture on the captions canvas
   const acts = defs.map(() => null), building = [];
   let chain = Promise.resolve();
-  const build = k => building[k] ||= (chain = chain.then(async () => {
-    // a live preview builds each place with Math.random drawing from the film's own stream for that place (engine/rng.js), so
-    // the random detail is the same in every session whatever order the places are built in (the studio's kept frames, studio-frames)
-    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X)) : buildAct(defs[k], X)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); acts[k] = A;
-    for (const B of acts) if (B && B !== A) B.placed(); return A; }));
+  const construct = async k => {
+    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X)) : buildAct(defs[k], X)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); return A; };
+  const place = (k, A) => { acts[k] = A; for (const B of acts) if (B && B !== A) B.placed(); return A; };
+  const build = k => building[k] ||= (chain = chain.then(async () => place(k, await construct(k))));
+  // what disposeTree does not reach: a light's shadow map and a kit's environment map are render targets
+  const disposeGpu = group => group.traverse(o => { if (o.isLight) { o.shadow?.map?.dispose(); o.dispose?.(); } o.userData?.env?.userData.rt?.dispose(); });
+  // replace(k): the new place built beside the old (the old stays on screen), then swapped in one step, the old let go of
+  const replace = k => { const p = chain.then(async () => {
+    const A = await construct(k), old = acts[k];
+    place(k, A); building[k] = Promise.resolve(A);
+    if (old) { lastActs = lastActs.filter(x => x !== old); stage.scene.remove(old.group); disposeTree(old.group); disposeGpu(old.group); if (old.background?.isTexture && old.background !== bg0) old.background.dispose(); }
+    return A; }); chain = p.catch(() => {}); return p; };
   const capG = cap.canvas.getContext('2d');
   // windows: act k is on screen from its `from`; a dissolve of n frames is centred on that frame
   const fr = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);
@@ -1122,10 +1129,11 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, fill, prepare, exact: f => { const s = at(f); return [s.cur, s.prev].every(A => !A || A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL); },
     // rebuild(ks, now): the studio changed the cast or acting of acts ks in film.json (defs share its objects): drop those places, build `now` again
     rebuild: async (ks, now) => {
-      for (const k of ks) {
-        if (acts[k]) { stage.scene.remove(acts[k].group); disposeTree(acts[k].group); acts[k] = null; } building[k] = null;
-        if (FJ?.acts[k]) { const m = toAct(FJ.acts[k]).make; if (m) defs[k].make = m; else delete defs[k].make; }
-      }
+      const made = ks.map(k => defs[k].make);
+      try {
+        for (const k of ks) { if (FJ?.acts[k]) { const m = toAct(FJ.acts[k]).make; if (m) defs[k].make = m; else delete defs[k].make; } }
+        for (const k of ks) { if (acts[k] || building[k]) await replace(k); }
+      } catch (e) { ks.forEach((k, n) => { if (made[n]) defs[k].make = made[n]; else delete defs[k].make; }); throw e; }
       if (now != null) await build(now);
     },
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
