@@ -1123,13 +1123,16 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   const chainReaches = f => !!run && run.at >= f - PREROLL - 1 && run.at < f && onScreen(f).every(A => run.start <= originOf(A));
   const adv = g => { play1(g); if (run && run.at === g - 1) run.at = g; else run = null; };
   const leave = (q, g) => { for (const A of lastActs) if (A !== q.cur && A !== q.prev) A.settle(g); };
+  const drawable = o => o.isMesh || o.isLine || o.isPoints;
+  const sized = () => stage.scene.traverseVisible(o => { const G = drawable(o) && o.layers.test(stage.camera.layers) && o.geometry; if (G && G.boundingSphere === null) G.computeBoundingSphere(); });
+  const unsized = () => { const had = new Set(); stage.scene.traverse(o => { if (drawable(o) && o.geometry?.boundingSphere) had.add(o.geometry); }); return () => stage.scene.traverse(o => { if (drawable(o) && o.geometry && !had.has(o.geometry)) o.geometry.boundingSphere = null; }); };
   // one frame played with nothing drawn: the updates a drawn frame makes at g, in its order
   const play1 = g => {
     X.quick = false; X.keepPose = false; const q = at(g); leave(q, g);
-    if (q.prev) { show(q.prev); q.prev.update(g); }
+    if (q.prev) { show(q.prev); q.prev.update(g); sized(); }
     const sm = !q.prev && q.cur ? q.cur.shotMix(g) : null;
-    if (sm) { show(q.cur); q.cur.update(g, sm.i); } else if (!q.prev && q.cur?.ov.loupeAt(g)) { show(q.cur); q.cur.update(g); }
-    if (q.cur) { show(q.cur); q.cur.update(g); }
+    if (sm) { show(q.cur); q.cur.update(g, sm.i); sized(); } else if (!q.prev && q.cur?.ov.loupeAt(g)) { show(q.cur); q.cur.update(g); sized(); }
+    if (q.cur) { show(q.cur); q.cur.update(g); sized(); }
     lastActs = [q.cur, q.prev].filter(Boolean);
   };
   // prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free
@@ -1147,7 +1150,8 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
       if (run) return true;
     }
   };
-  function frame(f, { fast = false, camera = false } = {}) {
+  function frame(f, o = {}) { const undo = o.fast ? unsized() : null; try { return frame1(f, o); } finally { undo?.(); } }
+  function frame1(f, { fast = false, camera = false } = {}) {
     const s = at(f); let ms = 0; X.keepPose = false;
     const seek = last == null || (f !== last + 1 && f !== last);
     if (seek && !fast && chainReaches(f)) {   // prepare played up to here: go on from it, the frames before f are not played twice
