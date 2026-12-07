@@ -13,3 +13,5 @@ export const picKey = (fj, f) => `${picSig(fj, f)}-${f}`;
 export const roughKey = key => key.replace('-', 'x-');
 export const momentFrame = (f0, f1) => Math.min(f1 - 1, f0 + Math.min(60, Math.floor((f1 - f0) / 2)));
 export const restamp = (fj, pics) => pics.filter(p => { const k = picKey(fj, p.f); if (k === p.key) return false; p.key = k; p.on = p.exact = p.rough = false; return true; });
+export const picPlan = (pics, { m0, a0, actAt, scope = null }) => pics.filter(p => !p.exact && (!p.on || p.rough) && (!scope || scope.has(p)))
+  .sort((x, y) => (x.m === m0 ? 0 : 1) - (y.m === m0 ? 0 : 1) || (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);

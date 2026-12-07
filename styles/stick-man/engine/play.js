@@ -1107,9 +1107,6 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   const buildAll = async (f = F0) => { const k0 = atK(f).cur; for (const k of [...defs.keys()].sort((a, b) => ((a - k0 + defs.length) % defs.length) - ((b - k0 + defs.length) % defs.length))) { if (!acts[k]) { await new Promise(r => setTimeout(r)); await build(k); } } };
   if (firstAt == null) for (const k of defs.keys()) await build(k); else await need(firstAt);
   const show = A => { for (const x of acts) if (x) x.group.visible = x === A; stage.scene.background = A.background ?? bg0; stage.scene.fog = A.fog || null; };
-  // warm(): the shader programs every built act draws with, compiled now by one render of each (that act shown, nothing played), so
-  // the first frame drawn in an act after the open, a studio edit's redraw, compiles nothing (it cost ~250 ms there). The frame
-  // that was on screen is drawn again after (the same frame again plays nothing first)
   const warm = () => { for (const A of acts) if (A) { show(A); stage.render({ grade: A.grade }); } if (last != null) frame(last); else if (lastActs[0]) show(lastActs[0]); };
   // a frame gives the same picture however it was reached (the studio seeks, a render plays straight through):
   // - the act that was on screen before, when another one is now, settles its effects at f first (bull vision's grey lives
@@ -1143,9 +1140,6 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   };
   // prepare(f): what an exact frame f plays first (frame() would, in one task), played in slices of ~8 ms with the page free
   // between them, so a jump far from anything played costs no long task; false when a later prepare took over
-  // who owns the preparer: `prep` is the id of the latest prepare, `fg` the id of the foreground one in flight (0 = none). A foreground
-  // prepare (the frame under the playhead, a jump) takes over from any other; a background one (the studio's cache fill, bg = true) never
-  // takes over from a foreground one: it returns false at once and the fill asks again later, so the foreground always finishes
   let prep = 0, fg = 0;
   // it plays undrawn from the first frame of the places on screen at f (not only from where a held cloth needs), so the state is a straight play's;
   // the run keeps what it played, so a later prepare (or a seek just after) goes on from there; another frame played in between drops the run and it starts again

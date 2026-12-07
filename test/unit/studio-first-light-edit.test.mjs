@@ -1,5 +1,4 @@
 // tier: heavy (~30 s)
-// E1 (studio contract): the first light edit after the open must not compile shaders (it cost ~250 ms of the 350)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
