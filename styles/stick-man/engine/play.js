@@ -48,7 +48,7 @@ const toB = v => [v.x, -v.z, v.y];
 const PROP_IN_MAX = 1.5, PROP_IN_GRACE = 0.02;   // m: a prop this long or longer is a set piece; this far in is touching
 const normNoHyphen = w => w.toLowerCase().replace(/[^a-z0-9']/g, '');
 
-async function getJSON(url) { try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } }
+async function getJSON(url) { try { const r = await fetch(url); if (!r.ok) return null; try { return await r.json(); } catch (e) { console.warn(`${url} exists but is not valid JSON (${e.message}); ignoring it`); return null; } } catch { return null; } }
 
 export function resolveBeatFrame(b, words, fps) {
   if (typeof b.f === 'number') return b.f;
