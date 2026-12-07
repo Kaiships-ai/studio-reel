@@ -1,15 +1,22 @@
-// The contract the lanes code against. Entry: { id, title, zone?: 'left' | 'right' (default right), mount(el, host) => dispose }.
-// host (all frames are film frames; fps comes from the composition):
-//   readFile(path) -> text                      edit(label, { path: before => after }, { coalesceKey }) = the one undoable write
-//   onFilesRestored(cb(paths)) -> off           reloadPreview(), toast(message, tone), projectId
-//   frame() -> number                           current frame
-//   seek(frame)                                 through HF's player store: HF's playhead and timeline move too
-//   onFrame(cb(frame)) -> off                   frame changed (playing, scrubbing, seek)
-//   selection() -> { id, domId, label, start, duration, track, data } | null     data = the element's data-* attributes
-//   onSelect(cb(selection|null)) -> off         HF's selected element changed
-//   preview() -> Window | null                  the preview frame's window (window.__film = { fps, want, drawn, ... })
-//   onPointer(cb({ type: 'down'|'move'|'up', x, y, shift }) => true?) -> off   pointer on the canvas in film pixels (1080x1920 space);
-//                                               return true to claim the event (HF's own selection does not see it)
-// This panel page has no importmap: a panel that needs kit modules imports them inside the preview,
-//   const kit = await host.preview().eval('import("/kit/<file>.js")')   (bare specifiers resolve there).
+/**
+ * @typedef {{ id: string, domId: string, label: string, start: number, duration: number, track: number, data: Record<string, string> }} FilmSelection
+ * @typedef {{ type: 'down' | 'move' | 'up', x: number, y: number, shift: boolean }} FilmPointer
+ * @typedef {object} PanelHost
+ * @property {(path: string) => Promise<string>} readFile
+ * @property {(label: string, edits: Record<string, (before: string) => string>, opts?: { coalesceKey?: string }) => Promise<void>} edit
+ * @property {(cb: (paths: string[]) => void) => () => void} onFilesRestored
+ * @property {() => void} reloadPreview
+ * @property {(message: string, tone?: string) => void} toast
+ * @property {string} projectId
+ * @property {() => number} frame
+ * @property {(frame: number) => void} seek
+ * @property {(cb: (frame: number) => void) => () => void} onFrame
+ * @property {() => FilmSelection | null} selection
+ * @property {(cb: (selection: FilmSelection | null) => void) => () => void} onSelect
+ * @property {() => Window | null} preview
+ * @property {(cb: (event: FilmPointer) => boolean | void) => () => void} onPointer
+ * @typedef {{ id: string, title: string, zone?: 'left' | 'right', mount: (el: HTMLElement, host: PanelHost) => () => void }} PanelEntry
+ */
+
+/** @type {PanelEntry[]} */
 export const panels = [];
