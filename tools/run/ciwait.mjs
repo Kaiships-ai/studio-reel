@@ -33,7 +33,6 @@ export function checksOf({ checkRuns = [], statuses = [], runs = [] }) {
   const out = new Map();
   const runOf = r => runs.find(w => r.check_suite?.id != null && w.check_suite_id === r.check_suite.id);
   const born = r => attemptAt(runOf(r)) || Date.parse(r.started_at) || 0;
-  // A pull_request check outranks the same name from another event: a by-hand run of the workflow skips the PR-only steps, so its green says less.
   const prNames = new Set(checkRuns.filter(r => runOf(r)?.event === 'pull_request').map(r => r.name));
   for (const r of [...checkRuns].filter(r => !prNames.has(r.name) || runOf(r)?.event === 'pull_request').sort((a, b) => born(a) - born(b) || String(a.started_at).localeCompare(String(b.started_at))))
     out.set(r.name, { id: r.id, event: runOf(r)?.event, startedAt: born(r), ownAt: Date.parse(r.started_at) || 0, suite: r.check_suite?.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });

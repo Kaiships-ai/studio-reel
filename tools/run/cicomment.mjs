@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-// The one sticky PR comment that ci-comment.yml writes when a `checks` run finishes: green or red, how long, what failed with the
-// command that reruns it, the slowest files and the step timings. Every test step of checks.yml writes a JSON report
-// (test/tier.mjs --report) and uploads it; ci-comment.yml, which runs from the default branch with the write token, downloads them
-// and calls this. The reports and the step names come from the PR's own code, so they are untrusted text: every one is capped and
+// The reports and the step names come from the PR's own code, so they are untrusted text: every one is capped and
 // has its @ mentions defused, and green or red comes from the jobs' conclusions in the API, never from a report.
 //   node tools/run/cicomment.mjs --repo <owner/name> --run <run id> --sha <head sha> --reports <dir> [--pr <n>]   (no --pr: the open PR whose head is the sha)
 import { execFileSync } from 'node:child_process';
@@ -46,10 +43,8 @@ export function render(reports, meta) {
   return `${out.join('\n').trimEnd()}\n`;
 }
 
-/** Green only when every job but the gate passed or was skipped: the API's word, not a report's. */
 export const okOf = (jobs, skip = /^gate/) => { const real = jobs.filter(j => !skip.test(j.name)); return real.length > 0 && real.every(j => j.conclusion === 'success' || j.conclusion === 'skipped'); };
 
-/** The open PR whose head is this sha, or null. */
 export function prFor(repo, sha, gh) {
   const prs = JSON.parse(gh(['api', `repos/${repo}/commits/${sha}/pulls`]) || '[]');
   return prs.find(p => p.state === 'open' && p.head?.sha === sha)?.number ?? null;

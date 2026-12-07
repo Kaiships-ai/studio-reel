@@ -1,4 +1,3 @@
-# The one sticky PR comment (what failed, how to rerun it, the slowest files, the step timings), written after a `checks` run ends.
 # It is a separate workflow on workflow_run because a PR's own checks.yml controls what its jobs do: a job of a PR run must never
 # hold a write token. This file runs from the default branch, so the PR cannot change it or the script it calls. The reports it reads
 # are the PR's output and are treated as text only; green or red comes from the run's jobs in the API.
