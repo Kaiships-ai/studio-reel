@@ -95,3 +95,11 @@ test('"## What changed" and a "## Not covered" heading are accepted; the word TO
   assert.equal(checkBody(`${good()}\nThe old TODO list is gone.\n`, DOCS).ok, true, 'prose may name a TODO');
   assert.equal(checkBody(good().replace('takes 3 s', 'TODO: fill'), DOCS).ok, false, 'a cell that starts with TODO is a placeholder');
 });
+
+test('an HTML comment opener inside a code span does not eat the sections up to a later comment closer', () => {
+  const body = ['Why.\n', CHANGES, '| Situation | main | this PR |\n|---|---|---|\n| strip | `<!--` ate it | fixed |\n', '## Tests\n\n| Check | Result |\n|---|---|\n| x | pass |\n', 'Not covered: nothing\n', '<!-- greptile_summary -->\nsummary --> text\n<!-- end -->\n'].join('\n');
+  assert.deepEqual(checkBody(body, DOCS), { ok: true, missing: [] });
+  assert.deepEqual(checkBody('Why.\n\n```\n<!--\n```\n\n' + good() + '\n<!-- x -->\n', DOCS), { ok: true, missing: [] }, 'a fence is left alone too');
+  assert.equal(checkBody(good('<!--\n## Tests\n-->\n').replace(TESTS, ''), DOCS).ok, false, 'a comment that runs over a heading is not removed');
+  assert.equal(checkBody(good() + '\n<!-- hidden\nTODO\n-->\n', DOCS).ok, true, 'a real comment is still dropped');
+});

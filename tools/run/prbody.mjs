@@ -97,6 +97,14 @@ export function tables(text) {
   return out;
 }
 
+export function stripComments(text) {
+  const fence = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n\1[`~]*[ \t]*(?=\n|$)|$)/gm;
+  const plain = seg => seg.split(/(?=^#{1,6}[ \t])/m).map(b => b.replace(/(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|<!--[\s\S]*?-->/g, m => m.startsWith('<!--') ? '' : m)).join('');
+  let out = '', at = 0;
+  for (const m of text.matchAll(fence)) { out += plain(text.slice(at, m.index)) + m[0]; at = m.index + m[0].length; }
+  return out + plain(text.slice(at));
+}
+
 const hasCols = (t, ...res) => res.every(re => t.head.some(c => re.test(c))) && t.rows.length > 0;
 const MAIN = /\bmain\b/i, THIS = /\bthis pr\b/i;
 
@@ -107,7 +115,7 @@ const MAIN = /\bmain\b/i, THIS = /\bthis pr\b/i;
  * @returns {{ ok: boolean, missing: string[] }}
  */
 export function checkBody(body, changedFiles, ctx = null) {
-  const text = (body || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, ''), missing = [], secs = sections(text);
+  const text = stripComments((body || '').replace(/\r/g, '')), missing = [], secs = sections(text);
   const find = title => secs.find(s => s.title.toLowerCase().startsWith(title));
   const todo = text.split('\n').find(l => /^\s*(?:[-*]\s*)?TODO\b/.test(l) || l.trim().startsWith('|') && cells(l).some(c => /^TODO\b/.test(c)));
   if (todo) missing.push(`the body still has a line from the template: "${todo.trim().slice(0, 80)}". Replace every TODO with what is true of this PR, or delete the line`);

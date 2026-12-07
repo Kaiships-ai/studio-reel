@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { MARKER, clean, noReportJobs, okOf, prFor, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
+import { MARKER, clean, newestEligible, noReportJobs, okOf, prFor, publish, readReports, render, secs, stepsOf, upsert } from '../../tools/run/cicomment.mjs';
 
 const fast = { tier: 'fast', leg: null, files: 210, wall: 41.2, failed: [], slowest: [{ file: 'test/unit/a.test.mjs', secs: 9.1 }, { file: 'test/unit/b.test.mjs', secs: 7 }] };
 const steps = [{ job: 'checks', name: 'Fast unit tests', secs: 43, conclusion: 'success' }, { job: 'checks', name: 'Lint core', secs: 12.4, conclusion: 'success' }];
@@ -16,17 +16,17 @@ test('a green run: the marker first, the tick, the wall time, the short sha, the
   assert.ok(md.startsWith(`${MARKER}\n`), 'the marker is the first line');
   assert.match(md, /^## ✅ CI green · 1m 52s · `0123456` · \[run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/9\)$/m);
   assert.doesNotMatch(md, /Failed/);
-  assert.match(md, /\| `a\.test\.mjs` \| 9\.1 \| fast \|\n\| `b\.test\.mjs` \| 7 \| fast \|/);
-  assert.match(md, /<details><summary>Step timings<\/summary>[\s\S]*\| checks \| Lint core \| 12s \|[\s\S]*<\/details>/);
+  assert.match(md, /\| `a\.test\.mjs` \| 9\.1 \| `fast` \|\n\| `b\.test\.mjs` \| 7 \| `fast` \|/);
+  assert.match(md, /<details><summary>Step timings<\/summary>[\s\S]*\| `checks` \| `Lint core` \| 12s \|[\s\S]*<\/details>/);
 });
 
 test('a red run names each failed test and the command that reruns its file, and marks the failed step', () => {
   const red = { ...fast, tier: 'heavy', leg: '2/4', failed: [{ file: 'test/unit/stick-fits.test.mjs', test: 'a hem `pops` | on turn', code: 1 }] };
   const md = render([fast, red], { ...meta, ok: false, steps: [...steps, { job: 'checks', name: 'Typecheck core/', secs: 5, conclusion: 'failure' }] });
   assert.match(md, /^## ❌ CI red/m);
-  assert.match(md, /- `test\/unit\/stick-fits\.test\.mjs` \(heavy 2\/4\): `a hem 'pops' \| on turn`\n {2}rerun: `node --test test\/unit\/stick-fits\.test\.mjs`/);
-  assert.match(md, /### Failed steps\n\n- `Typecheck core\/` \(checks\)/);
-  assert.match(md, /\| checks \| Typecheck core\/ ❌ \| 5\.0s \|/);
+  assert.match(md, /- `test\/unit\/stick-fits\.test\.mjs` \(`heavy 2\/4`\): `a hem 'pops' \| on turn`\n {2}rerun: `node --test test\/unit\/stick-fits\.test\.mjs`/);
+  assert.match(md, /### Failed steps\n\n- `Typecheck core\/` \(`checks`\)/);
+  assert.match(md, /\| `checks` \| `Typecheck core\/` ❌ \| 5\.0s \|/);
 });
 
 test('a red run with no report at all says so instead of showing nothing', () => {
@@ -116,4 +116,44 @@ test('the CLI never fails the gate: a missing reports folder and an unreachable 
   assert.equal(r.status, 0);
   assert.match(r.stderr, /cicomment: no comment written/);
   assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 0, 'a usage error warns too');
+});
+
+const done = (id, at, extra = {}) => ({ id, run_started_at: at, status: 'completed', conclusion: 'success', ...extra });
+
+test('the comment shows the newest finished, not cancelled, run: an in-flight or cancelled one is passed over', () => {
+  const runs = [done(10, '2026-12-07T10:00:00Z'), done(11, '2026-12-07T10:05:00Z'), done(12, '2026-12-07T10:09:00Z', { conclusion: 'cancelled' }), done(13, '2026-12-07T10:10:00Z', { status: 'in_progress', conclusion: null })];
+  assert.equal(newestEligible(runs).id, 11);
+  assert.equal(newestEligible([done(5, 'x')]).id, 5, 'a lone run writes');
+  assert.equal(newestEligible([]), null);
+});
+
+test('an older run triggers the writer while a newer finished run exists: the comment shows the newer run, and a pipe in a file name stays in its cell', () => {
+  const runs = [done(10, '2026-12-07T10:00:00Z'), done(11, '2026-12-07T10:05:00Z')];
+  const job = { name: 'checks', conclusion: 'success', started_at: '2026-12-07T10:00:00Z', completed_at: '2026-12-07T10:01:00Z', steps: [] };
+  const posted = [], asked = [];
+  const gh = (args, input) => {
+    const url = args.find(a => a.startsWith('repos/')) ?? '';
+    if (url.includes('/runs?')) return JSON.stringify({ workflow_runs: runs });
+    if (url.includes('/runs/11/jobs')) return JSON.stringify({ jobs: [job] });
+    if (url.includes('/comments?')) return '';
+    if (args.includes('POST')) { posted.push(JSON.parse(input).body); return ''; }
+    throw new Error(`unexpected gh ${args.join(' ')}`);
+  };
+  const dir = mkdtempSync(join(tmpdir(), 'cicomment-newer-'));
+  try {
+    writeFileSync(join(dir, 'r.json'), JSON.stringify({ ...fast, slowest: [{ file: 'test/unit/a|b.test.mjs', secs: 3 }] }));
+    const r = publish({ repo: 'o/r', sha: '0123456789abcdef', pr: 7 }, gh, id => { asked.push(id); return dir; });
+    assert.deepEqual(asked, ['11'], 'the reports come from the newer run, not the one that triggered');
+    assert.equal(r.run, '11');
+    assert.match(posted[0], /actions\/runs\/11\)/);
+    const row = posted[0].split('\n').find(l => l.includes('b.test.mjs'));
+    assert.match(row, /^\| `a\\\|b\.test\.mjs` \| 3 \| `fast` \|$/, 'the pipe is escaped, the row keeps three cells');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('no link, image or HTML can come from report data: every report field renders inside a code span', () => {
+  const evil = '[click](https://evil.example) ![i](https://evil.example/p.png) <!-- x --> <b>';
+  const md = render([{ ...fast, tier: evil, leg: evil, failed: [{ file: evil, test: evil, code: 1 }], slowest: [{ file: evil, secs: 1 }] }], { ...meta, ok: false, steps: [{ job: evil, name: evil, secs: 3, conclusion: 'failure' }] });
+  const outside = md.replace(/`[^`\n]*`/g, '').replace(/\[run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/9\)/g, '');
+  assert.doesNotMatch(outside.replace(/<\/?details>|<summary>|<\/summary>|<!-- studio-ci-bot -->/g, ''), /[[\]!<>]/, 'nothing but our own markup stays outside a code span');
 });
