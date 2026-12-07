@@ -173,7 +173,7 @@ svg{display:block}
  .pop{left:8px!important;right:8px!important;width:auto}
 }
 /* the engine canvases in the frame (studio.html) */
-#canvases,#frameov{position:absolute;inset:0}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov{pointer-events:auto}
+#canvases,#frameov{position:absolute;inset:0}#canvases canvas,#canvases img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}#frameov{pointer-events:none}#frameov .ov,#frameov .pbox{pointer-events:auto}
 .ch:disabled{cursor:default}
 .prow{margin:12px 0 0;padding:10px 12px;border:1.5px solid var(--acc);border-radius:8px;background:rgba(255,210,31,.08);font-weight:800;font-size:13px}
 </style>
@@ -223,6 +223,8 @@ import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
 import * as WORLDTAB from './studio/world.js';
 import * as PEOPLE from './studio/people.js';
+import * as SOUND from './studio/sound.js';
+import { soundRows } from './studio/sound.js';
 import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H, migrateEdit } from './engine/camedit.js';
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
@@ -364,7 +366,7 @@ function renderStage() {
     else { const k = st === 'sending' || st === 'queued' ? 0 : st === 'running' ? (p < 92 ? 1 : 2) : 3, c = i => i < k ? 'd' : i === k ? 'a' : '';
       ov = `<div class="ov"><h3>${t('ov.run.title')}</h3><div class="prog"><i style="width:${p}%"></i></div><p>${t('ov.run.info', { pct: fmtPct(p), a: fr[0], b: fr[1], wall: fmt(j.wall_s || 0) })}</p><div class="steps">${[0, 1, 2, 3].map(i => `<div class="${c(i)}">${t('ov.run.step' + i)}</div>`).join('')}</div><p style="font-size:11.5px">${t('ov.run.note')}</p><button class="lnk" data-a="closeov">${t('ov.hide')}</button></div>`; }
   }
-  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + ov;
+  $('frameov').innerHTML = (S.guides ? '<div class="guides"></div>' : '') + PEOPLE.overlay(S, PCTX) + ov;
   const tt = S.toast;
   $('toast').className = 'toast' + (tt ? ' on' : '');
   $('toast').innerHTML = tt ? (tt.soon ? `<b style="color:var(--acc)">${tt.label}</b><br>${t('toast.soon')}` : `<b>${t('toast.saved')}</b><span style="color:var(--mut)"> · ${tt.ms}</span><br>${tt.label}<code data-raw>${tt.path}</code>`) : '';
@@ -535,7 +537,9 @@ document.addEventListener('input', ev => { const el = ev.target; if (el.id !== '
   el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
 
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
-const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); picsAgain(); }, S };
+const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, size: [540, 960], moment: () => MOM[curM()], render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); picsAgain(); }, S };
+const SCTX = { S, FJ, FILM, FPS, WORDS, WJ, SOUNDS, t, tx, fmtMs, fNow, lineNo, renderStage: () => renderStage(),
+  paint() { const i = S.sel?.k === 'sound' ? S.sel.i : -1, x = SOUNDS[i], el = document.querySelector(`.snd[data-snd="${i}"]`); if (el && x) { el.style.left = pct(x.t); el.textContent = tx('sound', x.name); } renderRight(); renderStage(); } };
 PEOPLE.loadKit().then(() => render());
 async function go() {
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
@@ -560,7 +564,9 @@ document.addEventListener('click', ev => {
   if (!a) { if (S.pop && !tg.closest('.pop')) { S.pop = null; renderLayer(); } return; }
   const m = curM();
   switch (a) {
-    case 'p-pick': case 'p-spec': case 'p-outfit': case 'p-act': case 'p-move': case 't-swap': case 't-hide': PEOPLE.handle(a, val, S, PCTX); break;
+    case 'reread': reread(val); break;
+    case 's-name': case 's-at': case 's-vol': case 's-play': SOUND.handle(a, val, S, SCTX); break;
+    case 'p-pick': case 'p-spec': case 'p-outfit': case 'p-act': case 'p-move': case 'p-drag': case 'p-face': case 'p-hide': case 't-swap': case 't-hide': PEOPLE.handle(a, val, S, PCTX); break;
     case 'undo': undo(); break; case 'redo': redo(); break;
     case 'soon': soon(val); break;
     case 'hist': case 'note': case 'check': S.pop = S.pop === a ? null : a; live.open(a); renderLayer(); break;
@@ -594,6 +600,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('pointerdown', ev => {
   const trk = ev.target.closest('#trk'); if (!trk || (S.view === 'loading' && !cold()) || ev.target.closest('.kd,.mo,.w,.snd')) return;
   ev.preventDefault(); const r = trk.getBoundingClientRect(), at = e => (e.clientX - r.left) / r.width * DUR;
+  if (PEOPLE.dragStart(ev, S, PCTX)) return;
   if (S.playing) pause();
   S.dragging = S.touched = true; seek(at(ev), true); proxyDraw();
   const mv = e => { seek(at(e), true); proxyDraw(); }, up = e => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); S.dragging = false; seek(at(e)); if (S.tab === 'Camera') renderRight(); };

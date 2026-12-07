@@ -262,3 +262,12 @@
   "things.edit.swap": "Prop: {v}",
   "things.edit.hide": "Hid {v}"
 }
+  "people.faceBull": "Face the bull",
+  "people.faceCamera": "Face the camera",
+  "people.hide": "Hide",
+  "people.hideMoment": "Hide in this moment",
+  "people.hideFilm": "Hide for the whole film",
+  "people.edit.drag": "Moved {v} on stage",
+  "people.edit.face": "Turned to: {v}",
+  "people.edit.hide": "Hidden: {v}",
+  "people.edit.show": "Shown again: {v}",
