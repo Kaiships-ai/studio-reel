@@ -41,9 +41,7 @@ export function judge(snap, required, { now, since, graceMs }) {
   const checks = checksOf(snap);
   if (!required.length) required = [...checks.keys()];
   // A newer workflow run for this sha that is still queued or running will replace an older check of the same name (a body edit
-  // or a rerun starts a new run while the old red gate stays on the sha): that check is pending, not decided. Only a newer run
-  // of the check's own workflow replaces it (a manual `install` run must not hide a red gate); the check's workflow is the one
-  // whose run has the check's suite id.
+  // or a rerun starts a new run while the old red gate stays on the sha): that check is pending, not decided.
   const live = runs.filter(r => r.status !== 'completed');
   const replaced = c => {
     const wfId = runs.find(r => c.suite != null && r.check_suite_id === c.suite)?.workflow_id;
