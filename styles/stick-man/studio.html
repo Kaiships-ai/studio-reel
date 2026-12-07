@@ -319,18 +319,18 @@ let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 // an exact frame far from anything played (play.js exact / prepare) shows the quick picture now and the exact one once its
 // memory is played, in slices with the page free between them
 // FC (engine/framecache.js): a frame drawn and kept already is blitted (about 0.5 ms), not drawn; a playing film draws the one not decoded yet
-let FC = null, cacheDirty = false;
+let FC = null, cacheDirty = false, parkT = 0;
 const cold = () => S.view === 'loading' && !!FC && FC.complete && FC.count() > F1;   // the film plays and scrubs from the kept frames while the engine is still being built
 const probeDraw = (f, s) => window.__probe?.draws.push({ f, s, e: performance.now(), fast: false, kept: true });   // the page's measuring script (verify studio-lib probe)
 function draw(f, fast = false, camera = false) {
-  if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
+  if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { parkSoon(); shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
     FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; }
   if (!reel) return false;
   if (reel.busy()) { retryDraw(); return false; }
   FC?.hide(); cacheDirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
   // exact only when the state it draws from is a straight play's (play.js exact): else the quick picture now, prepare, the exact one after
   // (prepared once per call: a frame still not exact after it is drawn and marked not exact, never prepared again in a loop)
-  const exact = reel.exact(f), prep = !fast && !exact && prepDone !== f; if (prep) fast = true;
+  const exact = reel.exact(f) || (camera && reel.parked(f)), prep = !fast && !exact && prepDone !== f; if (prep) fast = true;
   reel.frame(f, { fast, camera }); shown = f; shownFast = fast; window.__studio.shownF = f; window.__studio.shownExact = !fast && exact;
   if (prep) reel.prepare(f).then(ok => { if (ok && fNow() === f && !S.playing && !S.dragging) { prepDone = f; try { draw(f); } finally { prepDone = -1; } } });
   return true; }
@@ -428,7 +428,7 @@ async function liveSync(acts) {
   const t0 = performance.now(); let r;
   try { r = await reel.sync(FJ, fNow()); } finally { if (!--nsync) { S.updating = false; renderStage(); } }
   if (r.reload) { location.reload(); return r; }
-  if (!r.superseded) { draw(fNow()); r.drawnAt = performance.now(); redrawKept(); picsAgain(); }
+  if (!r.superseded) { draw(fNow(), false, !!r.kept); r.drawnAt = performance.now(); redrawKept(); picsAgain(); }
   r.ms = Math.round(performance.now() - t0); r.kind = r.built?.length ? 'swap' : r.nodes?.length ? 'nodes' : r.info?.length ? 'inplace' : 'none';
   return r;
 }
@@ -774,13 +774,19 @@ requestAnimationFrame(() => setTimeout(async () => {
 // edited frames are drawn again in the background (a straight pass; only the frames whose edit changed are kept again)
 const redrawKept = () => { if (cacher.idle) { cacher.idle = false; cacher.next = 0; requestIdleCallback(cacher); } };
 const await_ = p => p.catch(e => console.warn(e));
+function parkSoon() { clearTimeout(parkT); parkT = setTimeout(() => requestIdleCallback(park), 300); }
+async function park() { const f = fNow();
+  if (!cacher.idle || !reel || reel.parked(f)) return;
+  if (document.hidden || S.playing || S.dragging || reel.busy() || reel.preparing() || !reel.has(f)) { parkSoon(); return; }
+  if (!reel.exact(f) && !(await reel.prepare(f, true))) { parkSoon(); return; }
+  if (fNow() === f && !S.playing && !S.dragging && !reel.busy()) reel.frame(f); else parkSoon(); }
 const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 500); return; }
   if (document.hidden || S.playing || S.dragging || reel.busy() || reel.preparing() || navigator.scheduling?.isInputPending?.()) { setTimeout(() => requestIdleCallback(cacher), 300); return; }
   // the frames are drawn straight from the first one, no other draw between: a jump or a place drawn elsewhere (a live draw, a
   // moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again
   if (cacheDirty) { cacher.next = 0; cacheDirty = false; }
   const f = cacher.next ?? 0; window.__studio.cacheLeft = F1 + 1 - FC.count();
-  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; drawPics(); return; }
+  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; drawPics(); parkSoon(); return; }
   if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
   if (!reel.has(f)) { window.__studio.cacheWhy = { f, has: false }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
   if (!reel.exact(f)) { if (cacher.tried === f) { window.__studio.cacheWhy = { f, has: true, exact: false }; cacher.tried = -1; setTimeout(() => requestIdleCallback(cacher), 500); return; }

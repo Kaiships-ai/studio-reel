@@ -630,7 +630,8 @@ async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
     for (const [n, h] of Object.entries(fxo)) h.apply((k, d) => KT.at(n, k, f, d), f, fenv);
   }
   function update(f, force = null) {
-    if (!(X.keepPose && F.f === f)) { sun(); poseAll(f); }
+    sun();
+    if (!(X.keepPose && F.f === f)) poseAll(f);
     // motion blur on very fast camera moves only (act look.mblur: { px (threshold, px/frame at 1080 wide), k }): the aim point's
     // travel across the screen since the frame before, smeared along that travel when it passes the threshold
     const MB = R.look?.mblur, pc = MB && DIR && f > F0 ? DIR.at(f - 1, force) : null;
@@ -944,7 +945,7 @@ async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
   };
   // the act's effects at frame f with nothing drawn (play.js frame: an act leaving the screen leaves the stage as a straight
   // play would, e.g. a grade an effect ramps on the shared post pass)
-  const settle = f => { for (const [n, h] of Object.entries(fxo)) h.apply((k, d) => KT.at(n, k, f, d), f, fenv); };
+  const settle = (f, only) => { for (const [n, h] of Object.entries(fxo)) if (!only || only.includes(n)) h.apply((k, d) => KT.at(n, k, f, d), f, fenv); };
   // the first frame to play (undrawn) before f for every effect's memory to be what a straight play leaves at f, or null
   // another place joined the scene (boot builds from the playhead): an effect that reaches past its own place sees it too
   const placed = () => { for (const h of Object.values(fxo)) h.placed?.(); };
@@ -1125,6 +1126,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   const originOf = A => { if (!firstDrawn.has(A)) { let g = F0; while (g <= F1 && !X.drawn(A.R, g)) g++; firstDrawn.set(A, g); } return firstDrawn.get(A); };
   const onScreen = f => { const s = at(f); return [s.cur, s.prev].filter(Boolean); };
   const chainReaches = f => !!run && run.at >= f - PREROLL - 1 && run.at < f && onScreen(f).every(A => run.start <= originOf(A));
+  const heldAt = f => last === f && !!run && run.at === f && onScreen(f).every(A => run.start <= originOf(A));
   const adv = g => { play1(g); if (run && run.at === g - 1) run.at = g; else run = null; };
   const leave = (q, g) => { for (const A of lastActs) if (A !== q.cur && A !== q.prev) A.settle(g); };
   const drawable = o => o.isMesh || o.isLine || o.isPoints;
@@ -1242,7 +1244,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     if (nd.length !== defs.length || timeOf(nd) !== timing) return { reload: true };
     const dirty = diffFilm({ ...top0, acts: builtFrom }, { ...top0, acts: FJn.acts.map(norm) });
     if (dirty.some(d => d.node === 'film')) return { reload: true };
-    const out = { reload: false, same: [], info: [], built: [], nodes: [], dropped: [], ms: {} };
+    const out = { reload: false, kept: true, same: [], info: [], built: [], nodes: [], dropped: [], ms: {} };
     const on = new Set(placesFor(f));
     for (let k = 0; k < nd.length; k++) {
       const ds = dirty.filter(d => d.act === k && d.node !== 'camera'), snap = () => { builtFrom[k] = norm(FJn.acts[k]); stale.delete(k); };
@@ -1259,7 +1261,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
         const names = fxOnlyNames(builtFrom[k], norm(FJn.acts[k]), ds);
         if (names && !names.some(n => B.nodes.get(n)?.leaky)) {
           patchDef(k, nd[k]);
-          if (!acts[k].editFx(names).length) { reseat(); snap(); out.nodes.push(...names.map(n => ({ act: k, node: `fx:${n}` }))); out.ms[k] = Math.round(performance.now() - t0); continue; }
+          if (!acts[k].editFx(names).length) { if (names.some(n => typeof B.fxo[n]?.needs === 'function')) { reseat(); out.kept = false; } else { for (const A of acts) A?.placed(); prep++; if (last != null) acts[k].settle(last, names); } snap(); out.nodes.push(...names.map(n => ({ act: k, node: `fx:${n}` }))); out.ms[k] = Math.round(performance.now() - t0); continue; }
           for (const n of names) B.dropNode(n);
         }
       }
@@ -1271,7 +1273,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
         const A = await new Promise((ok, no) => { chain = chain.then(() => buildOne(nd[k], k)).then(ok, no); });
         await tick();
         if (id !== gen) { A.dispose(); return { ...out, superseded: true }; }
-        const old = acts[k]; acts[k] = A; defs[k] = nd[k]; building[k] = Promise.resolve(A); old.dispose(); reseat();
+        const old = acts[k]; acts[k] = A; defs[k] = nd[k]; building[k] = Promise.resolve(A); old.dispose(); reseat(); out.kept = false;
         snap(); out.built.push(k); out.ms[k] = Math.round(performance.now() - t0); continue;
       }
       const prev = acts[k];
@@ -1283,7 +1285,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
         const A = await new Promise((ok, no) => { chain = chain.then(() => buildOne(defs[k], k, prev)).then(ok, no); });
         acts[k] = A; building[k] = Promise.resolve(A);
       } catch (e) { dropAct(k); stale.add(k); throw e; }
-      reseat(); snap(); out.nodes.push(...ds.filter(d => d.node !== 'light').map(d => d.node).map(n => ({ act: k, node: n }))); out.ms[k] = Math.round(performance.now() - t0);
+      reseat(); out.kept = false; snap(); out.nodes.push(...ds.filter(d => d.node !== 'light').map(d => d.node).map(n => ({ act: k, node: n }))); out.ms[k] = Math.round(performance.now() - t0);
       if (ds.some(d => d.node === 'light')) out.info.push(k);
     }
     return out;
@@ -1297,7 +1299,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   frame(firstAt ?? F0);
   window.__ready = true;
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
-  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, prepare, exact: f => onScreen(f).every(A => A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL) && chainReaches(f),
+  return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, prepare, exact: f => onScreen(f).every(A => A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL) && chainReaches(f), parked: f => last === f && heldAt(f),
     sync, warm, busy: () => nbusy > 0, preparing: () => fg !== 0, settled: () => refilling,
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }
