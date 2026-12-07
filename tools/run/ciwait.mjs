@@ -24,11 +24,13 @@ const SETTLE_MS = 60_000, CALL_MS = 15_000, CALLS = 4, RESUME_MS = 5 * 60_000; /
 const PASS = new Set(['success', 'skipped', 'neutral']), FAIL = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
 const min = ms => `${(ms / 60000).toFixed(1)} min`;
 
-// One check per name, the latest run wins (a rerun replaces a failure).
-export function checksOf({ checkRuns = [], statuses = [] }) {
+// One check per name, the check of the newest workflow RUN wins (a rerun replaces a failure). A check is ordered by its run's
+// created_at, not its own started_at: GitHub stamps a cancelled check's started_at at cancel time, after the newer run was created.
+export function checksOf({ checkRuns = [], statuses = [], runs = [] }) {
   const out = new Map();
-  for (const r of [...checkRuns].sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))))
-    out.set(r.name, { id: r.id, startedAt: Date.parse(r.started_at) || 0, suite: r.check_suite?.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
+  const born = r => Date.parse(runs.find(w => r.check_suite?.id != null && w.check_suite_id === r.check_suite.id)?.created_at) || Date.parse(r.started_at) || 0;
+  for (const r of [...checkRuns].sort((a, b) => born(a) - born(b) || String(a.started_at).localeCompare(String(b.started_at))))
+    out.set(r.name, { id: r.id, startedAt: born(r), suite: r.check_suite?.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
   for (const s of statuses) if (!out.has(s.context)) out.set(s.context, { state: s.state === 'success' ? 'pass' : s.state === 'pending' ? 'pending' : 'fail', url: s.target_url });
   return out;
 }
