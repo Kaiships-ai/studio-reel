@@ -85,9 +85,14 @@ export const dragDelta = (o, d0, d1, feet) => {
   const h = grabHeight(o, d0, feet), g0 = hitAt(o, d0, h), g1 = hitAt(o, d1, h);
   return [+(g1[0] - g0[0]).toFixed(3), +(g1[1] - g0[1]).toFixed(3)];
 };
-const rayAt = (ctx, cam, px, py) => {
-  const V = cam.position.constructor, o = cam.position, p = new V((px / ctx.size[0]) * 2 - 1, 1 - (py / ctx.size[1]) * 2, 0.5).unproject(cam);
+const rayAt = (cam, size, px, py) => {
+  const V = cam.position.constructor, o = cam.position, p = new V((px / size[0]) * 2 - 1, 1 - (py / size[1]) * 2, 0.5).unproject(cam);
   return [[o.x, o.y, o.z], [p.x - o.x, p.y - o.y, p.z - o.z]];
+};
+export const dragTrack = (live, size, feet, p0) => {
+  const cam = live.clone(); cam.updateMatrixWorld(true);
+  const [o, d0] = rayAt(cam, size, p0[0], p0[1]);
+  return p => dragDelta(o, d0, rayAt(cam, size, p[0], p[1])[1], feet);
 };
 export function overlay(S, ctx) {
   if (!S.drag || S.tab !== 'People' || !KIT) return '';
@@ -100,9 +105,9 @@ export function overlay(S, ctx) {
 export function dragStart(ev, S, ctx) {
   const el = ev.target.closest('[data-drag]'); if (!el || !S.drag) return false;
   ev.preventDefault(); const who = el.dataset.drag, fr = document.getElementById('frame').getBoundingClientRect(); ctx.S.pk = null;
-  const { a } = seen(ctx, who), cm = ctx.reel.stage.camera; cm.updateMatrixWorld(true);
-  const px = e => [(e.clientX - fr.left) / fr.width * ctx.size[0], (e.clientY - fr.top) / fr.height * ctx.size[1]], p0 = px(ev), [o, d0] = rayAt(ctx, cm, p0[0], p0[1]), feet = [a.pos[0], a.pos[1]];
-  const delta = e => { const p = px(e), g = dragDelta(o, d0, rayAt(ctx, cm, p[0], p[1])[1], feet); return [g[0], g[1], p[0] - p0[0], p[1] - p0[1]]; };
+  const { a } = seen(ctx, who), live = ctx.reel.stage.camera; live.updateMatrixWorld(true);
+  const px = e => [(e.clientX - fr.left) / fr.width * ctx.size[0], (e.clientY - fr.top) / fr.height * ctx.size[1]], p0 = px(ev), track = dragTrack(live, ctx.size, [a.pos[0], a.pos[1]], p0);
+  const delta = e => { const p = px(e), g = track(p); return [g[0], g[1], p[0] - p0[0], p[1] - p0[1]]; };
   const mv = e => { const d = delta(e); S.dragD = [d[2], d[3]]; ctx.renderStage(); }, up = e => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const d = delta(e); S.dragD = null; S.drag = false;
     if (Math.abs(d[0]) + Math.abs(d[1]) < 0.02) { ctx.render(); return; }
