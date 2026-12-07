@@ -200,8 +200,8 @@ svg{display:block}
 (async () => { try {
   const film = new URLSearchParams(location.search).get('film') || 'films/bulls-allout';
   const some = p => p.then(b => b || Promise.reject());
-  const fromServer = async () => { const { picKey } = await import('./engine/picsig.js'), fj = await (await fetch(`/${film}/film.json`, { cache: 'no-cache' })).json();
-    const r = await fetch(`/api/pic?film=${encodeURIComponent(film)}&key=${picKey(fj, 0)}`); return r.ok ? { blob: await r.blob(), from: 'server' } : null; };
+  const fromServer = async () => { const { picKey } = await import('./engine/picsig.js'), [fj, { tag }] = await Promise.all([fetch(`/${film}/film.json`, { cache: 'no-cache' }).then(r => r.json()), fetch(`/api/tag?film=${encodeURIComponent(film)}`, { cache: 'no-cache' }).then(r => r.json())]);
+    const r = await fetch(`/api/pic?film=${encodeURIComponent(film)}&key=${picKey(fj, 0, tag)}`); return r.ok ? { blob: await r.blob(), from: 'server' } : null; };
   const fromCache = async () => { const tag = (await fetch(`/${film}/film.json`, { method: 'HEAD', cache: 'no-cache' })).headers.get('ETag');
     const hit = tag && await (await caches.open('studio-poster')).match(`/${film}/poster?tag=${encodeURIComponent(tag)}`); return hit ? { blob: await hit.blob(), from: 'cache', tag } : null; };
   const got = await Promise.any([some(fromServer()), some(fromCache())]);
@@ -261,7 +261,8 @@ const MOM = SB.map((s, i) => { const f0 = s.f0, f1 = i + 1 < SB.length ? SB[i + 
   return { f0, f1, t0: f0 / FPS, t1: f1 / FPS, t: s.title || s.see, r: roleOf(s.purpose), thumb: null }; });
 // the picture store (tools/run/studio.mjs /api/pic): frame 0 and one picture per moment, kept by key (engine/picsig.js). Asked for before
 // the engine exists: whatever the server has is in the cards at once (the engine draws the missing ones, drawPics below)
-const PICS = [{ f: 0, poster: true }, ...MOM.map((m, i) => ({ f: momentFrame(m.f0, m.f1), m: i }))].map(p => ({ ...p, key: picKey(FJ, p.f), on: false, exact: false }));
+const BUILD = (await (await fetch(`/api/tag?film=${encodeURIComponent(FILM)}`, { cache: 'no-cache' })).json()).tag;   // the code and assets that draw a picture: part of its key
+const PICS = [{ f: 0, poster: true }, ...MOM.map((m, i) => ({ f: momentFrame(m.f0, m.f1), m: i }))].map(p => ({ ...p, key: picKey(FJ, p.f, BUILD), on: false, exact: false }));
 const picUrl = key => `/api/pic?film=${encodeURIComponent(FILM)}&key=${key}`;
 const setThumb = (i, url) => { const old = MOM[i].thumb; MOM[i].thumb = url;
   const im = document.querySelector(`.mc[data-m="${i}"] img`), sk = document.querySelector(`.mc[data-m="${i}"] .skel`);
@@ -838,6 +839,6 @@ async function drawPics(scope = null) {
 }
 // a camera, place, light or people edit changes the keys of the frames near it: those pictures are drawn again (the new key, a new file)
 const picsAgain = () => { clearTimeout(picsAgain.t); picsAgain.t = setTimeout(() => {
-  const stale = restamp(FJ, PICS); if (stale.length) drawPics(stale); }, 120); };
+  const stale = restamp(FJ, PICS, BUILD); if (stale.length) drawPics(stale); }, 120); };
 </script>
 </body></html>
