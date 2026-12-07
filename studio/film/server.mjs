@@ -39,6 +39,9 @@ export function parseRange(header, size) {
   return { start, end };
 }
 
+// film.json is drawn by the live path (live.js), never by an iframe reload: an undo or a restore writes it with no receipt, and HF would reload the frame under the panels.
+export const reloadsPreview = (path, affects) => path !== 'film.json' && affects;
+
 function projectWatcher(dir) {
   const listeners = new Set(), last = new Map();
   const w = watch(dir, { recursive: true }, (_ev, rel) => {
@@ -95,7 +98,7 @@ async function buildApp(dir) {
       let version = null;
       try { version = fileContentVersion(readFileSync(resolve(dir, path))); } catch {}
       const receipt = identifyFileWrite(resolve(dir, path), version ?? DELETED_VERSION);
-      const reloads = affectsPreview(dir, path);
+      const reloads = reloadsPreview(path, affectsPreview(dir, path));
       stream.writeSSE({ event: 'file-change', data: JSON.stringify({ path, version, projectId: id, affectsPreview: reloads,
         affectedCompositions: reloads ? compositionsAffectedBy(dir, path) : [], ...receipt }) }).catch(() => {});
     };

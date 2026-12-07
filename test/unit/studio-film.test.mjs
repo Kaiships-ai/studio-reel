@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { composeIndex, timeline, wavSeconds, writeProject } from '../../studio/film/compose.mjs';
-import { startServer, staticRoute, corsHeaders, parseRange } from '../../studio/film/server.mjs';
+import { startServer, staticRoute, corsHeaders, parseRange, reloadsPreview } from '../../studio/film/server.mjs';
 const ROOT_FILMS = new URL('../../films', import.meta.url).pathname;
 
 const dir = mkdtempSync(join(tmpdir(), 'studio-film-'));
@@ -181,4 +181,10 @@ test('applyFilmChange rolls the film back when the rebuild throws, so the same e
 test('an act name with a quote does not break the clip attribute', () => {
   const html = composeIndex({ acts: [{ name: 'say "hi" <b>', fps: 30, frames: [0, 29] }] }, { dir, filmRel: 'films/x', name: 'x' });
   assert.equal(attrs(html, 'act1')['data-label'], 'Act 1 say &quot;hi&quot; &lt;b&gt;');
+});
+
+test('film.json never reloads the preview (an undo writes it with no receipt); other preview files still do', () => {
+  assert.equal(reloadsPreview('film.json', true), false);
+  assert.equal(reloadsPreview('index.html', true), true);
+  assert.equal(reloadsPreview('index.html', false), false);
 });
