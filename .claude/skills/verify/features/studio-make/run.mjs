@@ -2,7 +2,7 @@
 //   node .claude/skills/verify/features/studio-make/run.mjs [--port N] [--out <dir>] [--record-current]   smoke: no render is started
 //   node .../studio-make/run.mjs --real                                                                    POST /api/make and wait (uses the Mac Pro, 720p only; run it in the background)
 import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
-import { args, server, launch, tmpProfile, ready, pausePlay, evidenceDir, judge, report, ROOT, FILM } from '../../studio-lib.mjs';
+import { args, server, launch, tmpProfile, ready, pausePlay, unlockMake, evidenceDir, judge, report, ROOT, FILM } from '../../studio-lib.mjs';
 const A = args(), here = path.dirname(fileURLToPath(import.meta.url)), budgetFile = path.join(here, 'budget.json');
 const out = evidenceDir('studio-make', A.out), srv = await server(A.port), real = A.has('--real'); let rc = 1;
 // the newest finished studiomake job (state.json) in this checkout or a sibling worktree
@@ -12,7 +12,7 @@ function lastJob() {
   return jobs.sort((a, b) => b.ended - a.ended)[0] || null;
 }
 try {
-  const dir = tmpProfile(), ctx = await launch(dir), p = await ready(ctx, srv.port); await pausePlay(p);
+  const dir = tmpProfile(), ctx = await launch(dir), p = await ready(ctx, srv.port); await pausePlay(p); await unlockMake(p);   // the Make button is locked until Check ran green
   const btn = await p.evaluate(() => { const b = document.querySelector('[data-a="make"]'); return b ? { text: b.textContent.trim(), disabled: b.disabled } : null; });
   await p.click('[data-a="make"]'); await p.waitForSelector('.modal .dlg', { timeout: 5000 }); await p.screenshot({ path: path.join(out, '1-make-dialog.png') });
   const dlg = await p.evaluate(() => ({ title: document.querySelector('.modal .dlg h3')?.textContent, go: !!document.querySelector('.modal [data-a="go"]'), close: !!document.querySelector('.modal [data-a="closedlg"]'), text: document.querySelector('.modal .dlg')?.innerText.replace(/\s+/g, ' ').slice(0, 300) }));

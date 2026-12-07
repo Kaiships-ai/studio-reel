@@ -149,3 +149,12 @@ export function report({ feature, rows, B }, out, evidence, { budgetFile, record
 function gitBranch() { try { return fs.readFileSync(path.join(ROOT, '.git'), 'utf8').startsWith('gitdir') ? fs.readFileSync(path.join(fs.readFileSync(path.join(ROOT, '.git'), 'utf8').replace('gitdir:', '').trim(), 'HEAD'), 'utf8').trim().replace('ref: refs/heads/', '') : 'main'; } catch { return null; } }
 // the film length in seconds, from the "0:00 / 1:07" time label
 export const filmSecs = p => p.evaluate(() => { const m = /\/\s*(\d+):(\d+)/.exec(document.querySelector('#time')?.textContent || ''); return m ? +m[1] * 60 + +m[2] : 67; });
+// the Make button starts disabled until Check has run green on this film.json: run Check from the top bar (the user's way) and wait for the button to unlock;
+// throws, naming the cause, when Check is red, so a journey never times out on a locked button
+export async function unlockMake(p, timeout = 10 * 60 * 1000) {
+  if (!await p.evaluate(() => document.querySelector('[data-a="make"]')?.disabled)) return;
+  await p.click('[data-a="check"]'); await p.click('[data-a="runcheck"]');
+  await p.waitForFunction(() => document.querySelector('[data-a="runcheck"]') && !document.querySelector('[data-a="runcheck"]').disabled, null, { timeout });
+  await p.keyboard.press('Escape');
+  if (await p.evaluate(() => document.querySelector('[data-a="make"]')?.disabled)) throw new Error('Check is not green on this film, so the Make button stays locked: use a film whose Check passes');
+}

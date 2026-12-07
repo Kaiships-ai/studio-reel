@@ -3,7 +3,7 @@
 // static: scan.mjs over studio.html (text outside t(), Vietnamese letters). live: real Chrome walks the 7 tabs, the Make dialog and the help
 // popup; then ?lang=<a copy of en.json with every value upper-cased> must change every UI string; ?lang=<a one-key file> must fall back to en and log once.
 import path from 'node:path'; import fs from 'node:fs'; import os from 'node:os'; import net from 'node:net'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { args, ROOT, FILM, evidenceDir, launch, tmpProfile, judge, report } from '../../studio-lib.mjs';
+import { args, ROOT, FILM, evidenceDir, launch, tmpProfile, unlockMake, judge, report } from '../../studio-lib.mjs';
 import { scanStudio, scanFileVi } from './scan.mjs';
 const A = args(), here = path.dirname(fileURLToPath(import.meta.url)), budgetFile = path.join(here, 'budget.json');
 const B = JSON.parse(fs.readFileSync(budgetFile, 'utf8')), STUDIO = 'styles/stick-man/studio.html', EN = path.join(ROOT, 'styles/stick-man/locales/en.json');
@@ -41,7 +41,7 @@ async function walk(p, tag, shots) {   // every tab, the Make dialog, the help p
   const views = {}, grab = async name => { views[name] = await p.evaluate(COLLECT); if (shots) await p.screenshot({ path: path.join(out, `${tag}-${name}.png`) }); };
   await grab('open');
   for (const t of TABS) { await p.click(`[data-tab="${t}"]`); await p.waitForTimeout(150); await grab(`tab-${t}`); }
-  await p.click('[data-tab="Camera"]'); await p.click('[data-a="make"]'); await p.waitForSelector('.dlg'); await grab('make-dialog'); await p.keyboard.press('Escape');
+  await p.click('[data-tab="Camera"]'); await unlockMake(p); await p.click('[data-a="make"]'); await p.waitForSelector('.dlg'); await grab('make-dialog'); await p.keyboard.press('Escape');
   await p.click('[data-a="help"]'); await p.waitForSelector('.pop'); await grab('help-popup'); await p.keyboard.press('Escape');
   return views;
 }
