@@ -31,7 +31,7 @@
   "from_RESULT_md_start_of_round": {
    "source": "~/.claude/orchestrate/dream-studio/studio/perf/RESULT.md",
    "edit_to_picture_ms": "101 (double click on 'Vong phai', right after open)",
-   "external_write_pickup_ms": "no live-reload: a page reload picks it up (ETag), nothing without a reload"
+   "external_write_pickup_ms": "at the start of that round there was no live reload (a page reload picked it up); live reload exists now"
   },
   "measured_on_branch": {
    "when": "2026-12-06T12:13:01.920Z",

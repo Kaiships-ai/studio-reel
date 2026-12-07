@@ -59,12 +59,23 @@ and passing on main; `test/unit/verify-coverage.test.mjs` holds every feature fi
 
 ## Studio features (measured, not just described)
 
-Each folder has a `README.md` (the walk-through), a `run.mjs` (Playwright in real Chrome: prints one row and `ROW` lines, writes evidence, exit 1 on a missed budget), a `budget.json` and, for scrub and play, `golden/` (0 px). `node .claude/skills/verify/journeys.mjs --only=studio-open` runs one; see the Studio section of `../SKILL.md`.
+Rows marked **run** have a `README.md`, a `run.mjs` (Playwright in real Chrome: prints one row and `ROW` lines, writes evidence, exit 1 on a missed budget), a `budget.json` and, for scrub and play, `golden/` (0 px). `node .claude/skills/verify/journeys.mjs --only=studio-open` runs one; see the Studio section of `../SKILL.md`. Rows marked **manual walk** have a `README.md` only: a person walks them with a real mouse (Kai: no new Playwright tests), and each lists what to look at, what counts as a bug and what was seen on 07/12/2026.
 
-| folder | feature | budget |
-|---|---|---|
-| [studio-open](./studio-open/README.md) | open a film, cold and reopened | reopen first frame <= 80 ms; cold first frame <= 800 ms |
-| [studio-scrub](./studio-scrub/README.md) | drag the playhead | <= 2 ms a move; 0 tasks > 16 ms in 10 s; release exact; 8 golden frames 0 px |
-| [studio-play](./studio-play/README.md) | play the whole film | 0 dropped frames; 0 frames drift from the audio clock; golden 0 px |
-| [studio-camera](./studio-camera/README.md) | edit the camera | edit -> picture <= 4 ms; film.json written; outside write picked up <= 100 ms |
-| [studio-make](./studio-make/README.md) | Make the video (720p on the Mac Pro) | <= 60 s |
+| folder | feature | how it is checked | budget |
+|---|---|---|---|
+| [studio-open](./studio-open/README.md) | open a film, cold and reopened | run | reopen first frame <= 80 ms; cold first frame <= 800 ms |
+| [studio-scrub](./studio-scrub/README.md) | drag the playhead | run | <= 2 ms a move; 0 tasks > 16 ms in 10 s; release exact; 8 golden frames 0 px |
+| [studio-play](./studio-play/README.md) | play the whole film | run | 0 dropped frames; 0 frames drift from the audio clock; golden 0 px |
+| [studio-camera](./studio-camera/README.md) | edit the camera | run | edit -> picture <= 4 ms; film.json written; outside write picked up <= 100 ms |
+| [studio-make](./studio-make/README.md) | Make the video (720p on the Mac Pro) | run | <= 240 s (Kai 07/12, choice 2B) |
+| [studio-i18n](./studio-i18n/README.md) | English only, strings from the locale | run (own ports 5197-5199) | 0 hard-coded strings; 0 Vietnamese letters; fallback works |
+| [studio-people](./studio-people/README.md) | People tab: who, outfit, acting, position | manual walk | none |
+| [studio-things](./studio-things/README.md) | Things tab: held props | manual walk | none |
+| [studio-light](./studio-light/README.md) | Light tab | manual walk | none |
+| [studio-place](./studio-place/README.md) | Place tab | manual walk | none |
+| [studio-effects](./studio-effects/README.md) | Effects tab | manual walk | none |
+| [studio-words](./studio-words/README.md) | Words tab and Sound cue pane | manual walk | none |
+| [studio-check](./studio-check/README.md) | Check popup | manual walk | none |
+| [studio-feedback](./studio-feedback/README.md) | Feedback popup | manual walk | none |
+| [studio-history](./studio-history/README.md) | Undo, Redo and History | manual walk | none |
+| [studio-moments](./studio-moments/README.md) | Moments rail and timeline lanes | manual walk | none |
