@@ -16,6 +16,7 @@ export function paneWords(S, c) {   // c: { t, WORDS, WJ, LINES, caps, wordAtT, 
   <p class="note">${c.t('words.perBeat', { n: ch.words.length, text: `<b data-raw>${esc(ch.text)}</b>` })}</p>
   <div class="gh">${c.t('words.line', { n: w[3] })}</div><textarea class="inp" rows="3" readonly data-raw>${esc(c.LINES[w[3]])}</textarea>
   <p class="note">${c.t('words.voiceKept')}</p>
+  <div class="gh">${c.t('words.voice')}</div><div class="chips"><button class="ch" data-a="reread" data-v="${esc(c.WJ[wi].line)}" ${c.voiceMsg?.busy ? 'disabled' : ''}>${c.t('words.reread')}</button></div>${c.voiceMsg ? `<p class="note" data-raw>${esc(c.voiceMsg.text)}</p>` : ''}
   <div class="gh">${c.t('words.style')}</div>${row('cap-place', PLACES, c.caps.place || 'center', 'words.place')}
   <div class="gh">${c.t('words.size')}</div>${row('cap-size', SIZES, c.caps.size || 'M', 'words.sizeOpt')}
   ${c.keep(c.t('words.keepWhat'), c.t('words.goal'))}`;

@@ -167,6 +167,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); if (!live.checkState(ROOT, film).green) throw new Error('Check is not green: run Check and fix the red rows first'); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
     if (u === '/api/words' && req.method === 'POST') return json(res, 200, writeWords(await body(req)));
     if (u === '/api/world' && req.method === 'POST') return json(res, 200, writeWorld(await body(req)));
+    if (u === '/api/reread' && req.method === 'POST') { const b = await body(req); filmFile(b.film); return json(res, 200, await (await import('./studioreread.mjs')).reread({ root: ROOT, film: b.film, line: b.line })); }
     if (u === '/api/places') return json(res, 200, places());
     if (u === '/api/people' && req.method === 'POST') return json(res, 200, writePeople(await body(req)));
     if (u === '/api/sfx') { const f = await sfxWav(U.searchParams.get('name')); res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'max-age=3600' }); fs.createReadStream(f).pipe(res); return; }
