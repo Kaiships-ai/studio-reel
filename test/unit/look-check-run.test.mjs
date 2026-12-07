@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~112 s)
 // The pre-push look check (test/look-check.mjs) on this tree: it passes, and the control (one palette step on coral) fails,
 // naming the case that moved and how Kai approves a change.
 import test from 'node:test';

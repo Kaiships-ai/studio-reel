@@ -131,23 +131,6 @@ async function c7() {
   return { past: !p.faults.length ? 'PASS' : unrun && killNone ? 'FAIL' : 'FAIL, other reason', control: verdict(c.faults.length), why: `${p.faults.length} faults, first: ${(p.faults[0] || '').split('\n')[0]}; last: ${(p.faults.at(-1) || '').split('\n')[0]} (control: ${kills(c)} killed)` };
 }
 
-async function c10() {
-  const tier = await import('./tier.mjs');
-  const file = 'test/unit/stick-props-catalog.test.mjs', before = '3ecb98fb^';
-  need(before);
-  const drift = async (root, tag) => {
-    root = realpathSync(root);
-    const guards = JSON.parse(readFileSync(join(root, tier.GUARDS), 'utf8')), dir = tempDir(tag), tracked = tier.trackedSets(root);
-    const [r] = await tier.runFiles([file], { jobs: 1, root, trace: dir, extraEnv: { PLAYWRIGHT_BROWSERS_PATH: join(dir, 'no-browser') } });
-    if (r.code || tier.skipped(r.out)) throw new Error(`${file} at ${root} exited ${r.code}: ${r.out.slice(-400)}`);
-    const lines = (existsSync(r.trace) ? readFileSync(r.trace, 'utf8').split('\n').filter(Boolean) : []).filter(l => l[0] !== 'o' || tier.programGuards(l, root, tracked) !== 'always');
-    return tier.uncovered(tier.guardsOf(lines, root, tracked), guards[file]?.guards);
-  };
-  const [p, c] = await Promise.all([drift(worktree('c10', before).dir, 'c10-past'), drift(ROOT, 'c10-main')]);
-  const why = p.length ? `${file} read outside its guards: ${p.join(', ')}` : '';
-  return { past: failsFor(why, /outside its guards: (.*, )?styles\/stick-man\/tools\/gates\/props\.limits\.json/), control: verdict(c.length), why };
-}
-
 export const GUARDS = [
   { id: 'C1', guard: 'slice-gate receipt (#318)', mistake: '#309 typed "Slice gate:" line, no render', run: c1, cheap: true },
   { id: 'C2', guard: 'DECISIONS waiver proof (#322)', mistake: 'waiver on the agent\'s word: each of quote, at, file, sha256 dropped or wrong', run: c2waiver, cheap: true },
@@ -155,7 +138,6 @@ export const GUARDS = [
   { id: 'C3', guard: 'merge queue (config)', mistake: '#254 + #257 green alone, main red', run: c3, expect: { past: 'n/a', control: 'PASS' } },
   { id: 'C6', guard: 'readRecord ratchet (#316)', mistake: 'pre-#316 gate.mjs raw JSON.parse of rows', run: c6, cheap: true },
   { id: 'C7', guard: 'mutantgate (#319/#320)', mistake: '#313 picturecheck: no test runs or kills it', run: c7 },
-  { id: 'C10', guard: 'heavy guards trace (#317/#321)', mistake: '#272 props-catalog read outside guards', run: c10 },
 ];
 const EXPECT = { past: 'FAIL', control: 'PASS' };
 

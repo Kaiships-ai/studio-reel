@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~21 s)
 // The drape settle cache (kit/cast/drape.js SETTLES, plan C5): a figure dressed again in the same pose draws exactly what an
 // uncached build draws, the cache's entries never change once kept, a girth 0.01 apart is its own entry, and the frozen
 // budgets of kit/look-budgets.json hold.

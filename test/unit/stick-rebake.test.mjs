@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~17 s)
 // A posed stick-man figure changed in place poses as a fresh build with that change: a new girth (S.setGirth) on an
 // undressed figure puts the torso and its ink shell back to rest so the next pose bends them again, the body's volumes
 // with them (a dressed one refuses it); new hair

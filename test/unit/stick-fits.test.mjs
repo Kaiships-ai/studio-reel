@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~124 s)
 // The fits table (styles/stick-man/kit/compat.json, its reader kit/cast/compat.js, its tool tools/gates/fits.mjs): which person, clip,
 // face, hat and prop go together, measured, and a gate nobody can talk round.
 import { declareParts } from './parts.mjs';
