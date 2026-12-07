@@ -23,7 +23,7 @@ test('the hook files are dev-only, never in a zip', () => {
 });
 
 test('the hook runs the same commands as checks.yml', () => {
-  assert.equal(hookCommands.length, 5, 'unit, release, coverage, typecheck and lint');
+  assert.equal(hookCommands.length, 4, 'release, coverage, typecheck and lint');
   for (const cmd of hookCommands)
     assert.ok(ciRuns.some(r => r.includes(cmd)), `checks.yml has no step running "${cmd}"`);
 });
@@ -32,7 +32,11 @@ test('the hook runs tools/run/preflight.mjs before anything else (an absolute co
   assert.match(hook, /const steps = \[\n  \['preflight', 'node tools\/run\/preflight\.mjs'\],/);
 });
 
-test('the hook picks fast files by the diff against origin/main, as a PR run does, and runs every one when it has no base', () => {
-  assert.match(hook, /\['unit tests', changed \? `\$\{CI\.unit\} --base \$\{BASE\}` : CI\.unit\],/);
-  assert.match(hook, /const BASE = 'origin\/main';/);
+test('the hook runs no unit tests and no look check: CI runs every fast file on every PR and the merge queue the rest', () => {
+  assert.doesNotMatch(hook, /tier\.mjs|look-check|unit tests|look golden/);
+});
+
+test('the hook still runs preflight, the limit ledger, release, typecheck, lint and the feature-map coverage, in parallel after preflight', () => {
+  for (const name of ['preflight', 'limit ledger', 'release dry-run', 'typecheck', 'lint', 'feature-map coverage']) assert.ok(hook.includes(`'${name}'`), `step ${name}`);
+  assert.match(hook, /await Promise\.all\(steps\.slice\(1\)\.map/);
 });

@@ -24,11 +24,18 @@ const SETTLE_MS = 60_000, CALL_MS = 15_000, CALLS = 4, RESUME_MS = 5 * 60_000; /
 const PASS = new Set(['success', 'skipped', 'neutral']), FAIL = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
 const min = ms => `${(ms / 60000).toFixed(1)} min`;
 
-// One check per name, the latest run wins (a rerun replaces a failure).
-export function checksOf({ checkRuns = [], statuses = [] }) {
+// A re-run of failed jobs is another attempt of the same run: created_at stays, run_started_at moves.
+const attemptAt = w => (w && (Date.parse(w.run_started_at) || Date.parse(w.created_at))) || 0;
+
+// One check per name, the check of the newest workflow RUN wins (a rerun replaces a failure). A check is ordered by its run's
+// created_at, not its own started_at: GitHub stamps a cancelled check's started_at at cancel time, after the newer run was created.
+export function checksOf({ checkRuns = [], statuses = [], runs = [] }) {
   const out = new Map();
-  for (const r of [...checkRuns].sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))))
-    out.set(r.name, { id: r.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
+  const runOf = r => runs.find(w => r.check_suite?.id != null && w.check_suite_id === r.check_suite.id);
+  const born = r => attemptAt(runOf(r)) || Date.parse(r.started_at) || 0;
+  const prNames = new Set(checkRuns.filter(r => runOf(r)?.event === 'pull_request').map(r => r.name));
+  for (const r of [...checkRuns].filter(r => !prNames.has(r.name) || runOf(r)?.event === 'pull_request').sort((a, b) => born(a) - born(b) || String(a.started_at).localeCompare(String(b.started_at))))
+    out.set(r.name, { id: r.id, event: runOf(r)?.event, startedAt: born(r), ownAt: Date.parse(r.started_at) || 0, suite: r.check_suite?.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
   for (const s of statuses) if (!out.has(s.context)) out.set(s.context, { state: s.state === 'success' ? 'pass' : s.state === 'pending' ? 'pending' : 'fail', url: s.target_url });
   return out;
 }
@@ -40,14 +47,21 @@ export function judge(snap, required, { now, since, graceMs }) {
   if (pr.mergeable === 'CONFLICTING') return { stop: 'CONFLICT', why: `PR conflicts with ${pr.baseRefName}: GitHub runs no pull_request CI on it; merge ${pr.baseRefName} in and push` };
   const checks = checksOf(snap);
   if (!required.length) required = [...checks.keys()];
-  const req = required.map(name => ({ name, ...(checks.get(name) || { state: 'missing' }) }));
+  // A newer workflow run for this sha that is still queued or running will replace an older check of the same name (a body edit
+  // or a rerun starts a new run while the old red gate stays on the sha): that check is pending, not decided.
+  const live = runs.filter(r => r.status !== 'completed');
+  const replaced = c => {
+    const wfId = runs.find(r => c.suite != null && r.check_suite_id === c.suite)?.workflow_id;
+    return c.state !== 'missing' && wfId != null && live.some(r => r.workflow_id === wfId && r.event === c.event && attemptAt(r) > (r.check_suite_id === c.suite ? c.ownAt : c.startedAt));
+  };
+  const req = required.map(name => { const c = { name, ...(checks.get(name) || { state: 'missing' }) }; return replaced(c) ? { ...c, state: 'pending' } : c; });
   const failed = req.filter(c => c.state === 'fail');
   if (failed.length) return { stop: 'RED', why: failed.map(c => `required check \`${c.name}\` failed ${c.url || ''}`.trim()).join('; ') };
   const others = [...checks].filter(([n, c]) => !required.includes(n) && c.state === 'fail').map(([n]) => n);
   const note = others.length ? ` (not required, failed: ${others.join(', ')})` : '';
   if (req.length && req.every(c => c.state === 'pass')) return { stop: 'GREEN', why: `${req.length}/${req.length} required checks passed on ${sha}${note}` };
   const missing = req.filter(c => c.state === 'missing').map(c => `\`${c.name}\``);
-  const live = runs.filter(r => r.status !== 'completed'), last = Math.max(0, ...runs.map(r => Date.parse(r.updated_at) || 0));
+  const last = Math.max(0, ...runs.map(r => Date.parse(r.updated_at) || 0));
   if (missing.length && runs.length && !live.length && now - last > SETTLE_MS)
     return { stop: 'NEVER_STARTED', why: `required check ${missing.join(', ')} never started: every workflow run for ${sha} finished (${[...new Set(runs.map(r => r.name))].join(', ')}) and none made it; a paths: filter or a workflow that does not run on this event?` };
   if (!runs.length && now - since > graceMs)
@@ -74,16 +88,6 @@ export function requiredFor(repo, base, call = gh) {
   const file = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8'));
   if (file[base]) return { required: file[base], from: '.github/required-checks.json' };
   return { required: [], from: `none (${base} requires nothing: every check that runs counts)` };
-}
-
-export function guardFixes(log) {
-  return [...new Set([...log.replace(/\r/g, '').matchAll(/✗ (test\/unit\/\S+) read outside its guards in test\/heavy\.json: [^\n]*?(Fix: [^\n]*)/g)].map(m => `${m[1]}: ${m[2]}`))];
-}
-
-function logOf(repo, id, bin = process.env.CIWAIT_GH) {
-  const [cmd, pre] = bin ? [process.execPath, [bin]] : ['gh', []];
-  const r = spawnSync(cmd, [...pre, 'api', `repos/${repo}/actions/jobs/${id}/logs`], { encoding: 'utf8', timeout: CALL_MS, maxBuffer: 1 << 26 });
-  return r.status === 0 ? r.stdout : '';
 }
 
 export function remoteSha(repo, branch, bin = process.env.CIWAIT_GIT) {
@@ -144,10 +148,6 @@ async function main() {
       errors = 0; touch();
       const v = stale(snap.pr.headRefOid, want) ? { stop: null, why: `PR head is ${snap.pr.headRefOid.slice(0, 8)}, pushed ${want.slice(0, 8)}: waiting for GitHub to show it` }
         : judge(snap, required.required, { now: Date.now(), since, graceMs });
-      if (v.stop === 'RED') {
-        const fixes = [...checksOf(snap)].filter(([name, c]) => c.state === 'fail' && /^heavy/.test(name) && c.id).flatMap(([, c]) => guardFixes(logOf(o.repo, c.id)));
-        if (fixes.length) v.why += `\n${fixes.join('\n')}`;
-      }
       if (v.stop) stop(v.stop, v.why, { sha, required_from: required.from });
       if (v.why !== said) console.error(`${new Date().toISOString().slice(11, 19)} ${v.why}`), said = v.why;
       if (Date.now() >= deadline) stop('TIMEOUT', `${o.timeout} min and still ${v.why}`, { sha, required_from: required.from });

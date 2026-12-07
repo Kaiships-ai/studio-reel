@@ -101,6 +101,25 @@ function addedLines(root, base) {
   return added;
 }
 
+const idOf = keep => crypto.createHash('sha256').update(JSON.stringify(keep.map(c => [c.file, c.text]).sort())).digest('hex').slice(0, 16);
+
+function reports(root) {
+  const out = new Map(), problems = [];
+  for (const name of git(root, 'ls-tree', '--name-only', 'HEAD', `${REPORTS}/`).split('\n').filter(f => f.endsWith('.json'))) {
+    const id = name.slice(REPORTS.length + 1, -5);
+    try { out.set(id, JSON.parse(git(root, 'show', `HEAD:${name}`))); } catch (e) { problems.push(`${name} is not JSON: ${e.message.split('\n')[0]}`); }
+  }
+  return { out, problems };
+}
+const checkProblems = (check, root) => { try { return pointerProblems([check], root); } catch (e) { return [`${check} cannot be read: ${e.code || e.message}`]; } };
+const liveCheck = (k, root) => k.check == null || (!/^~/.test(String(k.check)) && !checkProblems(k.check, root).length);
+const sound = (id, r, k, text, root) => r.comments === id && r.by === SICKO && typeof r.session === 'string' && !!r.session && Array.isArray(r.findings) && !r.findings.length
+  && typeof k.why === 'string' && !!k.why.trim() && k.why.trim() !== text && liveCheck(k, root);
+const judgedBy = (all, c, root) => {
+  const hits = [...all].flatMap(([id, r]) => (r.keep || []).filter(k => k.file === c.file && k.text === c.text).map(k => ({ id, r, k })));
+  return hits.find(h => sound(h.id, h.r, h.k, c.text, root)) ?? hits[0] ?? null;
+};
+
 export function newComments(root, base) {
   const lines = [], bad = [];
   for (const [file, nums] of addedLines(root, base)) {
@@ -111,20 +130,10 @@ export function newComments(root, base) {
     for (const line of nums) if (found.has(line) && !PINNED.test(found.get(line))) lines.push({ file, line, text: found.get(line) });
   }
   const hard = lines.flatMap(c => HARD.filter(([bad]) => bad(c.text)).slice(0, 1).map(([, why]) => ({ ...c, why })));
-  const keep = lines.filter(c => !hard.some(h => h.file === c.file && h.line === c.line));
-  const id = crypto.createHash('sha256').update(JSON.stringify(keep.map(c => [c.file, c.text]).sort())).digest('hex').slice(0, 16);
-  return { id, hard, keep, bad };
-}
-
-function readReport(root, base, id) {
-  try { return { report: JSON.parse(git(root, 'show', `HEAD:${REPORTS}/${id}.json`)) }; }
-  catch (e) {
-    if (/does not exist|exists on disk, but not in/.test(String(e.stderr))) {
-      const other = git(root, 'diff', '--name-only', '--diff-filter=AM', `${base}...HEAD`, '--', REPORTS).split('\n').filter(Boolean);
-      return { missing: other.length ? `stale: ${other.join(', ')} judged other comment lines; run ${SICKO} again for ${REPORTS}/${id}.json` : null };
-    }
-    return { broken: `${REPORTS}/${id}.json is not JSON: ${e.message.split('\n')[0]}` };
-  }
+  const all = lines.filter(c => !hard.some(h => h.file === c.file && h.line === c.line));
+  const { out: known, problems } = reports(root);
+  const keep = all.filter(c => !judgedBy(known, c, root));
+  return { id: idOf(keep), hard, keep, covered: all.filter(c => judgedBy(known, c, root)), bad: [...bad, ...problems] };
 }
 
 export function defaultBase(env = process.env) {
@@ -138,25 +147,26 @@ export function defaultBase(env = process.env) {
 }
 
 export function check(root, base) {
-  const { id, hard, keep, bad } = newComments(root, base);
+  const { id, hard, keep, covered, bad } = newComments(root, base);
   const out = [...bad, ...hard.map(c => `${c.file}:${c.line}: "${c.text}" ${c.why}`)];
-  if (!keep.length) return { id, problems: out };
-  const { report: r, missing, broken } = readReport(root, base, id);
-  if (broken) return { id, problems: [...out, broken] };
-  if (!r) return { id, problems: [...out, missing || `missing: ${keep.length} new comment line(s) need ${SICKO}'s report ${REPORTS}/${id}.json (node tools/lint/comments.mjs --pending lists them), or delete those lines`] };
-  if (r.comments !== id) out.push(`${REPORTS}/${id}.json says comments ${r.comments}, not ${id}`);
-  if (r.by !== SICKO || typeof r.session !== 'string' || !r.session) out.push(`${REPORTS}/${id}.json needs by: "${SICKO}" and the session that judged it`);
-  if (!Array.isArray(r.findings)) out.push(`${REPORTS}/${id}.json needs findings: [] (empty once every finding is fixed)`);
-  else for (const f of r.findings) out.push(`${SICKO} finding: ${typeof f === 'string' ? f : JSON.stringify(f)} (fix the code; a workaround is never kept)`);
-  for (const c of keep) {
-    const k = (r.keep || []).find(k => k.file === c.file && k.text === c.text);
+  if (keep.length) out.push(`missing: ${keep.length} new comment line(s) no report under ${REPORTS} judges; they need ${SICKO}'s report ${REPORTS}/${id}.json (node tools/lint/comments.mjs --pending lists them), or delete those lines:`,
+    ...keep.map(c => `  ${c.file}:${c.line}: "${c.text}"`));
+  const { out: known } = reports(root), seen = new Set();
+  for (const c of covered) {
+    const { id: rid, r, k } = judgedBy(known, c, root), file = `${REPORTS}/${rid}.json`;
+    if (!seen.has(rid)) {
+      seen.add(rid);
+      if (r.comments !== rid) out.push(`${file} says comments ${r.comments}, not ${rid}`);
+      if (r.by !== SICKO || typeof r.session !== 'string' || !r.session) out.push(`${file} needs by: "${SICKO}" and the session that judged it`);
+      if (!Array.isArray(r.findings)) out.push(`${file} needs findings: [] (empty once every finding is fixed)`);
+      else for (const f of r.findings) out.push(`${SICKO} finding: ${typeof f === 'string' ? f : JSON.stringify(f)} (fix the code; a workaround is never kept)`);
+    }
     const at = `${c.file}:${c.line}: "${c.text}"`;
-    if (!k) { out.push(`${at} has no keep row in ${REPORTS}/${id}.json`); continue; }
     if (typeof k.why !== 'string' || !k.why.trim()) out.push(`${at}: the keep row needs a why`);
     else if (k.why.trim() === c.text) out.push(`${at}: the keep row's why restates the comment`);
     if (k.check != null) {
       if (/^~/.test(String(k.check))) out.push(`${at}: check ${k.check} must live in this repo`);
-      else out.push(...pointerProblems([k.check], root).map(p => `${at}: check ${p}`));
+      else out.push(...checkProblems(k.check, root).map(p => `${at}: check ${p}`));
     }
   }
   return { id, problems: out };
@@ -170,9 +180,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 Every comment line this branch adds (vs ${base}) in js/ts/jsx/tsx (oxc-parser), py, sh, yml, css and html
 (<!-- -->, <script>, <style>), outside fixtures/, golden/, vendor/ and the styles other than stick-man:
   narration, a date or commented-out code fails outright;
-  any other needs a keep row in ${REPORTS}/<id>.json, written by ${SICKO} with findings: [];
+  any other needs a keep row, for that file and text, in some report under ${REPORTS}/ (one judged earlier counts), written by ${SICKO} with findings: [];
   a keep row's check (path#symbol, or a test file and title) must resolve.
---pending prints the id and the lines ${SICKO} must judge.`);
+--pending prints the id and the lines no report judges yet, which ${SICKO} must judge.`);
     process.exit(0);
   }
   const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trim();

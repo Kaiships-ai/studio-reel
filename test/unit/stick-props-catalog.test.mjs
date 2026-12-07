@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~15 s)
 // The stick-man kit's shared prop catalog (kit/props/catalog.js): the CC0 .glb props (assets/props/<place>/<slug>.glb)
 // and the code-built ones (kit/props/built.js), one name space '<place>/<slug>'. Every prop is held to: a file that parses
 // and matches the manifest's triangles, a real height by class (kit/props/sizes.js PROP_HEIGHT), its pivot on the floor, no

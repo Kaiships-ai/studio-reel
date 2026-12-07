@@ -3,8 +3,7 @@
 // tools/run/oneline-stations.mjs, which oneline.mjs loads only behind --stations on|dry (off by default; the second test
 // pins that). One more runs by default and blocks: tools/run/oneline-places.mjs, the set lines of a script's places (a
 // place with no set the pantry has is made and must pass station 5, or the run stops). Prop lines stay advisory.
-// Its own fast file: it reads the repo through git, so a heavy file's traced guards would never see a new caller.
-// Two kinds of file (#269 x #270: reviewtier.test.mjs names stations/lookup.mjs as data, a path it classifies):
+// Two kinds of file (a test may name a station path as data):
 //   - code a film or a gate runs (everything outside test/): naming a station path at all is a caller, as before;
 //   - a file under test/: a caller only when it really loads one (import, import(), require, or a `node .../stations/x.mjs`
 //     command); a path in a string list is data.
@@ -50,6 +49,6 @@ test('stations 4-5 advisory scan: controls (a gate naming or importing a station
   for (const text of ["import { lookup } from '../../styles/stick-man/stations/lookup.mjs';", "const m = await import('../../styles/stick-man/stations/judge.mjs');",
     "const m = require('../../styles/stick-man/stations/pantry.mjs');", "run('node styles/stick-man/stations/accept.mjs x')"])
     assert.deepEqual(callers([{ f: t, text }]), [t], `a test that loads one: ${text}`);
-  assert.deepEqual(callers([{ f: t, text: "assert.equal(t(['styles/stick-man/stations/lookup.mjs']), 'guard');" }]), [], 'a test naming a path as data (reviewtier.test.mjs)');
-  assert.deepEqual(callers([{ f: 'test/fixtures/reviewtier/history.json', text: '["styles/stick-man/stations/accept.mjs"]' }]), [], 'fixture data');
+  assert.deepEqual(callers([{ f: t, text: "assert.equal(t(['styles/stick-man/stations/lookup.mjs']), 'guard');" }]), [], 'a test naming a path as data');
+  assert.deepEqual(callers([{ f: 'test/fixtures/some/history.json', text: '["styles/stick-man/stations/accept.mjs"]' }]), [], 'fixture data');
 });

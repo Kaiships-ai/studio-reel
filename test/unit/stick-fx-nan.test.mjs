@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~1 s)
 // The kit's smoke puff (kit/fx/allout-smoke.js) and flame (kit/fx/allout-fire.js) shaders drop a NaN fragment themselves
 // (02/12: the Mac Pro's GPU turned a NaN puff into black blocks at f1423, f1789). Rendered on the GPU: with a NaN opacity no
 // NaN reaches the target; control: the same shaders without their guard line write NaN.

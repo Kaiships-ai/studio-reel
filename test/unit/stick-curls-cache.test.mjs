@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~13 s)
 // Curls keep their mass in the part cache, as a toon hair does (Q1 29/11: every click on the Tủ's curls tile built the
 // mass twice, 139 ms of a 155 ms click): a figure wearing curls again, or a second figure, takes the same geometry; a
 // tilt has a shape of its own; a hat copies the mass before it tucks it, so the figure sharing it keeps its own. A hair

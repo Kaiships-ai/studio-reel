@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~24 s)
 import '../../styles/stick-man/tools/gates/fits.mjs';
 import { runPart } from './parts.mjs';
 

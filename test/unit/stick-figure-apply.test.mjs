@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~8 s)
 // fig.apply is a transaction: real faults (a patch that throws when read, a Look person() refuses, a part whose shape,
 // dress or tuck throws, a costume that throws) leave the figure as it was (test/unit/figure-tx.mjs says what that means).
 import test from 'node:test';

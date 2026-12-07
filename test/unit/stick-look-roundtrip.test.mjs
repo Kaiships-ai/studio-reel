@@ -1,4 +1,4 @@
-// tier: heavy
+// tier: heavy (~26 s)
 // A Look is plain JSON: a figure built from JSON.parse(JSON.stringify(fig.look)) is the figure itself, for every golden case
 // (test/golden/looks.json). Every cast spec of the repo (engine SPECS, kit/cast/extras.js, kit/cast/rail.js) gives a Look
 // no part is missing from; a spec with an untagged closure gives an opaque one, which can be read and not built. parseLook
