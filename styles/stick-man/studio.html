@@ -217,7 +217,7 @@ svg{display:block}
 // film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
-import { frameCacheKey, openFrameCache, dropSig, setWordTimes } from './engine/framecache.js';
+import { frameCacheKey, openFrameCache, dropSig, setWordTimes, setTypedCaptions } from './engine/framecache.js';
 import { picKey, roughKey, momentFrame, restamp, picPlan } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
 import { diffExternal } from './studio/external.js';
@@ -586,14 +586,14 @@ async function capEdit(patch, label, from) {
   if ('size' in patch) { if (patch.size === 'M') delete C.size; else C.size = patch.size; }
   if ('place' in patch) { if (patch.place === 'center') delete C.place; else C.place = patch.place; }
   if (patch.text) { const T = { ...(C.text || {}) }; for (const [k, v] of Object.entries(patch.text)) { if (v == null || v === '') delete T[k]; else T[k] = v; } if (Object.keys(T).length) C.text = T; else delete C.text; }
-  reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();
+  setTypedCaptions(null); reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();   // FJ holds the text now: no typed-only signature
   const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow() });
   S.saving = true; S.toast = { label, path: 'acts[0].words.captions', ms: t('toast.ms', { ms: fmtMs(ms) }) }; if (!patch.text) render(); else { renderStage(); renderTL(); }
   try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); undoable(before, snapActs([0]), r.tag); }
   catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
   S.saving = false; renderStage(); clearTimeout(capEdit.tt); capEdit.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
 }
-function capPreview(key, v) { const C = capsOf(), T = { ...(C.text || {}) }; if (v) T[key] = v; else delete T[key]; reel.captions.set({ ...C, text: T }); draw(fNow()); redrawKept(); picsAgain(); }
+function capPreview(key, v) { const C = capsOf(), T = { ...(C.text || {}) }; if (v) T[key] = v; else delete T[key]; const typed = { ...C, text: T }; setTypedCaptions(typed); reel.captions.set(typed); draw(fNow()); redrawKept(); picsAgain(); }
 function capFlush(el) { if (!el._pend) return; clearTimeout(el._tm); const run = el._pend; el._pend = null; run(); }
 document.addEventListener('input', ev => { const el = ev.target; if (el.id !== 'capIn') return; clearTimeout(el._tm);
   const v = el.value.trim(), o = el.dataset.orig, key = el.dataset.key; capPreview(key, v === o ? '' : v);
