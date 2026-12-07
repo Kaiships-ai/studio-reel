@@ -6,7 +6,7 @@
 //   node styles/stick-man/tools/run/studiomake.mjs status <id>           the state as JSON
 // The Pro renders the root's HEAD commit (fetched from origin, or sent as a git bundle when it is not pushed); the film's own
 // files travel with the job.
-import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PRO } from '../../../../tools/run/slicegate.mjs';
@@ -21,7 +21,7 @@ export function proSteps(text, skew = 0) {
 }
 export function stepSeconds(started, steps = {}) {
   const out = {}; let prev = started;
-  for (const k of STEP_ORDER) if (Number.isFinite(steps[k])) { out[k] = Math.round((steps[k] - prev) / 100) / 10; prev = steps[k]; }
+  for (const k of STEP_ORDER) if (Number.isFinite(steps[k])) { const at = Math.max(prev, steps[k]); out[k] = Math.round((at - prev) / 100) / 10; prev = at; }
   return out;
 }
 // the dialog's four sizes: 1080p is the full-quality render (Kai's own go: the job records it); the two small ones use the proof look
@@ -44,7 +44,31 @@ function sh(cmd, args, t = 120, opts = {}) {
   if (r.status !== 0) throw new Error(`${cmd} ${args[0]}: ${(r.stderr || r.error?.message || `exit ${r.status}`).trim().split('\n').slice(-2).join(' ')}`);
   return r.stdout;
 }
-const ssh = (cmd, t) => sh('ssh', ['-o', 'ConnectTimeout=15', PRO.host, `export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd ~/${PRO.repo} && ${cmd}`], t);
+export const SSH_OPTS = ['-o', 'ConnectTimeout=15', '-o', 'ControlMaster=auto', '-o', `ControlPath=${path.join(os.homedir(), '.ssh', 'studio-%C')}`, '-o', 'ControlPersist=120'];
+const ssh = (cmd, t) => sh('ssh', [...SSH_OPTS, PRO.host, `export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd ~/${PRO.repo} && ${cmd}`], t);
+
+export const cacheDir = name => {
+  if (!/^[\w.-]+$/.test(String(name)) || name.startsWith('.')) throw new Error(`bad film name ${name}`);
+  return `films/_cache/${name}`;
+};
+export const syncArgs = (snap, name) => ['-azc', '--delete', '--exclude', 'take.mp3', '-e', ['ssh', ...SSH_OPTS].join(' '),
+  '--rsync-path', `mkdir -p ${PRO.repo}/${cacheDir(name)} && rsync`, `${snap}/`, `${PRO.host}:${PRO.repo}/${cacheDir(name)}/`];
+export const stageCommand = (name, id) => {
+  const sed = `sed -i '' 's#/films/${String(name).replace(/\./g, '\\.')}/#/films/${id}/#g'`, dir = `films/${id}`;
+  return `rm -rf ${dir} && { cp -cRp ${cacheDir(name)} ${dir} 2>/dev/null || { rm -rf ${dir}; cp -Rp ${cacheDir(name)} ${dir}; }; } && ${sed} ${dir}/film.json && find ${dir}/hand -name '*.js' -exec ${sed} {} +`;
+};
+const lockSend = async (root, name) => {
+  const dir = path.join(root, 'films', '_make', `.send-${name}.lock`);
+  for (;;) {
+    try { fs.mkdirSync(dir); return () => fs.rmSync(dir, { recursive: true, force: true }); }
+    catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const age = Date.now() - (fs.statSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+      if (age > 15 * 60e3) fs.rmSync(dir, { recursive: true, force: true });
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  }
+};
 
 export async function startMake({ root, film, size = '720p', range = null }) {
   const plan = makePlan(JSON.parse(fs.readFileSync(path.join(root, 'films', path.basename(film), 'film.json'), 'utf8')), { size, range });
@@ -99,12 +123,10 @@ async function runJob(root, id) {
     const sha = sh('git', ['-C', root, 'rev-parse', 'HEAD']).trim();
     const F = JSON.parse(fs.readFileSync(path.join(src, 'film.json'), 'utf8'));
     const plan = makePlan(F, { size: s0.size, range: s0.range }), [f0, f1] = plan.range, total = f1 - f0 + 1;
-    // the snapshot: the film's own module paths point at films/<id>, so this render never reads another job's or the Pro's copy
-    const snap = path.join(jobDir(root, id), 'snap'), mine = new RegExp(`/films/${name}/`, 'g'), to = `/films/${id}/`;
+    const snap = path.join(jobDir(root, id), 'snap');
     fs.rmSync(snap, { recursive: true, force: true }); fs.mkdirSync(path.join(snap, 'hand'), { recursive: true });
-    fs.writeFileSync(path.join(snap, 'film.json'), fs.readFileSync(path.join(src, 'film.json'), 'utf8').replace(mine, to));
-    for (const f of fs.readdirSync(path.join(src, 'hand')).filter(f => f.endsWith('.js')))
-      fs.writeFileSync(path.join(snap, 'hand', f), fs.readFileSync(path.join(src, 'hand', f), 'utf8').replace(mine, to));
+    fs.copyFileSync(path.join(src, 'film.json'), path.join(snap, 'film.json'));
+    for (const f of fs.readdirSync(path.join(src, 'hand')).filter(f => f.endsWith('.js'))) fs.copyFileSync(path.join(src, 'hand', f), path.join(snap, 'hand', f));
     for (const d of ['vo', 'bible', 'audio']) if (fs.existsSync(path.join(src, d))) fs.cpSync(path.join(src, d), path.join(snap, d), { recursive: true });
     // a HEAD not on origin travels as a bundle over origin/main beside the film, so the studio renders the commit it runs
     const pushed = !!sh('git', ['-C', root, 'branch', '-r', '--contains', sha]).trim();
@@ -117,11 +139,13 @@ async function runJob(root, id) {
     const mix = fs.existsSync(path.join(snap, 'audio', 'mix.wav')) || fs.existsSync(path.join(src, 'audio', 'mix.wav')) ? ['--audio', `films/${id}/audio/mix.wav`] : [];
     mark('pack');
     set({ line: `sending ${total} frames of ${name} to the Pro`, pct: 1, frames: [0, total], sha });
-    ssh(`mkdir -p films/${id}`, 60);
-    sh('rsync', ['-a', '--exclude', 'take.mp3', `${snap}/`, `${PRO.host}:${PRO.repo}/films/${id}/`], 600);
-    mark('send');
-    set({ state: 'queued', pct: 5, line: 'filing the render on the Pro queue' });
-    ssh(`git fetch -q origin ${pushed ? sha : `main && git fetch -q films/${id}/head.bundle HEAD:refs/studio/${id}`} && node tools/run/projob.mjs add --id ${id} --kind gpu${plan.timeoutMin ? ` --timeout ${plan.timeoutMin}` : ''} --sha ${sha} --film ${id} --by studio -- node styles/stick-man/tools/render/shot.mjs --film films/${id} --frames ${f0}-${f1} --mp4 '{out}/film.mp4' ${mix.join(' ')} --pad-audio 1 --w ${plan.w} --h ${plan.h} --workers ${workersOf(process.env)}${plan.query ? ` --query ${plan.query}` : ''}`, 120);
+    const unlock = await lockSend(root, name);
+    try {
+      sh('rsync', syncArgs(snap, name), 600);
+      mark('send');
+      set({ state: 'queued', pct: 5, line: 'filing the render on the Pro queue' });
+      ssh(`${stageCommand(name, id)} && git fetch -q origin ${pushed ? sha : `main && git fetch -q films/${id}/head.bundle HEAD:refs/studio/${id}`} && node tools/run/projob.mjs add --id ${id} --kind gpu${plan.timeoutMin ? ` --timeout ${plan.timeoutMin}` : ''} --sha ${sha} --film ${id} --by studio -- node styles/stick-man/tools/render/shot.mjs --film films/${id} --frames ${f0}-${f1} --mp4 '{out}/film.mp4' ${mix.join(' ')} --pad-audio 1 --w ${plan.w} --h ${plan.h} --workers ${workersOf(process.env)}${plan.query ? ` --query ${plan.query}` : ''}`, 120);
+    } finally { unlock(); }
     mark('queued');
     const job = `films/${id}/jobs/${id}`;
     for (;;) {
@@ -130,7 +154,7 @@ async function runJob(root, id) {
       try { o = ssh(`cd ${job} && { echo "PRONOW $(perl -MTime::HiRes=time -e 'printf "%d", time * 1000')"; grep -E '^(STEP|STATS) ' run.log; test -e DONE && echo "END DONE $(cat DONE)"; test -e FAILED && echo "END FAILED $(cat FAILED)"; test -e run.log && { echo RUN; grep '^frame ' run.log | tail -1; echo "LAST $(tail -1 run.log)"; }; true; }`, 30); }
       catch (e) { set({ line: `Pro not answering (${e.message}), trying again` }); continue; }
       const proNow = Number(o.match(/^PRONOW (\d+)$/m)?.[1]), skew = Number.isFinite(proNow) ? Math.round((asked + Date.now()) / 2 - proNow) : 0, pro = proSteps(o, skew);
-      if (Object.keys(pro).length) set({ steps: { ...read(root, id).steps, ...pro }, proSkewMs: skew, proStats: o.match(/^STATS (.*)$/m)?.[1] });
+      if (Object.keys(pro).length) set({ steps: { ...pro, ...read(root, id).steps }, proSkewMs: skew, proStats: o.match(/^STATS (.*)$/m)?.[1] });
       const end = o.match(/^END (DONE|FAILED) (.*)$/m), fr = o.match(/^frame (\d+)$/m), last = (o.match(/^LAST (.*)$/m)?.[1] || '').replace(/^\[projob [^\]]+\]\s*/, '');
       const done = fr ? Math.min(total, Number(fr[1]) - f0 + 1) : 0;
       if (end?.[1] === 'FAILED') throw new Error(`render failed on the Pro: ${end[2]} (log ${PRO.host}:~/${PRO.repo}/${job}/run.log); last line: ${last}`);
@@ -141,7 +165,7 @@ async function runJob(root, id) {
     set({ state: 'fetching', pct: 96, frames: [total, total], line: 'copying the mp4 back from the Pro' });
     const mp4 = path.join(src, 'renders', `${id}-${plan.size}${s0.moment ? '-moment' : ''}.mp4`);
     fs.mkdirSync(path.dirname(mp4), { recursive: true });
-    sh('rsync', ['-a', `${PRO.host}:${PRO.repo}/${job}/out/film.mp4`, mp4 + '.part'], 600);
+    sh('rsync', ['-a', '-e', ['ssh', ...SSH_OPTS].join(' '), `${PRO.host}:${PRO.repo}/${job}/out/film.mp4`, mp4 + '.part'], 600);
     fs.renameSync(mp4 + '.part', mp4);
     mark('fetch');
     set({ state: 'done', pct: 100, mp4, ended: Date.now(), line: `${path.relative(root, mp4)}, ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB` });
