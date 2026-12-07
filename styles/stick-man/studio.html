@@ -315,8 +315,7 @@ const cold = () => S.view === 'loading' && !!FC && FC.complete && FC.count() > F
 const probeDraw = (f, s) => window.__probe?.draws.push({ f, s, e: performance.now(), fast: false, kept: true });   // the page's measuring script (verify studio-lib probe)
 function draw(f, fast = false) {
   if (FC && FC.has(f)) { const t = performance.now(); if (FC.show(f)) { shown = f; shownFast = false; window.__studio.shownF = f; window.__studio.shownExact = true; probeDraw(f, t); return true; }
-    if (!S.playing) { FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; }
-    window.__studio.held = (window.__studio.held || 0) + 1; FC.near(f); return false; }
+    FC.wish(f, g => { shown = g; window.__studio.shownF = g; window.__studio.shownExact = true; probeDraw(g, t); }); return true; }
   if (!reel) return false;
   FC?.hide(); cacheDirty = true; if (!reel.has(f)) { reel.need(f).then(() => fNow() === f && draw(f, fast)); return false; }
   // exact only when the state it draws from is a straight play's (play.js exact): else the quick picture now, prepare, the exact one after
@@ -649,7 +648,7 @@ requestAnimationFrame(() => setTimeout(async () => {
   await thumbsOpen;
   if (!S.playing && S.t === 0 && !S.touched) play();
   drawPics().then(() => { window.__studio.picsMs = Math.round(performance.now() - T0); });
-  requestIdleCallback(cacher);
+  requestIdleCallback(cacher); requestIdleCallback(proxier);
 }));
 // every frame drawn exactly once and kept (engine/framecache.js), from the playhead on, in idle time: never while the film plays,
 // the playhead is dragged or a key or pointer is waiting; the frame under the playhead is the first one drawn, so the picture holds
@@ -662,7 +661,7 @@ const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 
   // moment picture) starts the pass again, since only a straight pass gives the frames a render has. A kept set that is complete is not drawn again
   if (cacheDirty) { cacher.next = 0; cacheDirty = false; }
   const f = cacher.next ?? 0; window.__studio.cacheLeft = F1 + 1 - FC.count();
-  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; drawPics(); requestIdleCallback(proxier); return; }
+  if (FC.complete && cacher.next == null || f > F1) { if (FC.inflight) { setTimeout(() => requestIdleCallback(cacher), 100); return; } if (!FC.complete) await_(FC.markComplete()); window.__studio.cachedMs ??= Math.round(performance.now() - T0); cacher.idle = true; drawPics(); return; }
   if (FC.inflight > 6) { setTimeout(() => requestIdleCallback(cacher), 30); return; }
   if (!reel.has(f)) { window.__studio.cacheWhy = { f, has: false }; setTimeout(() => requestIdleCallback(cacher), 500); return; }
   if (!reel.exact(f)) { if (cacher.tried === f) { window.__studio.cacheWhy = { f, has: true, exact: false }; cacher.tried = -1; setTimeout(() => requestIdleCallback(cacher), 500); return; }
@@ -670,11 +669,11 @@ const cacher = () => { if (!FC) { setTimeout(() => requestIdleCallback(cacher), 
   cacher.tried = -1;
   if (FC.shown === -1) FC.freeze(reel.stage.renderer.domElement, reel.captions.canvas);
   const t1 = performance.now(); reel.frame(f, { fast: false }); cacher.next = f + 1; if (!FC.complete || !FC.has(f)) FC.put(f, reel.stage.renderer.domElement, reel.captions.canvas);
-  // about a quarter of one core: after a frame that took d ms, wait 3 d (and nothing while the tab is hidden), so the studio stays light to use
-  setTimeout(() => requestIdleCallback(cacher), 3 * (performance.now() - t1)); };
-// the proxy strip (framecache buildNextProxy), once the kept frames are complete: one frame a slice in idle time, never while the film plays or the playhead is dragged
-const proxier = async dl => { if (!FC?.complete) return; if (document.hidden || S.playing || S.dragging || dl.timeRemaining() < 4) { setTimeout(() => requestIdleCallback(proxier), 200); return; }
-  const more = await FC.buildNextProxy().catch(() => false); window.__studio.proxyCount = FC.proxyCount; if (more) requestIdleCallback(proxier); else window.__studio.proxyMs ??= Math.round(performance.now() - T0); };
+  // about half of one core: after a frame that took d ms, wait d (and nothing while the tab is hidden), so the studio stays light to use
+  setTimeout(() => requestIdleCallback(cacher), performance.now() - t1); };
+// the proxy strip (framecache buildNextProxy): the kept frames that have none, one a slice in idle time, never while the film plays or the playhead is dragged
+const proxier = async dl => { if (!FC) { setTimeout(() => requestIdleCallback(proxier), 500); return; } if (document.hidden || S.playing || S.dragging || dl.timeRemaining() < 4) { setTimeout(() => requestIdleCallback(proxier), 200); return; }
+  const more = await FC.buildNextProxy().catch(() => false); window.__studio.proxyCount = FC.proxyCount; if (more) requestIdleCallback(proxier); else if (!FC.complete) setTimeout(() => requestIdleCallback(proxier), 1000); else window.__studio.proxyMs ??= Math.round(performance.now() - T0); };
 // the pictures the server does not have yet (or only has rough), drawn after autoplay has started: one per animation frame, the playhead's act
 // first, each a quick draw (no preroll) while the film plays, so the time to playable does not grow. Each is exactly what the canvas shows
 // at that frame: the moment pictures without captions, the frame-0 still with them. A picture drawn before the fill has passed its frame

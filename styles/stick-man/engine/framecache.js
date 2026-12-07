@@ -69,12 +69,12 @@ export async function openFrameCache({ key, fj, F1, host, w, h }) {
     // the frame on screen if it is decoded (true); else asks for it and returns false (the caller keeps what it shows or draws live)
     show(f) { const r = bmp.get(f); near(f, 8); if (complete && r && valid(f)) { blit(f, r); return true; } return false; },
     // show f as soon as it is decoded, however long that takes; one wish at a time (a drag asks 60 a second)
-    wish(f, done) { if (!complete) return; wantF = f; decode(f).then(r => { if (r && wantF === f) { blit(f, r); done?.(f); } }); near(f, 16); },
+    wish(f, done) { if (!complete) return; wantF = f; decode(f).then(r => { if (r && f <= wantF && (wantF === f || f >= shownF)) { blit(f, r); done?.(f); } }); near(f, 16); },
     near,
     // the proxy: builds the small bitmap of the next kept frame that has none (false when every kept frame has one), shows it at once
     get proxyCount() { return prx.size; },
-    async buildNextProxy() { if (!complete) return false; for (let f = 0; f <= F1; f++) if (!prx.has(f) && valid(f)) { await buildProxy(f); return true; } return false; },
-    showProxy(f) { const r = complete && valid(f) && prx.get(f); if (!r) return false; xg.drawImage(r, 0, 0, w, h); if (cg.style.display) cg.style.display = ''; shownF = -3; return true; },
+    async buildNextProxy() { for (let f = 0; f <= F1; f++) if (!prx.has(f) && valid(f)) { await buildProxy(f); return true; } return false; },
+    showProxy(f) { const r = valid(f) && prx.get(f); if (!r) return false; xg.drawImage(r, 0, 0, w, h); if (cg.style.display) cg.style.display = ''; shownF = -3; return true; },
     // frames f..f+n decoded before a play starts (one after the other, at most ms): the first ticks then blit instead of drawing live
     async warm(f, n = 30, ms = 1500) { if (!complete) return; const end = performance.now() + ms; near(f); for (let g = f; g <= Math.min(F1, f + n) && performance.now() < end; g++) if (valid(g)) await decode(g); },
     hide() { cg.style.display = 'none'; shownF = -1; },
@@ -91,6 +91,7 @@ export async function openFrameCache({ key, fj, F1, host, w, h }) {
     const b = await new Promise(r => sc.toBlob(r, 'image/png'));
     gen.set(f, (gen.get(f) || 0) + 1); pending.delete(f); dropProxy(f); const old = bmp.get(f); if (old) { old.close(); bmp.delete(f); }
     sig.set(f, s); blobs.set(f, b);
+    createImageBitmap(sc, { resizeWidth: PROXY_W, resizeHeight: PROXY_H, resizeQuality: 'medium' }).then(r => { if (sig.get(f) === s && !prx.has(f)) prx.set(f, r); else r.close(); }, () => { });
     await store.delete(url(f), { ignoreSearch: true }); await store.put(`${url(f)}?s=${encodeURIComponent(s)}`, new Response(b)); blobs.delete(f);
   }
   ready = true; return api;
