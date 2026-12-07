@@ -26,3 +26,17 @@ test('a void fault reports its start frame f, so Check can jump to it', async ()
     assert.equal(r.rows.find(x => x.gate === 'voidgate').frame, 42);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+test('gates that read an older measure than film.json stay unmeasured, never fresh results', async () => {
+  const { root, D } = fakeRoot();
+  try {
+    const old = new Date(Date.now() - 60000);
+    for (const f of ['review/void.json', 'review/shot-rows.jsonl']) { writeFileSync(path.join(D, f), '{}'); utimesSync(path.join(D, f), old, old); }
+    const r = await check(root, 'films/x');
+    for (const g of ['voidgate', 'textgate']) {
+      const rows = r.rows.filter(x => x.gate === g);
+      assert.equal(rows.length, 1, g);
+      assert.equal(rows[0].lvl, 'WARN', g); assert.match(rows[0].msg, /older than film\.json/, g);
+    }
+    assert.equal(r.green, true, 'an unmeasured gate is amber, not red');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

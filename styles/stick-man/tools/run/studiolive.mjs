@@ -33,10 +33,14 @@ export function restore(root, film, id) {
 // the gates Check runs: those that read the film itself (no render; voidgate judges its cached measure, never opens a browser). A gate that cannot measure shows as amber, never red.
 const GATES = ['scriptlint', 'timing', 'textgate', 'voidgate'];
 const FPS = 30;
+// the files a gate judges that a render wrote, not film.json: older than film.json they show the film as it was, so the gate stays unmeasured
+const MEASURED = { textgate: 'review/shot-rows.jsonl', voidgate: 'review/void.json' };
 const sh = (cmd, args, cwd) => new Promise(ok => { let o = '', p = spawn(cmd, args, { cwd }), k = setTimeout(() => p.kill(), 20000); p.stdout.on('data', d => o += d); p.stderr.resume(); p.on('close', () => { clearTimeout(k); ok(o); }); p.on('error', () => ok('')); });
 export async function check(root, film) {
   const D = dir(root, film), file = path.join(D, 'film.json'), tag = sha(fs.readFileSync(file, 'utf8')), rows = [];
   for (const g of GATES) {
+    const m = MEASURED[g] && path.join(D, MEASURED[g]);
+    if (m && fs.existsSync(m) && fs.statSync(m).mtimeMs < fs.statSync(file).mtimeMs) { rows.push({ gate: g, lvl: 'WARN', where: '', msg: `not measured for this film: ${MEASURED[g]} is older than film.json (needs a render)`, frame: null }); continue; }
     const out = await sh('nice', ['-n', '15', 'node', path.join(root, 'styles/stick-man/tools/gates', g + '.mjs'), film, '--json', '1', ...(g === 'voidgate' ? ['--cached', '1'] : [])], root);
     let v; try { v = JSON.parse(out); } catch { rows.push({ gate: g, lvl: 'WARN', where: '', msg: 'not measured here', frame: null }); continue; }
     const lines = v.info?.lines || [];
