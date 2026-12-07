@@ -5,7 +5,7 @@
 // cast, beats and camera; boot() shows the act whose window holds the frame and dissolves between them.
 import * as THREE from 'three';
 import { createStage, B as toThree, lin, PLACE } from './look.js';
-import { bareStick, KAI, TELLER, GUARD, HEAD_C } from './cast.js';
+import { bareStick, disposeTree, KAI, TELLER, GUARD, HEAD_C } from './cast.js';
 import { VERBS, STAND, SIT, REST_ARM, W, DEG, lerp, lerp3, add3, angDiff, toLocal, smoother, hash, handEase } from './verbs.js';
 import { blinkTrack, exprAt, idle, saccade, focusAt, gaze, springs, idleBeats, exprAccent, bodyFollow, LATE, EXPR_LEAD, exprKeyAt, markOwner, MARK_CLEAR, isBodyVerb, autoActing, faceStateAt, visemeTrack, faceChanges, BLINKS, BLINK_GAP, focusEase, blinkAt, isTense, CHEW } from './acting.js';
 import { mixFace, faceParams, designKey, CLENCH, FACE_STYLE } from './faces.js';
@@ -1120,6 +1120,12 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
   return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, fill, prepare, exact: f => { const s = at(f); return [s.cur, s.prev].every(A => !A || A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL); },
     // rebuild(ks, now): the studio changed the cast or acting of acts ks in film.json (defs share its objects): drop those places, build `now` again
-    rebuild: async (ks, now) => { for (const k of ks) { if (acts[k]) { stage.scene.remove(acts[k].group); acts[k] = null; } building[k] = null; } if (now != null) await build(now); },
+    rebuild: async (ks, now) => {
+      for (const k of ks) {
+        // the act's own GPU resources let go (disposeTree leaves the shared cached geometry, the shared ink materials and the face cards alone)
+        if (acts[k]) { stage.scene.remove(acts[k].group); disposeTree(acts[k].group); acts[k] = null; } building[k] = null;
+      }
+      if (now != null) await build(now);
+    },
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }
