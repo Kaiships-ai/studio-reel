@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Film studio server: HyperFrames Studio (vendored prebuilt app + studio API) over one film folder, plus the reel's own
-// folders for the composition's imports.   node studio/film/server.mjs films/<name> [--port 5180] [--no-open]
-// No HF cli: this file is the adapter. Telemetry is off, thumbnails are off (they boot a second Chrome), renders are
-// not served (the reel renders through its own pipeline).
 import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, readFileSync, statSync, watch } from 'node:fs';
 import http from 'node:http';
@@ -29,7 +25,6 @@ const WATCHED = /^(film\.json|index\.html|meta\.json|hyperframes\.json|compositi
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const inside = (base, f) => f === base || f.startsWith(base + sep);
 
-/** A project folder's file watcher with the interface HF's /api/events wants: addListener(path) per changed file. */
 function projectWatcher(dir) {
   const listeners = new Set(), last = new Map();
   const w = watch(dir, { recursive: true }, (_ev, rel) => {
@@ -53,8 +48,6 @@ async function buildApp(dir) {
   const id = basename(dir), project = { id, dir, title: id };
   const watcher = projectWatcher(dir);
 
-  // HF's own undo/redo goes through the server's project history (kept in ~/.cache/hyperframes/history, outside the repo).
-  // Opened on first use; a failed open stays off, a busy one is retried on the next request.
   let ownerWaitMs;
   const histories = historyCache(() => openProjectHistory({ projectDir: dir, historyRoot: DEFAULT_HISTORY_ROOT, ownerWaitMs })
     .then(h => { ownerWaitMs = undefined; return h; })
@@ -86,7 +79,7 @@ async function buildApp(dir) {
   app.get('/api/events', c => streamSSE(c, async stream => {
     const listener = path => {
       let version = null;
-      try { version = fileContentVersion(readFileSync(resolve(dir, path))); } catch { /* deleted */ }
+      try { version = fileContentVersion(readFileSync(resolve(dir, path))); } catch {}
       const receipt = identifyFileWrite(resolve(dir, path), version ?? DELETED_VERSION);
       const reloads = affectsPreview(dir, path);
       stream.writeSSE({ event: 'file-change', data: JSON.stringify({ path, version, projectId: id, affectsPreview: reloads,
@@ -111,8 +104,7 @@ function sendFile(res, file, headers = {}) {
   createReadStream(file).pipe(res);
 }
 
-/** The repo's own folders (and studio/film for the composition script), served at the root. HF's preview prefixes the
- * project's absolute URLs with /api/projects/<id>/preview: strip it for these folders. */
+// HF's preview maps root-relative URLs under /api/projects/<id>/preview[/~token].
 function staticRoute(path, id) {
   const u = path.replace(new RegExp(`^/api/projects/${id}/preview(?:/~[^/]+)?(?=/)`), '');
   if (u.startsWith('/film/panels/')) {
@@ -125,7 +117,6 @@ function staticRoute(path, id) {
   return inside(ROOT, file) ? file : null;
 }
 
-/** `build: false` (unit tests): serve whatever studio/dist holds, never build. */
 export async function startServer(dir, { port = 5180, host = '127.0.0.1', build = true } = {}) {
   if (build) ensureDeps({ dev: !isBuilt() });
   else ensureDeps();

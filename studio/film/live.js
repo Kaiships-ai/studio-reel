@@ -1,6 +1,4 @@
-// Live edit inside the preview frame: film.json changed on disk (a panel, HF's undo, an agent) -> the picture, no reload.
-// Reads film.json through HF's files route (never the preview route: that would reload the frame on every save) and
-// follows HF's /api/events stream.
+// Read film.json through HF's files route, never the preview route: a file the preview route served reloads the frame when it changes.
 import { applyFilmChange, sameFilm } from './apply.js';
 
 export async function loadFilm(id) {
@@ -9,7 +7,6 @@ export async function loadFilm(id) {
   return JSON.parse((await r.json()).content);
 }
 
-/** `film`: the object the reel booted with (patched in place). `redraw`: repaint the current frame exactly. `log`: sink for the event record. */
 export function watchFilm({ id, reel, film, redraw, log = () => {}, reload = () => location.reload() }) {
   let queue = Promise.resolve();
   const apply = () => (queue = queue.then(async () => {

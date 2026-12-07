@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Builds the film studio app: a COPY of the vendored HyperFrames studio source + studio/vendor/patches/film-panels.patch,
-// bundled by vite into studio/dist (gitignored). The vendored folders are never touched.
-//   node studio/film/build.mjs [--force]        builds only when (patch + vendored studio + this file) changed
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,7 +19,6 @@ function files(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)])).sort();
 }
 
-/** Hash of everything the built app depends on. */
 export function buildHash() {
   const h = createHash('sha256');
   const add = f => h.update(f.slice(STUDIO.length)).update(readFileSync(f));

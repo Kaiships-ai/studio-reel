@@ -11,7 +11,7 @@ import { startServer } from '../../studio/film/server.mjs';
 const dir = mkdtempSync(join(tmpdir(), 'studio-film-'));
 const film = { title: 'T', voice: { asset: 'vo/vo.wav' }, acts: [
   { name: 'one', fps: 30, frames: [0, 89] }, { name: 'two', fps: 30, frames: [90, 209] }, { name: 'three', fps: 30, frames: [210, 299] }] };
-const wav = seconds => { // 8 kHz, 16-bit mono PCM silence
+const silentWav = seconds => {
   const data = Buffer.alloc(seconds * 16000), h = Buffer.alloc(44);
   h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
   h.writeUInt32LE(8000, 24); h.writeUInt32LE(16000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(data.length, 40);

@@ -1,6 +1,3 @@
-// Turns a film folder into the HyperFrames project HF Studio opens: index.html (a canvas, one clip per act, the voice,
-// a module that boots the reel engine), hyperframes.json and meta.json. The project lives inside the film folder, so
-// HF's own PUT /files/film.json writes the real film.json.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readFileSync, readSync, closeSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
@@ -24,7 +21,6 @@ const HF_JSON = {
 
 const sec = n => +n.toFixed(4);
 
-/** Seconds of a PCM .wav, read from its header (the `data` chunk size over the byte rate). */
 export function wavSeconds(file) {
   const fd = openSync(file, 'r');
   try {
@@ -40,7 +36,6 @@ export function wavSeconds(file) {
   throw new Error(`${file}: no data chunk`);
 }
 
-/** The act clips and the master length of a film.json (frames are inclusive on both ends). */
 export function timeline(film) {
   const acts = film.acts ?? [];
   if (!acts.length) throw new Error('film.json has no acts');
@@ -53,7 +48,6 @@ export function timeline(film) {
   return { fps, last, duration: sec((last + 1) / fps), clips };
 }
 
-/** index.html for one film. `dir` is the film folder (for the voice file); `filmRel` its path under the repo root. */
 export function composeIndex(film, { dir, filmRel, name = basename(dir) }) {
   const html = page(film, { dir, filmRel, name });
   return html.replace('<!-- kaiships-film: -->', `<!-- kaiships-film:${createHash('sha256').update(html).digest('hex').slice(0, 12)} -->`);
@@ -90,8 +84,6 @@ m.mount({ film: ${JSON.stringify(filmRel)}, name: ${JSON.stringify(name)}, fps: 
 `;
 }
 
-/** Writes index.html, hyperframes.json and meta.json into the film folder: only what is missing, and index.html again
- * only when the act list changed (an index.html write reloads HF's preview). Returns the files it wrote. */
 export function writeProject(dir, root = ROOT) {
   const film = JSON.parse(readFileSync(join(dir, 'film.json'), 'utf8'));
   const name = basename(dir), wrote = [];
@@ -99,6 +91,7 @@ export function writeProject(dir, root = ROOT) {
   const index = join(dir, 'index.html');
   const html = composeIndex(film, { dir, filmRel: relative(root, dir), name });
   const have = existsSync(index) ? readFileSync(index, 'utf8').match(SIGN)?.[1] : null;
+  // Any index.html write reloads HF's preview.
   if (have !== html.match(SIGN)[1]) put('index.html', html);
   if (!existsSync(join(dir, 'hyperframes.json'))) put('hyperframes.json', `${JSON.stringify(HF_JSON, null, 2)}\n`);
   if (!existsSync(join(dir, 'meta.json'))) { mkdirSync(dir, { recursive: true }); put('meta.json', `${JSON.stringify({ id: name, name: film.title ?? name })}\n`); }

@@ -1,0 +1,43 @@
+{
+  "comments": "489aa68616a6e480",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-489aa68616a6e480-hf-l0",
+  "findings": [],
+  "keep": [
+    {
+      "file": "studio/film/build.mjs",
+      "text": "esnext: the panel list is loaded with a top-level await (src/extraPanels/filmPanels.ts).",
+      "why": "Vite 6 defaults build.target to es2020/chrome87 (vite/dist/node/constants.js ESBUILD_MODULES_TARGET), where esbuild cannot emit top-level await; film-panels.patch adds `await load()` in filmPanels.ts."
+    },
+    {
+      "file": "studio/film/compose.mjs",
+      "text": "Any index.html write reloads HF's preview.",
+      "why": "HF studio-server records index.html as a preview read (chunk-EL43S3DM.js recordPreviewRead in the preview route), so affectsPreview fires on any write; that is why the SIGN hash gates the rewrite."
+    },
+    {
+      "file": "studio/film/composition.js",
+      "text": "HF fires `hf-seek` with the time and waits on `waitUntil`; `window.__hf.buildReady` says when the first frame is drawn.",
+      "why": "Vendor runtime protocol the module must satisfy: core/dist/runtime/adapters/seek-dispatch.js dispatches hf-seek with a synchronous-only waitUntil, and hfProtocol.d.ts says runtime and player wait on every buildReady promise."
+    },
+    {
+      "file": "studio/film/live.js",
+      "text": "Read film.json through HF's files route, never the preview route: a file the preview route served reloads the frame when it changes.",
+      "why": "HF studio-server tracks every file served through preview (recordPreviewRead / previewAffected in chunk-EL43S3DM.js); loading film.json that way would turn each save into a full frame reload instead of a live apply."
+    },
+    {
+      "file": "studio/film/panels/index.js",
+      "text": "Entry: { id, title, mount(el, host) => dispose }. Host API: studio/vendor/hyperframes/README.md.",
+      "why": "Public extension contract of the exported panels array, consumed at runtime by the patched extraPanels/filmPanels.ts; the array is empty so no code shows the entry shape."
+    },
+    {
+      "file": "studio/film/server.mjs",
+      "text": "HF's preview maps root-relative URLs under /api/projects/<id>/preview[/~token].",
+      "why": "Vendor rewrite the staticRoute regex undoes: studio-server withRootImportMap maps '/' to the preview base and underToken inserts the ~token segment (chunk-EL43S3DM.js, index.js)."
+    },
+    {
+      "file": "studio/film/test/panel-gate.mjs",
+      "text": "HF skips Z / Shift+Z while a typing target has focus",
+      "why": "Explains the bare mouse click before Meta+z: vendored studio/src/utils/studioHelpers.ts shouldIgnoreHistoryShortcut returns isTypingTarget, so undo from the focused #g-power input would never reach HF history."
+    }
+  ]
+}

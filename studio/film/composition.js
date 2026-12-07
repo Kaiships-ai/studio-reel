@@ -1,4 +1,3 @@
-// Runs inside HF Studio's preview frame: boots the stick-man reel engine and draws the frame HF seeks to onto the canvas.
 // HF fires `hf-seek` with the time and waits on `waitUntil`; `window.__hf.buildReady` says when the first frame is drawn.
 import { loadFilm, watchFilm } from './live.js';
 
@@ -19,7 +18,6 @@ export function mount({ film, name, fps, last }) {
     ctx.drawImage(reel.stage.renderer.domElement, 0, 0, 1080, 1920);
     ctx.drawImage(reel.captions.canvas, 0, 0, 1080, 1920);
   };
-  // a quick picture at once, the exact one after prepare(); a newer seek takes over (latest wins)
   async function show(f) {
     await ready;
     if (f !== S.want || f === S.drawn) return;

@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Panel-host gate (a verify journey, needs headless Chrome; the orchestrator runs it, never a builder):
-//   node studio/film/test/panel-gate.mjs --port 5196
-// Starts the film server on a COPY of the bull film (films/panel-gate-<pid>, removed at the end), registers a test panel with ?panelgate=1, then checks the host.edit
-// contract on disk: write acts[0].light.light.power, Z undoes it, Shift+Z redoes it. Exit 0 = pass.
 import { cpSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +8,7 @@ import { startServer } from '../server.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = process.argv.slice(2);
 const port = args.includes('--port') ? +args[args.indexOf('--port') + 1] : 5196;
-const copy = join(ROOT, 'films', `panel-gate-${process.pid}`); // inside films/ (git-ignored): the composition imports /films/<name>/
+const copy = join(ROOT, 'films', `panel-gate-${process.pid}`);
 cpSync(join(ROOT, 'films/bulls-allout'), copy, { recursive: true });
 const filmJson = join(copy, 'film.json'), power = () => JSON.parse(readFileSync(filmJson, 'utf8')).acts[0].light.light.power;
 
@@ -36,7 +32,6 @@ try {
   const errors = [];
   pg.on('pageerror', e => errors.push(String(e).slice(0, 200)));
   await pg.route(/posthog/, r => r.abort());
-  // The test panel replaces the (empty) product list for this page only.
   await pg.route('**/film/panels/index.js', r => r.fulfill({ contentType: 'text/javascript', body: TEST_PANEL }));
   await pg.goto(s.url);
   await pg.waitForSelector('.hf-dock-tab-label', { timeout: 60000 });
@@ -50,7 +45,7 @@ try {
   check('edit writes film.json on disk (3)', power() === 3, power());
   await pg.click('#g-bump'); await pg.waitForTimeout(1500);
   check('second edit (3.5)', power() === 3.5, power());
-  await pg.mouse.click(900, 500); // focus off the inputs
+  await pg.mouse.click(900, 500); // HF skips Z / Shift+Z while a typing target has focus
   await pg.keyboard.press('Meta+z'); await pg.waitForTimeout(2000);
   check('Z undoes the last edit on disk (3)', power() === 3, power());
   check('the panel redraws after Z', Number(await pg.inputValue('#g-power')) === 3, await pg.inputValue('#g-power'));

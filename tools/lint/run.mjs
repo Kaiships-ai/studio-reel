@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Dev-only lint of core/, kit/, release/, test/, studio/film/ and styles/stick-man/ (oxlint, correctness rules plus
-// no-unused-vars, config in this folder).
 // oxlint lives in this folder's own package.json, never the root one: buyers' `npm ci` must not download it.
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
