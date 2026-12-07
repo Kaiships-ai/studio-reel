@@ -238,3 +238,12 @@ test('judge: a gate cancelled because a newer run started (started_at stamped af
   assert.equal(judge(done, REQ, at(T)).stop, 'GREEN', 'ordered by run, not by started_at: the new run green wins over the cancelled check');
   assert.equal(judge({ ...snap, runs: [old] }, REQ, at(T)).stop, 'RED', 'a cancelled gate with no newer run is RED');
 });
+
+test('judge: a re-run of failed jobs (same created_at, run_attempt 2 started later) makes the old red gate pending', () => {
+  const first = { ...wf('checks'), created_at: '2026-12-02T11:30:00Z', run_started_at: '2026-12-02T11:30:00Z', run_attempt: 1 };
+  const red = { ...pr260, checkRuns: [run('checks'), run('gate (v2)', 'failure')], runs: [first] };
+  assert.equal(judge(red, REQ, at(T)).stop, 'RED');
+  const again = { ...first, status: 'in_progress', run_attempt: 2, run_started_at: '2026-12-02T11:36:00Z' };
+  assert.equal(judge({ ...red, runs: [again] }, REQ, at(T)).stop, null, 'attempt 2 is live: pending');
+  assert.equal(judge({ ...red, runs: [{ ...again, status: 'completed' }] }, REQ, at(T)).stop, 'RED', 'once it ends the verdict stands');
+});

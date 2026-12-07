@@ -24,13 +24,16 @@ const SETTLE_MS = 60_000, CALL_MS = 15_000, CALLS = 4, RESUME_MS = 5 * 60_000; /
 const PASS = new Set(['success', 'skipped', 'neutral']), FAIL = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
 const min = ms => `${(ms / 60000).toFixed(1)} min`;
 
+// A re-run of failed jobs is another attempt of the same run: created_at stays, run_started_at moves.
+const attemptAt = w => (w && (Date.parse(w.run_started_at) || Date.parse(w.created_at))) || 0;
+
 // One check per name, the check of the newest workflow RUN wins (a rerun replaces a failure). A check is ordered by its run's
 // created_at, not its own started_at: GitHub stamps a cancelled check's started_at at cancel time, after the newer run was created.
 export function checksOf({ checkRuns = [], statuses = [], runs = [] }) {
   const out = new Map();
-  const born = r => Date.parse(runs.find(w => r.check_suite?.id != null && w.check_suite_id === r.check_suite.id)?.created_at) || Date.parse(r.started_at) || 0;
+  const born = r => attemptAt(runs.find(w => r.check_suite?.id != null && w.check_suite_id === r.check_suite.id)) || Date.parse(r.started_at) || 0;
   for (const r of [...checkRuns].sort((a, b) => born(a) - born(b) || String(a.started_at).localeCompare(String(b.started_at))))
-    out.set(r.name, { id: r.id, startedAt: born(r), suite: r.check_suite?.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
+    out.set(r.name, { id: r.id, startedAt: born(r), ownAt: Date.parse(r.started_at) || 0, suite: r.check_suite?.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
   for (const s of statuses) if (!out.has(s.context)) out.set(s.context, { state: s.state === 'success' ? 'pass' : s.state === 'pending' ? 'pending' : 'fail', url: s.target_url });
   return out;
 }
@@ -47,7 +50,7 @@ export function judge(snap, required, { now, since, graceMs }) {
   const live = runs.filter(r => r.status !== 'completed');
   const replaced = c => {
     const wfId = runs.find(r => c.suite != null && r.check_suite_id === c.suite)?.workflow_id;
-    return c.state !== 'missing' && wfId != null && live.some(r => r.workflow_id === wfId && (Date.parse(r.created_at) || 0) > c.startedAt);
+    return c.state !== 'missing' && wfId != null && live.some(r => r.workflow_id === wfId && attemptAt(r) > (r.check_suite_id === c.suite ? c.ownAt : c.startedAt));
   };
   const req = required.map(name => { const c = { name, ...(checks.get(name) || { state: 'missing' }) }; return replaced(c) ? { ...c, state: 'pending' } : c; });
   const failed = req.filter(c => c.state === 'fail');
