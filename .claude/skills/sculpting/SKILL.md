@@ -102,7 +102,7 @@ Base Mesh → Multires or Dyntopo → Primary Forms → Secondary Detail
 4. Export high-poly for bake handoff
 5. Keep sculpt mesh separate from game mesh
 
-## Handoff to Retopology
+## Before retopology (done inline)
 
 Before retopo handoff provide:
 - Final sculpt at highest multires level
