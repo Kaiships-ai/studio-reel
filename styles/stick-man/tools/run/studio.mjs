@@ -95,7 +95,7 @@ const json = (res, code, o) => res.writeHead(code, { 'Content-Type': 'applicatio
 
 function serveFile(req, res, u) {
   const f = path.join(ROOT, u);
-  if (f !== ROOT && !f.startsWith(ROOT + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404).end(); return; }
+  if (!live.inRoot(ROOT, f) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404).end(); return; }
   const st = fs.statSync(f, { bigint: true }), size = Number(st.size), type = MIME[path.extname(f)] || 'application/octet-stream', r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
   // every file is revalidated on every load (no-cache) against its size and mtime in ns: an unchanged file is a 304 with no
   // body, so a second open reads the browser's cache; a film.json the studio or an agent wrote has a new tag and is sent again

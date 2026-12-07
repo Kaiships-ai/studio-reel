@@ -5,6 +5,7 @@ import path from 'node:path';
 import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { inRoot } from '../../styles/stick-man/tools/run/studiolive.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT = 5300 + (process.pid % 500), name = `_srvtest-${process.pid}`, film = `films/${name}`;
@@ -39,9 +40,9 @@ test('a film name that climbs out of films/ is refused', async () => {
   assert.equal((await req('GET', '/api/lanes?film=films/..')).status, 400);
 });
 
-test('a sibling of the checkout is not served, and /api/make?id= is checked', async () => {
-  const sib = path.basename(ROOT), dir = `${ROOT}-x${process.pid}`;
-  mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, 'a.txt'), 'secret');
-  try { assert.equal((await req('GET', `/../${sib}-x${process.pid}/a.txt`)).status, 404); } finally { rmSync(dir, { recursive: true, force: true }); }
+test('a sibling of the checkout is not inside it, and /api/make?id= is checked', async () => {
+  assert.equal(inRoot('/a/studio', '/a/studio/x.js'), true);
+  assert.equal(inRoot('/a/studio', '/a/studio'), true);
+  assert.equal(inRoot('/a/studio', '/a/studio-old/x.js'), false);
   assert.equal((await req('GET', '/api/make?id=../../x')).status, 400);
 });

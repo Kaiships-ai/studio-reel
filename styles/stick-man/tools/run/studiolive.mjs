@@ -5,6 +5,7 @@
 //   feedback / lanes                one sentence for one stage (1-9) appended to <film>/lanes/<stage>.jsonl; every lane read back
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawn } from 'node:child_process';
 export const STAGES = ['Script', 'Voice', 'Grey draft', 'People', 'Place + things', 'Light + effects', 'Camera', 'Check', 'Make the video'];
+export const inRoot = (root, f) => f === root || f.startsWith(root + path.sep);
 export const filmOk = film => /^films\/(?!\.)[\w.-]+$/.test(film);
 const dir = (root, film) => { if (!filmOk(film)) throw new Error(`bad film ${film}`); return path.join(root, film); };
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
