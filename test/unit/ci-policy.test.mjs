@@ -39,11 +39,11 @@ test('`checks` runs every fast file and the whole check list, once each, with no
   for (const f of files()) assert.doesNotMatch(read(f), /node --test[^\n]*test\/unit/, `${f} runs test/unit with a raw glob, which puts heavy files back in the fast job`);
 });
 
-test('the merge queue runs every heavy file on four Linux legs (by hand: 4, 8 or 10), one shallow checkout and no pick step', async () => {
+test('the merge queue runs every heavy file on eight Linux legs (by hand: 4, 8 or 10), one shallow checkout and no pick step', async () => {
   const { FAST, HEAVY, SPEED } = await import('../tier.mjs');
   assert.deepEqual(FAST, { fileSecs: 15, wallSecs: 120 }, 'the fast budget is pinned: loosening it is a reviewed change to this test');
   assert.deepEqual(SPEED, { refMs: 190, min: 1, max: 1.6 }, 'the speed scaling is pinned: a lower refMs or a higher max loosens the budget');
-  assert.deepEqual(HEAVY, { fileSecs: 480, legSecs: 480, shards: 4, choices: [4, 8, 10] });
+  assert.deepEqual(HEAVY, { fileSecs: 480, legSecs: 480, shards: 8, choices: [4, 8, 10] });
   const heavy = job(read('checks.yml'), 'heavy');
   assert.match(heavy, /runs-on: ubuntu-/);
   assert.doesNotMatch(heavy, /windows|macos/);
