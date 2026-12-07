@@ -79,6 +79,8 @@ export async function withLine(id, o0, body, cli = {}) {
   const env = { id, o, head, headDir, ctx: null, pristine: null, floor: readJson(path.join(headDir, 'control.json')) };
   let srv = null, tmp = null, cur = null;
   const cleanup = async () => { if (cur) await closeAll(cur).catch(() => { }); await env.ctx?.close().catch(() => { }); srv?.stop(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); if (cur) v.restored = restoreFilm(cur); };
+  // edits write into the browser's frame cache: every run works on its own APFS clone of the warm master, never on the master
+  const cloneCtx = async () => { await env.ctx?.close().catch(() => { }); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); tmp = path.join(EVID, `run-profile-${process.pid}`); execFileSync('cp', ['-cR', PROFILE, tmp]); return launch(tmp); };
   const onSig = () => cleanup().finally(() => process.exit(130));
   process.once('SIGINT', onSig);
   try {
@@ -88,9 +90,9 @@ export async function withLine(id, o0, body, cli = {}) {
       if (!pj || pj.head !== head || pj.port !== PORT) throw new KitBlocked(`profile not warm for head ${head} port ${PORT} (has ${pj ? `${pj.head} port ${pj.port}` : 'none'}): run \`node .claude/skills/verify/kit/run.mjs warm\``);
     }
     srv = await startServer();
-    if (o.profile === 'warm') { // edits write into the browser's frame cache: every line works on an APFS clone of the warm master, never on the master
-      tmp = path.join(EVID, `run-profile-${process.pid}`); fs.rmSync(tmp, { recursive: true, force: true }); execFileSync('cp', ['-cR', PROFILE, tmp]); env.ctx = await launch(tmp); } else { tmp = tmpProfile(); env.ctx = await launch(tmp); }
+    if (o.profile === 'warm') env.ctx = await cloneCtx(); else { tmp = tmpProfile(); env.ctx = await launch(tmp); }
     for (let run = 1; run <= o.runs; run++) {
+      if (run > 1 && o.profile === 'warm') env.ctx = await cloneCtx();
       const runDir = path.join(evidence, `run-${run}`); fs.mkdirSync(runDir, { recursive: true });
       const s = cur = newSession(env, run, runDir), t0 = Date.now(); let err = null;
       try { if (!restoreFilm(s)) throw new KitFail('preflight: restore did not give the pristine film.json'); await openMain(s, env); await body(s, run); } catch (e) { err = e; if (!(e instanceof KitStuck || e instanceof KitFail || e instanceof KitBlocked)) { e.dump ??= await dump(s).catch(() => null); } }

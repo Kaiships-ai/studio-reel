@@ -32,5 +32,5 @@ async function part(s, kind) {
 
 export default {
   id: 'E6', o: { at: 520, runs: 3, profile: 'warm', tab: 'People', pick: 'you' },
-  body: async s => { await part(s, 'moment'); await part(s, 'film'); },
+  body: async s => { await part(s, 'moment'); await s.reset(); await part(s, 'film'); },
 };
