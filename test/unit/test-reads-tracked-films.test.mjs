@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 const ROOT = new URL('../..', import.meta.url).pathname;
 const tracked = new Set(execFileSync('git', ['ls-files', 'films'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean).map(p => p.split('/')[1]));
 
-// A film that exists only on this machine (untracked) passes locally and fails in CI; temp films a test makes for itself do not exist here and are ignored.
 test('no unit test reads a film folder that git does not track (CI has only tracked files)', () => {
   const bad = [];
   for (const f of readdirSync(ROOT + 'test/unit').filter(n => /\.(m?js)$/.test(n))) {
