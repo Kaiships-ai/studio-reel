@@ -10,7 +10,7 @@ episode page. This playbook only says how pstack fits around it. A Studio worker
 
 1. One orchestrator session owns the film and the kit work it needs. It spawns builders and reviewers; it never
    splits the film across peer sessions.
-2. Keep the program state in `~/.claude/orchestrate/<film>/notes.md` (pstack Orchestrate): the current stage, each
+2. Keep the program state in `~/.claude/orchestrate/<film>/notes.md`: the current stage, each
    shot's state, open faults with their owner, Kai's decisions not yet in `DECISIONS.json`, and every live link.
    Rewrite it after each step so a fresh session can pick up from it alone. When an agent's PR merges or its work
    ends, check the task list, stop its leftover background work and note that in `notes.md`.
