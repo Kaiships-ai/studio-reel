@@ -462,10 +462,12 @@ let actx = null, abuf = null, src = null, raf = null, clock0 = 0, t0 = 0;
 let audioP = null;
 const loadAudio = () => audioP ||= loadAudio1();
 async function loadAudio1() {
-  actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn);
+  actx = new AudioContext(); abuf = await actx.decodeAudioData(await audioIn); waveOf(); renderTL();
+}
+function waveOf() {
   const ch = abuf.getChannelData(0), n = 420, step = Math.floor(ch.length / n), pk = [];
   for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 16) m = Math.max(m, Math.abs(ch[j])); pk.push(m); }
-  const top = Math.max(...pk) || 1; WAVE = pk.map(x => Math.max(4, Math.round(x / top * 100))); renderTL();
+  const top = Math.max(...pk) || 1; WAVE = pk.map(x => Math.max(4, Math.round(x / top * 100)));
 }
 // the film's time while playing: the voice the listener hears now when the audio runs (the frames follow the audio clock,
 // so they never drift from the voice), else the page's clock
@@ -547,10 +549,26 @@ async function go() {
   poll();
 }
 
+let rereading = false;
+async function swapVoice(url) {
+  await loadAudio(); const buf = await actx.decodeAudioData(await fetch(url).then(r => r.arrayBuffer())); abuf = buf; waveOf();
+  if (S.playing && src) { const cur = heard(); try { src.stop(); } catch { } src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); a0 = actx.currentTime; t0 = cur; src.start(a0, cur); }
+}
+function swapWords(rows, voiceRows) {
+  const put = (arr, next) => arr.splice(0, arr.length, ...next);
+  put(WJ, rows); put(WORDS, rows.map(w => [w.word, w.t0, w.t1, lineNo(w.line)])); LINES.length = 0;
+  for (const w of WORDS) LINES[w[3]] = (LINES[w[3]] ? LINES[w[3]] + ' ' : '') + w[0];
+  const voice = voiceRows || rows; if (voiceRows && FJ.voice?.words) put(FJ.voice.words, voiceRows);
+  if (reel.words !== FJ.voice?.words) put(reel.words, voice);
+  for (const x of SOUNDS) x.t = SOUND.soundT(x.beat, WORDS, FPS, lineNo);
+  reel.captions.set(capsOf());
+}
 async function reread(line) {
-  const n = lineNo(line), tA = performance.now(); S.voiceMsg = { busy: true, text: t('words.rereading', { n }) }; renderRight();
+  const n = lineNo(line), tA = performance.now(); S.voiceMsg = { busy: true, text: t('words.rereading', { n }) }; rereading = true; renderRight();
   const r = await fetch('/api/reread', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, line }) }).then(r => r.json()).catch(e => ({ error: e.message }));
-  S.voiceMsg = r.error ? { text: t('toast.error', { msg: r.error }) } : { text: t('words.reread.done', { n, s: fmtS((performance.now() - tA) / 1000) }) }; renderRight();
+  try { if (!r.error) { swapWords(r.wordRows, r.voiceWords); await swapVoice(r.url); keepHistory(r.tag); draw(fNow()); redrawKept(); picsAgain(); renderTL(); } }
+  catch (e) { r.error = e.message; } finally { rereading = false; }
+  S.voiceMsg = r.error ? { text: t('toast.error', { msg: r.error }) } : { text: t('words.reread.done', { n, s: fmtS((performance.now() - tA) / 1000) }) }; window.__studio.reread = { ms: Math.round(performance.now() - tA), line }; renderStage(); renderRight();
 }
 const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
 document.addEventListener('change', ev => { if (ev.target.id === 'nightRng') { const act = actAt(fNow()); world({ kind: 'light', act, all: S.lightAll, preset: FJ.acts[act].lightEdit?.preset || null, night: +ev.target.value / 100 }, t('tab.Light')); } });
@@ -622,6 +640,7 @@ addEventListener('resize', () => renderLayer());
 const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
 const stripEd = o => { const c = structuredClone(o); for (const a of c.acts) if (a.camera) delete a.camera.edit; return c; };
 async function external() {
+  if (rereading) return;
   const t0 = performance.now(), N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json();
   if (canon(N) === canon(FJ)) return;   // the studio's own write
   if (!reel || canon(stripEd(N)) !== canon(stripEd(FJ))) { location.reload(); return; }

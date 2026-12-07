@@ -40,5 +40,7 @@ test('read again: only that line changes, its words sit inside the old span, the
   const dur = f => +spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout;
   assert.ok(Math.abs(dur(path.join(vo, 'vo.wav')) - 6) < 0.05, 'the file keeps its length');
   assert.equal(r.line, 'L02');
+  assert.deepEqual(r.wordRows, N); assert.deepEqual(r.voiceWords, N);
+  assert.match(r.url, /^\/films\/t\/vo\/vo\.wav\?v=\d+$/);
   rmSync(root, { recursive: true, force: true });
 });

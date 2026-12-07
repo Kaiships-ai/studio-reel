@@ -39,5 +39,5 @@ export async function reread({ root, film, line, key = elevenKey(root), fetch })
   fs.writeFileSync(path.join(vo, 'words.json'), JSON.stringify(next, null, 0));
   const F = readJson(path.join(dir, 'film.json'));
   if (F.voice?.words) { let k = 0; F.voice.words = F.voice.words.map(w => w.line === line ? { ...w, ...fit.rows[k++] } : w); live.writeFilm(root, film, F, `voice ${line} read again`); }
-  return { ms: Math.round(performance.now() - t0), line, ratio: +fit.r.toFixed(3), words: fit.rows.length, spoken: spokenWords(plain).length };
+  return { ms: Math.round(performance.now() - t0), line, ratio: +fit.r.toFixed(3), words: fit.rows.length, spoken: spokenWords(plain).length, wordRows: next, voiceWords: F.voice?.words ?? null, url: `/${film}/vo/vo.wav?v=${Date.now()}` };
 }
