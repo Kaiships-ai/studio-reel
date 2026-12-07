@@ -190,7 +190,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/check') return json(res, 200, live.checkState(ROOT, U.searchParams.get('film')));
     if (u === '/api/feedback' && req.method === 'POST') { const b = await body(req); return json(res, 200, live.feedback(ROOT, b.film, b)); }
     if (u === '/api/lanes') return json(res, 200, live.lanes(ROOT, U.searchParams.get('film')));
-    if (u === '/api/make' && req.method === 'POST') { const { film } = await body(req); filmFile(film); if (!live.checkState(ROOT, film).green) throw new Error('Check is not green: run Check and fix the red rows first'); return json(res, 200, await (await maker()).startMake({ root: ROOT, film })); }
+    if (u === '/api/make' && req.method === 'POST') { const { film, size, range } = await body(req); filmFile(film); if (!live.checkState(ROOT, film).green) throw new Error('Check is not green: run Check and fix the red rows first'); return json(res, 200, await (await maker()).startMake({ root: ROOT, film, size: size || '720p', range: range || null })); }
     if (u === '/api/words' && req.method === 'POST') return json(res, 200, writeWords(await body(req)));
     if (u === '/api/world' && req.method === 'POST') return json(res, 200, writeWorld(await body(req)));
     if (u === '/api/reread' && req.method === 'POST') { const b = await body(req); filmFile(b.film); const r = await (await import('./studioreread.mjs')).reread({ root: ROOT, film: b.film, line: b.line }); return json(res, 200, { ...r, tag: buildTag(b.film) }); }

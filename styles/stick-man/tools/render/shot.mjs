@@ -14,6 +14,7 @@
 //                                                                     after it); without it the mp4 ends with the audio, as
 //                                                                     always, and a warning says how many frames it lacks
 //   --no-bible-check '<reason>'  render although bible/check.mjs blocks (prints a warning, logged in films/<slug>/bible-bypass.tsv)
+//   --mp4 ... --workers 3                                             render the frames in 3 pages at once (same pixels: a page seeks to its first frame the way the studio does)
 //   --fast 1 (report without the frame-difference pass), --w/--h (default 1080x1920), --query k=v (page flags); --help
 //   STICK_SEED=<n> in the environment: the page's Math.random is a seeded generator, so two captures give the same pixels
 //   (three's GTAOPass draws its denoise noise from Math.random; sheetbase.mjs sets it, films do not)
@@ -83,22 +84,31 @@ if (T?.pixels) {
   await acquire({ what: `${A.film || page} ${T.tier} ${A.mp4 || A.out || ''}`.trim(), waitMs: 1000 * Number(A['lock-wait'] ?? 3600) });
 }
 
+const step = k => console.log(`STEP ${k} ${Date.now()}`);
 const server = await serveFiles(ROOT, { port: Number(A.port || 0) });
 const base = `http://127.0.0.1:${server.address().port}/${page}`;
 if (A.serve) { console.log(`${base}?film=${A.film}`); await new Promise(() => {}); }
 const url = REEL ? `${base}?film=${A.film}&capture=1${QUERY ? '&' + QUERY : ''}` : `${base}?view=${A.view || 'a'}${QUERY ? '&' + QUERY : ''}`;
 const browser = await launchGpu();
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-const p = await ctx.newPage();
-p.on('pageerror', e => { console.error('pageerror:', e.message, '\n', e.stack || ''); process.exit(1); });
-p.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && m.text().startsWith('[kit]'))) console.error('console', m.text()); });   // [kit] warnings: kit/look/*
+step('browser');
 const deps = new Set();
-if (CACHE) p.on('request', r => { const u = new URL(r.url()); if (u.host === `127.0.0.1:${server.address().port}`) deps.add(decodeURIComponent(u.pathname).replace(/^\//, '')); });
-if (process.env.STICK_SEED) await p.addInitScript(seed => {
-  let s = seed >>> 0;
-  Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}, Number(process.env.STICK_SEED));
-await p.goto(url); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+async function openPage(first) {
+  const q = await ctx.newPage();
+  q.on('pageerror', e => { console.error('pageerror:', e.message, '\n', e.stack || ''); process.exit(1); });
+  q.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && m.text().startsWith('[kit]'))) console.error('console', m.text()); });   // [kit] warnings: kit/look/*
+  if (CACHE && first) q.on('request', r => { const u = new URL(r.url()); if (u.host === `127.0.0.1:${server.address().port}`) deps.add(decodeURIComponent(u.pathname).replace(/^\//, '')); });
+  if (process.env.STICK_SEED) await q.addInitScript(seed => {
+    let s = seed >>> 0;
+    Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }, Number(process.env.STICK_SEED));
+  await q.goto(url); await q.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+  return q;
+}
+const early = A.mp4 && REEL ? Math.max(1, Math.min(Number(A.workers || 1), frames.length || 1)) : 1;
+const extra = Array.from({ length: early - 1 }, () => openPage(false));
+const p = await openPage(true), extraPages = await Promise.all(extra);
+step('build');
 if (A.frames === 'all') { const [a, b] = await p.evaluate(() => window.__F); frames = Array.from({ length: b - a + 1 }, (_, i) => a + i); }
 const shot = file => p.screenshot(/\.png$/i.test(file) ? { path: file } : { path: file, type: 'jpeg', quality: 92 });
 const render = f => p.evaluate(f => window.__frame(f), f);
@@ -156,14 +166,38 @@ if (A.speed && !REEL) {
   }
   const ff = start('ffmpeg', muxArgs({ fps, f0, n, wav, out: OUT, pad }), { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((res, rej) => ff.on('close', c => (c ? rej(new Error('ffmpeg ' + c)) : res())));
-  const t0 = Date.now(); let ms = 0;
-  for (const f of frames) {
-    ms += await render(f);
-    const buf = await p.screenshot({ type: 'jpeg', quality: 92 });
-    if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
-    if (f % 60 === 0) process.stdout.write(`frame ${f}\n`);
-  }
-  ff.stdin.end(); await done;
+  const t0 = Date.now(); let ms = 0, rendered = 0;
+  const N = Math.max(1, Math.min(Number(A.workers || 1), frames.length)), per = Math.ceil(frames.length / N);
+  const jobs = Array.from({ length: N }, (_, i) => frames.slice(i * per, (i + 1) * per)).filter(c => c.length);
+  const bufs = jobs.map(() => []), fin = jobs.map(() => false);
+  let wc = 0, busy = false;
+  const drain = async () => {
+    if (busy) return; busy = true;
+    try {
+      while (wc < jobs.length) {
+        const q = bufs[wc];
+        while (q.length) if (!ff.stdin.write(q.shift())) await new Promise(r => ff.stdin.once('drain', r));
+        if (!fin[wc]) break;
+        wc++;
+      }
+    } finally { busy = false; }
+  };
+  const pages = [p, ...extraPages, ...await Promise.all(jobs.slice(1 + extraPages.length).map(() => openPage(false)))];
+  const pageMs = jobs.map(() => 0), shotMs = jobs.map(() => 0), seekMs = jobs.map(() => 0);
+  await Promise.all(jobs.map(async (list, i) => {
+    const pg = pages[i];
+    for (const f of list) {
+      const t1 = Date.now(), r = await pg.evaluate(f => window.__frame(f), f), t2 = Date.now();
+      ms += r; pageMs[i] += t2 - t1; if (f === list[0]) seekMs[i] = t2 - t1;
+      bufs[i].push(await pg.screenshot({ type: 'jpeg', quality: 92 })); shotMs[i] += Date.now() - t2;
+      if (++rendered % 60 === 0) process.stdout.write(`frame ${frames[0] + rendered - 1}\n`);
+      await drain();
+    }
+    fin[i] = true; await drain();
+  }));
+  await drain(); step('render');
+  ff.stdin.end(); await done; step('encode');
+  console.log(`STATS workers ${jobs.length} frames ${jobs.map(l => l.length).join('/')} page_ms ${pageMs.join('/')} shot_ms ${shotMs.join('/')} first_frame_ms ${seekMs.join('/')}`);
   if (T?.pixels) cache.finish(ROOT, path.resolve(A.mp4), OUT, inputs || { tier: T.tier, w: W, h: H, frames: A.frames || '0', nocache: true }, deps);
   console.log(`${A.mp4}  ${n} frames ${W}x${H}  page ${(ms / n).toFixed(1)} ms/frame, with JPEG ${((Date.now() - t0) / n).toFixed(1)} ms/frame`);
 } else if (A.report) {
