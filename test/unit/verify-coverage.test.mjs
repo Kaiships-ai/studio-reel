@@ -23,6 +23,13 @@ test('the studio page or its engine changed with no studio-* feature folder file
   assert.deepEqual(uncovered([...s, '.claude/skills/verify/features/job-json.md']), s);
 });
 
+test('a studio tab module changed with no studio-* feature folder file: named', () => {
+  const s = ['styles/stick-man/studio/people.js', 'styles/stick-man/studio/words.js', 'styles/stick-man/studio/world.js', 'styles/stick-man/studio/live.js'];
+  assert.deepEqual(uncovered(s), s);
+  assert.deepEqual(uncovered([...s, '.claude/skills/verify/features/studio-make/run.mjs']), []);
+  assert.deepEqual(uncovered([...s, '.claude/skills/verify/features/job-json.md']), s);
+});
+
 test('the feature index lists every feature file once, each with a node --test command whose files exist', () => {
   const root = fileURLToPath(new URL('../..', import.meta.url)), dir = join(root, '.claude/skills/verify/features'), readme = readFileSync(join(dir, 'README.md'), 'utf8');
   const files = readdirSync(dir).filter(f => f.endsWith('.md') && f !== 'README.md').sort();

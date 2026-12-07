@@ -61,6 +61,8 @@ export function probe() {
       if (P.draws.length > 40000) P.draws.splice(0, 20000);
       if (P.want && P.want.includes(f) && !P.captured[f]) P.captured[f] = { fast: !!o?.fast, px: window.__composite().data }; } }; };
   setInterval(hook, 50);
+  const push0 = P.draws.push.bind(P.draws);
+  P.draws.push = (...ds) => { for (const d of ds) if (d.kept && P.want && P.want.includes(d.f) && !P.captured[d.f]) P.captured[d.f] = { fast: false, cached: true, px: window.__composite().data }; return push0(...ds); };
   const st0 = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (w, off, ...r) { P.audio.push({ perf: performance.now(), ctx: this.context.currentTime, off: off || 0 }); P.actx = this.context; return st0.call(this, w, off, ...r); };
   // the picture the studio shows: the WebGL canvas plus the same-size caption canvases, composited (stills.mjs grab)
@@ -146,3 +148,10 @@ export function report({ feature, rows, B }, out, evidence, { budgetFile, record
 function gitBranch() { try { return fs.readFileSync(path.join(ROOT, '.git'), 'utf8').startsWith('gitdir') ? fs.readFileSync(path.join(fs.readFileSync(path.join(ROOT, '.git'), 'utf8').replace('gitdir:', '').trim(), 'HEAD'), 'utf8').trim().replace('ref: refs/heads/', '') : 'main'; } catch { return null; } }
 // the film length in seconds, from the "0:00 / 1:07" time label
 export const filmSecs = p => p.evaluate(() => { const m = /\/\s*(\d+):(\d+)/.exec(document.querySelector('#time')?.textContent || ''); return m ? +m[1] * 60 + +m[2] : 67; });
+export async function unlockMake(p, timeout = 10 * 60 * 1000) {
+  if (!await p.evaluate(() => document.querySelector('[data-a="make"]')?.disabled)) return;
+  await p.click('[data-a="check"]'); await p.click('[data-a="runcheck"]');
+  await p.waitForFunction(() => document.querySelector('[data-a="runcheck"]') && !document.querySelector('[data-a="runcheck"]').disabled, null, { timeout });
+  await p.keyboard.press('Escape');
+  if (await p.evaluate(() => document.querySelector('[data-a="make"]')?.disabled)) throw new Error('Check is not green on this film, so the Make button stays locked: use a film whose Check passes');
+}

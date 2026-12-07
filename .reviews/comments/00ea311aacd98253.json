@@ -1,14 +1,9 @@
 {
-  "comments": "eae802dcab11e601",
+  "comments": "00ea311aacd98253",
   "by": "pstack:comment-sicko",
-  "session": "comment-sicko-eae802dcab11e601-b5",
+  "session": "comment-sicko-00ea311aacd98253-b5-g3",
   "findings": [],
   "keep": [
-    {
-      "file": ".claude/skills/verify/check-coverage.mjs",
-      "text": "the studio (the page and its engine) is proved by the studio-* feature folders: a change to it changes one of them",
-      "why": "Coverage rule: why studio paths map to the studio-* feature folders; the path regex alone does not say the intent."
-    },
     {
       "file": ".claude/skills/verify/features/studio-camera/run.mjs",
       "text": "studio-camera: click a camera chip (Cỡ cảnh) on a COPY of the film like a user, undo it, then write the copy's film.json from outside.",
