@@ -70,3 +70,23 @@ test('hide the whole film: one hiding beat at the first frame of every act the p
   assert.equal(hidden(ctx, 'you'), 'film');
   assert.deepEqual(hideOps(ctx, 'you', null).map(o => o.beats.length), [1, 0]);
 });
+
+test('hide then un-hide, moment or whole film, leaves every act beat list exactly as it was', () => {
+  for (const scope of ['moment', 'film']) {
+    const ctx = hideCtx(), before = structuredClone(ctx.FJ.acts.map(a => a.beats));
+    hideOps(ctx, 'you', scope).forEach(o => { ctx.FJ.acts[o.a].beats = o.beats; });
+    assert.equal(hidden(ctx, 'you'), scope);
+    hideOps(ctx, 'you', null).forEach(o => { ctx.FJ.acts[o.a].beats = o.beats; });
+    assert.deepEqual(ctx.FJ.acts.map(a => a.beats), before, scope);
+  }
+});
+
+test('un-hiding one moment keeps the hiding of the next moment', () => {
+  const ctx = hideCtx(), next = { f0: 70, f1: 99 };
+  hideOps(ctx, 'you', 'moment').forEach(o => { ctx.FJ.acts[o.a].beats = o.beats; });
+  ctx.moment = () => next;
+  hideOps(ctx, 'you', 'moment').forEach(o => { ctx.FJ.acts[o.a].beats = o.beats; });
+  ctx.moment = () => ({ f0: 40, f1: 70 });
+  hideOps(ctx, 'you', null).forEach(o => { ctx.FJ.acts[o.a].beats = o.beats; });
+  assert.deepEqual(ctx.FJ.acts[0].beats.map(b => [b.f, b.to]).filter(([f]) => f !== undefined), [[70, 0], [99, 1]]);
+});

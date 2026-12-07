@@ -51,7 +51,7 @@ export const hideOps = (ctx, who, scope) => {
   const m = ctx.moment(), ops = [];
   ctx.FJ.acts.forEach((A, a) => {
     if (!cast(ctx, a)[who]) return;
-    const keep = (A.beats || []).filter(b => !(b.who === who && (b.studio === 'hide-film' || (scope !== 'film' && b.studio === 'hide-moment' && b.f >= m.f0 && b.f < m.f1)))), [a0, a1] = A.frames, add = [];
+    const keep = (A.beats || []).filter(b => !(b.who === who && (b.studio === 'hide-film' || (scope !== 'film' && b.studio === 'hide-moment' && b.f >= m.f0 && b.f <= m.f1 && (b.f < m.f1 || b.to === 1))))), [a0, a1] = A.frames, add = [];
     if (scope === 'film') add.push({ do: 'set', who, key: 'show', f: a0, to: 0, dur: 0, studio: 'hide-film' });
     else if (scope === 'moment' && m.f0 <= a1 && m.f1 > a0) {
       add.push({ do: 'set', who, key: 'show', f: Math.max(m.f0, a0), to: 0, dur: 0, studio: 'hide-moment' });
