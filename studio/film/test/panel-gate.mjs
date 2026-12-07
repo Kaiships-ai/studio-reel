@@ -27,10 +27,12 @@ const TEST_PANEL = `export const panels = [{ id: 'gate', title: 'Gate', mount(el
 
 const checks = [], check = (name, ok, got) => { checks.push({ name, ok, got }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ` (got ${JSON.stringify(got)})`}`); };
 const s = await startServer(copy, { port, build: true });
-const b = await chromium.launch({ channel: 'chrome', headless: true });
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   const pg = await (await b.newContext({ viewport: { width: 1800, height: 1000 } })).newPage();
   const errors = [];
+  const consoleErrors = [];
+  pg.on('console', m => { if (m.type() === 'error' && /live apply failed/.test(m.text())) consoleErrors.push(m.text().slice(0, 200)); });
   pg.on('pageerror', e => errors.push(String(e).slice(0, 200)));
   await pg.route(/posthog/, r => r.abort());
   await pg.route('**/film/panels/index.js', r => r.fulfill({ contentType: 'text/javascript', body: TEST_PANEL }));
@@ -51,6 +53,9 @@ try {
   check('host.seek(300) then host.frame() === 300', await pg.evaluate(() => window.__gateFrame) === 300, await pg.evaluate(() => window.__gateFrame));
   let want = null; for (const f of pg.frames()) { const w = await f.evaluate(() => window.__film ? window.__film.want : undefined).catch(() => undefined); if (w !== undefined) want = w; }
   check("the preview's __film.want === 300", want === 300, want);
+  const film = () => Promise.all(pg.frames().map(f => f.evaluate(() => window.__film && { want: window.__film.want, drawn: window.__film.drawn, error: window.__film.error }).catch(() => null))).then(r => r.find(Boolean));
+  let st = null; for (let i = 0; i < 300; i++) { st = await film(); if (st?.drawn === 300) break; await pg.waitForTimeout(100); }
+  check('frame 300 is drawn (act 1 poses a hand kind that act 2 registers)', st?.drawn === 300 && !st.error, st);
   await pg.click('#g-set'); await pg.waitForTimeout(1500);
   check('edit writes film.json on disk (3)', power() === 3, power());
   await pg.click('#g-bump'); await pg.waitForTimeout(1500);
@@ -63,6 +68,8 @@ try {
   check('Z again restores the start value', power() === start, power());
   await pg.keyboard.press('Meta+Shift+z'); await pg.waitForTimeout(2000);
   check('Shift+Z redoes (3)', power() === 3, power());
+  st = await film();
+  check('every edit was applied live (no apply error)', !st?.error && !consoleErrors.length, { st, consoleErrors });
   check('no page errors', errors.length === 0, errors);
 } catch (e) { check('gate ran to the end', false, String(e).slice(0, 300)); }
 finally { await b.close(); s.close(); rmSync(copy, { recursive: true, force: true }); }
