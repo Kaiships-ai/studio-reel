@@ -12,7 +12,7 @@ import { PRO } from '../../../../tools/run/slicegate.mjs';
 
 const SELF = fileURLToPath(import.meta.url), W = 720, H = 1280, POLL_MS = 5000, GIVE_UP_MIN = 45;
 const jobDir = (root, id) => path.join(root, 'films', '_make', id);
-const stateFile = (root, id) => path.join(jobDir(root, id), 'state.json');
+const stateFile = (root, id) => { if (!/^make-[\w-]+$/.test(String(id))) throw new Error(`bad make id ${id}`); return path.join(jobDir(root, id), 'state.json'); };
 const read = (root, id) => JSON.parse(fs.readFileSync(stateFile(root, id), 'utf8'));
 function write(root, id, patch) {
   const f = stateFile(root, id), s = { ...(fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}), ...patch };

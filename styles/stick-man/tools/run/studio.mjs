@@ -23,7 +23,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 // a file's version: its size and mtime in ns (the ETag below; /api/edit answers film.json's new one)
 const tagOf = st => `"${st.size.toString(36)}-${st.mtimeNs.toString(36)}"`;
-const filmFile = film => { const f = path.join(ROOT, film, 'film.json'); if (!/^films\/[\w.-]+$/.test(film) || !fs.existsSync(f)) throw new Error(`no film.json in ${film}`); return f; };
+const filmFile = film => { const f = path.join(ROOT, film, 'film.json'); if (!live.filmOk(film) || !fs.existsSync(f)) throw new Error(`no film.json in ${film}`); return f; };
 function writeEdit({ film, act, why, edit }) {
   const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), A = F.acts[act];
   if (!A?.camera?.direct?.some(r => r.why === why)) throw new Error(`act ${act} has no camera shot "${why}"`);
@@ -95,7 +95,7 @@ const json = (res, code, o) => res.writeHead(code, { 'Content-Type': 'applicatio
 
 function serveFile(req, res, u) {
   const f = path.join(ROOT, u);
-  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404).end(); return; }
+  if (f !== ROOT && !f.startsWith(ROOT + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404).end(); return; }
   const st = fs.statSync(f, { bigint: true }), size = Number(st.size), type = MIME[path.extname(f)] || 'application/octet-stream', r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
   // every file is revalidated on every load (no-cache) against its size and mtime in ns: an unchanged file is a 304 with no
   // body, so a second open reads the browser's cache; a film.json the studio or an agent wrote has a new tag and is sent again
@@ -110,6 +110,10 @@ function serveFile(req, res, u) {
 const server = http.createServer(async (req, res) => {
   const U = new URL(req.url, 'http://x'), u = decodeURIComponent(U.pathname);
   try {
+    if (req.method === 'POST') {   // another web page must not be able to write films or start a render: JSON only, and only from the studio's own origin
+      const o = req.headers.origin, mine = [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`];
+      if (!/^application\/json\b/.test(req.headers['content-type'] || '') || (o !== undefined && !mine.includes(o))) return json(res, 403, { error: 'POST needs Content-Type: application/json from the studio page' });
+    }
     if (u === '/favicon.ico') { res.writeHead(204).end(); return; }
     if (u === '/') { res.writeHead(302, { Location: `/styles/stick-man/studio.html?film=${FILM}` }).end(); return; }
     if (u === '/api/watch') {   // server-sent events: a message each time the film's film.json is written (by this server, an agent, anyone)
