@@ -21,7 +21,6 @@ process.chdir(root);
 const pushes = readFileSync(0, 'utf8').split('\n').filter(Boolean);
 if (pushes.length && pushes.every(l => /^\S+ 0{40,} /.test(l))) process.exit(0);
 
-// Async, so independent steps overlap. Parallel children run under `nice -n 10` (when present) to keep the machine responsive.
 const NICE = ['/usr/bin/nice', '/bin/nice'].find(existsSync);
 const children = new Set();
 const exec = (cmd, input, env, low) => new Promise(resolve => {
@@ -38,7 +37,7 @@ const exec = (cmd, input, env, low) => new Promise(resolve => {
   child.stdin.on('error', () => {});
   child.stdin.end(input ?? '');
 });
-const killAll = () => { for (const c of children) { try { process.kill(-c.pid, 'SIGTERM'); } catch { /* already gone */ } } };
+const killAll = () => { for (const c of children) { try { process.kill(-c.pid, 'SIGTERM'); } catch {} } };
 
 const diff = spawnSync('git', ['diff', '--name-only', `${BASE}...HEAD`], { encoding: 'utf8' });
 const changed = diff.status === 0 ? diff.stdout.split('\n').filter(Boolean) : null;
@@ -67,7 +66,6 @@ const run = async ([name, cmd, input], env, low) => {
   if (!r.ok) block(cmd, r.out);
 };
 
-// preflight first and alone (the others depend on it), then every other step at once.
 await run(steps[0], preflightEnv(), false);
 await Promise.all(steps.slice(1).map(step => run(step, noGitEnv(), true)));
 console.log(`pre-push: all green in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
