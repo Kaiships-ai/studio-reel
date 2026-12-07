@@ -15,6 +15,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto';
 import * as live from './studiolive.mjs';
 import { applyWorld } from '../../studio/world.js';
+import { cameraLabel, wordsLabel, peopleLabel, worldLabel } from './studiolabel.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
@@ -31,12 +32,14 @@ function writeEdit({ film, act, why, edit }) {
   const E = { ...(A.camera.edit || {}) };
   if (edit && Object.values(edit).some(v => v != null)) E[why] = Object.fromEntries(Object.entries(edit).filter(([, v]) => v != null)); else delete E[why];
   if (Object.keys(E).length) A.camera.edit = E; else delete A.camera.edit;
-  live.writeFilm(ROOT, film, F, `camera edit: act ${act} "${why}"`);
+  live.writeFilm(ROOT, film, F, cameraLabel(F, act, why, E[why]));
   return { ms: +(performance.now() - t0).toFixed(1), path: `acts[${act}].camera.edit["${why}"]`, edit: E[why] ?? null, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
 // the Words tab: film.json acts[0].words.captions (size, place) and its text overrides { '<line>:<i>': 'text' }; null removes a key
 const SIZES = ['S', 'M', 'L'], PLACES = ['center', 'bottom'];
+const wordTimes = film => { const f = path.join(ROOT, film, 'vo/words.json'); if (!fs.existsSync(f)) return {};
+  try { return Object.fromEntries(JSON.parse(fs.readFileSync(f, 'utf8')).map(w => [`L${+String(w.line).slice(1)}:${w.i}`, w.t0])); } catch { return {}; } };
 function writeWords({ film, size, place, text }) {
   const t0 = performance.now(), file = filmFile(film), F = JSON.parse(fs.readFileSync(file, 'utf8')), W = (F.acts[0].words ||= {}), C = (W.captions ||= {});
   if (size !== undefined) { if (size !== null && !SIZES.includes(size)) throw new Error(`size ${size}`); if (size === null || size === 'M') delete C.size; else C.size = size; }
@@ -44,7 +47,7 @@ function writeWords({ film, size, place, text }) {
   if (text !== undefined) { const T = { ...(C.text || {}) };
     for (const [k, v] of Object.entries(text || {})) { if (!/^L\d+:\d+$/.test(k)) throw new Error(`word ${k}`); if (v == null || v === '') delete T[k]; else T[k] = String(v).slice(0, 40); }
     if (Object.keys(T).length) C.text = T; else delete C.text; }
-  live.writeFilm(ROOT, film, F, 'caption ' + [size !== undefined && `size ${size ?? 'M'}`, place !== undefined && `place ${place ?? 'center'}`, text !== undefined && `text ${Object.keys(text || {}).join(', ')}`].filter(Boolean).join(', '));
+  live.writeFilm(ROOT, film, F, wordsLabel(F, { size, place, text }, wordTimes(film)));
   return { ms: +(performance.now() - t0).toFixed(1), path: 'acts[0].words.captions', captions: C, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
@@ -61,7 +64,7 @@ function writePeople({ film, ops }) {
     let o = A; for (const k of P.slice(0, -1)) o = o[k] ??= {};
     if (value == null) delete o[P.at(-1)]; else o[P.at(-1)] = P[1] === 'anim' && Array.isArray(value) ? keepKeys(o[P.at(-1)], value) : value;
   }
-  live.writeFilm(ROOT, film, F, `people ${[...new Set(ops.map(o => o.path.slice(0, 3).join('.')))].join(', ').slice(0, 60)}`);
+  live.writeFilm(ROOT, film, F, peopleLabel(F, ops));
   return { ms: +(performance.now() - t0).toFixed(1), ops: ops.length, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
@@ -78,7 +81,7 @@ function writeWorld(e) {
     if (p.world) { if (!P.worlds.includes(p.world)) throw new Error(`no world ${p.world}`); }
     else { const m = P.places.find(x => x.id === p.id); if (!m) throw new Error(`no place ${p.id}`); e.place = { id: m.id, place: m.place }; } }
   const act = applyWorld(F, e);
-  live.writeFilm(ROOT, film, F, `${{ light: 'light ' + (e.preset || (e.night > 0 ? 'night ' + e.night : 'reset')), place: 'place ' + (e.place?.id || e.place?.world || ''), fxAdd: `add ${e.fx} at frame ${e.f}`, fxDel: `remove ${e.name}`, fxMove: `move ${e.name} by ${e.d} frames` }[e.kind] || e.kind}${e.all ? ' (whole film)' : ''}`);
+  live.writeFilm(ROOT, film, F, worldLabel(F, e));
   return { ms: +(performance.now() - t0).toFixed(1), act, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 // the Place tab's list: the worlds of kit/templates/worlds.js and the place modules of kit/sets/places/ (their exported PLACE)
