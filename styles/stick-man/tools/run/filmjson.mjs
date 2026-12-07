@@ -4,7 +4,7 @@
 //   node styles/stick-man/tools/run/filmjson.mjs reels films/<name>   film.json -> reel.js + reel2.js + storyboard.json (for tools
 //                                                                      that still read the reels)
 import fs from 'node:fs'; import path from 'node:path';
-import { fromAct, toReels } from '../../engine/filmjson.js';
+import { fromAct, toReels } from '#engine/filmjson.js';
 
 const [cmd, dir] = process.argv.slice(2);
 if (!['from', 'reels'].includes(cmd) || !dir) { console.error('usage: filmjson.mjs from|reels films/<name>'); process.exit(2); }
