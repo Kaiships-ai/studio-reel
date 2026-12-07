@@ -1,14 +1,19 @@
 // Runs inside HF Studio's preview frame: boots the stick-man reel engine and draws the frame HF seeks to onto the canvas.
 // HF fires `hf-seek` with the time and waits on `waitUntil`; `window.__hf.buildReady` says when the first frame is drawn.
+import { loadFilm, watchFilm } from './live.js';
+
 export function mount({ film, name, fps, last }) {
   const out = document.getElementById('out'), ctx = out.getContext('2d', { alpha: false });
   const S = window.__film = { want: 0, drawn: -1, bootMs: null, error: null, t0: performance.now() };
-  let reel = null;
+  let reel = null, fj = null;
   const ready = (async () => {
+    fj = await loadFilm(name);
     const { boot } = await import('/styles/stick-man/engine/play.js');
-    reel = await boot({ film, at: 0, preview: true, width: 1080, height: 1920,
+    reel = await boot({ film, fj, at: 0, preview: true, width: 1080, height: 1920,
       catalog: () => import('/styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('/styles/stick-man/kit/film.js') });
     S.bootMs = Math.round(performance.now() - S.t0);
+    S.applies = [];
+    S.live = watchFilm({ id: name, reel: () => ready.then(() => reel), film: fj, redraw: () => { S.drawn = -1; return show(S.want); }, log: e => S.applies.push(e) });
   })().catch(e => { S.error = String(e.stack || e); console.error(e); throw e; });
   const blit = () => {
     ctx.drawImage(reel.stage.renderer.domElement, 0, 0, 1080, 1920);

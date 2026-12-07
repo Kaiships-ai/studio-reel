@@ -81,3 +81,25 @@ test('film-panels.patch applies to the vendored studio source, and the studio de
   const ours = JSON.parse(readFileSync(join(studio, 'package.json'), 'utf8')).dependencies;
   for (const [name, range] of Object.entries(pinned)) if (!name.startsWith('@hyperframes/')) assert.equal(ours[name], range, `${name} in studio/package.json`);
 });
+
+import { diffFilm, patchInPlace } from '../../studio/film/apply.js';
+
+test('a changed act rebuilds in place; top-level keys, act count and act timing reload; an equal film is left alone', () => {
+  const base = { title: 'T', voice: { words: [1] }, acts: [{ name: 'a', fps: 30, frames: [0, 9], light: { power: 1 } }, { name: 'b', fps: 30, frames: [10, 19], light: { power: 2 } }] };
+  const edit = f => { const c = structuredClone(base); f(c); return c; };
+  assert.deepEqual(diffFilm(base, structuredClone(base)), { kind: 'same' });
+  assert.deepEqual(diffFilm(base, { ...structuredClone(base), title: 'T' }), { kind: 'same' });
+  assert.deepEqual(diffFilm(base, edit(c => { c.acts[1].light.power = 5; })), { kind: 'acts', rebuild: [1] });
+  assert.deepEqual(diffFilm(base, edit(c => { c.acts[0].light.power = 5; c.acts[1].light.power = 6; })), { kind: 'acts', rebuild: [0, 1] });
+  assert.equal(diffFilm(base, edit(c => { c.title = 'U'; })).kind, 'reload');
+  assert.equal(diffFilm(base, edit(c => { c.voice.words = [2]; })).kind, 'reload');
+  assert.equal(diffFilm(base, edit(c => { c.acts.pop(); })).kind, 'reload');
+  assert.equal(diffFilm(base, edit(c => { c.acts[0].frames = [0, 12]; })).kind, 'reload');
+});
+
+test('patchInPlace keeps the identity of nested objects and arrays', () => {
+  const dst = { a: { b: 1, c: [1, 2] }, gone: 1 }, a = dst.a, c = dst.a.c;
+  patchInPlace(dst, { a: { b: 2, c: [3] }, added: true });
+  assert.deepEqual(dst, { a: { b: 2, c: [3] }, added: true });
+  assert.ok(dst.a === a && dst.a.c === c);
+});

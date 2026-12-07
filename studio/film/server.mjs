@@ -26,6 +26,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.hdr': 'application/octet-stream' };
 const WATCHED = /^(film\.json|index\.html|meta\.json|hyperframes\.json|compositions\/.+|vo\/.+|assets\/.+)$/;
 
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const inside = (base, f) => f === base || f.startsWith(base + sep);
 
 /** A project folder's file watcher with the interface HF's /api/events wants: addListener(path) per changed file. */
@@ -44,14 +45,29 @@ function projectWatcher(dir) {
 async function buildApp(dir) {
   const { Hono } = require('hono');
   const { streamSSE } = require('hono/streaming');
-  const { createStudioApi, PREVIEW_BUNDLE_OPTIONS, affectsPreview, compositionsAffectedBy, fileContentVersion, identifyFileWrite, DELETED_VERSION } =
+  const { createStudioApi, PREVIEW_BUNDLE_OPTIONS, affectsPreview, compositionsAffectedBy, fileContentVersion, identifyFileWrite, DELETED_VERSION,
+    historyCache, openProjectHistory, DEFAULT_HISTORY_ROOT, HistoryBusyError, HistoryClosedError } =
     await import('@hyperframes/studio-server');
   const { bundleToSingleHtml } = await import('@hyperframes/core/compiler');
   const { lintHyperframeHtml } = await import('@hyperframes/lint');
   const id = basename(dir), project = { id, dir, title: id };
   const watcher = projectWatcher(dir);
 
+  // HF's own undo/redo goes through the server's project history (kept in ~/.cache/hyperframes/history, outside the repo).
+  // Opened on first use; a failed open stays off, a busy one is retried on the next request.
+  let ownerWaitMs;
+  const histories = historyCache(() => openProjectHistory({ projectDir: dir, historyRoot: DEFAULT_HISTORY_ROOT, ownerWaitMs })
+    .then(h => { ownerWaitMs = undefined; return h; })
+    .catch(e => {
+      console.warn(`[studio] Project history is off: ${e}`);
+      if (e instanceof HistoryBusyError) ownerWaitMs = 0;
+      if (e instanceof HistoryBusyError || e instanceof HistoryClosedError) histories.forget(dir);
+      return null;
+    }));
+  watcher.addListener(path => { void histories.peek(dir)?.then(h => h?.noteChange(path)); });
+
   const adapter = {
+    history: () => histories.get(dir),
     listProjects: () => [project],
     resolveProject: pid => (pid === id ? project : null),
     async bundle(d, options) {
@@ -86,19 +102,19 @@ async function buildApp(dir) {
     url.pathname = url.pathname.replace(/^\/[^/]*/, '');
     return api.fetch(new Request(url.toString(), { method: c.req.method, headers: c.req.raw.headers, body: c.req.raw.body, duplex: 'half' }));
   });
-  return { app, watcher, id };
+  return { app, watcher, id, histories };
 }
 
 function sendFile(res, file, headers = {}) {
   const st = statSync(file);
-  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache', ...headers });
+  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache', ...CORS, ...headers });
   createReadStream(file).pipe(res);
 }
 
 /** The repo's own folders (and studio/film for the composition script), served at the root. HF's preview prefixes the
  * project's absolute URLs with /api/projects/<id>/preview: strip it for these folders. */
 function staticRoute(path, id) {
-  const u = path.replace(new RegExp(`^/api/projects/${id}/preview(?=/)`), '');
+  const u = path.replace(new RegExp(`^/api/projects/${id}/preview(?:/~[^/]+)?(?=/)`), '');
   if (u.startsWith('/film/panels/')) {
     const panel = normalize(join(PANELS, u.slice('/film/panels/'.length)));
     return inside(PANELS, panel) ? panel : null;
@@ -115,12 +131,13 @@ export async function startServer(dir, { port = 5180, host = '127.0.0.1', build 
   else ensureDeps();
   if (build && !isBuilt()) { console.error('building the studio app (the patch, vendored source or build script changed)...'); await buildStudio(); }
   writeProject(dir);
-  const { app, watcher, id } = await buildApp(dir);
+  const { app, watcher, id, histories } = await buildApp(dir);
   const shell = (existsSync(join(STUDIO_DIST, 'index.html')) ? readFileSync(join(STUDIO_DIST, 'index.html'), 'utf8') : '<html><head><title>HyperFrames Studio (not built)</title></head></html>')
     .replace('<head>', '<head><script>try{localStorage.setItem("hyperframes-studio:telemetryDisabled","1")}catch(e){}</script>');
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://x'), path = decodeURIComponent(url.pathname);
+      if (req.method === 'OPTIONS') return res.writeHead(204, CORS).end();
       if (path === '/' || path === '/index.html') { res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' }); return res.end(shell); }
       if (path.startsWith(`/api/projects/${id}/thumbnail/`)) return res.writeHead(404).end();
       const file = staticRoute(path, id);
@@ -129,13 +146,13 @@ export async function startServer(dir, { port = 5180, host = '127.0.0.1', build 
       if (asset) return inside(STUDIO_DIST, asset) && existsSync(asset) ? sendFile(res, asset) : res.writeHead(404).end();
       const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : Readable.toWeb(req);
       const r = await app.fetch(new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, body, duplex: 'half' }));
-      res.writeHead(r.status, Object.fromEntries(r.headers));
+      res.writeHead(r.status, { ...Object.fromEntries(r.headers), ...(path.startsWith('/api/') ? CORS : {}) });
       if (r.body) Readable.fromWeb(r.body).on('error', () => res.end()).pipe(res); else res.end();
       res.on('close', () => r.body?.cancel().catch(() => {}));
     } catch (e) { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(String(e.message)); }
   });
   await new Promise((ok, no) => server.once('error', no).listen(port, host, ok));
-  return { server, url: `http://${host}:${server.address().port}/#project/${id}`, close: () => { watcher.close(); server.closeAllConnections(); server.close(); } };
+  return { server, url: `http://${host}:${server.address().port}/#project/${id}`, close: async () => { watcher.close(); server.closeAllConnections(); server.close(); await histories.closeAll().catch(() => {}); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -143,7 +160,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--port') ?? '');
   const port = flag('--port') >= 0 ? +args[flag('--port') + 1] : 5180;
   if (!existsSync(join(dir, 'film.json'))) { console.error('usage: node studio/film/server.mjs films/<name> [--port 5180] [--no-open]'); process.exit(2); }
-  const { url } = await startServer(dir, { port });
+  const { url, close } = await startServer(dir, { port });
   console.log(url);
+  const stop = () => { const t = setTimeout(() => process.exit(0), 3000).unref(); close().finally(() => { clearTimeout(t); process.exit(0); }); };
+  process.on('SIGINT', stop); process.on('SIGTERM', stop);
   if (!args.includes('--no-open')) spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { stdio: 'ignore', detached: true }).unref();
 }
