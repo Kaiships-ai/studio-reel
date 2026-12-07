@@ -83,6 +83,6 @@ test('plan and table: the same pictures give the same folder, a pair is a row, t
     assert.notEqual(plan([a, b]).dir, plan([b, a]).dir);
     const p = plan([a, b]);
     assert.deepEqual(p.entries.map(e => e.path), [`${p.dir}/main-1.png`, `${p.dir}/pr-1.png`]);
-    assert.match(table(p.rows, 'Kaiships-ai/studio-reel'), /https:\/\/raw\.githubusercontent\.com\/Kaiships-ai\/studio-reel\/pr-media\//);
+    assert.match(table(p.rows, 'acme/demo'), /https:\/\/raw\.githubusercontent\.com\/acme\/demo\/pr-media\//);
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
