@@ -32,15 +32,15 @@ test('the relative .githooks passes the CLI; control: the absolute path of F9 fa
   assert.match(bad.stderr, /fix: git config core.hooksPath .githooks/);
 });
 
-// The hook itself, in a temp repo holding the hook, preflight and a stub test tier and look check that record the GIT_* they got
+// The hook itself, in a temp repo holding the hook, preflight and a stub lint that records the GIT_* it got
 test('the pre-push hook under git -c core.hooksPath=/abs fails preflight; control: without it the tests run with no GIT_*', () => {
-  const box = mkdtempSync(join(tmpdir(), 'hook-')), seen = join(box, 'seen.json'), seenLook = join(box, 'seen-look.json');
+  const box = mkdtempSync(join(tmpdir(), 'hook-')), seen = join(box, 'seen.json');
   try {
     for (const f of ['.githooks/pre-push', 'tools/run/preflight.mjs', 'tools/run/git-env.mjs', 'kit/env.mjs']) { mkdirSync(dirname(join(box, f)), { recursive: true }); copyFileSync(join(ROOT, f), join(box, f)); }
     mkdirSync(join(box, 'test'));
     const stub = f => `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(f)}, JSON.stringify(Object.keys(process.env).filter(k => k.startsWith('GIT_'))));`;
-    writeFileSync(join(box, 'test/tier.mjs'), stub(seen)); writeFileSync(join(box, 'test/look-check.mjs'), stub(seenLook));
-    for (const f of ['styles/stick-man/tools/gates/ledger.mjs', 'tools/lint/run.mjs', 'release/build.mjs', 'tools/typecheck/run.mjs', '.claude/skills/verify/check-coverage.mjs']) { mkdirSync(dirname(join(box, f)), { recursive: true }); writeFileSync(join(box, f), ''); }
+    mkdirSync(join(box, 'tools/lint'), { recursive: true }); writeFileSync(join(box, 'tools/lint/run.mjs'), stub(seen));
+    for (const f of ['styles/stick-man/tools/gates/ledger.mjs', 'release/build.mjs', 'tools/typecheck/run.mjs', '.claude/skills/verify/check-coverage.mjs']) { mkdirSync(dirname(join(box, f)), { recursive: true }); writeFileSync(join(box, f), ''); }
     spawnSync('git', ['init', '-q'], { cwd: box, env: clean }); spawnSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: box, env: clean });
     const push = cfg => spawnSync(process.execPath, ['.githooks/pre-push'], { cwd: box, encoding: 'utf8', input: `refs/heads/x ${'1'.repeat(40)} refs/heads/x ${'0'.repeat(40)}\n`,
       env: { ...clean, STUDIO_MAIN_CHECKOUT: '/nonexistent/main', GIT_DIR: join(box, '.git'), GIT_CONFIG_PARAMETERS: cfg } });
@@ -48,11 +48,10 @@ test('the pre-push hook under git -c core.hooksPath=/abs fails preflight; contro
     assert.equal(bad.status, 1, bad.stdout + bad.stderr);
     assert.match(bad.stdout, /✗ preflight/);
     assert.match(bad.stderr, /✗ preflight hooks: core.hooksPath is \/Users\/kienbeovl\/Desktop/);
-    assert.ok(!existsSync(seen) && !existsSync(seenLook), 'the push stopped before the tests');
+    assert.ok(!existsSync(seen), 'the push stopped before the checks');
     const ok = push("'user.name'='t'");
-    assert.match(ok.stdout, /^(?:(?!✓)[^\n]*\n)*✓ preflight/, ok.stdout + ok.stderr); assert.match(ok.stdout, /✓ look golden/); assert.match(ok.stdout, /✓ unit tests/);
-    assert.deepEqual(JSON.parse(readFileSync(seenLook, 'utf8')), [], 'the look check got neither GIT_DIR nor the push\'s git -c config');
-    assert.deepEqual(JSON.parse(readFileSync(seen, 'utf8')), [], 'the test step got neither GIT_DIR nor the push\'s git -c config');
+    assert.match(ok.stdout, /^(?:(?!✓)[^\n]*\n)*✓ preflight/, ok.stdout + ok.stderr); assert.match(ok.stdout, /✓ lint/);
+    assert.deepEqual(JSON.parse(readFileSync(seen, 'utf8')), [], 'the lint step got neither GIT_DIR nor the push\'s git -c config');
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
