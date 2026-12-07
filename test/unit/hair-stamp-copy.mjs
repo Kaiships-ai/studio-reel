@@ -1,5 +1,3 @@
-// A copy of the repo (styles/stick-man, kit, the test helpers) the stamp controls edit: two styles through two clips, each edit undone
-// after. Shared by stick-hair-body-stamp*.test.mjs, one part per heavy file; it holds no test, so it is not run on its own.
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -7,7 +5,6 @@ import { MARK } from './hair-stamp.mjs';
 
 export const STYLES = ['side', 'crop'], CLIPS = ['Adult_Gest_NodYes_Once', 'Adult_Idle_LookAround_Loop'];
 
-/** { base, moved(file, from, to) -> the rows whose stamp moved, done() }; the copy stamps once here (base) */
 export function stampCopy() {
   const ROOT = fileURLToPath(new URL('../..', import.meta.url)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hair-stamp-'));
   for (const d of ['styles/stick-man', 'kit']) fs.cpSync(path.join(ROOT, d), path.join(tmp, d), { recursive: true, filter: f => !/node_modules|\.pixi/.test(path.relative(ROOT, f)) });

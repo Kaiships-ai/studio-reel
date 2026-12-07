@@ -16,7 +16,7 @@ import { noGitEnv } from '../tools/run/git-env.mjs';
 
 export const FAST = { fileSecs: 15, wallSecs: 120 };
 export const SPEED = { refMs: 190, min: 1, max: 1.6 };
-export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4, choices: [4, 8, 10] };   // shards: the merge queue's legs and the default of the `legs` input of checks.yml
+export const HEAVY = { fileSecs: 480, legSecs: 480, shards: 4, choices: [4, 8, 10] };
 export const MARK = /^\/\/ tier: heavy(?: \(~(\d+(?:\.\d+)?) s\))?$/m;
 export const UNKNOWN_SECS = 30;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');

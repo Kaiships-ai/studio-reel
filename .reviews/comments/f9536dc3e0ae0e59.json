@@ -1,7 +1,7 @@
 {
-  "comments": "0a90860973f67f32",
+  "comments": "f9536dc3e0ae0e59",
   "by": "pstack:comment-sicko",
-  "session": "comment-sicko-0a90860973f67f32-ci-gate-v2",
+  "session": "comment-sicko-f9536dc3e0ae0e59-ci-legs",
   "findings": [],
   "keep": [
     {
@@ -41,8 +41,8 @@
     },
     {
       "file": ".github/workflows/checks.yml",
-      "text": "heavy: every file marked `// tier: heavy`, on four Linux legs, in the merge queue and by hand. Never on a PR.",
-      "why": "States the workflow policy (when it runs, what it gates, minute budget, merge-queue reason) that the YAML steps do not say."
+      "text": "heavy: every file marked `// tier: heavy`, on four Linux legs (a by-hand run picks 4, 8 or 10 with `legs`), in the merge queue and by hand. Never on a PR.",
+      "why": "States the by-hand legs choice (4, 8 or 10) that the workflow inputs do not explain next to the heavy policy."
     },
     {
       "file": ".github/workflows/checks.yml",
@@ -176,8 +176,8 @@
     },
     {
       "file": "test/unit/assetdoctor-catalog.test.mjs",
-      "text": "tier: heavy (~42 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~40 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/ci-policy.test.mjs",
@@ -201,13 +201,13 @@
     },
     {
       "file": "test/unit/look-check-run.test.mjs",
-      "text": "tier: heavy (~112 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~92 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/mutantgate.test.mjs",
-      "text": "tier: heavy (~7 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~8 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/mutants.test.mjs",
@@ -236,73 +236,73 @@
     },
     {
       "file": "test/unit/stick-acting-rig.test.mjs",
-      "text": "tier: heavy (~88 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~60 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-bench-sliders.test.mjs",
-      "text": "tier: heavy (~15 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~8 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-bible-check.test.mjs",
-      "text": "tier: heavy (~28 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~24 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-bible.test.mjs",
-      "text": "tier: heavy (~14 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~22 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-bodies-age.test.mjs",
-      "text": "tier: heavy (~21 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~32 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-bodies-reads.test.mjs",
-      "text": "tier: heavy (~31 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~63 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-catalog-order.test.mjs",
-      "text": "tier: heavy (~16 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~21 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-cloth.test.mjs",
-      "text": "tier: heavy (~15 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~24 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-codescore.test.mjs",
-      "text": "tier: heavy (~28 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~23 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-colourgate.test.mjs",
-      "text": "tier: heavy (~2 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~1 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-curls-cache.test.mjs",
-      "text": "tier: heavy (~11 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~12 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-drape-cache.test.mjs",
-      "text": "tier: heavy (~21 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~28 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-figure-apply.test.mjs",
-      "text": "tier: heavy (~9 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~8 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-figure-faults.test.mjs",
-      "text": "tier: heavy (~16 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~10 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-fits-films.test.mjs",
@@ -311,8 +311,8 @@
     },
     {
       "file": "test/unit/stick-fits-tables.test.mjs",
-      "text": "tier: heavy (~49 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~31 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-fits-writes.test.mjs",
@@ -321,8 +321,8 @@
     },
     {
       "file": "test/unit/stick-fits.test.mjs",
-      "text": "tier: heavy (~124 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~39 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-floorgate.test.mjs",
@@ -336,143 +336,158 @@
     },
     {
       "file": "test/unit/stick-hair-body-restamp.test.mjs",
-      "text": "tier: heavy (~25 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~20 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
+    },
+    {
+      "file": "test/unit/stick-hair-body-stamp-b.test.mjs",
+      "text": "tier: heavy (~125 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
+    },
+    {
+      "file": "test/unit/stick-hair-body-stamp-c.test.mjs",
+      "text": "tier: heavy (~95 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-hair-body-stamp.test.mjs",
-      "text": "tier: heavy (~147 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~125 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-hair-body.test.mjs",
-      "text": "tier: heavy (~387 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~74 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
+    },
+    {
+      "file": "test/unit/stick-hair-body.test.mjs",
+      "text": "stick-hair-body-stamp{,-b,-c}.test.mjs, the restamp control in stick-hair-body-restamp.test.mjs, the live tripwire (hair-trip.mjs: the 10",
+      "why": "Names the files the split hair-in-body stamp control lives in, so a reader of the table writer finds each part; the file layout does not say which parts belong together."
     },
     {
       "file": "test/unit/stick-hair-face.test.mjs",
-      "text": "tier: heavy (~17 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~23 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-hair-seam.test.mjs",
-      "text": "tier: heavy (~85 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~130 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-hair-trip-afro.test.mjs",
-      "text": "tier: heavy (~118 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~94 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-hair-trip-ponytail.test.mjs",
-      "text": "tier: heavy (~132 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~174 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-hair-trip-side.test.mjs",
-      "text": "tier: heavy (~123 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~173 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-handprops.test.mjs",
-      "text": "tier: heavy (~23 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~15 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-kituse.test.mjs",
-      "text": "tier: heavy (~41 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~49 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-look-golden.test.mjs",
-      "text": "tier: heavy (~69 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~80 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-look-roundtrip.test.mjs",
-      "text": "tier: heavy (~44 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~32 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-look-swap.test.mjs",
-      "text": "tier: heavy (~67 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~82 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-motionlib-bodies.test.mjs",
-      "text": "tier: heavy (~160 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~162 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-motionlib-library.test.mjs",
-      "text": "tier: heavy (~114 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~91 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-motionlib.test.mjs",
-      "text": "tier: heavy (~248 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~108 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-outfit-film.test.mjs",
-      "text": "tier: heavy (~10 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~7 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-outfit-trunk.test.mjs",
-      "text": "tier: heavy (~21 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~16 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-parts-contract.test.mjs",
-      "text": "tier: heavy (~110 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~97 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-props-catalog.test.mjs",
-      "text": "tier: heavy (~21 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~12 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-props-kit.test.mjs",
-      "text": "tier: heavy (~46 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~57 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-propswap.test.mjs",
-      "text": "tier: heavy (~11 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~14 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-rebake.test.mjs",
-      "text": "tier: heavy (~17 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~16 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-render-tiers.test.mjs",
-      "text": "tier: heavy (~10 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~9 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-retakes.test.mjs",
-      "text": "tier: heavy (~15 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~10 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-scalp-cover.test.mjs",
-      "text": "tier: heavy (~20 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~24 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-scarf-hoodie.test.mjs",
-      "text": "tier: heavy (~4 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~9 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-shared-materials.test.mjs",
-      "text": "tier: heavy (~190 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~162 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-stations-advisory.test.mjs",
@@ -481,18 +496,18 @@
     },
     {
       "file": "test/unit/stick-stations-order.test.mjs",
-      "text": "tier: heavy (~27 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~47 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-toon-hair.test.mjs",
-      "text": "tier: heavy (~37 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~31 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-touchpoints.test.mjs",
-      "text": "tier: heavy (~21 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~13 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-voidsky.test.mjs",
@@ -501,38 +516,38 @@
     },
     {
       "file": "test/unit/stick-wardrobe-age.test.mjs",
-      "text": "tier: heavy (~29 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~36 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-wardrobe-moving.test.mjs",
-      "text": "tier: heavy (~169 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~188 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-wardrobe-seated-coats.test.mjs",
-      "text": "tier: heavy (~129 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~99 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-wardrobe-seated-skirts.test.mjs",
-      "text": "tier: heavy (~102 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~121 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-wardrobe-walking.test.mjs",
-      "text": "tier: heavy (~84 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~46 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-wardrobe.test.mjs",
-      "text": "tier: heavy (~393 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~73 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "test/unit/stick-whochecks.test.mjs",
-      "text": "tier: heavy (~32 s)",
-      "why": "Marker parsed by test/tier.mjs to split the heavy tier and pack legs; not prose."
+      "text": "tier: heavy (~16 s)",
+      "why": "The marker test/tier.mjs reads (MARK) to put the file in the heavy tier and to pack legs by its seconds; code cannot say it."
     },
     {
       "file": "tools/run/cicomment.mjs",
