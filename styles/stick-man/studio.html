@@ -10,7 +10,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,textarea{font:inherit;color:var(--fg)}
 svg{display:block}
 .app{display:grid;grid-template-rows:57px 1fr 205px;grid-template-columns:228px 1fr 345px;height:100vh;min-height:640px}
-/* top bar */
 .top{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:0 14px 0 18px;border-bottom:1px solid var(--line);background:var(--chrome);position:relative;z-index:30}
 .brand{font-weight:900;letter-spacing:.2px;font-size:15px;white-space:nowrap}.brand b{color:var(--acc)}
 .ftitle{font-weight:700;font-size:14px;margin-left:12px;white-space:nowrap}
@@ -22,7 +21,6 @@ svg{display:block}
 .tb.chk .n{background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:11.5px}
 .make{display:flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:10px;background:var(--acc);color:var(--ink);font-weight:800;font-size:14px;white-space:nowrap;position:relative;overflow:hidden}
 .make .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--ink);opacity:.5}
-/* left moments */
 .left{grid-row:2;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--chrome)}
 .lh{display:flex;justify-content:space-between;padding:16px 14px 10px;font-weight:800;font-size:13.5px}.lh span{color:var(--mut);font-family:var(--mono);font-weight:600;font-size:12px}
 .mlist{overflow:auto;padding:0 10px 10px;flex:1}
@@ -32,7 +30,6 @@ svg{display:block}
 .mc .t{font-weight:700;font-size:13px;line-height:1.25}.mc .r{color:var(--mut);font-size:12px;margin-top:3px}.mc .s{color:var(--mut);font-family:var(--mono);font-size:11px;position:absolute;bottom:9px;left:64px}
 .mc .dots{position:absolute;right:8px;top:6px;color:var(--mut);display:none}.mc.on .dots{display:block}
 .mc .bad{position:absolute;right:8px;bottom:8px;width:8px;height:8px;border-radius:99px;background:var(--red)}
-/* centre */
 .mid{grid-row:2;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--stage)}
 .tools{display:flex;align-items:center;gap:10px;padding:12px 14px 6px;height:58px}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
@@ -98,7 +95,6 @@ svg{display:block}
 .guide .n{font-family:var(--mono);font-size:10.5px;color:var(--acc);letter-spacing:.6px}.guide h4{font-size:15px;font-weight:900;margin:6px 0}.guide p{font-size:12.5px;color:var(--mut);line-height:1.45}
 .toast{position:absolute;right:18px;bottom:16px;width:min(250px,calc(50% - 190px));background:#0D1632;border:1px solid #1f6b4d;border-radius:12px;padding:10px 12px;font-size:12px;opacity:0;transform:translateY(8px);transition:.25s}
 .toast.on{opacity:1;transform:none}.toast b{color:var(--green)}.toast code{display:block;font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-top:5px;word-break:break-all}
-/* right panel */
 .right{grid-row:2;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;justify-content:space-between;padding:12px 8px 0;border-bottom:1px solid var(--line)}
 .tab{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--mut);padding:0 4px 9px;border-bottom:3px solid transparent}
@@ -130,7 +126,6 @@ svg{display:block}
 .rng{width:100%;accent-color:var(--acc)}
 .keep{margin-top:16px;padding:10px 12px;border-radius:10px;background:#0a1434;border:1px solid var(--line);font-size:11.5px;color:var(--mut);line-height:1.5}.keep b{color:#dfe6ff}
 .kchip{height:30px;padding:0 10px;border-radius:99px;border:1px solid var(--line);font-family:var(--mono);font-size:11.5px;font-weight:700}.kchip.on{background:var(--acc);color:var(--ink);border-color:var(--acc)}
-/* drawers */
 .pop{position:absolute;top:52px;z-index:40;width:360px;background:#0D1632;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);padding:14px 16px 16px}
 .pop h4{font-size:15px;font-weight:900;margin-bottom:4px}.pop .sub{color:var(--mut);font-size:12px;margin-bottom:10px}
 .ci{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;border:1px solid var(--line);margin-top:7px;cursor:pointer;background:#0f1a40}
@@ -144,7 +139,6 @@ svg{display:block}
 .opt{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-top:8px;background:var(--card)}
 .opt.on{box-shadow:0 0 0 2px var(--acc)}.opt b{font-weight:800;font-size:14px}.opt p{color:var(--mut);font-size:12px;margin-top:2px}
 .dlg .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-/* timeline */
 .tl{grid-column:1/4;grid-row:3;border-top:1px solid var(--line);background:var(--chrome);display:grid;grid-template-columns:78px 1fr;overflow:hidden;position:relative}
 .tlab{border-right:1px solid var(--line);padding-top:0}
 .tlab div{height:var(--h);display:flex;align-items:center;padding-left:12px;font-weight:700;font-size:12px;color:#dfe6ff}
@@ -214,7 +208,6 @@ svg{display:block}
 // The studio, laid out as its approved prototype (~/.claude/orchestrate/dream-studio/studio/proto): the real engine plays the
 // film from its film.json in the centre, the timeline and the moments come from the same file, the Camera tab writes
 // film.json (tools/run/studio.mjs, the server that opened this page) and swaps the edited act's camera in place.
-// Only Camera is live in this step; every other tab and button answers "coming soon".
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache } from './engine/framecache.js';
@@ -227,7 +220,6 @@ import { applyEdits, shotsOf, MOVES, BETWEEN, SIZE_H, migrateEdit } from './engi
 
 const Q = new URLSearchParams(location.search), FILM = Q.get('film') || 'films/bulls-allout', T0 = performance.now();
 const $ = id => document.getElementById(id);
-// ---------- language: locales/en.json always; ?lang=<code> adds locales/<code>.json over it, a missing key falls back to en ----------
 const LANG = /^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(Q.get('lang') || '') ? Q.get('lang') : 'en';
 const loadLocale = async code => { const r = await fetch(`./locales/${code}.json`); if (!r.ok) throw new Error(`locales/${code}.json: ${r.status}`); return r.json(); };
 const EN = await loadLocale('en');
@@ -261,7 +253,7 @@ const KEYS = FJ.acts.flatMap((A, act) => shotsOf(A.camera?.direct || []).map(s =
 KEYS.forEach(k => { k.m = MOM.findLastIndex(m => k.f >= m.f0); k.n = KEYS.filter(x => x.m === k.m && x.f <= k.f).length; });
 const editOf = k => migrateEdit(FJ.acts[k.act].camera?.edit?.[k.why]) || {};
 const SIZES = Object.keys(SIZE_H);
-// the Sound lane: acts[].sound when a film has it (another builder adds it), else the sound beats
+// the Sound lane: acts[].sound when a film has it, else the sound beats
 const SOUNDS = FJ.acts.flatMap(A => (A.sound?.length ? A.sound : (A.beats || []).filter(b => b.do === 'sound')).map(b => {
   const w = typeof b.f === 'number' || !b.on ? null : WORDS.find(x => x[3] === lineNo(b.line) && x[0] === b.on);
   return { name: b.name || b.sound, on: b.on, strength: b.strength, t: typeof b.f === 'number' ? b.f / FPS : typeof b.t === 'number' ? b.t : (w ? w[1] : 0) + (b.offset || 0) / FPS };
@@ -281,7 +273,6 @@ const fmtPct = p => t('unit.pct', { n: NF0.format(p) });
 const pct = t => (t / DUR * 100) + '%';
 const DEFAULT_PERSON = 'Otis';
 
-// ---------- state ----------
 const S = { view: 'loading', t: 0, tab: 'People', mode: 'select', sel: { k: 'person', p: DEFAULT_PERSON }, guides: false, playing: false, saving: false, toast: null, pop: null, dlg: null, job: null, soon: null };
 // undo / redo outlive a reload while film.json is the file this page last wrote (its ETag); a film.json written by anyone
 // otherwise since (an agent, another tab) drops them.
@@ -294,7 +285,6 @@ const keyAt = f => KEYS.findLast(k => k.f <= f) || KEYS[0];
 window.__studio = { bootMs: null, playingMs: null, edits: [] };
 const live = createLive({ S, FILM, t, fmt, FPS, fNow, seek, render, renderLayer, select });
 
-// ---------- the engine ----------
 let reel = null, shown = -1, shownFast = false, want = null, wantFast = true;
 // a frame of a place not built yet (the open builds the place under the playhead first, play.js boot `at`) is drawn once it is
 // an exact frame far from anything played (play.js exact / prepare) shows the quick picture now and the exact one once its
@@ -313,7 +303,6 @@ function draw(f, fast = false) {
 // one draw per screen frame however many moves came in it; an exact request (fast = false) is never lowered to a fast one
 function drawSoon(fast) { wantFast &&= fast; if (want != null) return; want = requestAnimationFrame(() => { want = null; const fa = wantFast; wantFast = true; draw(fNow(), fa); }); }
 
-// ---------- top ----------
 function renderTop() {
   const save = S.view === 'loading' ? `<span class="save busy">${t('top.opening')}</span>` : S.saving ? `<span class="save busy">${t('top.saving')}</span>` : `<span class="save">${t('top.saved')}</span>`;
   const j = S.job, mk = j && !['done', 'failed'].includes(j.state) ? `<button class="make" data-a="make">${sv('up')} ${t('top.rendering', { pct: fmtPct(j.pct || 0) })}<i class="bar" style="width:${j.pct || 0}%"></i></button>` : `<button class="make" data-a="make" ${S.view === 'loading' || !S.check.green ? `disabled style="opacity:.45" title="${t('live.make.locked')}"` : ''}>${sv('up')} ${t('top.make')}</button>`;
@@ -323,7 +312,6 @@ function renderTop() {
   <button class="tb chk ${S.check.ran && !S.check.stale && !S.check.green ? 'bad' : ''}" data-a="check">${sv('check')} ${t('top.check')}${S.check.ran && !S.check.stale && !S.check.green ? ` <span class="n">${S.check.rows.filter(x => x.lvl === 'FAIL').length}</span>` : ''}</button>
   <button class="tb ic" data-a="help" title="${t('top.help')}">${sv('q', 19)}</button>${mk}`;
 }
-// ---------- moments ----------
 function renderLeft() {
   $('lh-t').textContent = t('moments'); $('dur').textContent = fmt(DUR);
   const cm = curM();
@@ -331,13 +319,11 @@ function renderLeft() {
   const ml = $('mlist'), on = ml.querySelector('.mc.on');
   if (on && renderLeft.m !== cm) { renderLeft.m = cm; const top = on.offsetTop - ml.offsetTop; if (top < ml.scrollTop || top + on.offsetHeight > ml.scrollTop + ml.clientHeight) ml.scrollTop = top - ml.clientHeight / 2 + on.offsetHeight / 2; }
 }
-// ---------- tools ----------
 function renderTools() {
   $('tools').innerHTML = `<div class="seg"><button class="${S.mode === 'select' ? 'on' : ''}" data-a="mode-select">${sv('hand')} ${t('tools.select')}</button><button class="${S.mode === 'camera' ? 'on' : ''}" data-a="mode-camera">${sv('cam')} ${t('tools.camera')}</button></div>
   <div class="pl"><button data-a="prevm" style="color:var(--mut)">${sv('prev')}</button><button class="pbtn" data-a="play">${sv(S.playing ? 'pause' : 'play', 16)}</button><button data-a="nextm" style="color:var(--mut)">${sv('next')}</button><span class="time" id="time">${fmt(S.t)} / ${fmt(DUR)}</span></div>
   <button class="tog ${S.guides ? 'on' : ''}" data-a="guides">${t('tools.guides')}</button><button class="tog" data-a="soon" data-v="${t('tools.quick')}">${t('tools.quick')}</button>`;
 }
-// ---------- stage (the frame and its canvases stay; the layers over it are redrawn) ----------
 function renderStage() {
   const j = S.job; let ov = '';
   if (S.view === 'loading' && !cold()) ov = `<div class="ov" style="background:rgba(5,10,26,.55)"><h3>${t('ov.loading.title')}</h3><div class="prog"><i style="width:${Math.min(95, (performance.now() - T0) / 80)}%"></i></div><p>${t('ov.loading.info', { moments: MOM.length, places: ACTS.length })}<br>${t('ov.loading.goal', { s: 5 })}</p></div>`;
@@ -354,7 +340,6 @@ function renderStage() {
   $('toast').innerHTML = tt ? (tt.soon ? `<b style="color:var(--acc)">${tt.label}</b><br>${t('toast.soon')}` : `<b>${t('toast.saved')}</b><span style="color:var(--mut)"> · ${tt.ms}</span><br>${tt.label}<code data-raw>${tt.path}</code>`) : '';
 }
 const mp4Url = p => p ? '/' + p.slice(p.indexOf('films/')) : '#';
-// ---------- right panel ----------
 // the values of a camera edit are what film.json stores (engine/camedit.js); the label of each comes from the locale by its id
 const chips = (arr, cur, act, lab, dis = []) => `<div class="chips">${arr.map(o => `<button class="ch ${o === cur ? 'on' : ''}" data-a="${act}" data-v="${o}" ${dis.includes(o) ? 'disabled style="opacity:.4"' : ''}>${t(`${lab}.${o}`)}</button>`).join('')}</div>`;
 const keep = (k, sp) => `<div class="keep"><b>${t('cam.keep')}</b> ${k}<br><b>${t('cam.goal')}</b> ${sp}</div>`;
@@ -399,7 +384,6 @@ async function world(e, label) {
   try { const r = await fetch('/api/world', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...e }) }).then(r => r.json()); if (r.error) throw new Error(r.error); location.reload(); }
   catch (er) { S.saving = false; S.toast = { label: t('toast.error', { msg: er.message }), path: '', ms: '' }; render(); }
 }
-// ---------- timeline ----------
 let WAVE = Array.from({ length: 420 }, (_, i) => { const t = i / 420 * DUR; return WORDS.some(w => t >= w[1] - 0.05 && t <= w[2] + 0.05) ? 30 : 4; });
 function renderTL() {
   const H = { w: 30, m: 42, c: 24, v: 30, s: 28 }, s = S.sel || {};
@@ -442,7 +426,6 @@ function markMoment(m) {
   if (on) { renderLeft.m = m; const top = on.offsetTop - ml.offsetTop; if (top < ml.scrollTop || top + on.offsetHeight > ml.scrollTop + ml.clientHeight) ml.scrollTop = top - ml.clientHeight / 2 + on.offsetHeight / 2; }
 }
 
-// ---------- play, seek ----------
 let actx = null, abuf = null, src = null, raf = null, clock0 = 0, t0 = 0;
 let audioP = null;
 const loadAudio = () => audioP ||= loadAudio1();
@@ -473,7 +456,6 @@ function pause() { S.playing = false; cancelAnimationFrame(raf); try { src?.stop
 function seek(t, fast = false) { S.t = Math.min(DUR - 1 / FPS, Math.max(0, t)); if (S.playing) { pause(); } drawSoon(fast); tickUI(); }
 function select(sel, tab) { S.sel = sel; if (tab) S.tab = tab; S.pop = null; render(); }
 
-// ---------- camera edits: film.json on disk, the act's camera swapped in place ----------
 function swapCamera(act) { const A = FJ.acts[act]; reel.acts[act].setDirect(applyEdits(A.camera.direct, A.camera.edit)); }
 async function apply(changes, label) {
   const tA = performance.now();
@@ -518,7 +500,6 @@ document.addEventListener('input', ev => { const el = ev.target; if (el.id !== '
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
 const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, render: () => render(), renderStage: () => renderStage(), after: () => { draw(fNow()); redrawKept(); }, S };
 PEOPLE.loadKit().then(() => render());
-// ---------- Make the video (tools/run/studio.mjs -> studiomake.mjs, the Mac Pro) ----------
 async function go() {
   S.dlg = null; S.showJob = true; S.job = { state: 'sending', pct: 0 }; render();
   const r = await fetch('/api/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM }) }).then(r => r.json()).catch(e => ({ error: e.message }));
@@ -528,7 +509,6 @@ async function go() {
   poll();
 }
 
-// ---------- events ----------
 const soon = what => { S.toast = { soon: true, label: what }; renderStage(); clearTimeout(soon.tt); soon.tt = setTimeout(() => { S.toast = null; renderStage(); }, 1800); };
 document.addEventListener('change', ev => { if (ev.target.id === 'nightRng') { const act = actAt(fNow()); world({ kind: 'light', act, all: S.lightAll, preset: FJ.acts[act].lightEdit?.preset || null, night: +ev.target.value / 100 }, t('tab.Light')); } });
 document.addEventListener('click', ev => {
@@ -607,7 +587,6 @@ async function external() {
 if (Q.get('watch') !== '0') { const es = new EventSource(`/api/watch?film=${FILM}`); es.onmessage = () => { external(); live.loadCheck(); live.loadHist(); }; es.addEventListener('lanes', () => live.loadLanes()); }
 live.loadCheck(); live.loadLanes();
 
-// ---------- open ----------
 // frame 0 as drawn now, kept for the next open of this same film.json (the poster script above); other tags of this film dropped
 async function keepPoster() { try {
   const gl = reel.stage.renderer.domElement, c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height;

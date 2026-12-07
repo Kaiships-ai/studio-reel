@@ -64,7 +64,6 @@ export function applyWorld(F, e) {
   } else throw new Error(`unknown edit ${e.kind}`);
   return e.all ? 'all' : e.act;
 }
-// ---------- panels ----------
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const chip = (on, a, v, label, extra = '') => `<button class="ch ${on ? 'on' : ''}" data-a="${a}" data-v="${esc(v)}" ${extra}>${esc(label)}</button>`;
 // ctx: { t, FJ, act, moms (moment numbers of the act), PL: { worlds: [], places: [{ id, name }] }, fmt, FPS, f }

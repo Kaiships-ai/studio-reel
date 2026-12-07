@@ -1,4 +1,4 @@
-// Kit sky (was a film file): a painted dome, a sun with rays, sculpted cumulus and birds, all riding the lens
+// Kit sky: a painted dome, a sun with rays, sculpted cumulus and birds, all riding the lens
 // (their group follows the camera, so they read as infinitely far; all of it sits inside the 80 m far plane).
 //   make.sky = { kind: 'handsky', dome: { zenith, mid, horizon, glow, glowAz, glowW, wisps }, sun: { az, el, r, ... } | null,
 //                clouds: [{ az, el, w, h, n, seed }], cloudLit, cloudShade, cloudRim, birds: { at, n, ... } | null, from, to }

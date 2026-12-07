@@ -1,4 +1,4 @@
-// The film's mix, built from film.json.sound + film.json.voice (replaces hand/layer.py).
+// The film's mix, built from film.json.sound + film.json.voice.
 //   node styles/stick-man/tools/run/filmmix.mjs films/<name> [--out audio/mix.wav] [--dry]
 // --dry prints the cue list and the ffmpeg command and runs nothing. Missing audio assets are listed; no audio is made up.
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';

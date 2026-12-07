@@ -5,7 +5,7 @@ import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath }
 import { args, server, launch, tmpProfile, ready, pausePlay, evidenceDir, judge, report, ROOT, FILM, stamp } from '../../studio-lib.mjs';
 const A = args(), here = path.dirname(fileURLToPath(import.meta.url)), budgetFile = path.join(here, 'budget.json');
 const out = evidenceDir('studio-camera', A.out), name = `verify-camera-${stamp()}`, copy = `films/${name}`, copyAbs = path.join(ROOT, copy), fj = path.join(copyAbs, 'film.json');
-execFileSync('rsync', ['-a', '--exclude', 'renders', '--exclude', 'review', path.join(ROOT, FILM) + '/', copyAbs + '/']);   // a copy without renders
+execFileSync('rsync', ['-a', '--exclude', 'renders', '--exclude', 'review', path.join(ROOT, FILM) + '/', copyAbs + '/']);
 const orig = JSON.parse(fs.readFileSync(fj, 'utf8')), srv = await server(null, copy); let rc = 1;
 const mtime = () => fs.statSync(fj, { bigint: true }).mtimeNs;
 async function untilWritten(m0, t0, ms = 5000) { while (Date.now() - t0 < ms) { if (mtime() !== m0) return Date.now() - t0; await new Promise(r => setTimeout(r, 2)); } return null; }

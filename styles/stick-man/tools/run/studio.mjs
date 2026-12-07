@@ -132,7 +132,7 @@ const server = http.createServer(async (req, res) => {
     if (u === '/api/places') return json(res, 200, places());
     if (u === '/api/people' && req.method === 'POST') return json(res, 200, writePeople(await body(req)));
     if (u === '/api/make') return json(res, 200, (await maker()).makeStatus({ root: ROOT, id: U.searchParams.get('id') }));
-    res.on('finish', () => { if (res.statusCode === 404) console.error(`404 ${u}`); });   // a missing file names itself in the log
+    res.on('finish', () => { if (res.statusCode === 404) console.error(`404 ${u}`); });
     serveFile(req, res, u);
   } catch (e) { json(res, 400, { error: String(e.message || e) }); }
 });

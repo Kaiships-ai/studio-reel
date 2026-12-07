@@ -9,7 +9,6 @@ const A = args(), here = path.dirname(fileURLToPath(import.meta.url)), budgetFil
 const B = JSON.parse(fs.readFileSync(budgetFile, 'utf8')), STUDIO = 'styles/stick-man/studio.html', EN = path.join(ROOT, 'styles/stick-man/locales/en.json');
 const out = evidenceDir('studio-i18n', A.out), measured = {}, detail = {};
 
-// ---- static ----
 const st = scanStudio(path.join(ROOT, STUDIO));
 measured.hardcoded_ui_strings = st.hardcoded.length;
 let vi = st.vi.reduce((a, x) => a + x.n, 0), allowed = 0;
@@ -21,7 +20,6 @@ for (const h of st.hardcoded) console.log(`  hardcoded ${STUDIO}:${h.line} [${h.
 for (const v of st.vi) console.log(`  vietnamese ${STUDIO}:${v.line} ${v.text}`);
 console.log(`static: ${st.hardcoded.length} hard-coded, ${vi} Vietnamese letters (${allowed} more allowed as film.json ids in ${Object.keys(B.allowed_vietnamese || {}).join(', ')})`);
 
-// ---- live ----
 const busy = port => new Promise(ok => { const s = net.connect(port, '127.0.0.1'); s.on('connect', () => { s.destroy(); ok(true); }); s.on('error', () => ok(false)); });
 async function server() {
   if (A.port) return { port: A.port, stop() { } };

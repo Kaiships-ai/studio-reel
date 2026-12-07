@@ -38,7 +38,6 @@ function things(S, ctx, a) {
 }
 const actingAt = (ctx, a, who, f) => (ctx.FJ.acts[a].people.anim?.[who] || []).find(k => k.f === f && k.clip && k.studio !== undefined)?.clip ?? null;
 
-// ---------- edits ----------
 async function commit(ctx, ops, acts, label) {
   const tA = performance.now(), cur = ctx.actAt(ctx.fNow()); for (const a of acts) dropSig(ctx.FJ.acts[a]);   // the act's kept frames are stale: edSig differs, they are drawn again
   await ctx.reel.rebuild(acts, cur); ctx.after();

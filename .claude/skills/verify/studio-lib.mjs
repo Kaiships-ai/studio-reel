@@ -1,6 +1,5 @@
 // studio-lib.mjs: what every features/studio-*/run.mjs shares: its own studio server (ports 5194-5196 only, never 5180),
 // real Google Chrome (headed, GPU) with the probe from the perf round, the golden-frame compare, and the one-row report.
-// Pieces copied from ~/.claude/orchestrate/dream-studio/studio/perf/measure.mjs (launch args, probe, trace, OPENWAIT) and stills.mjs (grab).
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
 import { start } from '../../../kit/env.mjs'; import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -23,7 +22,6 @@ export async function playwright() {
 }
 export async function seedRandomFn() { return (await import(pathToFileURL(path.join(ROOT, 'styles/stick-man/tools/render/pageserver.mjs')).href)).seedRandom; }
 
-// ---- the studio server: --port N uses a server somebody started; else start our own on the first free port 5194-5196 ----
 const busy = port => new Promise(ok => { const s = net.connect(port, '127.0.0.1'); s.on('connect', () => { s.destroy(); ok(true); }); s.on('error', () => ok(false)); });
 export async function server(port, film = FILM, root = ROOT) {
   if (port) { if (!(await busy(port))) throw new Error(`nothing listens on port ${port}`); return { port, stop() { } }; }
@@ -37,7 +35,6 @@ export async function server(port, film = FILM, root = ROOT) {
 }
 export const url = (port, film = FILM) => `http://127.0.0.1:${port}/styles/stick-man/studio.html?film=${film}`;
 
-// ---- Chrome ----
 export async function launch(dir, { video } = {}) {
   const { chromium } = await playwright();
   return chromium.launchPersistentContext(dir, { channel: 'chrome', headless: false, viewport: { width: 1440, height: 900 },
@@ -93,7 +90,6 @@ export const isPlaying = p => p.evaluate(() => document.querySelector('[data-a="
 export async function pausePlay(p) { if (await isPlaying(p)) await p.keyboard.press('Space'); }
 export const trackBox = p => p.evaluate(() => { const r = document.querySelector('#trk').getBoundingClientRect(); return { x: r.left, w: r.width, y: r.top + 24 + 30 + 42 + 24 + 15 }; });   // the voice lane
 
-// ---- main-thread tasks over a window, from a CDP trace (RunTask events on CrRendererMain) ----
 export async function traceStart(ctx, p, file) {
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing', 'toplevel'] } });
@@ -108,7 +104,6 @@ export function tasksOver(trace, from, to, minMs) {
   return { windowMs: Math.round((b.ts - a.ts) / 1000), count: t.length, tasks: t.filter(e => e.dur / 1000 > minMs).map(e => +(e.dur / 1000).toFixed(1)) };
 }
 
-// ---- golden frames ----
 export const goldenDir = name => path.join(ROOT, '.claude/skills/verify/features', name, 'golden');
 export const goldenPng = (name, f) => 'data:image/png;base64,' + fs.readFileSync(path.join(goldenDir(name), `f${f}.png`)).toString('base64');
 // the golden: straight play (reel.frame 1..f in order, no seeks, the idle fill done) of the studio's own engine, composited, saved as PNG
@@ -130,7 +125,6 @@ export async function jumpTo(p, f, dur) {
   return p.evaluate(() => window.__studio.shownF);
 }
 
-// ---- report ----
 // metrics: [{ name, unit, measured, max?|min?|eq?, note? }]; the budget comes from budget.json next to run.mjs
 export function judge(budgetFile, measured) {
   const B = JSON.parse(fs.readFileSync(budgetFile, 'utf8')), rows = Object.entries(B.budget).map(([name, b]) => {
