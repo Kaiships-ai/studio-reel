@@ -41,7 +41,7 @@ export function cleanup() {
 }
 
 async function c1() {
-  const { slicecheck } = await import('../tools/run/slicecheck.mjs');
+  const { slicecheck } = await import('../tools/run/prbody.mjs');
   const { verdictLine, writeReceipt, RECEIPT } = await import('../tools/run/slicegate.mjs');
   const merge = 'a505a70d';
   need(merge);

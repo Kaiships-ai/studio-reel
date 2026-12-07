@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // test/look-check.mjs: the golden look check of test/unit/stick-look-golden.test.mjs, runnable by hand so a look that moved
-// with no approval by Kai fails in seconds. Every way the golden test builds the cases (look-fingerprint.mjs VIAS, each import
+// with no approval fails in seconds. Every way the golden test builds the cases (look-fingerprint.mjs VIAS, each import
 // order), in parallel processes, judged against test/golden/looks.json and approvals.json. CI runs it in the merge queue
 // (test/unit/look-check-run.test.mjs).
 //   node test/look-check.mjs [--mutate coral]      --mutate coral: the control, one palette step on coral

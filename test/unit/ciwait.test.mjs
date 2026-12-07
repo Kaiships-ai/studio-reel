@@ -16,7 +16,7 @@ const pr = (o = {}) => ({ state: 'OPEN', headRefOid: SHA, baseRefName: 'main', m
 const run = (name, conclusion = 'success', at = '2026-12-02T11:35:00Z') => ({ name, status: conclusion ? 'completed' : 'in_progress', conclusion, started_at: '2026-12-02T11:30:00Z', html_url: `https://x/${encodeURIComponent(name)}` , completed_at: at });
 const wf = (name, status = 'completed', at = '2026-12-02T11:35:00Z') => ({ name, status, created_at: '2026-12-02T11:29:00Z', updated_at: at });
 const checksWf = ['checks'];
-// PR #260 at 11:40Z, 02/12: every check of checks.yml green, the one required check (then `changes`, install.yml, paths-filtered) never ran.
+// A PR whose checks job is green while the one required check never ran, because its workflow filtered the PR out.
 const pr260 = { pr: pr(), checkRuns: checksWf.map(n => run(n)), statuses: [], runs: [wf('checks')] };
 const at = (now, since = T - 10 * MIN) => ({ now, since, graceMs: 3 * MIN });
 
