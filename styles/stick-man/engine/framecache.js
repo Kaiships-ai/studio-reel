@@ -39,7 +39,7 @@ export async function openFrameCache({ key, fj, F1, host, w, h }) {
   function decode(f) {
     if (bmp.has(f)) return Promise.resolve(bmp.get(f));
     if (pending.has(f)) return pending.get(f);
-    const g0 = gen.get(f) || 0;   // put() or drop() of f while this decode runs bumps gen: the decoded picture is then old, never kept
+    const g0 = gen.get(f) || 0;
     const p = (async () => { const o = valid(f) && await blobOf(f); if (!o) return null; const r = await dec(o); if ((gen.get(f) || 0) !== g0) { r.close(); return null; } bmp.set(f, r); return r; })().finally(() => { if (pending.get(f) === p) pending.delete(f); });
     pending.set(f, p); return p;
   }
@@ -69,7 +69,7 @@ export async function openFrameCache({ key, fj, F1, host, w, h }) {
     const s = edSig(fj, f), sc = document.createElement('canvas'); sc.width = w; sc.height = h; const x = sc.getContext('2d', { alpha: false });
     x.drawImage(glCanvas, 0, 0); x.drawImage(capCanvas, 0, 0, w, h);
     const b = await new Promise(r => sc.toBlob(r, 'image/png'));
-    gen.set(f, (gen.get(f) || 0) + 1); pending.delete(f); const old = bmp.get(f); if (old) { old.close(); bmp.delete(f); }   // the replaced frame's decoded picture and any decode in flight are old
+    gen.set(f, (gen.get(f) || 0) + 1); pending.delete(f); const old = bmp.get(f); if (old) { old.close(); bmp.delete(f); }
     sig.set(f, s); blobs.set(f, b);
     await store.delete(url(f), { ignoreSearch: true }); await store.put(`${url(f)}?s=${encodeURIComponent(s)}`, new Response(b)); blobs.delete(f);
   }

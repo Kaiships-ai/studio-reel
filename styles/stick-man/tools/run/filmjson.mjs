@@ -5,16 +5,13 @@
 //                                                                      that still read the reels)
 import fs from 'node:fs'; import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import '../render/reel_load.mjs';   // the hook that lets a reel's absolute '/styles/...' and '/films/...' imports load in node
+import '../render/reel_load.mjs';
 import { fromAct, toReels } from '#engine/filmjson.js';
 
 const [cmd, dir] = process.argv.slice(2);
 if (!['from', 'reels'].includes(cmd) || !dir) { console.error('usage: filmjson.mjs from|reels films/<name>'); process.exit(2); }
 const at = f => path.join(dir, f), FILM = 'film.json', HAIR = '/styles/stick-man/kit/film.js';
 
-// a reel module -> its imports (in order), its person() calls, its CUTS and its data. The header runs with its imports bound (a reel
-// may take its data from another module: `import { HALL } from '/films/x/acts.js'; export default HALL`, or call polishAt from the
-// kit), loaded by tools/render/reel_load.mjs's hook; person and toonHair stay the recording ones, so the people are kept as written.
 const IMPORT = /^import\s+(?:([\s\S]*?)\s+from\s+)?['"]([^'"]+)['"];?/gm;
 async function readReel(f) {
   const s = fs.readFileSync(at(f), 'utf8'), i = s.indexOf('export default'), head = s.slice(0, i);

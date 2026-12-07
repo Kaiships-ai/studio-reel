@@ -64,8 +64,6 @@ function writePeople({ film, ops }) {
   return { ms: +(performance.now() - t0).toFixed(1), ops: ops.length, tag: tagOf(fs.statSync(file, { bigint: true })) };
 }
 
-// the build of everything a frame is drawn from, but film.json (its camera edits change per frame, see engine/framecache.js):
-// the studio, the kit, three, and the film's own folder but its renders, reviews, notes, edit history and feedback lanes (written by every edit, they draw nothing). Size + mtime ns of every file, hashed
 function buildTag(film) {
   const h = crypto.createHash('sha1'), skip = /(^|\/)(studio\.html|locales|tools\/run|bench|docs|renders|review|refs|status\.json|DECISIONS\.json|LEDGER\.md|film\.json|history|history\.jsonl|lanes|node_modules|\.git)(\/|$)/;
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const f = path.join(d, e.name), rel = path.relative(ROOT, f);

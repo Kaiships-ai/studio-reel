@@ -1,8 +1,14 @@
 {
-  "comments": "00ea311aacd98253",
+  "comments": "611b5e9b058d4326",
   "by": "pstack:comment-sicko",
-  "session": "comment-sicko-00ea311aacd98253-b5-g3",
+  "session": "comment-sicko-611b5e9b058d4326-b5",
   "findings": [],
+  "mustKill": [
+    "styles/stick-man/engine/play.js rebuild: defs[k].make is a boot-time copy of film.json that rebuild must patch back; read make from FJ.acts[k] so no copy can go stale.",
+    "styles/stick-man/studio/world.js applyWorld place branch: A.place.setModule must be rewritten by hand or the old builder keeps drawing; derive the builder from the place/world kind instead of a separate field.",
+    "styles/stick-man/tools/run/filmjson.mjs readReel: regex-parses imports and runs the header through new Function with bound names; import the reel module through the reel_load hook instead.",
+    "styles/stick-man/tools/run/studio.mjs buildTag: hashes the inputs a cached frame is drawn from; rename (e.g. frameInputsTag) and name the skip list so the deleted prose is not needed."
+  ],
   "keep": [
     {
       "file": ".claude/skills/verify/features/studio-camera/run.mjs",
@@ -1401,11 +1407,6 @@
     },
     {
       "file": "styles/stick-man/tools/run/filmjson.mjs",
-      "text": "a reel module -> its imports (in order), its person() calls, its CUTS and its data",
-      "why": "Return shape of the reel parser."
-    },
-    {
-      "file": "styles/stick-man/tools/run/filmjson.mjs",
       "text": "the sound lane and the voice come from filmsound.mjs, not from the reels: a rebuild keeps them",
       "why": "Why a rebuild keeps sound and voice: they come from filmsound.mjs."
     },
@@ -1551,16 +1552,6 @@
     },
     {
       "file": "styles/stick-man/tools/run/studio.mjs",
-      "text": "the build of everything a frame is drawn from, but film.json (its camera edits change per frame, see engine/framecache.js):",
-      "why": "What the build tag covers and why film.json is excluded."
-    },
-    {
-      "file": "styles/stick-man/tools/run/studio.mjs",
-      "text": "the studio, the kit, three, and the film's own folder but its renders, reviews and notes. Size + mtime ns of every file, hashed",
-      "why": "Continues: included folders and the hash."
-    },
-    {
-      "file": "styles/stick-man/tools/run/studio.mjs",
       "text": "the Place tab's list: the worlds of kit/templates/worlds.js and the place modules of kit/sets/places/ (their exported PLACE)",
       "why": "Source of the Place list."
     },
@@ -1573,6 +1564,11 @@
       "file": "styles/stick-man/tools/run/studio.mjs",
       "text": "body, so a second open reads the browser's cache; a film.json the studio or an agent wrote has a new tag and is sent again",
       "why": "Consequence for a second open and for edited film.json."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studio.mjs",
+      "text": "DNS rebinding: a page on another domain pointed at 127.0.0.1 is same-origin to the browser but sends its own Host; refuse every request (files and GET APIs too) not addressed to this server",
+      "why": "Browser platform rule: same-origin is keyed on the host name, so a rebound DNS name reaching 127.0.0.1 is only told apart by its Host header (Vite docs server.allowedHosts, webpack-dev-server allowedHosts); live.hostOk enforces it."
     },
     {
       "file": "styles/stick-man/tools/run/studio.mjs",
@@ -1653,6 +1649,11 @@
       "file": "styles/stick-man/tools/run/studiomake.mjs",
       "text": "files travel with the job.",
       "why": "The film files travel with the job."
+    },
+    {
+      "file": "styles/stick-man/tools/run/studiomake.mjs",
+      "text": "the first and last frame of a film, from film.json (untrusted: they go into a shell command on the Pro, so only whole numbers pass)",
+      "why": "OpenSSH rule: ssh joins the remote command into one string that the remote user shell runs with -c (ssh(1) DESCRIPTION, OpenSSH session.c do_child), and f0/f1 are interpolated into the ssh(...) string at studiomake.mjs line 88."
     },
     {
       "file": "styles/stick-man/tools/run/studiomake.mjs",

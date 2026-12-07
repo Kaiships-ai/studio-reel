@@ -1,5 +1,3 @@
-// The studio frame after an edit equals a fresh open: a Place edit names its builder (setModule), and the frame cache never
-// shows the decoded picture of a frame that put() has just replaced.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -28,9 +26,9 @@ test('a frame replaced by put() drops its decoded picture and an older decode in
   const fj = { acts: [{ frames: [0, 5], camera: { edit: 1 } }] }, host = { appendChild() {} };
   const c = await openFrameCache({ key: 'k', fj, F1: 5, host, w: 2, h: 2 });
   await c.put(1, {}, {}); await c.markComplete();
-  c.wish(1);                     // decode #1 starts, held
+  c.wish(1);
   await new Promise(r => setTimeout(r, 0));
-  fj.acts[0].camera.edit = 2;                  // an edit: the frame is drawn again under the new signature
+  fj.acts[0].camera.edit = 2;
   await c.put(1, {}, {});
   release(); await new Promise(r => setTimeout(r, 5));
   assert.ok(closed.includes(1), 'the decode started before the put is closed, not kept');

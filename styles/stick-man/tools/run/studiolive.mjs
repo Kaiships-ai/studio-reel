@@ -33,7 +33,6 @@ export function restore(root, film, id) {
 // the gates Check runs: those that read the film itself (no render; voidgate judges its cached measure, never opens a browser). A gate that cannot measure shows as amber, never red.
 const GATES = ['scriptlint', 'timing', 'textgate', 'voidgate'];
 const FPS = 30;
-// the files a gate judges that a render wrote, not film.json: older than film.json they show the film as it was, so the gate stays unmeasured
 const MEASURED = { textgate: 'review/shot-rows.jsonl', voidgate: 'review/void.json' };
 const sh = (cmd, args, cwd) => new Promise(ok => { let o = '', p = spawn(cmd, args, { cwd }), k = setTimeout(() => p.kill(), 20000); p.stdout.on('data', d => o += d); p.stderr.resume(); p.on('close', () => { clearTimeout(k); ok(o); }); p.on('error', () => ok('')); });
 export async function check(root, film) {
@@ -58,7 +57,6 @@ export function checkState(root, film) {
   return { ran: true, stale, green: c.green && !stale, t: c.t, rows: c.rows };
 }
 
-// one writer at a time per lane file, across processes (the studio's feedback, lane.mjs --next / --done): a lock dir made with mkdir (atomic), a stale one (a crashed writer) broken after 10 s
 export function withLane(file, fn) {
   const lock = file + '.lock', t0 = Date.now(); fs.mkdirSync(path.dirname(file), { recursive: true });
   for (;;) {

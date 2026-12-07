@@ -1123,9 +1123,8 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     // rebuild(ks, now): the studio changed the cast or acting of acts ks in film.json (defs share its objects): drop those places, build `now` again
     rebuild: async (ks, now) => {
       for (const k of ks) {
-        // the act's own GPU resources let go (disposeTree leaves the shared cached geometry, the shared ink materials and the face cards alone)
         if (acts[k]) { stage.scene.remove(acts[k].group); disposeTree(acts[k].group); acts[k] = null; } building[k] = null;
-        if (FJ?.acts[k]) { const m = toAct(FJ.acts[k]).make; if (m) defs[k].make = m; else delete defs[k].make; }   // `make` was copied at boot: an edit that replaces or deletes a thing is read again from film.json
+        if (FJ?.acts[k]) { const m = toAct(FJ.acts[k]).make; if (m) defs[k].make = m; else delete defs[k].make; }
       }
       if (now != null) await build(now);
     },

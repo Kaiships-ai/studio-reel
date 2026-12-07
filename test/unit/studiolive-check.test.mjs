@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, utimesSync } from 'node:
 import { tmpdir } from 'node:os';
 import { check } from '../../styles/stick-man/tools/run/studiolive.mjs';
 
-// a throwaway root whose four gates are stubs that print what the real ones would: a void fault (its start is `f`), a text fault, nothing
 function fakeRoot() {
   const root = mkdtempSync(path.join(tmpdir(), 'studiolive-')), G = path.join(root, 'styles/stick-man/tools/gates'), D = path.join(root, 'films/x');
   mkdirSync(G, { recursive: true }); mkdirSync(path.join(D, 'review'), { recursive: true });

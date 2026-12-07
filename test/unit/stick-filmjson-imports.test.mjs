@@ -1,5 +1,3 @@
-// tools/run/filmjson.mjs `from`: a reel whose data or CUTS come from an imported module (rick-remix: `import { HALL, CUTS as C } ...;
-// export const CUTS = C; export default HALL`) or call an imported function converts, and film.json gives the same act back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
