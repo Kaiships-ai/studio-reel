@@ -17,7 +17,6 @@ export const BETWEEN = ['cut', 'fly'];
 // read alias: films edited before the ids went ASCII stored these names; the reader maps them to the ids
 const OLD = { 'To\u00e0n': 'wide', 'Trung': 'medium', 'C\u1eadn': 'close', 'C\u1eadn m\u1eb7t': 'face', '\u0110\u1ea9y v\u00e0o': 'push_in', 'K\u00e9o ra': 'pull_out', 'V\u00f2ng tr\u00e1i': 'orbit_left', 'V\u00f2ng ph\u1ea3i': 'orbit_right', 'H\u1ea1 th\u1ea5p': 'lower', 'Gi\u1eef y\u00ean': 'hold', 'C\u1eaft': 'cut', 'Bay li\u1ec1n': 'fly' };
 export const migrateEdit = e => e && Object.fromEntries(Object.entries(e).map(([k, v]) => [k, OLD[v] || v]));
-export const migrateEdits = E => E && Object.fromEntries(Object.entries(E).map(([w, e]) => [w, migrateEdit(e)]));
 const FLY = 14, ORBIT = 22 * Math.PI / 180, SINK = 0.55, FLOOR = 0.12;
 
 const ease = u => u * u * (3 - 2 * u);
