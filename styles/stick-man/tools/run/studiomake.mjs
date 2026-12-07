@@ -106,7 +106,6 @@ export function frameRange(F) {
   if (!Number.isInteger(f0) || !Number.isInteger(f1) || f0 < 0 || f0 > f1) throw new Error(`film.json frames are not a whole-number range: ${JSON.stringify([f0, f1])}`);
   return [f0, f1];
 }
-// what one make renders: the size picked and the frames (the whole film, or the range asked for, inside the film)
 export function makePlan(F, { size = '720p', range = null } = {}) {
   const S = SIZES[size];
   if (!S) throw new Error(`size ${JSON.stringify(size)} is not one of ${Object.keys(SIZES).join(', ')}`);

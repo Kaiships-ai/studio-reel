@@ -1,4 +1,3 @@
-// diffFilm (engine/dirty.js): each edit the studio makes names the nodes it dirtied, and only those.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

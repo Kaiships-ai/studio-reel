@@ -11,5 +11,4 @@ export const picSig = (fj, f) => h53(JSON.stringify([fj.acts.map((a, i) => a.fra
 export const picKey = (fj, f) => `${picSig(fj, f)}-${f}`;
 // a picture drawn before the fill passed its frame (not exact; it does not show at card size) is kept under this key, and replaced under its own
 export const roughKey = key => key.replace('-', 'x-');
-// the frame a moment's picture shows: a second into the moment, or its middle when it is shorter
 export const momentFrame = (f0, f1) => Math.min(f1 - 1, f0 + Math.min(60, Math.floor((f1 - f0) / 2)));

@@ -171,7 +171,7 @@ async function buildBase(R, X, SET, rand) {
   // recolours the shared sun / sky / fill while this act is on screen, scales the set's own bounce lights, and hangs
   // practical lamps (point lights in this act's group, so they only light this act). In place: a light edit calls it again
   B.relight = R => {
-    for (const w of exposureWarnings(R)) console.warn(w);   // grade.exp over 1.5 flattens the highlights: light the place instead
+    for (const w of exposureWarnings(R)) console.warn(w);
     const LT = B.LT = R.light || null;
     for (const l of B.lamps) group.remove(l);
     B.lamps = [];
@@ -183,7 +183,6 @@ async function buildBase(R, X, SET, rand) {
     B.reorder();
   };
   B.relight(R);
-  // one effect or thing (a `make` entry): its objects, the props it added, and whether it touched the scene outside the group
   B.makeNode = (name, o0) => {
     const o = ['flow', 'rays'].includes(o0.kind) ? { ...o0, at: onBody(o0.at), hit: onBody(o0.hit) } : o0;
     const kids = new Set(group.children), pk = new Set(Object.keys(props)), sc = stage.scene, n0 = sc.children.length, bg = sc.background, fg = sc.fog;
@@ -197,7 +196,6 @@ async function buildBase(R, X, SET, rand) {
     for (const k of n.props) delete props[k];
     B.fxo[name]?.dispose?.(); delete B.fxo[name]; B.nodes.delete(name);
   };
-  // one person's figure (spec, glasses, costume: castFigure), its objects in the group (an outfit's parts too)
   B.makeFig = (name, c) => {
     const kids = new Set(group.children), S = rand(`cast:${name}`, () => castFigure(name, c, X, group));
     B.figs.set(name, { S, objs: group.children.filter(k => !kids.has(k)) });
@@ -208,7 +206,6 @@ async function buildBase(R, X, SET, rand) {
 
 async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
   const { stage, words, fps, F0, F1, width, height } = X;
-  // act.setModule: the set module by URL (styles/stick-man/kit/sets/<name>.js)
   if (!R.setModule) throw new Error(`act ${R.set || ''} has no setModule (SETS.md)`);
   const SET = await import(R.setModule);
   const B = prev ? prev.base : await buildBase(R, X, SET, rand);
@@ -229,7 +226,7 @@ async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
     PLACE.rim.value = B.LT?.rim ?? (lum < 0.7 || (R.grade?.exp ?? 1) < 0.85 ? 1 : 0.35);   // dark place: full cool rim on dark figures
   };
 
-  const KT = keyTracks(fps);                                        // keyed values (the act's effect objects: B.fxo)
+  const KT = keyTracks(fps);
   const rest = {}, offs = {}, impacts = {};
   for (const [n, o] of Object.entries(props)) if (o.userData?.rest) rest[n] = { ...o.userData.rest };
   const C = {
@@ -1052,13 +1049,11 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
       stage.renderer.setRenderTarget(null); stage.renderer.render(sc, stage.camera);
       sc.background = bg; sc.fog = fog; for (const [o, k, v] of undo) o[k] = v; return performance.now() - t0; }; }
   const X = { stage, words, fps, F0, F1, width, height, cap, glasses: R1.glasses, directDrift: R1.directDrift, travelWhoosh: R1.travelWhoosh }, bg0 = stage.scene.background;
-  // the acts as the engine reads them: from the film's reel objects (boot) or from a film.json an edit changed (sync, below)
   const SB = FJ ? FJ.storyboard : await getJSON(`/${film}/storyboard.json`);
   const mkDefs = (A1, A2) => {
     const ds = [{ ...A1, name: A1.name || 'lobby', show: A1.show || [{ from: A1.frames[0] }] }, ...(A2?.acts || [])];
     for (const am of A2?.amend || []) { const d = ds.find(x => x.name === am.act); d.shots = [...d.shots, ...(am.shots || [])]; d.beats = [...d.beats, ...(am.beats || [])]; }
     autoShots(ds, SB, words, fps, F1, [...A1.lines, ...(A2?.lines || [])]);
-    // each act's on-screen windows (auto-acting fills them): from each `show` to the next act's
     const fr0 = x => typeof x === 'number' ? x : resolveBeatFrame(x, words, fps);
     const starts = ds.flatMap((d, k) => d.show.map(w => [fr0(w.from), k])).sort((x, y) => x[0] - y[0]);
     ds.forEach((d, k) => { d.win = starts.map(([a], i) => [a, i + 1 < starts.length ? starts[i + 1][0] : F1 + 1]).filter((_, i) => starts[i][1] === k); });
@@ -1171,7 +1166,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
       ms += stage.render({ grade: s.cur.grade }); s.cur.ov.grabLoupe(stage.renderer.domElement); }
     show(s.cur); s.cur.update(f); ms += stage.render({ prev: s.prev ? 1 - wu : sm ? 1 - sm.u : 0, flash: s.cur.flash(f), grade: s.cur.grade, whip: wp || sw, impact: s.cur.impact(f), blur: wp || sw ? null : s.cur.blur(), t: f / fps });
     cap.draw(f); s.cur.ov.draw(capG, f);
-    run = run && run.at === f - 1 ? { start: run.start, at: f } : null;   // the frame drawn is the next one of a run, else the run ends
+    run = run && run.at === f - 1 ? { start: run.start, at: f } : null;
     return ms;
   }
   window.__motion = f => { const s = at(f), p = at(Math.max(F0, f - 1)); show(s.cur); const m = s.cur.motion(f); return { ...m, cut: !!s.prev || p.cur !== s.cur || !!p.prev || s.cur.flash(f) > 0.3 || m.shotCut }; };   // dissolves, act cuts, flash cuts, shot cuts
@@ -1196,7 +1191,6 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
     return out.sort((a, b) => a.t - b.t);
   };
 
-  // ---------------------------------------------------------------- live edits (the studio: Light, Place, People, Things, Effects)
   // sync(F, f): film.json F was edited; make the engine what a fresh open of F would be, with the playhead f kept.
   // diffFilm (engine/dirty.js) lists what each act has changed since the film.json it was built from. Per act:
   //   nothing                    nothing to do
@@ -1269,7 +1263,6 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   window.__ready = true;
   // frame / acts / setDirect: the studio (studio.html) draws frames itself, knows each act's frames and swaps an act's camera
   return { R: R1, fps, F0, F1, stage, captions: cap, audio: `/${film}/vo/vo.wav`, words, frame, has, need, buildAll, prepare, exact: f => onScreen(f).every(A => A.exactFrom(f) == null || A.exactFrom(f) >= f - PREROLL) && chainReaches(f),
-    // sync(F, f): film.json F was edited, see above; busy(): a sync is running (draw nothing)
     sync, busy: () => nbusy > 0,
     acts: defs.map((d, k) => ({ name: d.name, frames: d.frames, setDirect: r => (acts[k] ? acts[k].setDirect(r) : (d.direct = r)) })) };
 }

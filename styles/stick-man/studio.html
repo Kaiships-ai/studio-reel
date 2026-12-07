@@ -416,7 +416,6 @@ function renderRight() {
   if (S.sel?.k === 'sound' && SOUNDS[S.sel.i]) SOUND.warm(SOUNDS[S.sel.i].name);
   const ci = kept && $('capIn'); if (ci && ci.dataset.w === kept.w) { ci.value = kept.v; ci.focus(); ci.setSelectionRange(kept.a, kept.b); }
 }
-// ---------- Place / Light / Effects (studio/world.js): written to film.json by /api/world; the page shows it through a sync, no reload ----------
 let PL = { worlds: [], places: [] }; fetch('/api/places').then(r => r.json()).then(p => { PL = p; if (['Place'].includes(S.tab)) renderRight(); }).catch(() => { });
 const paneWorld = () => { const act = actAt(fNow()); return WORLDTAB.render(S.tab, { t, FJ, act, all: S.lightAll, f: fNow(), FPS, fmt, PL, moms: MOM.map((m, i) => actAt(m.f0) === act ? i + 1 : 0).filter(Boolean) }); };
 let nsync = 0;
@@ -532,7 +531,7 @@ async function play() {
   if (FC?.complete) { await FC.warm(fNow(), 30); if (id !== playId || !S.playing) return; }
   clock0 = performance.now(); t0 = S.t;
   if (actx && abuf) { actx.resume(); src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); a0 = actx.currentTime; src.start(a0, S.t); }
-  const tick = () => { if (!S.playing) return; S.t = heard(); if (FC?.complete) FC.near(fNow());   // keeps AHEAD frames decoding
+  const tick = () => { if (!S.playing) return; S.t = heard(); if (FC?.complete) FC.near(fNow());
     if (S.t >= DUR) { pause(); return; } const f = fNow(); if (f !== shown) { if (draw(f, true)) window.__studio.playingMs ??= Math.round(performance.now() - T0); } window.__studio.tickHook?.(S.t); tickUI(); raf = requestAnimationFrame(tick); };
   raf = requestAnimationFrame(tick);
 }

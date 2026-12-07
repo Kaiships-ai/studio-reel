@@ -96,7 +96,7 @@ const deps = new Set();
 async function openPage(first) {
   const q = await ctx.newPage();
   q.on('pageerror', e => { console.error('pageerror:', e.message, '\n', e.stack || ''); process.exit(1); });
-  q.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && m.text().startsWith('[kit]'))) console.error('console', m.text()); });   // [kit] warnings: kit/look/*
+  q.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && m.text().startsWith('[kit]'))) console.error('console', m.text()); });
   if (CACHE && first) q.on('request', r => { const u = new URL(r.url()); if (u.host === `127.0.0.1:${server.address().port}`) deps.add(decodeURIComponent(u.pathname).replace(/^\//, '')); });
   if (process.env.STICK_SEED) await q.addInitScript(seed => {
     let s = seed >>> 0;
