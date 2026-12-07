@@ -13,7 +13,7 @@ const rel = p => path.relative(ROOT, p);
 
 export const gitHead = () => execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
 const busy = port => new Promise(ok => { const c = net.connect(port, '127.0.0.1'); c.on('connect', () => { c.destroy(); ok(true); }); c.on('error', () => ok(false)); });
-const chromes = () => { try { return execFileSync('pgrep', ['-fc', 'Google Chrome'], { encoding: 'utf8' }).trim() * 1; } catch { return 0; } };
+const chromes = () => { try { return execFileSync('pgrep', ['-f', 'Google Chrome'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length; } catch { return 0; } };
 const holder = port => { try { return execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).split('\n')[1]?.split(/\s+/).slice(0, 2).join(' pid ') ?? 'unknown'; } catch { return 'unknown'; } };
 
 async function startServer() {
@@ -94,7 +94,7 @@ export async function withLine(id, o0, body, cli = {}) {
       try { if (!restoreFilm(s)) throw new KitFail('preflight: restore did not give the pristine film.json'); await openMain(s, env); await body(s, run); } catch (e) { err = e; if (!(e instanceof KitStuck || e instanceof KitFail || e instanceof KitBlocked)) { e.dump ??= await dump(s).catch(() => null); } }
       const r = { run, wall: `${((Date.now() - t0) / 1000).toFixed(1)} s`, status: runStatus(s.state.checks, err), checks: s.state.checks, errors: s.pageErrors() };
       if (err) { r.error = err.message; if (err instanceof KitStuck) r.stuck = { waitedOn: err.waitedOn, dump: err.dump }; if (err instanceof KitBlocked) r.blocked = err.reason; if (err.dump) fs.writeFileSync(path.join(runDir, 'dump.json'), JSON.stringify(err.dump, null, 1)); }
-      try { const c = await s.page.evaluate(async () => ({ cacheLeft: window.__studio.cacheLeft ?? null, filmTag: (await (await fetch('/api/tag')).text()).trim().slice(0, 80) })); v.cache = { ...v.cache, ...c }; } catch { }
+      try { const c = await s.page.evaluate(async film => ({ cacheLeft: window.__studio.cacheLeft ?? null, filmTag: (await (await fetch('/api/tag?film=' + encodeURIComponent(film))).json()).tag ?? null })); v.cache = { ...v.cache, ...c }; } catch { }
       await closeAll(s); v.restored = restoreFilm(s); r.restored = v.restored; v.runs.push(r);
       if (r.status === 'stuck' || r.status === 'blocked') break;
     }
