@@ -1,4 +1,4 @@
-// tier: heavy (~16 s)
+// tier: heavy (~10 s)
 // Outfits in catalog slots dress as trunk dressed them: the kit's dresser is HOOKS.costume's own, so a film that wraps it
 // (hm-ep01's shape: its own words taken out, then snapshots of the MeshStandardMaterial meshes that appear inside prev) sees
 // the kit's layers appear inside prev (what a string no dresser takes does: stick-outfit-film.test.mjs);

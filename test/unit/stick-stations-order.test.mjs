@@ -1,4 +1,4 @@
-// tier: heavy (~47 s)
+// tier: heavy (~64 s)
 // (each CLI case loads the kit catalog, ~2 s: 14-15.5 s on CI, over the fast tier's 15 s a file)
 // Station 4, the order sheet (styles/stick-man/stations/breakdown.mjs, STANDARD.md §4): every shot's needs diffed against the
 // real pantry index (stations/pantry.mjs). Held on a three-shot film in a temp folder, written like rick-remix's

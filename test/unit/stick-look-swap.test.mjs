@@ -1,4 +1,4 @@
-// tier: heavy (~82 s)
+// tier: heavy (~139 s)
 // A look change never leaves a figure half changed (PR #221 closed on it: a throw after the hair was swapped in place
 // corrupted the part cache's counts). The sweep runs fig.apply once to list every call it makes into what it does not own
 // (the part cache, each part and dresser of the catalog, the figure's hair and body methods, retire, every geometry,

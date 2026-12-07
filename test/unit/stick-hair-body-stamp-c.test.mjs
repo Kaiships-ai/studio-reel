@@ -1,4 +1,4 @@
-// tier: heavy (~95 s)
+// tier: heavy (~37 s)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stampCopy } from './hair-stamp-copy.mjs';

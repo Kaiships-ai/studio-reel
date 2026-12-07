@@ -1,4 +1,4 @@
-// tier: heavy (~162 s)
+// tier: heavy (~136 s)
 // One figure swaps its hair in place through all 110 ordered pairs of toon styles (S.bakeHair) while a second stands
 // beside it. Each swap, posed, equals a fresh build of that style (fingerprint and worn shell) and frees every geometry,
 // material and texture the old hair owned; nothing frees the materials every figure shares (engine/cast.js SHARED: the

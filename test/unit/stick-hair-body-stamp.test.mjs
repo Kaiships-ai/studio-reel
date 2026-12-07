@@ -1,4 +1,4 @@
-// tier: heavy (~125 s)
+// tier: heavy (~67 s)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hairStamps } from './hair-stamp.mjs';

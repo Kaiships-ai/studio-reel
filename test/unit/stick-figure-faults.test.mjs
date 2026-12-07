@@ -1,4 +1,4 @@
-// tier: heavy (~10 s)
+// tier: heavy (~13 s)
 // createFigure's review faults (PR #221 round 1), each a behaviour a dashboard sees: a job outfit or a wardrobe call on one
 // figure never writes the hair every figure of the same style shares; a colour param takes only the form its factory
 // takes; a costume hat's flying twin lives under fig.root and never piles up; a costume that throws leaves nothing built
