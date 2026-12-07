@@ -593,8 +593,13 @@ async function capEdit(patch, label, from) {
   catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
   S.saving = false; renderStage(); clearTimeout(capEdit.tt); capEdit.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
 }
+function capPreview(key, v) { const C = capsOf(), T = { ...(C.text || {}) }; if (v) T[key] = v; else delete T[key]; reel.captions.set({ ...C, text: T }); draw(fNow()); redrawKept(); picsAgain(); }
+function capFlush(el) { if (!el._pend) return; clearTimeout(el._tm); const run = el._pend; el._pend = null; run(); }
 document.addEventListener('input', ev => { const el = ev.target; if (el.id !== 'capIn') return; clearTimeout(el._tm);
-  el._tm = setTimeout(() => { const v = el.value.trim(), o = el.dataset.orig; capEdit({ text: { [el.dataset.key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); }, 350); });
+  const v = el.value.trim(), o = el.dataset.orig, key = el.dataset.key; capPreview(key, v === o ? '' : v);
+  el._pend = () => capEdit({ text: { [key]: v === o ? null : v } }, t('edit.caption', { from: o, to: v || o })); el._tm = setTimeout(() => capFlush(el), 350); });
+document.addEventListener('focusout', ev => { if (ev.target.id === 'capIn') capFlush(ev.target); });
+document.addEventListener('keydown', ev => { if (ev.target.id === 'capIn' && ev.key === 'Enter') capFlush(ev.target); });
 
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
 const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, size: [540, 960], moment: () => MOM[curM()], render: () => render(), renderStage: () => renderStage(), sync: liveSync, snap: snapActs, rollback, undoable, S };
