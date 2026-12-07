@@ -19,7 +19,7 @@ const silentWav = seconds => {
 };
 mkdirSync(join(dir, 'vo'));
 writeFileSync(join(dir, 'film.json'), JSON.stringify(film));
-writeFileSync(join(dir, 'vo/vo.wav'), wav(10));
+writeFileSync(join(dir, 'vo/vo.wav'), silentWav(10));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
 const attrs = (html, id) => Object.fromEntries([...html.match(new RegExp(`<[^>]*id="${id}"[^>]*>`))[0].matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
