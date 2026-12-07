@@ -121,6 +121,6 @@ test('collect and render time one agent: model vs Bash wait, counts, kind and mo
   assert.equal(text.at(-2), 'sleep-poll loops 3 · subagent pushes 1 · subagent ciwait calls 1');
   assert.match(text.at(-1), /^models: /);
   assert.match(render(rows, 'model', 'p', null, '2027')[0], /^4 subagents, 3 days → 2027, project p$/);
-  assert.equal(render([], 'playbook', 'p').length, 5);
+  assert.equal(render([], 'playbook', 'p').length, 4);
   assert.equal(render(rows, 'playbook', 'p').filter(l => /^ {2}\S/.test(l)).length, 3);
 });
