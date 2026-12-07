@@ -108,10 +108,15 @@ export async function jump(s, f) {
   if (!await tryUntil(s, () => window.__studio.shownExact, null, CAP)) await stuck(s, `frame f${f} never exact`);
 }
 async function reachExact(s, f, force) {
+  // the studio's own background pass (cacher) and the foreground prepare can take each other over after an edit: try the jump again a few times
+  const dl = Date.now() + CAP;
   await seek(s, f);
   if (!force && await tryUntil(s, () => window.__studio.shownExact, null, 5000)) return;
-  await seek(s, f > 60 ? f - 45 : Math.min(s.F1, f + 45)); await seek(s, f);
-  if (!await tryUntil(s, () => window.__studio.shownExact, null, CAP)) await stuck(s, `not exact at f${f}`);
+  while (Date.now() < dl) {
+    await seek(s, f > 60 ? f - 45 : Math.min(s.F1, f + 45)); await seek(s, f);
+    if (await tryUntil(s, () => window.__studio.shownExact, null, 6000)) return;
+  }
+  await stuck(s, `not exact at f${f}`);
 }
 const grab = s => s.page.evaluate(() => { const im = window.__composite(), d = im.data; let t = ''; for (let i = 0; i < d.length; i += 32768) t += String.fromCharCode.apply(null, new Uint8Array(d.buffer, d.byteOffset + i, Math.min(32768, d.length - i)));
   const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').putImageData(im, 0, 0); return { b64: btoa(t), png: c.toDataURL('image/png'), w: im.width, h: im.height }; });
