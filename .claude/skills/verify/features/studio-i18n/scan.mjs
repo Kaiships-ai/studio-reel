@@ -54,6 +54,22 @@ export function uiTextOf(s) {
   return out;
 }
 
+function scanScript(src, base, add) {
+  for (const s of tokenize(src).strings) {
+    const ctx = src.split('\n')[s.line - 1] || '';
+    if (/console\.|new Error\(|Content-Type|importmap|\.matches\(|querySelector|\.closest\(/.test(ctx)) continue;
+    for (const u of uiTextOf(s)) add(base + s.line, s.kind, u);
+  }
+  // a one-word string given straight to a screen sink (soon('Foo'), label: 'Foo', .textContent = 'Foo')
+  src.split('\n').forEach((ln, k) => { for (const m of ln.matchAll(/(?:\bsoon\(|\blabel:|\.textContent\s*=|\.innerHTML\s*=)\s*(['"])([^'"$]*[A-Za-z][^'"$]*)\1/g)) add(base + k + 1, 'sink', m[2]); });
+}
+
+export function scanModule(file) {
+  const found = [], src = fs.readFileSync(file, 'utf8');
+  scanScript(src, 0, (line, why, text) => found.push({ line, why, text: String(text).slice(0, 90) }));
+  return found;
+}
+
 export function scanStudio(file) {
   const html = fs.readFileSync(file, 'utf8'), found = [];
   const add = (line, why, text) => found.push({ line, why, text: String(text).slice(0, 90) });
@@ -64,16 +80,7 @@ export function scanStudio(file) {
   for (const m of body.matchAll(ATTR)) if (LETTER.test(m[2])) add(at(m.index), `static ${m[1]}=`, m[2]);
   // 2. every <script type=module> and classic script: strings
   const scripts = [...html.matchAll(/<script(?![^>]*importmap)[^>]*>([\s\S]*?)<\/script>/g)];
-  for (const sc of scripts) {
-    const base = at(sc.index + sc[0].indexOf('>') + 1) - 1, { strings } = tokenize(sc[1]);
-    for (const s of strings) {
-      const ctx = sc[1].split('\n')[s.line - 1] || '';
-      if (/console\.|new Error\(|Content-Type|importmap|\.matches\(|querySelector|\.closest\(/.test(ctx)) continue;
-      for (const u of uiTextOf(s)) add(base + s.line, s.kind, u);
-    }
-    // a one-word string given straight to a screen sink (soon('Foo'), label: 'Foo', .textContent = 'Foo')
-    sc[1].split('\n').forEach((ln, k) => { for (const m of ln.matchAll(/(?:\bsoon\(|\blabel:|\.textContent\s*=|\.innerHTML\s*=)\s*(['"])([^'"$]*[A-Za-z][^'"$]*)\1/g)) add(base + k + 1, 'sink', m[2]); });
-  }
+  for (const sc of scripts) scanScript(sc[1], at(sc.index + sc[0].indexOf('>') + 1) - 1, add);
   // 3. Vietnamese letters anywhere in the file, comments included (film data is read from film.json, never written here)
   const vi = []; html.split('\n').forEach((ln, k) => { const m = ln.match(VI); if (m) vi.push({ line: k + 1, n: m.length, text: ln.trim().slice(0, 80) }); });
   return { hardcoded: found, vi };

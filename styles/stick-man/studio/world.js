@@ -5,6 +5,7 @@
 // acts[i].effects = the kit effects of the moment (kit/fx kinds).
 import { applyEdits } from '../engine/camedit.js';
 import { projUV } from '../engine/camproj.js';
+import { human } from './names.js';
 export const LIGHTS = [   // [id, tint of the sun, lit, shade, background, haze colour, power k, exp k, sat k]
   ['sun',    [1, 0.95, 0.8],  [1.15, 1.02, 0.85], [0.6, 0.55, 0.78], null, null,           1.3, 1.05, 1.1],
   ['warm',   [1, 0.8, 0.5],   [1.14, 0.96, 0.76], [0.55, 0.5, 0.74], [0.9, 0.72, 0.55], [1, 0.8, 0.58], 1, 1, 1.1],
@@ -83,7 +84,7 @@ export function render(tab, ctx) {
     <div class="gh">${t('light.daynight')}</div><input class="rng" id="nightRng" type="range" min="0" max="100" value="${night}" data-a="night">
     <div class="chips" style="margin-top:8px">${chip(!E.preset && !E.night, 'light', '', t('light.reset'))}</div>
     <div class="keep">${t('light.keep')}</div>`; }
-  if (tab === 'Place') { const cur = A.place.set, name = A.place.setOpts?.place?.name || A.place.setOpts?.world;
+  if (tab === 'Place') { const cur = A.place.set, name = A.place.setOpts?.place?.name || human(A.place.setOpts?.world);
     return `<p class="hint">${t('place.hint', { act: esc(name), moments: ctx.moms.join(', ') })}</p>
     <div class="gh">${t('place.place')}</div><div class="grid2">${ctx.PL.worlds.map(w => chip(cur === `world-${w}`, 'place', 'w:' + w, t('place.' + w))).join('')}${ctx.PL.places.map(p => chip(cur === `world-${p.id}`, 'place', 'p:' + p.id, p.name)).join('')}</div>
     <div class="gh">${t('place.time')}</div><div class="chips">${TIMES.map(([n, pr]) => chip(A.lightEdit?.preset === pr, 'light', pr, t('place.time.' + n))).join('')}</div>
@@ -91,6 +92,6 @@ export function render(tab, ctx) {
   const fx = Object.entries(A.effects || {}), at = o => typeof o.f === 'number' ? o.f : typeof o.from === 'number' ? o.from : null;
   return `<p class="hint">${t('fx.hint')}</p>
   <div class="gh">${t('fx.add', { time: ctx.fmt(f / ctx.FPS) })}</div><div class="grid2">${FX_KINDS.map(k => chip(false, 'fxadd', k, '＋ ' + t('fx.' + k))).join('')}</div>
-  <div class="gh">${t('fx.here', { n: fx.length })}</div><div class="chips" style="flex-direction:column;align-items:stretch">${fx.map(([n, o]) => `<div class="prow" style="margin:4px 0;display:flex;gap:6px;align-items:center"><span style="flex:1" data-raw>${esc(o.kind)} · ${at(o) != null ? ctx.fmt(at(o) / ctx.FPS) : t('fx.auto')}</span>${at(o) != null ? `<button class="ch" data-a="fxmove" data-v="${esc(n)}|-6" title="${t('fx.earlier')}">‹</button><button class="ch" data-a="fxmove" data-v="${esc(n)}|6" title="${t('fx.later')}">›</button>` : ''}<button class="ch" data-a="fxdel" data-v="${esc(n)}">✕</button></div>`).join('') || `<span class="hint">${t('fx.none')}</span>`}</div>
+  <div class="gh">${t('fx.here', { n: fx.length })}</div><div class="chips" style="flex-direction:column;align-items:stretch">${fx.map(([n, o]) => `<div class="prow" style="margin:4px 0;display:flex;gap:6px;align-items:center"><span style="flex:1" data-raw>${esc(human(o.kind))} · ${at(o) != null ? ctx.fmt(at(o) / ctx.FPS) : t('fx.auto')}</span>${at(o) != null ? `<button class="ch" data-a="fxmove" data-v="${esc(n)}|-6" title="${t('fx.earlier')}">‹</button><button class="ch" data-a="fxmove" data-v="${esc(n)}|6" title="${t('fx.later')}">›</button>` : ''}<button class="ch" data-a="fxdel" data-v="${esc(n)}">✕</button></div>`).join('') || `<span class="hint">${t('fx.none')}</span>`}</div>
   <div class="keep">${t('fx.keep')}</div>`;
 }

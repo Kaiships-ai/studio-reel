@@ -660,6 +660,7 @@ async function buildAct(R, X, prev = null, rand = (label, fn) => fn()) {
     for (const h of Object.values(fxo)) h.post?.(cam.pos);
     for (const a of actors) faceActor(a, f, cam.pos);
     caption = X.cap.chunkAt(f)?.text ?? null;
+    if (X.cap.place === 'follow') { const L = actors.find(a => a.lead && a.S.root.visible) || actors.find(a => a.S.root.visible); X.cap.follow(L ? toPx(L.S.parts.head.getWorldPosition(new THREE.Vector3())) : null); }
   }
 
   const v = new THREE.Vector3();
