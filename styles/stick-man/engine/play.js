@@ -28,7 +28,7 @@ import { propPlan } from './propobj.js';
 import { gripGap, nearestGap } from './grip.js';
 import { solidBoxes, restBoxes, inBoxes, drawnBox, boxPoints, armIn } from './solids.js';
 import { dye } from './dye.js';
-import { loadFilm } from './filmjson.js';
+import { loadFilm, toAct } from './filmjson.js';
 import { rng, filmRng, withRandom } from './rng.js';
 import { dressWords } from './figure/outfit.js';
 import { PHYS } from '#kit/fx/physfx.js';
@@ -1124,6 +1124,7 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
       for (const k of ks) {
         // the act's own GPU resources let go (disposeTree leaves the shared cached geometry, the shared ink materials and the face cards alone)
         if (acts[k]) { stage.scene.remove(acts[k].group); disposeTree(acts[k].group); acts[k] = null; } building[k] = null;
+        if (FJ?.acts[k]) { const m = toAct(FJ.acts[k]).make; if (m) defs[k].make = m; else delete defs[k].make; }   // `make` was copied at boot: an edit that replaces or deletes a thing is read again from film.json
       }
       if (now != null) await build(now);
     },
