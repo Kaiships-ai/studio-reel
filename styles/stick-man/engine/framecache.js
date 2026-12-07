@@ -26,7 +26,7 @@ export async function openFrameCache({ key, fj, F1, host, w, h }) {
   const url = f => new URL(`/__frames/${key}/${f}.img`, location.href).href;
   let z = 5; const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.style.display = 'none'; c.style.zIndex = z++; host.appendChild(c); return c; };
   const cg = mk(), xg = cg.getContext('2d', { alpha: false });
-  const sig = new Map(), blobs = new Map(), bmp = new Map(), pending = new Map();   // f -> sig of the stored frame; f -> {gl, cap}; f -> {gl, cap} bitmaps; f -> decode promise
+  const gen = new Map(), sig = new Map(), blobs = new Map(), bmp = new Map(), pending = new Map();   // f -> sig of the stored frame; f -> {gl, cap}; f -> {gl, cap} bitmaps; f -> decode promise
   for (const k of await store.keys()) { const U = new URL(k.url), m = /\/(\d+)\.(img)$/.exec(U.pathname); if (m && m[2] === 'img') sig.set(+m[1], U.searchParams.get('s')); }
   const valid = f => sig.get(f) === edSig(fj, f);
   const doneUrl = new URL(`/__frames/${key}/done`, location.href).href;
@@ -39,7 +39,8 @@ export async function openFrameCache({ key, fj, F1, host, w, h }) {
   function decode(f) {
     if (bmp.has(f)) return Promise.resolve(bmp.get(f));
     if (pending.has(f)) return pending.get(f);
-    const p = (async () => { const o = valid(f) && await blobOf(f); if (!o) return null; const r = await dec(o); bmp.set(f, r); return r; })().finally(() => pending.delete(f));
+    const g0 = gen.get(f) || 0;   // put() or drop() of f while this decode runs bumps gen: the decoded picture is then old, never kept
+    const p = (async () => { const o = valid(f) && await blobOf(f); if (!o) return null; const r = await dec(o); if ((gen.get(f) || 0) !== g0) { r.close(); return null; } bmp.set(f, r); return r; })().finally(() => { if (pending.get(f) === p) pending.delete(f); });
     pending.set(f, p); return p;
   }
   function prune(f) { for (const [g, r] of bmp) if (g < f - BEHIND || g > f + AHEAD) { r.close(); bmp.delete(g); } }
@@ -57,7 +58,7 @@ export async function openFrameCache({ key, fj, F1, host, w, h }) {
     wish(f, done) { if (!complete) return; wantF = f; decode(f).then(r => { if (r && wantF === f) { blit(f, r); done?.(f); } }); near(f, 16); },
     near,
     hide() { cg.style.display = 'none'; shownF = -1; },
-    drop(f0, f1) { for (let f = f0; f <= f1; f++) { sig.delete(f); blobs.delete(f); const r = bmp.get(f); if (r) { r.close(); bmp.delete(f); } } if (shownF >= f0 && shownF <= f1) api.hide(); },
+    drop(f0, f1) { for (let f = f0; f <= f1; f++) { gen.set(f, (gen.get(f) || 0) + 1); pending.delete(f); sig.delete(f); blobs.delete(f); const r = bmp.get(f); if (r) { r.close(); bmp.delete(f); } } if (shownF >= f0 && shownF <= f1) api.hide(); },
     get inflight() { return inflight; },
     async put(f, glCanvas, capCanvas) { inflight++; try { await put(f, glCanvas, capCanvas); } finally { inflight--; } },
     firstMissing(from) { for (let k = 0; k <= F1; k++) { const f = (from + k) % (F1 + 1); if (!valid(f)) return f; } return -1; },
@@ -68,6 +69,7 @@ export async function openFrameCache({ key, fj, F1, host, w, h }) {
     const s = edSig(fj, f), sc = document.createElement('canvas'); sc.width = w; sc.height = h; const x = sc.getContext('2d', { alpha: false });
     x.drawImage(glCanvas, 0, 0); x.drawImage(capCanvas, 0, 0, w, h);
     const b = await new Promise(r => sc.toBlob(r, 'image/png'));
+    gen.set(f, (gen.get(f) || 0) + 1); pending.delete(f); const old = bmp.get(f); if (old) { old.close(); bmp.delete(f); }   // the replaced frame's decoded picture and any decode in flight are old
     sig.set(f, s); blobs.set(f, b);
     await store.delete(url(f), { ignoreSearch: true }); await store.put(`${url(f)}?s=${encodeURIComponent(s)}`, new Response(b)); blobs.delete(f);
   }

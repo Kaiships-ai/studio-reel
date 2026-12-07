@@ -46,6 +46,7 @@ export function applyWorld(F, e) {
   if (e.kind === 'light') { if (!Number.isFinite(e.night ?? 0)) throw new Error('night'); for (const B of acts) setLight(B, { preset: e.preset ?? null, night: e.night ?? 0 }); }
   else if (e.kind === 'place') {
     const p = e.place, w = A.place.setOpts?.world;
+    A.place.setModule = '/styles/stick-man/kit/sets/worlds.js';   // the offered worlds and places are built by worlds.js (the engine picks the builder from setModule only; an old oneworld.js / custom set would keep drawing)
     if (p.place) A.place.setOpts = { world: w, place: { ...p.place, id: p.id, module: `/styles/stick-man/kit/sets/places/${p.id}.js` } }, A.place.set = `world-${p.id}`;
     else A.place.setOpts = { world: p.world }, A.place.set = `world-${p.world}`;
   } else if (e.kind === 'fxAdd') {
