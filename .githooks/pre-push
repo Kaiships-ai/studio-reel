@@ -38,6 +38,8 @@ const exec = (cmd, input, env, low) => new Promise(resolve => {
   child.stdin.end(input ?? '');
 });
 const killAll = () => { for (const c of children) { try { process.kill(-c.pid, 'SIGTERM'); } catch {} } };
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { killAll(); process.exit(130); });
+for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, () => { killAll(); process.exit(1); });
 
 const diff = spawnSync('git', ['diff', '--name-only', `${BASE}...HEAD`], { encoding: 'utf8' });
 const changed = diff.status === 0 ? diff.stdout.split('\n').filter(Boolean) : null;
