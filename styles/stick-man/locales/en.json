@@ -144,6 +144,8 @@
   "live.check.go": "Go there →",
   "live.check.allok": "No red row",
   "live.check.run": "Run Check",
+  "live.check.failed": "Check did not finish: {msg}. Click Run Check to try again.",
+  "live.check.timeout": "no answer from the studio server in 100 s",
   "live.fb.title": "Feedback for one stage",
   "live.fb.sub": "Your note goes to that stage's agent. It edits film.json and the studio reloads.",
   "live.fb.about": "About: {time}",
