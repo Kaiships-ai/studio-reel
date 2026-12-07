@@ -26,25 +26,25 @@ export function preview(name) {
 }
 export const warm = name => { if (!clips.has(name)) preview(name).catch(() => clips.delete(name)); };
 
-async function save(ctx, act, label) {
+async function save(ctx, act, label, before) {
   const tA = performance.now(), A = ctx.FJ.acts[act];
   ctx.S.saving = true; ctx.S.toast = { label, path: `acts[${act}].beats`, ms: ctx.t('toast.ms', { ms: ctx.fmtMs(Math.round(performance.now() - tA)) }) }; ctx.paint();
   const r = await fetch('/api/people', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: ctx.FILM, ops: [{ act, path: ['beats'], value: A.beats }] }) }).then(r => r.json()).catch(e => ({ error: e.message }));
-  if (r.error) ctx.S.toast = { label: ctx.t('toast.error', { msg: r.error }), path: '', ms: '' };
+  if (r.error) ctx.S.toast = { label: ctx.t('toast.error', { msg: r.error }), path: '', ms: '' }; else ctx.undoable(before, ctx.snap([act]), r.tag);
   ctx.S.saving = false; ctx.renderStage(); clearTimeout(save.tt); save.tt = setTimeout(() => { ctx.S.toast = null; ctx.renderStage(); }, 3200);
 }
 
 export function handle(a, val, S, ctx) {
   const i = S.sel?.k === 'sound' ? S.sel.i : null, x = ctx.SOUNDS[i]; if (!x) return false;
-  const b = x.beat, nm = n => ctx.tx('sound', n);
+  const b = x.beat, nm = n => ctx.tx('sound', n), before = ctx.snap([x.act]);
   if (a !== 's-play' && !x.own) { ctx.S.toast = { soon: true, label: ctx.t('snd.title') }; ctx.renderStage(); return true; }
   switch (a) {
-    case 's-name': { b[b.name !== undefined || b.sound === undefined ? 'name' : 'sound'] = val; x.name = val; warm(val); save(ctx, x.act, ctx.t('snd.edit.name', { v: nm(val) })); break; }
+    case 's-name': { b[b.name !== undefined || b.sound === undefined ? 'name' : 'sound'] = val; x.name = val; warm(val); save(ctx, x.act, ctx.t('snd.edit.name', { v: nm(val) }), before); break; }
     case 's-at': {
       if (val === 'word') return true;
       { const wi = wordUnder(ctx.WORDS, S.t); if (wi >= 0) attachWord(b, ctx.WJ, wi); else attachFrame(b, ctx.fNow()); }
-      x.on = b.on; x.t = soundT(b, ctx.WORDS, ctx.FPS, ctx.lineNo); save(ctx, x.act, ctx.t('snd.edit.at', { v: b.on ? `“${b.on}”` : ctx.t('snd.atFrame') })); break; }
-    case 's-vol': { b.strength = val === 'under' ? 0.35 : 0.8; x.strength = b.strength; save(ctx, x.act, ctx.t('snd.edit.vol', { v: ctx.t('snd.vol.' + val) })); break; }
+      x.on = b.on; x.t = soundT(b, ctx.WORDS, ctx.FPS, ctx.lineNo); save(ctx, x.act, ctx.t('snd.edit.at', { v: b.on ? `“${b.on}”` : ctx.t('snd.atFrame') }), before); break; }
+    case 's-vol': { b.strength = val === 'under' ? 0.35 : 0.8; x.strength = b.strength; save(ctx, x.act, ctx.t('snd.edit.vol', { v: ctx.t('snd.vol.' + val) }), before); break; }
     case 's-play': preview(nameOf(b)).catch(e => { S.toast = { label: ctx.t('toast.error', { msg: e.message }), path: '', ms: '' }; ctx.renderStage(); }); return true;
     default: return false;
   }

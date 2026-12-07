@@ -426,7 +426,7 @@ async function liveSync(acts) {
 async function adopt(acts) { const N = await (await fetch(`/${FILM}/film.json`, { cache: 'no-cache' })).json(); for (const a of acts) FJ.acts[a] = N.acts[a]; }
 const snapActs = acts => Object.fromEntries(acts.map(a => [a, structuredClone(FJ.acts[a])]));
 const putActs = snap => fetch('/api/acts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, acts: snap }) }).then(r => r.json()).then(r => { if (r.error) throw new Error(r.error); return r; });
-async function setActs(snap) { const acts = Object.keys(snap).map(Number); for (const a of acts) FJ.acts[a] = structuredClone(snap[a]); const r = await liveSync(acts); for (const a of acts) if (FJ.acts[a].camera?.direct) swapCamera(a); return r; }
+async function setActs(snap) { const acts = Object.keys(snap).map(Number); for (const a of acts) FJ.acts[a] = structuredClone(snap[a]); if (acts.includes(0)) reel.captions.set(capsOf()); SOUNDS.splice(0, SOUNDS.length, ...soundRows(FJ, WORDS, FPS, lineNo)); const r = await liveSync(acts); for (const a of acts) if (FJ.acts[a].camera?.direct) swapCamera(a); return r; }
 async function rollback(before, onDisk) { const w = onDisk ? putActs(before).catch(() => { }) : null; await setActs(before); await w; }
 function undoable(before, after, tag) { UNDO.push({ acts: { before, after } }); REDO.length = 0; keepHistory(tag); render(); }
 async function stepActs(snap, label) {
@@ -560,14 +560,14 @@ function redo() { const c = REDO.pop(); if (!c) return; UNDO.push(c); if (!Array
 
 // ---------- captions: film.json acts[0].words.captions on disk, the live captions redrawn in place (no undo yet) ----------
 async function capEdit(patch, label, from) {
-  const tA = performance.now(), W = (FJ.acts[0].words ||= {}), C = (W.captions ||= {});
+  const tA = performance.now(), before = snapActs([0]), W = (FJ.acts[0].words ||= {}), C = (W.captions ||= {});
   if ('size' in patch) { if (patch.size === 'M') delete C.size; else C.size = patch.size; }
   if ('place' in patch) { if (patch.place === 'center') delete C.place; else C.place = patch.place; }
   if (patch.text) { const T = { ...(C.text || {}) }; for (const [k, v] of Object.entries(patch.text)) { if (v == null || v === '') delete T[k]; else T[k] = v; } if (Object.keys(T).length) C.text = T; else delete C.text; }
   reel.captions.set(C); draw(fNow()); redrawKept(); picsAgain();
   const ms = Math.round(performance.now() - tA); window.__studio.edits.push({ ms, label, at: fNow() });
   S.saving = true; S.toast = { label, path: 'acts[0].words.captions', ms: t('toast.ms', { ms: fmtMs(ms) }) }; if (!patch.text) render(); else { renderStage(); renderTL(); }
-  try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); keepHistory(r.tag); }
+  try { const r = await fetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ film: FILM, ...patch }) }).then(r => r.json()); if (r.error) throw new Error(r.error); undoable(before, snapActs([0]), r.tag); }
   catch (e) { S.toast = { label: t('toast.error', { msg: e.message }), path: '', ms: '' }; }
   S.saving = false; renderStage(); clearTimeout(capEdit.tt); capEdit.tt = setTimeout(() => { S.toast = null; renderStage(); }, 3200);
 }
@@ -576,7 +576,7 @@ document.addEventListener('input', ev => { const el = ev.target; if (el.id !== '
 
 // the People / Things tabs (studio/people.js); the kit's lists load once, then the panel draws
 const PCTX = { get reel() { return reel; }, FJ, FILM, FPS, WORDS, t, fmt, fmtMs, fNow, actAt, size: [540, 960], moment: () => MOM[curM()], render: () => render(), renderStage: () => renderStage(), sync: liveSync, snap: snapActs, rollback, undoable, S };
-const SCTX = { S, FJ, FILM, FPS, WORDS, WJ, SOUNDS, t, tx, fmtMs, fNow, lineNo, renderStage: () => renderStage(),
+const SCTX = { S, FJ, FILM, FPS, WORDS, WJ, SOUNDS, t, tx, fmtMs, fNow, lineNo, snap: snapActs, undoable, renderStage: () => renderStage(),
   paint() { const i = S.sel?.k === 'sound' ? S.sel.i : -1, x = SOUNDS[i], el = document.querySelector(`.snd[data-snd="${i}"]`); if (el && x) { el.style.left = pct(x.t); el.textContent = tx('sound', x.name); } renderRight(); renderStage(); } };
 PEOPLE.loadKit().then(() => render());
 async function go() {
