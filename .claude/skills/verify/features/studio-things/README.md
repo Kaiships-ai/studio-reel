@@ -9,8 +9,9 @@ Open the studio on a COPY of the film (see "Manual walk" in the Studio section o
 ## Walk it like a user
 
 1. Look at the held cloth in the hand. Click the capote chip. Look: the picture changes, the pose stays.
-2. Click Hide. Look: the prop goes. The key is deleted from film.json (acts[i].things.<id>.prop).
-3. Click a chip again. Look: the prop is back in the hand.
+2. Click Hide. Look: the prop goes and its whole row leaves the pane: Hide deletes `acts[i].things.<id>` (people.js:68 sends null), and the pane lists only entries that still have a prop (people.js:36). There is no chip left to bring it back.
+3. Bring it back through History: open History, click "Go back here" on the edit before the Hide. Look: the prop is back in the hand and its row is back in the pane.
+4. Click another prop chip. Look: the swap works again.
 
 ## Try to break it
 

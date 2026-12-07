@@ -17,8 +17,12 @@ Without `--port` it starts its own studio on 5197-5199 (not 5194-5196 like the o
 
 ## Walk it like a user
 
-1. The studio ships only `locales/en.json`: `zz` and `xx` exist only inside `run.mjs` (temp files served by a Playwright route, run.mjs:52-56). By hand: run `node .claude/skills/verify/features/studio-i18n/run.mjs`, or serve your own upper-cased copy at `/locales/zz.json` and open `?lang=zz`. Look at every tab, the Make dialog and Help. Bug: any lower-case word.
-2. Open with `?lang=xx` (one key). Look: that label changes, the rest stay English, the console warns once per missing key.
+1. Make the two test locales (the studio ships only `en.json`; `run.mjs:52-56` makes them in a temp dir and serves them with a Playwright route, so by hand you must write them yourself). In a worktree, never Kai's checkout:
+   `node -e "const f='styles/stick-man/locales/',e=require('./'+f+'en.json'),fs=require('fs');fs.writeFileSync(f+'zz.json',JSON.stringify(Object.fromEntries(Object.entries(e).map(([k,v])=>[k,k.startsWith('_')?v:String(v).replace(/(\{\w+\})|(<[^>]*>)|([^{<]+)/g,(m,a,b,x)=>x?x.toUpperCase():m)]))));fs.writeFileSync(f+'xx.json',JSON.stringify({_locale:'en-US','tl.words':'XX-WORDS'}))"`
+   It upper-cases text only and keeps `{placeholders}` and `<tags>`, like `run.mjs:33`. The studio server serves the files like any file under the repo.
+2. Open with `?lang=zz`. Look at every tab, the Make dialog and Help. Bug: any lower-case word (text the locale did not supply).
+3. Open with `?lang=xx` (one key). Look: the Words lane label reads XX-WORDS, the rest stays English, the console warns once per missing key, no raw key shows.
+4. Delete both files: `rm -f styles/stick-man/locales/zz.json styles/stick-man/locales/xx.json`. Never commit them. Or skip steps 1-4 and run `node .claude/skills/verify/features/studio-i18n/run.mjs`, which does all of it.
 
 ## Known drift (07/12/2026)
 

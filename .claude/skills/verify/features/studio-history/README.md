@@ -10,8 +10,9 @@ Undo and Redo icons and History in the top bar.
 
 1. Make three camera edits A, B, C. Press Z twice. Look: the picture and film.json go back to A.
 2. Press Shift+Z and Cmd+Z too.
-3. Open History, click "Go back here" on B. Look: A and B applied, C gone, page reloaded, Undo disabled.
-4. Edit People, Things, Words, Light, Place or Effects. Look: Undo stays disabled (only camera edits are on the stack).
+3. Open History, click "Go back here" on B. Look: A and B applied, C gone. The picture updates in place (no reload: the restore only changes camera edits, and `external()` swaps those in place, studio.html:578-585). Undo and Redo are disabled (studio.html:583).
+4. Separate reload check: make a Light edit, then "Go back here" on the row before it. Look: the page reloads (a non-camera change, studio.html:581) and the light is the old one.
+5. Edit People, Things, Words, Light, Place or Effects. Look: Undo stays disabled (only camera edits are on the stack).
 
 ## Try to break it
 

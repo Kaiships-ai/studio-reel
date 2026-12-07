@@ -10,8 +10,8 @@ Open the studio on a COPY of the film (see "Manual walk" in the Studio section o
 
 1. Click + Smoke. Look: reload, a new row in the list.
 2. Seek back to that frame. Look for the puff where the action is. Bug if it sits far from the people or is hard to see.
-3. Click earlier and later. Look: the puff moves 6 frames.
-4. Click delete. Look: the row and its beat are gone.
+3. Click + Dust. Click its earlier and later buttons. Look: the dust moves 6 frames. The Smoke row has no earlier/later buttons: smoke keeps its start in a `fire` beat, and the pane shows them only for effects with `f` or `from` (world.js:84). Known limitation.
+4. Click delete on the Smoke row. Look: the row and its `fire` beat are gone (world.js:59).
 
 ## Try to break it
 
