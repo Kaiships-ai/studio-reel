@@ -63,3 +63,15 @@ test('a request whose Host is not 127.0.0.1 / localhost:<port> is refused (DNS r
   assert.equal((await req('GET', '/package.json', { headers: { host: `localhost:${PORT}` } })).status, 200);
   assert.equal((await req('GET', '/package.json')).status, 200);
 });
+
+test('saving an edit or feedback does not change the build tag (the frame cache survives)', async () => {
+  const tag = async () => JSON.parse((await req('GET', '/api/tag?film=' + film)).body).tag;
+  const t0 = await tag();
+  mkdirSync(path.join(ROOT, film, 'history'), { recursive: true });
+  writeFileSync(path.join(ROOT, film, 'history', '1.json'), '{}');
+  writeFileSync(path.join(ROOT, film, 'history.jsonl'), '{}\n');
+  assert.equal((await post('/api/feedback', { film, stage: 2, text: 'y' })).status, 200);
+  assert.equal(await tag(), t0, 'history and lanes are not part of what a frame is drawn from');
+  writeFileSync(path.join(ROOT, film, 'scene.js'), 'x');
+  assert.notEqual(await tag(), t0, 'a file the film draws from still changes it');
+});

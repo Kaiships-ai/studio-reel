@@ -65,9 +65,9 @@ function writePeople({ film, ops }) {
 }
 
 // the build of everything a frame is drawn from, but film.json (its camera edits change per frame, see engine/framecache.js):
-// the studio, the kit, three, and the film's own folder but its renders, reviews and notes. Size + mtime ns of every file, hashed
+// the studio, the kit, three, and the film's own folder but its renders, reviews, notes, edit history and feedback lanes (written by every edit, they draw nothing). Size + mtime ns of every file, hashed
 function buildTag(film) {
-  const h = crypto.createHash('sha1'), skip = /(^|\/)(studio\.html|locales|tools\/run|bench|docs|renders|review|refs|status\.json|DECISIONS\.json|LEDGER\.md|film\.json|node_modules|\.git)(\/|$)/;
+  const h = crypto.createHash('sha1'), skip = /(^|\/)(studio\.html|locales|tools\/run|bench|docs|renders|review|refs|status\.json|DECISIONS\.json|LEDGER\.md|film\.json|history|history\.jsonl|lanes|node_modules|\.git)(\/|$)/;
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const f = path.join(d, e.name), rel = path.relative(ROOT, f);
     if (skip.test(rel) || e.name.endsWith('.md')) continue; if (e.isDirectory()) walk(f); else { const st = fs.statSync(f, { bigint: true }); h.update(`${rel}\0${st.size}\0${st.mtimeNs}\n`); } } };
   for (const d of ['styles/stick-man', 'kit', film]) walk(path.join(ROOT, d));
