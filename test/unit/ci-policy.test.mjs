@@ -117,3 +117,9 @@ test('no workflow line is a plain YAML value holding ": " (GitHub then drops the
     }
   }
 });
+
+test('every report upload overwrites: a rerun of failed jobs re-uploads the same artifact name in the same run', () => {
+  const ups = read('checks.yml').split(/\n {6}- /).filter(s => /upload-artifact@v4/.test(s) && /name: report-/.test(s));
+  assert.equal(ups.length, 2, 'report-checks and report-heavy-N');
+  for (const u of ups) assert.match(u, /\n {10}overwrite: true\n/, u.split('\n')[0]);
+});

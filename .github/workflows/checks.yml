@@ -62,6 +62,7 @@ jobs:
           name: report-checks
           path: ${{ runner.temp }}/report-fast.json
           if-no-files-found: ignore
+          overwrite: true
 
   heavy:
     name: heavy (${{ matrix.leg }}/4)
@@ -88,6 +89,7 @@ jobs:
           name: report-heavy-${{ matrix.leg }}
           path: ${{ runner.temp }}/report-heavy-${{ matrix.leg }}.json
           if-no-files-found: ignore
+          overwrite: true
 
   gate:
     name: gate (v2)

@@ -28,7 +28,7 @@ const min = ms => `${(ms / 60000).toFixed(1)} min`;
 export function checksOf({ checkRuns = [], statuses = [] }) {
   const out = new Map();
   for (const r of [...checkRuns].sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))))
-    out.set(r.name, { id: r.id, startedAt: Date.parse(r.started_at) || 0, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
+    out.set(r.name, { id: r.id, startedAt: Date.parse(r.started_at) || 0, suite: r.check_suite?.id, state: r.status !== 'completed' ? 'pending' : PASS.has(r.conclusion) ? 'pass' : FAIL.has(r.conclusion) ? 'fail' : 'pending', url: r.html_url });
   for (const s of statuses) if (!out.has(s.context)) out.set(s.context, { state: s.state === 'success' ? 'pass' : s.state === 'pending' ? 'pending' : 'fail', url: s.target_url });
   return out;
 }
@@ -41,9 +41,14 @@ export function judge(snap, required, { now, since, graceMs }) {
   const checks = checksOf(snap);
   if (!required.length) required = [...checks.keys()];
   // A newer workflow run for this sha that is still queued or running will replace an older check of the same name (a body edit
-  // or a rerun starts a new run while the old red gate stays on the sha): that check is pending, not decided.
+  // or a rerun starts a new run while the old red gate stays on the sha): that check is pending, not decided. Only a newer run
+  // of the check's own workflow replaces it (a manual `install` run must not hide a red gate); the check's workflow is the one
+  // whose run has the check's suite id.
   const live = runs.filter(r => r.status !== 'completed');
-  const replaced = c => c.state !== 'missing' && live.some(r => (Date.parse(r.created_at) || 0) > c.startedAt);
+  const replaced = c => {
+    const wfId = runs.find(r => c.suite != null && r.check_suite_id === c.suite)?.workflow_id;
+    return c.state !== 'missing' && wfId != null && live.some(r => r.workflow_id === wfId && (Date.parse(r.created_at) || 0) > c.startedAt);
+  };
   const req = required.map(name => { const c = { name, ...(checks.get(name) || { state: 'missing' }) }; return replaced(c) ? { ...c, state: 'pending' } : c; });
   const failed = req.filter(c => c.state === 'fail');
   if (failed.length) return { stop: 'RED', why: failed.map(c => `required check \`${c.name}\` failed ${c.url || ''}`.trim()).join('; ') };

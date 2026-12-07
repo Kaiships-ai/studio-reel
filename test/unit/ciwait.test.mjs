@@ -13,8 +13,8 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REQ = JSON.parse(readFileSync(join(ROOT, '.github/required-checks.json'), 'utf8')).main;
 const T = Date.parse('2026-12-02T11:40:00Z'), SHA = '11877bb8aa', MIN = 60000;
 const pr = (o = {}) => ({ state: 'OPEN', headRefOid: SHA, baseRefName: 'main', mergeable: 'MERGEABLE', ...o });
-const run = (name, conclusion = 'success', at = '2026-12-02T11:35:00Z') => ({ name, status: conclusion ? 'completed' : 'in_progress', conclusion, started_at: '2026-12-02T11:30:00Z', html_url: `https://x/${encodeURIComponent(name)}` , completed_at: at });
-const wf = (name, status = 'completed', at = '2026-12-02T11:35:00Z') => ({ name, status, created_at: '2026-12-02T11:29:00Z', updated_at: at });
+const run = (name, conclusion = 'success', at = '2026-12-02T11:35:00Z') => ({ name, check_suite: { id: 1 }, status: conclusion ? 'completed' : 'in_progress', conclusion, started_at: '2026-12-02T11:30:00Z', html_url: `https://x/${encodeURIComponent(name)}` , completed_at: at });
+const wf = (name, status = 'completed', at = '2026-12-02T11:35:00Z') => ({ name, workflow_id: 7, check_suite_id: 1, status, created_at: '2026-12-02T11:29:00Z', updated_at: at });
 const checksWf = ['checks'];
 // A PR whose checks job is green while the one required check never ran, because its workflow filtered the PR out.
 const pr260 = { pr: pr(), checkRuns: checksWf.map(n => run(n)), statuses: [], runs: [wf('checks')] };
@@ -216,4 +216,11 @@ test('judge: an old red gate with a newer queued run for the same sha is PENDING
   assert.match(v.why, /waiting on gate \(v2\)/);
   assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, status: 'in_progress' }] }, REQ, at(T)).stop, null);
   assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, status: 'completed' }] }, REQ, at(T)).stop, 'RED');
+});
+
+test('judge: a newer live run of ANOTHER workflow does not hide a red gate; one of the SAME workflow makes it pending', () => {
+  const oldRed = { ...pr260, checkRuns: [run('checks'), run('gate (v2)', 'failure')], runs: [wf('checks')] };
+  const newer = { ...wf('install', 'in_progress'), created_at: '2026-12-02T11:39:00Z' };
+  assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, workflow_id: 8, check_suite_id: 2 }] }, REQ, at(T)).stop, 'RED', 'a manual install run is another workflow');
+  assert.equal(judge({ ...oldRed, runs: [wf('checks'), { ...newer, workflow_id: 7, check_suite_id: 3 }] }, REQ, at(T)).stop, null, 'a rerun of the same workflow replaces it');
 });
