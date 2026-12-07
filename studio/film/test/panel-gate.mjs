@@ -36,7 +36,7 @@ try {
   await pg.route('**/film/panels/index.js', r => r.fulfill({ contentType: 'text/javascript', body: TEST_PANEL }));
   await pg.goto(s.url);
   await pg.waitForSelector('.hf-dock-tab-label', { timeout: 60000 });
-  const tab = pg.locator('.hf-dock-tab-label', { hasText: 'Gate' });
+  const tab = pg.locator('.hf-dock-tab-label', { hasText: /^Gate$/ });
   check('the Gate tab is in the dock', await tab.count() === 1, await tab.count());
   await tab.first().click({ timeout: 5000 }).then(() => check('the Gate tab is clickable (own column, not clipped)', true), e => check('the Gate tab is clickable (own column, not clipped)', false, String(e).slice(0, 120)));
   await pg.waitForSelector('#g-power', { timeout: 10000 });
@@ -49,7 +49,7 @@ try {
   check('the panel reads film.json through the host', Number(await pg.inputValue('#g-power')) === start, await pg.inputValue('#g-power'));
   await pg.click('#g-seek'); await pg.waitForTimeout(1500);
   check('host.seek(300) then host.frame() === 300', await pg.evaluate(() => window.__gateFrame) === 300, await pg.evaluate(() => window.__gateFrame));
-  const want = await pg.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { try { if (f.contentWindow.__film) return f.contentWindow.__film.want; } catch {} } return null; });
+  let want = null; for (const f of pg.frames()) { const w = await f.evaluate(() => window.__film ? window.__film.want : undefined).catch(() => undefined); if (w !== undefined) want = w; }
   check("the preview's __film.want === 300", want === 300, want);
   await pg.click('#g-set'); await pg.waitForTimeout(1500);
   check('edit writes film.json on disk (3)', power() === 3, power());

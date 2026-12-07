@@ -132,7 +132,7 @@ export function staticRoute(raw, id, filmDir) {
   if (u.startsWith('/film/panels/')) return within(PANELS, u.slice('/film/panels'.length));
   if (u.startsWith('/studio/film/')) return within(HERE, u.slice('/studio/film'.length));
   const [, first, ...rest] = u.split('/');
-  if (first === 'films') return rest[0] === basename(filmDir) ? within(filmDir, `/${rest.slice(1).join('/')}`) : { status: 404 };
+  if (first === 'films' && rest[0] === basename(filmDir)) return within(filmDir, `/${rest.slice(1).join('/')}`);
   if (!REEL_ROOTS.includes(first)) return null;
   return within(join(ROOT, first), u.slice(first.length + 1));
 }

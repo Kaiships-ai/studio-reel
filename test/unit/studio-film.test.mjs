@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { composeIndex, timeline, wavSeconds, writeProject } from '../../studio/film/compose.mjs';
 import { startServer, staticRoute, corsHeaders, parseRange } from '../../studio/film/server.mjs';
+const ROOT_FILMS = new URL('../../films', import.meta.url).pathname;
 
 const dir = mkdtempSync(join(tmpdir(), 'studio-film-'));
 const film = { title: 'T', voice: { asset: 'vo/vo.wav' }, acts: [
@@ -122,7 +123,8 @@ test('static routes stay inside the root their URL names', () => {
   assert.equal(staticRoute('/films/..%2f.zz-secret-test', 'bull', film).file, undefined);
   assert.equal(staticRoute('/films/..%2f.zz-secret-test', 'bull', film).status, 404);
   assert.equal(staticRoute('/films/bull/film.json', 'bull', film).file, '/x/films/bull/film.json');
-  assert.equal(staticRoute('/films/other/film.json', 'bull', film).status, 404, 'only this film is served');
+  assert.equal(staticRoute('/films/other/x.js', 'bull', film).file, join(ROOT_FILMS, 'other/x.js'), 'a film module may import from another film');
+  assert.equal(staticRoute('/films/other/..%2f..%2fpackage.json', 'bull', film).status, 404);
   assert.equal(staticRoute('/styles/..%2fpackage.json', 'bull', film).status, 404);
   assert.equal(staticRoute('/node_modules/%2e%2e/package.json', 'bull', film).status, 404);
   assert.equal(staticRoute('/styles/%E0%A4%A', 'bull', film).status, 400);
