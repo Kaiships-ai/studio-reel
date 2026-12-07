@@ -88,7 +88,8 @@ export async function withLine(id, o0, body, cli = {}) {
       if (!pj || pj.head !== head || pj.port !== PORT) throw new KitBlocked(`profile not warm for head ${head} port ${PORT} (has ${pj ? `${pj.head} port ${pj.port}` : 'none'}): run \`node .claude/skills/verify/kit/run.mjs warm\``);
     }
     srv = await startServer();
-    if (o.profile === 'warm') { fs.mkdirSync(PROFILE, { recursive: true }); env.ctx = await launch(PROFILE); } else { tmp = tmpProfile(); env.ctx = await launch(tmp); }
+    if (o.profile === 'warm') { // edits write into the browser's frame cache: every line works on an APFS clone of the warm master, never on the master
+      tmp = path.join(EVID, `run-profile-${process.pid}`); fs.rmSync(tmp, { recursive: true, force: true }); execFileSync('cp', ['-cR', PROFILE, tmp]); env.ctx = await launch(tmp); } else { tmp = tmpProfile(); env.ctx = await launch(tmp); }
     for (let run = 1; run <= o.runs; run++) {
       const runDir = path.join(evidence, `run-${run}`); fs.mkdirSync(runDir, { recursive: true });
       const s = cur = newSession(env, run, runDir), t0 = Date.now(); let err = null;
