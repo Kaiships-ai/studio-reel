@@ -2,7 +2,7 @@
 // real Google Chrome (headed, GPU) with the probe from the perf round, the golden-frame compare, and the one-row report.
 // Pieces copied from ~/.claude/orchestrate/dream-studio/studio/perf/measure.mjs (launch args, probe, trace, OPENWAIT) and stills.mjs (grab).
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import net from 'node:net';
-import { spawn } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import { start } from '../../../kit/env.mjs'; import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const FILM = 'films/bulls-allout';
@@ -17,9 +17,9 @@ export const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g
 export function evidenceDir(name, out) { const d = path.resolve(ROOT, out || `films/verify-evidence/${name}/${stamp()}`); fs.mkdirSync(d, { recursive: true }); return d; }
 
 export async function playwright() {
-  for (const p of [path.join(ROOT, 'node_modules/playwright-core/index.mjs'), '/Users/kienbeovl/orca/workspaces/studio-reel/wt-studio5/node_modules/playwright-core/index.mjs'])
-    if (fs.existsSync(p)) return import(pathToFileURL(p).href);
-  throw new Error('playwright-core not found (looked in node_modules and the wt-studio5 checkout)');
+  const p = path.join(ROOT, 'node_modules/playwright-core/index.mjs');
+  if (fs.existsSync(p)) return import(pathToFileURL(p).href);
+  throw new Error('playwright-core not found in this checkout\'s node_modules (npm ci)');
 }
 export async function seedRandomFn() { return (await import(pathToFileURL(path.join(ROOT, 'styles/stick-man/tools/render/pageserver.mjs')).href)).seedRandom; }
 
@@ -29,7 +29,7 @@ export async function server(port, film = FILM, root = ROOT) {
   if (port) { if (!(await busy(port))) throw new Error(`nothing listens on port ${port}`); return { port, stop() { } }; }
   for (const p of [5194, 5195, 5196]) {
     if (await busy(p)) continue;
-    const child = spawn(process.execPath, [path.join(root, 'styles/stick-man/tools/run/studio.mjs'), film, '--port', String(p), '--no-open'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+    const child = start('node', [path.join(root, 'styles/stick-man/tools/run/studio.mjs'), film, '--port', String(p), '--no-open'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
     await new Promise((ok, no) => { child.stdout.on('data', d => /studio:/.test(String(d)) && ok()); child.on('exit', c => no(new Error(`studio server exited ${c}`))); setTimeout(() => no(new Error('studio server did not start in 20 s')), 20000); });
     return { port: p, stop() { child.kill('SIGTERM'); } };
   }
