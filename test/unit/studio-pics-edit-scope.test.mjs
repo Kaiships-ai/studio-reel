@@ -1,4 +1,3 @@
-// tier: fast
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { picKey, picPlan, restamp, momentFrame } from '../../styles/stick-man/engine/picsig.js';

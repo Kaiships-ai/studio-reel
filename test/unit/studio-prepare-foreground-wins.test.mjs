@@ -60,7 +60,6 @@ test('the cache fill asking to prepare early frames never takes the preparer fro
   const FJ = structuredClone(FILM);
   for (const a of FJ.acts) a.people.cast.you.costume = ['sweater:navy'];
   await reel.sync(structuredClone(FJ), PLAYHEAD); await reel.settled();
-  // the studio after an edit: the playhead's frame is asked for, and the background fill keeps asking for frames 1..10 meanwhile (studio.html cacher)
   const fgp = reel.prepare(PLAYHEAD);
   assert.equal(reel.preparing(), true);
   const bg = [];
