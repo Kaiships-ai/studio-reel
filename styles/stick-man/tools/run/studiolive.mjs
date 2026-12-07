@@ -42,7 +42,7 @@ export async function check(root, film) {
     const lines = v.info?.lines || [];
     for (const x of v.faults || []) { const m = /^L\d+/.exec(x.where || ''), ln = m && lines.find(l => l.id === m[0]);
       rows.push({ gate: g, id: x.id, lvl: x.lvl === 'FAIL' || v.state === 'FAIL' ? 'FAIL' : 'WARN', where: x.where || '', msg: x.msg || x.text || JSON.stringify(x),
-        frame: Number.isFinite(x.frame) ? x.frame : ln ? Math.round(ln.t0 * FPS) : null }); }
+        frame: Number.isFinite(x.frame) ? x.frame : Number.isFinite(x.f) ? x.f : ln ? Math.round(ln.t0 * FPS) : null }); }
     if (v.state === 'UNMEASURED') rows.push({ gate: g, lvl: 'WARN', where: '', msg: 'not measured here (needs a render)', frame: null });
   }
   const out = { t: Date.now(), tag, rows, green: !rows.some(r => r.lvl === 'FAIL') };
