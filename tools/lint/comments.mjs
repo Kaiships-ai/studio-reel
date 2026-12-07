@@ -103,7 +103,6 @@ function addedLines(root, base) {
 
 const idOf = keep => crypto.createHash('sha256').update(JSON.stringify(keep.map(c => [c.file, c.text]).sort())).digest('hex').slice(0, 16);
 
-// Every committed report under REPORTS, by id: a line is judged once, whatever else main has since moved.
 function reports(root) {
   const out = new Map(), problems = [];
   for (const name of git(root, 'ls-tree', '--name-only', 'HEAD', `${REPORTS}/`).split('\n').filter(f => f.endsWith('.json'))) {
