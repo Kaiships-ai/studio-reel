@@ -12,7 +12,7 @@ function lastJob() {
   return jobs.sort((a, b) => b.ended - a.ended)[0] || null;
 }
 try {
-  const dir = tmpProfile(), ctx = await launch(dir), p = await ready(ctx, srv.port); await pausePlay(p); await unlockMake(p);   // the Make button is locked until Check ran green
+  const dir = tmpProfile(), ctx = await launch(dir), p = await ready(ctx, srv.port); await pausePlay(p); await unlockMake(p);
   const btn = await p.evaluate(() => { const b = document.querySelector('[data-a="make"]'); return b ? { text: b.textContent.trim(), disabled: b.disabled } : null; });
   await p.click('[data-a="make"]'); await p.waitForSelector('.modal .dlg', { timeout: 5000 }); await p.screenshot({ path: path.join(out, '1-make-dialog.png') });
   const dlg = await p.evaluate(() => ({ title: document.querySelector('.modal .dlg h3')?.textContent, go: !!document.querySelector('.modal [data-a="go"]'), close: !!document.querySelector('.modal [data-a="closedlg"]'), text: document.querySelector('.modal .dlg')?.innerText.replace(/\s+/g, ' ').slice(0, 300) }));
@@ -25,7 +25,6 @@ try {
   } else { await p.click('.modal [data-a="closedlg"]'); await p.waitForTimeout(300); const closed = await p.evaluate(() => !document.querySelector('.modal .dlg')); dlg.closes = closed; await p.screenshot({ path: path.join(out, '2-dialog-closed.png') });
     job = lastJob(); wall = job?.wall_s ?? null; note = job ? `read job ${job.id} (${job.root}), wall ${job.wall_s} s` : 'no finished job found'; }
   await ctx.close(); fs.rmSync(dir, { recursive: true, force: true });
-  // a real render passes only as 'done' with its mp4 on this Mac (a failed one ends fast, inside the wall budget); the smoke reads only finished jobs
   const rendered = real ? job?.state === 'done' && !!job.mp4 && fs.existsSync(job.mp4) : !!job;
   const measured = { dialog_ok: btn && dlg.title && dlg.go && dlg.close && (real || dlg.closes) ? 1 : 0, render_done: rendered ? 1 : 0, render_720p_wall_s: rendered ? wall : null, mode: real ? 'real' : 'smoke (last job)' };
   fs.writeFileSync(path.join(out, 'runs.json'), JSON.stringify({ measured, button: btn, dialog: dlg, job, note }, null, 1));
