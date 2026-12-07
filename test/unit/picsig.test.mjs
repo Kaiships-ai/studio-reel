@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { picKey, roughKey, momentFrame } from '../../styles/stick-man/engine/picsig.js';
+import { picKey, roughKey, momentFrame, restamp } from '../../styles/stick-man/engine/picsig.js';
 
 const film = () => ({ acts: [{ frames: [0, 99], fps: 30, camera: { direct: [{ why: 'a' }] }, place: { id: 'bar' } }, { frames: [100, 199], camera: {}, place: { id: 'street' } }] });
 
@@ -35,4 +35,14 @@ test('a rough picture has its own key, still shaped <sig>-<frame>, never equal t
   const k = picKey(film(), 40);
   assert.notEqual(roughKey(k), k);
   assert.match(roughKey(k), /^[0-9a-z]{3,16}-40$/);
+});
+
+test('an edit of one act restamps only the pictures whose frames it decides, and keeps the others untouched', () => {
+  const fj = film(), pics = [{ f: 0 }, { f: 60 }, { f: 150 }, { f: 195 }].map(p => ({ ...p, key: picKey(fj, p.f), on: true, exact: true }));
+  assert.equal(restamp(fj, pics).length, 0);
+  fj.acts[1].light = { sun: 'night' };
+  const stale = restamp(fj, pics);
+  assert.deepEqual(stale.map(p => p.f), [150, 195]);
+  assert.ok(stale.every(p => !p.on && !p.exact && p.key === picKey(fj, p.f)));
+  assert.ok(pics.filter(p => !stale.includes(p)).every(p => p.on && p.exact));
 });

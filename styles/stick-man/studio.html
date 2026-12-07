@@ -218,7 +218,7 @@ svg{display:block}
 // Every visible string comes from locales/<lang>.json through t() (?lang=<code>, default en); film data (titles, words) stays raw.
 import { boot } from './engine/play.js';
 import { frameCacheKey, openFrameCache, dropSig } from './engine/framecache.js';
-import { picKey, roughKey, momentFrame } from './engine/picsig.js';
+import { picKey, roughKey, momentFrame, restamp } from './engine/picsig.js';
 import { createLive } from './studio/live.js';
 import { paneWords, paneSound, wordOf } from './studio/words.js';
 import { chunkWords } from './engine/captions.js';
@@ -262,8 +262,10 @@ const MOM = SB.map((s, i) => { const f0 = s.f0, f1 = i + 1 < SB.length ? SB[i + 
 // the engine exists: whatever the server has is in the cards at once (the engine draws the missing ones, drawPics below)
 const PICS = [{ f: 0, poster: true }, ...MOM.map((m, i) => ({ f: momentFrame(m.f0, m.f1), m: i }))].map(p => ({ ...p, key: picKey(FJ, p.f), on: false, exact: false }));
 const picUrl = key => `/api/pic?film=${encodeURIComponent(FILM)}&key=${key}`;
-const setThumb = (i, url) => { MOM[i].thumb = url;
-  const sk = document.querySelector(`.mc[data-m="${i}"] .skel`); if (sk) sk.outerHTML = `<img src="${url}" alt="">`;
+const setThumb = (i, url) => { const old = MOM[i].thumb; MOM[i].thumb = url;
+  const im = document.querySelector(`.mc[data-m="${i}"] img`), sk = document.querySelector(`.mc[data-m="${i}"] .skel`);
+  if (im) im.src = url; else if (sk) sk.outerHTML = `<img src="${url}" alt="">`;
+  if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 2000);
   const mo = document.querySelector(`.mo[data-m="${i}"]`); if (mo) { mo.style.background = ''; mo.style.backgroundImage = `url(${url})`; } };
 const thumbsOpen = Promise.all(PICS.map(async p => { try {
   if (p.poster) { p.on = window.__poster?.from === 'server'; return; }
@@ -790,7 +792,7 @@ const jpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
 async function drawPics() {
   if (drawPics.busy) { drawPics.again = true; return; } drawPics.busy = true;
   try { do { drawPics.again = false;
-    const a0 = actAt(fNow()), todo = PICS.filter(p => !p.exact && (!p.on || p.rough)).sort((x, y) => (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
+    const a0 = actAt(fNow()), m0 = MOM.findLastIndex(m => m.f0 <= fNow()), todo = PICS.filter(p => !p.exact && (!p.on || p.rough)).sort((x, y) => (x.m === m0 ? 0 : 1) - (y.m === m0 ? 0 : 1) || (actAt(x.f) === a0 ? 0 : 1) - (actAt(y.f) === a0 ? 0 : 1) || x.f - y.f);
     for (const p of todo) {
       while (S.dragging || reel.busy()) await sleep(300);
       await nextFrame();
@@ -810,8 +812,7 @@ async function drawPics() {
   } while (drawPics.again); } finally { drawPics.busy = false; }
 }
 // a camera, place, light or people edit changes the keys of the frames near it: those pictures are drawn again (the new key, a new file)
-const picsAgain = () => { clearTimeout(picsAgain.t); picsAgain.t = setTimeout(() => { let n = 0;
-  for (const p of PICS) { const k = picKey(FJ, p.f); if (k !== p.key) { p.key = k; p.on = p.exact = p.rough = false; n++; } }
-  if (n) drawPics(); }, 400); };
+const picsAgain = () => { clearTimeout(picsAgain.t); picsAgain.t = setTimeout(() => {
+  if (restamp(FJ, PICS).length) drawPics(); }, 400); };
 </script>
 </body></html>
