@@ -1,12 +1,8 @@
 #!/usr/bin/env node
 // Where subagent time goes in one project's Claude transcripts.
-//   node tools/run/agenttime.mjs [--project studio-reel] [--since 2026-12-03] [--until 2026-12-07] [--by kind|playbook|model] [--root <projects dir>] [--json out.json]
 // --by groups the agents; per group: n, median minutes, sum hours, pushes, ciwait calls, sleep-poll loops.
 // Playbook of an agent = the `Playbook: <name>` line in its first user message, else the last playbooks/<name>.md its parent
 // session mentions before the Agent call whose tool_result carries `agentId: <id>`, else (none).
-// Prints per-agent medians by kind (code only / push+CI / sleep-poll), wall split (model vs waiting on Bash),
-// the sleep-poll loops, subagent pushes and ciwait calls, and the model mix. Targets from the 06/12 rules audit:
-// builder median <= 10 min, 0 sleep-poll loops, 0 subagent pushes.
 import fs from 'node:fs'; import path from 'node:path'; import readline from 'node:readline'; import { parseArgs } from 'node:util';
 
 const { values: o } = parseArgs({ options: { project: { type: 'string', default: 'studio-reel' }, since: { type: 'string' }, until: { type: 'string' }, json: { type: 'string' }, by: { type: 'string', default: 'kind' }, root: { type: 'string' } } });
@@ -19,7 +15,7 @@ for (const d of fs.readdirSync(root)) if (d.includes(o.project)) walk(path.join(
 
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => typeof x === 'string' ? x : x.text ?? (typeof x.content === 'string' ? x.content : textOf(x.content))).join('\n') : '';
 const parentCache = new Map();
-const parentMap = async file => { // agentId -> playbook name, from the session transcript that spawned the agents
+const parentMap = async file => {
   if (parentCache.has(file)) return parentCache.get(file); const map = {}; parentCache.set(file, map);
   if (!fs.existsSync(file)) return map; let last = null; const at = {};
   for await (const line of readline.createInterface({ input: fs.createReadStream(file) })) {

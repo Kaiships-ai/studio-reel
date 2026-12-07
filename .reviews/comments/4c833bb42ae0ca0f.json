@@ -1,0 +1,28 @@
+{
+  "comments": "4c833bb42ae0ca0f",
+  "by": "pstack:comment-sicko",
+  "session": "comment-sicko-4c833bb42ae0ca0f-agenttime",
+  "findings": [],
+  "keep": [
+    {
+      "file": "tools/run/agenttime.mjs",
+      "text": "Where subagent time goes in one project's Claude transcripts.",
+      "why": "Module purpose: no single symbol states what this tool reports."
+    },
+    {
+      "file": "tools/run/agenttime.mjs",
+      "text": "--by groups the agents; per group: n, median minutes, sum hours, pushes, ciwait calls, sleep-poll loops.",
+      "why": "Contract of the --by option and the columns it prints."
+    },
+    {
+      "file": "tools/run/agenttime.mjs",
+      "text": "Playbook of an agent = the `Playbook: <name>` line in its first user message, else the last playbooks/<name>.md its parent",
+      "why": "Attribution rule over external transcript format; not expressed in types."
+    },
+    {
+      "file": "tools/run/agenttime.mjs",
+      "text": "session mentions before the Agent call whose tool_result carries `agentId: <id>`, else (none).",
+      "why": "Continuation of the playbook attribution rule over the Claude transcript format."
+    }
+  ]
+}

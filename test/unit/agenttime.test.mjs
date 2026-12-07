@@ -1,5 +1,3 @@
-// tools/run/agenttime.mjs groups subagent time by kind, playbook or model: a tagged agent, an agent attributed through its
-// parent session's playbook path, and an untagged one that pushes and sleep-polls.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
