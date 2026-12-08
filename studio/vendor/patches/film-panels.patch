@@ -51,48 +51,71 @@ diff --color -ruN a/src/App.tsx b/src/App.tsx
                    renderClipContent={renderClipContent}
                    handleTimelineElementDelete={timelineEditing.handleTimelineElementDelete}
 diff --color -ruN a/src/components/dock/dockLayout.ts b/src/components/dock/dockLayout.ts
---- a/src/components/dock/dockLayout.ts	2026-12-08 05:57:07
-+++ b/src/components/dock/dockLayout.ts	2026-12-08 05:57:07
+--- a/src/components/dock/dockLayout.ts
++++ b/src/components/dock/dockLayout.ts
 @@ -1,4 +1,5 @@
  import type { Direction, DockviewApi } from "dockview-react";
 +import { panels as filmPanels } from "../../extraPanels/filmPanels";
  import { DOCK_PANEL_COMPONENT } from "./dockLayoutSchema";
  import { PANEL_DEFINITIONS, PANEL_IDS, isPanelId, type PanelId } from "./panelRegistry";
  
-@@ -84,6 +85,22 @@
+@@ -84,6 +85,40 @@
    });
  }
  
-+/** Our film tabs get a column of their own (eleven tabs in one group clip): `zone: "left"` beside HF's left group, else right of the inspector. */
-+function addFilmColumn(
++/** Our film tabs go in groups of at most five (ten tabs in one group clip their labels). Tabs the prototype keeps together stay together: editing tabs, then the finishing tabs. */
++/** Six tab labels (Gate-sized to Feedback-sized) fit in this width without dockview's overflow menu. */
++const FILM_MIN_W = 340;
++const FILM_GROUP: Record<string, string> = { sound: "finish", check: "finish", make: "finish", history: "finish", feedback: "finish" };
++
++/** `zone: "left"` groups sit beside HF's left group, the rest right of the inspector; the first group is one column and each later group stacks under it, so a tab strip never shares its width. Returns the first tab of each group. */
++function addFilmColumns(
 +  api: DockviewApi,
 +  panels: readonly PanelId[],
 +  besideId: PanelId | undefined,
 +  zone: "left" | "right",
 +) {
-+  const ids = filmPanels.filter((p) => (p.zone ?? "right") === zone).map((p) => p.id as PanelId).filter((id) => panels.includes(id));
-+  const [first, ...rest] = ids;
-+  if (!first) return undefined;
-+  addRegisteredPanel(api, first, { referencePanel: besideId ?? "preview", direction: zone === "left" && !besideId ? "left" : "right" });
-+  for (const id of rest) addRegisteredPanel(api, id, { referencePanel: first, direction: "within" });
-+  api.getPanel(first)?.api.setActive();
-+  return first;
++  const groups = new Map<string, PanelId[]>();
++  for (const p of filmPanels) {
++    if ((p.zone ?? "right") !== zone || !panels.includes(p.id as PanelId)) continue;
++    const key = FILM_GROUP[p.id] ?? "edit";
++    groups.set(key, [...(groups.get(key) ?? []), p.id as PanelId]);
++  }
++  const firsts: PanelId[] = [];
++  let beside = besideId;
++  for (const [first, ...rest] of groups.values()) {
++    const stacked = firsts.length > 0;
++    addRegisteredPanel(api, first, {
++      referencePanel: beside ?? "preview",
++      direction: stacked ? "below" : zone === "left" && !beside ? "left" : "right",
++    });
++    for (const id of rest) addRegisteredPanel(api, id, { referencePanel: first, direction: "within" });
++    api.getPanel(first)?.api.setActive();
++    if (!stacked) beside = first;
++    firsts.push(first);
++  }
++  return firsts;
 +}
 +
  function addSideColumn(
    api: DockviewApi,
    ids: readonly PanelId[],
-@@ -111,8 +128,12 @@
+@@ -111,8 +146,17 @@
    addRegisteredPanel(api, "timeline", { referencePanel: "preview", direction: "below" });
    const left = addSideColumn(api, DEFAULT_LEFT, panels, "left");
    const right = addSideColumn(api, DEFAULT_RIGHT, panels, "right");
-+  const filmLeft = addFilmColumn(api, panels, left, "left");
-+  const film = addFilmColumn(api, panels, right, "right");
++  const filmLeft = addFilmColumns(api, panels, left, "left");
++  const film = addFilmColumns(api, panels, right, "right");
    applySideMinimums(api, viewportWidth);
    if (left) api.getPanel(left)?.group.api.setSize({ width: widths.left });
    if (right) api.getPanel(right)?.group.api.setSize({ width: widths.right });
-+  if (filmLeft) api.getPanel(filmLeft)?.group.api.setSize({ width: widths.left });
-+  if (film) api.getPanel(film)?.group.api.setSize({ width: widths.right });
++  for (const [ids, base] of [[filmLeft, widths.left], [film, widths.right]] as const) {
++    for (const id of ids) {
++      const group = api.getPanel(id)?.group;
++      group?.api.setConstraints({ minimumWidth: FILM_MIN_W });
++      group?.api.setSize({ width: Math.max(base, FILM_MIN_W) });
++    }
++  }
    api.getPanel("timeline")?.group.api.setSize({ height: DEFAULT_TIMELINE_H });
  }
 diff --color -ruN a/src/components/dock/panelRegistry.ts b/src/components/dock/panelRegistry.ts
@@ -170,9 +193,9 @@ diff --color -ruN a/src/extraPanels/filmPanels.ts b/src/extraPanels/filmPanels.t
 +
 +export const panels: readonly FilmPanel[] = await load();
 diff --color -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
---- a/src/extraPanels/host.tsx	1970-01-01 08:00:00
-+++ b/src/extraPanels/host.tsx	2026-12-08 05:57:07
-@@ -0,0 +1,64 @@
+--- a/src/extraPanels/host.tsx
++++ b/src/extraPanels/host.tsx
+@@ -0,0 +1,77 @@
 +// Our film panels in HF's dock. Panels are loaded at runtime (filmPanels.ts); this file is the only seam.
 +import { useEffect, useMemo, useRef, type ReactNode } from "react";
 +import { Dock } from "../components/dock/Dock";
@@ -226,7 +249,20 @@ diff --color -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
 +  return <div ref={el} className="h-full w-full overflow-auto" />;
 +}
 +
++/** body[data-state]: "loading" from the first paint (studio-index.html) until film.json is readable, then "editing". The make panel owns its own data-state (rendering, done, error). */
++function useBodyState(host: ReturnType<typeof useFilmHost>) {
++  useEffect(() => {
++    let live = true;
++    host.readFile("film.json").then(
++      () => live && (document.body.dataset.state = "editing"),
++      () => live && (document.body.dataset.state = "error"),
++    );
++    return () => void (live = false);
++  }, [host, host.projectId]);
++}
++
 +export function ExtraPanels({ host }: { host: ReturnType<typeof useFilmHost> }): ReactNode {
++  useBodyState(host);
 +  return (
 +    <>
 +      {filmPanels.map((def) => (
@@ -387,3 +423,76 @@ diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.t
 +  preview: previewWindow,
 +  onPointer,
 +};
+diff --color -ruN a/src/player/store/timelineElement.ts b/src/player/store/timelineElement.ts
+--- a/src/player/store/timelineElement.ts
++++ b/src/player/store/timelineElement.ts
+@@ -10,7 +10,16 @@
+ import type { ClipManifestClip } from "../lib/playbackTypes";
+ import { roundToCenti } from "../../utils/rounding";
+ 
++/** Our film chips carry data-lane / data-id / data-sound; the timeline clip copies them so journeys and panels can find a chip. */
++export interface FilmChipAttrs { lane: string; id: string; sound?: string }
++export function readFilmChipAttrs(el: Element | null | undefined): FilmChipAttrs | undefined {
++  const lane = el?.getAttribute("data-lane"), id = el?.getAttribute("data-id");
++  if (!lane || !id) return undefined;
++  return { lane, id, sound: el?.getAttribute("data-sound") || undefined };
++}
++
+ export interface TimelineElement {
++  filmChip?: FilmChipAttrs;
+   id: string;
+   label?: string;
+   transitionLabel?: string;
+diff --color -ruN a/src/player/lib/timelineDOM.ts b/src/player/lib/timelineDOM.ts
+--- a/src/player/lib/timelineDOM.ts
++++ b/src/player/lib/timelineDOM.ts
+@@ -9,6 +9,7 @@
+  */
+ 
+ import type { TimelineElement } from "../store/playerStore";
++import { readFilmChipAttrs } from "../store/timelineElement";
+ import type { ClipManifestClip, IframeWindow, TimelineLike } from "./playbackTypes";
+ import { withSelectorIndexPass } from "../../utils/sourceScopedSelectorIndex";
+ import { resolveCssStackingContextId } from "@hyperframes/core/runtime/stacking-context";
+@@ -142,6 +143,7 @@
+     sourceFile,
+     playbackStart: clip.playbackStart,
+     playbackRate: clip.playbackRate,
++    filmChip: readFilmChipAttrs(hostEl),
+   };
+ 
+   if (hostEl) {
+@@ -327,6 +329,7 @@
+       sourceFile,
+       stackingContextId: resolveCssStackingContextId(el),
+       zIndex: readTimelineElementZIndex(el),
++      filmChip: readFilmChipAttrs(el),
+     };
+ 
+     const mediaEl = resolveMediaElement(el);
+diff --color -ruN a/src/player/components/TimelineClip.tsx b/src/player/components/TimelineClip.tsx
+--- a/src/player/components/TimelineClip.tsx
++++ b/src/player/components/TimelineClip.tsx
+@@ -149,6 +149,9 @@
+       type="button"
+       data-clip={isGestureActor ? undefined : "true"}
+       data-el-id={isGestureActor ? undefined : (el.key ?? el.id)}
++      data-lane={el.filmChip?.lane}
++      data-id={el.filmChip?.id}
++      data-sound={el.filmChip?.sound}
+       data-timeline-focus-id={isGestureActor ? undefined : timelineClipFocusId(el.key ?? el.id)}
+       data-clip-start={el.start}
+       data-clip-end={el.start + el.duration}
+diff --color -ruN a/src/hooks/usePreviewPersistence.ts b/src/hooks/usePreviewPersistence.ts
+--- a/src/hooks/usePreviewPersistence.ts
++++ b/src/hooks/usePreviewPersistence.ts
+@@ -229,6 +229,9 @@
+ 
+   const syncHistoryPreviewAfterApply = useCallback(
+     async (restore: HistoryPreviewRestore) => {
++      // film.json alone: the film server's live path redraws the frame in place (host onFilesRestored tells the panels); a reload would drop the drawn state.
++      const restored = restore.paths ?? Object.keys(restore.files ?? {});
++      if (restored.length > 0 && restored.every((p) => p === "film.json")) return;
+       // Prefer an in-place soft reload for a soft-reloadable restore (the change
+       // is confined to the active comp's element attributes / inline-style and/or
+       // its GSAP script) — a full iframe remount blanks the frame black and
