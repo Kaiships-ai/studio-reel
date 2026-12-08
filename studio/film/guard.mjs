@@ -1,7 +1,5 @@
 import { posix } from 'node:path';
 
-// A film.json write must be a film: JSON with at least one act. HF's files route writes any bytes, so a client that PUTs its own
-// GET answer ({"content": "<the film as a string>"}) would replace the film with that wrapper.
 export function filmWriteProblem(text) {
   let film;
   try { film = JSON.parse(text); } catch (e) { return `film.json must be JSON (${e.message})`; }
@@ -12,7 +10,6 @@ export function filmWriteProblem(text) {
   return null;
 }
 
-// The film file a write to HF's files route names (/api/projects/<id>/files/<path>), or null for any other request.
 export function writesFilm(method, pathname) {
   if (method !== 'PUT' && method !== 'POST') return false;
   let path;
