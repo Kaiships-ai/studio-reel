@@ -136,22 +136,22 @@ export function castFigure(name, c, X, group) {
 }
 
 const setKey = R => JSON.stringify([R.setModule, R.setOpts ?? null, R.use ?? null, R.backdrop ?? null]);
-async function buildAct(R, X, kept = null) {
+async function buildAct(R, X, kept = null, place = null) {
   const { stage, words, fps, F0, F1, width, height } = X;
   // act.setModule: the set module by URL (styles/stick-man/kit/sets/<name>.js)
   if (!R.setModule) throw new Error(`act ${R.set || ''} has no setModule (SETS.md)`);
   const SET = await import(R.setModule);
   // the set's meshes and lights go into this act's group (shown only while the act is on screen)
   const group = new THREE.Group(), bg0 = stage.scene.background;
-  let built, kids, setBackground, drawn = 0, rest0;
-  if (kept) { ({ built, kids, setBackground, drawn, rest0 } = kept); for (let i = 0; i < drawn; i++) Math.random(); }
+  let built, kids, setBackground, rest0;
+  if (kept) { ({ built, kids, setBackground, rest0 } = kept); }
   else {
-    const before = new Set(stage.scene.children), random = Math.random;
-    Math.random = () => (drawn++, random());
-    try {
+    const before = new Set(stage.scene.children);
+    const make = async () => {
       built = await SET.build(stage, { use: R.use || [], ...(R.setOpts || {}) });
       if (R.backdrop) await (await import('#kit/sets/backdrop.js')).backdrop(stage, R.backdrop.rows, { tint: R.backdrop.tint });
-    } finally { Math.random = random; }
+    };
+    await (place ? withRandom(place.fork('set'), make) : make());
     for (const c of [...stage.scene.children]) if (!before.has(c)) group.add(c);
     kids = [...group.children]; setBackground = stage.scene.background; stage.scene.background = bg0;
     rest0 = new Map(); for (const k of kids) k.traverse(o => rest0.set(o, [o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.visible]));
@@ -159,7 +159,7 @@ async function buildAct(R, X, kept = null) {
   const setRoot = { traverse: f => kids.forEach(c => c.traverse(f)) };
   let background = setBackground; stage.scene.add(group); group.visible = false;
   const adopt = () => { for (const [o, [p, q, sc, v]] of rest0) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(sc); o.visible = v; } for (const c of kids) group.add(c); };
-  const setPart = { key: setKey(R), built, kids, setBackground, drawn, rest0 };
+  const setPart = { key: setKey(R), built, kids, setBackground, rest0 };
   // act haze: { color (sRGB), near, far } m: distance fog toward the sky colour (aerial perspective), shown with the act
   const fog = R.haze ? new THREE.Fog(lin(...R.haze.color), R.haze.near ?? 12, R.haze.far ?? 160) : null;
   const props = built.props;
@@ -1032,7 +1032,8 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   const acts = defs.map(() => null), building = [];
   let chain = Promise.resolve();
   const construct = async (k, kept) => {
-    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X, kept)) : buildAct(defs[k], X, kept)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); return A; };
+    const r = preview ? filmRng(film).fork(`place-${k}`) : null;
+    const A = await (r ? withRandom(r, () => buildAct(defs[k], X, kept, r)) : buildAct(defs[k], X, kept)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); return A; };
   const place = (k, A) => { acts[k] = A; for (const B of acts) if (B && B !== A) B.placed(); return A; };
   const build = k => building[k] ||= (chain = chain.then(async () => place(k, await construct(k))));
   const disposeGpu = group => group.traverse(o => { if (o.isLight) { o.shadow?.map?.dispose(); o.dispose?.(); } o.userData?.env?.userData.rt?.dispose(); });
