@@ -1,0 +1,50 @@
+export declare const RUNTIME_PROTOCOL_VERSION: 1;
+export declare const RUNTIME_FILLER = "hf-runtime-filler";
+export declare const RUNTIME_MEDIA_LOAD_FAILED = "runtime_media_load_failed";
+export declare const RUNTIME_PROTOCOL_CAPABILITIES: readonly ["seconds-time", "rational-fps", "seek-keep-playing", "composition-manifest-v1", "runtime-data", "play-range", "announce-timeline"];
+export type RuntimeProtocolFps = {
+    numerator: number;
+    denominator: number;
+};
+export type RuntimeProtocolV1 = {
+    protocolVersion: typeof RUNTIME_PROTOCOL_VERSION;
+    capabilities: readonly string[];
+    fps: RuntimeProtocolFps;
+};
+export type RuntimeProtocolInspection = {
+    status: "legacy";
+    fps: number;
+} | {
+    status: "supported";
+    fps: number;
+    metadata: RuntimeProtocolV1;
+} | {
+    status: "unsupported";
+    code: "unsupported_protocol_version" | "invalid_protocol_metadata";
+    receivedVersion: unknown;
+};
+export declare function runtimeProtocolFpsFromNumber(value: number): RuntimeProtocolFps;
+export declare function playRangeHoldTime(start: number, end: number, fps: number): number;
+export declare function runtimeProtocolFpsToNumber(value: unknown): number | null;
+export declare function runtimeProtocolMetadata(fps: number): RuntimeProtocolV1;
+export declare function frameDisplayScale(frame: HTMLElement): number | null;
+export declare const MAX_MESSAGE_LIST = 1000;
+export type MessageListRefusal = {
+    reason: "length" | "hole";
+    length: number;
+};
+export declare function refuseMessageList(value: unknown[], max?: number): MessageListRefusal | null;
+export declare function isMessageList(value: unknown, max?: number): value is unknown[];
+export declare function inspectRuntimeProtocol(value: unknown, legacyFps?: number): RuntimeProtocolInspection;
+declare const STAGES: readonly ["fetch", "decode", "element"];
+export type MediaLoadStage = (typeof STAGES)[number];
+export interface MediaLoadFailure {
+    elementId: string | null;
+    kind: string;
+    stage: MediaLoadStage;
+    code: number | null;
+    bytes: number | null;
+    extension: string | null;
+}
+export declare function parseMediaLoadFailure(value: unknown): MediaLoadFailure | null;
+export {};

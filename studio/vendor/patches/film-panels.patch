@@ -1,0 +1,525 @@
+diff --color -ruN a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx	2026-12-08 05:57:06
++++ b/src/App.tsx	2026-12-08 05:57:07
+@@ -62,6 +62,7 @@
+ import { readStudioUrlStateFromWindow, resolveMasterCompositionPath } from "./utils/studioUrlState";
+ import { useActiveComposition } from "./hooks/useActiveComposition";
+ import { requestPreviewReload } from "./player/previewReloading";
++import { ExtraPanels, emitHistoryApplied, useFilmHost } from "./extraPanels/host";
+ const getTimelineSelectionSet = () => usePlayerStore.getState().selectedElementIds;
+ 
+ export interface StudioAppProps {
+@@ -271,6 +272,7 @@
+     onResetKeyframes: () => resetKeyframesRef.current(),
+     onDeleteSelectedKeyframes: () => deleteSelectedKeyframesRef.current(),
+     onAfterUndoRedo: (restore) => {
++      emitHistoryApplied(restore);
+       invalidateGsapCacheRef.current();
+       timelineEditing.restoreLiveLanes(restore);
+     },
+@@ -500,6 +502,23 @@
+     },
+     projectId,
+   );
++  const filmHost = useFilmHost({
++    projectId,
++    readFile: fileManager.readProjectFile,
++    writeFile: fileManager.writeProjectFile,
++    recordEdit: editHistory.recordEdit,
++    reloadPreview,
++    showToast,
++  });
++  const allPanels = useMemo(
++    () => (
++      <>
++        {panels}
++        <ExtraPanels host={filmHost} />
++      </>
++    ),
++    [panels, filmHost],
++  );
+   if (resolving || waitingForServer || !projectId)
+     return <StudioSplash waiting={waitingForServer} />;
+   return (
+@@ -540,7 +559,7 @@
+                 <EditorShell
+                   readOnlyPreview={readOnlyPreview}
+                   readOnlyPreviewReason={readOnlyPreviewReason}
+-                  panels={panels}
++                  panels={allPanels}
+                   timelineToolbar={timelineToolbar}
+                   renderClipContent={renderClipContent}
+                   handleTimelineElementDelete={timelineEditing.handleTimelineElementDelete}
+diff --color -ruN a/src/components/dock/dockLayout.ts b/src/components/dock/dockLayout.ts
+--- a/src/components/dock/dockLayout.ts
++++ b/src/components/dock/dockLayout.ts
+@@ -1,4 +1,5 @@
+ import type { Direction, DockviewApi } from "dockview-react";
++import { panels as filmPanels } from "../../extraPanels/filmPanels";
+ import { DOCK_PANEL_COMPONENT } from "./dockLayoutSchema";
+ import { PANEL_DEFINITIONS, PANEL_IDS, isPanelId, type PanelId } from "./panelRegistry";
+ 
+@@ -84,6 +85,40 @@
+   });
+ }
+ 
++/** Our film tabs go in groups of at most five (ten tabs in one group clip their labels). Tabs the prototype keeps together stay together: editing tabs, then the finishing tabs. */
++/** Six tab labels (Gate-sized to Feedback-sized) fit in this width without dockview's overflow menu. */
++const FILM_MIN_W = 340;
++const FILM_GROUP: Record<string, string> = { sound: "finish", check: "finish", make: "finish", history: "finish", feedback: "finish" };
++
++/** `zone: "left"` groups sit beside HF's left group, the rest right of the inspector; the first group is one column and each later group stacks under it, so a tab strip never shares its width. Returns the first tab of each group. */
++function addFilmColumns(
++  api: DockviewApi,
++  panels: readonly PanelId[],
++  besideId: PanelId | undefined,
++  zone: "left" | "right",
++) {
++  const groups = new Map<string, PanelId[]>();
++  for (const p of filmPanels) {
++    if ((p.zone ?? "right") !== zone || !panels.includes(p.id as PanelId)) continue;
++    const key = FILM_GROUP[p.id] ?? "edit";
++    groups.set(key, [...(groups.get(key) ?? []), p.id as PanelId]);
++  }
++  const firsts: PanelId[] = [];
++  let beside = besideId;
++  for (const [first, ...rest] of groups.values()) {
++    const stacked = firsts.length > 0;
++    addRegisteredPanel(api, first, {
++      referencePanel: beside ?? "preview",
++      direction: stacked ? "below" : zone === "left" && !beside ? "left" : "right",
++    });
++    for (const id of rest) addRegisteredPanel(api, id, { referencePanel: first, direction: "within" });
++    api.getPanel(first)?.api.setActive();
++    if (!stacked) beside = first;
++    firsts.push(first);
++  }
++  return firsts;
++}
++
+ function addSideColumn(
+   api: DockviewApi,
+   ids: readonly PanelId[],
+@@ -111,8 +146,17 @@
+   addRegisteredPanel(api, "timeline", { referencePanel: "preview", direction: "below" });
+   const left = addSideColumn(api, DEFAULT_LEFT, panels, "left");
+   const right = addSideColumn(api, DEFAULT_RIGHT, panels, "right");
++  const filmLeft = addFilmColumns(api, panels, left, "left");
++  const film = addFilmColumns(api, panels, right, "right");
+   applySideMinimums(api, viewportWidth);
+   if (left) api.getPanel(left)?.group.api.setSize({ width: widths.left });
+   if (right) api.getPanel(right)?.group.api.setSize({ width: widths.right });
++  for (const [ids, base] of [[filmLeft, widths.left], [film, widths.right]] as const) {
++    for (const id of ids) {
++      const group = api.getPanel(id)?.group;
++      group?.api.setConstraints({ minimumWidth: FILM_MIN_W });
++      group?.api.setSize({ width: Math.max(base, FILM_MIN_W) });
++    }
++  }
+   api.getPanel("timeline")?.group.api.setSize({ height: DEFAULT_TIMELINE_H });
+ }
+diff --color -ruN a/src/components/dock/panelRegistry.ts b/src/components/dock/panelRegistry.ts
+--- a/src/components/dock/panelRegistry.ts	2026-12-08 05:57:07
++++ b/src/components/dock/panelRegistry.ts	2026-12-08 05:57:07
+@@ -1,6 +1,7 @@
+ import type { Direction } from "dockview-react";
++import { panels as filmPanels } from "../../extraPanels/filmPanels";
+ 
+-export const PANEL_IDS = [
++const BASE_PANEL_IDS = [
+   "preview",
+   "timeline",
+   "compositions",
+@@ -14,6 +15,10 @@
+   "slideshow",
+   "motionBlur",
+ ] as const;
++export const PANEL_IDS = [
++  ...BASE_PANEL_IDS,
++  ...filmPanels.map((p) => p.id),
++] as unknown as typeof BASE_PANEL_IDS;
+ 
+ export type PanelId = (typeof PANEL_IDS)[number];
+ export type PanelZone = "left" | "center" | "right";
+@@ -27,7 +32,7 @@
+   keepMounted?: true;
+ }
+ 
+-export const PANEL_DEFINITIONS = {
++const BASE_DEFINITIONS = {
+   preview: {
+     title: "Preview",
+     zone: "center",
+@@ -62,7 +67,13 @@
+     zone: "right",
+     reopen: { near: "design", direction: "within" },
+   },
+-} as const satisfies Record<PanelId, PanelDefinition>;
++} as const satisfies Record<(typeof BASE_PANEL_IDS)[number], PanelDefinition>;
++export const PANEL_DEFINITIONS = {
++  ...BASE_DEFINITIONS,
++  ...Object.fromEntries(
++    filmPanels.map((p) => [p.id, { title: p.title, zone: p.zone ?? "right", reopen: { near: "design", direction: "within" } }]),
++  ),
++} as typeof BASE_DEFINITIONS;
+ 
+ export function isPanelId(value: unknown): value is PanelId {
+   return typeof value === "string" && (PANEL_IDS as readonly string[]).includes(value);
+diff --color -ruN a/src/extraPanels/filmPanels.ts b/src/extraPanels/filmPanels.ts
+--- a/src/extraPanels/filmPanels.ts	1970-01-01 08:00:00
++++ b/src/extraPanels/filmPanels.ts	2026-12-08 05:57:07
+@@ -0,0 +1,23 @@
++// Our film panels, loaded at RUNTIME from the film server (studio/film/panels/index.js): a panel edit needs no rebuild.
++// Top-level await: the dock's panel ids must be known before the registry module finishes loading.
++export interface FilmPanel {
++  id: string;
++  title: string;
++  zone?: "left" | "right";
++  mount: (el: HTMLElement, host: unknown) => void | (() => void);
++}
++
++// A variable, not a literal: the bundler must leave this URL alone (the film server serves it).
++const PANELS_URL = "/film/panels/index.js";
++
++async function load(): Promise<FilmPanel[]> {
++  try {
++    const mod = await import(/* @vite-ignore */ PANELS_URL);
++    return Array.isArray(mod.panels) ? mod.panels : [];
++  } catch (error) {
++    console.error("film panels failed to load", error);
++    return [];
++  }
++}
++
++export const panels: readonly FilmPanel[] = await load();
+diff --color -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
+--- a/src/extraPanels/host.tsx
++++ b/src/extraPanels/host.tsx
+@@ -0,0 +1,77 @@
++// Our film panels in HF's dock. Panels are loaded at runtime (filmPanels.ts); this file is the only seam.
++import { useEffect, useMemo, useRef, type ReactNode } from "react";
++import { Dock } from "../components/dock/Dock";
++import { saveProjectFilesWithHistory, type RecordEditInput } from "../utils/studioFileHistory";
++import { panels as filmPanels, type FilmPanel } from "./filmPanels";
++import { previewApi } from "./previewApi";
++
++const listeners = new Set<(paths: string[]) => void>();
++/** App.tsx calls this from onAfterUndoRedo: Z / Shift+Z rewrote these files on disk. */
++export function emitHistoryApplied(restore: { paths?: string[] }) {
++  for (const l of listeners) l(restore.paths ?? []);
++}
++
++interface HostDeps {
++  projectId: string | null;
++  readFile: (path: string) => Promise<string>;
++  writeFile: (path: string, content: string, expected?: string) => Promise<void>;
++  recordEdit: (entry: RecordEditInput) => Promise<void>;
++  reloadPreview: () => void;
++  showToast: (message: string, tone?: "error" | "info") => void;
++}
++
++export function useFilmHost(deps: HostDeps) {
++  const ref = useRef(deps);
++  ref.current = deps;
++  return useMemo(
++    () => ({
++      ...previewApi,
++      get projectId() { return ref.current.projectId; },
++      readFile: (p: string) => ref.current.readFile(p),
++      /** One undoable edit: read each file, build the new text, PUT it (HF's etag save), recordEdit. */
++      edit: (label: string, files: Record<string, (before: string) => string>, opts: { coalesceKey?: string } = {}) =>
++        saveProjectFilesWithHistory({
++          projectId: ref.current.projectId!, label, files, coalesceKey: opts.coalesceKey,
++          readFile: ref.current.readFile, writeFile: ref.current.writeFile, recordEdit: ref.current.recordEdit,
++        }),
++      reloadPreview: () => ref.current.reloadPreview(),
++      toast: (m: string, tone?: "error" | "info") => ref.current.showToast(m, tone),
++      onFilesRestored(cb: (paths: string[]) => void) { listeners.add(cb); return () => void listeners.delete(cb); },
++    }),
++    [],
++  );
++}
++
++function PanelBody({ def, host }: { def: FilmPanel; host: ReturnType<typeof useFilmHost> }) {
++  const el = useRef<HTMLDivElement>(null);
++  useEffect(() => {
++    const dispose = def.mount(el.current!, host);
++    return () => dispose?.();
++  }, [def, host, host.projectId]);
++  return <div ref={el} className="h-full w-full overflow-auto" />;
++}
++
++/** body[data-state]: "loading" from the first paint (studio-index.html) until film.json is readable, then "editing". The make panel owns its own data-state (rendering, done, error). */
++function useBodyState(host: ReturnType<typeof useFilmHost>) {
++  useEffect(() => {
++    let live = true;
++    host.readFile("film.json").then(
++      () => live && (document.body.dataset.state = "editing"),
++      () => live && (document.body.dataset.state = "error"),
++    );
++    return () => void (live = false);
++  }, [host, host.projectId]);
++}
++
++export function ExtraPanels({ host }: { host: ReturnType<typeof useFilmHost> }): ReactNode {
++  useBodyState(host);
++  return (
++    <>
++      {filmPanels.map((def) => (
++        <Dock.Panel key={def.id} id={def.id}>
++          <PanelBody def={def} host={host} />
++        </Dock.Panel>
++      ))}
++    </>
++  );
++}
+diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.ts
+--- a/src/extraPanels/previewApi.ts	1970-01-01 08:00:00
++++ b/src/extraPanels/previewApi.ts	2026-12-08 05:57:14
+@@ -0,0 +1,173 @@
++// The preview half of the film host: playhead, selection and pointer, all through HF's own stores.
++import { liveTime, usePlayerStore } from "../player";
++import { usePreviewIframeStore } from "../player/store/previewIframeStore";
++
++const FALLBACK_FPS = 30;
++const frameOf = (seconds: number, fps: number) => Math.floor(seconds * fps + 1e-6);
++
++type FilmWindow = Window & { __film?: { fps?: number; bootMs?: number | null } };
++function previewWindow(): FilmWindow | null {
++  const iframe = usePreviewIframeStore.getState().iframe;
++  try {
++    return iframe?.contentWindow?.document ? (iframe.contentWindow as FilmWindow) : null;
++  } catch {
++    return null;
++  }
++}
++const fpsNow = () => previewWindow()?.__film?.fps ?? FALLBACK_FPS;
++
++export interface FilmSelection {
++  id: string;
++  domId: string | undefined;
++  label: string | undefined;
++  start: number;
++  duration: number;
++  track: number;
++  data: Record<string, string>;
++}
++
++function selection(): FilmSelection | null {
++  const { selectedElementId, elements } = usePlayerStore.getState();
++  const el = selectedElementId ? elements.find((e) => (e.key ?? e.id) === selectedElementId) : undefined;
++  if (!el) return null;
++  const node = el.domId ? previewWindow()?.document.getElementById(el.domId) : null;
++  const data: Record<string, string> = {};
++  for (const name of node?.getAttributeNames() ?? []) if (name.startsWith("data-")) data[name] = node!.getAttribute(name)!;
++  return { id: el.key ?? el.id, domId: el.domId, label: el.label, start: el.start, duration: el.duration, track: el.track, data };
++}
++
++export type PointerCb = (e: { type: "down" | "move" | "up"; x: number; y: number; shift: boolean }) => boolean | void;
++
++/** Film pixels (canvas.width x canvas.height) from a pointer event of the parent page or of the preview document. */
++function toFilmPixels(e: PointerEvent): { x: number; y: number; onCanvas: boolean } | null {
++  const iframe = usePreviewIframeStore.getState().iframe;
++  const win = previewWindow();
++  const canvas = win?.document.querySelector("canvas");
++  if (!iframe || !win || !canvas) return null;
++  const inside = (e.view as Window | null) === win;
++  const scale = iframe.getBoundingClientRect().width / win.innerWidth || 1;
++  const box = iframe.getBoundingClientRect();
++  const px = inside ? e.clientX : (e.clientX - box.left) / scale;
++  const py = inside ? e.clientY : (e.clientY - box.top) / scale;
++  const r = canvas.getBoundingClientRect();
++  const x = ((px - r.left) / r.width) * canvas.width, y = ((py - r.top) / r.height) * canvas.height;
++  return { x, y, onCanvas: x >= 0 && y >= 0 && x <= canvas.width && y <= canvas.height };
++}
++
++function onPointer(cb: PointerCb) {
++  let dragging = false;
++  const handle = (type: "down" | "move" | "up") => (e: Event) => {
++    const ev = e as PointerEvent;
++    const p = toFilmPixels(ev);
++    if (!p) return;
++    if (type === "down" && !p.onCanvas) return;
++    if (type === "move" && !dragging && !p.onCanvas) return;
++    if (type === "down") dragging = true;
++    if (cb({ type, x: p.x, y: p.y, shift: ev.shiftKey }) === true) {
++      ev.stopPropagation();
++      ev.preventDefault();
++    }
++    if (type === "up") dragging = false;
++  };
++  const down = handle("down"), move = handle("move"), up = handle("up");
++  const attach = (t: EventTarget) => {
++    t.addEventListener("pointerdown", down, true);
++    t.addEventListener("pointermove", move, true);
++    t.addEventListener("pointerup", up, true);
++    return () => {
++      t.removeEventListener("pointerdown", down, true);
++      t.removeEventListener("pointermove", move, true);
++      t.removeEventListener("pointerup", up, true);
++    };
++  };
++  const offs = [attach(document)];
++  let attachedDoc: Document | null = null;
++  const sync = () => {
++    const d = previewWindow()?.document ?? null;
++    if (d === attachedDoc) return;
++    offs[1]?.();
++    attachedDoc = d;
++    offs[1] = d ? attach(d) : () => {};
++  };
++  sync();
++  const timer = setInterval(sync, 500);
++  return () => {
++    clearInterval(timer);
++    offs.forEach((off) => off?.());
++  };
++}
++
++// The frame the preview drew. HF's player store does not follow a seek of the player element, so the film
++// composition says which frame it shows (`film-frame`, from its own iframe); HF's store is the fallback before the first message.
++let told: { from: Window; f: number } | null = null;
++const frameSubs = new Set<(f: number) => void>();
++if (typeof window !== "undefined") {
++  window.addEventListener("message", (e) => {
++    const d = e.data as { type?: string; f?: unknown } | null;
++    if (d?.type !== "film-frame" || typeof d.f !== "number") return;
++    const from = previewWindow();
++    if (!from || e.source !== from) return;
++    const changed = told?.from !== from || told.f !== d.f;
++    told = { from, f: d.f };
++    if (changed) for (const cb of frameSubs) cb(d.f);
++  });
++}
++function frameNow(): number {
++  const w = previewWindow();
++  if (w && told?.from === w) return told.f;
++  w?.postMessage({ type: "film-where" }, "*");
++  return frameOf(liveTime.latest(), fpsNow());
++}
++
++// The preview's __film is ready once its boot finished (bootMs set). The composition tells (`film-ready`); the iframe store covers an iframe that was not registered yet when it did.
++const readyCbs = new Set<() => void>();
++const previewReady = () => previewWindow()?.__film?.bootMs != null;
++function flushReady() {
++  if (!previewReady()) return;
++  for (const cb of [...readyCbs]) {
++    readyCbs.delete(cb);
++    cb();
++  }
++}
++if (typeof window !== "undefined") {
++  window.addEventListener("message", (e) => {
++    if ((e.data as { type?: string } | null)?.type === "film-ready" && e.source === previewWindow()) flushReady();
++  });
++  usePreviewIframeStore.subscribe(flushReady);
++}
++function onPreviewReady(cb: () => void) {
++  if (previewReady()) {
++    cb();
++    return () => {};
++  }
++  readyCbs.add(cb);
++  return () => void readyCbs.delete(cb);
++}
++
++export const previewApi = {
++  frame: frameNow,
++  seek: (frame: number) => usePlayerStore.getState().requestSeek(Math.max(0, frame) / fpsNow()),
++  onFrame(cb: (frame: number) => void) {
++    let last = frameNow();
++    const emit = (f: number) => {
++      if (f !== last) cb((last = f));
++    };
++    frameSubs.add(emit);
++    const off = liveTime.subscribe((t) => {
++      const w = previewWindow();
++      if (!w || told?.from !== w) emit(frameOf(t, fpsNow()));
++    });
++    return () => {
++      frameSubs.delete(emit);
++      off();
++    };
++  },
++  selection,
++  onSelect: (cb: (s: FilmSelection | null) => void) =>
++    usePlayerStore.subscribe((s, prev) => {
++      if (s.selectedElementId !== prev.selectedElementId) cb(selection());
++    }),
++  preview: previewWindow,
++  onPreviewReady,
++  onPointer,
++};
+diff --color -ruN a/src/player/store/timelineElement.ts b/src/player/store/timelineElement.ts
+--- a/src/player/store/timelineElement.ts
++++ b/src/player/store/timelineElement.ts
+@@ -10,7 +10,16 @@
+ import type { ClipManifestClip } from "../lib/playbackTypes";
+ import { roundToCenti } from "../../utils/rounding";
+ 
++/** Our film chips carry data-lane / data-id / data-sound; the timeline clip copies them so journeys and panels can find a chip. */
++export interface FilmChipAttrs { lane: string; id: string; sound?: string }
++export function readFilmChipAttrs(el: Element | null | undefined): FilmChipAttrs | undefined {
++  const lane = el?.getAttribute("data-lane"), id = el?.getAttribute("data-id");
++  if (!lane || !id) return undefined;
++  return { lane, id, sound: el?.getAttribute("data-sound") || undefined };
++}
++
+ export interface TimelineElement {
++  filmChip?: FilmChipAttrs;
+   id: string;
+   label?: string;
+   transitionLabel?: string;
+diff --color -ruN a/src/player/lib/timelineDOM.ts b/src/player/lib/timelineDOM.ts
+--- a/src/player/lib/timelineDOM.ts
++++ b/src/player/lib/timelineDOM.ts
+@@ -9,6 +9,7 @@
+  */
+ 
+ import type { TimelineElement } from "../store/playerStore";
++import { readFilmChipAttrs } from "../store/timelineElement";
+ import type { ClipManifestClip, IframeWindow, TimelineLike } from "./playbackTypes";
+ import { withSelectorIndexPass } from "../../utils/sourceScopedSelectorIndex";
+ import { resolveCssStackingContextId } from "@hyperframes/core/runtime/stacking-context";
+@@ -142,6 +143,7 @@
+     sourceFile,
+     playbackStart: clip.playbackStart,
+     playbackRate: clip.playbackRate,
++    filmChip: readFilmChipAttrs(hostEl),
+   };
+ 
+   if (hostEl) {
+@@ -327,6 +329,7 @@
+       sourceFile,
+       stackingContextId: resolveCssStackingContextId(el),
+       zIndex: readTimelineElementZIndex(el),
++      filmChip: readFilmChipAttrs(el),
+     };
+ 
+     const mediaEl = resolveMediaElement(el);
+diff --color -ruN a/src/player/components/TimelineClip.tsx b/src/player/components/TimelineClip.tsx
+--- a/src/player/components/TimelineClip.tsx
++++ b/src/player/components/TimelineClip.tsx
+@@ -149,6 +149,9 @@
+       type="button"
+       data-clip={isGestureActor ? undefined : "true"}
+       data-el-id={isGestureActor ? undefined : (el.key ?? el.id)}
++      data-lane={el.filmChip?.lane}
++      data-id={el.filmChip?.id}
++      data-sound={el.filmChip?.sound}
+       data-timeline-focus-id={isGestureActor ? undefined : timelineClipFocusId(el.key ?? el.id)}
+       data-clip-start={el.start}
+       data-clip-end={el.start + el.duration}
+diff --color -ruN a/src/hooks/usePreviewPersistence.ts b/src/hooks/usePreviewPersistence.ts
+--- a/src/hooks/usePreviewPersistence.ts
++++ b/src/hooks/usePreviewPersistence.ts
+@@ -229,6 +229,9 @@
+ 
+   const syncHistoryPreviewAfterApply = useCallback(
+     async (restore: HistoryPreviewRestore) => {
++      // film.json alone: the film server's live path redraws the frame in place (host onFilesRestored tells the panels); a reload would drop the drawn state.
++      const restored = restore.paths ?? Object.keys(restore.files ?? {});
++      if (restored.length > 0 && restored.every((p) => p === "film.json")) return;
+       // Prefer an in-place soft reload for a soft-reloadable restore (the change
+       // is confined to the active comp's element attributes / inline-style and/or
+       // its GSAP script) — a full iframe remount blanks the frame black and

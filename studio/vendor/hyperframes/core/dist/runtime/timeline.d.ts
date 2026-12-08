@@ -1,0 +1,32 @@
+import type { RuntimeTimelineClip, RuntimeTimelineMessage, RuntimeTimelineLike } from "./types.js";
+import { createRuntimeStartTimeResolver } from "./startResolver.js";
+export declare function runtimeElementWindow(rawNode: Element, options: {
+    timelineRegistry: Record<string, RuntimeTimelineLike | undefined>;
+    resolver: ReturnType<typeof createRuntimeStartTimeResolver>;
+}): {
+    start: number;
+    end: number;
+} | null;
+export declare function isRuntimeElementVisibleAt(rawNode: Element, options: {
+    currentTime: number;
+    compositionDuration: number;
+    canonicalFps: number;
+    timelineRegistry: Record<string, RuntimeTimelineLike | undefined>;
+    resolver: ReturnType<typeof createRuntimeStartTimeResolver>;
+}): boolean;
+export declare function parseElementDurationAttr(element: Element): number | null;
+/**
+ * Parse an authored track attribute, honoring 0 (a valid top-lane index).
+ * `parseInt(...) || fallback` silently replaced authored track 0 with the
+ * synthetic fallback, so track-0 clips drifted to the bottom of the timeline.
+ */
+export declare function parseAuthoredTrack(el: Element, fallback: number): number;
+export type ParkedTimelineScene = {
+    name: string;
+    host: () => Element;
+};
+export declare function collectRuntimeTimelinePayload(params: {
+    canonicalFps: number;
+    parked?: ParkedTimelineScene[];
+    parkedClips?: Map<string, RuntimeTimelineClip[]>;
+}): RuntimeTimelineMessage;
