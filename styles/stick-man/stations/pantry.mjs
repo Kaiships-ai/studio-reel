@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { KIT, HERE, ROOT, words, core, sha256, imageSize } from './lib.mjs'; import { readRecord } from '../tools/gates/lib/readrecord.mjs';
 import { readGltf, builtAsset, CLOSE } from './accept.mjs';
 import { requestFaults } from './places.mjs';
+import { licensed } from './spec.mjs';
 import os from 'node:os';
 import { QUESTIONS, objectVerdict, isEvidence } from './judge.mjs';
 const ANSWERS = ['yes', 'no', 'unsure'];
@@ -88,7 +89,7 @@ export function passed(a, store = STORE, built = {}) {
     if (Wd && !(w >= Wd[0] && w <= Wd[1])) return null;
     if (S.budget && !(B.G.tris <= S.budget.tris)) return null;
   } else if (S.acceptance.height || S.budget) return null;   // a sized sheet needs a measurable file
-  if (!S.licence?.includes(V.checks.find(c => c.name === 'licence').value?.licence)) return null;
+  if (!licensed(S.licence, V.checks.find(c => c.name === 'licence').value?.licence)) return null;
   // the reads again: one per judge, on a kept picture (the style frame or a dailies still) and a kept reference, and the
   // checklist they answer still passes every question
   // with a kept close-up, the reads are on it and name the wide still the run read the size on (accept.mjs, the same rule)
@@ -103,7 +104,7 @@ function setRequestsHold(V, S, inside) {
   const log = readRecord(path.resolve(ROOT, V.requests.file), 'object').value; if (!log) return false;
   if (log.sha256 !== V.asset.sha256) return false;
   const R = requestFaults(log, path.resolve(ROOT, V.source.file)), row = V.checks.find(c => c.name === 'licence').value, names = a => JSON.stringify((a || []).map(p => `${p.name} ${p.licence}`).sort());
-  return !R.faults.length && names(row.props) === names(R.props) && R.props.every(p => S.licence?.includes(p.licence));
+  return !R.faults.length && names(row.props) === names(R.props) && R.props.every(p => licensed(S.licence, p.licence));
 }
 // the code-built rows' measures, from the kit build now (accept.mjs builtAsset): what passed() compares a kept
 // code-built row with. Every caller of passed() on rows that may be code-built passes this map
