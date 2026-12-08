@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { writeProject } from './compose.mjs';
 import { buildStudio, DIST as STUDIO_DIST, isBuilt } from './build.mjs';
 import { ensureDeps } from './deps.mjs';
+import { filmWriteProblem, writesFilm } from './guard.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -106,10 +107,16 @@ async function buildApp(dir) {
     watcher.removeListener(listener);
   }));
   const api = createStudioApi(adapter, { allowedHosts: ['127.0.0.1', 'localhost'] });
-  app.all('/api/*', c => {
+  app.all('/api/*', async c => {
     const url = new URL(c.req.url);
+    let body = c.req.raw.body;
+    if (writesFilm(c.req.method, url.pathname)) {
+      body = await c.req.arrayBuffer();
+      const problem = filmWriteProblem(new TextDecoder().decode(body));
+      if (problem) return c.json({ error: `refused: ${problem}`, path: 'film.json' }, 422);
+    }
     url.pathname = url.pathname.replace(/^\/[^/]*/, '');
-    return api.fetch(new Request(url.toString(), { method: c.req.method, headers: c.req.raw.headers, body: c.req.raw.body, duplex: 'half' }));
+    return api.fetch(new Request(url.toString(), { method: c.req.method, headers: c.req.raw.headers, body, duplex: 'half' }));
   });
   return { app, watcher, id, histories };
 }

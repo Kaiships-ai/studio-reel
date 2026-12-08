@@ -117,7 +117,7 @@ try {
   check('10 light edits: the GPU textures and geometries do not grow', g1.textures === g0.textures && g1.geometries === g0.geometries, { before: g0, after: g1 });
   console.log(`  gpu after 10 edits: textures ${g0.textures} -> ${g1.textures}, geometries ${g0.geometries} -> ${g1.geometries}`);
   const med = k => last.map(a => a[k]).sort((a, b) => a - b)[Math.floor(last.length / 2)];
-  check('an edit redraws without waiting on a cold build (redraw median under 350 ms)', last.length > 0 && med('redrawMs') < 350, last.map(a => [a.rebuildMs, a.redrawMs]));
+  check('an edit redraws without waiting on a cold build (redraw median under 300 ms)', last.length > 0 && med('redrawMs') < 300, last.map(a => [a.rebuildMs, a.redrawMs]));
   console.log(`  per edit (median of ${last.length}): rebuild ${med('rebuildMs')} ms, redraw ${med('redrawMs')} ms, total ${med('ms')} ms`);
   check('every edit was applied live (no apply error)', !st?.error && !consoleErrors.length, { st, consoleErrors });
   check('no page errors', errors.length === 0, errors);
