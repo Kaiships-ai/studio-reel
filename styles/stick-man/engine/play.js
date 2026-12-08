@@ -135,25 +135,40 @@ export function castFigure(name, c, X, group) {
   return S;
 }
 
-async function buildAct(R, X) {
+const setKey = R => JSON.stringify([R.setModule, R.setOpts ?? null, R.use ?? null, R.backdrop ?? null]);
+async function buildAct(R, X, kept = null) {
   const { stage, words, fps, F0, F1, width, height } = X;
   // act.setModule: the set module by URL (styles/stick-man/kit/sets/<name>.js)
   if (!R.setModule) throw new Error(`act ${R.set || ''} has no setModule (SETS.md)`);
   const SET = await import(R.setModule);
   // the set's meshes and lights go into this act's group (shown only while the act is on screen)
-  const group = new THREE.Group(), before = new Set(stage.scene.children), bg0 = stage.scene.background;
-  const built = await SET.build(stage, { use: R.use || [], ...(R.setOpts || {}) });   // act.use: opt-in set props (street: police, bag)
-  // act.backdrop { rows: [{ piece, at, rot, tint }], tint }: far town rows past the set's walls (kit/sets/backdrop.js),
-  // loaded here so they are in place before the first frame and belong to this act's group like the set itself
-  if (R.backdrop) await (await import('#kit/sets/backdrop.js')).backdrop(stage, R.backdrop.rows, { tint: R.backdrop.tint });
-  for (const c of [...stage.scene.children]) if (!before.has(c)) group.add(c);
-  let background = stage.scene.background; stage.scene.background = bg0; stage.scene.add(group); group.visible = false;
+  // kept: the set an earlier build of this place made (replace()); it stays where it is until adopt() moves it into this group
+  const group = new THREE.Group(), bg0 = stage.scene.background;
+  let built, kids, setBackground, drawn = 0, rest0;
+  if (kept) { ({ built, kids, setBackground, drawn, rest0 } = kept); for (let i = 0; i < drawn; i++) Math.random(); }
+  else {
+    const before = new Set(stage.scene.children), random = Math.random;
+    Math.random = () => (drawn++, random());
+    try {
+      built = await SET.build(stage, { use: R.use || [], ...(R.setOpts || {}) });   // act.use: opt-in set props (street: police, bag)
+      // act.backdrop { rows: [{ piece, at, rot, tint }], tint }: far town rows past the set's walls (kit/sets/backdrop.js),
+      // loaded here so they are in place before the first frame and belong to this act's group like the set itself
+      if (R.backdrop) await (await import('#kit/sets/backdrop.js')).backdrop(stage, R.backdrop.rows, { tint: R.backdrop.tint });
+    } finally { Math.random = random; }
+    for (const c of [...stage.scene.children]) if (!before.has(c)) group.add(c);
+    kids = [...group.children]; setBackground = stage.scene.background; stage.scene.background = bg0;
+    rest0 = new Map(); for (const k of kids) k.traverse(o => rest0.set(o, [o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.visible]));
+  }
+  const setRoot = { traverse: f => kids.forEach(c => c.traverse(f)) };
+  let background = setBackground; stage.scene.add(group); group.visible = false;
+  const adopt = () => { for (const [o, [p, q, sc, v]] of rest0) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(sc); o.visible = v; } for (const c of kids) group.add(c); };
+  const setPart = { key: setKey(R), built, kids, setBackground, drawn, rest0 };
   // act haze: { color (sRGB), near, far } m: distance fog toward the sky colour (aerial perspective), shown with the act
   const fog = R.haze ? new THREE.Fog(lin(...R.haze.color), R.haze.near ?? 12, R.haze.far ?? 160) : null;
   const props = built.props;
   // the set's solids as built (engine/solids.js): every box mesh but the set props, plus COLLIDE. A prop lets go and lands
   // on them (propobj.js S.rest); the dbg reports a prop inside one (out.propIn)
-  const solids = solidBoxes(group, new Set(Object.values(props || {}).map(o => (o?.isObject3D ? o : o?.mesh)).filter(Boolean))), restOn = restBoxes(solids, SET.COLLIDE || []);
+  const solids = solidBoxes(setRoot, new Set(Object.values(props || {}).map(o => (o?.isObject3D ? o : o?.mesh)).filter(Boolean))), restOn = restBoxes(solids, SET.COLLIDE || []);
   // per-place light (reference study: every reference place has its own light, per-shot YAVG std 23-25 vs ours 6-9):
   // act `light: { lit, shade (tints of the toon ramp's two ends), lamp (gain of the practical lights), sun, power, sky,
   // ground, hemi, fill, fillPower, background, bounce, lamps: [{at, rgb, power, dist}] }`
@@ -163,8 +178,8 @@ async function buildAct(R, X) {
   const LT = R.light || null;
   stage.light0 ||= { sun: stage.sun.color.clone(), si: stage.sun.intensity, sky: stage.hemi.color.clone(), gr: stage.hemi.groundColor.clone(),
     hi: stage.hemi.intensity, fill: stage.fill.color.clone(), fi: stage.fill.intensity };
+  if (LT || kept) setRoot.traverse(o => { if (o.isPointLight) { o.userData.i0 ??= o.intensity; o.intensity = o.userData.i0 * (LT?.bounce ?? 1); } });
   if (LT) {
-    group.traverse(o => { if (o.isPointLight) o.intensity *= LT.bounce ?? 1; });
     for (const l of LT.lamps || []) { const pl = new THREE.PointLight(lin(...l.rgb), l.power ?? 2, l.dist ?? 5, 1.6); pl.position.copy(toThree(...l.at)); group.add(pl); }
     if (LT.background) background = lin(...LT.background);
   }
@@ -912,7 +927,7 @@ async function buildAct(R, X) {
   // another place joined the scene (boot builds from the playhead): an effect that reaches past its own place sees it too
   const placed = () => { for (const h of Object.values(fxo)) h.placed?.(); };
   const exactFrom = f => { let a = null; for (const h of Object.values(fxo)) { const g = h.needs?.(f); if (g != null) a = a == null ? g : Math.min(a, g); } return a; };
-  return { name: R.name || R.set, R, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
+  return { name: R.name || R.set, R, setPart, adopt, grade: { ...(R.grade || {}) }, group, background, fog, update, settle, exactFrom, placed, setDirect, dbg, vis, motion, cues, actors, frameOf, flash: f => KT.at('screen', 'flash', f, 0) || 0, blur: () => blurV,
     impact: f => KT.at('screen', 'impact', f, 0) || 0, shotMix: f => DIR ? DIR.mixAt(f) : camera.mixAt(shots, f) };
 }
 
@@ -1019,15 +1034,17 @@ export async function boot({ film, width, height, catalog = null, kit = null, fj
   // for one first; each with its drawn overlays (engine/overlays.js), over the picture on the captions canvas
   const acts = defs.map(() => null), building = [];
   let chain = Promise.resolve();
-  const construct = async k => {
-    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X)) : buildAct(defs[k], X)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); return A; };
+  const construct = async (k, kept) => {
+    const A = await (preview ? withRandom(filmRng(film).fork(`place-${k}`), () => buildAct(defs[k], X, kept)) : buildAct(defs[k], X, kept)); A.ov = createOverlays({ stage, width, height, list: defs[k].overlays }); return A; };
   const place = (k, A) => { acts[k] = A; for (const B of acts) if (B && B !== A) B.placed(); return A; };
   const build = k => building[k] ||= (chain = chain.then(async () => place(k, await construct(k))));
   const disposeGpu = group => group.traverse(o => { if (o.isLight) { o.shadow?.map?.dispose(); o.dispose?.(); } o.userData?.env?.userData.rt?.dispose(); });
   const replace = k => { const p = chain.then(async () => {
-    const A = await construct(k), old = acts[k];
+    const old = acts[k], kept = old?.setPart.key === setKey(defs[k]) ? old.setPart : null;
+    const A = await construct(k, kept);
+    if (kept) A.adopt();
     place(k, A); building[k] = Promise.resolve(A);
-    if (old) { lastActs = lastActs.filter(x => x !== old); stage.scene.remove(old.group); disposeTree(old.group); disposeGpu(old.group); if (old.background?.isTexture && old.background !== bg0) old.background.dispose(); }
+    if (old) { lastActs = lastActs.filter(x => x !== old); stage.scene.remove(old.group); disposeTree(old.group); disposeGpu(old.group); if (!kept && old.background?.isTexture && old.background !== bg0) old.background.dispose(); }
     return A; }); chain = p.catch(() => {}); return p; };
   const capG = cap.canvas.getContext('2d');
   // windows: act k is on screen from its `from`; a dissolve of n frames is centred on that frame

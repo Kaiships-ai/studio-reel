@@ -14,13 +14,14 @@ const filmJson = join(copy, 'film.json'), power = () => JSON.parse(readFileSync(
 
 const TEN = [['camera', 'Camera'], ['world', 'World'], ['people', 'People'], ['things', 'Things'], ['words', 'Words'], ['sound', 'Sound'], ['check', 'Check'], ['make', 'Make'], ['history', 'History'], ['feedback', 'Feedback']];
 const TEST_PANEL = `export const panels = [{ id: 'gate', title: 'Gate', mount(el, host) {
-  el.innerHTML = '<input id="g-power" type="number" step="0.1"><button id="g-set">set</button><button id="g-bump">bump</button><button id="g-seek">seek</button>';
-  window.__gateHost = host;
+  el.innerHTML = '<input id="g-power" type="number" step="0.1"><button id="g-set">set</button><button id="g-bump">bump</button><button id="g-seek">seek</button><button id="g-outfit">outfit</button>';
+  window.__gateHost = host; window.__gateReady = 0; host.onPreviewReady(() => { window.__gateReady++; });
   const q = s => el.querySelector(s);
   const load = async () => { q('#g-power').value = JSON.parse(await host.readFile('film.json')).acts[0].light.light.power; };
   const set = fn => host.edit('Gate: light power', { 'film.json': before => { const f = JSON.parse(before); f.acts[0].light.light.power = fn(f.acts[0].light.light.power); return JSON.stringify(f); } }).then(load);
   q('#g-set').onclick = () => set(() => 3);
   q('#g-bump').onclick = () => set(v => Math.round((v + 0.5) * 100) / 100);
+  q('#g-outfit').onclick = () => host.edit('Gate: outfit', { 'film.json': before => { const f = JSON.parse(before), c = f.acts[0].people.cast.you; c.costume = [c.costume[0] === 'sweater:navy' ? 'sweater:sand' : 'sweater:navy']; return JSON.stringify(f); } });
   q('#g-seek').onclick = () => { host.seek(300); window.__gateFrame = host.frame(); };
   const off = host.onFilesRestored(paths => { if (paths.includes('film.json')) load(); });
   load();
@@ -48,6 +49,9 @@ try {
   await pg.waitForSelector('#g-power', { timeout: 10000 });
   for (let i = 0; i < 100; i++) { const d = await Promise.all(pg.frames().map(f => f.evaluate(() => window.__film?.drawn).catch(() => undefined))); if (d.some(v => v !== undefined && v !== null)) break; await pg.waitForTimeout(100); }
   for (let i = 0, last = ''; i < 50; i++) { const now = JSON.stringify(await pg.locator('.hf-dock-tab-label').evaluateAll(l => l.map(x => x.getBoundingClientRect().x))); if (now === last) break; last = now; await pg.waitForTimeout(400); }
+  await pg.waitForFunction(() => window.__gateReady > 0, null, { timeout: 30000 }).catch(() => {});
+  const readyNow = await pg.evaluate(() => { let n = 0; window.__gateHost.onPreviewReady(() => n++); return [window.__gateReady, n]; });
+  check('host.onPreviewReady fires once when the preview is ready, and at once for a later callback', readyNow[0] === 1 && readyNow[1] === 1, readyNow);
   const stalls = await pg.evaluate(() => new Promise(done => { let last = performance.now(), calm = 0, worst = 0; const t0 = last; const tick = now => { const d = now - last; last = now; worst = Math.max(worst, d); calm = d < 60 ? calm + 1 : 0; if (calm >= 30 || now - t0 > 20000) done(Math.round(worst)); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
   console.log(`  page main thread calm after the load (worst frame ${stalls} ms)`);
   for (const [id, title] of TEN) {
@@ -109,7 +113,7 @@ try {
   st = await film();
   const applies = () => Promise.all(pg.frames().map(f => f.evaluate(() => window.__film?.applies).catch(() => null))).then(r => r.find(Boolean) ?? []);
   const gpu = () => Promise.all(pg.frames().map(f => f.evaluate(() => window.__film?.gpu?.()).catch(() => null))).then(r => r.find(Boolean));
-  const edit = async () => { const n = (await applies()).length; await pg.click('#g-bump'); for (let i = 0; i < 100 && (await applies()).length === n; i++) await pg.waitForTimeout(100); };
+  const edit = async (button = '#g-bump') => { const n = (await applies()).length; await pg.click(button); for (let i = 0; i < 100 && (await applies()).length === n; i++) await pg.waitForTimeout(100); };
   await edit();
   const g0 = await gpu();
   for (let i = 0; i < 10; i++) await edit();
@@ -119,6 +123,10 @@ try {
   const med = k => last.map(a => a[k]).sort((a, b) => a - b)[Math.floor(last.length / 2)];
   check('an edit redraws without waiting on a cold build (redraw median under 300 ms)', last.length > 0 && med('redrawMs') < 300, last.map(a => [a.rebuildMs, a.redrawMs]));
   console.log(`  per edit (median of ${last.length}): rebuild ${med('rebuildMs')} ms, redraw ${med('redrawMs')} ms, total ${med('ms')} ms`);
+  const outfits = []; for (let i = 0; i < 5; i++) { await edit('#g-outfit'); outfits.push((await applies()).at(-1)); }
+  const medOf = k => outfits.map(a => a[k]).sort((a, b) => a - b)[2];
+  check('an outfit edit shows in under 1000 ms (spec E3: median apply)', outfits.every(a => a.kind === 'acts') && medOf('ms') < 1000, outfits.map(a => [a.rebuildMs, a.redrawMs, a.ms]));
+  console.log(`  per outfit edit (median of 5): rebuild ${medOf('rebuildMs')} ms, redraw ${medOf('redrawMs')} ms, total ${medOf('ms')} ms`);
   check('every edit was applied live (no apply error)', !st?.error && !consoleErrors.length, { st, consoleErrors });
   check('no page errors', errors.length === 0, errors);
 } catch (e) { check('gate ran to the end', false, String(e).slice(0, 300)); }

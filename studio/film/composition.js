@@ -13,6 +13,7 @@ export function mount({ film, name, fps, last }) {
     reel = await boot({ film, fj, at: 0, preview: true, width: 1080, height: 1920,
       catalog: () => import('/styles/stick-man/kit/cast/catalog.js').then(m => m.CATALOG), kit: () => import('/styles/stick-man/kit/film.js') });
     S.bootMs = Math.round(performance.now() - S.t0);
+    window.parent?.postMessage({ type: 'film-ready', name }, '*');
     S.applies = [];
     S.live = watchFilm({ id: name, reel: () => ready.then(() => reel), film: fj, redraw: () => { S.drawn = -1; return show(S.want); }, log: e => S.applies.push(e) });
   })().catch(e => { S.error = String(e.stack || e); console.error(e); throw e; });

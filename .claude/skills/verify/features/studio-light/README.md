@@ -38,3 +38,5 @@ Open the studio on a COPY of the film (see "Manual walk" in the Studio section o
 - Tiles are colour gradients, not frames.
 
 What keeps A5 flat: `reel.rebuild` in `styles/stick-man/engine/play.js` builds the new act beside the old one, swaps it in, then frees the old act with `disposeGpu`, which also reaches light shadow maps and the kit environment-map render targets that `disposeTree` misses. The L0 gate (`studio/film/test/panel-gate.mjs`) asserts 0 growth over 10 edits.
+
+What keeps an outfit, acting or held-thing edit under 1 s (E3/E4/E7): `replace` in `styles/stick-man/engine/play.js` reuses the act's set (keyed on setModule, setOpts, use, backdrop) and rebuilds only the cast and things; the L0 gate prints `per outfit edit`.

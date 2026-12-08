@@ -276,7 +276,7 @@ diff --color -ruN a/src/extraPanels/host.tsx b/src/extraPanels/host.tsx
 diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.ts
 --- a/src/extraPanels/previewApi.ts	1970-01-01 08:00:00
 +++ b/src/extraPanels/previewApi.ts	2026-12-08 05:57:14
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,173 @@
 +// The preview half of the film host: playhead, selection and pointer, all through HF's own stores.
 +import { liveTime, usePlayerStore } from "../player";
 +import { usePreviewIframeStore } from "../player/store/previewIframeStore";
@@ -284,10 +284,11 @@ diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.t
 +const FALLBACK_FPS = 30;
 +const frameOf = (seconds: number, fps: number) => Math.floor(seconds * fps + 1e-6);
 +
-+function previewWindow(): (Window & { __film?: { fps?: number } }) | null {
++type FilmWindow = Window & { __film?: { fps?: number; bootMs?: number | null } };
++function previewWindow(): FilmWindow | null {
 +  const iframe = usePreviewIframeStore.getState().iframe;
 +  try {
-+    return iframe?.contentWindow?.document ? (iframe.contentWindow as Window & { __film?: { fps?: number } }) : null;
++    return iframe?.contentWindow?.document ? (iframe.contentWindow as FilmWindow) : null;
 +  } catch {
 +    return null;
 +  }
@@ -397,6 +398,31 @@ diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.t
 +  return frameOf(liveTime.latest(), fpsNow());
 +}
 +
++// The preview's __film is ready once its boot finished (bootMs set). The composition tells (`film-ready`); the iframe store covers an iframe that was not registered yet when it did.
++const readyCbs = new Set<() => void>();
++const previewReady = () => previewWindow()?.__film?.bootMs != null;
++function flushReady() {
++  if (!previewReady()) return;
++  for (const cb of [...readyCbs]) {
++    readyCbs.delete(cb);
++    cb();
++  }
++}
++if (typeof window !== "undefined") {
++  window.addEventListener("message", (e) => {
++    if ((e.data as { type?: string } | null)?.type === "film-ready" && e.source === previewWindow()) flushReady();
++  });
++  usePreviewIframeStore.subscribe(flushReady);
++}
++function onPreviewReady(cb: () => void) {
++  if (previewReady()) {
++    cb();
++    return () => {};
++  }
++  readyCbs.add(cb);
++  return () => void readyCbs.delete(cb);
++}
++
 +export const previewApi = {
 +  frame: frameNow,
 +  seek: (frame: number) => usePlayerStore.getState().requestSeek(Math.max(0, frame) / fpsNow()),
@@ -421,6 +447,7 @@ diff --color -ruN a/src/extraPanels/previewApi.ts b/src/extraPanels/previewApi.t
 +      if (s.selectedElementId !== prev.selectedElementId) cb(selection());
 +    }),
 +  preview: previewWindow,
++  onPreviewReady,
 +  onPointer,
 +};
 diff --color -ruN a/src/player/store/timelineElement.ts b/src/player/store/timelineElement.ts

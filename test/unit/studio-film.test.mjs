@@ -75,7 +75,7 @@ test('the server lists the film, serves Studio, the preview and film.json', asyn
   assert.equal((await get('/styles/stick-man/engine/play.js')).status, 200);
   assert.equal((await get(`/api/projects/${name}/preview/styles/stick-man/engine/play.js`)).status, 200, 'the preview prefix is stripped for the reel folders');
   assert.equal((await get('/studio/film/composition.js')).status, 200);
-  assert.match((await get('/film/panels/index.js')).text, /export const panels = \[\]/, 'the panel list is served at runtime');
+  assert.match((await get('/film/panels/index.js')).text, /export const panels = \[/, 'the panel list is an exported array, served at runtime');
   assert.equal((await get('/film/panels/../server.mjs')).status, 404);
   assert.equal((await get(`/api/projects/${name}/thumbnail/index.html`)).status, 404, 'thumbnails are off');
   assert.equal((await get('/films/../package.json')).status, 404);

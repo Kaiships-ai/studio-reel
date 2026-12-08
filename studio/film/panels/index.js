@@ -14,6 +14,7 @@
  * @property {() => FilmSelection | null} selection
  * @property {(cb: (selection: FilmSelection | null) => void) => () => void} onSelect
  * @property {() => Window | null} preview
+ * @property {(cb: () => void) => () => void} onPreviewReady
  * @property {(cb: (event: FilmPointer) => boolean | void) => () => void} onPointer
  * @typedef {{ id: string, title: string, zone?: 'left' | 'right', mount: (el: HTMLElement, host: PanelHost) => () => void }} PanelEntry
  */
