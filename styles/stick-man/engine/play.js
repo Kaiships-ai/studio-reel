@@ -142,7 +142,6 @@ async function buildAct(R, X, kept = null) {
   if (!R.setModule) throw new Error(`act ${R.set || ''} has no setModule (SETS.md)`);
   const SET = await import(R.setModule);
   // the set's meshes and lights go into this act's group (shown only while the act is on screen)
-  // kept: the set an earlier build of this place made (replace()); it stays where it is until adopt() moves it into this group
   const group = new THREE.Group(), bg0 = stage.scene.background;
   let built, kids, setBackground, drawn = 0, rest0;
   if (kept) { ({ built, kids, setBackground, drawn, rest0 } = kept); for (let i = 0; i < drawn; i++) Math.random(); }
@@ -150,9 +149,7 @@ async function buildAct(R, X, kept = null) {
     const before = new Set(stage.scene.children), random = Math.random;
     Math.random = () => (drawn++, random());
     try {
-      built = await SET.build(stage, { use: R.use || [], ...(R.setOpts || {}) });   // act.use: opt-in set props (street: police, bag)
-      // act.backdrop { rows: [{ piece, at, rot, tint }], tint }: far town rows past the set's walls (kit/sets/backdrop.js),
-      // loaded here so they are in place before the first frame and belong to this act's group like the set itself
+      built = await SET.build(stage, { use: R.use || [], ...(R.setOpts || {}) });
       if (R.backdrop) await (await import('#kit/sets/backdrop.js')).backdrop(stage, R.backdrop.rows, { tint: R.backdrop.tint });
     } finally { Math.random = random; }
     for (const c of [...stage.scene.children]) if (!before.has(c)) group.add(c);
